@@ -48,3 +48,14 @@
   flex: none;
   gap: var(--space-1);
 }
+
+/* Delete is a step below Open: the third color of ink at rest, and the danger color when the pointer says it. */
+.delete {
+  color: var(--fg-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item .delete:not(:disabled, [aria-disabled='true']):hover {
+    color: var(--danger);
+  }
+}

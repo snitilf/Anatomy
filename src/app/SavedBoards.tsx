@@ -41,7 +41,7 @@ export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead
             </button>
             <button
               type="button"
-              className={clsx(buttons.button, buttons.quiet, buttons.small)}
+              className={clsx(buttons.button, buttons.quiet, buttons.small, styles.delete)}
               aria-label={`Delete ${board.title}`}
               onClick={() => {
                 onChosen?.()
