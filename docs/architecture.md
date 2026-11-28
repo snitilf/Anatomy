@@ -761,7 +761,7 @@ Zod and the board schemas sit in the shared script, which runs before the first 
 These load on their own scripts:
 
 - the map view: React Flow's components, the cards and lines, and the whiteboard tools (drawing, notes, and the tool bar), when a board opens;
-- the Overview page, the first time the reader turns to it;
+- the Overview page, after the first paint, or before it when the address opens on the Overview (`src/app/overviewPage.ts`);
 - each example board, when the user opens it;
 - the map outlines of the examples and the code that draws them, right after the start screen first paints;
 - the how-to dialog, on first use;
@@ -776,6 +776,8 @@ The generator calls `computeGeometry`, the same function the map uses, so the ou
 The start screen draws a miniature SVG preview of each example from its outline and shows three short steps for using your own agent, while loading no example board.
 The steps follow the browser: where it cannot open folders, the last step opens a board file instead of a folder.
 After the first paint (the load event, then two animation frames, then an idle moment), the app fetches the map and the example boards, so a board opens at once and still opens if the server has stopped.
+The Overview page is not a lazy component: a component that suspends on its first render leaves the panel empty until its script arrives.
+Until the page can render at once, the map stays in front, so switching views never shows an empty panel (`e2e/view-switch.spec.ts`).
 If a script cannot load, the user sees a short notice, and the rest of the app keeps working.
 Sending feedback to a folder still writes `feedback.json` when the text of the `.anatomy/` files cannot load.
 

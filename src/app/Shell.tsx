@@ -14,6 +14,7 @@ import { EmptyState } from './EmptyState'
 import { LessonHost } from './LessonHost'
 import { ChunkBoundary } from './ChunkBoundary'
 import { Notices } from './Notices'
+import { useOverviewPage } from './overviewPage'
 import { readFileText } from './openFile'
 import { RevisionBanner } from './RevisionBanner'
 import styles from './Shell.module.css'
@@ -30,8 +31,6 @@ const Canvas = lazy(() => import('../canvas/Canvas').then((m) => ({ default: m.C
 
 /** The dialog and the text it offers to download load the first time the user opens it. */
 const HowToDialog = lazy(() => import('./HowToDialog').then((m) => ({ default: m.HowToDialog })))
-/** The Overview page: the map does not need it, so it loads the first time the reader turns to it. */
-const OverviewPage = lazy(() => import('../overview/OverviewPage').then((m) => ({ default: m.OverviewPage })))
 
 /** Elements on the map that can hold keyboard focus. */
 const MAP_FOCUS = '.react-flow__node, .react-flow__edge, [data-unit] button, button[data-far-label]'
@@ -100,7 +99,11 @@ function useViewSync(boardId: string | undefined) {
 function ShellBody() {
   const hasBoard = useAppStore((s) => s.board !== undefined)
   const boardId = useAppStore((s) => s.board?.id)
-  const overview = useUi((u) => u.view) === 'overview' && hasBoard
+  const wantsOverview = useUi((u) => u.view) === 'overview' && hasBoard
+  // The Overview page loads on its own script. Until it can render, the map stays in front, so a switch never shows an
+  // empty panel between the two.
+  const { page: OverviewPage, failed: overviewFailed } = useOverviewPage(wantsOverview)
+  const overview = wantsOverview && (OverviewPage !== undefined || overviewFailed)
   useViewSync(boardId)
   useTabTitle()
   const store = useAppStoreApi()
@@ -273,19 +276,14 @@ function ShellBody() {
                   {scenario && <WalkthroughBar />}
                 </div>
                 <Sidebar />
-                {overview && (
-                  <ChunkBoundary
-                    fallback={
-                      <p className={styles.mapFailed} role="alert">
-                        The page could not load.
-                      </p>
-                    }
-                  >
-                    <Suspense fallback={null}>
-                      <OverviewPage />
-                    </Suspense>
-                  </ChunkBoundary>
-                )}
+                {overview &&
+                  (OverviewPage ? (
+                    <OverviewPage />
+                  ) : (
+                    <p className={`${styles.mapFailed} ${styles.pageFailed}`} role="alert">
+                      The page could not load.
+                    </p>
+                  ))}
               </>
             ) : (
               <EmptyState />

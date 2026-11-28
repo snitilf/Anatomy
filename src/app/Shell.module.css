@@ -119,3 +119,12 @@
   color: var(--fg-2);
   font-size: var(--text-md);
 }
+
+/* The Overview's own failure covers the panel, where the page would be. */
+.pageFailed {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  height: auto;
+  background: var(--bg);
+}
