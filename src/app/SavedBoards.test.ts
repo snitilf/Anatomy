@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardSummary } from '../workspace/db'
-import { recentMeta } from './SavedBoards'
+import { recentMeta } from './recent'
 
 /* The Recent meta line: the revision, then the day the save was made. The year is noise for a recent item, so it
  * appears only when the save is not from this year. The day is spelled by the browser's own words, so the test

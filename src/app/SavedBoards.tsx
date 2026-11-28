@@ -1,19 +1,8 @@
 import clsx from 'clsx'
-import type { BoardSummary } from '../workspace/db'
 import buttons from './buttons.module.css'
+import { recentMeta } from './recent'
 import { useWorkspace } from './workspaceContext'
 import styles from './SavedBoards.module.css'
-
-const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
-
-/** The meta line of a Recent entry: the revision, then the day of the save.
- * A recent save is from this year, so the year is noise; an older one says it. */
-export function recentMeta(board: BoardSummary): string {
-  const date = new Date(board.savedAt)
-  if (Number.isNaN(date.getTime())) return `Revision ${board.revision}`
-  const year = date.getFullYear() === new Date().getFullYear() ? '' : `, ${date.getFullYear()}`
-  return `Revision ${board.revision} · saved ${DAY.format(date)}${year}`
-}
 
 /** Boards saved in this space, each with Open and Delete.
  * `lead` gives the rows the 20 px lead of an icon row, for the menu that sits among icon rows. */
