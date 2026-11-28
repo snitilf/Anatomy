@@ -4,7 +4,7 @@ import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { open } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
-import { box, fontsReady, textLeft, textRight } from './geometry.ts'
+import { box, fontsReady, textLeft } from './geometry.ts'
 
 /*
  * Slice 6 of the design pass: menus, popovers, and copy.
@@ -213,9 +213,10 @@ test('a connection result is titled by the connection, with its ends at the righ
       const option = menu.getByRole('option', { name: `${rel.label} ${ends}` })
       await expect(option).toBeVisible()
       expect(await option.textContent(), `${board.name}: no punctuation collision`).not.toContain('?:')
-      // The ends sit at the right of the row, where every figure of the row system ends.
+      // The ends sit at the right of the row, where every figure of the row system ends. The span is measured by its
+      // box: on a board with unbreakable names the ends ellipsize inside it, and the box is the edge the reader sees.
       const rowBox = await box(option)
-      expectNear(await textRight(option.getByText(ends, { exact: true })), rowBox.right - 8, `${board.name}: the connection's ends`)
+      expectNear((await box(option.getByText(ends, { exact: true }))).right, rowBox.right - 8, `${board.name}: the connection's ends`)
       await page.keyboard.press('Escape')
     }
   }
