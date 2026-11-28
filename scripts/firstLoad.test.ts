@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { build, type Rolldown } from 'vite'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -47,6 +47,55 @@ function loadedAtStart(): Set<string> {
     }
   }
   walk(entry)
+  return seen
+}
+
+/** Every source file under `dir`, tests left out. */
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return sourceFiles(path)
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !name.endsWith('.d.ts') ? [path] : []
+  })
+}
+
+/** The specifiers of the imports that stay in the built code: not `import type`, and not one that names only types. */
+function valueImports(text: string): string[] {
+  const out: string[] = []
+  for (const m of text.matchAll(/^import\s+(type\s+)?(?:([^'"]*?)\s+from\s+)?['"]([^'"]+)['"]/gm)) {
+    if (m[1]) continue
+    const names = m[2]?.trim()
+    const braces = names?.match(/^\{([^}]*)\}$/)
+    if (braces && braces[1]!.split(',').map((n) => n.trim()).filter(Boolean).every((n) => n.startsWith('type '))) continue
+    out.push(m[3]!)
+  }
+  return out
+}
+
+const importsZodValue = (text: string) => valueImports(text).includes('zod')
+
+/** The file a relative import names, or undefined for a package. */
+function resolveImport(from: string, spec: string): string | undefined {
+  if (!spec.startsWith('.')) return undefined
+  const base = resolve(dirname(from), spec)
+  for (const path of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
+    if (existsSync(path) && statSync(path).isFile()) return path
+  }
+  return undefined
+}
+
+/** Every source file that `file` imports statically, and what those import in turn. */
+function staticClosure(file: string): Set<string> {
+  const seen = new Set<string>()
+  const walk = (current: string) => {
+    for (const spec of valueImports(readFileSync(current, 'utf8'))) {
+      const next = resolveImport(current, spec)
+      if (!next || seen.has(next)) continue
+      seen.add(next)
+      walk(next)
+    }
+  }
+  walk(file)
   return seen
 }
 
@@ -115,7 +164,24 @@ describe('the first script', () => {
     const defining = chunks.filter((c) => c.code.includes(schemaMark))
     expect(defining.length, 'no script defines the board schema').toBeGreaterThan(0)
     for (const chunk of defining) {
-      expect(chunk.code.includes('jitless:!0'), `${chunk.fileName} defines the board schema without turning off Zod's code generation`).toBe(true)
+      const setting = chunk.code.indexOf('jitless:!0')
+      expect(setting, `${chunk.fileName} defines the board schema without turning off Zod's code generation`).toBeGreaterThanOrEqual(0)
+      // A script runs from the top, so the setting must come before the schema in it.
+      expect(setting, `${chunk.fileName} defines the board schema before it turns off Zod's code generation`).toBeLessThan(chunk.code.indexOf(schemaMark))
+    }
+  })
+
+  it('has every module that uses Zod import the jitless setting, directly or through the board schema', () => {
+    // A module's body runs after everything it imports statically. So a module that defines a schema is safe when the
+    // setting, or the board schema that imports it, is somewhere in its static imports, whichever script the bundler
+    // puts it in. A new module that imports Zod without either would define its schemas before the setting can run.
+    const setting = resolve(root, 'src/cli/jitless.ts')
+    const boardSchema = resolve(root, 'src/board/schema.ts')
+    const users = sourceFiles(join(root, 'src')).filter((file) => file !== setting && importsZodValue(readFileSync(file, 'utf8')))
+    expect(users.length, 'modules that use Zod').toBeGreaterThan(3)
+    for (const file of users) {
+      const closure = staticClosure(file)
+      expect(closure.has(setting) || closure.has(boardSchema), `${relative(root, file)} uses Zod without importing the jitless setting or the board schema`).toBe(true)
     }
   })
 
