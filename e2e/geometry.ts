@@ -1,0 +1,80 @@
+/// <reference lib="dom" />
+import { expect, type Locator, type Page } from '@playwright/test'
+
+/*
+ * The measuring kit for the design pass. Geometry is asserted in numbers, never in screenshots.
+ * A box edge comes from `getBoundingClientRect`; a text edge comes from the ink of the element's first text node,
+ * so a link's padding or border never counts as its edge. Measure only after the bundled fonts load (`fontsReady`).
+ *
+ * The tolerance is 0.5 px: the defects this pass closes sit 1 px out, so a looser tolerance would not see them.
+ */
+
+export interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  width: number
+  height: number
+}
+
+export interface Ink {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** The border box of the element. */
+export async function box(locator: Locator): Promise<Box> {
+  return locator.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
+  })
+}
+
+/** The ink box of the element's first text node: where its words actually start and end. */
+export async function textBox(locator: Locator): Promise<Ink> {
+  return locator.evaluate((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if ((node.textContent ?? '').trim().length === 0) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0)
+      if (rects.length === 0) continue
+      return {
+        left: Math.min(...rects.map((r) => r.left)),
+        top: Math.min(...rects.map((r) => r.top)),
+        right: Math.max(...rects.map((r) => r.right)),
+        bottom: Math.max(...rects.map((r) => r.bottom)),
+      }
+    }
+    throw new Error(`no text to measure in ${el.tagName}`)
+  })
+}
+
+/** Where the element's first text begins, in ink. */
+export async function textLeft(locator: Locator): Promise<number> {
+  return (await textBox(locator)).left
+}
+
+/** Where the element's first text ends, in ink. */
+export async function textRight(locator: Locator): Promise<number> {
+  return (await textBox(locator)).right
+}
+
+/** Asserts that a measured edge sits at `expected`, within the 0.5 px tolerance. */
+export function expectEdge(actual: number, expected: number, what: string): void {
+  expect(actual, `${what}: expected ${expected} within 0.5, measured ${actual}`).toBeCloseTo(expected, 0)
+}
+
+/** Asserts the distance between two measured edges. */
+export function expectGap(after: number, before: number, expected: number, what: string): void {
+  expectEdge(after - before, expected, what)
+}
+
+/** Waits for the bundled fonts, so text ink is measured in the face the reader sees. */
+export async function fontsReady(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+}
