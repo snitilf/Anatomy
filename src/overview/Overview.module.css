@@ -400,14 +400,14 @@
   color: var(--fg-3);
 }
 
-/* Column header and part rows share one grid and one left edge (edge B, aligned with the group label). */
+/* Column header and part rows share one grid and one left edge (edge B, one lead past the padding edge). */
 .partsHeader,
 .part {
   display: grid;
   grid-template-columns: minmax(112px, 140px) minmax(0, 1fr) 46px 36px 38px 12px;
   column-gap: 6px;
   align-items: center;
-  padding-left: calc(var(--space-2) + 20px);
+  padding-left: calc(var(--space-2) + var(--row-lead));
   padding-right: var(--space-2);
 }
 
@@ -580,7 +580,7 @@
 }
 
 .connection {
-  padding-left: calc(var(--space-2) + 20px);
+  padding-left: calc(var(--space-2) + var(--row-lead));
 }
 
 .connMeta {
@@ -599,7 +599,7 @@
 }
 
 .showMoreRow {
-  padding-left: 20px;
+  padding-left: var(--row-lead);
 }
 
 /* Scope and open questions. */

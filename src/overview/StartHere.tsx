@@ -5,6 +5,7 @@ import buttons from '../app/buttons.module.css'
 import rowStyles from '../app/rows.module.css'
 import type { Board } from '../board/schema'
 import { plural, startHereLessons } from './model'
+import styles from './StartHere.module.css'
 
 export interface StartHereProps {
   board: Board
@@ -43,7 +44,7 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
 
   return (
     <>
-      <ul className={listClassName} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', margin: 0, padding: 0, listStyle: 'none' }}>
+      <ul className={clsx(styles.list, listClassName)}>
         {shown.map((entry) =>
           entry.kind === 'walk' ? (
             <li key={`walk:${entry.id}`}>
@@ -54,8 +55,8 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
                 aria-label={`Play ${entry.title}`}
                 onClick={() => onPlay(entry.id, `walk:${entry.id}`)}
               >
-                <Play className={rowStyles.icon} style={{ color: 'var(--accent-text)' }} size={14} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
-                <span style={{ flex: 1, minWidth: 0 }}>{entry.title}</span>
+                <Play className={clsx(rowStyles.icon, styles.play)} size={14} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+                <span className={styles.title}>{entry.title}</span>
                 <span className={rowStyles.meta}>{plural(entry.steps, 'step', 'steps')}</span>
                 <ArrowRight className={rowStyles.go} size={12} strokeWidth={1.5} aria-hidden="true" />
               </button>
@@ -70,8 +71,9 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
                 onClick={() => onOpenLesson(entry.lessonId, entry.partId)}
               >
                 <GraduationCap className={rowStyles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span style={{ flex: 1, minWidth: 0 }}>{entry.title}</span>
+                <span className={styles.title}>{entry.title}</span>
                 <span className={rowStyles.meta}>on {entry.partLabel}</span>
+                <span className={rowStyles.end} aria-hidden="true" />
               </button>
             </li>
           ),
@@ -80,8 +82,7 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
       {limit !== undefined && entries.length > limit && (
         <button
           type="button"
-          className={clsx(buttons.button, buttons.link, buttons.small)}
-          style={{ marginTop: 'var(--space-1)' }}
+          className={clsx(buttons.button, buttons.link, buttons.small, styles.showAll)}
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >

@@ -55,12 +55,18 @@ export interface Spot {
 export async function open(page: Page, file: string) {
   await page.goto('/')
   await page.getByLabel('Board file').setInputFiles(file)
-  // A crowded board opens on the Overview on a phone. These tests are about the map, so they go there.
+  // A crowded board opens on the Overview on a phone, decided at the map's first fit, so give that decision its moment.
+  const mapTab = page.getByRole('tab', { name: 'Map' })
   const overview = page.getByTestId('overview')
   const card = page.locator('.react-flow__node-card').first()
-  await expect(page.getByRole('tab', { name: 'Map' }).or(page.getByRole('region', { name: 'Sidebar' })).first()).toBeVisible()
+  await expect(mapTab.or(page.getByRole('region', { name: 'Sidebar' })).first()).toBeVisible()
   await page.waitForTimeout(300)
-  if (await overview.isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
+  // The Overview page loads on its own script, a moment after the view is chosen, so the tab in front says which
+  // way the opening went before the page's content is there.
+  if ((await mapTab.getAttribute('aria-selected')) !== 'true') {
+    await expect(overview).toBeVisible()
+    await mapTab.click()
+  }
   await expect(card).toBeVisible()
   // Let the first fit and the first save settle. Until the reader first touches it, the opening view follows the layout
   // as the fonts load and the map is built again with its labels measured in them, so wait for the fonts and then for the

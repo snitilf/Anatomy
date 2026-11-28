@@ -44,7 +44,7 @@ React components read from the app state and dispatch actions.
 | `src/scenarios/` | The walkthrough bar: step state, highlights, captions, its Previous, Next (Done on the last step), and Close controls, and its one line that says nothing runs. | `src/app/`, `src/commands/` |
 | `src/notes/` | Note targets in words, the review counts after an update, and the undo toast. | `src/layer/`, `src/app/` |
 | `src/theme/` | Theme choice (system, light, dark), stored in `localStorage` and applied as `data-theme` on `<html>`. An inline script in `index.html` applies it before the first paint. | `react` |
-| `src/styles/` | Design tokens: colors for both themes (checked for contrast in `tokens.test.ts`: text on every surface, faded line labels, the edge of a selected card and the user's marks on the group washes, and the steps of prompt wells, sidebar fields, and the segmented track), type scale, spacing, radii, the control and row sizes (each larger under a coarse pointer), and the one shadow for floating surfaces. | none |
+| `src/styles/` | Design tokens: colors for both themes (checked for contrast in `tokens.test.ts`: text on every surface, faded line labels, the edge of a selected card and the user's marks on the group washes, and the steps of prompt wells, sidebar fields, and the segmented track), type scale, spacing, radii, the control and row sizes (each larger under a coarse pointer), the row lead and trail, and the one shadow for floating surfaces. | none |
 
 ## Controls
 
@@ -59,6 +59,9 @@ The sizes are `small`, the default, and `large`, and `icon` makes a button squar
 Each size reads its height from `--control-sm`, `--control-md`, or `--control-lg` in `src/styles/tokens.css`: 24, 28, and 32 px with a fine pointer, and 32, 36, and 44 px with a coarse one.
 The area that answers a press grows to `--hit` around the button without changing how it looks.
 A row reads its height from `--row-sm` or `--row-md` in the same way.
+The icon at its start is drawn at 14 px, like every row icon, and overhangs its 12 px slot by the empty margin of the icon's grid.
+With the 8 px gap, a row's text starts `--row-lead` (20 px) in from the row's padding edge, and its figure ends `--row-trail` before the other edge: a row that carries no arrow of its own renders the trailing slot empty, so every figure in its list ends on one edge.
+A `link` button takes no border, so the negative margin at its call site lands its text exactly on the edge the list gives it.
 
 A control answers a press at once: the fill changes on pointer-down with no transition, and a button also scales to 0.97, except with reduced motion.
 Hover applies only to a fine pointer.
@@ -527,7 +530,7 @@ The app keeps the width of the sidebar (300 to 520) and whether it is open, for 
 On a screen 760 px wide or less, the sidebar is a bottom sheet with three stops.
 The user drags the sheet by its header only.
 
-Every view in the sidebar aligns its content to two left edges (16 px and 38 px), uses 13 px semibold section headings with trailing chevrons and 20 px between sections, and drops hairlines between sections.
+Every view in the sidebar aligns its content to two left edges (16 px and 36 px: the panel edge, and one row lead further in), uses 13 px semibold section headings with trailing chevrons and 20 px between sections, and drops hairlines between sections.
 With nothing selected, the board view shows the title, full goal, one meta line (`boardMeta` in `src/inspector/boardMeta.ts`), the shared Start here section (`src/overview/StartHere.tsx`, showing walkthrough scenarios and interactive lessons), Yours, and Notes.
 A selected part reads top to bottom: eyebrow (`Part` and its group button, which frames the group), title, summary, source line (always shown, including for the agent's own explanation), a raised Lesson row when the part has a lesson, Explanation (uncut up to 320 px, then cut cleanly between blocks when at least 40 px is hidden via `explanationCut` in `src/inspector/explanationClamp.ts`, followed by Takes in and Gives out), one Connections section (`connectionRows` in `src/inspector/flowRows.ts`, incoming first, with `Add link` in the heading), Open items, Cited (closed by default), and Notes directly above the pinned composer.
 After adding a note by pointer or keyboard, the scroll area brings the new note fully above the composer and holds a 600 ms `--yours-tint` flash; under `prefers-reduced-motion: reduce`, it scrolls immediately without flashing.
@@ -753,11 +756,13 @@ Neither choice merges the two layers.
 
 ## What loads first
 
-The first script holds React, Base UI, Zod, the app shell, the sidebar, the Overview, the layout and the line routing, and React Flow's core with its D3 helpers.
-The sidebar, the command menu, and the Overview use the layout and routing code, so it stays here.
+The first script and the shared script beside it hold React, Base UI, Zod, the app shell, the sidebar, the layout and the line routing, and React Flow's core with its D3 helpers.
+The sidebar and the command menu use the layout and routing code, so it stays here.
+Zod and the board schemas sit in the shared script, which runs before the first script's body, so the setting that keeps Zod's parser compilation off (`src/cli/jitless.ts`) travels with them: `src/board/schema.ts` imports it before Zod.
 These load on their own scripts:
 
 - the map view: React Flow's components, the cards and lines, and the whiteboard tools (drawing, notes, and the tool bar), when a board opens;
+- the Overview page, after the first paint, or before it when the address opens on the Overview (`src/app/overviewPage.ts`);
 - each example board, when the user opens it;
 - the map outlines of the examples and the code that draws them, right after the start screen first paints;
 - the how-to dialog, on first use;
@@ -772,6 +777,8 @@ The generator calls `computeGeometry`, the same function the map uses, so the ou
 The start screen draws a miniature SVG preview of each example from its outline and shows three short steps for using your own agent, while loading no example board.
 The steps follow the browser: where it cannot open folders, the last step opens a board file instead of a folder.
 After the first paint (the load event, then two animation frames, then an idle moment), the app fetches the map and the example boards, so a board opens at once and still opens if the server has stopped.
+The Overview page is not a lazy component: a component that suspends on its first render leaves the panel empty until its script arrives.
+Until the page can render at once, the map stays in front, so switching views never shows an empty panel (`e2e/view-switch.spec.ts`).
 If a script cannot load, the user sees a short notice, and the rest of the app keeps working.
 Sending feedback to a folder still writes `feedback.json` when the text of the `.anatomy/` files cannot load.
 
@@ -851,7 +858,7 @@ The app has these safety rules:
 
 - The app renders board text as React text nodes. A small local parser reads the Markdown subset and never uses `innerHTML`.
 - The app shows paths in references as text and never opens them.
-- The app makes no network requests after the page loads, except for its own files from the same origin: the map view, the example boards, the how-to dialog, the text of the `.anatomy/` files, a lesson, and the `anatomy` tool load on their own scripts. Inter is bundled with the app.
+- The app makes no network requests after the page loads, except for its own files from the same origin: the map view, the Overview page, the example boards, the how-to dialog, the text of the `.anatomy/` files, a lesson, and the `anatomy` tool load on their own scripts. Inter is bundled with the app.
 - The built app carries a Content Security Policy in a meta tag: `default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
   The build adds it (`scripts/lib/csp.ts`, applied only to `vite build`, including the `e2e` mode), and the dev server does not have it.
   No script can run unless it is a file from the same origin, no code can send a request, and the page cannot be given a plugin, a new base URL, or a form target.

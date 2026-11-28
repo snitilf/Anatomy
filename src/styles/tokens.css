@@ -14,6 +14,12 @@
   --control-lg: 32px;
   --row-sm: 28px;
   --row-md: 32px;
+  /*
+   * The lead and the trail of every list row: the 12px glyph slot plus the 8px row gap, at the start and at the end.
+   * A row's text starts `--row-lead` in from the row's padding edge, and its figure ends `--row-trail` before it.
+   */
+  --row-lead: 20px;
+  --row-trail: 20px;
 }
 
 /*

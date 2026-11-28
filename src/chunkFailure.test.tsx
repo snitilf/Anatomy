@@ -12,6 +12,9 @@ vi.mock('./canvas/Canvas', () => {
 vi.mock('./app/HowToDialog', () => {
   throw new Error('Failed to fetch dynamically imported module')
 })
+vi.mock('./overview/OverviewPage', () => {
+  throw new Error('Failed to fetch dynamically imported module')
+})
 
 describe('a script that fails to load', () => {
   it('leaves the rest of the app working when the map cannot load', async () => {
@@ -30,5 +33,15 @@ describe('a script that fails to load', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     expect(await screen.findByText('The dialog could not load.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeInTheDocument())
+  })
+
+  it('says so in place of the Overview page when it cannot load, and the map is one tab away', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(<App />)
+    openBoardFile(refundRaw, 'refund-approval.board.json')
+    press(await screen.findByRole('tab', { name: 'Overview' }))
+    expect(await screen.findByText('The page could not load.')).toBeInTheDocument()
+    press(screen.getByRole('tab', { name: 'Map' }))
+    await waitFor(() => expect(screen.queryByText('The page could not load.')).not.toBeInTheDocument())
   })
 })

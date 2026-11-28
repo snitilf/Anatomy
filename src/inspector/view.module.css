@@ -109,7 +109,7 @@
   gap: 6px;
 }
 
-/* Raised lesson row: icon on edge A (16px), title and 1-line summary on edge B (38px), Open lesson pill at right. */
+/* Raised lesson row: icon on edge A (16px), title and 1-line summary on edge B (36px), Open lesson pill at right. */
 .lessonSection {
   display: grid;
 }
@@ -309,7 +309,7 @@
   letter-spacing: var(--tracking-label);
 }
 
-/* Lists of rows. Negative margin puts row icons on edge A (16px) and row text on edge B (38px). */
+/* Lists of rows. Negative margin puts row icons on edge A (16px) and row text on edge B (36px). */
 .rows {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
@@ -411,12 +411,12 @@
   gap: var(--space-2);
 }
 
-/* List item text aligns to edge B (16 + 22 = 38px). */
+/* List item text aligns to edge B (16 + 20 = 36px). */
 .plainList {
   display: grid;
   gap: var(--space-1);
   margin: 0;
-  padding-left: 22px;
+  padding-left: var(--row-lead);
   color: var(--fg-2);
 }
 

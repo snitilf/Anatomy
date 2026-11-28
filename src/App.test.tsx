@@ -69,7 +69,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /How the Claude Code harness works/ }))
     await screen.findByTestId('inspector')
     press(screen.getByRole('tab', { name: 'Overview' }))
-    const page = within(screen.getByTestId('overview'))
+    const page = within(await screen.findByTestId('overview'))
     const goal = page.getByRole('heading', { level: 1 }).nextElementSibling!
     const start = page.getByRole('heading', { name: 'Start here' })
     const scope = page.getByRole('heading', { name: 'Scope' })
@@ -94,7 +94,7 @@ describe('App', () => {
     await loadRefund()
     const part = refund.components.find((c) => c.explanation && c.source.kind !== 'agent-explanation')!
     const panel = screen.getByTestId('inspector')
-    openPart(part.label)
+    await openPart(part.label)
     expect(within(panel).getByRole('heading', { name: part.label })).toBeInTheDocument()
     expect(within(panel).getByText(SOURCE_LABEL[part.source.kind])).toBeInTheDocument()
     expect(within(panel).getByText('Explanation')).toBeInTheDocument()
@@ -106,7 +106,7 @@ describe('App', () => {
     await loadRefund()
     const part = refund.components.find((c) => c.source.kind === 'agent-explanation')!
     const panel = screen.getByTestId('inspector')
-    openPart(part.label)
+    await openPart(part.label)
     expect(within(panel).getByRole('heading', { name: part.label })).toBeInTheDocument()
     const source = panel.querySelector('[data-source="agent-explanation"]')!
     expect(source).toHaveTextContent(SOURCE_LABEL['agent-explanation'])
@@ -138,7 +138,7 @@ describe('App', () => {
     await loadRefund()
     const panel = screen.getByTestId('inspector')
     const first = refund.components[0]!
-    openPart(first.label)
+    await openPart(first.label)
     expect(within(panel).getByRole('heading', { name: first.label })).toBeInTheDocument()
     key('Escape', {}, panel)
     expect(within(panel).getByRole('heading', { name: refund.title })).toBeInTheDocument()

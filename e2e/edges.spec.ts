@@ -1,0 +1,213 @@
+/// <reference lib="dom" />
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './test.ts'
+import { open, pickPart } from './helpers.ts'
+import { everyState, seedFolder } from './states.ts'
+import { box, expectEdge, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
+
+/*
+ * The edges of the control and row system (the design pass, decisions 1.2, 1.7, and the ledger rows O-8, O-9, O-11,
+ * S-2, S-5, M-2, T-2). One shipped example, the longest-text board, and the busiest parts board, at a wide and a
+ * one-column width: the rules must hold on every board, not on one tuned board.
+ *
+ * The sidebar's own Start here alignment (icons on the panel edge) lands with the sidebar bleed of a later slice;
+ * here the rows are measured against their own box, which this slice's rules own.
+ */
+
+const EXAMPLE = 'src/examples/claude-code-harness.board.json'
+
+const BOARDS = [
+  { name: 'example', file: EXAMPLE },
+  { name: 'worst-text', file: 'e2e/fixtures/worst-text.board.json' },
+  { name: 'sixty-parts', file: 'e2e/fixtures/sixty-parts-walkthrough.board.json' },
+] as const
+
+const WIDTHS = [
+  { name: 'wide', width: 1440, height: 900 },
+  { name: 'one-column', width: 1024, height: 768 },
+] as const
+
+async function openOverview(page: Page, size: { width: number; height: number }, file: string) {
+  await page.setViewportSize(size)
+  await open(page, file)
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await fontsReady(page)
+  return page.getByTestId('overview')
+}
+
+/** Every link button under `root`, told by its underline: the one button style that never shows a border. */
+async function expectBorderlessLinks(root: Locator, where: string) {
+  const borders = await root.evaluate((el) =>
+    [...el.querySelectorAll('button')]
+      .filter((b) => getComputedStyle(b).textDecorationLine.includes('underline'))
+      .map((b) => getComputedStyle(b).borderLeftWidth),
+  )
+  expect(borders.length, `link buttons on ${where}`).toBeGreaterThan(0)
+  for (const width of borders) expect(width, `link border on ${where}`).toBe('0px')
+}
+
+test('the Overview keeps its edges: links on the title edge, row text one lead in, figures one trail in', async ({ page }) => {
+  for (const size of WIDTHS) {
+    for (const board of BOARDS) {
+      const overview = await openOverview(page, size, board.file)
+      const where = `${board.name} at ${size.name}`
+
+      // Edge A: the meta line's first link, "Show more", and "N more on parts" all sit on the title's text edge.
+      const edge = await textLeft(overview.getByRole('heading', { level: 1 }))
+      expectEdge(await textLeft(overview.locator('[data-row^="meta:"]').first()), edge, `${where}: first meta link`)
+      const showMore = overview.getByRole('button', { name: 'Show more' })
+      if (await showMore.count()) expectEdge(await textLeft(showMore), edge, `${where}: Show more`)
+      const partsMore = overview.locator('[data-row="questions:parts"]')
+      if (await partsMore.count()) expectEdge(await textLeft(partsMore), edge, `${where}: more on parts`)
+      await expectBorderlessLinks(overview, where)
+
+      // Edge B: every Start here row's text starts one lead (20) past its heading's text edge, and every row's
+      // figure ends one trail (20) inside the list's right edge, whether the row itself carries an arrow.
+      const heading = await textLeft(overview.getByRole('heading', { name: 'Start here', exact: true }))
+      const rows = overview.locator('[data-row^="walk:"], [data-row^="lesson:"]')
+      const count = await rows.count()
+      expect(count, `${where}: Start here rows`).toBeGreaterThan(0)
+      const listRight = (await box(overview.locator("[data-section='start'] ul"))).right
+      for (let i = 0; i < count; i++) {
+        const row = rows.nth(i)
+        const kind = (await row.getAttribute('data-row'))!.startsWith('walk') ? 'walk' : 'lesson'
+        expectEdge(await textLeft(row.locator('span').first()), heading + 20, `${where}: ${kind} row text`)
+        const meta = kind === 'walk' ? row.getByText(/\d+ steps?/) : row.getByText(/^on /)
+        expectEdge(await textRight(meta), listRight - 20, `${where}: ${kind} row figure`)
+      }
+    }
+  }
+})
+
+test('the sidebar holds one lead and one trailing edge inside every Start here row', async ({ page }) => {
+  // The example board has both a walkthrough and a lesson, so the list holds both row kinds.
+  for (const size of WIDTHS) {
+    await page.setViewportSize(size)
+    await open(page, EXAMPLE)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    // The Start here group is a labelled region, whatever the count in its heading.
+    const start = sidebar.getByRole('region', { name: 'Start here' })
+    await expect(start).toBeVisible()
+    const rows = start.locator('[data-row^="walk:"], [data-row^="lesson:"]')
+    const count = await rows.count()
+    expect(count, `${size.name}: Start here rows`).toBeGreaterThan(0)
+    for (let i = 0; i < count; i++) {
+      const row = rows.nth(i)
+      const kind = (await row.getAttribute('data-row'))!.startsWith('walk') ? 'walk' : 'lesson'
+      const rowBox = await box(row)
+      // Measured against the row's own box: the panel's bleed around the list is a later slice.
+      expectEdge(await textLeft(row.locator('span').first()), rowBox.left + 8 + 20, `${size.name}: ${kind} row text`)
+      const meta = kind === 'walk' ? row.getByText(/\d+ steps?/) : row.getByText(/^on /)
+      expectEdge(await textRight(meta), rowBox.right - 8 - 20, `${size.name}: ${kind} row figure`)
+    }
+  }
+})
+
+test('the first-run hint gives its words 12px of air past the border, and even air above and below', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, EXAMPLE)
+  const hint = page.getByRole('note')
+  await expect(hint).toBeVisible()
+  const hintBox = await box(hint)
+  const border = await hint.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderLeftWidth))
+  const words = hint.locator('span').first()
+  expectEdge(await textLeft(words), hintBox.left + border + 12, 'the hint words from the left border')
+  const text = await textBox(words)
+  expect(Math.abs(text.top - hintBox.top - (hintBox.bottom - text.bottom)), 'the hint words top inset vs bottom inset').toBeLessThanOrEqual(1)
+})
+
+test('the breadcrumb slash sits at the base type size', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, EXAMPLE)
+  await pickPart(page, 'agent-loop')
+  const slash = page.getByRole('navigation', { name: 'Breadcrumb' }).locator('span[aria-hidden="true"]').first()
+  await expect(slash).toBeVisible()
+  expect(await slash.evaluate((el) => getComputedStyle(el).fontSize)).toBe('13px')
+})
+
+test('a link in the sidebar puts its text on the panel content edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { text, layer } = await everyState()
+  await seedFolder(page, text, layer)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  const showAll = sidebar.getByRole('button', { name: /Show all \d+/ })
+  await expect(showAll).toBeVisible()
+  const edge = await textLeft(sidebar.getByRole('heading', { level: 2 }))
+  expectEdge(await textLeft(showAll), edge, 'the sidebar Show all link')
+  // The same layer gives the panel its other links (note actions), and none of them may carry a border.
+  await expectBorderlessLinks(sidebar, 'the sidebar with notes')
+})
+
+test('Tab reaches a Start here row, its arrow shows, and its text does not move', async ({ page }) => {
+  const overview = await openOverview(page, { width: 1440, height: 900 }, EXAMPLE)
+  const row = overview.locator('[data-row^="walk:"]').first()
+  const before = await textLeft(row.locator('span').first())
+  const arrow = row.locator('svg').last()
+  expect(await arrow.evaluate((el) => getComputedStyle(el).opacity), 'the arrow at rest').toBe('0')
+  let focused = false
+  for (let i = 0; i < 80 && !focused; i++) {
+    await page.keyboard.press('Tab')
+    focused = await row.evaluate((el) => el === document.activeElement)
+  }
+  expect(focused, 'Tab reached the first Start here walk row').toBe(true)
+  expect(await arrow.evaluate((el) => getComputedStyle(el).opacity), 'the arrow on focus').toBe('1')
+  expectEdge(await textLeft(row.locator('span').first()), before, 'the row text after focus')
+})
+
+test('under reduced motion the hint and a focused row sit at their end states at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, EXAMPLE)
+  const hint = page.getByRole('note')
+  await expect(hint).toBeVisible()
+  expect(await hint.evaluate((el) => getComputedStyle(el).opacity), 'the hint at its end state').toBe('1')
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await fontsReady(page)
+  const overview = page.getByTestId('overview')
+  const row = overview.locator('[data-row^="walk:"]').first()
+  const before = await textLeft(row.locator('span').first())
+  let focused = false
+  for (let i = 0; i < 80 && !focused; i++) {
+    await page.keyboard.press('Tab')
+    focused = await row.evaluate((el) => el === document.activeElement)
+  }
+  expect(focused, 'Tab reached the first Start here walk row').toBe(true)
+  // Less motion keeps fades, capped at 120ms (src/index.css), so the end state arrives shortly after the key.
+  await expect
+    .poll(() => row.locator('svg').last().evaluate((el) => getComputedStyle(el).opacity))
+    .toBe('1')
+  expectEdge(await textLeft(row.locator('span').first()), before, 'the row text after focus')
+})
+
+test('the Open menu rows keep one lead, with every row icon drawn at the size of the others', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, EXAMPLE)
+  await page.getByRole('button', { name: 'Local file' }).click()
+  const menu = page.getByRole('dialog', { name: 'Open' })
+  await expect(menu).toBeVisible()
+  // The popover scales in, so measure once it stands still.
+  await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => undefined))
+  await fontsReady(page)
+  // The rows that lead with an icon: Open folder, Open file, the examples, and Start screen.
+  const rows = menu.locator('button:has(> svg:first-child)')
+  const count = await rows.count()
+  expect(count, 'Open menu rows with an icon').toBeGreaterThan(3)
+  const lefts: number[] = []
+  for (let i = 0; i < count; i++) {
+    const row = rows.nth(i)
+    const name = (await row.textContent()) ?? ''
+    const rowBox = await box(row)
+    // A row's label is its own text, or the span that holds it.
+    const span = row.locator(':scope > span')
+    const label = (await span.count()) > 0 ? span.first() : row
+    const text = await textLeft(label)
+    expectEdge(text, rowBox.left + 8 + 20, `${name}: row text`)
+    lefts.push(text)
+    const icon = await box(row.locator('svg').first())
+    expect(icon.right - icon.left, `${name}: icon size`).toBeCloseTo(14, 1)
+  }
+  // And every row's text on one edge.
+  for (const left of lefts) expectEdge(left, lefts[0]!, 'Open menu row text against the first row')
+})

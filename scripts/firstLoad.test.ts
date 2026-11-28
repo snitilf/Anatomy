@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { build, type Rolldown } from 'vite'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -7,8 +7,9 @@ const root = process.cwd()
 
 /**
  * The most that the page may load at start, minified, before compression: the first script and every script it imports
- * statically, because a shared script the bundler splits off still loads before the first paint. Today's build loads about
- * 1,010,500 bytes; the budget leaves about 20,000 bytes for the rest of the control work (D155).
+ * statically, because a shared script the bundler splits off still loads before the first paint. Today's build loads
+ * about 1,014,600 bytes that way: the first script, the shared script it imports (React, Base UI, Zod, React Flow's
+ * core), and three small ones; the budget leaves about 15,000 bytes for the rest of the control work (D155).
  * `chunkSizeWarningLimit` in `vite.config.ts` warns on the first script alone.
  */
 const FIRST_SCRIPT_BUDGET = 1_030_000
@@ -46,6 +47,55 @@ function loadedAtStart(): Set<string> {
     }
   }
   walk(entry)
+  return seen
+}
+
+/** Every source file under `dir`, tests left out. */
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return sourceFiles(path)
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !name.endsWith('.d.ts') ? [path] : []
+  })
+}
+
+/** The specifiers of the imports that stay in the built code: not `import type`, and not one that names only types. */
+function valueImports(text: string): string[] {
+  const out: string[] = []
+  for (const m of text.matchAll(/^import\s+(type\s+)?(?:([^'"]*?)\s+from\s+)?['"]([^'"]+)['"]/gm)) {
+    if (m[1]) continue
+    const names = m[2]?.trim()
+    const braces = names?.match(/^\{([^}]*)\}$/)
+    if (braces && braces[1]!.split(',').map((n) => n.trim()).filter(Boolean).every((n) => n.startsWith('type '))) continue
+    out.push(m[3]!)
+  }
+  return out
+}
+
+const importsZodValue = (text: string) => valueImports(text).includes('zod')
+
+/** The file a relative import names, or undefined for a package. */
+function resolveImport(from: string, spec: string): string | undefined {
+  if (!spec.startsWith('.')) return undefined
+  const base = resolve(dirname(from), spec)
+  for (const path of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
+    if (existsSync(path) && statSync(path).isFile()) return path
+  }
+  return undefined
+}
+
+/** Every source file that `file` imports statically, and what those import in turn. */
+function staticClosure(file: string): Set<string> {
+  const seen = new Set<string>()
+  const walk = (current: string) => {
+    for (const spec of valueImports(readFileSync(current, 'utf8'))) {
+      const next = resolveImport(current, spec)
+      if (!next || seen.has(next)) continue
+      seen.add(next)
+      walk(next)
+    }
+  }
+  walk(file)
   return seen
 }
 
@@ -103,17 +153,35 @@ describe('the first script', () => {
     expect(loadedAtStart().has(map!.fileName), 'the map loads at start').toBe(false)
   })
 
-  it('keeps Zod in the first script alone, behind its jitless setup, so the Content Security Policy never sees new Function', () => {
-    // Zod builds a parser with `new Function` unless `src/cli/jitless.ts` turned that off first, and the page's policy blocks it.
-    // Imports run in order, so the setting is safe only while Zod is in the first script, which starts with that module.
-    // A shared script that the bundler splits off holds Zod before the setting runs. Its names survive minifying as strings.
-    const zod = /\$ZodType|ZodError/
-    expect(zod.test(entry.code), 'Zod is in the first script').toBe(true)
-    expect(entry.code.includes('jitless:!0'), 'the first script sets Zod to jitless').toBe(true)
-    for (const name of loadedAtStart()) {
-      const chunk = chunks.find((c) => c.fileName === name)
-      if (!chunk) continue
-      expect(zod.test(chunk.code), `${name} loads at start and holds Zod, before the first script can turn off its code generation`).toBe(false)
+  it('runs every schema behind the jitless setting, so the Content Security Policy never sees new Function', () => {
+    // Zod compiles a fast parser with `new Function` while a schema is defined, and the page's policy blocks that.
+    // The bundler is free to move Zod and the schemas into a script that loads beside the first one and runs before
+    // the entry's own body, so the setting travels with them: `src/board/schema.ts` imports `src/cli/jitless.ts`
+    // before Zod, and every other module that defines a schema imports the board schema first. A script that defines
+    // the board schema must carry the setting itself, whichever script it is. `e2e/csp.spec.ts` watches the running
+    // page for what a text check could miss.
+    const schemaMark = 'documented-intent source needs at least one reference'
+    const defining = chunks.filter((c) => c.code.includes(schemaMark))
+    expect(defining.length, 'no script defines the board schema').toBeGreaterThan(0)
+    for (const chunk of defining) {
+      const setting = chunk.code.indexOf('jitless:!0')
+      expect(setting, `${chunk.fileName} defines the board schema without turning off Zod's code generation`).toBeGreaterThanOrEqual(0)
+      // A script runs from the top, so the setting must come before the schema in it.
+      expect(setting, `${chunk.fileName} defines the board schema before it turns off Zod's code generation`).toBeLessThan(chunk.code.indexOf(schemaMark))
+    }
+  })
+
+  it('has every module that uses Zod import the jitless setting, directly or through the board schema', () => {
+    // A module's body runs after everything it imports statically. So a module that defines a schema is safe when the
+    // setting, or the board schema that imports it, is somewhere in its static imports, whichever script the bundler
+    // puts it in. A new module that imports Zod without either would define its schemas before the setting can run.
+    const setting = resolve(root, 'src/cli/jitless.ts')
+    const boardSchema = resolve(root, 'src/board/schema.ts')
+    const users = sourceFiles(join(root, 'src')).filter((file) => file !== setting && importsZodValue(readFileSync(file, 'utf8')))
+    expect(users.length, 'modules that use Zod').toBeGreaterThan(3)
+    for (const file of users) {
+      const closure = staticClosure(file)
+      expect(closure.has(setting) || closure.has(boardSchema), `${relative(root, file)} uses Zod without importing the jitless setting or the board schema`).toBe(true)
     }
   })
 

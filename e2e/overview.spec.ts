@@ -119,6 +119,8 @@ test('the filter narrows the parts, / focuses it, and J and K move between rows'
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
+  // The page loads on its own script, so it is in front once its content shows.
+  await expect(overview).toBeVisible()
   const filter = overview.getByRole('searchbox', { name: 'Filter parts' })
   await page.keyboard.press('/')
   await expect(filter).toBeFocused()
@@ -423,7 +425,10 @@ test.describe('first open on a phone', () => {
 test('a pair row shows the way its connections run', async ({ page }) => {
   await open(page, 'e2e/fixtures/sixty-parts.board.json')
   await tab(page, 'Overview').click()
-  const pairs = page.getByTestId('overview').locator('[data-row^="between:"]:not([data-row="between:more"]):not([data-row^="between:inside:"])')
+  const overview = page.getByTestId('overview')
+  // The page loads on its own script, so wait for its content before counting its rows.
+  await expect(overview).toBeVisible()
+  const pairs = overview.locator('[data-row^="between:"]:not([data-row="between:more"]):not([data-row^="between:inside:"])')
   const n = await pairs.count()
   expect(n).toBeGreaterThan(2)
   let one = 0

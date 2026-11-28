@@ -1,0 +1,28 @@
+/*
+ * The shared Start here list, on the Overview page and in the sidebar board view.
+ * The rows themselves come from rows.module.css; this file holds only what wraps and fills them.
+ */
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A walkthrough plays: the triangle carries the accent. */
+.play {
+  color: var(--accent-text);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The list's own link. The negative margin is the link's inline padding, so its text sits on the list's edge. */
+.showAll {
+  margin-top: var(--space-1);
+  margin-left: calc(var(--space-1) * -1);
+}

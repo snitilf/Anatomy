@@ -8,18 +8,27 @@ import { initTheme } from './theme/theme'
 import App from './App.tsx'
 import { preloadExamples } from './app/examples'
 import { whenIdle } from './app/idle'
+import { loadOverviewPage } from './app/overviewPage'
+import { viewFromHash } from './app/view'
 
 initTheme()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const render = () =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
 
-// The map and the examples load on their own scripts. They are fetched after the first paint, so they never compete with
-// it. Then a board opens at once, and an example opens even if the local server has stopped.
+// An address on the Overview opens on it, so the first paint waits for the page's script rather than show the map first.
+if (viewFromHash(window.location.hash) === 'overview') void loadOverviewPage().then(render)
+else render()
+
+// The map, the Overview page, and the examples load on their own scripts. They are fetched after the first paint, so they
+// never compete with it. Then a board and its Overview open at once, and an example opens even if the local server has
+// stopped.
 whenIdle(() => {
   void import('./canvas/Canvas').catch(() => undefined)
+  void loadOverviewPage()
   preloadExamples()
 })

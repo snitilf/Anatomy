@@ -13,9 +13,10 @@ export default defineConfig({
   plugins: [react(), anatomyCli(), contentSecurityPolicy()],
   server: { host: '127.0.0.1', strictPort: true },
   preview: { host: '127.0.0.1', strictPort: true },
-  // The first script holds React, Base UI, Zod, the layout and routing code, and React Flow's core, which the sidebar and the
-  // Overview also use. The map view, the example boards, the how-to dialog, the text of the files written into `.anatomy/`,
-  // the lessons, and the command line tool load on their own scripts. `scripts/firstLoad.test.ts` holds the same line in bytes.
+  // The first script and the shared script beside it hold React, Base UI, Zod, the layout and routing code, and React Flow's
+  // core, which the sidebar also uses. The map view, the Overview page, the example boards, the how-to dialog, the text of
+  // the files written into `.anatomy/`, the lessons, and the command line tool load on their own scripts.
+  // `scripts/firstLoad.test.ts` holds the same line in bytes.
   build: { chunkSizeWarningLimit: 980 },
   test: {
     environment: 'jsdom',

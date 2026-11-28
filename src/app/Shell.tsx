@@ -14,6 +14,7 @@ import { EmptyState } from './EmptyState'
 import { LessonHost } from './LessonHost'
 import { ChunkBoundary } from './ChunkBoundary'
 import { Notices } from './Notices'
+import { useOverviewPage } from './overviewPage'
 import { readFileText } from './openFile'
 import { RevisionBanner } from './RevisionBanner'
 import styles from './Shell.module.css'
@@ -22,7 +23,6 @@ import { useTabTitle } from './tabTitle'
 import { TipProvider } from './Tip'
 import { TopBar } from './TopBar'
 import { createUi, UiContext, useUi, useUiApi } from './ui'
-import { OverviewPage } from '../overview/OverviewPage'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { useWorkspace } from './workspaceContext'
 
@@ -99,7 +99,11 @@ function useViewSync(boardId: string | undefined) {
 function ShellBody() {
   const hasBoard = useAppStore((s) => s.board !== undefined)
   const boardId = useAppStore((s) => s.board?.id)
-  const overview = useUi((u) => u.view) === 'overview' && hasBoard
+  const wantsOverview = useUi((u) => u.view) === 'overview' && hasBoard
+  // The Overview page loads on its own script. Until it can render, the map stays in front, so a switch never shows an
+  // empty panel between the two.
+  const { page: OverviewPage, failed: overviewFailed } = useOverviewPage(wantsOverview)
+  const overview = wantsOverview && (OverviewPage !== undefined || overviewFailed)
   useViewSync(boardId)
   useTabTitle()
   const store = useAppStoreApi()
@@ -272,7 +276,14 @@ function ShellBody() {
                   {scenario && <WalkthroughBar />}
                 </div>
                 <Sidebar />
-                {overview && <OverviewPage />}
+                {overview &&
+                  (OverviewPage ? (
+                    <OverviewPage />
+                  ) : (
+                    <p className={`${styles.mapFailed} ${styles.pageFailed}`} role="alert">
+                      The page could not load.
+                    </p>
+                  ))}
               </>
             ) : (
               <EmptyState />
