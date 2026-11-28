@@ -553,7 +553,16 @@ The main column holds the head (`<h1>` title at 24/30, the goal capped to 68 ch 
 The rail holds Scope (Covers and Does not cover, each capped at five items with a "Show all N" link) and Details (Revision, Last sent, and Undecided).
 Below 960 px, the page collapses to one 720 px column in the order: head, Needs you, Start here, Scope (capped at three items), Parts, Connections, Open questions, and Details.
 
+The page keeps one rule per kind of space, set once on `.page` in `src/overview/Overview.module.css`.
+Sections, the head included, are 40 px apart in every column, as the `gap` of the column, so no section carries an outer margin.
+Each section heading is 15/22 semibold in a box as high as a medium control (28 px, 36 px under a coarse pointer), so the Parts heading, which holds the filter, sits where every other heading does.
+Content starts 4 px under the heading box when it starts with rows, the Needs you card, or the column header, and 8 px when it starts with text.
+Sub-groups ("Covers" and "Does not cover", or the kinds of open question) are 16 px apart, each sub-label 4 px above its list.
+Details rows are 28 px at every pointer, since a row of facts is not a control; a row that holds a link is as tall as the link.
+Each column has two left edges: the column edge for headings, sub-labels, and links, and one row lead (20 px) in for row text and bullet text, with every leading glyph and bullet dot centered in the 12 px slot before it.
+Figures end one row trail (20 px) inside the column's right edge, and a pair's map button sits centered on its row's trailing slot.
 "Needs you" is the only raised block on the page and appears only when answers, relinking, outdated notes, revision changes, or unsent items wait; its "Send to agent" button uses the primary fill.
+Its edge is an inset ring, not a border, so its glyphs, words, and button sit 12 px inside it.
 The Parts section has a quiet filter input and a column header row ("Part", "What it does", "Lesson", "Open", "Yours") aligned with the fixed-width right slots of each row.
 Part names align with their group label, connection counts ("N in, M out") live in the row's accessible name and tooltip, and the source icon appears on a row only for undecided agent proposals.
 
