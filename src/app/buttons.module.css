@@ -91,6 +91,9 @@
 
 .link {
   padding-inline: var(--space-1);
+  /* A link never shows a border, so it takes none: with no border, the negative margins at its call sites land
+   * its text exactly on the edge they pick (the 1px border used to sit in between). */
+  border-width: 0;
   border-color: transparent;
   background: transparent;
   color: var(--fg);
