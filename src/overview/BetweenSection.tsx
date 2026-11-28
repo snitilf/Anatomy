@@ -118,7 +118,7 @@ export function BetweenSection({ board, layer, actions }: { board: Board; layer:
             <li key={key} className={styles.pairItem}>
               <button
                 type="button"
-                className={clsx(rowStyles.row, styles.bleedRow, styles.pair, styles.withMap)}
+                className={clsx(rowStyles.row, styles.bleedRow, styles.pair)}
                 data-row={`between:${key}`}
                 data-yours={b.mine || undefined}
                 aria-expanded={open}
@@ -134,6 +134,7 @@ export function BetweenSection({ board, layer, actions }: { board: Board; layer:
                 <span className={rowStyles.meta}>
                   <span className={styles.count}>{b.count}</span>
                 </span>
+                <span className={rowStyles.end} aria-hidden="true" />
               </button>
               <Tip label="Show on map" side="left">
                 <button
@@ -179,11 +180,14 @@ export function BetweenSection({ board, layer, actions }: { board: Board; layer:
               >
                 <ChevronRight className={rowStyles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" data-open={open || undefined} />
                 <span className={styles.pairEnds}>
-                  <span>Inside {name}</span>
+                  <span>
+                    <span className={styles.quiet}>Inside</span> {name}
+                  </span>
                 </span>
                 <span className={rowStyles.meta}>
                   <span className={styles.count}>{b.count}</span>
                 </span>
+                <span className={rowStyles.end} aria-hidden="true" />
               </button>
               {open && <Connections board={board} layer={layer} bundle={b} actions={actions} />}
             </li>

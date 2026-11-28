@@ -2,8 +2,20 @@
  * The Overview page. Main column plus a sticky 280px rail when the container reaches 960px, one column below that.
  * Hierarchy comes from scale, weight, and spacing -- no hairlines between sections, and one raised block only for
  * "Needs you" when something waits. Shared controls come from buttons.module.css and rows.module.css.
+ *
+ * One rule per kind of space, each value in one place:
+ * - sections (the header too) are `--section-gap` apart in every column, as the `gap` of their column;
+ * - a section heading is one control-high box at its section's top, whether or not it holds a control;
+ * - content starts `--heading-gap` under that box, plus `--label-gap` when it starts with text instead of rows;
+ * - sub-groups ("Covers", "Does not cover") are `--subgroup-gap` apart, each sub-label `--label-gap` above its list.
+ * Two left edges per column: the column edge (A), and one row lead in (B) for row and bullet text. Two right edges:
+ * the column edge, and one row trail in for figures.
  */
 .page {
+  --section-gap: var(--space-10);
+  --heading-gap: var(--space-1);
+  --label-gap: var(--space-1);
+  --subgroup-gap: var(--space-4);
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -27,6 +39,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  gap: var(--section-gap);
   max-width: 720px;
   margin: 0 auto;
   padding: var(--space-12) 0 96px;
@@ -39,12 +52,12 @@
   display: contents;
 }
 
-/* A board.json that could not be opened: a quiet notice in the page, above the title, so it never covers the title or the goal. */
+/* A board.json that could not be opened: a quiet notice in the page, a block of the flow above the title, so it never
+ * covers the title or the goal. */
 .layout > .problem {
   order: 0;
   grid-column: 1 / -1;
   width: 100%;
-  margin-bottom: var(--space-6);
   box-shadow: none;
 }
 
@@ -90,15 +103,15 @@
     max-width: 1040px;
   }
 
-  .main {
-    display: block;
+  .main,
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
     min-width: 0;
   }
 
   .rail {
-    display: grid;
-    gap: var(--space-8);
-    min-width: 0;
     position: sticky;
     top: var(--space-12);
   }
@@ -119,7 +132,6 @@
   display: grid;
   justify-items: start;
   gap: var(--space-2);
-  margin-bottom: var(--space-8);
 }
 
 .title {
@@ -188,26 +200,23 @@
   color: var(--fg-3);
 }
 
-/* Sections: 40px apart, no hairlines, 8px between heading and content. */
+/* Sections: the gap of their column keeps them apart, so a section has no outer margin. */
 .section {
-  margin-top: var(--space-10);
   scroll-margin-top: var(--space-4);
 }
 
-.head + .section {
-  margin-top: 0;
-}
-
-.railSection {
-  margin-top: 0;
-}
-
+/* A section heading: 15/22 semibold, centered in a box as high as a medium control, so the Parts heading, which holds
+ * the filter, sits exactly where every other heading does. */
 .heading {
-  margin: 0 0 var(--space-2);
+  box-sizing: border-box;
+  min-height: var(--control-md);
+  margin: 0 0 var(--heading-gap);
+  padding-block: calc((var(--control-md) - var(--leading-lg)) / 2);
   color: var(--fg);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
 }
 
 .count {
@@ -217,7 +226,7 @@
 }
 
 .sub {
-  margin: var(--space-3) 0 var(--space-1);
+  margin: 0 0 var(--label-gap);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -240,12 +249,18 @@
   margin-inline: calc(var(--space-2) * -1);
 }
 
-/* The one raised block on the page: Needs you, only when something waits. */
+/* The one raised block on the page: Needs you, only when something waits. Inside a box the box is the edge: the ring
+ * takes no room, so the card's padding plus the row's puts every glyph and word 12 in from it. */
 .needsCard {
   padding: var(--space-1);
-  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* A state glyph takes the row's 12px glyph slot, as a row icon does. */
+.needsCard svg[data-state] {
+  margin-inline: -1px;
 }
 
 .icon {
@@ -289,7 +304,8 @@
   text-wrap: pretty;
 }
 
-/* Details rows in the rail (or at the bottom on narrow windows): 28px rows with 12px labels. */
+/* Details rows in the rail (or at the bottom on narrow windows): a line of text with 4px of air above and below, at
+ * every pointer, since a row of facts is not a control. A row that holds a link is as tall as the link. */
 .details {
   display: grid;
   margin: 0;
@@ -300,7 +316,7 @@
   grid-template-columns: 84px minmax(0, 1fr);
   align-items: center;
   column-gap: var(--space-2);
-  min-height: var(--row-sm);
+  min-height: calc(var(--leading-md) + 2 * var(--space-1));
 }
 
 .detail dt {
@@ -322,12 +338,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Parts: the heading row holds the quiet filter. */
+/* Parts: the heading row holds the quiet filter, which is as high as the heading box, so the row is too. */
 .headRow {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--heading-gap);
 }
 
 .headRow .heading {
@@ -369,6 +385,11 @@
   outline: none;
 }
 
+.filter input:focus-visible {
+  /* The filter draws the one ring; the field inside it does not draw a second. */
+  box-shadow: none;
+}
+
 .filter input::placeholder {
   color: var(--fg-3);
 }
@@ -397,6 +418,7 @@
 
 .empty {
   margin: 0;
+  padding-top: var(--label-gap);
   color: var(--fg-3);
 }
 
@@ -553,15 +575,12 @@
   position: relative;
 }
 
-/* Room at the right for the button that shows the pair on the map. */
-.withMap {
-  padding-right: 36px;
-}
-
+/* The button that shows a pair on the map sits centered on its row's trailing slot, which the row holds empty, so the
+ * pair's count ends on the same edge as every other figure. */
 .mapButton {
   position: absolute;
   top: calc((var(--row-md) - var(--control-sm)) / 2);
-  right: calc(var(--space-2) * -1);
+  right: calc((var(--row-trail) - var(--space-2)) / 2 - var(--control-sm) / 2);
 }
 
 .pairEnds {
@@ -598,30 +617,44 @@
   color: var(--yours-text);
 }
 
-.showMoreRow {
-  padding-left: var(--row-lead);
+/* A list's own link puts its text on the column edge, like every other link on the page. */
+.showMoreRow > button {
+  margin-inline: calc(var(--space-1) * -1);
 }
 
-/* Scope and open questions. */
-.scope {
+/* Sub-groups of Scope and Open questions. */
+.subgroups {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  gap: var(--subgroup-gap);
+  /* Padding, not margin: a margin would collapse into the heading's. */
+  padding-top: var(--label-gap);
 }
 
-.scope .sub:first-child {
-  margin-top: 0;
-}
-
+/* Bullet text starts one row lead in, and the dot sits centered in the glyph slot, like a row's icon, on the x-height
+ * of the first line. The list keeps the goal's reading measure. */
 .bullets {
   display: grid;
   gap: var(--space-1);
+  max-width: var(--measure);
   margin: 0;
-  padding-left: var(--space-4);
+  padding-left: var(--row-lead);
+  list-style: none;
   color: var(--fg-2);
   text-wrap: pretty;
 }
 
-.bullets li::marker {
-  color: var(--fg-3);
+.bullets li {
+  position: relative;
+}
+
+.bullets li::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--leading-md) / 2 - 1px);
+  left: calc(var(--row-lead) * -1 + (var(--row-lead) - var(--space-2) - 4px) / 2);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--fg-3);
 }

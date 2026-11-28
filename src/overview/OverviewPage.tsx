@@ -246,11 +246,11 @@ export function OverviewPage() {
   )
 
   const scopeSection = (board.scope.includes.length > 0 || board.scope.excludes.length > 0) && (
-    <section className={clsx(styles.section, wide && styles.railSection)} aria-labelledby="ov-scope" data-section="scope">
+    <section className={styles.section} aria-labelledby="ov-scope" data-section="scope">
       <h2 id="ov-scope" className={styles.heading}>
         Scope
       </h2>
-      <div className={styles.scope}>
+      <div className={styles.subgroups}>
         {board.scope.includes.length > 0 && (
           <div>
             <h3 className={styles.sub}>Covers</h3>
@@ -313,20 +313,24 @@ export function OverviewPage() {
       <h2 id="ov-questions" className={styles.heading}>
         Open questions <span className={styles.count}>{questionTotal}</span>
       </h2>
-      {(['question', 'unknown', 'assumption'] as const).map((kind) => {
-        const items = boardItems.filter((i) => i.kind === kind)
-        if (items.length === 0) return null
-        return (
-          <div key={kind}>
-            <h3 className={styles.sub}>{ITEM_LABEL[kind]}s</h3>
-            <ul className={styles.bullets}>
-              {items.map((i) => (
-                <li key={i.id}>{i.text}</li>
-              ))}
-            </ul>
-          </div>
-        )
-      })}
+      {boardItems.length > 0 && (
+        <div className={styles.subgroups}>
+          {(['question', 'unknown', 'assumption'] as const).map((kind) => {
+            const items = boardItems.filter((i) => i.kind === kind)
+            if (items.length === 0) return null
+            return (
+              <div key={kind}>
+                <h3 className={styles.sub}>{ITEM_LABEL[kind]}s</h3>
+                <ul className={styles.bullets}>
+                  {items.map((i) => (
+                    <li key={i.id}>{i.text}</li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
+        </div>
+      )}
       {partItems > 0 && (
         <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} data-row="questions:parts" onClick={() => filterParts('questions')}>
           {boardItems.length > 0 ? `${partItems} more on parts` : `${partItems} on parts`}
@@ -336,7 +340,7 @@ export function OverviewPage() {
   )
 
   const detailsSection = (
-    <section className={clsx(styles.section, wide && styles.railSection)} aria-labelledby="ov-details" data-section="details">
+    <section className={styles.section} aria-labelledby="ov-details" data-section="details">
       <h2 id="ov-details" className={styles.heading}>
         Details
       </h2>
