@@ -20,12 +20,13 @@ function Row({ command, ctx, onRun, phone, inContext = false }: { command: Comma
     <Cmdk.Item
       className={styles.item}
       value={command.id}
-      keywords={[command.label, command.contextLabel ?? '', ...(command.keywords ?? [])]}
+      keywords={[command.label, command.contextLabel ?? '', command.meta ?? '', ...(command.keywords ?? [])]}
       disabled={!isEnabled(command, ctx)}
       onSelect={() => onRun(command)}
     >
       <Icon className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
       <span className={styles.label}>{inContext ? (command.contextLabel ?? command.label) : command.label}</span>
+      {command.meta && <span className={styles.meta}>{command.meta}</span>}
       {checked && (
         <>
           <Check className={styles.check} size={16} strokeWidth={1.5} aria-hidden="true" />

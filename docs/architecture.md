@@ -440,6 +440,7 @@ Cmd or Ctrl shortcuts leave text fields to their own keys.
 The single keys of the whiteboard tools (V, H, P, R, O, A, T, S, N) belong to the tools alone.
 Escape leaves a tool before it clears the selection.
 The function `boardCommands` makes the commands that depend on what is open, such as one per example, walkthrough, part, and connection.
+A connection is listed under its own label, with the two parts it joins at the right of the row, so the label never collides with the parts' names.
 
 ## The whiteboard
 
@@ -737,6 +738,7 @@ Every other build leaves it out.
 The user opens a board file or an example.
 The app keeps the board and its layer in IndexedDB, with the board ID as the key.
 The Open menu lists the boards saved in this browser.
+Each entry names the board's revision and the day it was saved, with the year only when the save is from an earlier one.
 
 ### Storage
 

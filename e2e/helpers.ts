@@ -173,7 +173,8 @@ export async function pickPart(page: Page, id: string) {
   await expect(overview).toHaveCount(0)
 }
 
-/** Opens a connection from the command menu, where it is listed as "label: from to to". */
+/** Opens a connection from the command menu, where its row is titled by the connection and the two parts it joins
+ * sit at the right. Typing either finds it. */
 export async function pickConnection(page: Page, label: string) {
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })

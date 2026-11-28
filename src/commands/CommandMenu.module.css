@@ -105,6 +105,17 @@
   white-space: nowrap;
 }
 
+/* The quiet figure at the row's right, after the row's own words, such as the two parts a connection joins. */
+.meta {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+
 .check {
   flex: none;
   color: var(--fg-2);
