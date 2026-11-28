@@ -114,8 +114,8 @@ async function runCommand(name: string) {
   await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
 }
 
-function selectPart(id: string) {
-  openPart(part(id).label)
+async function selectPart(id: string) {
+  await openPart(part(id).label)
   expect(panel().getByRole('heading', { name: part(id).label })).toBeInTheDocument()
 }
 
@@ -160,7 +160,7 @@ describe('your notes', () => {
   it('adds, edits, and deletes a note on a part', async () => {
     render(<App />)
     await loadRefund()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     addNote('Ask legal who signs off')
     const item = panel().getByText('Ask legal who signs off').closest('li')!
     expect(item).toHaveAttribute('data-yours')
@@ -189,7 +189,7 @@ describe('your notes', () => {
     const item = panel().getByText('What if the version is stale?').closest('li')!
     expect(within(item).getByText(/^Question/)).toBeInTheDocument()
 
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     addNote('One more')
     expect(screen.getByRole('img', { name: '1 note or question from you, not sent' })).toBeInTheDocument()
   })
@@ -261,12 +261,12 @@ describe('your links', () => {
   it('draws a link from the keyboard path, shows it in the flow, and lists it in the line key', async () => {
     render(<App />)
     await loadRefund()
-    selectPart('payout-preview')
+    await selectPart('payout-preview')
     await addLink('Payout ledger', 'I would check this')
     expect(await panel().findByRole('heading', { name: 'I would check this' })).toBeInTheDocument()
     expect(panel().getByRole('textbox', { name: 'Label' })).toHaveValue('I would check this')
 
-    selectPart('payout-preview')
+    await selectPart('payout-preview')
     const row = within(flow()).getByRole('button', { name: 'I would check this' }).closest('li')!
     expect(row).toHaveAttribute('data-yours', 'link')
     // Told apart by shape, not only by color: the link glyph, where a connection of the agent's has an arrow.
@@ -313,12 +313,12 @@ describe('saving', () => {
   it('keeps notes, a moved card, and a link across a reload', async () => {
     const first = render(<App />)
     await loadRefund()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     addNote('Survives a reload')
     await addLink('Payout ledger')
     // Adding a link shows the link. The card must be selected again for the arrow keys to move it.
     backToBoard()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
 
     const card = first.container.querySelector('.react-flow__node[data-id="manager-approval"]') as HTMLElement
     fireEvent.keyDown(card, { key: 'ArrowRight', shiftKey: true })
@@ -338,7 +338,7 @@ describe('saving', () => {
     render(<App />)
     await screen.findByTestId('inspector')
     expect(await panel().findByRole('heading', { name: refund.title })).toBeInTheDocument()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     expect(panel().getByText('Survives a reload')).toBeInTheDocument()
     const mine = within(flow()).getByRole('button', { name: 'Link' }).closest('li')!
     expect(within(mine).getByRole('button', { name: 'Payout ledger' })).toBeInTheDocument()
@@ -353,7 +353,7 @@ describe('saving', () => {
     failing.on = true
     render(<App />)
     await loadRefund()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     addNote('Still here')
     const alert = await screen.findByRole('alert', {}, { timeout: 15_000 })
     expect(within(alert).getByText('Not saved')).toBeInTheDocument()
@@ -384,11 +384,11 @@ describe('export and open', () => {
   it('restores notes, positions, and links from an export in a fresh browser', async () => {
     const first = render(<App />)
     await loadRefund()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     addNote('Travels with the file')
     await addLink('Payout ledger')
     backToBoard()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     const card = first.container.querySelector('.react-flow__node[data-id="manager-approval"]') as HTMLElement
     fireEvent.keyDown(card, { key: 'ArrowDown', shiftKey: true })
     // A keyboard move joins the layer once the keys stop, a quarter of a second later.
@@ -404,7 +404,7 @@ describe('export and open', () => {
     await openFile(second.container, text, 'export.json')
     await screen.findByTestId('inspector')
     expect(await panel().findByRole('heading', { name: refund.title })).toBeInTheDocument()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     expect(panel().getByText('Travels with the file')).toBeInTheDocument()
     const mine = within(flow()).getByRole('button', { name: 'Link' }).closest('li')!
     expect(within(mine).getByRole('button', { name: 'Payout ledger' })).toBeInTheDocument()
@@ -418,7 +418,7 @@ describe('export and open', () => {
   it('asks which notes to keep when a file and this browser both have notes', async () => {
     const first = render(<App />)
     await loadRefund()
-    selectPart('manager-approval')
+    await selectPart('manager-approval')
     addNote('In the file')
     const text = await exportText()
     addNote('Only in the browser')
@@ -445,10 +445,10 @@ describe('a new version of a board you already have', () => {
   it('reviews what changed and flags notes, and never moves them by itself', async () => {
     const first = render(<App />)
     await loadRefund()
-    selectPart('payout-preview')
+    await selectPart('payout-preview')
     addNote('Check the wording')
     backToBoard()
-    selectPart('spending-limit')
+    await selectPart('spending-limit')
     addNote('Where does the date come from?', 'Question')
     backToBoard()
     await saved()
@@ -483,14 +483,14 @@ describe('a new version of a board you already have', () => {
     // With nothing left to review, the Review switch leaves the header and the details show.
     await waitFor(() => expect(panel().queryByRole('tab', { name: /Review/ })).not.toBeInTheDocument())
 
-    selectPart('policy-check')
+    await selectPart('policy-check')
     expect(panel().getByText('Where does the date come from?')).toBeInTheDocument()
   })
 
   it('keeps a note whose part was removed until the user decides', async () => {
     const first = render(<App />)
     await loadRefund()
-    selectPart('spending-limit')
+    await selectPart('spending-limit')
     addNote('Orphan')
     backToBoard()
     await openFile(first.container, modifiedRefund(), 'refund.json')
