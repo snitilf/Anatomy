@@ -11,11 +11,12 @@ function savedOn(board: BoardSummary): string {
   return Number.isNaN(date.getTime()) ? 'Saved' : `Saved ${DATE.format(date)}`
 }
 
-/** Boards saved in this space, each with Open and Delete. */
-export function SavedBoardList({ onChosen }: { onChosen?: () => void }) {
+/** Boards saved in this space, each with Open and Delete.
+ * `lead` gives the rows the 20 px lead of an icon row, for the menu that sits among icon rows. */
+export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead?: boolean }) {
   const { saved, openSaved, askDelete } = useWorkspace()
   return (
-    <ul className={styles.list}>
+    <ul className={clsx(styles.list, lead && styles.lead)}>
       {saved.map((board) => (
         <li key={board.id} className={styles.item}>
           <span className={styles.info}>

@@ -4,7 +4,8 @@
 
 .panel {
   display: grid;
-  gap: var(--space-1);
+  /* One row rhythm with the menu's own sections and with the Settings menu: a hairline between rows, no more. */
+  gap: 1px;
   box-sizing: border-box;
   width: 360px;
   max-width: calc(100vw - 16px);

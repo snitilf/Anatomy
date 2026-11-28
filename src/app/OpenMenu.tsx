@@ -61,7 +61,7 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
                 <h2 className={styles.heading} id="open-saved">
                   Recent
                 </h2>
-                <SavedBoardList onChosen={close} />
+                <SavedBoardList onChosen={close} lead />
               </section>
             )}
             <section className={styles.section} aria-labelledby="open-examples">
