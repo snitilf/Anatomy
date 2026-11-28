@@ -91,56 +91,72 @@ function columns<T extends { box: Rect }>(list: T[]): T[][] {
   return [...by.values()].map((col) => col.sort((a, b) => a.box.top - b.box.top))
 }
 
-test('sections are 40 apart in every column, the header included', async ({ page }) => {
+for (const board of BOARDS) {
   for (const size of WIDTHS) {
-    for (const board of BOARDS) {
-      await openBoard(page, board, size)
-      const where = `${board.name} at ${size.name}`
-      const cols = columns(await sections(page))
-      expect(cols.length, `${where}: columns`).toBe(size.name === 'wide' ? 2 : 1)
-      for (const col of cols) {
-        expect(col.length, `${where}: sections in a column`).toBeGreaterThanOrEqual(2)
-        for (let i = 1; i < col.length; i++) expectNear(col[i]!.box.top - col[i - 1]!.box.bottom, 40, `${where}: ${col[i - 1]!.id} to ${col[i]!.id}`)
-      }
-    }
-  }
-})
+    const where = `${board.name} at ${size.name}`
 
-test('every section heading is one 28px box at its section top, set 15/22 semibold', async ({ page }) => {
-  for (const size of WIDTHS) {
-    for (const board of BOARDS) {
+    test(`${where}: sections 40 apart, one heading box, content 4 or 8 under it, and an even read between sections`, async ({ page }) => {
       const overview = await openBoard(page, board, size)
-      const where = `${board.name} at ${size.name}`
-      for (const s of await sections(page)) {
-        if (!s.heading) continue
-        expectNear(s.heading.top, s.box.top, `${where}: ${s.id} heading top`)
-        expectNear(s.heading.bottom - s.heading.top, 28, `${where}: ${s.id} heading height`)
-        expectNear(s.block!.bottom - s.block!.top, 28, `${where}: ${s.id} heading row height`)
-      }
-      const fonts = await overview.locator('section > h2, section > div > h2').evaluateAll((hs) =>
-        hs.map((h) => {
-          const cs = getComputedStyle(h)
-          return { size: cs.fontSize, line: cs.lineHeight, weight: cs.fontWeight, tracking: cs.letterSpacing }
-        }),
-      )
-      expect(fonts.length).toBeGreaterThanOrEqual(5)
-      for (const f of fonts) expect(f, `${where}: section heading type`).toEqual({ size: '15px', line: '22px', weight: '600', tracking: '-0.15px' })
-    }
-  }
-})
+      const list = await sections(page)
 
-test('content starts 4 under a heading box, and 8 when it starts with text', async ({ page }) => {
-  for (const size of WIDTHS) {
-    for (const board of BOARDS) {
+      await test.step('sections are 40 apart in every column, the header included', () => {
+        const cols = columns(list)
+        expect(cols.length, `${where}: columns`).toBe(size.name === 'wide' ? 2 : 1)
+        for (const col of cols) {
+          expect(col.length, `${where}: sections in a column`).toBeGreaterThanOrEqual(2)
+          for (let i = 1; i < col.length; i++) expectNear(col[i]!.box.top - col[i - 1]!.box.bottom, 40, `${where}: ${col[i - 1]!.id} to ${col[i]!.id}`)
+        }
+      })
+
+      await test.step('every section heading is one 28px box at its section top, set 15/22 semibold', async () => {
+        for (const s of list) {
+          if (!s.heading) continue
+          expectNear(s.heading.top, s.box.top, `${where}: ${s.id} heading top`)
+          expectNear(s.heading.bottom - s.heading.top, 28, `${where}: ${s.id} heading height`)
+          expectNear(s.block!.bottom - s.block!.top, 28, `${where}: ${s.id} heading row height`)
+        }
+        const fonts = await overview.locator('section > h2, section > div > h2').evaluateAll((hs) =>
+          hs.map((h) => {
+            const cs = getComputedStyle(h)
+            return { size: cs.fontSize, line: cs.lineHeight, weight: cs.fontWeight, tracking: cs.letterSpacing }
+          }),
+        )
+        expect(fonts.length).toBeGreaterThanOrEqual(5)
+        for (const f of fonts) expect(f, `${where}: section heading type`).toEqual({ size: '15px', line: '22px', weight: '600', tracking: '-0.15px' })
+      })
+
+      await test.step('content starts 4 under a heading box, and 8 when it starts with text', () => {
+        for (const s of list) {
+          if (!s.block || !s.content) continue
+          expectNear(s.content.top - s.block.bottom, ROW_LED.has(s.id) ? 4 : 8, `${where}: ${s.id} heading to content`)
+        }
+      })
+
+      await test.step('the space the eye reads between sections varies by at most 6 across the page', async () => {
+        const gaps = await inkGaps(page)
+        const values = gaps.map((g) => g.gap)
+        expect(Math.max(...values) - Math.min(...values), `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(6.5)
+      })
+    })
+
+    test(`${where}: every text, glyph, and figure sits on one of two left edges and two right edges per column`, async ({ page }) => {
       await openBoard(page, board, size)
-      const where = `${board.name} at ${size.name}`
-      for (const s of await sections(page)) {
-        if (!s.block || !s.content) continue
-        expectNear(s.content.top - s.block.bottom, ROW_LED.has(s.id) ? 4 : 8, `${where}: ${s.id} heading to content`)
+      const e = await edges(page)
+      const a = (rail: boolean) => (rail && e.railA !== undefined ? e.railA : e.A)
+      for (const t of e.onA) expectEdge(t.x, a(t.rail), `${where}: ${t.what} on edge A`)
+      expect(e.onB.length, `${where}: texts on edge B`).toBeGreaterThan(5)
+      for (const t of e.onB) expectEdge(t.x, a(t.rail) + 20, `${where}: ${t.what} on edge B`)
+      for (const t of e.glyphs) expectEdge(t.x, a(t.rail) + 6, `${where}: ${t.what} centered in the glyph slot`)
+      for (const t of e.details) expectEdge(t.x, a(true) + 92, `${where}: ${t.what} on the Details value edge`)
+      expect(e.figures.length, `${where}: Connections figures`).toBeGreaterThan(0)
+      for (const t of e.figures) expectEdge(t.x, e.R - 20, `${where}: ${t.what} one trail inside the filter's right`)
+      for (const t of e.mapButtons) {
+        expectEdge(t.x, e.R - 6, `${where}: ${t.what} centered on the trailing slot`)
+        expect(t.right, `${where}: ${t.what} inside its row`).toBeLessThanOrEqual(t.rowRight + 0.5)
       }
-    }
+    })
   }
-})
+}
 
 test('sub-groups sit 16 apart, each sub-label 4 above its list, in Scope and in Open questions', async ({ page }, testInfo) => {
   // No shipped board has more than one kind of open question, so the example gets an unknown and an assumption.
@@ -167,48 +183,43 @@ test('sub-groups sit 16 apart, each sub-label 4 above its list, in Scope and in 
   }
 })
 
-test('the space the eye reads between sections varies by at most 6 across the page', async ({ page }) => {
-  // From the last line of one section (or the ring of the raised card, which is drawn ink too) to the first line of
-  // the next section's heading, in line boxes: the box gaps are exact, so what varies is only the air inside rows and links.
-  for (const size of WIDTHS) {
-    for (const board of BOARDS) {
-      await openBoard(page, board, size)
-      const where = `${board.name} at ${size.name}`
-      const gaps = await page.getByTestId('overview').evaluate((root) => {
-        const lines = (el: Element) => {
-          const out: { top: number; bottom: number }[] = []
-          const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-          for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-            const parent = n.parentElement!
-            if (!(n.textContent ?? '').trim() || parent.closest('.sr-only')) continue
-            const lh = Number.parseFloat(getComputedStyle(parent).lineHeight)
-            const range = document.createRange()
-            range.selectNodeContents(n)
-            for (const r of range.getClientRects()) {
-              if (r.width === 0) continue
-              const mid = (r.top + r.bottom) / 2
-              out.push({ top: mid - lh / 2, bottom: mid + lh / 2 })
-            }
-          }
-          return out
+/**
+ * From the last line of each section (or the ring of the raised card, which is drawn ink too) to the first line of the
+ * next section's heading in the same column, in line boxes: the box gaps are exact, so what varies is only the air
+ * inside rows and links.
+ */
+function inkGaps(page: Page) {
+  return page.getByTestId('overview').evaluate((root) => {
+    const lines = (el: Element) => {
+      const out: { top: number; bottom: number }[] = []
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const parent = n.parentElement!
+        if (!(n.textContent ?? '').trim() || parent.closest('.sr-only')) continue
+        const lh = Number.parseFloat(getComputedStyle(parent).lineHeight)
+        const range = document.createRange()
+        range.selectNodeContents(n)
+        for (const r of range.getClientRects()) {
+          if (r.width === 0) continue
+          const mid = (r.top + r.bottom) / 2
+          out.push({ top: mid - lh / 2, bottom: mid + lh / 2 })
         }
-        const list = [root.querySelector('header')!, ...root.querySelectorAll('section[data-section]')]
-        const items = list.map((el) => ({ el, left: Math.round(el.getBoundingClientRect().left), top: el.getBoundingClientRect().top }))
-        const out: { from: string; to: string; gap: number }[] = []
-        for (const a of items) {
-          const b = items.filter((x) => x.left === a.left && x.top > a.top).sort((x, y) => x.top - y.top)[0]
-          if (!b) continue
-          const last = Math.max(...lines(a.el).map((l) => l.bottom), ...[...a.el.querySelectorAll('[data-raised]')].map((r) => r.getBoundingClientRect().bottom))
-          const first = Math.min(...lines(b.el.querySelector('h2')!).map((l) => l.top))
-          out.push({ from: a.el.getAttribute('data-section') ?? 'head', to: b.el.getAttribute('data-section')!, gap: first - last })
-        }
-        return out
-      })
-      const values = gaps.map((g) => g.gap)
-      expect(Math.max(...values) - Math.min(...values), `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(6.5)
+      }
+      return out
     }
-  }
-})
+    const list = [root.querySelector('header')!, ...root.querySelectorAll('section[data-section]')]
+    const items = list.map((el) => ({ el, left: Math.round(el.getBoundingClientRect().left), top: el.getBoundingClientRect().top }))
+    const out: { from: string; to: string; gap: number }[] = []
+    for (const a of items) {
+      const b = items.filter((x) => x.left === a.left && x.top > a.top).sort((x, y) => x.top - y.top)[0]
+      if (!b) continue
+      const last = Math.max(...lines(a.el).map((l) => l.bottom), ...[...a.el.querySelectorAll('[data-raised]')].map((r) => r.getBoundingClientRect().bottom))
+      const first = Math.min(...lines(b.el.querySelector('h2')!).map((l) => l.top))
+      out.push({ from: a.el.getAttribute('data-section') ?? 'head', to: b.el.getAttribute('data-section')!, gap: first - last })
+    }
+    return out
+  })
+}
 
 /** The left and right edges that every text, glyph, and figure on the page should sit on. */
 function edges(page: Page) {
@@ -224,8 +235,8 @@ function edges(page: Page) {
           } else if (deep && n instanceof Element && !n.classList.contains('sr-only')) walk(n, deep)
         }
       }
-      walk(el, false)
-      if (rects.length === 0) walk(el, true)
+      // Every visible word, nested ones too: a label may open with a quiet word in its own span ("Inside").
+      walk(el, true)
       return { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)) }
     }
     const center = (el: Element) => {
@@ -282,30 +293,8 @@ function edges(page: Page) {
   })
 }
 
-test('every text, glyph, and figure sits on one of two left edges and two right edges per column', async ({ page }) => {
-  for (const size of WIDTHS) {
-    for (const board of BOARDS) {
-      await openBoard(page, board, size)
-      const where = `${board.name} at ${size.name}`
-      const e = await edges(page)
-      const a = (rail: boolean) => (rail && e.railA !== undefined ? e.railA : e.A)
-      for (const t of e.onA) expectEdge(t.x, a(t.rail), `${where}: ${t.what} on edge A`)
-      expect(e.onB.length, `${where}: texts on edge B`).toBeGreaterThan(5)
-      for (const t of e.onB) expectEdge(t.x, a(t.rail) + 20, `${where}: ${t.what} on edge B`)
-      for (const t of e.glyphs) expectEdge(t.x, a(t.rail) + 6, `${where}: ${t.what} centered in the glyph slot`)
-      for (const t of e.details) expectEdge(t.x, a(true) + 92, `${where}: ${t.what} on the Details value edge`)
-      expect(e.figures.length, `${where}: Connections figures`).toBeGreaterThan(0)
-      for (const t of e.figures) expectEdge(t.x, e.R - 20, `${where}: ${t.what} one trail inside the filter's right`)
-      for (const t of e.mapButtons) {
-        expectEdge(t.x, e.R - 6, `${where}: ${t.what} centered on the trailing slot`)
-        expect(t.right, `${where}: ${t.what} inside its row`).toBeLessThanOrEqual(t.rowRight + 0.5)
-      }
-    }
-  }
-})
-
-test('Needs you insets its rows 12 inside the card: glyphs at A + 18, text at A + 32, Send 12 from the right', async ({ page }) => {
-  for (const size of WIDTHS) {
+for (const size of WIDTHS) {
+  test(`Needs you at ${size.name} insets its rows 12 inside the card: glyphs at A + 18, text at A + 32, Send 12 from the right`, async ({ page }) => {
     const overview = await openBoard(page, BOARDS[2]!, size)
     const where = `every-state at ${size.name}`
     const card = overview.locator('[data-section="needs"] [data-raised]')
@@ -333,8 +322,8 @@ test('Needs you insets its rows 12 inside the card: glyphs at A + 18, text at A 
     for (const g of m.glyphs) expectEdge(g, m.left + 18, `${where}: Needs you glyph`)
     for (const t of m.texts) expectEdge(t, m.left + 32, `${where}: Needs you text`)
     expectEdge(m.send, m.right - 12, `${where}: Send to agent right`)
-  }
-})
+  })
+}
 
 test('Scope bullets keep the reading measure in one column', async ({ page }) => {
   for (const board of BOARDS.slice(0, 2)) {
@@ -371,8 +360,8 @@ test('the focused filter draws one ring, and / leaves its heading row 28 tall', 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('headings follow the coarse control height, Details rows stay 28, and text sits on two left edges', async ({ page }) => {
-    for (const board of BOARDS) {
+  for (const board of BOARDS) {
+    test(`${board.name}: headings follow the coarse control height, Details rows stay 28, and text sits on two left edges`, async ({ page }) => {
       await openBoard(page, board)
       const where = `${board.name} on a phone`
       for (const s of await sections(page)) {
@@ -391,6 +380,6 @@ test.describe('on a phone', () => {
       const e = await edges(page)
       for (const t of e.onA) expectEdge(t.x, e.A, `${where}: ${t.what} on edge A`)
       for (const t of e.onB) expectEdge(t.x, e.A + 20, `${where}: ${t.what} on edge B`)
-    }
-  })
+    })
+  }
 })
