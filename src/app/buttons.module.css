@@ -39,7 +39,8 @@
   flex: none;
 }
 
-/* The hit area grows to --hit through the box around the button, without changing how it looks. The 1px is the border. */
+/* The hit area grows to --hit through the box around the button, without changing how it looks. The 1px is the border,
+ * which a link does not have (below). */
 .button::after {
   content: '';
   position: absolute;
@@ -101,6 +102,10 @@
   text-decoration-color: var(--border-strong);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+}
+
+.link::after {
+  inset-block: min(0px, calc((var(--size) - var(--hit)) / 2));
 }
 
 /* Hover answers only a fine pointer. A phone has no hover, so a touch does not leave a button looking pressed. */
