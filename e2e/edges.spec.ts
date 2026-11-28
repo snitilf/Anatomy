@@ -178,3 +178,34 @@ test('under reduced motion the hint and a focused row sit at their end states at
     .toBe('1')
   expectEdge(await textLeft(row.locator('span').first()), before, 'the row text after focus')
 })
+
+test('the Open menu rows keep one lead, with every row icon drawn at the size of the others', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, EXAMPLE)
+  await page.getByRole('button', { name: 'Local file' }).click()
+  const menu = page.getByRole('dialog', { name: 'Open' })
+  await expect(menu).toBeVisible()
+  // The popover scales in, so measure once it stands still.
+  await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => undefined))
+  await fontsReady(page)
+  // The rows that lead with an icon: Open folder, Open file, the examples, and Start screen.
+  const rows = menu.locator('button:has(> svg:first-child)')
+  const count = await rows.count()
+  expect(count, 'Open menu rows with an icon').toBeGreaterThan(3)
+  const lefts: number[] = []
+  for (let i = 0; i < count; i++) {
+    const row = rows.nth(i)
+    const name = (await row.textContent()) ?? ''
+    const rowBox = await box(row)
+    // A row's label is its own text, or the span that holds it.
+    const span = row.locator(':scope > span')
+    const label = (await span.count()) > 0 ? span.first() : row
+    const text = await textLeft(label)
+    expectEdge(text, rowBox.left + 8 + 20, `${name}: row text`)
+    lefts.push(text)
+    const icon = await box(row.locator('svg').first())
+    expect(icon.right - icon.left, `${name}: icon size`).toBeCloseTo(14, 1)
+  }
+  // And every row's text on one edge.
+  for (const left of lefts) expectEdge(left, lefts[0]!, 'Open menu row text against the first row')
+})
