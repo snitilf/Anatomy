@@ -69,6 +69,11 @@ export function expectEdge(actual: number, expected: number, what: string): void
   expect(actual, `${what}: expected ${expected} within 0.5, measured ${actual}`).toBeCloseTo(expected, 0)
 }
 
+/** Asserts a measured value within 1 px: for gaps and box sizes, where a sub-pixel font metric may shift a box. */
+export function expectNear(actual: number, expected: number, what: string): void {
+  expect(Math.abs(actual - expected), `${what}: expected ${expected} within 1, measured ${actual}`).toBeLessThanOrEqual(1)
+}
+
 /** Asserts the distance between two measured edges. */
 export function expectGap(after: number, before: number, expected: number, what: string): void {
   expectEdge(after - before, expected, what)

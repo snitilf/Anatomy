@@ -653,5 +653,15 @@ test.describe('the Overview page order', () => {
     await overview.locator('header').getByRole('button', { name: /^\d+ connections?$/ }).click()
     const scrollTop = await overview.evaluate((el) => el.scrollTop)
     expect(scrollTop).toBeGreaterThan(0)
+    // At once, with no smooth scroll to wait for, the target section rests at its scroll margin below the page top.
+    await overview.getByRole('heading', { level: 1 }).scrollIntoViewIfNeeded()
+    await overview.evaluate((el) => el.scrollTo({ top: 0 }))
+    await overview.locator('header').getByRole('button', { name: /^\d+ parts?\b/ }).click()
+    const landed = await overview.evaluate((el) => {
+      const section = el.querySelector('[data-section="parts"]')!
+      return { offset: section.getBoundingClientRect().top - el.getBoundingClientRect().top, margin: Number.parseFloat(getComputedStyle(section).scrollMarginTop) }
+    })
+    expect(landed.margin).toBeGreaterThan(0)
+    expect(Math.abs(landed.offset - landed.margin), 'the Parts section top at its scroll margin').toBeLessThanOrEqual(1)
   })
 })
