@@ -4,11 +4,15 @@ import buttons from './buttons.module.css'
 import { useWorkspace } from './workspaceContext'
 import styles from './SavedBoards.module.css'
 
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 
-function savedOn(board: BoardSummary): string {
+/** The meta line of a Recent entry: the revision, then the day of the save.
+ * A recent save is from this year, so the year is noise; an older one says it. */
+export function recentMeta(board: BoardSummary): string {
   const date = new Date(board.savedAt)
-  return Number.isNaN(date.getTime()) ? 'Saved' : `Saved ${DATE.format(date)}`
+  if (Number.isNaN(date.getTime())) return `Revision ${board.revision}`
+  const year = date.getFullYear() === new Date().getFullYear() ? '' : `, ${date.getFullYear()}`
+  return `Revision ${board.revision} · saved ${DAY.format(date)}${year}`
 }
 
 /** Boards saved in this space, each with Open and Delete.
@@ -21,9 +25,7 @@ export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead
         <li key={board.id} className={styles.item}>
           <span className={styles.info}>
             <span className={styles.title}>{board.title}</span>
-            <span className={styles.meta}>
-              Revision {board.revision}, {savedOn(board)}
-            </span>
+            <span className={styles.meta}>{recentMeta(board)}</span>
           </span>
           <span className={styles.actions}>
             <button
