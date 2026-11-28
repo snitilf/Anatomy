@@ -6,14 +6,15 @@
   list-style: none;
 }
 
-/* Inside .list and .feed (which start at 8px from the panel edge), edge A is 8px in (16px) and edge B is 30px in (38px). */
+/* Inside .list and .feed (which start at 8px from the panel edge), edge A is 8px in (16px) and edge B is one lead
+   further in (16px + 20px = 36px). */
 .item {
-  --indent: 30px;
+  --indent: calc(var(--space-2) + var(--row-lead));
   display: grid;
   gap: var(--space-1);
 }
 
-/* A note is the user's: a block in their tint, no border. Icon at edge A (16px), text at edge B (38px). */
+/* A note is the user's: a block in their tint, no border. Icon at edge A (16px), text at edge B (36px). */
 .note {
   position: relative;
   display: flex;
@@ -129,10 +130,10 @@
 }
 
 .stateActions {
-  padding-left: var(--indent, 30px);
+  padding-left: var(--indent, calc(var(--space-2) + var(--row-lead)));
 }
 
-/* Where the note stands against this revision: glyph on edge A (16px), text and buttons on edge B (38px). */
+/* Where the note stands against this revision: glyph on edge A (16px), text and buttons on edge B (36px). */
 .state {
   display: grid;
   gap: var(--space-2);
@@ -152,7 +153,7 @@
 }
 
 .stateLine[data-plain] {
-  padding-left: var(--indent, 30px);
+  padding-left: var(--indent, calc(var(--space-2) + var(--row-lead)));
 }
 
 .stateLine svg {
@@ -160,18 +161,18 @@
   margin-top: 1px;
 }
 
-/* The agent's answer: neutral and flat, text and actions aligned on edge B (38px). */
+/* The agent's answer: neutral and flat, text and actions aligned on edge B (36px). */
 .answer {
   display: grid;
   gap: 2px;
-  padding: 2px 0 0 var(--indent, 30px);
+  padding: 2px 0 0 var(--indent, calc(var(--space-2) + var(--row-lead)));
 }
 
 .answerHead {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 0 0 calc(var(--space-2) - var(--indent, 30px));
+  margin: 0 0 0 calc(var(--space-2) - var(--indent, calc(var(--space-2) + var(--row-lead))));
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -207,8 +208,8 @@
 
 /* In the review feed, actions show on hover and on focus, and always where there is no hover. */
 .feed {
-  /* Inside .feed (which starts at 8px), edge A is 8px (16px) and edge B is 30px (38px). */
-  --indent: 30px;
+  /* Inside .feed (which starts at 8px), edge A is 8px (16px) and edge B is one lead in (36px). */
+  --indent: calc(var(--space-2) + var(--row-lead));
   display: grid;
   gap: var(--space-2);
   margin: 0 calc(var(--space-2) * -1);
@@ -394,10 +395,10 @@
   }
 }
 
-/* A moved connection in Review: where it was, and where the user asked for it. Aligned on edge B (38px). */
+/* A moved connection in Review: where it was, and where the user asked for it. Aligned on edge B (36px). */
 .route {
   margin: 0;
-  padding-left: var(--indent, 30px);
+  padding-left: var(--indent, calc(var(--space-2) + var(--row-lead)));
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
