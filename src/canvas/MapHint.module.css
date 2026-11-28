@@ -19,6 +19,12 @@
   text-wrap: balance;
 }
 
+/* The composed surface's 4px padding would win over this file's left padding, so the doubled class raises it:
+ * 4px of air above and below the words, 12px before them. */
+.hint.hint {
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+}
+
 .close {
   composes: control from '../app/float.module.css';
   flex: none;

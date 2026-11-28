@@ -107,8 +107,8 @@
   flex: none;
   margin: 0 2px;
   color: var(--fg-3);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
 }
 
 .title {
