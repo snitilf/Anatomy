@@ -22,7 +22,6 @@ import { useTabTitle } from './tabTitle'
 import { TipProvider } from './Tip'
 import { TopBar } from './TopBar'
 import { createUi, UiContext, useUi, useUiApi } from './ui'
-import { OverviewPage } from '../overview/OverviewPage'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { useWorkspace } from './workspaceContext'
 
@@ -31,6 +30,8 @@ const Canvas = lazy(() => import('../canvas/Canvas').then((m) => ({ default: m.C
 
 /** The dialog and the text it offers to download load the first time the user opens it. */
 const HowToDialog = lazy(() => import('./HowToDialog').then((m) => ({ default: m.HowToDialog })))
+/** The Overview page: the map does not need it, so it loads the first time the reader turns to it. */
+const OverviewPage = lazy(() => import('../overview/OverviewPage').then((m) => ({ default: m.OverviewPage })))
 
 /** Elements on the map that can hold keyboard focus. */
 const MAP_FOCUS = '.react-flow__node, .react-flow__edge, [data-unit] button, button[data-far-label]'
@@ -272,7 +273,19 @@ function ShellBody() {
                   {scenario && <WalkthroughBar />}
                 </div>
                 <Sidebar />
-                {overview && <OverviewPage />}
+                {overview && (
+                  <ChunkBoundary
+                    fallback={
+                      <p className={styles.mapFailed} role="alert">
+                        The page could not load.
+                      </p>
+                    }
+                  >
+                    <Suspense fallback={null}>
+                      <OverviewPage />
+                    </Suspense>
+                  </ChunkBoundary>
+                )}
               </>
             ) : (
               <EmptyState />

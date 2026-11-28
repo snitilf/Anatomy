@@ -7,8 +7,9 @@ const root = process.cwd()
 
 /**
  * The most that the page may load at start, minified, before compression: the first script and every script it imports
- * statically, because a shared script the bundler splits off still loads before the first paint. Today's build loads about
- * 1,010,500 bytes; the budget leaves about 20,000 bytes for the rest of the control work (D155).
+ * statically, because a shared script the bundler splits off still loads before the first paint. Today's build loads
+ * about 1,014,600 bytes that way: the first script, the shared script it imports (React, Base UI, Zod, React Flow's
+ * core), and three small ones; the budget leaves about 15,000 bytes for the rest of the control work (D155).
  * `chunkSizeWarningLimit` in `vite.config.ts` warns on the first script alone.
  */
 const FIRST_SCRIPT_BUDGET = 1_030_000
@@ -103,17 +104,18 @@ describe('the first script', () => {
     expect(loadedAtStart().has(map!.fileName), 'the map loads at start').toBe(false)
   })
 
-  it('keeps Zod in the first script alone, behind its jitless setup, so the Content Security Policy never sees new Function', () => {
-    // Zod builds a parser with `new Function` unless `src/cli/jitless.ts` turned that off first, and the page's policy blocks it.
-    // Imports run in order, so the setting is safe only while Zod is in the first script, which starts with that module.
-    // A shared script that the bundler splits off holds Zod before the setting runs. Its names survive minifying as strings.
-    const zod = /\$ZodType|ZodError/
-    expect(zod.test(entry.code), 'Zod is in the first script').toBe(true)
-    expect(entry.code.includes('jitless:!0'), 'the first script sets Zod to jitless').toBe(true)
-    for (const name of loadedAtStart()) {
-      const chunk = chunks.find((c) => c.fileName === name)
-      if (!chunk) continue
-      expect(zod.test(chunk.code), `${name} loads at start and holds Zod, before the first script can turn off its code generation`).toBe(false)
+  it('runs every schema behind the jitless setting, so the Content Security Policy never sees new Function', () => {
+    // Zod compiles a fast parser with `new Function` while a schema is defined, and the page's policy blocks that.
+    // The bundler is free to move Zod and the schemas into a script that loads beside the first one and runs before
+    // the entry's own body, so the setting travels with them: `src/board/schema.ts` imports `src/cli/jitless.ts`
+    // before Zod, and every other module that defines a schema imports the board schema first. A script that defines
+    // the board schema must carry the setting itself, whichever script it is. `e2e/csp.spec.ts` watches the running
+    // page for what a text check could miss.
+    const schemaMark = 'documented-intent source needs at least one reference'
+    const defining = chunks.filter((c) => c.code.includes(schemaMark))
+    expect(defining.length, 'no script defines the board schema').toBeGreaterThan(0)
+    for (const chunk of defining) {
+      expect(chunk.code.includes('jitless:!0'), `${chunk.fileName} defines the board schema without turning off Zod's code generation`).toBe(true)
     }
   })
 
