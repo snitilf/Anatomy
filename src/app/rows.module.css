@@ -57,12 +57,14 @@
   box-shadow: var(--ring);
 }
 
-/* The leading glyph slot: 12px, in the quiet color. With the row's 8px gap it makes the lead, and a glyph drawn
- * into it scales to the slot, whatever size its call site names. */
+/* The leading glyph slot: 12px, in the quiet color. With the row's 8px gap it makes the lead.
+ * The icon is drawn at 14px, the size of every row icon, so its stroke keeps the weight of the others. Its 24-unit
+ * grid leaves about 1.2px empty on each side at that size, so a 1px overhang on each side puts the ink on the slot. */
 .icon {
   flex: none;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
+  margin-inline: -1px;
   color: var(--fg-2);
 }
 

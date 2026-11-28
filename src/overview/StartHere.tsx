@@ -55,7 +55,7 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
                 aria-label={`Play ${entry.title}`}
                 onClick={() => onPlay(entry.id, `walk:${entry.id}`)}
               >
-                <Play className={clsx(rowStyles.icon, styles.play)} size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+                <Play className={clsx(rowStyles.icon, styles.play)} size={14} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
                 <span className={styles.title}>{entry.title}</span>
                 <span className={rowStyles.meta}>{plural(entry.steps, 'step', 'steps')}</span>
                 <ArrowRight className={rowStyles.go} size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -70,7 +70,7 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
                 data-lesson-opener={entry.partId}
                 onClick={() => onOpenLesson(entry.lessonId, entry.partId)}
               >
-                <GraduationCap className={rowStyles.icon} size={12} strokeWidth={1.5} aria-hidden="true" />
+                <GraduationCap className={rowStyles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
                 <span className={styles.title}>{entry.title}</span>
                 <span className={rowStyles.meta}>on {entry.partLabel}</span>
                 <span className={rowStyles.end} aria-hidden="true" />

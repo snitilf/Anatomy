@@ -59,7 +59,8 @@ The sizes are `small`, the default, and `large`, and `icon` makes a button squar
 Each size reads its height from `--control-sm`, `--control-md`, or `--control-lg` in `src/styles/tokens.css`: 24, 28, and 32 px with a fine pointer, and 32, 36, and 44 px with a coarse one.
 The area that answers a press grows to `--hit` around the button without changing how it looks.
 A row reads its height from `--row-sm` or `--row-md` in the same way.
-Its leading glyph slot is 12 px and its gap is 8 px, so a row's text starts `--row-lead` (20 px) in from the row's padding edge, and its figure ends `--row-trail` before the other edge: a row that carries no arrow of its own renders the trailing slot empty, so every figure in its list ends on one edge.
+The icon at its start is drawn at 14 px, like every row icon, and overhangs its 12 px slot by the empty margin of the icon's grid.
+With the 8 px gap, a row's text starts `--row-lead` (20 px) in from the row's padding edge, and its figure ends `--row-trail` before the other edge: a row that carries no arrow of its own renders the trailing slot empty, so every figure in its list ends on one edge.
 A `link` button takes no border, so the negative margin at its call site lands its text exactly on the edge the list gives it.
 
 A control answers a press at once: the fill changes on pointer-down with no transition, and a button also scales to 0.97, except with reduced motion.
