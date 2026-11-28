@@ -254,7 +254,7 @@ export function OverviewPage() {
         {board.scope.includes.length > 0 && (
           <div>
             <h3 className={styles.sub}>Covers</h3>
-            <ul className={styles.bullets}>
+            <ul className={styles.bullets} role="list">
               {covers.items.map((t, i) => (
                 <li key={i}>{t}</li>
               ))}
@@ -274,7 +274,7 @@ export function OverviewPage() {
         {board.scope.excludes.length > 0 && (
           <div>
             <h3 className={styles.sub}>Does not cover</h3>
-            <ul className={styles.bullets}>
+            <ul className={styles.bullets} role="list">
               {excludes.items.map((t, i) => (
                 <li key={i}>{t}</li>
               ))}
@@ -321,7 +321,7 @@ export function OverviewPage() {
             return (
               <div key={kind}>
                 <h3 className={styles.sub}>{ITEM_LABEL[kind]}s</h3>
-                <ul className={styles.bullets}>
+                <ul className={styles.bullets} role="list">
                   {items.map((i) => (
                     <li key={i.id}>{i.text}</li>
                   ))}
