@@ -556,7 +556,10 @@ Below 960 px, the page collapses to one 720 px column in the order: head, Needs 
 The page keeps one rule per kind of space, set once on `.page` in `src/overview/Overview.module.css`.
 Sections, the head included, are 40 px apart in every column, as the `gap` of the column, so no section carries an outer margin.
 Each section heading is 15/22 semibold in a box as high as a medium control (28 px, 36 px under a coarse pointer), so the Parts heading, which holds the filter, sits where every other heading does.
-Content starts 4 px under the heading box when it starts with rows, the Needs you card, or the column header, and 8 px when it starts with text.
+Content starts 4 px under the heading box when it starts with rows, the Needs you card, the column header, or a lone link, and 8 px when it starts with text.
+A section's last line sits as far above the bottom of its box as a row's text does: a row carries that air inside it, and a section that ends with text, the card, or a link gets the rest as bottom padding from the row and control tokens, so the space the eye reads between sections stays even.
+Rows that wrap keep a one-line row's air above and below their text.
+In the two-column layout, the main column steps down 2 px so the title's capitals and the rail's first heading share one cap line.
 Sub-groups ("Covers" and "Does not cover", or the kinds of open question) are 16 px apart, each sub-label 4 px above its list.
 Details rows are 28 px at every pointer, since a row of facts is not a control; a row that holds a link is as tall as the link.
 Each column has two left edges: the column edge for headings, sub-labels, and links, and one row lead (20 px) in for row text and bullet text, with every leading glyph and bullet dot centered in the 12 px slot before it.
