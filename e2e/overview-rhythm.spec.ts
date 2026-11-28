@@ -29,7 +29,8 @@ const WIDTHS = [
   { name: 'one-column', width: 1024, height: 768 },
 ] as const
 
-/** Sections whose content starts with rows, a card, or the column header: 4 under the heading box. The rest start with text: 8. */
+/** Sections whose content starts with rows, a card, or the column header: 4 under the heading box. A section that starts
+ * with a lone link ("N on parts") also takes 4, since a link carries its own air as a row does. The rest start with text: 8. */
 const ROW_LED = new Set(['needs', 'start', 'parts', 'between', 'details'])
 
 async function openBoard(page: Page, board: { name: BoardName; file: string }, size?: { width: number; height: number }) {
@@ -76,6 +77,7 @@ function sections(page: Page) {
         heading: h2 ? rect(h2) : undefined,
         block: block ? rect(block) : undefined,
         content: first ? rect(first) : undefined,
+        link: first?.tagName === 'BUTTON',
       }
     })
   })
@@ -128,15 +130,30 @@ for (const board of BOARDS) {
       await test.step('content starts 4 under a heading box, and 8 when it starts with text', () => {
         for (const s of list) {
           if (!s.block || !s.content) continue
-          expectNear(s.content.top - s.block.bottom, ROW_LED.has(s.id) ? 4 : 8, `${where}: ${s.id} heading to content`)
+          expectNear(s.content.top - s.block.bottom, ROW_LED.has(s.id) || s.link ? 4 : 8, `${where}: ${s.id} heading to content`)
         }
       })
+
+      if (size.name === 'wide') {
+        await test.step('the rail heading and the title share one cap line', async () => {
+          // Inter's cap top is (ascent - cap height) below the top of a text range: (0.96875 - 0.7273) of the font size.
+          const caps = await overview.evaluate((root) =>
+            [root.querySelector('h1')!, root.querySelector('aside h2')!].map((el) => {
+              const range = document.createRange()
+              range.selectNodeContents(el.firstChild!)
+              return range.getClientRects()[0]!.top + (0.96875 - 0.7273) * Number.parseFloat(getComputedStyle(el).fontSize)
+            }),
+          )
+          expectEdge(caps[1]!, caps[0]!, `${where}: the rail heading's cap top against the title's`)
+        })
+      }
 
       await test.step('the space the eye reads between sections varies by at most 6 across the page', async () => {
         const gaps = await inkGaps(page)
         const values = gaps.map((g) => g.gap)
-        expect(Math.max(...values) - Math.min(...values), `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(6.5)
+        expect(Math.max(...values) - Math.min(...values), `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(3)
       })
+
     })
 
     test(`${where}: every text, glyph, and figure sits on one of two left edges and two right edges per column`, async ({ page }) => {
@@ -150,6 +167,9 @@ for (const board of BOARDS) {
       for (const t of e.details) expectEdge(t.x, a(true) + 92, `${where}: ${t.what} on the Details value edge`)
       expect(e.figures.length, `${where}: Connections figures`).toBeGreaterThan(0)
       for (const t of e.figures) expectEdge(t.x, e.R - 20, `${where}: ${t.what} one trail inside the filter's right`)
+      // Measured at a fine pointer only. Under a coarse pointer the 32px button, still centered on the slot, ends 2px past
+      // its row's bleed box (inside the page padding); that is accepted, since the button is a ghost at rest and moving it
+      // off the slot center would trade one 2px miss for another.
       for (const t of e.mapButtons) {
         expectEdge(t.x, e.R - 6, `${where}: ${t.what} centered on the trailing slot`)
         expect(t.right, `${where}: ${t.what} inside its row`).toBeLessThanOrEqual(t.rowRight + 0.5)
@@ -199,8 +219,10 @@ function inkGaps(page: Page) {
         const lh = Number.parseFloat(getComputedStyle(parent).lineHeight)
         const range = document.createRange()
         range.selectNodeContents(n)
+        // A clamped paragraph (the goal) still reports the lines it hides: only lines inside its box are read.
+        const box = parent.getBoundingClientRect()
         for (const r of range.getClientRects()) {
-          if (r.width === 0) continue
+          if (r.width === 0 || r.top >= box.bottom) continue
           const mid = (r.top + r.bottom) / 2
           out.push({ top: mid - lh / 2, bottom: mid + lh / 2 })
         }
@@ -380,6 +402,11 @@ test.describe('on a phone', () => {
       const e = await edges(page)
       for (const t of e.onA) expectEdge(t.x, e.A, `${where}: ${t.what} on edge A`)
       for (const t of e.onB) expectEdge(t.x, e.A + 20, `${where}: ${t.what} on edge B`)
+      // A coarse row has 12px of air under its text and a two-line part row 8, so the read between sections may vary
+      // by that much more than on a desktop.
+      const gaps = await inkGaps(page)
+      const values = gaps.map((g) => g.gap)
+      expect(Math.max(...values) - Math.min(...values), `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(6.5)
     })
   }
 })
