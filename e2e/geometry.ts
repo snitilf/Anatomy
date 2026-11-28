@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 /*
  * The measuring kit for the design pass. Geometry is asserted in numbers, never in screenshots.
- * A box edge comes from `getBoundingClientRect`; a text edge comes from the ink of the element's first text node,
+ * A box edge comes from `getBoundingClientRect`; a text edge comes from the advance box of the element's own text (the text range, not the glyph ink),
  * so a link's padding or border never counts as its edge. Measure only after the bundled fonts load (`fontsReady`).
  *
  * The tolerance is 0.5 px: the defects this pass closes sit 1 px out, so a looser tolerance would not see them.
@@ -18,7 +18,7 @@ export interface Box {
   height: number
 }
 
-export interface Ink {
+export interface TextRect {
   left: number
   top: number
   right: number
@@ -33,9 +33,9 @@ export async function box(locator: Locator): Promise<Box> {
   })
 }
 
-/** The ink box of the element's own text: the union of its direct text nodes, so a label split across nodes
+/** The advance box of the element's own text: the union of its direct text nodes, so a label split across nodes
  * (as React renders `on {name}`) still measures as the words the reader sees. Nested elements are not included. */
-export async function textBox(locator: Locator): Promise<Ink> {
+export async function textBox(locator: Locator): Promise<TextRect> {
   return locator.evaluate((el) => {
     const rects: DOMRect[] = []
     for (const node of el.childNodes) {
@@ -54,12 +54,12 @@ export async function textBox(locator: Locator): Promise<Ink> {
   })
 }
 
-/** Where the element's first text begins, in ink. */
+/** Where the element's own text begins. */
 export async function textLeft(locator: Locator): Promise<number> {
   return (await textBox(locator)).left
 }
 
-/** Where the element's first text ends, in ink. */
+/** Where the element's own text ends. */
 export async function textRight(locator: Locator): Promise<number> {
   return (await textBox(locator)).right
 }
@@ -74,7 +74,7 @@ export function expectGap(after: number, before: number, expected: number, what:
   expectEdge(after - before, expected, what)
 }
 
-/** Waits for the bundled fonts, so text ink is measured in the face the reader sees. */
+/** Waits for the bundled fonts, so text is measured in the face the reader sees. */
 export async function fontsReady(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 }

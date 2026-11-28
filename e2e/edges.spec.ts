@@ -89,7 +89,9 @@ test('the sidebar holds one lead and one trailing edge inside every Start here r
     const start = sidebar.getByRole('region', { name: 'Start here' })
     await expect(start).toBeVisible()
     const rows = start.locator('[data-row^="walk:"], [data-row^="lesson:"]')
-    for (let i = 0; i < await rows.count(); i++) {
+    const count = await rows.count()
+    expect(count, `${size.name}: Start here rows`).toBeGreaterThan(0)
+    for (let i = 0; i < count; i++) {
       const row = rows.nth(i)
       const kind = (await row.getAttribute('data-row'))!.startsWith('walk') ? 'walk' : 'lesson'
       const rowBox = await box(row)
@@ -110,8 +112,8 @@ test('the first-run hint gives its words 12px of air past the border, and even a
   const border = await hint.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderLeftWidth))
   const words = hint.locator('span').first()
   expectEdge(await textLeft(words), hintBox.left + border + 12, 'the hint words from the left border')
-  const ink = await textBox(words)
-  expect(Math.abs(ink.top - hintBox.top - (hintBox.bottom - ink.bottom)), 'the hint words top inset vs bottom inset').toBeLessThanOrEqual(1)
+  const text = await textBox(words)
+  expect(Math.abs(text.top - hintBox.top - (hintBox.bottom - text.bottom)), 'the hint words top inset vs bottom inset').toBeLessThanOrEqual(1)
 })
 
 test('the breadcrumb slash sits at the base type size', async ({ page }) => {
