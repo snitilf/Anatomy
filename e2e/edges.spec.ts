@@ -98,7 +98,6 @@ test('the sidebar holds one lead and one trailing edge inside every Start here r
       const meta = kind === 'walk' ? row.getByText(/\d+ steps?/) : row.getByText(/^on /)
       expectEdge(await textRight(meta), rowBox.right - 8 - 20, `${size.name}: ${kind} row figure`)
     }
-    await expectBorderlessLinks(sidebar, `the sidebar at ${size.name}`)
   }
 })
 
@@ -135,6 +134,8 @@ test('a link in the sidebar puts its text on the panel content edge', async ({ p
   await expect(showAll).toBeVisible()
   const edge = await textLeft(sidebar.getByRole('heading', { level: 2 }))
   expectEdge(await textLeft(showAll), edge, 'the sidebar Show all link')
+  // The same layer gives the panel its other links (note actions), and none of them may carry a border.
+  await expectBorderlessLinks(sidebar, 'the sidebar with notes')
 })
 
 test('Tab reaches a Start here row, its arrow shows, and its text does not move', async ({ page }) => {

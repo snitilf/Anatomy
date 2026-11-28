@@ -33,24 +33,24 @@ export async function box(locator: Locator): Promise<Box> {
   })
 }
 
-/** The ink box of the element's first text node: where its words actually start and end. */
+/** The ink box of the element's own text: the union of its direct text nodes, so a label split across nodes
+ * (as React renders `on {name}`) still measures as the words the reader sees. Nested elements are not included. */
 export async function textBox(locator: Locator): Promise<Ink> {
   return locator.evaluate((el) => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      if ((node.textContent ?? '').trim().length === 0) continue
+    const rects: DOMRect[] = []
+    for (const node of el.childNodes) {
+      if (node.nodeType !== Node.TEXT_NODE || (node.textContent ?? '').trim().length === 0) continue
       const range = document.createRange()
       range.selectNodeContents(node)
-      const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0)
-      if (rects.length === 0) continue
-      return {
-        left: Math.min(...rects.map((r) => r.left)),
-        top: Math.min(...rects.map((r) => r.top)),
-        right: Math.max(...rects.map((r) => r.right)),
-        bottom: Math.max(...rects.map((r) => r.bottom)),
-      }
+      rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 0))
     }
-    throw new Error(`no text to measure in ${el.tagName}`)
+    if (rects.length === 0) throw new Error(`no text to measure in ${el.tagName}`)
+    return {
+      left: Math.min(...rects.map((r) => r.left)),
+      top: Math.min(...rects.map((r) => r.top)),
+      right: Math.max(...rects.map((r) => r.right)),
+      bottom: Math.max(...rects.map((r) => r.bottom)),
+    }
   })
 }
 
