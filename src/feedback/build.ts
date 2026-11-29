@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import { computeGeometry, editedId } from '../canvas/buildGraph'
+import { computeGeometry, editedId, type Geometry } from '../canvas/buildGraph'
 import { placeCards } from '../layout/cards'
 import { center, contains, inflate, overlaps, type Point, type Rect } from '../layout/geometry'
 import { fingerprintValue } from '../layer/fingerprint'
@@ -32,8 +32,8 @@ interface Scene {
   part: (id: string) => PartRef | MissingRef
 }
 
-/** The map as a fresh build draws it, for callers that have no map open, such as tests. */
-export function mapSceneOf(board: Board, layer: Layer): MapScene {
+/** The map as a fresh build draws it, for callers that have no map open, such as tests: the cards, the solved lines, and the scene that arrows attach to. */
+export function solveMap(board: Board, layer: Layer): { scene: MapScene; geometry: Geometry } {
   const rects: Record<string, Rect> = placeCards(board, layer)
   for (const p of layer.proposals) rects[p.id] = { x: p.x, y: p.y, width: p.width, height: p.height }
   const geometry = computeGeometry(board, rects, layer.links, undefined, layer.reconnects)
@@ -42,8 +42,10 @@ export function mapSceneOf(board: Board, layer: Layer): MapScene {
     const shape = geometry.edges.get(editedId(r.id)) ?? geometry.edges.get(r.id)
     if (shape) lines.set(r.id, shape.points)
   }
-  return { rects, lines }
+  return { scene: { rects, lines }, geometry }
 }
+
+export const mapSceneOf = (board: Board, layer: Layer): MapScene => solveMap(board, layer).scene
 
 /** The board as the user saw it: every part with its rectangle, and every connection along its drawn line. */
 function sceneOf(board: Board, layer: Layer, map: MapScene = mapSceneOf(board, layer)): Scene {

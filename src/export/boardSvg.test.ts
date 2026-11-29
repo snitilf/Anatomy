@@ -137,7 +137,7 @@ describe('boardToSvg', () => {
     const svg = boardToSvg(board, layer, PALETTE)
     expect(svg).not.toContain('<script')
     expect(svg).not.toContain('<img')
-    expect(svg).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/)
+    expect(svg).not.toMatch(/[^\P{Cc}\t\n\r]/u)
     expect(svg).toContain('&lt;script&gt;')
     expect(svg).toContain('&amp;')
     expect(svg).toContain('&quot;')
