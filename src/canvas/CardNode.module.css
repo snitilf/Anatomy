@@ -247,6 +247,16 @@
   pointer-events: none;
 }
 
+/* A tag that would cover another tag, a group name, or run past the map's edge is left off (`declutterTags`). The tile under the pointer or the selected one shows its tag all the same. */
+.tip[data-crowded] {
+  visibility: hidden;
+}
+
+:global([data-far]) :global(.react-flow__node:hover) .tip[data-crowded],
+:global([data-far]) :global(.react-flow__node.selected) .tip[data-crowded] {
+  visibility: visible;
+}
+
 /*
  * A lit tile that already carries its own name never also gets a tag above it: a step tag never repeats a card name.
  * Hovered or selected, it shows its whole name like any other tile.

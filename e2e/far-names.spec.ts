@@ -234,3 +234,45 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     expect(await viewport(page)).toBe(after)
   })
 })
+
+/** Measures the name tags a far-view walkthrough step leaves up: which ones show, and what they cover or run past. */
+function inspectTags(page: Page) {
+  return page.evaluate(() => {
+    type Box = { left: number; top: number; right: number; bottom: number }
+    const hit = (a: Box, b: Box) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5
+    const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+    const tags = [...document.querySelectorAll<HTMLElement>('.react-flow__node [data-name-tag]')]
+      .filter((el) => getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden')
+      .map((el) => ({ label: el.textContent ?? '', box: el.getBoundingClientRect() }))
+    const names = [...document.querySelectorAll<HTMLElement>('button[data-far-label]')]
+      .filter((el) => getComputedStyle(el).opacity !== '0')
+      .map((el) => ({ label: el.getAttribute('title') ?? '', box: el.getBoundingClientRect() }))
+    const problems: string[] = []
+    for (const [i, tag] of tags.entries()) {
+      for (const other of tags.slice(i + 1)) if (hit(tag.box, other.box)) problems.push(`tag ${tag.label} covers tag ${other.label}`)
+      for (const name of names) if (hit(tag.box, name.box)) problems.push(`tag ${tag.label} covers name ${name.label}`)
+      if (tag.box.left < map.left - 0.5 || tag.box.right > map.right + 0.5 || tag.box.top < map.top - 0.5 || tag.box.bottom > map.bottom + 0.5) problems.push(`tag ${tag.label} runs past the map edge`)
+    }
+    return { shown: tags.length, problems }
+  })
+}
+
+test('far view: the tags of a lit step never cover each other, a group name, or the map edge', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, 'e2e/fixtures/sixty-parts-walkthrough.board.json')
+  await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: /Whole board walk/ }).first().click()
+  await expect(page.getByText(/^1 \/ 4$/)).toBeVisible()
+  for (const step of [2, 3, 4]) {
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByText(new RegExp(`^${step} / 4$`))).toBeVisible()
+    await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
+    // Let the camera land and the tags find their places.
+    await page.waitForTimeout(1200)
+    const result = await inspectTags(page)
+    // The last step lights one tile wide enough to carry its own name, so it has no tag.
+    if (step < 4) expect(result.shown, `tags shown on step ${step}`).toBeGreaterThan(0)
+    expect(result.problems, `step ${step}`).toEqual([])
+  }
+})
