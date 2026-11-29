@@ -177,6 +177,8 @@ export function OverviewPage() {
           {goalOpen ? 'Show less' : 'Show more'}
         </button>
       )}
+      {/* Above the meta line, which keeps its place as the last line of the header and the air under it. */}
+      <WatchBadge />
       <div className={styles.metaLine}>
         {metaItems.map((item, i) => (
           <Fragment key={item.section}>
@@ -196,7 +198,6 @@ export function OverviewPage() {
           </Fragment>
         ))}
       </div>
-      <WatchBadge />
     </header>
   )
 
