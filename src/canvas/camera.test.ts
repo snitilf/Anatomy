@@ -158,6 +158,17 @@ describe('boxInView', () => {
     expect(boxInView(view, area, { x: 0, y: 40, width: 200, height: 600 })).toBe(true)
   })
 
+  // Half a pixel over an edge is rounding, and stays in view. More than that is out, on every side.
+  it.each([
+    ['left', (over: number) => ({ x: -over, y: 100, width: 200, height: 100 })],
+    ['right', (over: number) => ({ x: 800 + over, y: 100, width: 200, height: 100 })],
+    ['top, under the notices', (over: number) => ({ x: 20, y: 40 - over, width: 200, height: 100 })],
+    ['bottom, over the controls', (over: number) => ({ x: 20, y: 540 + over, width: 200, height: 100 })],
+  ] as const)('allows 0.4 px over the %s edge, and not 0.6 px', (_side, at) => {
+    expect(boxInView(view, area, at(0.4))).toBe(true)
+    expect(boxInView(view, area, at(0.6))).toBe(false)
+  })
+
   // A smaller map, with the same notices and bottom controls.
   const map800 = { width: 800, height: 600, top: 40, bottom: 60 }
   it('holds a box that shows whole in the free part of the map', () => {
