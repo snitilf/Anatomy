@@ -106,15 +106,21 @@ describe('a new revision keeps the map still', () => {
     })
   }
 
-  it('holds on the generated boards: nothing moves, and the new part overlaps nothing', () => {
-    for (let seed = 0; seed < GENERATED_BOARDS; seed++) {
-      const board = generatedBoard(seed)
-      if (board.components.length < 3) continue
-      const { before, after, added } = checkRevision(board)
-      expect(relativeMove(before, after).by, `seed ${seed}`).toBeLessThanOrEqual(0.5)
-      for (const [id, r] of Object.entries(after)) if (id !== ADDED) expect(overlaps(added, r), `seed ${seed}: ${id}`).toBe(false)
-    }
-  })
+  // Each board is laid out in full before its revision opens. The boards go in batches of 30, so a busy machine slows a
+  // batch and never makes one case carry every layout.
+  const BATCH = 30
+  for (let first = 0; first < GENERATED_BOARDS; first += BATCH) {
+    const last = Math.min(first + BATCH, GENERATED_BOARDS) - 1
+    it(`holds on generated boards ${first} to ${last}: nothing moves, and the new part overlaps nothing`, () => {
+      for (let seed = first; seed <= last; seed++) {
+        const board = generatedBoard(seed)
+        if (board.components.length < 3) continue
+        const { before, after, added } = checkRevision(board)
+        expect(relativeMove(before, after).by, `seed ${seed}`).toBeLessThanOrEqual(0.5)
+        for (const [id, r] of Object.entries(after)) if (id !== ADDED) expect(overlaps(added, r), `seed ${seed}: ${id}`).toBe(false)
+      }
+    })
+  }
 
   it('places the same way twice, and opening the same revision again stores nothing new', () => {
     const { board } = boards[0]!

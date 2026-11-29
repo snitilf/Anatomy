@@ -7,7 +7,11 @@ import { Drawn, hitsAnyCard, lineHitsCards, Obstacles, pickSides, planEdges, res
 import { groupTitle } from './bands'
 import { minParallel } from '../test/lineMetrics'
 import type { EdgeShape } from './buildGraph'
-import { fastestMs } from '../test/timing'
+import { relativeCost } from '../test/timing'
+
+/** The most the solves on the forty part board may cost, in runs of `referenceWork`. */
+const FULL_LIMIT = 1.5
+const MOVED_LIMIT = 3
 
 const CARD_WIDTH = CARD_SIZE.width
 const CARD_HEIGHT = CARD_SIZE.height
@@ -116,17 +120,19 @@ describe('routeConnection', () => {
   })
 
   it('solves the forty part board quickly, in full and after one card moves', () => {
-    const board = allBoards()[4]!
+    const board = allBoards().find((b) => b.components.length === 40)!
     const rects = placeCards(board, { positions: {}, sizes: {} })
     const id = board.components[5]!.id
     const moved = { ...rects, [id]: { ...rects[id]!, x: rects[id]!.x + 40, y: rects[id]!.y + 300 } }
     const full = computeGeometry(board, rects)
-    // The budgets sit about ten times above a quiet machine, which a slip to a cubic search would still break.
-    const fullMs = fastestMs(() => computeGeometry(board, rects), 400)
-    const partMs = fastestMs(() => computeGeometry(board, moved, [], full), 200)
-    expect(fullMs).toBeLessThan(400)
-    expect(partMs).toBeLessThan(200)
-  })
+    // Timed against a fixed path search in the same process, so a busy machine slows both alike. On a quiet machine the
+    // full solve takes about 0.8 times the reference and the solve after a move about 1.6 times. The limits sit at
+    // about 1.8 times those, so a solve that gets twice as slow fails.
+    expect(relativeCost(() => computeGeometry(board, rects), FULL_LIMIT)).toBeLessThan(FULL_LIMIT)
+    expect(relativeCost(() => computeGeometry(board, moved, [], full), MOVED_LIMIT)).toBeLessThan(MOVED_LIMIT)
+    // The ratio holds on a busy machine, but the time to measure it does not: a loaded run can take a second window, so
+    // the case gets more than the default time.
+  }, 120_000)
 })
 
 describe('labels', () => {

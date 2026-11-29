@@ -100,11 +100,26 @@ const look = (button: Locator) =>
     return { background: style.backgroundColor, transform: style.transform, color: style.color }
   })
 
+/** A color token as the page paints it, so it compares with a computed background. */
+const paint = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('i')
+    probe.style.background = `var(${name})`
+    document.body.append(probe)
+    const color = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return color
+  }, token)
+
+/** Waits until no transition runs on the button, so its paint is the one its state gives it. */
+const atRest = (button: Locator) => expect.poll(() => button.evaluate((el) => el.getAnimations().length)).toBe(0)
+
 /** Hovers a button, waits for the hover to settle, then holds the mouse down on it. The press is read before release and then cancelled. */
 async function press(page: Page, button: Locator) {
   const box = (await button.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.waitForTimeout(250)
+  await expect.poll(() => button.evaluate((el) => el.matches(':hover'))).toBe(true)
+  await atRest(button)
   const rest = await look(button)
   await page.mouse.down()
   const held = await look(button)
@@ -163,7 +178,17 @@ async function startWalkthrough(page: Page) {
   await page.keyboard.press('Enter')
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(bar).toBeVisible()
+  await stepAtRest(page)
   return bar
+}
+
+/**
+ * Waits until the step is at rest: its camera has landed and every line it follows has drawn. A step can glide out of the
+ * far view, which takes the far view's buttons off the page, so the map is read only once it holds still.
+ */
+async function stepAtRest(page: Page) {
+  await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+  await expect(page.locator('.react-flow__edge g[data-highlighted] > path.react-flow__edge-path:not([data-drawn])')).toHaveCount(0)
 }
 
 test.describe('with a fine pointer', () => {
@@ -223,8 +248,6 @@ test.describe('with a fine pointer', () => {
 
   test('the Open menu: its rows are 32 high, and a saved board has small buttons', async ({ page }) => {
     await open(page, REFUND)
-    // A board opened from a file is kept in this browser, so the menu lists it.
-    await page.waitForTimeout(800)
     await page.getByRole('banner').getByRole('button', { name: /Local file/ }).click()
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
@@ -233,11 +256,11 @@ test.describe('with a fine pointer', () => {
       const row = menu.getByRole('button', { name })
       if (await row.count()) expect((await row.boundingBox())!.height).toBe(32)
     }
+    // A board opened from a file is kept in this browser, so the menu lists it once the save has landed.
     const saved = menu.getByRole('button', { name: /^Open Refund approval/ })
-    if (await saved.count()) {
-      expect((await saved.boundingBox())!.height).toBe(24)
-      expect((await menu.getByRole('button', { name: /^Delete Refund approval/ }).boundingBox())!.height).toBe(24)
-    }
+    await expect(saved).toBeVisible()
+    expect((await saved.boundingBox())!.height).toBe(24)
+    expect((await menu.getByRole('button', { name: /^Delete Refund approval/ }).boundingBox())!.height).toBe(24)
     await expectSizes(menu)
   })
 
@@ -259,6 +282,7 @@ test.describe('with a fine pointer', () => {
     await expect(done).toBeVisible()
     await expect(done).toBeFocused()
     expect((await done.boundingBox())!.height).toBe(24)
+    await stepAtRest(page)
     await expectSizes(page)
     await page.keyboard.press('Enter')
     await expect(bar).toBeHidden()
@@ -304,16 +328,46 @@ test.describe('with a fine pointer', () => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await expect(page.getByRole('menu')).toBeVisible()
     await expect(trigger).toHaveAttribute('data-popup-open', '')
-    await page.waitForTimeout(250)
+    await atRest(trigger)
     const over = await look(trigger)
     // Away from the trigger, the menu stays open and the trigger shows the open fill alone.
     await page.mouse.move(box.x - 300, box.y + 400)
-    await page.waitForTimeout(250)
+    await expect.poll(() => trigger.evaluate((el) => el.matches(':hover'))).toBe(false)
+    await atRest(trigger)
     await expect(page.getByRole('menu')).toBeVisible()
     const away = await look(trigger)
     expect(over.background).toBe(away.background)
     expect(over.color).toBe(away.color)
     await page.keyboard.press('Escape')
+  })
+
+  test('a tooltip never makes its button look pressed, and an open menu still does', async ({ page }) => {
+    await open(page, REFUND)
+    const hover = await paint(page, '--hover')
+    const active = await paint(page, '--active')
+    expect(hover).not.toBe(active)
+    const bar = await startWalkthrough(page)
+    // Close has a tooltip and nothing else. Settings has a tooltip and opens a menu.
+    for (const button of [bar.getByRole('button', { name: 'Close' }), page.getByRole('banner').getByRole('button', { name: 'Settings' })]) {
+      const box = (await button.boundingBox())!
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await expect(page.getByRole('tooltip')).toBeVisible()
+      await atRest(button)
+      expect((await look(button)).background).toBe(hover)
+      await page.mouse.move(box.x - 300, box.y + 300)
+      await expect(page.getByRole('tooltip')).toBeHidden()
+    }
+    const settings = page.getByRole('banner').getByRole('button', { name: 'Settings' })
+    await settings.click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.mouse.move(10, 450)
+    await expect.poll(() => settings.evaluate((el) => el.matches(':hover'))).toBe(false)
+    await atRest(settings)
+    expect((await look(settings)).background).toBe(active)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toBeHidden()
+    await atRest(settings)
+    expect((await look(settings)).background).not.toBe(active)
   })
 
   test('a press answers at once: the primary, default, quiet, and link variants each change on the way down', async ({ page }) => {
