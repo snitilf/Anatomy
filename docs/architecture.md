@@ -572,8 +572,25 @@ The sidebar starts with a 40 px header row that stays pinned on desktop and on t
 When a part, connection, bundle, or user item is selected, the left side of the header shows a quiet `Board` button that clears the selection; otherwise it shows `Board` (or `Review`).
 The right side of the header renders the `Segmented` switch (`Details` and `Review`) only when Review has entries, so no disabled tab appears on boards with nothing to review and nothing shifts when a revision arrives.
 The app keeps the width of the sidebar (300 to 520) and whether it is open, for each browser.
-On a screen 760 px wide or less, the sidebar is a bottom sheet with three stops.
+The sidebar has three layouts, set by the window width.
+At 1100 px or more, it is docked beside the map.
+Between 760 px and 1100 px, it is a drawer over the right edge of the map.
+At 760 px or less, it is a bottom sheet with three stops.
 The user drags the sheet by its header only.
+
+The drawer starts closed on every board, so the map has the whole panel.
+The app does not keep the state of the drawer, and the docked choice stays as the user left it.
+The drawer opens when the user presses the sidebar button or `]`, or selects a part, a connection, or another item.
+It stays closed while a walkthrough plays.
+It closes with the button, with `]`, with the first `Escape`, or with a click on the empty map.
+A second `Escape` clears the selection.
+There is no scrim and no focus trap, so the map stays usable beside the drawer.
+The map does not resize or move when the drawer opens, with one exception: a selected part under the drawer glides to the left of it.
+`--cover-right` on the `main` element holds the width of the open drawer.
+The zoom bar, the "hidden" notice, the tool bar, the hint, the walkthrough bar, and the notices read it, so none of them sits under the drawer.
+The drawer slides in 200 ms.
+It does not move after a key press, and under `prefers-reduced-motion: reduce` it fades.
+When the window enters the mid range, the drawer closes.
 
 Every view in the sidebar aligns its content to two left edges (16 px and 36 px: the panel edge, and one row lead further in), uses 13 px semibold section headings with trailing chevrons and 20 px between sections, and drops hairlines between sections.
 With nothing selected, the board view shows the title, full goal, one meta line (`boardMeta` in `src/inspector/boardMeta.ts`), a quiet "Watching <folder>/.anatomy/board.json" line while a repository folder is open (`WatchBadge` in `src/app/WatchBadge.tsx`; one line, where a long folder name gives way at its end and the file always shows whole), the shared Start here section (`src/overview/StartHere.tsx`, showing walkthrough scenarios and interactive lessons), Yours, and Notes.
