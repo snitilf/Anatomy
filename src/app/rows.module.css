@@ -61,9 +61,10 @@
  * The icon is drawn at 14px, the size of every row icon, so its stroke keeps the weight of the others. Its 24-unit
  * grid leaves about 1.2px empty on each side at that size, so a 1px overhang on each side puts the ink on the slot. */
 .icon {
+  --glyph: 14px;
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: var(--glyph);
+  height: var(--glyph);
   margin-inline: -1px;
   color: var(--fg-2);
 }
@@ -79,9 +80,10 @@
 }
 
 .go {
+  --glyph: 12px;
   flex: none;
-  width: 12px;
-  height: 12px;
+  width: var(--glyph);
+  height: var(--glyph);
   margin-left: auto;
   color: var(--fg-3);
   opacity: 0;
@@ -97,6 +99,28 @@
 .end {
   flex: none;
   width: 12px;
+}
+
+/* A row whose text may wrap (`wrap`): the text keeps a one-line row's air above and below it, a figure shares the
+ * first line's baseline, and the glyph, the arrow, and an empty trailing slot sit on that first line, not on the
+ * middle of the block. */
+.wrap {
+  align-items: first baseline;
+  padding-block: calc((var(--size) - var(--leading-md)) / 2);
+  line-height: var(--leading-md);
+}
+
+/* The figure's own line box is a small one, so sharing the baseline never makes the row taller. */
+.wrap > .meta {
+  line-height: var(--leading-sm);
+}
+
+.wrap > :is(.icon, .go, .end) {
+  align-self: flex-start;
+}
+
+.wrap > :is(.icon, .go) {
+  margin-top: calc((var(--leading-md) - var(--glyph)) / 2);
 }
 
 .row:focus-visible .go {

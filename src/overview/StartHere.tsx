@@ -50,7 +50,7 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
             <li key={`walk:${entry.id}`}>
               <button
                 type="button"
-                className={clsx(rowStyles.row, compact && rowStyles.sm, rowClassName)}
+                className={clsx(rowStyles.row, rowStyles.wrap, compact && rowStyles.sm, rowClassName)}
                 data-row={`walk:${entry.id}`}
                 aria-label={`Play ${entry.title}`}
                 onClick={() => onPlay(entry.id, `walk:${entry.id}`)}
@@ -65,7 +65,7 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
             <li key={`lesson:${entry.partId}`}>
               <button
                 type="button"
-                className={clsx(rowStyles.row, compact && rowStyles.sm, rowClassName)}
+                className={clsx(rowStyles.row, rowStyles.wrap, compact && rowStyles.sm, rowClassName)}
                 data-row={`lesson:${entry.partId}`}
                 data-lesson-opener={entry.partId}
                 onClick={() => onOpenLesson(entry.lessonId, entry.partId)}
