@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import boardFormat from '../../docs/board-format.md?raw'
+import guide from '../../docs/authoring-guide.md?raw'
+import { parseBoard } from '../board/validate'
 import { runAnatomy } from './anatomy'
 import { baseBoard, memoryIo } from './corpus'
 
@@ -85,6 +88,48 @@ describe('stale matching', () => {
   it('ignores references with no path, or only a dot', () => {
     const board = boardWith({ cart: [undefined, '.', './'], api: ['src/api/'] })
     expect(ids('src/api/a.ts\nanything/else.ts\n', board)).toEqual(['api'])
+  })
+
+  it('matches the old name of a renamed file when git lists both names, as --no-renames does', () => {
+    const board = boardWith({ cart: ['src/cart/Cart.tsx'], api: ['src/api/order.ts'] })
+    // git diff --name-only --no-renames prints the old name and the new name of a moved file.
+    const result = json('src/cart/Cart.tsx\nsrc/cart/Basket.tsx\n', [], board)
+    expect(result.parts).toEqual([{ id: 'cart', label: 'Cart', paths: ['src/cart/Cart.tsx'], omittedPaths: 0 }])
+    expect(ids('src/api/order.ts\nsrc/api/orders.ts\n', board)).toEqual(['api'])
+  })
+
+  it('reads paths that end with a NUL, as git diff -z prints them, and keeps non-ASCII names whole', () => {
+    const board = boardWith({ cart: ['src/café.ts'], api: ['src/api/'] })
+    expect(json('src/café.ts\0src/api/a.ts\0README.md\0', [], board).parts.map((p) => [p.id, p.paths])).toEqual([
+      ['cart', ['src/café.ts']],
+      ['api', ['src/api/a.ts']],
+    ])
+    expect(ids('src/café.ts\n\0\0src/api/a.ts', board)).toEqual(['cart', 'api'])
+    // A name with spaces or a backslash is one path, not several.
+    expect(ids('docs/my notes.md\0', boardWith({ cart: ['docs/my notes.md'] }))).toEqual(['cart'])
+  })
+
+  it('ignores a line number or an anchor at the end of a reference', () => {
+    const board = boardWith({
+      cart: ['src/cart/Cart.tsx:42'],
+      api: ['src/api/order.ts:10-30'],
+      payment: ['src/payment/charge.ts:10:5', 'src/payment/retry.ts#L10-L30'],
+      database: ['db/schema.sql#users'],
+    })
+    expect(ids('src/cart/Cart.tsx\nsrc/api/order.ts\nsrc/payment/charge.ts\nsrc/payment/retry.ts\ndb/schema.sql\n', board)).toEqual(['cart', 'api', 'payment', 'database'])
+    // Only the end of a reference is read, and only a number: a changed path keeps its name as it is.
+    expect(ids('src/cart/Cart.tsx:42\n', board)).toEqual([])
+    expect(ids('src/api/order.ts:ten\n', boardWith({ api: ['src/api/order.ts:ten'] }))).toEqual(['api'])
+    expect(ids('v2:3/file.ts\n', boardWith({ api: ['v2:3/file.ts'] }))).toEqual(['api'])
+  })
+
+  it('matches a folder with or without a trailing slash, and the folder itself', () => {
+    const board = boardWith({ cart: ['vendor/lib/'], api: ['vendor/lib'], payment: ['vendor/other/'] })
+    // git prints a changed submodule as the folder, with no slash.
+    expect(ids('vendor/lib\n', board)).toEqual(['cart', 'api'])
+    expect(ids('vendor/lib/a.c\n', board)).toEqual(['cart', 'api'])
+    expect(ids('vendor/library/a.c\n', board)).toEqual([])
+    expect(ids('vendor/other\n', board)).toEqual(['payment'])
   })
 
   it('lists each part once, in board order, with the paths it matched in input order and no repeats', () => {
@@ -189,7 +234,7 @@ describe('stale errors', () => {
     expect(result).toEqual({ code: 2, stdout: '', stderr: 'Cannot read the changed paths from stdin: nothing was piped in.\n' })
   })
 
-  it('exits 2 when the paths are more than one patch could hold', () => {
+  it('exits 2 when stdin has more than 1,000,000 bytes of paths', () => {
     const result = stale(`${'src/a.ts\n'.repeat(200_000)}`)
     expect(result.code).toBe(2)
     expect(result.stderr).toMatch(/^Too many changed paths: stdin has more than 1,000,000 bytes\./)
@@ -238,11 +283,37 @@ describe('stale reads nothing but the board', () => {
     expect(ids('docs/shop.md\n', JSON.stringify(baseBoard()))).toEqual(['warehouse'])
   })
 
-  it('answers quickly for many paths', () => {
-    const input = `${Array.from({ length: 20_000 }, (_, i) => `packages/p${i % 50}/src/file-${i}.ts`).join('\n')}\n`
+  it('answers in a few seconds on the largest board with the most input', { timeout: 20_000 }, () => {
+    // 60 parts with 10 references each: files, folders with and without a slash, and a line number.
+    const board = baseBoard()
+    board.components = Array.from({ length: 60 }, (_, i) => ({
+      id: `part-${i}`,
+      label: `Part ${i}`,
+      summary: 'A part.',
+      source: {
+        kind: 'documented-intent',
+        references: Array.from({ length: 10 }, (_, j) => ({ label: `Ref ${j}`, path: [`pkg/p${i}/m${j}/`, `pkg/p${i}/m${j}`, `pkg/p${i}/file-${j}.ts:7`][j % 3] })),
+      },
+    }))
+    board.relationships = []
+    board.items = []
+    board.scenarios = []
+    board.groups = []
+    expect(parseBoard(JSON.stringify(board)).ok).toBe(true)
+    // About 1,000,000 bytes, the most that stdin takes: short paths, some inside folders that a part cites.
+    const lines: string[] = []
+    let bytes = 0
+    for (let n = 0; bytes < 990_000; n++) {
+      const line = n % 2 === 0 ? `pkg/p${n % 60}/m${n % 10}/deep/f${n}.ts` : `other/${n}.ts`
+      lines.push(line)
+      bytes += line.length + 1
+    }
     const started = performance.now()
-    expect(stale(input).code).toBe(0)
-    expect(performance.now() - started).toBeLessThan(2000)
+    const result = json(`${lines.join('\n')}\n`, [], JSON.stringify(board))
+    expect(performance.now() - started).toBeLessThan(10_000)
+    expect(result.changed).toBe(lines.length)
+    expect(result.parts.length).toBeGreaterThan(0)
+    expect(result.parts.every((p) => p.paths.every((path) => path.startsWith('pkg/')))).toBe(true)
   })
 })
 
@@ -252,5 +323,21 @@ describe('stale in the help text', () => {
     expect(help).toMatch(/^ {2}stale +\S/m)
     expect(help).toMatch(/--json .*\bstale\b/)
     expect(help).toMatch(/--board .*\bstale\b/)
+  })
+})
+
+describe('stale in the docs', () => {
+  // git prints only the new name of a moved file unless --no-renames is set, and quotes unusual names unless -z is set.
+  const recipe = 'git diff --name-only --no-renames -z main | node .anatomy/anatomy.mjs stale'
+
+  it('gives the git command that lists the old name of a renamed file and raw names', () => {
+    expect(boardFormat).toContain(recipe)
+    expect(guide).toContain(recipe)
+    for (const text of [boardFormat, guide]) expect(text).not.toMatch(/git diff --name-only main/)
+  })
+
+  it('says that only the references of parts are checked, and that a path is relative to the repository root', () => {
+    expect(boardFormat).toMatch(/references of parts, not of connections/)
+    expect(boardFormat).toMatch(/relative to the root of the repository/)
   })
 })
