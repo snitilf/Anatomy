@@ -7,7 +7,7 @@ import { Segmented, type SegmentedOption } from '../app/Segmented'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { SIDEBAR, useUi, useUiApi } from '../app/ui'
-import { usePhone } from '../app/usePhone'
+import { useMid, usePhone } from '../app/usePhone'
 import { findItem } from '../layer/edits'
 import type { Layer, Target } from '../layer/model'
 import type { Board } from '../board/schema'
@@ -250,16 +250,50 @@ function ResizeHandle() {
   )
 }
 
-/** The right sidebar on a wide screen, and a bottom sheet on a phone. */
+/** At mid width a part chosen anywhere opens the drawer. The board does not, and neither does a choice during a walkthrough, where the bar has the step. */
+function DrawerFollowsSelection() {
+  const ui = useUiApi()
+  const key = useAppStore((s) => selectionKey(s.selection))
+  const playing = useAppStore((s) => s.scenario !== undefined)
+  const previous = useRef(key)
+  useEffect(() => {
+    if (previous.current === key) return
+    previous.current = key
+    if (key !== 'board' && !playing) ui.setSidebarOpen(true)
+  }, [key, playing, ui])
+  return null
+}
+
+/** The right sidebar on a wide screen, a drawer over the map at mid width, and a bottom sheet on a phone. */
 export function Sidebar() {
   const open = useUi((u) => u.sidebar.open)
+  const drawer = useUi((u) => u.drawer)
+  const instant = useUi((u) => u.drawerInstant)
   const phone = usePhone()
+  const mid = useMid()
   // The Overview page covers the map, so the sidebar stays mounted but out of reach.
   const behind = useUi((u) => u.view === 'overview')
   if (phone) return <Sheet body={(header) => <Body header={header} />} inert={behind} />
+  if (mid)
+    return (
+      <aside
+        id="sidebar"
+        className={clsx(styles.panel, styles.drawer)}
+        aria-label="Sidebar"
+        data-testid="inspector"
+        data-drawer=""
+        data-open={drawer || undefined}
+        data-instant={instant || undefined}
+        inert={behind || !drawer}
+      >
+        <ResizeHandle />
+        <Body />
+        <DrawerFollowsSelection />
+      </aside>
+    )
   if (!open) return null
   return (
-    <aside className={styles.panel} aria-label="Sidebar" data-testid="inspector" inert={behind}>
+    <aside id="sidebar" className={styles.panel} aria-label="Sidebar" data-testid="inspector" inert={behind}>
       <ResizeHandle />
       <Body />
     </aside>

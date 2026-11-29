@@ -15,7 +15,7 @@ import { useAppStore } from './store'
 import { Tip } from './Tip'
 import { ViewTabs } from './ViewTabs'
 import styles from './TopBar.module.css'
-import { useUi } from './ui'
+import { useSidebarShown, useUi } from './ui'
 import { useWorkspace } from './workspaceContext'
 
 /** The mark and where the board came from: the folder's name, a file, or an example. It opens the Open popover. */
@@ -37,7 +37,7 @@ function Crumb() {
 
 export function TopBar() {
   const title = useAppStore((s) => s.board?.title)
-  const open = useUi((u) => u.sidebar.open)
+  const open = useSidebarShown()
   const view = useUi((u) => u.view)
   const menu = useCommand('menu')
   const sidebar = useCommand('sidebar.toggle')
@@ -102,6 +102,7 @@ export function TopBar() {
                   onClick={sidebar.run}
                   aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
                   aria-pressed={open}
+                  aria-controls="sidebar"
                 >
                   <PanelRight size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>

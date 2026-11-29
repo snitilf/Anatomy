@@ -33,6 +33,16 @@
   grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
 }
 
+/* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. The 440px is the least room
+ * that holds the zoom bar, the "hidden" pill, and their gaps. */
+.main[data-drawer-open] {
+  --cover-right: min(var(--sidebar-width), calc(100% - 440px));
+}
+
+.main[data-drawer-open] .notices {
+  right: calc(var(--cover-right) + 12px);
+}
+
 /* The Overview page covers the panel, so the notices that float over the map reach across it too. */
 .main[data-view='overview'] .notices {
   right: 12px;

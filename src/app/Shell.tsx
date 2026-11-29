@@ -23,6 +23,7 @@ import { useTabTitle } from './tabTitle'
 import { TipProvider } from './Tip'
 import { TopBar } from './TopBar'
 import { createUi, UiContext, useUi, useUiApi } from './ui'
+import { useMid } from './usePhone'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { showView } from './viewActions'
 import { useWorkspace } from './workspaceContext'
@@ -112,6 +113,8 @@ function ShellBody() {
   const dispatch = useAppDispatch()
   const uiApi = useUiApi()
   const sidebar = useUi((u) => u.sidebar)
+  const drawer = useUi((u) => u.drawer)
+  const mid = useMid()
   const howTo = useUi((u) => u.howToOpen)
   const [howToSeen, setHowToSeen] = useState(false)
   if (howTo && !howToSeen) setHowToSeen(true)
@@ -126,6 +129,11 @@ function ShellBody() {
   const restoreFocus = useRef(false)
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
+
+  // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room.
+  useEffect(() => {
+    if (mid) uiApi.setSidebarOpen(false)
+  }, [mid, uiApi])
 
   const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside h2') ?? null
   const focusIfLost = (target: HTMLElement | null) => {
@@ -272,7 +280,8 @@ function ShellBody() {
           ref={main}
           className={styles.main}
           data-empty={hasBoard ? undefined : ''}
-          data-sidebar={hasBoard && sidebar.open ? '' : undefined}
+          data-sidebar={hasBoard && !mid && sidebar.open ? '' : undefined}
+          data-drawer-open={hasBoard && mid && drawer && !overview ? '' : undefined}
           data-playing={scenario ? '' : undefined}
           data-view={hasBoard ? (overview ? 'overview' : 'map') : undefined}
           style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}
