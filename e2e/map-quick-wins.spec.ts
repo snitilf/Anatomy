@@ -112,7 +112,7 @@ for (const size of WINDOWS) {
           for (const control of read.controls) expect(overlap(t, control), 'not over a toolbar').toBe(false)
           if (read.bar) expect(t.bottom, 'above the walkthrough bar').toBeLessThanOrEqual(read.bar.top)
           // The room the fit keeps free at the bottom: no card is in it. A walkthrough bar takes the bottom of the map
-          // over the cards, and the bar keeping clear of the lit parts is step 20.1, so the cards are checked without it.
+          // over the cards, and walkthrough-framing.spec.ts checks the bar against the lit parts, so the cards are checked without it.
           if (!bar) for (const card of read.cards) expect(overlap(t, card), `not over the card ${card.id}`).toBe(false)
           if (!bar) {
             const lowest = Math.max(...read.cards.map((c) => c.bottom))
