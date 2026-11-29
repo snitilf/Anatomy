@@ -10,8 +10,8 @@ import type { EdgeShape } from './buildGraph'
 import { relativeCost } from '../test/timing'
 
 /** The most the solves on the forty part board may cost, in runs of `referenceWork`. */
-const FULL_LIMIT = 3.7
-const MOVED_LIMIT = 7.2
+const FULL_LIMIT = 1.5
+const MOVED_LIMIT = 3
 
 const CARD_WIDTH = CARD_SIZE.width
 const CARD_HEIGHT = CARD_SIZE.height
@@ -126,8 +126,8 @@ describe('routeConnection', () => {
     const moved = { ...rects, [id]: { ...rects[id]!, x: rects[id]!.x + 40, y: rects[id]!.y + 300 } }
     const full = computeGeometry(board, rects)
     // Timed against a fixed path search in the same process, so a busy machine slows both alike. On a quiet machine the
-    // full solve takes about 2.3 times the reference and the solve after a move about 4.5 times. The limits sit at 1.6
-    // times those, so a solve that gets twice as slow fails.
+    // full solve takes about 0.8 times the reference and the solve after a move about 1.6 times. The limits sit at
+    // about 1.8 times those, so a solve that gets twice as slow fails.
     expect(relativeCost(() => computeGeometry(board, rects), FULL_LIMIT)).toBeLessThan(FULL_LIMIT)
     expect(relativeCost(() => computeGeometry(board, moved, [], full), MOVED_LIMIT)).toBeLessThan(MOVED_LIMIT)
     // The ratio holds on a busy machine, but the time to measure it does not: a loaded run can take a second window, so
