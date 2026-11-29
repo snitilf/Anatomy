@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { open, pickPart, viewport } from './helpers.ts'
@@ -190,6 +190,52 @@ test.describe('with motion', () => {
     const states = await cameraStates(page)
     expect(states.slice(seen)).toEqual(['gliding', 'settled'])
     await allInside(page, board, scenario.steps[2]!.highlight, 'after the retarget')
+  })
+
+  test('a reader who takes over mid-glide stops it, and the next step is judged where the camera is', async ({ page }, info) => {
+    // The refund board with a walkthrough of two steps: the whole board, then one part.
+    const board = raw(REFUND)
+    const walk = { id: 'whole-then-one', title: 'Whole then one', steps: [{ caption: 'The whole board.', highlight: [] }, { caption: 'The ledger.', highlight: ['payout-ledger'] }] }
+    const file = info.outputPath('whole-then-one.board.json')
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(REFUND, 'utf8')), scenarios: [walk] }))
+    await open(page, file)
+    // A reader zooms in, so the first step, the whole board, has to glide out.
+    await zoomIn(page, 6)
+    const map = page.locator('.react-flow')
+    await page.keyboard.press('ControlOrMeta+k')
+    const menu = page.getByRole('dialog', { name: 'Command menu' })
+    await menu.getByRole('combobox').fill(`Play ${walk.title}`)
+    await page.keyboard.press('Enter')
+    await expect(map).toHaveAttribute('data-camera', 'gliding')
+    // The reader wheels in on the corner away from the ledger, mid-glide. The glide is over at once.
+    const box = (await map.boundingBox())!
+    const ledger = (await page.locator('.react-flow__node-card[data-id="payout-ledger"]').boundingBox())!
+    const corner = { x: ledger.x + ledger.width / 2 < box.x + box.width / 2 ? box.x + box.width - 40 : box.x + 40, y: ledger.y + ledger.height / 2 < box.y + box.height / 2 ? box.y + box.height - 120 : box.y + 120 }
+    // Six wheel notches in one go, so they land well inside the 300 ms glide, and the camera state read at once after them.
+    const state = await page.evaluate(({ x, y }) => {
+      const el = document.querySelector('.react-flow')!
+      for (let i = 0; i < 6; i++) el.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: -120, bubbles: true, cancelable: true }))
+      return el.getAttribute('data-camera')
+    }, corner)
+    expect(state).toBe('settled')
+    expect(Object.values(await inside(page, ['payout-ledger']))).toEqual([false])
+    // The next step is judged where the camera is now, not where the stopped glide was going: it brings the ledger in.
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('region', { name: `Walkthrough: ${walk.title}` }).getByText('2 / 2')).toBeVisible()
+    await settled(page)
+    await allInside(page, board, ['payout-ledger'], 'after the reader took over')
+  })
+
+  test('a whole-board step on a view that already shows the whole board marks no glide', async ({ page }) => {
+    const board = raw(SIXTY_WALK)
+    await open(page, SIXTY_WALK)
+    await watchCamera(page)
+    const before = await viewport(page)
+    // The first step names no part: it is the whole board, which the board opened on.
+    await play(page, board.scenarios[0]!.title)
+    await settled(page)
+    expect(await cameraStates(page)).toEqual(['settled'])
+    expect(await viewport(page)).toBe(before)
   })
 
   test('the followed line draws once and then rests', async ({ page }) => {
