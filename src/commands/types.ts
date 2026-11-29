@@ -14,6 +14,8 @@ export interface ShellActions {
   /** Focus returns to whatever started the walkthrough. */
   closeWalkthrough(): void
   playWalkthrough(id: string): void
+  /** Plays the first walkthrough of this board as soon as it opens, on the map. */
+  playFirstWalkthroughOf(boardId: string): void
   copyPrompt(): void
 }
 

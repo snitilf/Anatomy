@@ -24,6 +24,7 @@ import { TipProvider } from './Tip'
 import { TopBar } from './TopBar'
 import { createUi, UiContext, useUi, useUiApi } from './ui'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
+import { showView } from './viewActions'
 import { useWorkspace } from './workspaceContext'
 
 /** The map view, React Flow, and the whiteboard tools. The start screen needs none of them, so they load when a board opens. */
@@ -118,6 +119,8 @@ function ShellBody() {
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const playOrigin = useRef<HTMLElement | null>(null)
+  /** The board whose first walkthrough plays once it opens. */
+  const pendingPlay = useRef<string | undefined>(undefined)
   // The card or connection that last had focus, so Escape can give focus back to it.
   const lastOnMap = useRef<HTMLElement | null>(null)
   const restoreFocus = useRef(false)
@@ -142,6 +145,19 @@ function ShellBody() {
     // focusIfLost only reads refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasBoard])
+
+  // A board asked to play its first walkthrough when it opens, from the start screen, plays it now on the map. Any other
+  // board opening drops the wish.
+  useEffect(() => {
+    if (boardId === undefined) return
+    const wanted = pendingPlay.current
+    pendingPlay.current = undefined
+    if (wanted !== boardId) return
+    const first = store.getState().board?.scenarios[0]
+    if (!first) return
+    showView(uiApi, boardId, 'map')
+    dispatch({ type: 'scenarioStarted', id: first.id })
+  }, [boardId, store, uiApi, dispatch])
 
   // After the player closes, focus goes back to the Play button, or to the panel heading if that button is gone.
   useEffect(() => {
@@ -180,8 +196,15 @@ function ShellBody() {
       },
       playWalkthrough: (id) => {
         const active = document.activeElement
-        playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null
+        // The next walkthrough, played from the bar of the last one, gives focus back where the first one started.
+        const fromBar = active instanceof HTMLElement && active.closest('[data-walkthrough]') !== null
+        if (!fromBar) playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null
         dispatch({ type: 'scenarioStarted', id })
+      },
+      playFirstWalkthroughOf: (id) => {
+        pendingPlay.current = id
+        // Nothing on the start screen outlives the board, so Close gives focus to the sidebar heading.
+        playOrigin.current = null
       },
       copyPrompt: () => {
         // The copy runs first, inside the click, where the browser still allows it.
