@@ -63,7 +63,7 @@ export interface AppState {
   /** What the latest re-import added, removed, and changed. */
   changes?: ReturnType<typeof diffBoards>
   warnings: BoardProblem[]
-  openErrors?: { fileName: string; errors: BoardProblem[] }
+  openErrors?: { fileName: string; errors: BoardProblem[]; omitted?: number }
   selection?: Selection
   /** The revision had no room for a new part in its group, so the layout was tidied. One undo puts the still layout back. */
   roomMade?: true
@@ -128,7 +128,7 @@ export type Action =
   | { type: 'feedbackSent'; sent: Sent }
   | { type: 'undo' }
   | { type: 'redo' }
-  | { type: 'openFailed'; fileName: string; errors: BoardProblem[] }
+  | { type: 'openFailed'; fileName: string; errors: BoardProblem[]; /** How many problems the list leaves out, when the check knows. */ omitted?: number }
   | { type: 'dismissErrors' }
   | { type: 'dismissWarnings' }
   | { type: 'select'; selection: Selection | undefined }
@@ -299,7 +299,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return action.problem ? { ...rest, boardProblem: action.problem } : rest
     }
     case 'openFailed':
-      return { ...state, openErrors: { fileName: action.fileName, errors: action.errors } }
+      return { ...state, openErrors: { fileName: action.fileName, errors: action.errors, ...(action.omitted === undefined ? {} : { omitted: action.omitted }) } }
     case 'dismissErrors': {
       const { openErrors: _dropped, ...rest } = state
       return rest

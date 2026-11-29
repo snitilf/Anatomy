@@ -128,6 +128,18 @@ test.describe('copy the problems', () => {
     expect(text).toContain('1. The file is not valid JSON')
   })
 
+  test('the count is the total when the list is capped, and the copied text says it', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto('/')
+    await page.getByLabel('Board file').setInputFiles('e2e/fixtures/many-errors.board.json')
+    const panel = page.getByRole('alert')
+    const left = Number((await panel.getByText(/^\d+ more problems are not shown\.$/).textContent())!.split(' ')[0])
+    expect(left).toBeGreaterThan(0)
+    await expect(panel.getByText(`${25 + left} problems`, { exact: true })).toBeVisible()
+    await panel.getByRole('button', { name: COPY }).click()
+    expect((await clipboard(page)).split('\n')[0]).toBe(`Anatomy did not open many-errors.board.json. It has ${25 + left} problems. Here are the first 25:`)
+  })
+
   test('a board that does open shows no such button', async ({ page }) => {
     await page.goto('/')
     await page.getByLabel('Board file').setInputFiles('e2e/fixtures/url-shortener.board.json')
@@ -172,3 +184,31 @@ for (const size of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   })
 }
+
+test('at phone width the file name in the headline breaks after a slash, not inside a word', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openAsFolder(page, await brokenBoard())
+  const title = page.getByRole('alert').getByRole('heading')
+  await expect(title).toContainText('shop/.anatomy/board.json')
+  const breaks = await title.locator('span').first().evaluate((el) => {
+    const node = el
+    const text = node.textContent ?? ''
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+    const tops: { char: string; top: number }[] = []
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      const data = (t as Text).data
+      for (let i = 0; i < data.length; i++) {
+        const range = document.createRange()
+        range.setStart(t, i)
+        range.setEnd(t, i + 1)
+        const rect = range.getClientRects()[0]
+        if (rect) tops.push({ char: data[i]!, top: Math.round(rect.top) })
+      }
+    }
+    const ends: string[] = []
+    for (let i = 1; i < tops.length; i++) if (tops[i]!.top > tops[i - 1]!.top + 4) ends.push(tops[i - 1]!.char)
+    return { text, ends }
+  })
+  expect(breaks.text).toBe('shop/.anatomy/board.json')
+  expect(breaks.ends.every((c) => c === '/')).toBe(true)
+})

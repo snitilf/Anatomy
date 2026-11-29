@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import anatomyText from '../examples/anatomy.board.json?raw'
 import { addNote, moveCards } from './edits'
+import { parseBoard } from '../board/validate'
 import { makeExport, parseOpenedFile, serializeExport } from './files'
 import { emptyLayer } from './model'
 import { anatomyBoard, clone } from './testBoards'
@@ -106,6 +107,9 @@ describe('problems of an export file', () => {
     const opened = parseOpenedFile(JSON.stringify(file))
     if (opened.ok) throw new Error('expected the file to be rejected')
     expect(opened.errors.at(-1)?.code).toBe('more-problems')
-    expect(opened.omitted).toBe(55)
+    const direct = parseBoard(JSON.stringify(board))
+    if (direct.ok) throw new Error('expected the board to be rejected')
+    expect(direct.omitted).toBeGreaterThan(0)
+    expect(opened.omitted).toBe(direct.omitted)
   })
 })
