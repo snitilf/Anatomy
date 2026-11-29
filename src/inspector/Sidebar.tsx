@@ -150,8 +150,11 @@ function Body({ header }: { header?: ReactNode }) {
               <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
               Board
             </button>
+          ) : reviewing ? (
+            // The Review panel's title, so its groups sit under an h2 like those of every other view.
+            <h2 className={styles.here}>Review</h2>
           ) : (
-            <span className={styles.here}>{reviewing ? 'Review' : 'Board'}</span>
+            <span className={styles.here}>Board</span>
           )}
         </div>
         {counts.total > 0 && (

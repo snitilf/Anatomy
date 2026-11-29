@@ -346,9 +346,7 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
       {groups.map((g) =>
         g.parts.length + g.lines.length === 0 ? null : (
           <div key={g.title}>
-            <SubHead>
-              {g.title} {g.parts.length + g.lines.length}
-            </SubHead>
+            <SubHead count={g.parts.length + g.lines.length}>{g.title}</SubHead>
             <ul className={styles.rows}>
               {g.parts.map((id) => (
                 <li key={`c-${id}`}>

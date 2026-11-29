@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { ITEM_LABEL, SOURCE_LABEL } from '../app/labels'
 import rows from '../app/rows.module.css'
@@ -67,13 +67,17 @@ export function Group({
   children: ReactNode
 }) {
   const [stored, toggle] = useGroup(name, defaultOpen)
+  const titleId = useId()
   const open = stored || forceOpen
   return (
     <section className={styles.group} aria-label={label ?? title}>
       <div className={styles.groupBar}>
-        <h3 className={styles.groupHead}>
+        {/* The heading is named by its title alone; the count stays in the toggle's name, where it is read with the state. */}
+        <h3 className={styles.groupHead} aria-labelledby={titleId}>
           <button type="button" className={clsx(rows.row, rows.sm, styles.groupToggle)} aria-expanded={open} onClick={toggle}>
-            <span className={styles.groupTitle}>{title}</span>
+            <span id={titleId} className={styles.groupTitle}>
+              {title}
+            </span>
             {count !== undefined && <span className={styles.count}>{count}</span>}
             <ChevronRight className={styles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
           </button>
@@ -85,9 +89,18 @@ export function Group({
   )
 }
 
-/** A small heading inside a group. */
-export function SubHead({ children }: { children: ReactNode }) {
-  return <h4 className={styles.subHead}>{children}</h4>
+/** A small heading inside a group. Its count is shown, not read: the list under it says how many it holds. */
+export function SubHead({ children, count }: { children: ReactNode; count?: number | undefined }) {
+  return (
+    <h4 className={styles.subHead}>
+      {children}
+      {count !== undefined && (
+        <span className={styles.count} aria-hidden="true">
+          {count}
+        </span>
+      )}
+    </h4>
+  )
 }
 
 /** A part's name as an inline link button that selects it. A part that is gone is struck through. */
