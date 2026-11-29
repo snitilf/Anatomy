@@ -253,7 +253,8 @@ Change a board with `apply`, check it with `validate`, and tidy it with `fmt --f
 
 `--json` prints the result of `validate`, `fmt`, `apply`, `id`, `feedback`, `outline`, `show`, or `stale` as one JSON object.
 `--strict` makes warnings count as problems for `validate` and `fmt`.
-`feedback`, `outline`, `show`, and `stale` read the board that `--board` names, or `.anatomy/board.json`.
+`apply`, `id`, `feedback`, `outline`, `show`, and `stale` take `--board`.
+Without it, they use `.anatomy/board.json`.
 `feedback` also reads the `feedback.json` that sits next to that board.
 `topic` and `schema` print plain text and take no options.
 The exit code is 0 when the board is valid (or the patch was applied), 1 when it has problems (or the patch was not applied, or `show` got an ID that is not on the board), and 2 when a file cannot be read or written or the command is wrong.
