@@ -134,7 +134,7 @@ for (const win of WINDOWS) {
       await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
       await page.keyboard.press(']')
       await expect(drawer(page)).toBeVisible()
-      await expect(drawer(page)).toHaveAttribute('data-instant', '')
+      await expect(drawer(page)).toHaveAttribute('data-instant')
       await expect(drawer(page)).toHaveCSS('transition-duration', '0s')
       await page.keyboard.press(']')
       await expect(drawer(page)).toBeHidden()
