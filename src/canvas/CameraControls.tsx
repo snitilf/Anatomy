@@ -301,19 +301,23 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
 /** The most one wheel event may change the zoom: a share of 20 per cent either way. */
 const WHEEL_STEP = 1.2
 
-/** A mouse wheel notch is a delta of this many pixels, or a multiple of it. Smaller whole deltas come from a trackpad. */
+/** A mouse wheel notch is a delta of this many units, or a multiple of it. */
 const NOTCH = 120
 /** How long after a swipe the next wheel events are still part of it, even when one looks like a notch. */
 const SWIPE_MS = 200
 
 /**
- * Whether a wheel event is a two-finger swipe on a trackpad and not a mouse wheel notch. A swipe has a sideways part,
- * a fractional delta, or a small delta that is not a notch. Lines and pages (`deltaMode` other than 0) come from a mouse.
- * Ctrl or Cmd with the wheel is a zoom, never a swipe.
+ * Whether a wheel event is a two-finger swipe on a trackpad and not a mouse wheel notch. Chrome, Edge, and Safari send
+ * `wheelDeltaY`, a multiple of 120 for a notch at any page zoom, so a vertical event with one is a notch. Otherwise a
+ * swipe has a fractional delta or one under 60 pixels. A sideways part always makes a swipe. Lines and pages
+ * (`deltaMode` other than 0) come from a mouse. Ctrl or Cmd with the wheel is a zoom, never a swipe.
  */
 function swipes(event: WheelEvent): boolean {
   if (event.ctrlKey || event.metaKey || event.deltaMode !== 0) return false
-  return event.deltaX !== 0 || !Number.isInteger(event.deltaY) || (Math.abs(event.deltaY) < NOTCH / 2 && event.deltaY % NOTCH !== 0)
+  if (event.deltaX !== 0) return true
+  const { wheelDeltaY } = event as WheelEvent & { wheelDeltaY?: number }
+  if (wheelDeltaY) return wheelDeltaY % NOTCH !== 0
+  return !Number.isInteger(event.deltaY) || Math.abs(event.deltaY) < NOTCH / 2
 }
 
 /**
@@ -335,7 +339,7 @@ export function WheelZoom() {
       if ((event.target as Element | null)?.closest('.nowheel')) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      if (swipes(event) || (!event.ctrlKey && !event.metaKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
+      if (swipes(event) || (!event.ctrlKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
         swiped = event.timeStamp
         const at: Viewport = flow.getViewport()
         camera.move({ ...at, x: at.x - event.deltaX, y: at.y - event.deltaY })
