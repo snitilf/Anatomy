@@ -182,7 +182,8 @@ function ShellBody() {
     if (scenario || !wasPlaying.current) return
     wasPlaying.current = false
     const origin = playOrigin.current
-    if (origin?.isConnected) origin.focus()
+    // A Play button in the drawer is out of reach once the drawer has closed.
+    if (origin?.isConnected && !origin.closest('[inert]')) origin.focus()
     else sidebarHeading()?.focus()
   }, [scenario])
 

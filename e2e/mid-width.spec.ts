@@ -117,6 +117,16 @@ for (const win of WINDOWS) {
       expect(Math.abs(from.x - to.x - 60)).toBeLessThan(12)
     })
 
+    test('a press that moves a few pixels on a card still counts as a click and opens the drawer', async ({ page }) => {
+      await open(page, HARNESS)
+      const c = (await card(page, 'agent-loop').boundingBox())!
+      await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(c.x + c.width / 2 + 3, c.y + c.height / 2, { steps: 2 })
+      await page.mouse.up()
+      await expect(drawer(page)).toBeVisible()
+    })
+
     test('starting a walkthrough from the drawer closes it, so no step is framed under it', async ({ page }) => {
       await open(page, HARNESS)
       await toggle(page).click()
@@ -124,6 +134,10 @@ for (const win of WINDOWS) {
       await drawer(page).getByRole('button', { name: /Fix a failing test/ }).first().click()
       await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
       await expect(drawer(page)).toBeHidden()
+      // Ending the walkthrough does not leave focus on the page: the Play button is out of reach, so focus goes to the map.
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeHidden()
+      await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true)
     })
 
     test('the Overview keeps an open drawer out of reach', async ({ page }) => {

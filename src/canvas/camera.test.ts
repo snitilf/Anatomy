@@ -374,6 +374,15 @@ describe('a drawer over the right of the map', () => {
     expect(open.extent[1][1]).toBe(shut.extent[1][1])
   })
 
+  it('reaches as far into the drawer as it is wide at the zoom of the view, so a zoomed in board cannot leave the map', () => {
+    const content = { x: 0, y: 0, width: 1500, height: 600 }
+    const low = zoomLimits(content, covered)
+    const zoomed = zoomLimits(content, { ...covered, zoom: low.minZoom * 3 })
+    expect(zoomed.extent[1][0] - zoomLimits(content, { ...covered, right: 0 }).extent[1][0]).toBeCloseTo(360 / (low.minZoom * 3), 6)
+    // Below the lowest zoom, the lowest zoom counts.
+    expect(zoomLimits(content, { ...covered, zoom: low.minZoom / 2 }).extent).toEqual(low.extent)
+  })
+
   it('keeps a view whose right edge of the content stands clear of the drawer, with the same extent React Flow gets', () => {
     const limits = zoomLimits({ x: 0, y: 0, width: 1500, height: 600 }, covered)
     const zoom = limits.minZoom * 1.5

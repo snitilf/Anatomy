@@ -1,3 +1,5 @@
+import { onMid } from './usePhone'
+
 /** The control that opened the drawer, so Escape can give focus back to it. */
 let opener: HTMLElement | null = null
 /** A selection the drawer must not open for: a card picked up on the map, or a mark just drawn. Only a click on it opens the drawer. */
@@ -17,9 +19,9 @@ export function forgetOpener() {
   opener = null
 }
 
-/** Call just before a selection that must not open the drawer. */
+/** Call just before a selection that must not open the drawer. Only the drawer at mid width reads it, so it is kept only there. */
 export function selectQuietly(type: string, id: string) {
-  quiet = `${type}:${id}`
+  quiet = onMid() ? `${type}:${id}` : undefined
 }
 
 /** Whether the selection with this key was made quietly. Any selection that comes next ends the quiet. */

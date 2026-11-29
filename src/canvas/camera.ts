@@ -29,6 +29,8 @@ export interface MapArea extends Size {
   bottom?: number
   /** The room at the right that the sidebar drawer covers while it is open. */
   right?: number
+  /** The zoom the view is at, which sets how far the pan extent reaches into that room. The lowest zoom when it is left out. */
+  zoom?: number | undefined
 }
 
 /** How far the map can zoom and pan, worked out from what is on it and the size of the map. */
@@ -139,11 +141,12 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea): Limits {
     maxZoom: MAX_ZOOM,
     fitZoom,
     bounds: box,
-    // The sidebar drawer covers the right of the map, so the view may pan the content that far left of the map's edge.
-    // React Flow and `clampViewport` read the same extent, so a part panned clear of the drawer stays where it is.
+    // The sidebar drawer covers the right of the map, so the view may pan the content that far left of the map's edge: as many
+    // board units as the drawer is wide at the zoom of the view. React Flow and `clampViewport` read the same extent,
+    // so a part panned clear of the drawer stays where it is.
     extent: [
       [box.x - PAN_MARGIN, box.y - PAN_MARGIN],
-      [box.x + box.width + PAN_MARGIN + (map.right ?? 0) / minZoom, box.y + box.height + PAN_MARGIN],
+      [box.x + box.width + PAN_MARGIN + (map.right ?? 0) / Math.max(minZoom, map.zoom ?? minZoom), box.y + box.height + PAN_MARGIN],
     ],
   }
 }

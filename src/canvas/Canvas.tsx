@@ -368,7 +368,7 @@ export function Canvas() {
   }, [])
 
   // The size of the map and its bottom overlay room, for the zoom limits. Read before the first paint and on every change.
-  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number; right?: number }>({ width: 0, height: 0 })
+  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number; right?: number; zoom?: number | undefined }>({ width: 0, height: 0 })
   // When the hint goes from under a fitted view, the zoom limits keep the room it took, so the reader's view stays a
   // view they can zoom out to. The floor holds until Fit frames the board again, the zoom goes up to where Fit would
   // put it now, or the map changes size. From then on the lowest zoom is Fit's.
@@ -415,8 +415,10 @@ export function Canvas() {
     // A notice that comes after the first fit covers the top of the map, so the view is framed again below it.
     const top = coveredTop(el)
     // The open drawer covers the right edge. It feeds the same room, so the view is framed again beside it.
+    // While it is open the pan extent follows the zoom, in steps of a fiftieth so that a zoom does not rebuild it at every frame.
     const right = coveredRight()
-    setMapSize((s) => (s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right ? s : { width: r.width, height: r.height, top, bottom, right }))
+    const zoom = right > 0 ? Math.round((flowRef.current?.getViewport().zoom ?? 1) * 50) / 50 : undefined
+    setMapSize((s) => (s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.zoom === zoom ? s : { width: r.width, height: r.height, top, bottom, right, zoom }))
   }, [publishToast])
   useLayoutEffect(() => {
     const el = mapBox.current
@@ -524,9 +526,11 @@ export function Canvas() {
   }, [])
   // A glide that lands is over: the camera is where it was going.
   const onMoveEnd = useCallback((_event: MouseEvent | TouchEvent | null, at: Viewport) => {
+    // The drawer is open: the pan extent follows the zoom the view settled at.
+    if (coveredRight() > 0) measureMap()
     const going = heading.current
     if (going && Math.abs(at.x - going.viewport.x) <= 1 && Math.abs(at.y - going.viewport.y) <= 1 && Math.abs(at.zoom - going.viewport.zoom) <= 1e-3) heading.current = undefined
-  }, [])
+  }, [measureMap])
   const camera = useMemo<CameraApi>(() => {
     const size = () => {
       const el = mapBox.current
@@ -536,7 +540,7 @@ export function Canvas() {
     // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken.
     const limitRoom = () => {
       const room = size()
-      return { ...room, bottom: Math.max(room.bottom ?? 0, bottomFloor.current) }
+      return { ...room, bottom: Math.max(room.bottom ?? 0, bottomFloor.current), zoom: flowRef.current?.getViewport().zoom }
     }
     const current = (): Limits => zoomLimits(boundsRef.current, limitRoom())
     // The limits with the far-view lines solved now, if the last layout's are still waiting for the browser to be idle.
@@ -1110,9 +1114,25 @@ export function Canvas() {
     if (!node.id.startsWith(MARK_PREFIX)) pickUp(node.id, 'drag')
   }, [pickUp])
 
+  /**
+   * A press that moved a little is a click to the reader, but React Flow already took it for a drag and drops the click.
+   * At mid width, a press that stayed within 5 px opens the drawer, as a click does (`onNodeClick`).
+   */
+  const openIfClicked = useCallback(
+    (event: unknown) => {
+      const e = event as MouseEvent
+      if (playing.current || !onMid() || typeof e.clientX !== 'number') return
+      if (Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) >= 5) return
+      forgetOpener()
+      uiApi.setSidebarOpen(true)
+    },
+    [uiApi],
+  )
+
   const onDragStop = useCallback(
-    (_: unknown, node: { id: string }) => {
+    (event: unknown, node: { id: string }) => {
       if (node.id.startsWith(MARK_PREFIX)) {
+        openIfClicked(event)
         const done = movingRef.current
         setMoving(undefined)
         const id = node.id.slice(MARK_PREFIX.length)
@@ -1121,6 +1141,8 @@ export function Canvas() {
         return
       }
       const held = letGo()
+      // After the card is let go, so the view moves a card that sits under the drawer only once nothing is held.
+      openIfClicked(event)
       const current = viewRef.current
       // React Flow's own position has no snapping, so the drop is read from the map.
       const rect = current?.rects[node.id]
@@ -1133,7 +1155,7 @@ export function Canvas() {
       const next = flow ? viewportShowing(flow.getViewport(), camera.size(), rect) : undefined
       if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS)
     },
-    [dispatch, letGo, showPushed, camera, store],
+    [dispatch, letGo, showPushed, camera, store, openIfClicked],
   )
 
   // During a walkthrough a click on a part still opens it. Picking a part up does not.
