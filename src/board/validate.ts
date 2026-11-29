@@ -81,6 +81,11 @@ const MAX_REPORTED_ERRORS = 25
 export interface ParseOptions {
   /** Lesson IDs this app can show. A board that names another lesson still opens, with a warning. */
   knownLessons?: readonly string[]
+  /**
+   * IDs that are not in the file, each with the ID of the wrong form the file has in its place, if any. `fmt --fix`
+   * checks a repaired copy of a board with them, so that its messages name an item only as the file does.
+   */
+  newIds?: ReadonlyMap<string, string | undefined>
 }
 
 export function parseBoard(fileText: string, options: ParseOptions = {}): ParseResult {
@@ -115,7 +120,7 @@ export function checkBoard(data: unknown, options: ParseOptions = {}): ParseResu
     return limit(issues.slice(0, MAX_REPORTED_ERRORS).map((issue) => fromIssue(issue, data, ids)), issues.length)
   }
 
-  const errors = checkReferences(parsed.data)
+  const errors = checkReferences(parsed.data, options.newIds)
   if (errors.length > 0) return limit(errors.slice(0, MAX_REPORTED_ERRORS), errors.length)
 
   return { ok: true, board: parsed.data, warnings: collectWarnings(parsed.data, options) }
@@ -144,8 +149,16 @@ function checkHeader(data: unknown): BoardProblem | undefined {
   return undefined
 }
 
-function checkReferences(board: Board): BoardProblem[] {
+function checkReferences(board: Board, newIds: ReadonlyMap<string, string | undefined> = new Map()): BoardProblem[] {
   const errors: BoardProblem[] = []
+  // An item whose ID is not in the file is named by the ID it has there, or by its kind alone.
+  const named = (kind: string, id: string) => {
+    if (!newIds.has(id)) return `${kind} "${id}"`
+    const was = newIds.get(id)
+    return was === undefined ? `This ${kind.toLowerCase()}` : `${kind} "${was}"`
+  }
+  const filed = (id: string) => newIds.get(id) ?? id
+  const known = (ids: ReadonlySet<string>) => (newIds.size === 0 ? ids : new Set([...ids].filter((id) => !newIds.has(id))))
 
   // IDs are unique across the whole document, so a reference like `about`
   // or a scenario highlight always points at exactly one thing.
@@ -174,6 +187,8 @@ function checkReferences(board: Board): BoardProblem[] {
   const relationships = new Set(board.relationships.map((r) => r.id))
   const targets = new Set([...components, ...relationships])
   const isTarget = (id: string) => targets.has(id)
+  const suggestedComponents = known(components)
+  const suggestedTargets = known(targets)
   // Only problems that will be reported get a hint.
   const didYouMean = (value: string, candidates: ReadonlySet<string>) => (errors.length < MAX_REPORTED_ERRORS ? hintFor(value, candidates) : {})
 
@@ -183,7 +198,7 @@ function checkReferences(board: Board): BoardProblem[] {
         path: `components[${i}].group`,
         code: 'unknown-group',
         ...didYouMean(c.group, groups),
-        message: `Component "${c.id}" is in group "${c.group}", which is not a group on this board.`,
+        message: `${named('Component', c.id)} is in group "${c.group}", which is not a group on this board.`,
       })
     }
   })
@@ -194,8 +209,8 @@ function checkReferences(board: Board): BoardProblem[] {
         errors.push({
           path: `relationships[${i}].${end}`,
           code: 'unknown-component',
-          ...didYouMean(r[end], components),
-          message: `Relationship "${r.id}" points ${end} "${r[end]}", which is not a component on this board.`,
+          ...didYouMean(r[end], suggestedComponents),
+          message: `${named('Relationship', r.id)} points ${end} "${filed(r[end])}", which is not a component on this board.`,
         })
       }
     }
@@ -206,7 +221,7 @@ function checkReferences(board: Board): BoardProblem[] {
       errors.push({
         path: `items[${i}].about`,
         code: 'unknown-target',
-        ...didYouMean(it.about, targets),
+        ...didYouMean(it.about, suggestedTargets),
         message: `The ${it.kind} "${it.id}" is about "${it.about}", which is not a component or relationship on this board.`,
       })
     }
@@ -219,7 +234,7 @@ function checkReferences(board: Board): BoardProblem[] {
           errors.push({
             path: `scenarios[${si}].steps[${ti}].highlight[${hi}]`,
             code: 'unknown-target',
-            ...didYouMean(target, targets),
+            ...didYouMean(target, suggestedTargets),
             message: `Step ${ti + 1} of scenario "${s.id}" highlights "${target}", which is not a component or relationship on this board.`,
           })
         }

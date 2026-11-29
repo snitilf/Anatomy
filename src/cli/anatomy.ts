@@ -215,7 +215,8 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       const repair = fixIds(JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>)
       ;({ fixes, notes } = repair)
       if (fixes.length > 0) {
-        result = checkBoard(repair.doc, parseOptions)
+        // Errors left after the repairs name an item only as the file does.
+        result = checkBoard(repair.doc, { ...parseOptions, newIds: new Map(fixes.map((f) => [f.id, f.was])) })
         if (result.ok) repaired = repair.doc
       }
     }
