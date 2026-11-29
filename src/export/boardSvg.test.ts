@@ -46,6 +46,8 @@ function busyLayer(board: Board): Layer {
 }
 
 const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml')
+const box = (r: Element) => ({ x: Number(r.getAttribute('x')), y: Number(r.getAttribute('y')), width: Number(r.getAttribute('width')), height: Number(r.getAttribute('height')) })
+const inside = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.x >= b.x - 1e-6 && a.y >= b.y - 1e-6 && a.x + a.width <= b.x + b.width + 1e-6 && a.y + a.height <= b.y + b.height + 1e-6
 const count = (doc: Document, selector: string) => doc.querySelectorAll(selector).length
 
 describe('boardToSvg', () => {
@@ -218,20 +220,48 @@ describe('boardToSvg', () => {
     }
   })
 
-  it('puts a canvas-colored box behind every line label and needs no paint order for it', () => {
+  it('cuts the line behind each row of a label, with the group area painted again as the map does, and needs no paint order', () => {
     const board = urlShortenerBoard()
     const svg = boardToSvg(board, busyLayer(board), PALETTE)
     expect(svg).not.toContain('paint-order')
     const doc = parse(svg)
+    const groups = [...doc.querySelectorAll('.group rect')].map(box)
     const labels = [...doc.querySelectorAll('.label')]
     expect(labels.length).toBeGreaterThan(0)
+    let twoRows = 0
+    let overGroup = 0
     for (const label of labels) {
-      const box = label.firstElementChild!
-      expect(box.tagName).toBe('rect')
-      expect(box.getAttribute('fill')).toBe(PALETTE.canvas)
-      expect(label.querySelectorAll('text').length).toBeGreaterThan(0)
-      for (const t of label.querySelectorAll('text')) expect(t.getAttribute('stroke')).toBeNull()
+      const rects = [...label.querySelectorAll('rect')]
+      const canvas = rects.filter((r) => r.getAttribute('fill') === PALETTE.canvas).map(box)
+      const wash = rects.filter((r) => r.getAttribute('fill') === PALETTE.wash).map(box)
+      const rows = [...label.querySelectorAll('text')]
+      expect(canvas.length, 'one canvas rect for each row').toBe(rows.length)
+      expect(rects.length).toBe(canvas.length + wash.length)
+      // The rects come first, so the words are drawn over them.
+      expect(label.lastElementChild?.tagName).toBe('text')
+      rows.forEach((row, i) => {
+        expect(row.getAttribute('stroke')).toBeNull()
+        const cut = canvas[i]!
+        const x = Number(row.getAttribute('x'))
+        const y = Number(row.getAttribute('y'))
+        expect(cut.height).toBe(16)
+        expect(cut.width).toBeGreaterThan(8)
+        expect(cut.x + cut.width / 2).toBeCloseTo(x, 1)
+        // The baseline sits inside the row, and the rows are stacked without a gap.
+        expect(y).toBeGreaterThan(cut.y)
+        expect(y).toBeLessThan(cut.y + cut.height)
+        if (i > 0) expect(cut.y).toBe(canvas[i - 1]!.y + 16)
+      })
+      for (const w of wash) {
+        // A wash piece is the overlap of one group and one row, and nothing more.
+        expect(canvas.some((c) => inside(w, c))).toBe(true)
+        expect(groups.some((g) => inside(w, g))).toBe(true)
+      }
+      if (rows.length === 2) twoRows += 1
+      if (wash.length > 0) overGroup += 1
     }
+    expect(twoRows, 'a label of two rows').toBeGreaterThan(0)
+    expect(overGroup, 'a label over a group').toBeGreaterThan(0)
   })
 
   it('shows where a moved connection ran before, dimmed, as the map does', () => {

@@ -174,10 +174,21 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     if (shape.labelHidden || text === '') return
     const rows = labelRows(text, shape.labelWidth - 12, shape.labelLines)
     const top = shape.labelY - (rows.length * 16) / 2
-    // A canvas-colored box behind the words keeps the line from crossing them, in every viewer.
-    labels.push(
-      el('g', { class: 'label' }, el('rect', { x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16, rx: 4, fill: p.canvas }) + words(rows, { x: shape.labelX, top, lineHeight: 16, size: 11, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle' })),
-    )
+    // Behind each row of words, as in the map: the canvas, then every group area under the row painted again, so the line is cut to the words and the cut matches the group around it.
+    const cutouts = rows.flatMap((row, i) => {
+      const width = textWidth(row, 'label') + 8
+      const box = { x: shape.labelX - width / 2, y: top + i * 16, width, height: 16 }
+      const wash = geometry.groups.flatMap((g) => {
+        const x1 = Math.max(box.x, g.x)
+        const y1 = Math.max(box.y, g.y)
+        const x2 = Math.min(box.x + box.width, g.x + g.width)
+        const y2 = Math.min(box.y + box.height, g.y + g.height)
+        return x2 > x1 && y2 > y1 ? [el('rect', { x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: p.wash })] : []
+      })
+      return [el('rect', { ...box, fill: p.canvas }), ...wash]
+    })
+    const said = words(rows, { x: shape.labelX, top, lineHeight: 16, size: 11, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle' })
+    labels.push(el('g', { class: 'label' }, cutouts.join('') + said))
     routes.push({ x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16 })
   }
   for (const r of board.relationships) {
