@@ -3,7 +3,7 @@
   "hardCap": { "characters": 8000, "tokens": 2000 },
   "allowedGrowth": 0.05,
   "cli": {
-    "anatomy help": { "characters": 1864, "tokens": 466 },
+    "anatomy help": { "characters": 1987, "tokens": 497 },
     "anatomy topic": { "characters": 673, "tokens": 169 },
     "anatomy schema": { "characters": 2126, "tokens": 532 },
     "anatomy validate, valid example": { "characters": 38, "tokens": 10 },
@@ -17,6 +17,7 @@
     "anatomy apply, two added parts with no ID": { "characters": 224, "tokens": 56 },
     "anatomy id, a taken slug": { "characters": 14, "tokens": 4 },
     "anatomy fmt --bump": { "characters": 55, "tokens": 14 },
+    "anatomy fmt --fix, one ID of the wrong form and one missing": { "characters": 180, "tokens": 45 },
     "anatomy validate, no explanations and a revision that did not rise": { "characters": 375, "tokens": 94 },
     "anatomy feedback, three items": { "characters": 385, "tokens": 97 },
     "anatomy feedback --json, three items": { "characters": 402, "tokens": 134 },

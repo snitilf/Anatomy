@@ -94,9 +94,10 @@ describe('the bundled tool', () => {
   })
 
   it('stays small, with the topics and the field sheet inside it', () => {
-    // The file holds Zod, the validator, the guide, and the commands. The three read commands added about 9 KB. The limit keeps
-    // the file the app writes small, and it is not a product rule: raise it on purpose, with the reason, when a command needs it.
-    expect(Buffer.byteLength(script)).toBeLessThan(165_000)
+    // The file holds Zod, the validator, the guide, and the commands. The three read commands added about 9 KB, and fmt --fix
+    // about 4.5 KB. The limit keeps the file the app writes small, and it is not a product rule: raise it on purpose, with
+    // the reason, when a command needs it.
+    expect(Buffer.byteLength(script)).toBeLessThan(170_000)
     expect(script).toContain('The decision tree')
     expect(script).toContain('anatomy-board')
   })
