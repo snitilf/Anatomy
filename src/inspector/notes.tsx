@@ -76,6 +76,7 @@ function decode(value: string): Target {
 
 /**
  * Where the note stands against the open revision: a neutral history line, or a danger line when its target left.
+ * Edit is gone while the note's field is open (`editing`), as the note's own tools are.
  * `onSettled` runs after Still true or Attach to, which take the line away. `onRemove` runs just before Delete, while the
  * note is still there, and what it returns runs after it, so a caller can hand the focus on.
  */
@@ -84,6 +85,7 @@ export function StatusLine({
   status,
   board,
   onEdit,
+  editing = false,
   onSettled,
   onRemove,
 }: {
@@ -91,6 +93,7 @@ export function StatusLine({
   status: Exclude<NoteStatus, 'current'>
   board: Board
   onEdit: () => void
+  editing?: boolean | undefined
   onSettled?: (() => void) | undefined
   onRemove?: (() => () => void) | undefined
 }) {
@@ -119,9 +122,11 @@ export function StatusLine({
           >
             Still true
           </button>
-          <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={onEdit}>
-            Edit
-          </button>
+          {!editing && (
+            <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={onEdit}>
+              Edit
+            </button>
+          )}
         </div>
       </div>
     )
@@ -339,6 +344,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
           status={status}
           board={board}
           onEdit={() => setEditing(true)}
+          editing={editing}
         />
       )}
       <ItemAnswer board={board} id={note.id} />

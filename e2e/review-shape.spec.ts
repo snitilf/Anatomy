@@ -152,6 +152,7 @@ for (const size of [
     const edge = (await box(outdated)).left
     expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge + 20, `${size.name}: the outdated note's words`)
     expectEdge(await textLeft(outdated.getByText(/changed after you wrote this/)), edge + 20, `${size.name}: the outdated note's state line`)
+
   })
 }
 
@@ -205,6 +206,9 @@ test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Sa
     const edges = await box(field)
     expectEdge(edges.left, region.left, `before ${close}: the field's left`)
     expectEdge(edges.right, region.right, `before ${close}: the field's right`)
+    // Edit does nothing while its field is open, so it is gone until the field closes; Still true stays.
+    await expect(card.getByRole('button', { name: 'Edit', exact: true }), `before ${close}: Edit`).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Still true' }), `before ${close}: Still true`).toBeVisible()
     // While the words are in the field, Keep is described by nothing, or by something that is on the page.
     const described = await keep.getAttribute('aria-describedby')
     if (described !== null) await expect(page.locator(`[id="${described}"]`), `before ${close}: Keep's description`).toHaveCount(1)

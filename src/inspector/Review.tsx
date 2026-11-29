@@ -218,12 +218,13 @@ function TargetState({
   layer,
   entry,
   onEdit,
+  editing,
   onSettled,
   onRemove,
-}: { board: Board; previous: Board | undefined; layer: Layer; entry: Item; onEdit: () => void } & Settling) {
+}: { board: Board; previous: Board | undefined; layer: Layer; entry: Item; onEdit: () => void; editing: boolean } & Settling) {
   if (entry.type === 'note') {
     const status = noteStatus(board, entry.item)
-    return status === 'current' ? null : <StatusLine note={entry.item} status={status} board={board} onEdit={onEdit} onSettled={onSettled} onRemove={onRemove} />
+    return status === 'current' ? null : <StatusLine note={entry.item} status={status} board={board} onEdit={onEdit} editing={editing} onSettled={onSettled} onRemove={onRemove} />
   }
   if (entry.type === 'link' && linkStatus(board, layer, entry.item) === 'needs-relinking')
     return <BrokenLinkState board={board} previous={previous} layer={layer} link={entry.item} onSettled={onSettled} onRemove={onRemove} />
@@ -309,7 +310,7 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
       )}
       {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} layer={layer} reconnect={entry.item} />}
       <AgentAnswer board={board} answer={answer} />
-      <TargetState board={board} previous={previous} layer={layer} entry={entry} onEdit={() => setEditing(true)} onSettled={stay} onRemove={handOff} />
+      <TargetState board={board} previous={previous} layer={layer} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
       <div className={notes.feedActions}>
         <button type="button" ref={keepRef} className={textAction} aria-describedby={describedBy} onClick={() => settle({ type: 'answerKept', id: entry.item.id })}>
           Keep
