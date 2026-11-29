@@ -23,6 +23,20 @@ const mapBox = (page: Page) => page.locator('.react-flow').evaluate((el) => {
 })
 /** The drawer is at rest: a pointer open takes 200 ms to slide in. */
 const rested = (page: Page) => page.waitForTimeout(300)
+/** A point on the empty map, left of the drawer. Scanning from the right gives a point with room to drag to the left. */
+const emptyPoint = (page: Page, from: 'left' | 'right' = 'left') =>
+  page.evaluate((from) => {
+    const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+    const side = document.querySelector('aside[data-drawer]')?.getBoundingClientRect()
+    const edge = side && side.width > 0 ? side.left : map.right
+    const xs: number[] = []
+    for (let x = map.left + 100; x < edge - 20; x += 20) xs.push(x)
+    if (from === 'right') xs.reverse()
+    for (let y = map.top + 60; y < map.bottom - 120; y += 20) {
+      for (const x of xs) if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y }
+    }
+    return undefined
+  }, from)
 
 for (const win of WINDOWS) {
   test.describe(`${win.width}x${win.height}`, () => {
@@ -64,6 +78,61 @@ for (const win of WINDOWS) {
       await expect(drawer(page)).toBeVisible()
     })
 
+    test('after a part is moved clear of the drawer, dragging the map moves it by the drag and does not jump back', async ({ page }) => {
+      await open(page, HARNESS)
+      await card(page, 'context-window').click()
+      await expect(drawer(page)).toBeVisible()
+      await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+      await rested(page)
+      const right = async () => {
+        const c = (await card(page, 'context-window').boundingBox())!
+        return c.x + c.width
+      }
+      const before = await right()
+      const at = await emptyPoint(page, 'right')
+      if (!at) throw new Error('no empty point on the map')
+      await page.mouse.move(at.x, at.y)
+      await page.mouse.down()
+      await page.mouse.move(at.x - 20, at.y, { steps: 4 })
+      await page.mouse.move(at.x - 40, at.y, { steps: 4 })
+      await page.mouse.up()
+      await expect(drawer(page)).toBeVisible()
+      expect(Math.abs(before - (await right()) - 40)).toBeLessThan(3)
+    })
+
+    test('picking a card up to drag it does not open the drawer or move the map', async ({ page }) => {
+      await open(page, HARNESS)
+      const from = (await card(page, 'context-window').boundingBox())!
+      const view = await viewport(page)
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(from.x + from.width / 2 - 30, from.y + from.height / 2, { steps: 4 })
+      await page.mouse.move(from.x + from.width / 2 - 60, from.y + from.height / 2, { steps: 4 })
+      await expect(drawer(page)).toBeHidden()
+      await page.mouse.up()
+      await expect(drawer(page)).toBeHidden()
+      expect(await viewport(page)).toBe(view)
+      const to = (await card(page, 'context-window').boundingBox())!
+      expect(Math.abs(from.x - to.x - 60)).toBeLessThan(3)
+    })
+
+    test('starting a walkthrough from the drawer closes it, so no step is framed under it', async ({ page }) => {
+      await open(page, HARNESS)
+      await toggle(page).click()
+      await expect(drawer(page)).toBeVisible()
+      await drawer(page).getByRole('button', { name: /Fix a failing test/ }).first().click()
+      await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
+      await expect(drawer(page)).toBeHidden()
+    })
+
+    test('the Overview keeps an open drawer out of reach', async ({ page }) => {
+      await open(page, HARNESS)
+      await toggle(page).click()
+      await expect(drawer(page)).toBeVisible()
+      await page.getByRole('tab', { name: 'Overview' }).click()
+      await expect(drawer(page)).toHaveAttribute('inert')
+    })
+
     test('Escape closes the drawer and keeps the part, then clears it, and focus goes back to the toggle', async ({ page }) => {
       await open(page, HARNESS)
       await card(page, 'you').click()
@@ -89,16 +158,7 @@ for (const win of WINDOWS) {
       await toggle(page).click()
       await expect(drawer(page)).toBeVisible()
       await rested(page)
-      const at = await page.evaluate(() => {
-        const map = document.querySelector('.react-flow')!.getBoundingClientRect()
-        const side = document.querySelector('aside[data-drawer]')!.getBoundingClientRect()
-        for (let y = map.top + 60; y < map.bottom - 120; y += 20) {
-          for (let x = map.left + 20; x < side.left - 20; x += 20) {
-            if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y }
-          }
-        }
-        return undefined
-      })
+      const at = await emptyPoint(page)
       if (!at) throw new Error('no empty point on the map')
       await page.mouse.click(at.x, at.y)
       await expect(drawer(page)).toBeHidden()
@@ -165,4 +225,10 @@ test('crossing a breakpoint: the docked sidebar comes back as it was, and a narr
   await page.setViewportSize({ width: 1024, height: 768 })
   await expect(drawer(page)).toBeHidden()
   await expect.poll(async () => (await mapBox(page)).width).toBe(1006)
+})
+
+test('a phone has no drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, HARNESS)
+  await expect(page.locator('aside[data-drawer]')).toHaveCount(0)
 })

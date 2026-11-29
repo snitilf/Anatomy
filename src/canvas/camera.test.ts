@@ -364,6 +364,26 @@ describe('a drawer over the right of the map', () => {
     expect(viewportFor(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBeUndefined()
   })
 
+  it('widens the pan extent at the right by the covered width, and leaves the zoom limits alone', () => {
+    const content = { x: 0, y: 0, width: 1500, height: 600 }
+    const open = zoomLimits(content, covered)
+    const shut = zoomLimits(content, { ...covered, right: 0 })
+    expect(open.minZoom).toBe(shut.minZoom)
+    expect(open.extent[0]).toEqual(shut.extent[0])
+    expect(open.extent[1][0] - shut.extent[1][0]).toBeCloseTo(360 / open.minZoom, 6)
+    expect(open.extent[1][1]).toBe(shut.extent[1][1])
+  })
+
+  it('keeps a view whose right edge of the content stands clear of the drawer, with the same extent React Flow gets', () => {
+    const limits = zoomLimits({ x: 0, y: 0, width: 1500, height: 600 }, covered)
+    const zoom = limits.minZoom * 1.5
+    const clear = { x: 646 - 1500 * zoom, y: 40, zoom }
+    expect(clampViewport(clear, limits, covered)).toEqual(clear)
+    // The extent alone says how far the view may go: past it, the view is pulled back to it.
+    const past = { ...clear, x: clear.x - 400 * zoom }
+    expect(clampViewport(past, limits, covered).x).toBeGreaterThan(past.x)
+  })
+
   it('does not count a box under the drawer as in view', () => {
     expect(boxInView(view, covered, { x: 820, y: 300, width: 160, height: 80 })).toBe(false)
     expect(boxInView(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBe(true)
