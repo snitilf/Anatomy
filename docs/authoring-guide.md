@@ -170,9 +170,9 @@ Anatomy opens each new revision as soon as you write it.
 
 Every time you change a board, follow these rules:
 
-- Raise `revision` by one.
-  `apply` does it.
-  After you rewrite the whole file, run `node .anatomy/anatomy.mjs fmt --bump`.
+- Change a board that exists with `node .anatomy/anatomy.mjs apply`.
+  It raises `revision` by one and writes only a valid board.
+  If you edit the file by hand, run `node .anatomy/anatomy.mjs fmt --bump` after.
 - Keep the ID of every part, connection, item, and scenario that stays. The notes of the user stay attached by ID.
 - If a connection moves to another part, change its `from` or `to` and keep its ID.
 - Give new things new IDs. Never reuse the ID of something that you removed for something else.
@@ -189,7 +189,7 @@ Then the user asks you to answer it:
    Read the whole board or the raw `feedback.json` only when these do not answer your question.
 3. Decide what to do with each item.
    If an item is unclear, ask the user about that item only.
-4. Make the changes and answer every item, with `apply` (see "Revise with a patch") or by writing the whole file.
+4. Make the changes and answer every item with `apply` (see "Revise with a patch").
 5. Run `node .anatomy/anatomy.mjs validate`.
    It also checks that every item has an answer.
 
@@ -209,7 +209,7 @@ Do not edit `.anatomy/layer.json` or `.anatomy/feedback.json`.
 
 ## 8. Revise with a patch
 
-Once a board exists, you can write only the edits instead of the whole file.
+Once a board exists, write only the edits.
 Write them to `.anatomy/patch.json` and run `node .anatomy/anatomy.mjs apply`.
 First read what you need with `feedback`, `outline`, and `show <id...>`.
 They print only the open feedback items, one line per part and connection, and the full JSON of the IDs you name.
@@ -234,9 +234,10 @@ To use an item in a later operation of the same patch, give it an `id` yourself.
 ```
 
 `--base N` (the revision you read) stops a stale patch, `--dry-run` writes nothing, and `--cascade` drops what refers to a removed part.
-For a first board or a big restructure, write the whole file, then run `fmt --bump` and `validate`.
+A first board has nothing to patch, so you write it as a file, then run `validate`.
+If a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it.
 `validate` warns when `revision` is not above the one in `board.prev.json`, and when connections have no `explanation`.
-It cannot warn about the revision when there is no `board.prev.json`, so bump after every full rewrite.
+It cannot warn about the revision when there is no `board.prev.json`, so run `fmt --bump` after every edit by hand.
 
 ## 9. The feedback file
 
@@ -347,7 +348,7 @@ Read .anatomy/README.md, then write .anatomy/board.json that explains: <WHAT TO 
 After the user sends feedback, Anatomy copies this prompt:
 
 ```text
-Read .anatomy/feedback.json and answer every item in the next revision of .anatomy/board.json. The format is in .anatomy/README.md.
+Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.
 ```
 
 ## 12. Minimal valid example

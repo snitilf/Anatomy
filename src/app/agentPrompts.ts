@@ -5,9 +5,13 @@
 export const FIRST_BOARD_PROMPT = 'Read .anatomy/README.md, then write .anatomy/board.json that explains: '
 
 /** The prompt that hands the user's feedback to the agent, when Anatomy wrote it into the repository. */
-export const SEND_PROMPT = 'Read .anatomy/feedback.json and answer every item in the next revision of .anatomy/board.json. The format is in .anatomy/README.md.'
+export const SEND_PROMPT =
+  'Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.'
 
-/** The prompt for a board opened as a file, whose feedback went to the browser's downloads. */
+/**
+ * The prompt for a board opened as a file, whose feedback went to the browser's downloads.
+ * File mode has no anatomy.mjs, so a hand-written next revision is correct here.
+ */
 export function downloadedPrompt(title: string): string {
   return `Read feedback.json from my Downloads folder. Write the next revision of the Anatomy board "${title}": raise revision, set responses.respondsTo to the feedback id, and answer every item by its id as adopted, declined, or answered.`
 }

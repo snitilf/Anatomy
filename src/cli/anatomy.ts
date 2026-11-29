@@ -35,7 +35,7 @@ Commands:
 
 Options:
   --json         Print the result as one JSON object (validate, fmt, apply, id, feedback, outline, show).
-  --bump         Raise revision by one, after a rewrite of the whole file (fmt).
+  --bump         Raise revision by one, after you edit the file by hand (fmt).
   --fix          Add missing part and connection IDs, made from their names, and correct IDs of the wrong form (fmt).
   --strict       Exit with 1 when there are warnings (validate, fmt).
   --base N       Stop unless the board is at revision N (apply).

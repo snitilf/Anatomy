@@ -1,0 +1,107 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { agentReadme, SEND_PROMPT } from '../app/agentReadme'
+import { usage } from './anatomy'
+
+// Every place that tells an agent how to change a board must say the same thing, and name only what the tool has.
+// These are text checks over the files, with no framework.
+// A guide, a README, and a prompt can all drift from the tool, so this test reads each one against `anatomy help`.
+
+const root = process.cwd()
+const read = (path: string) => readFileSync(join(root, path), 'utf8')
+
+const help = usage('node .anatomy/anatomy.mjs')
+const commands = [...help.matchAll(/^ {2}([a-z]+)\b/gm)].map((m) => m[1]!)
+const flags = [...new Set([...help.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1]!))]
+
+/** The texts that tell an agent how to work on a board. The README core and the prompts are built in code. */
+const docs: Record<string, string> = {
+  'README.md': read('README.md'),
+  'CLAUDE.md': read('CLAUDE.md'),
+  'docs/authoring-guide.md': read('docs/authoring-guide.md'),
+  'docs/board-format.md': read('docs/board-format.md'),
+  'docs/architecture.md': read('docs/architecture.md'),
+  'the .anatomy/README.md that the app writes': agentReadme(),
+  'the Send prompt': SEND_PROMPT,
+  'anatomy help': help,
+  'src/examples/anatomy.board.json': read('src/examples/anatomy.board.json'),
+}
+if (existsSync(join(root, 'AGENTS.md'))) docs['AGENTS.md'] = read('AGENTS.md')
+
+/** The inline code of a text, one string per span. Fenced code blocks are not read; none names a flag today. */
+const spans = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!)
+
+/** The paragraphs and table rows that talk about the tool, so a flag of something else, such as a CSS variable, is not read as a flag of the tool. */
+const aboutTool = (text: string) =>
+  text
+    .split(/\n\s*\n/)
+    .flatMap((p) => (p.startsWith('|') ? p.split('\n') : [p]))
+    .filter((p) => /anatomy\.mjs|npm run anatomy|`(?:validate|fmt|apply|feedback|outline|show|topic|schema)[ `]/.test(p))
+
+describe('the commands and flags in the docs and prompts', () => {
+  it('lists the commands that this test reads from anatomy help', () => {
+    expect(commands).toEqual(expect.arrayContaining(['validate', 'fmt', 'apply', 'feedback', 'outline', 'show', 'id', 'topic', 'schema', 'help']))
+    expect(flags).toEqual(expect.arrayContaining(['--bump', '--fix', '--strict', '--base', '--cascade', '--dry-run', '--json', '--board']))
+  })
+
+  it.each(Object.entries(docs))('%s names only commands that the tool has', (_name, text) => {
+    const named = spans(text).flatMap((span) => [...span.matchAll(/(?:anatomy\.mjs|npm run anatomy --|^anatomy) ([a-z]+)\b/g)].map((m) => m[1]!))
+    expect(named.filter((c) => !commands.includes(c))).toEqual([])
+  })
+
+  it.each(Object.entries(docs))('%s names only flags that the tool has', (_name, text) => {
+    const named = aboutTool(text).flatMap((p) => spans(p).flatMap((span) => [...span.matchAll(/(?<![\w-])--[a-z][a-z-]*/g)].map((m) => m[0])))
+    expect(named.filter((f) => !flags.includes(f))).toEqual([])
+  })
+
+  it('has the README core command table list every command', () => {
+    // The table holds the only bare command spans, such as `outline` and `show <id...>`.
+    const table = agentReadme().split('## Commands')[1]!.split('## Topics')[0]!
+    const rows = [...table.matchAll(/^\| `([a-z]+)/gm)].map((m) => m[1]!)
+    expect(rows.filter((c) => !commands.includes(c))).toEqual([])
+    expect(commands.filter((c) => !rows.includes(c))).toEqual([])
+  })
+})
+
+describe('changing a board', () => {
+  // The first board is written as a file, because `apply` needs a board to change. Every later change is a patch.
+  const rewrite = [/\b(?:re)?writ(?:e|ing) the (?:whole|entire|full) (?:file|board)\b/i, /\bfull rewrite\b/i, /\brewrite of the whole file\b/i, /\brewrite the (?:file|board)\b/i, /\bafter you rewrite\b/i, /\bwhole board as one file\b/i, /\bbig restructure\b/i]
+
+  it.each(Object.entries(docs))('%s does not recommend writing the whole file again', (_name, text) => {
+    expect(rewrite.filter((pattern) => pattern.test(text)).map(String)).toEqual([])
+  })
+
+  it('has the Send prompt name feedback, apply, and validate, and not a rewrite', () => {
+    expect(SEND_PROMPT).toContain('anatomy.mjs apply')
+    expect(SEND_PROMPT).toContain('anatomy.mjs validate')
+    expect(SEND_PROMPT).toContain('anatomy.mjs feedback')
+    expect(SEND_PROMPT).not.toMatch(/next revision/i)
+  })
+
+  it('has the same Send prompt in the README, the agent instructions, and the guide', () => {
+    for (const path of ['README.md', 'CLAUDE.md', 'docs/authoring-guide.md']) expect(docs[path], path).toContain(SEND_PROMPT)
+  })
+
+  it.each(['the .anatomy/README.md that the app writes', 'CLAUDE.md', 'docs/authoring-guide.md', 'docs/board-format.md'])('%s tells the agent to use apply, validate, and fmt --fix', (name) => {
+    const text = docs[name]!
+    // The README core names the commands in a table, as `apply [patch]`, and the others as `node .anatomy/anatomy.mjs apply`.
+    for (const command of ['apply', 'validate']) expect(text, `${name} ${command}`).toMatch(new RegExp(`anatomy\\.mjs ${command}\\b|\`${command}[ \`]`))
+    expect(text, name).toMatch(/fmt --fix/)
+  })
+
+  it('has an AGENTS.md that points to the instructions in CLAUDE.md', () => {
+    expect(existsSync(join(root, 'AGENTS.md'))).toBe(true)
+    expect(docs['AGENTS.md']).toContain('CLAUDE.md')
+  })
+})
+
+describe('the .gitignore lines', () => {
+  const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
+
+  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes'])('%s lists every file of .anatomy that stays out of git', (name) => {
+    const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
+    expect(paragraph, name).toBeDefined()
+    expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
+  })
+})

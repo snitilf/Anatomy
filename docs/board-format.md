@@ -109,7 +109,7 @@ A first step with an empty highlight is about the whole board, so it marks no pa
 
 ## Responses
 
-When the user sends feedback from Anatomy, the agent writes the next revision.
+When the user sends feedback from Anatomy, the agent changes the board with `apply`, which writes the next revision.
 The agent answers each feedback item in `responses`.
 Boards without `responses` stay valid.
 
@@ -235,13 +235,14 @@ Anatomy writes `.anatomy/anatomy.mjs` next to `.anatomy/README.md`.
 It is the `anatomy` tool, bundled in one file from the same code that the app uses to open a board.
 It needs Node.js 24 or later, and nothing to install.
 In this repository, `npm run anatomy -- <command>` runs the same tool from the source.
+Change a board with `apply`, check it with `validate`, and tidy it with `fmt --fix`.
 
 | Command | What it does |
 | --- | --- |
 | `node .anatomy/anatomy.mjs validate [file]` | Checks the board the way Anatomy does. The file is `.anatomy/board.json` unless you name one. |
-| `node .anatomy/anatomy.mjs fmt [file]` | Validates the board and, when it is valid, puts the keys in schema order and indents with two spaces. It writes only when the text changes, and never a board that the indents would take over 1,000,000 bytes. With `--bump`, it also raises `revision` by one (above `board.prev.json` when that is higher), so use it after you rewrite the whole file. With `--fix`, it first repairs part and connection IDs. See [Fix IDs](#fix-ids). With `--dry-run`, it prints what it would do and writes nothing. |
+| `node .anatomy/anatomy.mjs fmt [file]` | Validates the board and, when it is valid, puts the keys in schema order and indents with two spaces. It writes only when the text changes, and never a board that the indents would take over 1,000,000 bytes. With `--bump`, it also raises `revision` by one (above `board.prev.json` when that is higher), so use it after you edit the file by hand. With `--fix`, it first repairs part and connection IDs. See [Fix IDs](#fix-ids). With `--dry-run`, it prints what it would do and writes nothing. |
 | `node .anatomy/anatomy.mjs id <label>` | Prints an ID made from the label that nothing on the board uses: `payment-step`, then `payment-step-2`. |
-| `node .anatomy/anatomy.mjs apply [patch \| -]` | Edits the board with a list of operations. See [Revise a board with a patch](#revise-a-board-with-a-patch). |
+| `node .anatomy/anatomy.mjs apply [patch \| -]` | Edits a board that exists with a list of operations, and raises `revision` by one. See [Revise a board with a patch](#revise-a-board-with-a-patch). |
 | `node .anatomy/anatomy.mjs topic [name]` | Prints a topic of the authoring guide, the same text as `.anatomy/guide/<name>.md`. Without a name, it lists the topics. |
 | `node .anatomy/anatomy.mjs schema` | Prints every field of a board with its limits, from `schema/board.v1.fields.txt`. |
 | `node .anatomy/anatomy.mjs help` | Shows the commands. |
@@ -254,8 +255,8 @@ The output has one line for the file, then one line per problem:
 
 ```text
 .anatomy/board.json: invalid, 2 errors
+components[0].summary: Invalid input: expected string, received undefined. The field is missing.
 components[0]: Unrecognized key: "summery". Did you mean "summary"?
-relationships[2].to: Relationship "api-to-payment" points to "paymnt", which is not a component on this board. Did you mean "payment"?
 ```
 
 Each problem has the same path and message as in the app.

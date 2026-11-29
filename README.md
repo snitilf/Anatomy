@@ -59,7 +59,7 @@ Your agent does the thinking, and Anatomy shows it.
    Click **Send to agent**, then give your agent the prompt it shows:
 
    ```text
-   Read .anatomy/feedback.json and answer every item in the next revision of .anatomy/board.json. The format is in .anatomy/README.md.
+   Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.
    ```
 
    Until the agent writes back, the button reads **Waiting for the agent**.
