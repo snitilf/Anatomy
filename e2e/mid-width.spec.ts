@@ -59,8 +59,8 @@ for (const win of WINDOWS) {
       }).toBe(true)
 
       // Another card switches the drawer to it and leaves it open.
-      await card(page, 'you').click()
-      await expect(drawer(page).locator('h2').first()).toHaveText('You and your prompt')
+      await card(page, 'tools').click()
+      await expect(drawer(page).locator('h2').first()).toHaveText('Tools')
       await expect(drawer(page)).toBeVisible()
     })
 
