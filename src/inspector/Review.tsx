@@ -59,6 +59,7 @@ function ItemRow({
   live = true,
   reviewId,
   titleId,
+  wrap = reviewId !== undefined,
 }: {
   board: Board
   previous: Board | undefined
@@ -67,6 +68,8 @@ function ItemRow({
   live?: boolean
   reviewId?: string
   titleId?: string
+  /** The whole of the words shows, over as many lines as it takes, not one line ending in an ellipsis. */
+  wrap?: boolean
 }) {
   const { choose } = usePanel()
   const glyph = createElement(itemIcon(entry), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })
@@ -75,7 +78,7 @@ function ItemRow({
       {glyph}
       <span className={styles.rowMain}>
         {/* A card that waits for a decision shows the whole of what the user wrote. */}
-        <span id={titleId} className={clsx(styles.rowTitle, reviewId && styles.wraps)}>
+        <span id={titleId} className={clsx(styles.rowTitle, wrap && styles.wraps)}>
           {itemWords(board, previous, layer, entry)}
         </span>
       </span>
@@ -366,10 +369,8 @@ function Archive({ board, previous, layer }: { board: Board; previous: Board | u
 }
 
 function NeedsRelinking({ board, layer, previous, needsRelinking, brokenLinks }: { board: Board; layer: Layer; previous: Board | undefined; needsRelinking: Note[]; brokenLinks: Link[] }) {
-  const { choose } = usePanel()
   const count = needsRelinking.length + brokenLinks.length
   if (count === 0) return null
-  const was = previous ?? board
   return (
     <Group name="relinking" title="Needs relinking" count={count}>
       {needsRelinking.length > 0 && (
@@ -383,15 +384,7 @@ function NeedsRelinking({ board, layer, previous, needsRelinking, brokenLinks }:
         <ul className={notes.feed}>
           {brokenLinks.map((link) => (
             <li key={link.id} className={notes.feedItem}>
-              <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)} onClick={() => choose({ type: 'link', id: link.id })}>
-                {createElement(itemIcon({ type: 'link', item: link }), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })}
-                <span className={styles.rowMain}>
-                  <span className={styles.rowTitle}>{link.label || 'Link'}</span>
-                  <span className={styles.rowMeta}>
-                    {partName(was, link.from, layer.proposals) ?? link.from} to {partName(was, link.to, layer.proposals) ?? link.to}
-                  </span>
-                </span>
-              </button>
+              <ItemRow board={board} previous={previous} layer={layer} entry={{ type: 'link', item: link }} wrap />
               <BrokenLinkState board={board} previous={previous} layer={layer} link={link} />
             </li>
           ))}

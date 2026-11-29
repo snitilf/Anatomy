@@ -160,7 +160,7 @@ for (const size of [
     const linkGlyph = await box(linkRow.locator('svg'))
     const linkEdge = (await box(relinking)).left
     expectEdge(linkGlyph.left + linkGlyph.width / 2, linkEdge + 6, `${size.name}: the broken link's kind glyph`)
-    expectEdge(await textLeft(linkRow.getByText('Broken link', { exact: true })), linkEdge + 20, `${size.name}: the broken link's words`)
+    expectEdge(await textLeft(linkRow.getByText(/^Broken link: /)), linkEdge + 20, `${size.name}: the broken link's words`)
     expectEdge(await textLeft(relinking.getByText(/was removed/).last()), linkEdge + 20, `${size.name}: the broken link's state line`)
   })
 }
@@ -323,6 +323,16 @@ test('an answered link whose part left in this revision names that part, in its 
   await expect(card.locator('[data-review-item]')).toHaveText(`${WARMS}: Cache (not decided) to Redirect handler`)
   await expect(card).toContainText('Cache (not decided) was removed.')
   await expect(card).not.toContainText('link-cache')
+})
+
+test('a broken link reads the same in Needs relinking as in Answers: its label, a colon, and its two parts on one line', async ({ page }) => {
+  const sidebar = await openRevisedReview(page)
+  const answered = linkCard(sidebar).locator('[data-review-item]')
+  await expect(answered).toHaveText(/^Warms: .+ to .+$/)
+  const listed = sidebar.getByRole('region', { name: 'Needs relinking' }).getByRole('button', { name: /^Broken link/ })
+  await expect(listed).toHaveText(/^Broken link: .+ to .+$/)
+  // One line of words in each, the same height as the other.
+  expect((await box(listed.locator('[class*="rowTitle"]'))).height).toBe((await box(answered.locator('[class*="rowTitle"]'))).height)
 })
 
 test('Attach to on an answered link whose part left keeps the focus on the card\'s Keep', async ({ page }) => {
