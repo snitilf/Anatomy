@@ -27,8 +27,9 @@ function normal(path: string): string {
   return p === '.' ? '' : p
 }
 
-/** A cited path: a line number such as `:42` or `:10-30`, or an anchor such as `#L10`, at the end is not part of the name. */
-const reference = (path: string): string => normal(path.trim().replace(/(?::\d+(?:[-:]\d+)*|#.*)$/, ''))
+/** A cited path: a line number such as `:42` or `:10-30`, or an anchor such as `#L10`, at the end is not part of the name. A `#` after a
+ * slash, or with a slash after it, is part of the name, as in `docs/C#/intro.md` or `notes/#1 plan.md`. */
+const reference = (path: string): string => normal(path.trim().replace(/(?::\d+(?:[-:]\d+)*|(?<=[^/])#[^/]*)$/, ''))
 
 export function runStale(options: StaleOptions, io: CliIo): CliResult {
   const file = options.board ?? io.defaultBoard

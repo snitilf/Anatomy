@@ -123,6 +123,14 @@ describe('stale matching', () => {
     expect(ids('v2:3/file.ts\n', boardWith({ api: ['v2:3/file.ts'] }))).toEqual(['api'])
   })
 
+  it('keeps a # that is part of a folder or a file name', () => {
+    const board = boardWith({ cart: ['docs/C#/intro.md'], api: ['notes/#1 plan.md'] })
+    expect(ids('docs/C#/intro.md\n', board)).toEqual(['cart'])
+    expect(ids('docs/C/other.md\n', board)).toEqual([])
+    expect(ids('notes/#1 plan.md\n', board)).toEqual(['api'])
+    expect(ids('notes/other.md\n', board)).toEqual([])
+  })
+
   it('matches a folder with or without a trailing slash, and the folder itself', () => {
     const board = boardWith({ cart: ['vendor/lib/'], api: ['vendor/lib'], payment: ['vendor/other/'] })
     // git prints a changed submodule as the folder, with no slash.
