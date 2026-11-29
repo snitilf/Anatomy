@@ -367,7 +367,7 @@ export function Canvas() {
   }, [])
 
   // The size of the map and its bottom overlay room, for the zoom limits. Read before the first paint and on every change.
-  const [mapSize, setMapSize] = useState<{ width: number; height: number; bottom?: number }>({ width: 0, height: 0 })
+  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number }>({ width: 0, height: 0 })
   // When the hint goes from under a fitted view, the zoom limits keep the room it took, so the reader's view stays a
   // view they can zoom out to. The floor holds until Fit frames the board again, the zoom goes up to where Fit would
   // put it now, or the map changes size. From then on the lowest zoom is Fit's.
@@ -411,7 +411,9 @@ export function Canvas() {
     const floor = Math.max(controlsBottom(el), bottomFloor.current)
     bottomFloor.current = floor
     const bottom = Math.max(floor, overlayBottom(el))
-    setMapSize((s) => (s.width === r.width && s.height === r.height && s.bottom === bottom ? s : { width: r.width, height: r.height, bottom }))
+    // A notice that comes after the first fit covers the top of the map, so the view is framed again below it.
+    const top = coveredTop(el)
+    setMapSize((s) => (s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom ? s : { width: r.width, height: r.height, top, bottom }))
   }, [publishToast])
   useLayoutEffect(() => {
     const el = mapBox.current
@@ -435,6 +437,9 @@ export function Canvas() {
     const watchOverlays = () => {
       overlays.disconnect()
       if (host) for (const o of host.querySelectorAll('[data-covers-map]')) overlays.observe(o)
+      // The notices float over the top of the map from outside it, and their box grows and shrinks with each notice.
+      const notices = document.querySelector('[data-notices]')
+      if (notices) overlays.observe(notices)
       measureMap()
     }
     const arrivals = typeof MutationObserver === 'undefined' || !host ? undefined : new MutationObserver(watchOverlays)
