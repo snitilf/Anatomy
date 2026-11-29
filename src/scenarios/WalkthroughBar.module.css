@@ -5,11 +5,11 @@
   z-index: 15;
   left: 50%;
   bottom: var(--space-4);
-  width: min(560px, calc(100% - 32px));
+  width: min(560px, calc(100% - var(--space-8)));
   box-sizing: border-box;
   display: grid;
   gap: var(--space-2);
-  /* One even inset. The controls row is 4px taller than its buttons, so it gives 2px back above and below. */
+  /* One even inset. The controls row is taller than its buttons, so it gives half the difference back above and below. */
   padding: var(--space-3);
   background: var(--raised);
   border: 1px solid var(--border);
@@ -44,15 +44,16 @@
   align-items: center;
   gap: var(--space-1);
   min-height: var(--control-md);
-  margin-block: -2px;
+  margin-block: calc((var(--control-sm) - var(--control-md)) / 2);
 }
 
-/* The next walkthrough, in the place of the title on the last step. Its icon lines up with the caption's left edge. */
+/* The next walkthrough, in the place of the title on the last step. The ink of its icon, which starts 2px into the
+ * icon's box, lines up with the caption's left edge. */
 .following {
   flex: 1;
   min-width: 0;
   justify-content: flex-start;
-  margin-inline-start: calc(var(--space-2) * -1);
+  margin-inline-start: calc(var(--space-2) * -1 - var(--space-1) / 2);
 }
 
 .followingText {
@@ -103,10 +104,24 @@
   }
 }
 
-/* Phone: above the sheet's lowest stop. */
+/* Phone: above the sheet's lowest stop. The next walkthrough takes a row of its own, so its title reads whole, and
+ * Previous, the count, Done, and Close keep the right edge below it. */
 @media (max-width: 760px) {
   .bar {
     bottom: calc(var(--sheet-peek, 64px) + var(--space-2));
     width: calc(100% - var(--space-4));
+  }
+
+  .controls {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .following {
+    flex: 1 0 100%;
+  }
+
+  .following + * {
+    margin-inline-start: auto;
   }
 }
