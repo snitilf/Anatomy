@@ -74,8 +74,26 @@ function decode(value: string): Target {
   return { type, id }
 }
 
-/** Where the note stands against the open revision: a neutral history line, or a danger line when its target left. */
-export function StatusLine({ note, status, board, onEdit }: { note: Note; status: Exclude<NoteStatus, 'current'>; board: Board; onEdit: () => void }) {
+/**
+ * Where the note stands against the open revision: a neutral history line, or a danger line when its target left.
+ * `onSettled` runs after Still true or Attach to, which take the line away. `onRemove` runs just before Delete, while the
+ * note is still there, and what it returns runs after it, so a caller can hand the focus on.
+ */
+export function StatusLine({
+  note,
+  status,
+  board,
+  onEdit,
+  onSettled,
+  onRemove,
+}: {
+  note: Note
+  status: Exclude<NoteStatus, 'current'>
+  board: Board
+  onEdit: () => void
+  onSettled?: (() => void) | undefined
+  onRemove?: (() => () => void) | undefined
+}) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const previous = useAppStore((s) => s.previousBoard)
@@ -91,7 +109,14 @@ export function StatusLine({ note, status, board, onEdit }: { note: Note; status
           </span>
         </p>
         <div className={styles.stateActions}>
-          <button type="button" className={clsx(buttons.button, buttons.small)} onClick={() => dispatch({ type: 'noteConfirmed', id: note.id, now: new Date() })}>
+          <button
+            type="button"
+            className={clsx(buttons.button, buttons.small)}
+            onClick={() => {
+              dispatch({ type: 'noteConfirmed', id: note.id, now: new Date() })
+              onSettled?.()
+            }}
+          >
             Still true
           </button>
           <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={onEdit}>
@@ -113,14 +138,19 @@ export function StatusLine({ note, status, board, onEdit }: { note: Note; status
           trigger="Attach to"
           placeholder="Search parts and connections"
           items={targetItems(board)}
-          onPick={(value) => dispatch({ type: 'noteRelinked', id: note.id, target: decode(value), now: new Date() })}
+          onPick={(value) => {
+            dispatch({ type: 'noteRelinked', id: note.id, target: decode(value), now: new Date() })
+            onSettled?.()
+          }}
         />
         <button
           type="button"
           className={clsx(buttons.button, buttons.quiet, buttons.small)}
           onClick={() => {
+            const after = onRemove?.()
             dispatch({ type: 'noteDeleted', id: note.id })
             deletedToast(note.kind === 'note' ? 'Note deleted' : 'Question deleted', dispatch, store)
+            after?.()
           }}
         >
           Delete

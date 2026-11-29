@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ArrowRight } from 'lucide-react'
-import { createElement, useId, useState } from 'react'
+import { createElement, useId, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
@@ -146,8 +146,17 @@ function ArchivedItem({ board, previous, layer, entry, deletable = false }: { bo
   )
 }
 
-/** What became of a broken link's missing part, and the ways to mend it: attach the end to another part, or delete the link. */
-function BrokenLinkState({ board, previous, layer, link }: { board: Board; previous: Board | undefined; layer: Layer; link: Link }) {
+/** What the actions in a card's state line hand back: one that keeps the card, and one that is about to remove it. */
+interface Settling {
+  onSettled?: (() => void) | undefined
+  onRemove?: (() => () => void) | undefined
+}
+
+/**
+ * What became of a broken link's missing part, and the ways to mend it: attach the end to another part, or delete the link.
+ * Inside an Answers card, Attach to calls `onSettled`, and Delete calls `onRemove` before and what it returns after.
+ */
+function BrokenLinkState({ board, previous, layer, link, onSettled, onRemove }: { board: Board; previous: Board | undefined; layer: Layer; link: Link } & Settling) {
   const dispatch = useAppDispatch()
   const was = previous ?? board
   const ids = new Set([...board.components.map((c) => c.id), ...layer.proposals.map((p) => p.id)])
@@ -163,14 +172,19 @@ function BrokenLinkState({ board, previous, layer, link }: { board: Board; previ
           label="Attach to"
           trigger="Attach to"
           items={partItems(board, layer.proposals, missing === 'from' ? link.to : link.from)}
-          onPick={(part) => dispatch({ type: 'linkEdited', id: link.id, change: { [missing]: part } })}
+          onPick={(part) => {
+            dispatch({ type: 'linkEdited', id: link.id, change: { [missing]: part } })
+            onSettled?.()
+          }}
         />
         <button
           type="button"
           className={clsx(buttons.button, buttons.quiet, buttons.small)}
           onClick={() => {
+            const after = onRemove?.()
             dispatch({ type: 'linkDeleted', id: link.id })
             deletedToast('Link deleted', dispatch)
+            after?.()
           }}
         >
           Delete
@@ -181,12 +195,21 @@ function BrokenLinkState({ board, previous, layer, link }: { board: Board; previ
 }
 
 /** An answered item whose target changed or left the board says so inside its card, since the card is its one place in the review. */
-function TargetState({ board, previous, layer, entry, onEdit }: { board: Board; previous: Board | undefined; layer: Layer; entry: Item; onEdit: () => void }) {
+function TargetState({
+  board,
+  previous,
+  layer,
+  entry,
+  onEdit,
+  onSettled,
+  onRemove,
+}: { board: Board; previous: Board | undefined; layer: Layer; entry: Item; onEdit: () => void } & Settling) {
   if (entry.type === 'note') {
     const status = noteStatus(board, entry.item)
-    return status === 'current' ? null : <StatusLine note={entry.item} status={status} board={board} onEdit={onEdit} />
+    return status === 'current' ? null : <StatusLine note={entry.item} status={status} board={board} onEdit={onEdit} onSettled={onSettled} onRemove={onRemove} />
   }
-  if (entry.type === 'link' && linkStatus(board, layer, entry.item) === 'needs-relinking') return <BrokenLinkState board={board} previous={previous} layer={layer} link={entry.item} />
+  if (entry.type === 'link' && linkStatus(board, layer, entry.item) === 'needs-relinking')
+    return <BrokenLinkState board={board} previous={previous} layer={layer} link={entry.item} onSettled={onSettled} onRemove={onRemove} />
   return null
 }
 
@@ -200,32 +223,55 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
   const ui = useUiApi()
   const { context } = useCommands()
   const titleId = useId()
+  const keepRef = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState(false)
   const answer = answerFor(layer, entry.item.id)
   if (!answer) return null
+  const editingNote = editing && entry.type === 'note'
+  // The words name the card's actions. While they are in the note field, the field is named instead, so nothing points
+  // at words that are not on the page.
+  const describedBy = editingNote ? undefined : titleId
 
   /**
-   * Keeps or dismisses the item, and hands the focus on: to the next card, or the one before when this was the last, or to
+   * Where the focus goes once this card leaves the list: to the next card, or the one before when this was the last, or to
    * the list when none is left. When this item was the one on the map, the next card comes to the front there too.
+   * It is worked out while the card is still here, and the returned step moves the focus after the change.
    */
-  function settle(action: Action) {
+  function handOff(): () => void {
     const pending = pendingAnswers(layer)
     const at = pending.findIndex((e) => e.item.id === entry.item.id)
     const next = pending[at + 1] ?? pending[at - 1]
     const onMap = sameSelection(store.getState().selection, selectionOf(entry))
-    dispatch(action)
-    if (next && onMap) {
-      frontReviewCard(context(), next.item.id)
-      return
+    return () => {
+      if (next && onMap) {
+        frontReviewCard(context(), next.item.id)
+        return
+      }
+      // Without a card left, the heading of the list, or the Review tab once the list is gone.
+      requestAnimationFrame(() =>
+        (
+          (next && reviewRow(next.item.id)) ??
+          document.querySelector<HTMLElement>('[aria-label=Answers] [aria-expanded]') ??
+          document.querySelector<HTMLElement>('[aria-label=Sidebar] [aria-selected=true]')
+        )?.focus(),
+      )
     }
-    // Without a card left, the heading of the list, or the Review tab once the list is gone.
-    requestAnimationFrame(() =>
-      (
-        (next && reviewRow(next.item.id)) ??
-        document.querySelector<HTMLElement>('[aria-label=Answers] [aria-expanded]') ??
-        document.querySelector<HTMLElement>('[aria-label=Sidebar] [aria-selected=true]')
-      )?.focus(),
-    )
+  }
+
+  /** Keeps or dismisses the item, and hands the focus on. */
+  function settle(action: Action) {
+    const leave = handOff()
+    dispatch(action)
+    leave()
+  }
+
+  /** Still true or Attach to took the card's state line away, with the focus in it: the focus stays in the card, on Keep. */
+  const stay = () => requestAnimationFrame(() => keepRef.current?.focus())
+
+  /** The note field closed, by Save, Cancel, or Escape: the focus goes back to the words it held. */
+  function closeEditor() {
+    setEditing(false)
+    requestAnimationFrame(() => reviewRow(entry.item.id)?.focus())
   }
 
   function reply() {
@@ -239,27 +285,27 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
 
   return (
     <li className={notes.feedItem}>
-      {editing && entry.type === 'note' ? (
-        <NoteEditor note={entry.item} onClose={() => setEditing(false)} />
+      {editingNote ? (
+        <NoteEditor note={entry.item} onClose={closeEditor} />
       ) : (
         <ItemRow board={board} layer={layer} entry={entry} reviewId={entry.item.id} titleId={titleId} />
       )}
       {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} layer={layer} reconnect={entry.item} />}
       <AgentAnswer board={board} answer={answer} />
-      <TargetState board={board} previous={previous} layer={layer} entry={entry} onEdit={() => setEditing(true)} />
+      <TargetState board={board} previous={previous} layer={layer} entry={entry} onEdit={() => setEditing(true)} onSettled={stay} onRemove={handOff} />
       <div className={notes.feedActions}>
-        <button type="button" className={textAction} aria-describedby={titleId} onClick={() => settle({ type: 'answerKept', id: entry.item.id })}>
+        <button type="button" ref={keepRef} className={textAction} aria-describedby={describedBy} onClick={() => settle({ type: 'answerKept', id: entry.item.id })}>
           Keep
         </button>
         <button
           type="button"
           className={textAction}
-          aria-describedby={titleId}
+          aria-describedby={describedBy}
           onClick={() => settle({ type: 'itemsArchived', answers: [{ id: entry.item.id, response: answer }], now: new Date() })}
         >
           Dismiss
         </button>
-        <button type="button" className={textAction} aria-describedby={titleId} onClick={reply}>
+        <button type="button" className={textAction} aria-describedby={describedBy} onClick={reply}>
           Reply
         </button>
       </div>

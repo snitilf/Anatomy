@@ -650,6 +650,9 @@ The Review tab lists these things:
 Each item is listed in one group only (`reviewGroups` in `src/notes/review.ts`), and the counts of the tab and of Needs you count it once.
 An item whose answer waits is listed under Answers, and when its target also changed or left the board, that line and its actions (Still true and Edit, or Attach to and Delete) show inside the same card.
 A card reads from the top: the user's words beside the amber glyph of their kind, the status and the agent's answer one step in, then Keep, Dismiss, and Reply, which are always in view.
+Every action in a card hands the focus on.
+Still true and Attach to leave it on the card's Keep, and the note field's Save, Cancel, and Escape leave it on the card's words.
+Keep, Dismiss, and Delete remove the card, so the focus moves to the next card, or the one before when it was the last.
 The panel's title, Review, is its `h2`, so the groups under it are `h3` and their sub-heads `h4`.
 A group heading is named by its title alone; its count is part of the toggle's name.
 
