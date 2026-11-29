@@ -1,5 +1,6 @@
 import { Tooltip } from '@base-ui/react/tooltip'
-import { useEffect, useState, type ReactElement } from 'react'
+import { useRender } from '@base-ui/react/use-render'
+import { useEffect, useState, type ReactElement, type Ref } from 'react'
 import styles from './Tip.module.css'
 
 /**
@@ -41,7 +42,7 @@ export function Tip({
       }}
     >
       <Tooltip.Trigger
-        render={children}
+        render={<Bare control={children} />}
         onBlur={() => { consumeReturnFocus?.() }}
         onPointerDown={() => { consumeReturnFocus?.() }}
         onKeyDown={() => { consumeReturnFocus?.() }}
@@ -56,6 +57,15 @@ export function Tip({
       </Tooltip.Portal>
     </Tooltip.Root>
   )
+}
+
+/**
+ * The control under a tooltip, with every prop the tooltip gives it but the open state. A tooltip that shows must never
+ * make its control look held down: only a menu or popover the control opens may, and that one sets its own. The props
+ * and refs merge the way Base UI merges them for a `render` element.
+ */
+function Bare({ control, ref, 'data-popup-open': _shown, ...props }: { control: ReactElement; ref?: Ref<Element>; 'data-popup-open'?: string } & Record<string, unknown>) {
+  return useRender({ render: control, props, ref })
 }
 
 export function TipProvider({ children }: { children: ReactElement }) {
