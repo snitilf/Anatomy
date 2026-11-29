@@ -24,7 +24,7 @@ const dashLengths = (dash: string) => dash.split(/[\s,]+/).filter(Boolean).map(p
  * repeats over its whole length and is followed by a gap as long as the line, so moving the offset from `hidden` to 0
  * shows the line from its source in its own dash, and at 0 the pattern is exactly the line's own: nothing snaps at the end.
  */
-export function drawPattern(dash: string, screen: number): { pattern: string; hidden: number } {
+function drawPattern(dash: string, screen: number): { pattern: string; hidden: number } {
   const unit = dashLengths(dash)
   const period = unit.reduce((sum, n) => sum + n, 0)
   if (period === 0) return { pattern: `${screen} ${screen}`, hidden: screen }
