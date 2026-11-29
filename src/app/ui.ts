@@ -3,6 +3,8 @@ import { useStore, type StoreApi } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import type { Note } from '../layer/model'
 import type { Editing, Tool } from '../whiteboard/tools'
+import { lastInputWasKeyboard } from './inputMode'
+import { onMid, useMid } from './usePhone'
 import { viewFromHash, type View } from './view'
 
 /**
@@ -11,6 +13,10 @@ import { viewFromHash, type View } from './view'
  */
 export interface UiState {
   sidebar: { open: boolean; width: number }
+  /** The sidebar drawer at mid width. It starts closed on every board and is never kept; `sidebar.open` is for the docked sidebar. */
+  drawer: boolean
+  /** The drawer was last moved with a key, so it moves without animation. */
+  drawerInstant: boolean
   /** Which sidebar groups the user opened or closed, by group name. A group that is not here follows its default. */
   groups: Record<string, boolean>
   /** The map or the Overview page. The URL hash is its source; `useViewSync` keeps the two together. */
@@ -81,6 +87,14 @@ function writeSidebar(sidebar: UiState['sidebar'], groups: UiState['groups']) {
   }
 }
 
+/** Whether the sidebar is on the screen: the drawer at mid width, the docked sidebar otherwise. */
+export const sidebarShown = (u: UiState, mid: boolean) => (mid ? u.drawer : u.sidebar.open)
+
+export function useSidebarShown(): boolean {
+  const mid = useMid()
+  return useUi((u) => sidebarShown(u, mid))
+}
+
 export interface UiApi {
   store: StoreApi<UiState>
   setSidebarOpen(open: boolean): void
@@ -108,6 +122,8 @@ export interface UiApi {
 export function createUi(): UiApi {
   const store = createStore<UiState>(() => ({
     sidebar: typeof window === 'undefined' ? { open: true, width: SIDEBAR.width } : readSidebar(),
+    drawer: false,
+    drawerInstant: false,
     groups: typeof window === 'undefined' ? {} : readGroups(),
     view: typeof window === 'undefined' ? 'map' : viewFromHash(window.location.hash),
     tab: 'details',
@@ -125,10 +141,12 @@ export function createUi(): UiApi {
     store.setState({ sidebar })
     if (persist) writeSidebar(sidebar, store.getState().groups)
   }
+  const setDrawer = (drawer: boolean) => store.setState({ drawer, drawerInstant: lastInputWasKeyboard() })
   return {
     store,
-    setSidebarOpen: (open) => setSidebar({ ...store.getState().sidebar, open }),
+    setSidebarOpen: (open) => (onMid() ? setDrawer(open) : setSidebar({ ...store.getState().sidebar, open })),
     toggleSidebar: () => {
+      if (onMid()) return setDrawer(!store.getState().drawer)
       const s = store.getState().sidebar
       setSidebar({ ...s, open: !s.open })
     },
