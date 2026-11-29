@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
 import { allBoards, clone, refundBoard, urlShortenerBoard } from '../layer/testBoards'
+import { MANUAL_STYLE } from '../canvas/kinds'
+import { strokePath } from '../whiteboard/stroke'
 import { boardToSvg, type Palette } from './boardSvg'
 
 const PALETTE: Palette = {
@@ -100,7 +102,12 @@ describe('boardToSvg', () => {
     const text = doc.documentElement.textContent ?? ''
     expect(text).toContain('Look at this part')
     expect(text).toContain('Why two caches?')
-    expect(text).toContain('You warms')
+    // A user link reads as the map reads it: its own words, set apart by its dash and ink and not by a prefix.
+    expect(text).toContain('warms')
+    expect(text).not.toContain('You warms')
+    expect(text).toContain('Your link')
+    const mine = [...doc.querySelectorAll('.line[data-ink="yours"] path')].filter((p) => p.getAttribute('stroke-dasharray') === MANUAL_STYLE.dash)
+    expect(mine.length).toBeGreaterThanOrEqual(2)
     // The moved connection is drawn once, in the user's ink.
     expect(count(doc, `.line[data-ink="yours"]`)).toBe(3)
   })
@@ -169,6 +176,74 @@ describe('boardToSvg', () => {
     expect(dark).not.toContain(PALETTE.canvas)
     const strip = (s: string) => s.replace(/#[0-9a-f]{6}/g, '#')
     expect(strip(dark)).toBe(strip(light))
+  })
+
+  it('draws a pen stroke with the same smoothing as the map, as a filled outline', () => {
+    const board = urlShortenerBoard()
+    const layer = busyLayer(board)
+    const doc = parse(boardToSvg(board, layer, PALETTE))
+    const pen = doc.querySelector('.mark[data-kind="stroke"] path')!
+    const stroke = layer.marks.find((m) => m.kind === 'stroke')!
+    expect(pen.getAttribute('d')).toBe(strokePath(stroke.points))
+    expect(pen.getAttribute('d')).toContain('Q')
+    expect(pen.getAttribute('fill')).toBe(PALETTE.yoursInk)
+  })
+
+  it('wraps a long unbroken word in linear time', () => {
+    const board = urlShortenerBoard()
+    const layer = busyLayer(board)
+    const long = 'a'.repeat(2000)
+    layer.marks = layer.marks.map((m) => (m.kind === 'text' || m.kind === 'sticky' ? { ...m, text: long } : m))
+    layer.proposals[0]!.summary = long
+    const board2 = clone(board)
+    board2.components[0]!.summary = long.slice(0, 600)
+    const start = performance.now()
+    for (let i = 0; i < 5; i++) boardToSvg(board2, layer, PALETTE)
+    expect(performance.now() - start).toBeLessThan(2500)
+    const doc = parse(boardToSvg(board2, layer, PALETTE))
+    expect(doc.querySelector('parsererror')).toBeNull()
+  })
+
+  it('breaks a line of emoji before it leaves its card', () => {
+    const board = clone(urlShortenerBoard())
+    board.components[0]!.summary = '\u{1F525}'.repeat(60)
+    const doc = parse(boardToSvg(board, emptyLayer(board.id), PALETTE))
+    const part = [...doc.querySelectorAll('.part')].find((p) => p.getAttribute('aria-label') === board.components[0]!.label)!
+    const rect = part.querySelector('rect')!
+    const inner = Number(rect.getAttribute('width')) - 28
+    for (const t of part.querySelectorAll('text')) {
+      const emoji = [...(t.textContent ?? '')].filter((c) => c.codePointAt(0)! >= 0x1f000).length
+      // An emoji is drawn about 1.25 em wide, and the summary is 12 px.
+      expect(emoji * 12 * 1.25, t.textContent ?? '').toBeLessThanOrEqual(inner)
+    }
+  })
+
+  it('shows where a moved connection ran before, dimmed, as the map does', () => {
+    const board = urlShortenerBoard()
+    const layer = busyLayer(board)
+    const doc = parse(boardToSvg(board, layer, PALETTE))
+    expect(count(doc, '.line[data-ink="yours"]')).toBe(3)
+    const ghost = doc.querySelector('.ghost')!
+    expect(ghost.getAttribute('opacity')).toBe('0.6')
+    expect(ghost.getAttribute('stroke')).toBe(PALETTE.line)
+    expect(count(doc, '.ghost')).toBe(1)
+  })
+
+  it('names every part and every mark with a title', () => {
+    const board = urlShortenerBoard()
+    const doc = parse(boardToSvg(board, busyLayer(board), PALETTE))
+    for (const g of doc.querySelectorAll('.part, .mark')) expect(g.querySelector(':scope > title')?.textContent, g.getAttribute('class') ?? '').toBeTruthy()
+    expect(doc.querySelector('.mark[data-kind="rect"] > title')?.textContent).toBe('Rectangle')
+  })
+
+  it('never gives the picture an infinite or empty frame', () => {
+    const board = clone(urlShortenerBoard())
+    board.components = []
+    board.relationships = []
+    board.groups = []
+    const svg = boardToSvg(board, emptyLayer(board.id), PALETTE)
+    expect(svg).not.toMatch(/Infinity|NaN/)
+    expect(parse(svg).querySelector('parsererror')).toBeNull()
   })
 
   it('keeps every line, part, group, and mark inside the picture', () => {
