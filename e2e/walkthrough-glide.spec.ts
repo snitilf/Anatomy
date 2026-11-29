@@ -250,32 +250,38 @@ test.describe('with motion', () => {
 
   for (const [name, width, height, namedBranch] of [
     ['wide tiles name themselves', 1024, 768, true],
-    ['narrow tiles keep the tag', 900, 700, false],
+    ['narrow tiles are framed until they read', 900, 700, false],
   ] as const) {
     test(`a lit tile never carries both its own name and a tag above it: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       // The worst-text board: every card is wide, so just above the far view's small end its lit tiles name
-      // themselves, and just below that size they are too narrow, and take the tag instead. Both windows open
-      // in the far view.
+      // themselves, and just below that size they are too narrow to. Both windows open in the far view.
       const board = raw(WORST)
       const scenario = board.scenarios[0]!
       await open(page, WORST)
       await expect(page.locator('[data-far]')).toHaveCount(1)
       const namesBefore = await groupNames(page)
+      await watchCamera(page)
       await play(page, scenario.title)
       await settled(page)
       const lit = await litTiles(page)
-      expect(lit.length).toBeGreaterThan(0)
       for (const tile of lit) {
         // A tile never says its name twice.
         expect(tile.named && tile.tag, `${tile.id} carries both its name and a tag`).toBe(false)
         expect(tile.named || tile.tag, `${tile.id} says its name some way`).toBe(true)
       }
       if (namedBranch) {
+        expect(lit.length).toBeGreaterThan(0)
+        // Every lit tile reads already, so the camera stays where it is.
+        expect(await cameraStates(page)).toEqual(['settled'])
         for (const tile of lit) expect(tile.named, `${tile.id} is wide enough to name itself`).toBe(true)
         // With no tag up, the group names have nothing new to keep clear of: they stay where they were.
         expect(await groupNames(page)).toEqual(namesBefore)
-      } else for (const tile of lit) expect(tile.tag, `${tile.id} carries the tag`).toBe(true)
+      } else {
+        // Too narrow to name themselves, so the step framed its parts, and each one now reads on its own.
+        expect(await cameraStates(page)).toEqual(['settled', 'gliding', 'settled'])
+        for (const tile of lit) expect(tile.named, `${tile.id} names itself once framed`).toBe(true)
+      }
     })
   }
 
