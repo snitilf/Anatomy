@@ -163,7 +163,17 @@ async function startWalkthrough(page: Page) {
   await page.keyboard.press('Enter')
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(bar).toBeVisible()
+  await stepAtRest(page)
   return bar
+}
+
+/**
+ * Waits until the step is at rest: its camera has landed and every line it follows has drawn. A step can glide out of the
+ * far view, which takes the far view's buttons off the page, so the map is read only once it holds still.
+ */
+async function stepAtRest(page: Page) {
+  await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+  await expect(page.locator('.react-flow__edge g[data-highlighted] > path.react-flow__edge-path:not([data-drawn])')).toHaveCount(0)
 }
 
 test.describe('with a fine pointer', () => {
