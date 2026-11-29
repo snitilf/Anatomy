@@ -377,7 +377,7 @@ describe('one pass reports the shape and the references', () => {
     const errors = errorsOf(parse(data))
     expect(errors).toEqual([
       expect.objectContaining({ path: 'goal', code: 'missing' }),
-      expect.objectContaining({ path: 'relationships[0].to', code: 'unknown-component', hint: 'Did you mean "db"?' }),
+      expect.objectContaining({ path: 'relationships[0].to', code: 'unknown-component', message: expect.stringContaining('"databse"') }),
     ])
   })
 
@@ -411,8 +411,11 @@ describe('one pass reports the shape and the references', () => {
   it('still checks what the readable lists say about each other', () => {
     const data = minimalBoard()
     data.components[1].label = ''
-    data.items[0].id = 'api'
-    expect(codes(parse(data))).toEqual(['empty', 'duplicate-id'])
+    data.items[0].id = 'save'
+    expect(errorsOf(parse(data)).map((e) => [e.code, e.path])).toEqual([
+      ['empty', 'components[1].label'],
+      ['duplicate-id', 'scenarios[0].id'],
+    ])
   })
 
   it('skips the checks that need a list that did not read, and keeps the others', () => {
