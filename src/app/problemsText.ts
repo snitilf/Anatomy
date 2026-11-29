@@ -13,7 +13,7 @@ interface Input {
 const BOARD_IN_FOLDER = '.anatomy/board.json'
 
 /** One line of text. A board can put a line break in a key, and a file or folder can have one in its name, and each would start a new line of the list. */
-const oneLine = (value: string) => value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ')
+const oneLine = (value: string) => value.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
 
 /**
  * The problems of a board that did not open, as plain text to paste to the agent that wrote it.
