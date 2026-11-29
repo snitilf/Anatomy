@@ -449,6 +449,20 @@ test.describe('with motion', () => {
     })
   }
 
+  test('a lit tile that names itself still shows its full name on hover, like every other tile', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const board = raw(WORST)
+    await open(page, WORST)
+    await play(page, board.scenarios[0]!.title)
+    await settled(page)
+    const named = (await litTiles(page)).find((t) => t.named && !t.tag)
+    expect(named, 'a lit tile that names itself').toBeDefined()
+    const node = page.locator(`.react-flow__node[data-id="${named!.id}"]`)
+    await node.hover()
+    // The tag shows the whole name while the pointer is on the tile, as it does for a tile the step does not light.
+    await expect(node.locator('[data-name-tag]')).toBeVisible()
+  })
+
   for (const [name, size, steps] of [
     ['at 1440', { width: 1440, height: 900 }, [1, 3]],
     ['on a phone', { width: 390, height: 844 }, [3]],
