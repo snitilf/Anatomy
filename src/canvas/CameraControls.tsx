@@ -184,15 +184,16 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
     (animate: boolean, step: boolean) => {
       const { stepKey: key, focus: parts } = latest.current
       const duration = animate && !prefersStillness() ? STEP_MS : 0
-      const rects = key !== undefined ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
+      // Only a step frames its parts. The first frame fits the whole board, even when a walkthrough already plays.
+      const rects = step && key !== undefined ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
       const focusBox = box(rects)
       const framing = focusBox ? { box: focusBox, padding: 0.25, maxZoom: 1 } : { readable: true }
       // A step whose targets are in view and readable moves nothing, not even when a glide to another step is still in
       // flight: that glide is already on its way to a frame that shows them. In view is not enough in the far view: a
       // part too small there to carry its own name is a speck, so the step frames its parts when that makes each of
       // them carry its name, leaves the far view, or brings them a quarter closer or more. The parts of a step are always fully in frame, at the zoom that
-      // fits them and at most 100 percent. A step that names no parts is the whole board, and fitting the whole board
-      // in the far view is deliberate: it is the overview.
+      // fits them and at most 100 percent. A step that names no parts is the whole board: it moves only when part of the
+      // board is out of view, and fitting the whole board in the far view is deliberate: it is the overview.
       const going = camera.heading()
       const now = going ?? flow.getViewport()
       const still = () => {
@@ -200,6 +201,7 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
         if (!going) settle(false)
       }
       if (step && focusBox && boxInView(now, camera.size(), focusBox) && !(specks(now, rects) && helps(now, camera.preview(framing), rects))) return still()
+      if (step && !focusBox && boxInView(now, camera.size(), camera.limits().bounds)) return still()
       // A frame the camera is at already, or already heading for, is no move at all.
       if (step && same(now, camera.preview(framing))) return still()
       camera.frame(framing, duration)
