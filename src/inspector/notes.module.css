@@ -258,6 +258,13 @@
   gap: var(--space-1);
 }
 
+/* The kind of the user's item, in their color, beside the first line of their words. */
+.yoursGlyph {
+  align-self: flex-start;
+  margin-top: 3px;
+  color: var(--yours);
+}
+
 /* The note field that takes the place of the words in a card spans the panel's content edges, as the words did. */
 .feedItem > .editor {
   margin-inline: var(--space-2);

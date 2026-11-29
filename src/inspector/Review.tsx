@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ArrowRight } from 'lucide-react'
-import { useId, useState } from 'react'
+import { createElement, useId, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
@@ -19,6 +19,7 @@ import { deletedToast } from '../notes/undoToast'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { answerFor } from './answers'
 import { Group, SubHead } from './bits'
+import { itemIcon } from './itemGlyph'
 import { partName } from './names'
 import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
 import notes from './notes.module.css'
@@ -44,22 +45,30 @@ function itemWords(board: Board, layer: Layer, entry: Item): string {
   }
 }
 
-/** The user's words, as the first line of a card: the whole width of the panel, and a press shows the item on the map. */
+/**
+ * The user's words, as the first line of a card: the amber glyph of their kind on edge A, the words one lead in and to
+ * the right edge, and a press shows the item on the map. The glyph tells the user's words from the agent's answer by
+ * shape and place, not by color alone (D133).
+ */
 function ItemRow({ board, layer, entry, live = true, reviewId, titleId }: { board: Board; layer: Layer; entry: Item; live?: boolean; reviewId?: string; titleId?: string }) {
   const { choose } = usePanel()
+  const glyph = createElement(itemIcon(entry), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })
   const content = (
-    <span className={styles.rowMain}>
-      {/* A card that waits for a decision shows the whole of what the user wrote. */}
-      <span id={titleId} className={clsx(styles.rowTitle, reviewId && styles.wraps)}>
-        {itemWords(board, layer, entry)}
+    <>
+      {glyph}
+      <span className={styles.rowMain}>
+        {/* A card that waits for a decision shows the whole of what the user wrote. */}
+        <span id={titleId} className={clsx(styles.rowTitle, reviewId && styles.wraps)}>
+          {itemWords(board, layer, entry)}
+        </span>
       </span>
-    </span>
+    </>
   )
-  if (!live) return <p className={clsx(rowsCss.row, rowsCss.sm, styles.staticRow)}>{content}</p>
+  if (!live) return <p className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow, styles.staticRow)}>{content}</p>
   return (
     <button
       type="button"
-      className={clsx(rowsCss.row, rowsCss.sm, reviewId && styles.multiRow)}
+      className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)}
       data-review-item={reviewId}
       onClick={() => choose(selectionOf(entry))}
       {...spotProps(spotOf(selectionOf(entry)))}
