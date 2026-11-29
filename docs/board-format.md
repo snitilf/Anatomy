@@ -243,6 +243,7 @@ Change a board with `apply`, check it with `validate`, and tidy it with `fmt --f
 | `node .anatomy/anatomy.mjs fmt [file]` | Validates the board and, when it is valid, puts the keys in schema order and indents with two spaces. It writes only when the text changes, and never a board that the indents would take over 1,000,000 bytes. With `--bump`, it also raises `revision` by one (above `board.prev.json` when that is higher), so use it after you edit the file by hand. With `--fix`, it first repairs part and connection IDs. See [Fix IDs](#fix-ids). With `--dry-run`, it prints what it would do and writes nothing. |
 | `node .anatomy/anatomy.mjs id <label>` | Prints an ID made from the label that nothing on the board uses: `payment-step`, then `payment-step-2`. |
 | `node .anatomy/anatomy.mjs apply [patch \| -]` | Edits a board that exists with a list of operations, and raises `revision` by one. See [Revise a board with a patch](#revise-a-board-with-a-patch). |
+| `node .anatomy/anatomy.mjs stale` | Reads changed file paths from stdin, one per line, and lists the parts whose references cite them. See [Find parts that cite changed files](#find-parts-that-cite-changed-files). |
 | `node .anatomy/anatomy.mjs topic [name]` | Prints a topic of the authoring guide, the same text as `.anatomy/guide/<name>.md`. Without a name, it lists the topics. |
 | `node .anatomy/anatomy.mjs schema` | Prints every field of a board with its limits, from `schema/board.v1.fields.txt`. |
 | `node .anatomy/anatomy.mjs help` | Shows the commands. |
@@ -330,6 +331,21 @@ With nothing to fix, it prints one line, `.anatomy/board.json: nothing to fix, v
 When errors stop it, `fixable` counts the IDs it can fix once they are gone, in place of `fixes`.
 `dryRun` says whether it was a dry run.
 In a dry run, `formatted` is `false`, since nothing is written, and `fixes` lists the repairs it would make.
+
+## Find parts that cite changed files
+
+`node .anatomy/anatomy.mjs stale` reads changed file paths from stdin, one per line, and lists the parts whose references cite one of them.
+A reference cites a path when it names that file, or a folder that holds it.
+It compares text only: it does not open any file and does not start any program.
+
+```text
+git diff --name-only main | node .anatomy/anatomy.mjs stale
+```
+
+It lists the parts that cite changed files, each with the paths it matched.
+It says nothing about the other parts, because a part can be out of date even when no file that it cites changed.
+With `--json`, it prints `file`, `changed` (how many paths it read), and `parts`, each with `id`, `label`, `paths`, and `omittedPaths`.
+When no part cites the paths, it prints one line and exits with 0.
 
 ## Revise a board with a patch
 

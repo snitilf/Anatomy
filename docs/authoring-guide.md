@@ -239,6 +239,9 @@ If a part or connection has no ID, or an ID of the wrong form, `node .anatomy/an
 `validate` warns when `revision` is not above the one in `board.prev.json`, and when connections have no `explanation`.
 It cannot warn about the revision when there is no `board.prev.json`, so run `fmt --bump` after every edit by hand.
 
+To see which parts cite files that changed, pipe the changed paths to `node .anatomy/anatomy.mjs stale`.
+It lists only the parts that cite those files, and says nothing about the others.
+
 ## 9. The feedback file
 
 This is an example of `.anatomy/feedback.json`:
