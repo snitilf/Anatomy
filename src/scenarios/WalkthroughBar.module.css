@@ -4,12 +4,13 @@
   position: absolute;
   z-index: 15;
   left: 50%;
-  bottom: 16px;
-  width: min(560px, calc(100% - 32px));
+  bottom: var(--space-4);
+  width: min(560px, calc(100% - var(--space-8)));
   box-sizing: border-box;
   display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-2) var(--space-1) var(--space-3);
+  gap: var(--space-2);
+  /* One even inset. The controls row is taller than its buttons, so it gives half the difference back above and below. */
+  padding: var(--space-3);
   background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -38,18 +39,27 @@
   overflow-wrap: anywhere;
 }
 
-.note {
-  margin: 0;
-  color: var(--fg-3);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
-}
-
 .controls {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--control-md);
+  margin-block: calc((var(--control-sm) - var(--control-md)) / 2);
+}
+
+/* The next walkthrough, in the place of the title on the last step. The ink of its icon, which starts 2px into the
+ * icon's box, lines up with the caption's left edge. */
+.following {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  margin-inline-start: calc(var(--space-2) * -1 - var(--space-1) / 2);
+}
+
+.followingText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .title {
@@ -66,7 +76,8 @@
 
 .count {
   margin: 0;
-  min-width: 40px;
+  padding-inline: var(--space-1);
+  white-space: nowrap;
   text-align: center;
   color: var(--fg-2);
   font-size: var(--text-sm);
@@ -89,14 +100,28 @@
 /* Centered at 560px wide, the bar clears the zoom bar only on a map this wide. Narrower, it sits above it. */
 @container map (max-width: 1240px) {
   .bar {
-    bottom: 60px;
+    bottom: calc(var(--space-12) + var(--space-3));
   }
 }
 
-/* Phone: above the sheet's lowest stop. */
+/* Phone: above the sheet's lowest stop. The next walkthrough takes a row of its own, so its title reads whole, and
+ * Previous, the count, Done, and Close keep the right edge below it. */
 @media (max-width: 760px) {
   .bar {
-    bottom: calc(64px + 8px);
-    width: calc(100% - 16px);
+    bottom: calc(var(--sheet-peek, 64px) + var(--space-2));
+    width: calc(100% - var(--space-4));
+  }
+
+  .controls {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .following {
+    flex: 1 0 100%;
+  }
+
+  .following + * {
+    margin-inline-start: auto;
   }
 }

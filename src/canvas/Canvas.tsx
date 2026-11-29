@@ -46,7 +46,7 @@ import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLi
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, editedId, GraphCache, MANUAL_PREFIX, MARK_PREFIX, moveCard, type Geometry, type UserParts } from './buildGraph'
 import { MANUAL_LINE } from './kinds'
-import { boxInView, clampViewport, contentBounds, coveredBottom, coveredTop, fitBounds, mayReachFar, easeOutCubic, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
+import { boxInView, clampViewport, contentBounds, controlsBottom, coveredBottom, coveredTop, overlayBottom, fitBounds, mayReachFar, easeOutCubic, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
 import { hiddenDetailText, type DetailLevel } from './far'
@@ -367,7 +367,7 @@ export function Canvas() {
   }, [])
 
   // The size of the map and its bottom overlay room, for the zoom limits. Read before the first paint and on every change.
-  const [mapSize, setMapSize] = useState<{ width: number; height: number; bottom?: number }>({ width: 0, height: 0 })
+  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number }>({ width: 0, height: 0 })
   // When the hint goes from under a fitted view, the zoom limits keep the room it took, so the reader's view stays a
   // view they can zoom out to. The floor holds until Fit frames the board again, the zoom goes up to where Fit would
   // put it now, or the map changes size. From then on the lowest zoom is Fit's.
@@ -406,9 +406,14 @@ export function Canvas() {
     if (r.width !== measuredSize.current.width || r.height !== measuredSize.current.height) bottomFloor.current = 0
     measuredSize.current = { width: r.width, height: r.height }
     publishToast()
-    const bottom = Math.max(coveredBottom(el), bottomFloor.current)
-    bottomFloor.current = bottom
-    setMapSize((s) => (s.width === r.width && s.height === r.height && s.bottom === bottom ? s : { width: r.width, height: r.height, bottom }))
+    // The floor keeps the most room the controls and the hint have taken. An overlay such as the walkthrough bar takes its
+    // room only while it shows, so the room it leaves when it goes is free again at once.
+    const floor = Math.max(controlsBottom(el), bottomFloor.current)
+    bottomFloor.current = floor
+    const bottom = Math.max(floor, overlayBottom(el))
+    // A notice that comes after the first fit covers the top of the map, so the view is framed again below it.
+    const top = coveredTop(el)
+    setMapSize((s) => (s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom ? s : { width: r.width, height: r.height, top, bottom }))
   }, [publishToast])
   useLayoutEffect(() => {
     const el = mapBox.current
@@ -422,13 +427,29 @@ export function Canvas() {
     if (typeof ResizeObserver === 'undefined') return leave
     const observer = new ResizeObserver(measureMap)
     observer.observe(el)
+    // The notices float over the top of the map from outside it, and their box grows and shrinks with each notice.
+    const notices = document.querySelector('[data-notices]')
+    if (notices) observer.observe(notices)
     // A toolbar, the hint, or the line that says what is hidden comes or goes: they are the direct children of the map.
     const controls = el.querySelector('.react-flow')
     const changes = typeof MutationObserver === 'undefined' || !controls ? undefined : new MutationObserver(measureMap)
     if (controls) changes?.observe(controls, { childList: true })
+    // An overlay over the map from outside it, such as the walkthrough bar, comes, goes, or changes height with its caption.
+    const host = el.parentElement
+    const overlays = new ResizeObserver(measureMap)
+    const watchOverlays = () => {
+      overlays.disconnect()
+      if (host) for (const o of host.querySelectorAll('[data-covers-map]')) overlays.observe(o)
+      measureMap()
+    }
+    const arrivals = typeof MutationObserver === 'undefined' || !host ? undefined : new MutationObserver(watchOverlays)
+    if (host) arrivals?.observe(host, { childList: true })
+    watchOverlays()
     return () => {
       observer.disconnect()
       changes?.disconnect()
+      overlays.disconnect()
+      arrivals?.disconnect()
       leave()
     }
   }, [board, measureMap])
@@ -538,7 +559,10 @@ export function Canvas() {
     // again. While the board is still opening, so does any change: the hint coming in, or the map built again.
     const last: { fitted?: { options: Frame; at: Viewport; room: ReturnType<typeof size>; board: string | undefined } | undefined } = {}
     const near = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
-    const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) => Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
+    // The room that notices cover at the top counts, so a notice that comes or goes frames a fitted view again. The room at the
+    // bottom does not: dismissing the hint keeps the view where it is.
+    const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
+      Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height) && Math.round(a.top ?? 0) === Math.round(b.top ?? 0)
     const move: CameraApi['move'] = (viewport, duration = 0) => {
       last.fitted = undefined
       if (bottomFloor.current > 0 && viewport.zoom >= liveFit() - 1e-6) release()
@@ -587,6 +611,8 @@ export function Canvas() {
       if (!fitted || !flow || fitted.board !== viewRef.current?.board.id) return undefined
       // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now.
       if (!near(flow.getViewport(), fitted.at)) return undefined
+      // A card in hand stays under the pointer: the view is not moved under it.
+      if (hold.current) return 'kept'
       if (!opening && sameSize(size(), fitted.room)) return 'kept'
       frame(fitted.options)
       return 'framed'
@@ -1387,7 +1413,7 @@ export function Canvas() {
           <FlowHandle onFlow={setFlow} />
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />
           <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} />
-          <Camera stepKey={stepKey} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
+          <Camera stepKey={stepKey} top={mapSize.top ?? 0} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
           <KeepInLimits limits={limits} opening={stillOpening} />
           <LabelMode crowded={crowded} onChange={setQuiet} />
           <DetailMode onChange={setDetail} />

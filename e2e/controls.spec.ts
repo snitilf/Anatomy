@@ -277,7 +277,7 @@ test.describe('with a fine pointer', () => {
     await expectSizes(page)
     // Next is the labelled one and takes the focus, so Enter walks on.
     await expect(next).toBeFocused()
-    for (let i = 0; i < 8 && (await bar.getByRole('button', { name: 'Next' }).count()); i++) await page.keyboard.press('Enter')
+    for (let i = 0; i < 8 && (await bar.getByRole('button', { name: 'Next', exact: true }).count()); i++) await page.keyboard.press('Enter')
     const done = bar.getByRole('button', { name: 'Done' })
     await expect(done).toBeVisible()
     await expect(done).toBeFocused()
@@ -531,7 +531,7 @@ test.describe('with reduced motion', () => {
     await open(page, REFUND)
     const bar = await startWalkthrough(page)
     await expect(bar).toHaveCSS('opacity', '1')
-    for (let i = 0; i < 8 && (await bar.getByRole('button', { name: 'Next' }).count()); i++) await bar.getByRole('button', { name: 'Next' }).click()
+    for (let i = 0; i < 8 && (await bar.getByRole('button', { name: 'Next', exact: true }).count()); i++) await bar.getByRole('button', { name: 'Next', exact: true }).click()
     await bar.getByRole('button', { name: 'Done' }).click()
     await expect(bar).toBeHidden()
   })

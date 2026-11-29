@@ -52,28 +52,94 @@ describe('walkthroughs', () => {
     await loadRefund()
     play()
     const player = within(bar())
-    expect(player.getByText(`Step 1 of ${walk.steps.length}`)).toBeInTheDocument()
     expect(player.getByText(walk.steps[0]!.caption)).toBeInTheDocument()
     expect(player.getByText(walk.steps[0]!.caption)).toHaveAttribute('aria-live', 'polite')
     // The controls name their keys in their tooltips, and Previous is off at the first step.
     expect(player.getByRole('button', { name: 'Previous' })).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('says in one quiet line that it is a teaching sequence and nothing runs, on every step', async () => {
+  it('says which step it is in words on screen, once, and no line about nothing running', async () => {
     render(<App />)
     await loadRefund()
     play()
     const player = within(bar())
-    const line = player.getByText('Teaching sequence. Nothing runs.')
-    // One line of its own: not part of the caption that a screen reader announces at each step.
-    expect(line.tagName).toBe('P')
-    expect(line).not.toHaveAttribute('aria-live')
-    expect(player.getByText(walk.steps[0]!.caption)).not.toContainElement(line)
+    // One indicator, read the same on screen and by a screen reader: no hidden copy beside a "1 / 5".
+    const count = player.getByText(`Step 1 of ${walk.steps.length}`)
+    expect(count.closest('.sr-only')).toBeNull()
+    expect(count.closest('[aria-hidden="true"]')).toBeNull()
+    expect(player.queryByText(`1 / ${walk.steps.length}`)).not.toBeInTheDocument()
+    expect(player.queryByText('Teaching sequence. Nothing runs.')).not.toBeInTheDocument()
     fireEvent.click(player.getByRole('button', { name: 'Next' }))
-    expect(player.getByText('Teaching sequence. Nothing runs.')).toBeInTheDocument()
-    // The line shows only while a walkthrough plays.
-    fireEvent.click(player.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByText('Teaching sequence. Nothing runs.')).not.toBeInTheDocument()
+    expect(player.getByText(`Step 2 of ${walk.steps.length}`)).toBeInTheDocument()
+  })
+
+  it('tells the map it covers the bottom of it, so the camera keeps the parts of a step above it', async () => {
+    render(<App />)
+    await loadRefund()
+    play()
+    expect(bar()).toHaveAttribute('data-covers-map')
+  })
+
+  it('offers the next walkthrough on the last step, and plays it with focus on Next', async () => {
+    render(<App />)
+    await loadRefund()
+    const start = play()
+    const player = within(bar())
+    const after = refund.scenarios[1]!
+    // Not before the last step.
+    expect(player.queryByRole('button', { name: /^Play next/ })).not.toBeInTheDocument()
+    for (let step = 1; step < walk.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
+    const offer = player.getByRole('button', { name: `Play next: ${after.title}` })
+    // Done stays the main button, in its place.
+    expect(player.getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    offer.focus()
+    fireEvent.click(offer)
+    const next = screen.getByRole('region', { name: `Walkthrough: ${after.title}` })
+    expect(within(next).getByText(`Step 1 of ${after.steps.length}`)).toBeInTheDocument()
+    expect(within(next).getByText(after.steps[0]!.caption)).toBeInTheDocument()
+    await waitFor(() => expect(within(next).getByRole('button', { name: 'Next' })).toHaveFocus())
+    // Closing it gives focus back to where the first walkthrough started, not to the gone offer.
+    fireEvent.click(within(next).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(start).toHaveFocus())
+  })
+
+  it('gives focus back to where the first walkthrough started, even when a click on Play next does not focus it', async () => {
+    render(<App />)
+    await loadRefund()
+    const start = play()
+    const player = within(bar())
+    const after = refund.scenarios[1]!
+    for (let step = 1; step < walk.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
+    // Safari and Firefox do not focus a button on a mouse click, and a click on the map takes focus out of the bar.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.click(player.getByRole('button', { name: `Play next: ${after.title}` }))
+    const next = screen.getByRole('region', { name: `Walkthrough: ${after.title}` })
+    await waitFor(() => expect(within(next).getByRole('button', { name: 'Next' })).toHaveFocus())
+    fireEvent.click(within(next).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(start).toHaveFocus())
+  })
+
+  it('announces the step number when it changes, from the one line on screen', async () => {
+    render(<App />)
+    await loadRefund()
+    play()
+    const count = within(bar()).getByText(`Step 1 of ${walk.steps.length}`)
+    expect(count).toHaveAttribute('aria-live', 'polite')
+  })
+
+  it('offers nothing after the last walkthrough of the board', async () => {
+    render(<App />)
+    await loadRefund()
+    const last = refund.scenarios[refund.scenarios.length - 1]!
+    const button = screen.getByRole('button', { name: `Play ${last.title}` })
+    fireEvent.click(button)
+    const player = within(screen.getByRole('region', { name: `Walkthrough: ${last.title}` }))
+    for (let step = 1; step < last.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
+    expect(player.getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    expect(player.queryByRole('button', { name: /^Play next/ })).not.toBeInTheDocument()
+    // The title of the walkthrough stays in its place.
+    expect(player.getByText(last.title)).toBeInTheDocument()
   })
 
   it('moves with Next, Previous, and the arrow keys, and stops at both ends', async () => {

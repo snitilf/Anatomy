@@ -1,0 +1,34 @@
+.badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: nowrap;
+}
+
+.icon {
+  flex: none;
+}
+
+/* One line: the folder name is cut with an ellipsis, never the file after it. A path is text, not a figure, so it keeps
+ * the hyphens of a row of tabular figures from spreading it. */
+.path {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: normal;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rest {
+  flex: none;
+}

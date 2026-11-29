@@ -13,7 +13,13 @@ export interface ShellActions {
   toOverview(): void
   /** Focus returns to whatever started the walkthrough. */
   closeWalkthrough(): void
-  playWalkthrough(id: string): void
+  /**
+   * Focus returns to whatever started it on Close. `next` plays it from the last step of another walkthrough, so Close
+   * gives focus back to whatever started that one.
+   */
+  playWalkthrough(id: string, options?: { next?: boolean }): void
+  /** Plays the first walkthrough of this board as soon as it opens, on the map. */
+  playFirstWalkthroughOf(boardId: string): void
   copyPrompt(): void
 }
 

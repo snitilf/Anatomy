@@ -1,11 +1,13 @@
 import clsx from 'clsx'
+import { Play } from 'lucide-react'
 import { lazy, Suspense, useId, type ReactNode } from 'react'
-import { useCommand } from '../commands/context'
+import { useCommand, useCommands } from '../commands/context'
 import buttons from './buttons.module.css'
 import { ChunkBoundary } from './ChunkBoundary'
 import styles from './EmptyState.module.css'
 import { EXAMPLES, openExample, type Example } from './examples'
 import { SavedBoardList } from './SavedBoards'
+import { WatchBadge } from './WatchBadge'
 import { useWorkspace } from './workspaceContext'
 
 // The outlines and the code that draw them load on their own script, right after the start screen first paints. A card still works without them.
@@ -25,9 +27,8 @@ function Lead() {
     return (
       <header className={styles.lead}>
         <h1 className={styles.title}>{folder.name} has no board yet.</h1>
-        <p className={styles.hint}>
-          It opens here when your agent writes <code className={styles.path}>.anatomy/board.json</code>.
-        </p>
+        <p className={styles.hint}>Copy the prompt for your agent. The map opens here when it writes the board.</p>
+        <WatchBadge className={styles.watching} />
         <div className={styles.actions}>
           <button type="button" className={primary} onClick={copyPrompt.run}>
             Copy prompt
@@ -48,6 +49,8 @@ function Lead() {
     <header className={styles.lead}>
       <h1 className={styles.title}>Open a repository to see its anatomy.</h1>
       {!canOpenFolder && <p className={styles.hint}>This browser cannot open folders. Chrome and Edge can.</p>}
+      {/* A folder whose board could not be read is still watched, so a fixed board opens on its own. */}
+      {folder?.state === 'open' && <WatchBadge className={styles.watching} />}
       <div className={styles.actions}>
         {canOpenFolder && folder?.state === 'reopen' && (
           <>
@@ -115,19 +118,29 @@ function Steps() {
   )
 }
 
-/** One example as a button. The title names it, and the description and counts are its description. */
-function ExampleCard({ example }: { example: Example }) {
+/**
+ * One example as a button. The title names it, and the description and counts are its description.
+ * The lead example also offers its first walkthrough, as a button of its own beside the card, never inside it, drawn at
+ * the end of the card's counts row.
+ */
+function ExampleCard({ example, offer = false }: { example: Example; offer?: boolean }) {
   const { openText } = useWorkspace()
+  const { context } = useCommands()
   const id = useId()
-  return (
+  const open = (play: boolean) => {
+    void openExample(example, (fileName, text) => {
+      // Only the example that loaded, and was the last one asked for, plays: a failed load or a later click asks nothing.
+      if (play) context().shell.playFirstWalkthroughOf(example.boardId)
+      openText(fileName, text, 'example')
+    })
+  }
+  const card = (
     <button
       type="button"
       className={styles.card}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-text ${id}-meta`}
-      onClick={() => {
-        void openExample(example, (fileName, text) => openText(fileName, text, 'example'))
-      }}
+      onClick={() => open(false)}
     >
       <span className={styles.preview} data-testid={`example-preview-${example.id}`} aria-hidden="true">
         <ChunkBoundary fallback={null}>
@@ -153,10 +166,20 @@ function ExampleCard({ example }: { example: Example }) {
       </span>
     </button>
   )
+  if (!offer) return card
+  return (
+    <>
+      {card}
+      <button type="button" className={clsx(buttons.button, buttons.small, styles.offer)} aria-label="Play the first walkthrough" onClick={() => open(true)}>
+        <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+        Play
+      </button>
+    </>
+  )
 }
 
 export function EmptyState() {
-  const { saved, unavailable } = useWorkspace()
+  const { saved, unavailable, folder } = useWorkspace()
   return (
     <div className={styles.empty}>
       <div className={styles.column}>
@@ -179,14 +202,15 @@ export function EmptyState() {
             Examples
           </h2>
           <ul className={styles.examples}>
-            {EXAMPLES.map((example) => (
-              <li key={example.id} className={styles.item}>
-                <ExampleCard example={example} />
+            {EXAMPLES.map((example, i) => (
+              <li key={example.id} className={styles.item} data-offer={i === 0 || undefined}>
+                <ExampleCard example={example} offer={i === 0} />
               </li>
             ))}
           </ul>
         </section>
-        <Steps />
+        {/* A folder open without a board has its own steps above: copy the prompt, and the map opens here. */}
+        {folder?.state !== 'missing' && <Steps />}
       </div>
     </div>
   )

@@ -1,12 +1,12 @@
 import clsx from 'clsx'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
-import { useCommand, type CommandView } from '../commands/context'
+import { useCommand, useCommands, type CommandView } from '../commands/context'
 import { currentStep } from './step'
 import styles from './WalkthroughBar.module.css'
 
@@ -31,6 +31,8 @@ function IconStep({ view, label, disabled }: { view: CommandView; label: string;
 /**
  * The walkthrough, one step at a time, as a compact bar over the bottom of the map.
  * The controls are its bottom row, so Next stays under the pointer when the caption changes length.
+ * On the last step, the place of the title offers the board's next walkthrough, so the bar keeps its height.
+ * The bar says it covers the map (`data-covers-map`), so the camera keeps the parts of a step above it.
  * Playing moves the highlight on the map. It runs nothing.
  */
 export function WalkthroughBar() {
@@ -38,6 +40,7 @@ export function WalkthroughBar() {
   const next = useCommand('walkthrough.next')
   const previous = useCommand('walkthrough.previous')
   const close = useCommand('walkthrough.close')
+  const { context } = useCommands()
   const nextButton = useRef<HTMLButtonElement>(null)
   const [instant] = useState(lastInputWasKeyboard)
   const startedFocus = useRef(false)
@@ -55,7 +58,8 @@ export function WalkthroughBar() {
       startedFocus.current = false
     })
     return () => cancelAnimationFrame(settled)
-  }, [running])
+    // A new walkthrough played from the last step of another starts with focus on Next too.
+  }, [running, step?.scenario.id])
   const quietFocus = useCallback(() => {
     const was = startedFocus.current
     startedFocus.current = false
@@ -84,25 +88,32 @@ export function WalkthroughBar() {
     }
   }, [running, step?.index])
 
-  if (!step) return null
+  if (!step || !board) return null
   const total = step.scenario.steps.length
   const last = step.index === total - 1
+  const scenarios = board.scenarios
+  const following = last ? scenarios[scenarios.findIndex((s) => s.id === step.scenario.id) + 1] : undefined
   return (
-    <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-instant={instant || undefined}>
+    <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-instant={instant || undefined} data-covers-map="">
       <p className={styles.caption} aria-live="polite" aria-atomic="true">
         {step.caption}
       </p>
-      <p className={styles.note}>Teaching sequence. Nothing runs.</p>
       <div className={styles.controls}>
-        <p className={styles.title}>{step.scenario.title}</p>
+        {following ? (
+          <button
+            type="button"
+            className={clsx(buttons.button, buttons.quiet, buttons.small, styles.following)}
+            onClick={() => context().shell.playWalkthrough(following.id, { next: true })}
+          >
+            <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+            <span className={styles.followingText}>Play next: {following.title}</span>
+          </button>
+        ) : (
+          <p className={styles.title}>{step.scenario.title}</p>
+        )}
         <IconStep view={previous} label="Previous" disabled={step.index === 0} />
-        <p className={styles.count}>
-          <span aria-hidden="true">
-            {step.index + 1} / {total}
-          </span>
-          <span className="sr-only">
-            Step {step.index + 1} of {total}
-          </span>
+        <p className={styles.count} aria-live="polite">
+          Step {step.index + 1} of {total}
         </p>
         {/* One button for the main action, so it keeps its place and its focus from the first step to the last. */}
         <Tip label={last ? 'Done' : 'Next'} keys={(last ? close : next).shortcut} side="top" consumeReturnFocus={quietFocus}>

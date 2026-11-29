@@ -41,7 +41,7 @@ test('dragging a card during a walkthrough keeps the panel and never dims the he
   const inspector = page.getByRole('complementary', { name: 'Sidebar' })
   await inspector.getByRole('button', { name: 'Play Approve and pay' }).click()
   const player = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
-  await expect(player.getByText('1 / 5')).toBeVisible()
+  await expect(player.getByText('Step 1 of 5')).toBeVisible()
   await page.waitForTimeout(400)
 
   const dimmedCard = page.locator('.react-flow__node-card:has([data-dimmed="true"])').first()

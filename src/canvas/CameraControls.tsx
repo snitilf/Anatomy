@@ -129,7 +129,7 @@ export function KeepSelectionInView({ takePicked, rectOf }: { takePicked: () => 
  * While the camera glides, the map carries `data-camera="gliding"`, and `data-camera="settled"` once it rests, so a
  * test waits on that state and never on a clock.
  */
-export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string | undefined; focus: readonly string[]; dragging: boolean; rectOf: (id: string) => Rect | undefined }) {
+export function Camera({ stepKey, top, focus, dragging, rectOf }: { stepKey: string | undefined; top: number; focus: readonly string[]; dragging: boolean; rectOf: (id: string) => Rect | undefined }) {
   const camera = useCamera()
   const flow = useReactFlow()
   const ui = useUiApi()
@@ -184,15 +184,16 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
     (animate: boolean, step: boolean) => {
       const { stepKey: key, focus: parts } = latest.current
       const duration = animate && !prefersStillness() ? STEP_MS : 0
-      const rects = key !== undefined ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
+      // Only a step frames its parts. The first frame fits the whole board, even when a walkthrough already plays.
+      const rects = step && key !== undefined ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
       const focusBox = box(rects)
       const framing = focusBox ? { box: focusBox, padding: 0.25, maxZoom: 1 } : { readable: true }
       // A step whose targets are in view and readable moves nothing, not even when a glide to another step is still in
       // flight: that glide is already on its way to a frame that shows them. In view is not enough in the far view: a
       // part too small there to carry its own name is a speck, so the step frames its parts when that makes each of
       // them carry its name, leaves the far view, or brings them a quarter closer or more. The parts of a step are always fully in frame, at the zoom that
-      // fits them and at most 100 percent. A step that names no parts is the whole board, and fitting the whole board
-      // in the far view is deliberate: it is the overview.
+      // fits them and at most 100 percent. A step that names no parts is the whole board: it moves only when part of the
+      // board is out of view, and fitting the whole board in the far view is deliberate: it is the overview.
       const going = camera.heading()
       const now = going ?? flow.getViewport()
       const still = () => {
@@ -200,6 +201,7 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
         if (!going) settle(false)
       }
       if (step && focusBox && boxInView(now, camera.size(), focusBox) && !(specks(now, rects) && helps(now, camera.preview(framing), rects))) return still()
+      if (step && !focusBox && boxInView(now, camera.size(), camera.limits().bounds)) return still()
       // A frame the camera is at already, or already heading for, is no move at all.
       if (step && same(now, camera.preview(framing))) return still()
       camera.frame(framing, duration)
@@ -214,6 +216,9 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
     if (started.current || !map || width === 0 || height === 0) return
     started.current = true
     fit(false, false)
+    // A walkthrough that started with the board, before the map had a size, is framed now, at once: the opening has no glide.
+    shown.current = latest.current.stepKey
+    if (shown.current !== undefined) fit(false, true)
     // On a phone, a board opened for the first time whose whole is in the far view opens on the Overview, which lists
     // everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     if (phone && boardId !== undefined && stepKey === undefined && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER) {
@@ -225,13 +230,29 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
   }, [map, width, height, fit])
 
   useEffect(() => {
-    if (shown.current === stepKey) return
+    // Until the first frame, a step waits for it: the first frame frames the step that plays then.
+    if (!started.current || shown.current === stepKey) return
     const before = shown.current
     shown.current = stepKey
     // A walkthrough that ends frames the whole board.
     if (before === undefined && stepKey === undefined) return
     fit(true, true)
   }, [stepKey, fit])
+
+  // A notice that comes, or grows, while a step shows can cover its parts. A view that showed them, or the whole board for a
+  // step that names none, before the notice is framed again the way the step is, and moves nothing when they still clear
+  // it. A view the reader moved, or a card in hand, is left alone.
+  const covered = useRef(top)
+  useEffect(() => {
+    const before = covered.current
+    covered.current = top
+    if (!started.current || stepKey === undefined || top <= before || busy.current) return
+    const rects = latest.current.focus.map(rectOf).filter((r): r is Rect => r !== undefined)
+    const targets = box(rects) ?? camera.limits().bounds
+    const room = { ...camera.size(), top: before }
+    if (!boxInView(camera.heading() ?? flow.getViewport(), room, targets)) return
+    fit(true, true)
+  }, [top, stepKey, fit, camera, flow, rectOf])
 
   // A new size of the map, such as the sidebar opening, closing, or changing width, keeps what is in the middle of the
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.

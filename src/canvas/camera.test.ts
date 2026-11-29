@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { boxInView, clampViewport, contentBounds, fitBounds, frameViewport, LEGIBLE_ZOOM, MAX_ZOOM, SELECT_ROOM, PAN_MARGIN, stepZoom, viewportFor, viewportShowing, zoomLimits } from './camera'
+import { afterEach, describe, expect, it } from 'vitest'
+import { boxInView, clampViewport, contentBounds, coveredBottom, fitBounds, freeBottom, frameViewport, LEGIBLE_ZOOM, MAX_ZOOM, SELECT_ROOM, PAN_MARGIN, stepZoom, viewportFor, viewportShowing, zoomLimits } from './camera'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }
@@ -236,6 +236,22 @@ describe('viewportFor', () => {
   it('keeps a zoom that is already readable', () => {
     expect(viewportFor({ x: 0, y: 0, zoom: 1.5 }, area, { x: -900, y: 100, ...card })!.zoom).toBe(1.5)
   })
+
+  // A short window with a notice at the top and the walkthrough bar at the bottom: 12 px of free area, or none at all.
+  for (const bottom of [168, 200]) {
+    const short = { width: 800, height: 240, top: 60, bottom }
+    const part = { x: 300, y: 500, width: 200, height: 100 }
+
+    it(`never puts a part above the top of the map when the free area is ${240 - 60 - bottom} px tall`, () => {
+      // Too small to read: it is zoomed in and centered.
+      const zoomed = viewportFor({ x: 0, y: 0, zoom: 0.3 }, short, part)!
+      expect(part.y * zoomed.zoom + zoomed.y).toBeGreaterThanOrEqual(short.top - 0.5)
+      // Readable: it is moved just far enough, or centered when it is too big for the room.
+      const moved = viewportFor({ x: 0, y: 0, zoom: 1 }, short, part)!
+      expect(part.y + moved.y).toBeGreaterThanOrEqual(short.top - 0.5)
+      expect(part.y + moved.y).toBeLessThan(short.height)
+    })
+  }
 })
 
 describe('framing with a floor zoom', () => {
@@ -267,5 +283,70 @@ describe('one free area for both cameras', () => {
     const map = { width: 1000, height: 800, top: 0, bottom: 20 }
     const card = { x: 400, y: 900, width: 200, height: 100 }
     expect(viewportFor({ x: 0, y: 0, zoom: 1 }, map, card)!.y + card.y + card.height).toBe(800 - SELECT_ROOM)
+  })
+})
+
+/** A box as `getBoundingClientRect` gives it. */
+const rect = (left: number, top: number, width: number, height: number) =>
+  ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+
+describe('an overlay over the bottom of the map, such as the walkthrough bar', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  /** The map, and beside it in the same host an overlay laid out at `top` in the window, drawn `shift` px lower as it moves in. */
+  function scene(overlay?: { top: number; height: number; shift?: number }) {
+    document.body.innerHTML = '<div id="host"><div id="map"></div><section id="bar" data-covers-map></section></div>'
+    const host = document.getElementById('host')!
+    const el = document.getElementById('map')!
+    const bar = document.getElementById('bar')!
+    host.getBoundingClientRect = () => rect(0, 40, 1000, 700)
+    el.getBoundingClientRect = () => rect(0, 40, 1000, 700)
+    if (overlay) {
+      bar.getBoundingClientRect = () => rect(220, overlay.top + (overlay.shift ?? 0), 560, overlay.height)
+      Object.defineProperty(bar, 'offsetParent', { value: host })
+      Object.defineProperty(bar, 'offsetTop', { value: overlay.top - 40 })
+      Object.defineProperty(bar, 'offsetHeight', { value: overlay.height })
+    } else {
+      bar.remove()
+    }
+    return el
+  }
+
+  it('leaves the bottom to the controls and the toast slot when none shows', () => {
+    expect(coveredBottom(scene())).toBe(48 + 46)
+  })
+
+  it('takes the room from its top to the bottom of the map, and 16 px more above it', () => {
+    // The map ends at 740 in the window, and the bar starts at 600.
+    expect(coveredBottom(scene({ top: 600, height: 124 }))).toBe(740 - 600 + 16)
+  })
+
+  it('reads where the overlay is laid out, not where it is drawn while it moves in', () => {
+    expect(coveredBottom(scene({ top: 600, height: 124, shift: 8 }))).toBe(740 - 600 + 16)
+  })
+
+  it('counts only an overlay beside the map, never a marked element elsewhere on the page', () => {
+    const el = scene()
+    document.body.insertAdjacentHTML('beforeend', '<section id="stray" data-covers-map></section>')
+    document.getElementById('stray')!.getBoundingClientRect = () => rect(220, 600, 560, 124)
+    expect(coveredBottom(el)).toBe(48 + 46)
+  })
+
+  it('never gives less room than the controls take', () => {
+    // A short overlay low in the map: the controls and the toast slot reach higher.
+    expect(coveredBottom(scene({ top: 700, height: 30 }))).toBe(48 + 46)
+  })
+
+  it('makes a part under the bar out of view, so a step frames it above the bar', () => {
+    const el = scene({ top: 600, height: 124 })
+    const area = { width: 1000, height: 700, top: 0, bottom: coveredBottom(el) }
+    // In map coordinates the bar starts at 560, so the free area ends 16 px above it.
+    expect(freeBottom(area)).toBe(544)
+    const card = { x: 400, y: 500, width: 200, height: 60 }
+    expect(boxInView({ x: 0, y: 0, zoom: 1 }, area, card)).toBe(false)
+    const framed = frameViewport(zoomLimits(card, area), area, { box: card, padding: 0.25, maxZoom: 1 })
+    expect(boxInView(framed, area, card)).toBe(true)
   })
 })

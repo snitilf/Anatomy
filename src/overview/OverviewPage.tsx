@@ -2,6 +2,8 @@ import clsx from 'clsx'
 import { ArrowRight, Diff } from 'lucide-react'
 import { Fragment, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { WatchedPath } from '../app/WatchBadge'
+import { useWatched } from '../app/watched'
 import buttons from '../app/buttons.module.css'
 import { ITEM_LABEL } from '../app/labels'
 import { BoardProblem } from '../app/RevisionBanner'
@@ -53,6 +55,7 @@ export function OverviewPage() {
   const { board, layer, changes, previous } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, changes: s.changes, previous: s.previousBoard })))
   const page = useRef<HTMLDivElement>(null)
   const ui = useUiApi()
+  const watched = useWatched()
   const camera = useContext(CameraSlotContext)
   const boardId = board?.id ?? ''
   const actions = useOverviewActions(boardId)
@@ -394,6 +397,11 @@ export function OverviewPage() {
                 {plural(undecidedLines, 'connection', 'connections')}
               </button>
             )}
+          </DetailRow>
+        )}
+        {watched !== undefined && (
+          <DetailRow label="Watching">
+            <WatchedPath folder={watched} />
           </DetailRow>
         )}
       </dl>

@@ -31,7 +31,8 @@
   color: var(--fg-3);
 }
 
-/* A toast shows in the same place, so the hint steps aside while it does. It keeps its room, so the fit does not change. */
+/* A toast shows in the same place, and the walkthrough bar over it, so the hint steps aside while either shows. It keeps
+ * its room, so the fit does not change. */
 .hint[data-yielding] {
   visibility: hidden;
 }

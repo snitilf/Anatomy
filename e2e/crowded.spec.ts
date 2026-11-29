@@ -296,9 +296,9 @@ test.describe('the spotlight on a selection', () => {
 
 const WALK = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
 const STEPS: { text: string; parts: string[] }[] = [
-  { text: '2 / 4', parts: ['c-1', 'c-7', 'c-10', 'c-13', 'c-19', 'c-22', 'c-25', 'c-31', 'c-34', 'c-37', 'c-41', 'c-45', 'c-49', 'c-53', 'c-57'] },
-  { text: '3 / 4', parts: ['c-1', 'c-60'] },
-  { text: '4 / 4', parts: ['c-4'] },
+  { text: 'Step 2 of 4', parts: ['c-1', 'c-7', 'c-10', 'c-13', 'c-19', 'c-22', 'c-25', 'c-31', 'c-34', 'c-37', 'c-41', 'c-45', 'c-49', 'c-53', 'c-57'] },
+  { text: 'Step 3 of 4', parts: ['c-1', 'c-60'] },
+  { text: 'Step 4 of 4', parts: ['c-4'] },
 ]
 
 for (const size of [
@@ -321,7 +321,7 @@ for (const size of [
     if (size.width < 500) await page.getByRole('region', { name: 'Sidebar' }).getByRole('button').first().click()
     await play.click()
     const player = page.getByRole('region', { name: 'Walkthrough: Whole board walk' })
-    await expect(player.getByText('1 / 4')).toBeVisible()
+    await expect(player.getByText('Step 1 of 4')).toBeVisible()
     for (const step of STEPS) {
       await player.getByRole('button', { name: 'Next' }).click()
       await expect(player.getByText(step.text)).toBeVisible()

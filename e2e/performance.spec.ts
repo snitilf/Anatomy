@@ -227,7 +227,7 @@ test('three walkthrough steps that glide across forty parts stay smooth', async 
   await budget(page, 'walkthrough, three gliding steps, forty parts', async () => {
     for (let i = 2; i <= 4; i++) {
       await page.keyboard.press('ArrowRight')
-      await expect(bar.getByText(`${i} / 4`)).toBeVisible()
+      await expect(bar.getByText(`Step ${i} of 4`)).toBeVisible()
       glides.push((await map.getAttribute('data-camera')) ?? '')
       await expect(map).toHaveAttribute('data-camera', 'settled')
     }

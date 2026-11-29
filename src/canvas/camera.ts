@@ -101,10 +101,13 @@ export function fitBounds(base: Rect | undefined, routes: () => Rect | undefined
   return all && fitZoomFor(all, area) < FAR_ENTER ? all : base
 }
 
+/** The least height the camera frames in, however much of the map the notices and the bottom controls cover. */
+const LEAST_ROOM = 120
+
 function fitArea(map: MapArea): Size {
   const top = map.top ?? 0
   const bottom = map.bottom ?? CORNER_ROOM
-  return { width: map.width, height: Math.max(120, map.height - top - bottom) }
+  return { width: map.width, height: Math.max(LEAST_ROOM, map.height - top - bottom) }
 }
 
 /** Whether a fit of the cards alone lands near enough to the far view that its lines could matter. */
@@ -198,12 +201,34 @@ function toolbarRoom(map: HTMLElement): number {
   return bottom
 }
 
+/** Room kept between an overlay over the bottom of the map, such as the walkthrough bar, and the cards above it. */
+export const OVERLAY_ROOM = 16
+
+/**
+ * The room at the bottom of the map that an overlay from outside the map covers while it shows, such as the walkthrough
+ * bar: from its top to the bottom of the map, and `OVERLAY_ROOM` above it. An overlay says so with `data-covers-map`. Its top
+ * is where it is laid out, not where it is drawn while it moves in, so the room is the same during its entrance and after it.
+ */
+export function overlayBottom(map: HTMLElement): number {
+  const box = map.getBoundingClientRect()
+  let bottom = 0
+  // Only an overlay beside the map, where the map watches for one to come, go, or change height.
+  for (const el of (map.parentElement ?? document).querySelectorAll<HTMLElement>('[data-covers-map]')) {
+    const r = el.getBoundingClientRect()
+    if (r.width === 0 || r.height === 0) continue
+    const host = el.offsetParent
+    const top = host instanceof HTMLElement ? host.getBoundingClientRect().top + host.clientTop + el.offsetTop : r.top
+    if (top < box.bottom) bottom = Math.max(bottom, box.bottom - top + OVERLAY_ROOM)
+  }
+  return bottom
+}
+
 /**
  * The room at the bottom of the map that floating controls (toolbars, hint, detail notice) cover, and the toast slot above the
  * toolbars. The slot is where the first-run hint sits, so a fit leaves the same room with the hint and without it, and a toast
  * never lands on a card of a fitted view.
  */
-export function coveredBottom(map: HTMLElement): number {
+export function controlsBottom(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
   let bottom = toolbarRoom(map) + TOAST_ROOM
   for (const el of map.querySelectorAll('[role="note"], [data-testid="hidden-detail"]')) {
@@ -214,6 +239,11 @@ export function coveredBottom(map: HTMLElement): number {
     }
   }
   return bottom
+}
+
+/** The room at the bottom of the map that is not free: the controls with the toast slot, or an overlay such as the walkthrough bar. */
+export function coveredBottom(map: HTMLElement): number {
+  return Math.max(controlsBottom(map), overlayBottom(map))
 }
 
 /**
@@ -232,7 +262,7 @@ export function toastPlace(map: HTMLElement): { bottom: number; center: number }
 export function frameViewport(limits: Limits, map: Size & { top: number; bottom?: number }, options: Frame = {}): Viewport {
   const { box = limits.bounds, padding = 0, maxZoom = FIT_MAX_ZOOM, floorZoom } = options
   const bottom = map.bottom ?? CORNER_ROOM
-  const room = Math.max(120, map.height - map.top - bottom)
+  const room = Math.max(LEAST_ROOM, map.height - map.top - bottom)
   const area = { width: map.width, height: room }
   const inflated = { x: box.x - box.width * padding, y: box.y - box.height * padding, width: box.width * (1 + padding * 2), height: box.height * (1 + padding * 2) }
   let zoom = Math.min(maxZoom, fitZoomFor(inflated, area))
@@ -255,6 +285,12 @@ export function stepZoom(zoom: number, direction: 1 | -1, limits: Pick<Limits, '
 
 /** The lowest line of the free part of the map: above the bottom controls and the toast slot. Both selection cameras stop there. */
 export const freeBottom = (map: Size & { bottom?: number }) => map.height - (map.bottom ?? 0)
+
+/**
+ * The lowest line a part is placed above: `freeBottom`, kept at least `LEAST_ROOM` below the top of the free area, so a
+ * short window whose notices and walkthrough bar cover almost all of the map never sends a part above the map.
+ */
+const placeBottom = (map: Size & { top: number; bottom?: number }) => Math.max(map.top + LEAST_ROOM, freeBottom(map))
 
 /**
  * Whether all of a box shows in the free part of the map at this viewport: inside its sides, below the notices, and above
@@ -320,8 +356,9 @@ export function viewportFor(viewport: Viewport, map: Size & { top: number; botto
   const { x, y } = viewport
   const small = card.width * viewport.zoom < LEGIBLE_WIDTH
   const zoom = narrow || small ? Math.max(viewport.zoom, LEGIBLE_ZOOM) : viewport.zoom
+  const lowest = placeBottom(map)
   if (zoom !== viewport.zoom) {
-    const room = freeBottom(map) - map.top
+    const room = lowest - map.top
     return { x: map.width / 2 - (card.x + card.width / 2) * zoom, y: map.top + room / 2 - (card.y + card.height / 2) * zoom, zoom }
   }
   const left = card.x * zoom + x
@@ -335,7 +372,9 @@ export function viewportFor(viewport: Viewport, map: Size & { top: number; botto
     return high > max ? max - high : 0
   }
   const dx = shift(left, right, SELECT_ROOM, map.width - SELECT_ROOM)
-  const dy = shift(top, bottom, map.top + SELECT_ROOM, Math.min(map.height - SELECT_ROOM, freeBottom(map)))
+  // Where the free area is too short to keep the select room, the part goes in what there is of it.
+  const high = Math.min(map.height - SELECT_ROOM, lowest)
+  const dy = high >= map.top + SELECT_ROOM ? shift(top, bottom, map.top + SELECT_ROOM, high) : shift(top, bottom, map.top, lowest)
   if (dx === 0 && dy === 0) return undefined
   return { x: x + dx, y: y + dy, zoom }
 }

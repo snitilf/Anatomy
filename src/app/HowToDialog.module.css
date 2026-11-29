@@ -27,6 +27,9 @@
 }
 
 .body {
+  /* Three blocks, the steps, the downloads, and the prompt with its action, 16 apart. */
+  display: grid;
+  gap: var(--space-4);
   padding: var(--space-4) var(--space-5) var(--space-5);
 }
 
@@ -35,7 +38,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin: 0 calc(var(--space-2) * -1) var(--space-3) 0;
+  margin: 0 calc(var(--space-2) * -1) 0 0;
 }
 
 .title {
@@ -46,7 +49,7 @@
 }
 
 .steps {
-  margin: 0 0 var(--space-4);
+  margin: 0;
   padding-left: var(--space-5);
   display: grid;
   gap: var(--space-1);
@@ -67,12 +70,27 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin: var(--space-3) 0 0;
+}
+
+/* The label 8 above its field, and the field 12 above its action. */
+.field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.action {
+  margin-top: var(--space-1);
+}
+
+.path {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
 }
 
 .label {
   display: block;
-  margin: var(--space-5) 0 var(--space-2);
+  margin: 0;
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);

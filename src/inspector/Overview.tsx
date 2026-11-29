@@ -6,6 +6,7 @@ import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
+import { WatchBadge } from '../app/WatchBadge'
 import { useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { useCommands } from '../commands/context'
@@ -140,6 +141,7 @@ export function Overview({ board }: { board: Board }) {
         <Heading>{board.title}</Heading>
         <p className={styles.lead}>{board.goal}</p>
         <p className={styles.boardMeta}>{boardMeta(board.components.length, groups, board.relationships.length, board.revision)}</p>
+        <WatchBadge className={styles.watching} />
       </div>
       <RevisionChange target={{ type: 'board' }} />
       <StartHereSection board={board} />

@@ -2,16 +2,27 @@ import clsx from 'clsx'
 import { Copy, Download, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { AGENT_PROMPT } from './agentPrompts'
+import { writeAgentFiles } from './agentFiles'
+import { AGENT_PROMPT, FIRST_BOARD_PROMPT } from './agentPrompts'
 import { AppToaster } from './AppToaster'
 import guideText from '../../docs/authoring-guide.md?raw'
 import schemaText from '../../schema/board.v1.schema.json?raw'
 import buttons from './buttons.module.css'
 import styles from './HowToDialog.module.css'
+import { useWorkspace } from './workspaceContext'
 
 const DIALOG_TOASTER = 'how-to'
 
+/**
+ * How to make a board, in the same three steps as the start screen. With a repository folder open, the agent reads the
+ * guide that Copy prompt writes into the folder, so the prompt is the short one and nothing is downloaded. Otherwise the
+ * agent gets the guide and the schema as files, and the last step opens the project folder where the browser can, or
+ * the file it wrote.
+ */
 export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { folder, canOpenFolder, writeFolderFile } = useWorkspace()
+  const inFolder = folder !== undefined && folder.state !== 'reopen'
+  const text = inFolder ? FIRST_BOARD_PROMPT : AGENT_PROMPT
   const dialog = useRef<HTMLDialogElement>(null)
   const [failed, setFailed] = useState(false)
   const prompt = useRef<HTMLTextAreaElement>(null)
@@ -30,8 +41,10 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
 
   async function copy() {
     let ok = false
+    // The guide the short prompt points at goes into the folder, as Copy prompt on the start screen does.
+    if (inFolder) void writeAgentFiles(writeFolderFile)
     try {
-      await navigator.clipboard.writeText(AGENT_PROMPT)
+      await navigator.clipboard.writeText(text)
       ok = true
     } catch {
       // Clipboard access can be blocked. Fall back to selecting the text and copying it.
@@ -85,45 +98,54 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
           </button>
         </div>
 
-        <ol className={styles.steps}>
-          <li>
-            Give your agent the guide and the schema.
-          </li>
-          <li>
-            Paste the prompt below and say what you want explained. The agent asks a few questions first.
-          </li>
-          <li>
-            Save the JSON it writes, then open that file here.
-          </li>
-        </ol>
+        {inFolder ? (
+          <ol className={styles.steps}>
+            <li>Copy the prompt and finish the sentence with what to explain.</li>
+            <li>Give it to your agent in the {folder.name} folder.</li>
+            <li>
+              The map opens here when it writes <code className={styles.path}>.anatomy/board.json</code>.
+            </li>
+          </ol>
+        ) : (
+          <>
+            <ol className={styles.steps}>
+              <li>Give your agent the guide and the schema.</li>
+              <li>Paste the prompt below and say what you want explained. The agent asks a few questions first.</li>
+              {canOpenFolder ? (
+                <li>
+                  It writes <code className={styles.path}>.anatomy/board.json</code> in your project. Open the project folder here.
+                </li>
+              ) : (
+                <li>Save the JSON it writes, then open that file here.</li>
+              )}
+            </ol>
+            <div className={styles.row}>
+              <button type="button" className={buttons.button} onClick={() => download(guideText, 'authoring-guide.md', 'text/markdown')}>
+                <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+                Download the guide
+              </button>
+              <button type="button" className={buttons.button} onClick={() => download(schemaText, 'board.v1.schema.json', 'application/json')}>
+                <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+                Download JSON Schema
+              </button>
+            </div>
+          </>
+        )}
 
-        <div className={styles.row}>
-          <button type="button" className={buttons.button} onClick={() => download(guideText, 'authoring-guide.md', 'text/markdown')}>
-            <Download size={16} strokeWidth={1.5} aria-hidden="true" />
-            Download the guide
-          </button>
-          <button
-            type="button"
-            className={buttons.button}
-            onClick={() => download(schemaText, 'board.v1.schema.json', 'application/json')}
-          >
-            <Download size={16} strokeWidth={1.5} aria-hidden="true" />
-            Download JSON Schema
-          </button>
-        </div>
-
-        <label className={styles.label} htmlFor="agent-prompt">
-          Prompt for your agent
-        </label>
-        <textarea id="agent-prompt" name="agent-prompt" ref={prompt} className={styles.prompt} readOnly rows={15} value={AGENT_PROMPT} />
-        <div className={styles.row}>
-          <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={copy}>
-            <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
-            Copy prompt
-          </button>
-          <span role="status" className={styles.status}>
-            {failed && 'Could not copy. Select the text and copy it.'}
-          </span>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="agent-prompt">
+            Prompt for your agent
+          </label>
+          <textarea id="agent-prompt" name="agent-prompt" ref={prompt} className={styles.prompt} readOnly rows={inFolder ? 2 : 15} value={text} />
+          <div className={clsx(styles.row, styles.action)}>
+            <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={copy}>
+              <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+              Copy prompt
+            </button>
+            <span role="status" className={styles.status}>
+              {failed && 'Could not copy. Select the text and copy it.'}
+            </span>
+          </div>
         </div>
       </div>
       <AppToaster id={DIALOG_TOASTER} />

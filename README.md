@@ -83,7 +83,7 @@ Open a built-in example: How the Claude Code harness works, Anatomy itself, or H
 
 - A map that lays itself out, from left to right, with lines that route around the cards.
 - A big board that folds into its groups when you zoom out, with one bundled line for each pair of groups.
-- Walkthroughs that play a journey step by step, one highlight at a time.
+- Walkthroughs that play a journey step by step, one highlight at a time, and offer the next one at the end.
 - Honest sources: each claim says if the user said it, the agent read it, a plan states it, or the agent proposes it and nobody decided it yet.
 - An Overview page that opens on the goal, the scope, and where to start, then lists every part, connection, and open question.
 - A whiteboard on top: pen, shapes, arrows, text, sticky notes, and parts you propose.
