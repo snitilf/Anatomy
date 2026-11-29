@@ -3,7 +3,7 @@ import { LIMITS, RESPONSE_STATUSES } from '../board/schema.ts'
 import { inSchemaOrder, keysOf, schemaAt } from '../board/shape.ts'
 import { freeId, nearest } from '../board/suggest.ts'
 import { parseBoard, type BoardProblem } from '../board/validate.ts'
-import { idsOn, makeId } from './ids.ts'
+import { idsOn, makeId, slugFor } from './ids.ts'
 import { LESSON_IDS } from '../lessons/ids.ts'
 
 // `anatomy apply`: a short list of edits that addresses list items by ID, applied to a copy of the board, checked
@@ -313,9 +313,13 @@ function notFoundKey(parent: Obj, key: string, trail: readonly PropertyKey[], wh
 /** The field that names an item of each list, and so gives it an ID when the patch has none. */
 const NAME_FIELD: Record<ListName, string> = { groups: 'label', components: 'label', relationships: 'label', items: 'text', scenarios: 'title' }
 
-/** The text an added item's ID is made from: its ends for a connection, else its label, title, or text. Undefined when it has none. */
+/**
+ * The text an added item's ID is made from: its ends for a connection, when both have a letter or digit, else its
+ * label, title, or text. Undefined when it has none.
+ */
 export function nameFor(list: ListName, value: Obj): string | undefined {
-  if (list === 'relationships' && typeof value.from === 'string' && typeof value.to === 'string') return `${value.from}-to-${value.to}`
+  const named = (end: unknown) => typeof end === 'string' && slugFor(end) !== ''
+  if (list === 'relationships' && named(value.from) && named(value.to)) return `${value.from as string}-to-${value.to as string}`
   const name = value[NAME_FIELD[list]]
   return typeof name === 'string' && name.trim() !== '' ? name : undefined
 }
