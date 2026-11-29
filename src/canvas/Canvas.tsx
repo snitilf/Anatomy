@@ -824,7 +824,9 @@ export function Canvas() {
         ? [...board.components, ...(proposals ?? [])].flatMap((c) => {
             const rect = rectsNow[c.id]
             const step = stepParts?.has(c.id) === true
-            return rect && (c.id === selectedPart || c.id === selectedProposal || step) ? [{ rect, label: c.label, step }] : []
+            const selected = c.id === selectedPart || c.id === selectedProposal
+            // A selected tile shows its tag even where the step lights it, so the group names keep clear of it.
+            return rect && (selected || step) ? [{ rect, label: c.label, step: step && !selected }] : []
           })
         : [],
     [far, board, rectsNow, proposals, selectedPart, selectedProposal, stepParts],

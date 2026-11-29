@@ -23,7 +23,7 @@ export interface FarGroup {
 export interface FarLit {
   rect: Rect
   label: string
-  /** Lit by a walkthrough step. Such a tile shows no tag while it is wide enough to carry its own name. */
+  /** Lit by a walkthrough step and not selected. Such a tile shows no tag while it is wide enough to carry its own name. */
   step: boolean
 }
 
