@@ -219,6 +219,7 @@ The error list names the location of each problem, for example `relationships[2]
 It lists the shape problems first, then the broken references.
 A list that has a shape problem is not checked for broken references, so one bad part is never reported as a missing one.
 A board with a missing field and a connection to a part that does not exist gets both problems in one pass.
+The panel counts every problem, including the ones the list leaves out.
 
 The error panel has a **Copy problems for your agent** button.
 It copies the problems as plain text, each with its path, so you can paste them to the agent that wrote the file.
