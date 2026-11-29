@@ -642,9 +642,16 @@ For this reason, an item restored from the archive stays restored when the same 
 The Review tab lists these things:
 
 - The answers that wait for a decision, each with Keep, Dismiss, and Reply, and the adopted items of this revision under them.
+- The notes whose part changed (possibly outdated) and the notes and links whose part left the board (needs relinking).
 - Each moved connection with its old ends.
 - The ends that the user asked for, and whether the board now has them.
 - The rest of the archive, which the user can restore.
+
+Each item is listed in one group only (`reviewGroups` in `src/notes/review.ts`), and the counts of the tab and of Needs you count it once.
+An item whose answer waits is listed under Answers, and when its target also changed or left the board, that line and its actions (Still true and Edit, or Attach to and Delete) show inside the same card.
+A card reads from the top: the user's words across the full width, the status and the agent's answer one step in, then Keep, Dismiss, and Reply, which are always in view.
+The panel's title, Review, is its `h2`, so the groups under it are `h3` and their sub-heads `h4`.
+A group heading is named by its title alone; its count is part of the toggle's name.
 
 ## Export file
 
