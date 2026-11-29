@@ -2,6 +2,7 @@ import { useStore } from '@xyflow/react'
 import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { useSonner } from 'sonner'
+import { useAppStore } from '../app/store'
 import styles from './MapHint.module.css'
 
 const KEY = 'anatomy:map-hint-seen'
@@ -42,13 +43,16 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
   // A toast takes the hint's place for as long as it shows. The hint keeps its room, so nothing on the map moves.
   // A toast of the dialog, which has a toaster of its own, is not one.
   const toasting = useSonner().toasts.some((t) => t.toasterId === undefined)
+  // A walkthrough holds the bottom of the map with its bar, so the hint waits, unseen and not used up, until it closes.
+  const playing = useAppStore((s) => s.scenario !== undefined)
+  const yielding = toasting || playing
 
   useLayoutEffect(() => {
     onChange?.()
   }, [shown, width, onChange])
 
   useEffect(() => {
-    if (!open || !roomy) return
+    if (!open || !roomy || playing) return
     const done = () => {
       remember()
       setOpen(false)
@@ -62,11 +66,11 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
       window.removeEventListener('pointerdown', done, true)
       window.removeEventListener('keydown', onKey, true)
     }
-  }, [open, roomy])
+  }, [open, roomy, playing])
 
   if (!open || !roomy) return null
   return (
-    <div className={styles.hint} role="note" data-yielding={toasting || undefined}>
+    <div className={styles.hint} role="note" data-yielding={yielding || undefined} aria-hidden={yielding || undefined}>
       <span>Drag a card to move it, its edge dot to link. Draw with the tools below.</span>
       <button
         type="button"
