@@ -326,6 +326,23 @@ describe('fmt in the bundled tool', () => {
     expect(readFileSync(join(dir, 'victim.txt'), 'utf8')).toBe('keep me')
     expect(readFileSync(join(dir, 'board.json'), 'utf8')).toBe(pretty)
   })
+
+  it('fixes IDs in place as the source does, without building code with Function', async () => {
+    const dir = join(root, 'fmt-fix')
+    mkdirSync(dir)
+    const broken = baseBoard()
+    broken.components.push({ id: 'Fraud Check', label: 'Fraud check', summary: 'Checks the order.', source: { kind: 'agent-explanation' } })
+    broken.relationships.push({ from: 'api', to: 'Fraud Check', kind: 'calls', label: 'check', explanation: 'The API asks for a check.', source: { kind: 'agent-explanation' } })
+    const text = JSON.stringify(broken)
+    writeFileSync(join(dir, 'board.json'), text)
+    const files = new Map([['board.json', text]])
+    const local = runAnatomy(['fmt', '--fix', 'board.json'], memoryIo(files))
+    const bundled = await node(['fmt', '--fix', 'board.json'], dir, ['--import', functionTrap(false)])
+    expect(local.code, local.stdout).toBe(0)
+    expect(bundled).toEqual({ code: 0, stdout: local.stdout, stderr: 'Function calls: 0\n' })
+    expect(readFileSync(join(dir, 'board.json'), 'utf8')).toBe(files.get('board.json'))
+    expect(readdirSync(dir)).toEqual(['board.json'])
+  })
 })
 
 describe('apply in the bundled tool', () => {
