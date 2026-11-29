@@ -101,7 +101,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
         {inFolder ? (
           <ol className={styles.steps}>
             <li>Copy the prompt and finish the sentence with what to explain.</li>
-            <li>Give it to your agent in {folder.name}.</li>
+            <li>Give it to your agent in the {folder.name} folder.</li>
             <li>
               The map opens here when it writes <code className={styles.path}>.anatomy/board.json</code>.
             </li>
@@ -136,7 +136,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
           <label className={styles.label} htmlFor="agent-prompt">
             Prompt for your agent
           </label>
-          <textarea id="agent-prompt" name="agent-prompt" ref={prompt} className={styles.prompt} readOnly rows={inFolder ? 3 : 15} value={text} />
+          <textarea id="agent-prompt" name="agent-prompt" ref={prompt} className={styles.prompt} readOnly rows={inFolder ? 2 : 15} value={text} />
           <div className={clsx(styles.row, styles.action)}>
             <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={copy}>
               <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
