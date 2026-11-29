@@ -340,9 +340,12 @@ export function viewportFor(viewport: Viewport, map: Size & { top: number; botto
   return { x: x + dx, y: y + dy, zoom }
 }
 
-/** Moves the camera, always inside the limits. Returns where it goes. */
-export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0): Viewport {
+/** The cubic ease-out: a glide that starts at speed and settles. */
+export const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
+
+/** Moves the camera, always inside the limits, on the camera's own curve unless `ease` is given. Returns where it goes. */
+export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, ease?: (t: number) => number): Viewport {
   const next = clampViewport(viewport, limits, map)
-  void flow.setViewport(next, { duration })
+  void flow.setViewport(next, ease ? { duration, ease } : { duration })
   return next
 }

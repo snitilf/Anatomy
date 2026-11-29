@@ -46,7 +46,7 @@ import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLi
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, editedId, GraphCache, MANUAL_PREFIX, MARK_PREFIX, moveCard, type Geometry, type UserParts } from './buildGraph'
 import { MANUAL_LINE } from './kinds'
-import { boxInView, clampViewport, contentBounds, coveredBottom, coveredTop, fitBounds, mayReachFar, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
+import { boxInView, clampViewport, contentBounds, coveredBottom, coveredTop, fitBounds, mayReachFar, easeOutCubic, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
 import { hiddenDetailText, type DetailLevel } from './far'
@@ -184,6 +184,8 @@ const NO_ARRIVALS: ReadonlySet<string> = new Set()
 const DROP_PAN_MS = 160
 /** How long cards glide when a drop pushes them aside. */
 const PUSH_MS = 150
+/** How long past its duration a glide still counts as in flight when nothing has said it landed: a backstop only. */
+const HEADING_SLACK_MS = 250
 
 /** Runs after the next frame has been drawn, so a drop shows before the slow work starts. */
 function afterPaint(run: () => void): () => void {
@@ -370,6 +372,9 @@ export function Canvas() {
   // view they can zoom out to. The floor holds until Fit frames the board again, the zoom goes up to where Fit would
   // put it now, or the map changes size. From then on the lowest zoom is Fit's.
   const bottomFloor = useRef(0)
+  // Where the camera's glide in flight is going, and the latest it arrives. A step or a zoom that comes during the glide
+  // goes on from there, not from halfway. A reader who takes the camera over ends it, and so does any other move.
+  const heading = useRef<{ viewport: Viewport; until: number } | undefined>(undefined)
   const measuredSize = useRef({ width: 0, height: 0 })
   /** A frame of the next layout that is wanted (`fitAfterLayout`): the layout solved when it was asked, and until when. */
   const fitPending = useRef<{ after: unknown; until: number } | undefined>(undefined)
@@ -482,6 +487,16 @@ export function Canvas() {
   })
   // What arrow ends attach to, as drawn now. Filled in below, once the map is built.
   const sceneRef = useRef<Scene>({ rects: {}, lines: new Map() })
+  // A reader who drags the map takes the camera over, so a glide in flight is going nowhere any more. The wheel and a
+  // pinch move the camera themselves (`WheelZoom`), which ends the glide the same way.
+  const onMoveStart = useCallback((event: MouseEvent | TouchEvent | null) => {
+    if (event) heading.current = undefined
+  }, [])
+  // A glide that lands is over: the camera is where it was going.
+  const onMoveEnd = useCallback((_event: MouseEvent | TouchEvent | null, at: Viewport) => {
+    const going = heading.current
+    if (going && Math.abs(at.x - going.viewport.x) <= 1 && Math.abs(at.y - going.viewport.y) <= 1 && Math.abs(at.zoom - going.viewport.zoom) <= 1e-3) heading.current = undefined
+  }, [])
   const camera = useMemo<CameraApi>(() => {
     const size = () => {
       const el = mapBox.current
@@ -505,9 +520,18 @@ export function Canvas() {
       bottomFloor.current = 0
       measureMap()
     }
+    const headingNow = (): Viewport | undefined => {
+      const going = heading.current
+      return going && performance.now() < going.until ? going.viewport : undefined
+    }
     const place = (viewport: Viewport, duration = 0, limits: Limits = current()) => {
       const flow = flowRef.current
-      return flow ? moveCamera(flow, viewport, limits, size(), duration) : viewport
+      if (!flow) return viewport
+      const next = clampViewport(viewport, limits, size())
+      // A glide that replaces one in flight starts at the speed the camera already has, so it eases out only.
+      const retarget = duration > 0 && headingNow() !== undefined
+      heading.current = duration > 0 ? { viewport: next, until: performance.now() + duration + HEADING_SLACK_MS } : undefined
+      return moveCamera(flow, next, limits, size(), duration, retarget ? easeOutCubic : undefined)
     }
     // The last frame of the whole board: how it was framed, where it went, and the room it was framed in. Any other
     // move of the camera ends it. While it holds, the view is fitted, and a new size of the map frames the whole board
@@ -551,6 +575,7 @@ export function Canvas() {
       if (boxInView(flow.getViewport(), area, box)) return false
       release()
       last.fitted = undefined
+      heading.current = undefined
       // Set directly: placing it would center a board that fits the map on the whole map, under the sheet.
       void flow.setViewport(frameViewport(current(), area, { box, padding, maxZoom }), { duration: 0 })
       return true
@@ -566,13 +591,7 @@ export function Canvas() {
       frame(fitted.options)
       return 'framed'
     }
-    // Where a glide is going. A second step during the glide goes on from there, not from halfway.
-    const glide: { heading?: { viewport: Viewport; until: number } | undefined } = {}
-    const now = (): Viewport => {
-      const flow = flowRef.current
-      const heading = glide.heading
-      return heading && performance.now() < heading.until ? heading.viewport : (flow?.getViewport() ?? { x: 0, y: 0, zoom: 1 })
-    }
+    const now = (): Viewport => headingNow() ?? flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
     const zoom: CameraApi['zoom'] = (command, animate = false) => {
       const duration = animate && !prefersStillness() ? GLIDE_MS : 0
       const box = size()
@@ -581,11 +600,9 @@ export function Canvas() {
       // At the lowest zoom there is nothing further out, and Fit would zoom in where the hint's room is still kept.
       if (command === 'out' && now().zoom <= limits.minZoom + 1e-6) return
       const step = stepZoom(now().zoom, command === 'in' ? 1 : -1, limits)
-      let viewport: Viewport
       // Zoomed all the way out, the whole board is in view, wherever the view was before.
-      if (command === 'fit' || (command === 'out' && step <= limits.minZoom + 1e-6)) viewport = frame({}, duration)
-      else viewport = move(zoomAround(now(), command === 'reset' ? 1 : step, middle), duration)
-      glide.heading = duration > 0 ? { viewport, until: performance.now() + duration } : undefined
+      if (command === 'fit' || (command === 'out' && step <= limits.minZoom + 1e-6)) frame({}, duration)
+      else move(zoomAround(now(), command === 'reset' ? 1 : step, middle), duration)
     }
     const rectOf = (id: string) => viewRef.current?.rects[id]
     return {
@@ -594,6 +611,7 @@ export function Canvas() {
       move,
       frame,
       preview,
+      heading: headingNow,
       show,
       refit,
       fitAfterLayout: () => {
@@ -1323,6 +1341,8 @@ export function Canvas() {
       <CameraContext.Provider value={camera}>
         <ReactFlow
           key={board.id}
+          onMoveStart={onMoveStart}
+          onMoveEnd={onMoveEnd}
           nodes={graph.nodes}
           edges={graph.edges}
           nodeTypes={nodeTypes}

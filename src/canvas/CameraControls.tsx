@@ -1,4 +1,4 @@
-import { useReactFlow, useStore, useStoreApi, type Viewport } from '@xyflow/react'
+import { useOnViewportChange, useReactFlow, useStore, useStoreApi, type Viewport } from '@xyflow/react'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
@@ -13,6 +13,8 @@ import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, nameLines, nextDetail, TITL
 
 /** How long the camera glides to a walkthrough step whose targets are out of view. */
 const STEP_MS = 300
+/** How long past its duration a step's glide may run before the map says it settled anyway: a backstop only. */
+const BACKSTOP_MS = 250
 /** How long a change of the map's size waits before it keeps the middle of the view. */
 const RESIZE_MS = 150
 
@@ -25,6 +27,9 @@ function box(rects: readonly Rect[]): Rect | undefined {
   const minY = Math.min(...rects.map((r) => r.y))
   return { x: minX, y: minY, width: Math.max(...rects.map((r) => r.x + r.width)) - minX, height: Math.max(...rects.map((r) => r.y + r.height)) - minY }
 }
+
+/** Whether two viewports are the same view, under a pixel apart. */
+const same = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
 
 /** Whether, at this viewport, some of these parts are tiles in the far view too small to carry their own names. */
 const specks = (view: Viewport, rects: readonly Rect[]) => view.zoom < FAR_EXIT && rects.some((r) => nameLines(view.zoom, r.width, r.height) === 0)
@@ -133,38 +138,41 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
   const started = useRef(false)
   const busy = useRef(dragging)
   const waiting = useRef(false)
-  // Where a glide is going and when it arrives. A step that lands mid-glide is judged where the camera will be, not
-  // halfway there, and a second glide replaces the first instead of queueing behind it.
-  const heading = useRef<{ viewport: Viewport; until: number } | undefined>(undefined)
+  // Whether a step's glide is in flight. Where it is going is the camera's heading, which a step that lands mid-glide is
+  // judged against, so a second glide replaces the first instead of queueing behind it.
+  const gliding = useRef(false)
   const settleTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     latest.current = { stepKey, focus }
   })
 
-  // The map says when its camera is at rest.
+  // The map says when its camera is at rest. A glide's backstop timer never outlives the map.
   useEffect(() => {
     if (map) map.setAttribute('data-camera', 'settled')
+    return () => window.clearTimeout(settleTimer.current)
   }, [map])
 
-  /** Marks the map's camera state, and arms the timer that ends a glide if nothing else ends it first. */
+  /**
+   * Marks the map's camera state. A glide ends when the camera lands where it was going, or when the reader or another
+   * move takes the camera over; the timer only backs that up, should neither ever be reported.
+   */
   const settle = useCallback(
-    (gliding: boolean, duration = 0) => {
+    (glide: boolean, duration = 0) => {
       if (!map) return
       window.clearTimeout(settleTimer.current)
-      if (!gliding) {
-        heading.current = undefined
-        map.setAttribute('data-camera', 'settled')
-        return
-      }
-      map.setAttribute('data-camera', 'gliding')
-      settleTimer.current = window.setTimeout(() => {
-        heading.current = undefined
-        map.setAttribute('data-camera', 'settled')
-      }, duration + 60)
+      gliding.current = glide
+      map.setAttribute('data-camera', glide ? 'gliding' : 'settled')
+      if (glide) settleTimer.current = window.setTimeout(() => settle(false), duration + BACKSTOP_MS)
     },
     [map],
   )
+
+  // The camera's heading goes when its glide lands or is taken over, and the step's glide is over with it.
+  const ended = useCallback(() => {
+    if (gliding.current && camera.heading() === undefined) settle(false)
+  }, [camera, settle])
+  useOnViewportChange({ onStart: ended, onEnd: ended })
 
   const fit = useCallback(
     (animate: boolean, step: boolean) => {
@@ -179,16 +187,16 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
       // them carry its name, or leaves the far view. The parts of a step are always fully in frame, at the zoom that
       // fits them and at most 100 percent. A step that names no parts is the whole board, and fitting the whole board
       // in the far view is deliberate: it is the overview.
-      const going = heading.current
-      const flying = going !== undefined && performance.now() < going.until
-      const now = flying ? going.viewport : flow.getViewport()
-      if (step && focusBox && boxInView(now, camera.size(), focusBox) && !(specks(now, rects) && legible(camera.preview(framing), rects))) {
-        // The glide in flight ends on its own timer. Without one, the camera is at rest already.
-        if (!flying) settle(false)
-        return
+      const going = camera.heading()
+      const now = going ?? flow.getViewport()
+      const still = () => {
+        // The glide in flight ends when it lands. Without one, the camera is at rest already.
+        if (!going) settle(false)
       }
-      const at = camera.frame(framing, duration)
-      if (duration > 0) heading.current = { viewport: at, until: performance.now() + duration }
+      if (step && focusBox && boxInView(now, camera.size(), focusBox) && !(specks(now, rects) && legible(camera.preview(framing), rects))) return still()
+      // A frame the camera is at already, or already heading for, is no move at all.
+      if (step && same(now, camera.preview(framing))) return still()
+      camera.frame(framing, duration)
       settle(duration > 0, duration)
       framed.current = map ? map.getBoundingClientRect() : undefined
     },
