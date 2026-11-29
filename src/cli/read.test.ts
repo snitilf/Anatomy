@@ -15,8 +15,8 @@ const CONTROL = new RegExp('[\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202
 const BOARD = '.anatomy/board.json'
 const FEEDBACK = '.anatomy/feedback.json'
 
-function run(args: string[], files: Record<string, string>) {
-  return runAnatomy(args, memoryIo(new Map(Object.entries(files))))
+function run(args: string[], files: Record<string, string>, stdin?: string) {
+  return runAnatomy(args, memoryIo(new Map(Object.entries(files)), undefined, stdin))
 }
 
 const base = (): string => `${JSON.stringify(baseBoard(), null, 2)}\n`
@@ -43,6 +43,10 @@ describe('the golden output', () => {
     parts.push(section('base board: show with unknown IDs', run(['show', 'paymnt', 'cart', 'zzzzzz', 'cart'], filesOfBase)))
     parts.push(section('base board: show --json', run(['show', 'payment', 'nope', '--json'], filesOfBase)))
     parts.push(section('base board: outline --json', run(['outline', '--json'], filesOfBase)))
+    const changed = 'docs/shop.md\n./src/api/order.ts\nREADME.md\n'
+    parts.push(section('base board: stale', run(['stale'], filesOfBase, changed)))
+    parts.push(section('base board: stale --json', run(['stale', '--json'], filesOfBase, changed)))
+    parts.push(section('base board: stale, no part cites the paths', run(['stale'], filesOfBase, 'README.md\n')))
     const files = { [BOARD]: exampleBoard, [FEEDBACK]: exampleFeedback }
     parts.push(section('example board: outline', run(['outline'], files)))
     parts.push(section('example board: feedback', run(['feedback'], files)))
