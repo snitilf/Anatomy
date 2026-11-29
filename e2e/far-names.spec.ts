@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
+import { pixel } from './geometry.ts'
 import { open, viewport } from './helpers.ts'
 import { expect, test } from './test.ts'
 
@@ -105,23 +106,6 @@ function inspectFarNames(page: Page): Promise<FarNameCheck> {
 
     return { detail, shown: names.length, hidden: all.filter((n) => n.hidden).map((n) => n.label), overlaps, feet }
   })
-}
-
-/** The color of one pixel of the page, read from a screenshot. */
-async function pixel(page: Page, x: number, y: number): Promise<[number, number, number]> {
-  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } })
-  return page.evaluate(async (data) => {
-    const img = new Image()
-    img.src = `data:image/png;base64,${data}`
-    await img.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = 1
-    canvas.height = 1
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(img, 0, 0)
-    const d = ctx.getImageData(0, 0, 1, 1).data
-    return [d[0]!, d[1]!, d[2]!] as [number, number, number]
-  }, png.toString('base64'))
 }
 
 /** Zooms out until the map is in the far view, or as far as the camera goes. Returns whether it got there. */

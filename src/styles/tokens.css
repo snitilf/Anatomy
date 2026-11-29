@@ -192,7 +192,8 @@
   --radius-md: 8px;
   --radius-lg: 12px;
 
-  --ring: 0 0 0 2px var(--focus);
+  --ring-width: 2px;
+  --ring: 0 0 0 var(--ring-width) var(--focus);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }

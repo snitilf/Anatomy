@@ -586,7 +586,7 @@ Sections, the head included, are 40 px apart in every column, as the `gap` of th
 Each section heading is 15/22 semibold in a box as high as a medium control (28 px, 36 px under a coarse pointer), so the Parts heading, which holds the filter, sits where every other heading does.
 Content starts 4 px under the heading box when it starts with rows, the Needs you card, the column header, or a lone link, and 8 px when it starts with text.
 A section's last line sits as far above the bottom of its box as a row's text does: a row carries that air inside it, and a section that ends with text, the card, or a link gets the rest as bottom padding from the row and control tokens, so the space the eye reads between sections stays even.
-Rows that wrap keep a one-line row's air above and below their text.
+Rows that wrap keep a one-line row's air above and below their text, and a Start here row that wraps keeps its glyph, step count, and arrow on its first line (the `wrap` row in `src/app/rows.module.css`, in the sidebar too).
 In the two-column layout, the main column steps down 2 px so the title's capitals and the rail's first heading share one cap line.
 Sub-groups ("Covers" and "Does not cover", or the kinds of open question) are 16 px apart, each sub-label 4 px above its list.
 Details rows are 28 px at every pointer, since a row of facts is not a control; a row that holds a link is as tall as the link.
@@ -594,7 +594,14 @@ Each column has two left edges: the column edge for headings, sub-labels, and li
 Figures end one row trail (20 px) inside the column's right edge, and a pair's map button sits centered on its row's trailing slot.
 "Needs you" is the only raised block on the page and appears only when answers, relinking, outdated notes, revision changes, or unsent items wait; its "Send to agent" button uses the primary fill.
 Its edge is an inset ring, not a border, so its glyphs, words, and button sit 12 px inside it.
-The Parts section has a quiet filter input and a column header row ("Part", "What it does", "Lesson", "Open", "Yours") aligned with the fixed-width right slots of each row.
+The Parts section has a quiet filter input and a column header row ("Part", "What it does", "Lesson", "Open", "Yours").
+The header and every row are separate grids on one set of tracks, so each column keeps one left and one right edge from the header down.
+The name track is 200 px on every board, so a long name is whole and the summary yields first.
+A name ends at least 16 px before its summary, the other columns are 8 px apart, each figure column holds an icon and a three-digit count, and the last one ends one row trail inside the column edge.
+Names, summaries, and group labels take their direction from their own text, so a right-to-left name keeps its start and cuts at its end.
+The column header sticks to the top of the page while the Parts section is in view, and each group head sticks under it; both span the rows that pass under them.
+A row or group head brought into view by J, K, the arrow keys, or Tab lands below both heads and above the page bottom with room for its focus ring.
+On a phone the column header hides, each row shows its name over its summary, and the group heads stick to the top.
 Part names align with their group label, connection counts ("N in, M out") live in the row's accessible name and tooltip, and the source icon appears on a row only for undecided agent proposals.
 
 ## Feedback and answers

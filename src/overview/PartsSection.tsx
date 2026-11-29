@@ -58,11 +58,14 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
     const all = [...(root.current?.querySelectorAll<HTMLElement>('[data-row], [data-head]') ?? [])]
     const next = all[all.indexOf(here) + step]
     event.preventDefault()
-    next?.focus()
+    if (!next) return
+    // Into view by its scroll margin, so a row lands below the sticky heads instead of under them.
+    next.focus({ preventScroll: true })
+    next.scrollIntoView({ block: 'nearest' })
   }
 
   return (
-    <section ref={root} className={styles.section} aria-labelledby="ov-parts" data-section="parts" onKeyDown={onKeyDown} onFocus={onFocus}>
+    <section ref={root} className={clsx(styles.section, styles.parts)} aria-labelledby="ov-parts" data-section="parts" onKeyDown={onKeyDown} onFocus={onFocus}>
       <div className={styles.headRow}>
         <h2 id="ov-parts" className={styles.heading}>
           Parts <span className={styles.count}>{filtering ? `${count} of ${total}` : total}</span>
@@ -113,7 +116,9 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
             <h3 className={styles.groupHead}>
               <button type="button" className={clsx(rowStyles.row, styles.bleedRow, styles.groupToggle)} data-head={g.key} aria-expanded={!closed} onClick={() => toggle(g.key)}>
                 <ChevronRight className={rowStyles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
-                <span className={styles.groupLabel}>{g.label}</span>
+                <span className={styles.groupLabel} dir="auto">
+                  {g.label}
+                </span>
                 <span className={styles.count}>{g.rows.length}</span>
               </button>
             </h3>
@@ -137,12 +142,12 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
                         onClick={() => open(r, key)}
                       >
                         <span className={styles.partName}>
-                          <span className={styles.partTitle} data-part-title="">
+                          <span className={styles.partTitle} data-part-title="" dir="auto">
                             {r.label}
                           </span>
                           {slots.source && <SourceNote kind={r.source} iconOnly className={styles.sourceMark} />}
                         </span>
-                        <span className={styles.partSummary} data-part-summary="">
+                        <span className={styles.partSummary} data-part-summary="" dir="auto">
                           {r.summary}
                         </span>
                         <span className={styles.slot} data-slot="lesson">
