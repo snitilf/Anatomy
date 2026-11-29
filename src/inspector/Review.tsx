@@ -29,8 +29,9 @@ import { partItems } from './pickerItems'
 import { spotOf, spotProps } from './spotlight'
 import styles from './view.module.css'
 
-function itemWords(board: Board, layer: Layer, entry: Item): string {
-  const name = (id: string) => partName(board, id, layer.proposals) ?? id
+/** The words of the user's item. A part that left the board in this revision is named as the revision before named it. */
+function itemWords(board: Board, previous: Board | undefined, layer: Layer, entry: Item): string {
+  const name = (id: string) => partName(board, id, layer.proposals) ?? (previous && partName(previous, id)) ?? id
   switch (entry.type) {
     case 'note':
       return entry.item.text
@@ -41,7 +42,7 @@ function itemWords(board: Board, layer: Layer, entry: Item): string {
     case 'mark':
       return entry.item.note ?? (entry.item.kind === 'text' || entry.item.kind === 'sticky' ? entry.item.text : 'Drawing')
     case 'reconnect':
-      return board.relationships.find((r) => r.id === entry.item.relationshipId)?.label ?? entry.item.relationshipId
+      return (board.relationships.find((r) => r.id === entry.item.relationshipId) ?? previous?.relationships.find((r) => r.id === entry.item.relationshipId))?.label ?? entry.item.relationshipId
   }
 }
 
@@ -50,7 +51,23 @@ function itemWords(board: Board, layer: Layer, entry: Item): string {
  * the right edge, and a press shows the item on the map. The glyph tells the user's words from the agent's answer by
  * shape and place, not by color alone (D133).
  */
-function ItemRow({ board, layer, entry, live = true, reviewId, titleId }: { board: Board; layer: Layer; entry: Item; live?: boolean; reviewId?: string; titleId?: string }) {
+function ItemRow({
+  board,
+  previous,
+  layer,
+  entry,
+  live = true,
+  reviewId,
+  titleId,
+}: {
+  board: Board
+  previous: Board | undefined
+  layer: Layer
+  entry: Item
+  live?: boolean
+  reviewId?: string
+  titleId?: string
+}) {
   const { choose } = usePanel()
   const glyph = createElement(itemIcon(entry), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })
   const content = (
@@ -59,7 +76,7 @@ function ItemRow({ board, layer, entry, live = true, reviewId, titleId }: { boar
       <span className={styles.rowMain}>
         {/* A card that waits for a decision shows the whole of what the user wrote. */}
         <span id={titleId} className={clsx(styles.rowTitle, reviewId && styles.wraps)}>
-          {itemWords(board, layer, entry)}
+          {itemWords(board, previous, layer, entry)}
         </span>
       </span>
     </>
@@ -117,7 +134,7 @@ function ArchivedItem({ board, previous, layer, entry, deletable = false }: { bo
   const item = { type: entry.type, item: entry.item } as Item
   return (
     <li className={notes.feedItem}>
-      <ItemRow board={board} layer={layer} entry={item} live={false} />
+      <ItemRow board={board} previous={previous} layer={layer} entry={item} live={false} />
       {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} layer={layer} reconnect={entry.item} />}
       <AgentAnswer board={board} answer={entry.response} />
       <div className={notes.feedActions}>
@@ -288,7 +305,7 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
       {editingNote ? (
         <NoteEditor note={entry.item} onClose={closeEditor} />
       ) : (
-        <ItemRow board={board} layer={layer} entry={entry} reviewId={entry.item.id} titleId={titleId} />
+        <ItemRow board={board} previous={previous} layer={layer} entry={entry} reviewId={entry.item.id} titleId={titleId} />
       )}
       {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} layer={layer} reconnect={entry.item} />}
       <AgentAnswer board={board} answer={answer} />
