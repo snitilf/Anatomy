@@ -762,9 +762,9 @@ The folder layer writes only inside `.anatomy` and in one folder below it, `.ana
 `filePath` in `src/workspace/folder.ts` turns a file name into that place and refuses any other name, such as one with `..`, a slash in the wrong place, or a hidden file.
 The browser folder, the in-memory folder, and the end-to-end test folder all call it.
 
-`anatomy.mjs` is `bin/anatomy.ts` and everything it imports, bundled into one file of about 169 KB.
+`anatomy.mjs` is `bin/anatomy.ts` and everything it imports, bundled into one file of about 170 KB.
 It also carries, as text, the guide sections that the topics use and the field list `schema/board.v1.fields.txt`, so `topic` and `schema` need no other file.
-`bin/anatomy.test.ts` holds it under 170,000 bytes.
+`bin/anatomy.test.ts` holds it under 172,000 bytes.
 The Vite plugin in `scripts/lib/cliBundle.ts` builds it during the dev server, the build, and the tests, and serves the text as `virtual:anatomy-cli`.
 The app loads that module only when it writes the file, so the tool adds nothing to the first load.
 The tool and the app run the same `parseBoard`, and `bin/anatomy.test.ts` runs the bundle in Node on every board in the repository to prove that they agree.
