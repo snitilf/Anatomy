@@ -38,7 +38,7 @@ function fail(code: 1 | 2, text: string, to: 'stdout' | 'stderr' = 'stderr'): Cl
 }
 
 /** The board, valid, or the result to return. `text` is the file as it is, for commands that print it. */
-function loadBoard(file: string, io: CliIo, json: boolean): { board: Board; text: string } | CliResult {
+export function loadBoard(file: string, io: CliIo, json: boolean): { board: Board; text: string } | CliResult {
   const shownFile = io.display(file)
   const read = io.read(file)
   if (!read.ok) return fail(2, `Cannot read ${shownFile}: ${read.reason}.\n`)
@@ -51,7 +51,7 @@ function loadBoard(file: string, io: CliIo, json: boolean): { board: Board; text
   return { board: result.board, text: read.text }
 }
 
-const isResult = (x: object): x is CliResult => 'code' in x
+export const isResult = (x: object): x is CliResult => 'code' in x
 
 // ---- feedback ----
 

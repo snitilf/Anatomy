@@ -44,6 +44,14 @@ function read(name: string, args: string[]): string {
   return runCase(found, args).stdout
 }
 
+/** The output of `stale` on the corpus base board, for a few changed paths of which one is cited. */
+function stale(): string {
+  const found = CORPUS.find((c) => c.name === 'base board')
+  if (!found) throw new Error('No base board in the corpus.')
+  const files = new Map([['.anatomy/board.json', found.text]])
+  return runAnatomy(['stale'], memoryIo(files, undefined, 'docs/shop.md\nsrc/api/order.ts\nREADME.md\n')).stdout
+}
+
 /** The texts the bundled tool carries: the authoring guide and the field list. */
 export interface CliTexts {
   guide: string
@@ -95,6 +103,7 @@ export function cliOutputs(examples: Record<string, string>, texts: CliTexts): C
     { name: 'anatomy feedback --json, three items', text: read('feedback not answered yet', ['feedback', '--json']), kind: 'json' },
     { name: 'anatomy outline, corpus board', text: read('base board', ['outline']), kind: 'prose' },
     { name: 'anatomy outline, example board', text: runAnatomy(['outline', '--board', firstName], memoryIo(exampleFiles())).stdout, kind: 'prose' },
+    { name: 'anatomy stale, one part', text: stale(), kind: 'prose' },
     { name: 'anatomy show, two parts', text: read('base board', ['show', 'payment', 'api-to-payment']), kind: 'prose' },
   ]
 }

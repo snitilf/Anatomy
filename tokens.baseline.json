@@ -1,9 +1,9 @@
 {
-  "readme": { "characters": 5950, "tokens": 1488 },
+  "readme": { "characters": 6305, "tokens": 1577 },
   "hardCap": { "characters": 8000, "tokens": 2000 },
   "allowedGrowth": 0.05,
   "cli": {
-    "anatomy help": { "characters": 1987, "tokens": 497 },
+    "anatomy help": { "characters": 2124, "tokens": 531 },
     "anatomy topic": { "characters": 673, "tokens": 169 },
     "anatomy schema": { "characters": 2126, "tokens": 532 },
     "anatomy validate, valid example": { "characters": 38, "tokens": 10 },
@@ -23,6 +23,7 @@
     "anatomy feedback --json, three items": { "characters": 402, "tokens": 134 },
     "anatomy outline, corpus board": { "characters": 650, "tokens": 163 },
     "anatomy outline, example board": { "characters": 2177, "tokens": 545 },
+    "anatomy stale, one part": { "characters": 97, "tokens": 25 },
     "anatomy show, two parts": { "characters": 451, "tokens": 113 }
   },
   "cliHardCap": { "characters": 6000, "tokens": 2000 }

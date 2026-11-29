@@ -693,6 +693,20 @@ Unknown ID "zzzzzz".
 (exit 0)
 {"file":".anatomy/board.json","id":"shop","revision":3,"title":"How an order moves through the shop","groups":[{"id":"frontend","label":"Frontend"},{"id":"backend","label":"Backend"}],"components":[{"id":"cart","label":"Cart","group":"frontend"},{"id":"checkout","label":"Checkout page","group":"frontend"},{"id":"api","label":"API","group":"backend"},{"id":"payment","label":"Payment","group":"backend"},{"id":"database","label":"Database","group":"backend"},{"id":"warehouse","label":"Warehouse queue","group":"backend"}],"connections":[{"id":"cart-to-checkout","from":"cart","to":"checkout","kind":"sends-data-to","label":"items"},{"id":"checkout-to-api","from":"checkout","to":"api","kind":"calls","label":"place order"},{"id":"api-to-payment","from":"api","to":"payment","kind":"calls","label":"charge"},{"id":"api-to-database","from":"api","to":"database","kind":"stores-in","label":"order"},{"id":"api-to-warehouse","from":"api","to":"warehouse","kind":"triggers","label":"paid order"}],"items":{"question":["q-timeout"]},"scenarios":[{"id":"place-order","title":"Place an order","steps":3}]}
 
+## base board: stale
+(exit 0)
+.anatomy/board.json: 1 part cites files that changed
+warehouse  "Warehouse queue"
+  docs/shop.md
+
+## base board: stale --json
+(exit 0)
+{"file":".anatomy/board.json","changed":3,"parts":[{"id":"warehouse","label":"Warehouse queue","paths":["docs/shop.md"],"omittedPaths":0}]}
+
+## base board: stale, no part cites the paths
+(exit 0)
+No part cites those files (1 path read).
+
 ## example board: outline
 (exit 0)
 anatomy-app  rev 3  "Anatomy: how a board becomes a map"
