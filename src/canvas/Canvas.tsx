@@ -794,7 +794,8 @@ export function Canvas() {
       far && board && rectsNow
         ? [...board.components, ...(proposals ?? [])].flatMap((c) => {
             const rect = rectsNow[c.id]
-            return rect && (c.id === selectedPart || c.id === selectedProposal || stepParts?.has(c.id) === true) ? [{ rect, label: c.label }] : []
+            const step = stepParts?.has(c.id) === true
+            return rect && (c.id === selectedPart || c.id === selectedProposal || step) ? [{ rect, label: c.label, step }] : []
           })
         : [],
     [far, board, rectsNow, proposals, selectedPart, selectedProposal, stepParts],

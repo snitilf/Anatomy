@@ -332,6 +332,7 @@ A followed line draws once from its source to its target and then rests.
 The end of the draw is the `data-drawn` attribute on the line's path: `done` once the draw has finished, `still` when reduced motion skipped it.
 A followed line's label shows whole while it is followed, even where the label had found no free place.
 In the far view, a lit tile that carries its own name gets no name tag above it, and a narrow tile keeps the tag.
+The group names keep clear only of the tags that show, so a step whose tiles name themselves leaves them where they were.
 
 The room at the bottom also holds one toast, in the slot above the tool bars where the hint sits (`TOAST_ROOM` and `coveredBottom` in `src/canvas/camera.ts`).
 The fit leaves the same room with the hint and without it, so a toast never lands on a card of a fitted view.
