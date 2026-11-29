@@ -335,6 +335,18 @@ test('a broken link reads the same in Needs relinking as in Answers: its label, 
   expect((await box(listed.locator('[class*="rowTitle"]'))).height).toBe((await box(answered.locator('[class*="rowTitle"]'))).height)
 })
 
+test('a broken link spotlights the part still on the board, and never fades the lines', async ({ page }) => {
+  const sidebar = await openRevisedReview(page)
+  // What the spotlight writes into the page: the rules of the row under the pointer.
+  const spotlight = () => page.evaluate(() => [...document.head.querySelectorAll('style')].map((el) => el.textContent ?? '').join('\n'))
+  await sidebar.getByRole('region', { name: 'Needs relinking' }).getByRole('button', { name: /^Broken link/ }).hover()
+  expect(await spotlight()).toContain('data-id="web-form"')
+  expect(await spotlight(), 'no line steps back').not.toContain('g[data-ends]:not(')
+  await linkCard(sidebar).locator('[data-review-item]').hover()
+  expect(await spotlight()).toContain('data-id="redirect-handler"')
+  expect(await spotlight(), 'no line steps back').not.toContain('g[data-ends]:not(')
+})
+
 test('Attach to on an answered link whose part left keeps the focus on the card\'s Keep', async ({ page }) => {
   const sidebar = await openRevisedReview(page)
   const card = linkCard(sidebar)

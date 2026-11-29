@@ -10,6 +10,7 @@ import { useUiApi } from '../app/ui'
 import { useCommands } from '../commands/context'
 import { frontReviewCard, reviewRow } from '../commands/list'
 import type { Board } from '../board/schema'
+import type { Spot } from '../canvas/emphasis'
 import type { BoardDiff } from '../layer/diff'
 import { type ArchiveEntry, type Item, type Layer, type Link, type Note, type Reconnect } from '../layer/model'
 import { revisionSummary, summaryLine } from '../layer/revisionSummary'
@@ -46,6 +47,13 @@ function itemWords(board: Board, previous: Board | undefined, layer: Layer, entr
   }
 }
 
+/** The end of a broken link that is still a part on the board or a proposal, as a spot on the map. */
+function keptEnd(board: Board, layer: Layer, link: Link): Spot | undefined {
+  const ids = new Set([...board.components.map((c) => c.id), ...layer.proposals.map((p) => p.id)])
+  const end = [link.from, link.to].find((id) => ids.has(id))
+  return end === undefined ? undefined : { parts: [end] }
+}
+
 /**
  * The user's words, as the first line of a card: the amber glyph of their kind on edge A, the words one lead in and to
  * the right edge, and a press shows the item on the map. The glyph tells the user's words from the agent's answer by
@@ -72,6 +80,8 @@ function ItemRow({
   wrap?: boolean
 }) {
   const { choose } = usePanel()
+  // A link with an end gone is not drawn, so the map has no line to light: point at the end that is still on the board, or at nothing.
+  const spot = entry.type === 'link' && linkStatus(board, layer, entry.item) === 'needs-relinking' ? keptEnd(board, layer, entry.item) : spotOf(selectionOf(entry))
   const glyph = createElement(itemIcon(entry), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })
   const content = (
     <>
@@ -91,7 +101,7 @@ function ItemRow({
       className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)}
       data-review-item={reviewId}
       onClick={() => choose(selectionOf(entry))}
-      {...spotProps(spotOf(selectionOf(entry)))}
+      {...spotProps(spot)}
     >
       {content}
     </button>
