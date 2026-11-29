@@ -76,6 +76,8 @@ Add `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json
 Anatomy writes the script again each time you open the folder, so a teammate who clones the repository gets it too.
 The other two are the last patch and the board before it.
 
+To give your agent the same steps as a skill, copy the [`skills/anatomy`](skills/anatomy) folder into the skills folder of your agent.
+
 No agent at hand?
 Open a built-in example: How the Claude Code harness works, Anatomy itself, or How a large language model like Opus 5.5 works.
 
