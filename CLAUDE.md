@@ -37,9 +37,8 @@ The path is `.anatomy/board.json`.
 3. Read only the material that the user authorized.
 4. Ask the user a few questions in plain English before you write, as the guide explains under "Ask before you write".
    If the user says to skip them, list your assumptions and record them as items.
-5. Write the whole file.
-   Raise `revision` by one each time you write it.
-   Once a board exists, revise it with `node .anatomy/anatomy.mjs apply` instead, which raises `revision` for you (see "Answer feedback").
+5. Write the first board as a file, with `revision` set to 1.
+   Once a board exists, change it with `node .anatomy/anatomy.mjs apply`, which raises `revision` for you (see "Answer feedback").
 
 The rules that matter most:
 
@@ -71,7 +70,7 @@ When the user clicks **Send to agent**, Anatomy writes `.anatomy/feedback.json` 
 The user then gives you this prompt:
 
 ```text
-Read .anatomy/feedback.json and answer every item in the next revision of .anatomy/board.json. The format is in .anatomy/README.md.
+Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.
 ```
 
 1. Run `node .anatomy/anatomy.mjs feedback` for the open items.
@@ -81,8 +80,8 @@ Read .anatomy/feedback.json and answer every item in the next revision of .anato
    Edits address list items by ID, `for` ties an edit to a feedback item, and one `respond` operation per item answers it with the status `adopted`, `declined`, or `answered`.
    The script raises `revision` by one, writes `responses` and `changed`, and writes the board only when it is valid.
    Pass `--base N` with the revision you read, `--dry-run` to preview, and `--cascade` to drop what refers to a removed part.
-3. For a first board or a big restructure, write the whole file instead, with `revision` raised by one and a `responses` block that has `respondsTo` set to the feedback `id` and an answer for every item.
-4. Run the check again. It also warns about an item with no answer.
+3. Run `node .anatomy/anatomy.mjs validate` again. It also warns about an item with no answer.
+4. If you edited the file by hand, run `node .anatomy/anatomy.mjs fmt --bump` to raise `revision`.
 
 The full format is in the `revise` and `feedback-format` topics in `.anatomy/guide/`.
 Anatomy opens the new revision on its own.

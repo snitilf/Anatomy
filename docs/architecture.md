@@ -725,7 +725,8 @@ The app uses these files in the folder:
 | `.anatomy/README.md` | The app | The short core for agents: the files, the commands, the rules an agent must keep, and the topic index. |
 | `.anatomy/guide/<topic>.md` | The app | One topic of the authoring guide, read on demand. |
 | `.anatomy/board.schema.json` | The app | The JSON Schema of a board, with a `$comment` mark as its first key. |
-| `.anatomy/anatomy.mjs` | The app | The `anatomy` tool that checks a board. See below. |
+| `.anatomy/anatomy.mjs` | The app | The `anatomy` tool that checks and edits a board. See below. |
+| `.anatomy/patch.json`, `.anatomy/board.prev.json` | The agent, then `apply` | The last patch, and the board before it. |
 
 The app keeps the folder handle in IndexedDB.
 After a reload, the app opens the folder again if the browser still allows it.
@@ -771,6 +772,10 @@ It also carries, as text, the guide sections that the topics use and the field l
 The Vite plugin in `scripts/lib/cliBundle.ts` builds it during the dev server, the build, and the tests, and serves the text as `virtual:anatomy-cli`.
 The app loads that module only when it writes the file, so the tool adds nothing to the first load.
 The tool and the app run the same `parseBoard`, and `bin/anatomy.test.ts` runs the bundle in Node on every board in the repository to prove that they agree.
+
+An agent changes a board with `apply`, checks it with `validate`, and tidies it with `fmt --fix`.
+The README core, the Send prompt, the guide, and the agent instructions in `CLAUDE.md` say the same.
+`src/cli/docsAgree.test.ts` fails when one of them names a command or flag that the tool does not have, or advises replacing the board file instead of patching it.
 
 `fmt --fix` (`src/cli/fix.ts`) repairs only the IDs of parts and connections, and only on a board whose file and header pass.
 A missing ID gets one made from the name, as `apply` makes one: the label of a part, the ends of a connection.
