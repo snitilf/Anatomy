@@ -772,8 +772,9 @@ The tool and the app run the same `parseBoard`, and `bin/anatomy.test.ts` runs t
 `fmt --fix` (`src/cli/fix.ts`) repairs only the IDs of parts and connections, and only on a board whose file and header pass.
 A missing ID gets one made from the name, as `apply` makes one: the label of a part, the ends of a connection.
 An ID of the wrong form, such as `Fraud Check`, becomes a valid one, and every reference to it follows.
-A repair that could mean two things is not made, and the output says why: two IDs that would become the same, an ID already in use, or two unnamed parts with the same name when a reference names that ID.
+A repair that could mean two things is not made, and the output says why: two IDs that would become the same, an ID already in use, or two repairs in any list that could give the ID a reference names, numbered IDs included.
 The tool writes only when the whole board is valid after the repairs, so a later `fmt --fix` changes nothing.
+Every `fmt` run checks the exact text it would write with `parseBoard`, so it never writes a board over the size limit.
 It keeps no history of removed IDs.
 
 The folder sits behind the `Folder` interface in `src/workspace/folder.ts`.
