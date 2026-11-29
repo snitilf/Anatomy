@@ -60,7 +60,15 @@ export async function open(page: Page, file: string) {
   const overview = page.getByTestId('overview')
   const card = page.locator('.react-flow__node-card').first()
   await expect(mapTab.or(page.getByRole('region', { name: 'Sidebar' })).first()).toBeVisible()
-  await page.waitForTimeout(300)
+  // The map decides at its first fit, which is when the view takes its first transform. Until then the Map tab is selected
+  // on every board, so reading it any earlier, as a fixed wait would on a slow machine, sees a map that is about to be
+  // covered by the Overview. A fit that lands on the plain transform never changes it, so that one gives up and moves on.
+  await expect
+    .poll(() => viewport(page), { timeout: 20_000 })
+    .not.toMatch(/^$|^translate\(0px, 0px\) scale\(1\)$/)
+    .catch(() => undefined)
+  // The decision and the tab that shows it are one render after the fit.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0))))
   // The Overview page loads on its own script, a moment after the view is chosen, so the tab in front says which
   // way the opening went before the page's content is there.
   if ((await mapTab.getAttribute('aria-selected')) !== 'true') {

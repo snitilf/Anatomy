@@ -331,3 +331,15 @@ for (const size of [
     }
   })
 }
+
+test('opening a crowded board on a phone reaches the map on a slow machine', async ({ page, context }) => {
+  // The throttle is the point, so the page needs the time it takes.
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 25 })
+  await open(page, SIXTY)
+  await expect(page.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('overview')).toHaveCount(0)
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+})
