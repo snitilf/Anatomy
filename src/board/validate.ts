@@ -99,7 +99,11 @@ export function parseBoard(fileText: string, options: ParseOptions = {}): ParseR
     const detail = error instanceof Error ? error.message : String(error)
     return fail('', 'not-json', `The file is not valid JSON: ${detail}`)
   }
+  return checkBoard(data, options)
+}
 
+/** The checks of `parseBoard` after the JSON is read: the header, the fields, then the references. */
+export function checkBoard(data: unknown, options: ParseOptions = {}): ParseResult {
   const headerProblem = checkHeader(data)
   if (headerProblem) return { ok: false, errors: [headerProblem] }
 

@@ -314,7 +314,7 @@ function notFoundKey(parent: Obj, key: string, trail: readonly PropertyKey[], wh
 const NAME_FIELD: Record<ListName, string> = { groups: 'label', components: 'label', relationships: 'label', items: 'text', scenarios: 'title' }
 
 /** The text an added item's ID is made from: its ends for a connection, else its label, title, or text. Undefined when it has none. */
-function nameFor(list: ListName, value: Obj): string | undefined {
+export function nameFor(list: ListName, value: Obj): string | undefined {
   if (list === 'relationships' && typeof value.from === 'string' && typeof value.to === 'string') return `${value.from}-to-${value.to}`
   const name = value[NAME_FIELD[list]]
   return typeof name === 'string' && name.trim() !== '' ? name : undefined
