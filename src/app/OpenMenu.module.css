@@ -4,8 +4,8 @@
 
 .panel {
   display: grid;
-  /* One row rhythm with the menu's own sections and with the Settings menu: a hairline between rows, no more. */
-  gap: 1px;
+  /* One row rhythm with the Settings menu: rows meet, and a row's own hover fill marks where it ends. */
+  gap: 0;
   box-sizing: border-box;
   width: 360px;
   max-width: calc(100vw - 16px);
@@ -40,7 +40,7 @@
 
 .section {
   display: grid;
-  gap: 1px;
+  gap: 0;
   padding-top: var(--space-1);
   border-top: 1px solid var(--border);
 }

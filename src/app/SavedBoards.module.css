@@ -6,8 +6,13 @@
   gap: 1px;
 }
 
-/* In the Open menu the rows sit among rows with icons, so the list takes the row lead and every title in the menu
- * starts on one edge, with or without an icon. The start screen has no icons beside its rows, so it takes none. */
+/* In the Open menu the rows sit among rows with icons, so the list takes the menu's rhythm and the row lead, and every
+ * title in the menu starts on one edge, with or without an icon. The start screen has no icons beside its rows, so it
+ * keeps its own. */
+.list.lead {
+  gap: 0;
+}
+
 .lead .item {
   padding-left: calc(var(--space-2) + var(--row-lead));
 }
