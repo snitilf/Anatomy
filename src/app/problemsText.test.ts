@@ -48,13 +48,14 @@ describe('problemsForAgent', () => {
       fileName: 'board.json',
       errors: [
         { path, message: long },
+        { path: 'goal', message: 'Missing.' },
         { path: '', code: 'more-problems', message: '16 more problems are not shown.' },
       ],
     })
     expect(text).toContain(`1. ${path}: ${long}`)
     expect(text).toContain('16 more problems are not shown.')
     expect(text).not.toMatch(/^\d+\. 16 more/m)
-    expect(text.split('\n')[0]).toBe('Anatomy did not open board.json. It has 1 problem:')
+    expect(text.split('\n')[0]).toBe('Anatomy did not open board.json. Here are the first 2 problems:')
   })
 
   it('has no em dash and no trailing space', () => {
