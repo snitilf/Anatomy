@@ -540,6 +540,23 @@ test.describe('with motion', () => {
     })
   }
 
+  test('a step brings parts too small to read much closer, even when they stay in the far view', async ({ page }) => {
+    // Sixty parts at 1024: step 2 lights all fifteen Frontend tiles, whose own frame is still in the far view.
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const board = raw(SIXTY_WALK)
+    const scenario = board.scenarios[0]!
+    await open(page, SIXTY_WALK)
+    const whole = await zoomNow(page)
+    const bar = await play(page, scenario.title)
+    await settled(page)
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('2 / 4')).toBeVisible()
+    await settled(page)
+    // Framing them more than doubles their size on screen, so the step moves, though they stay tiles.
+    expect(await zoomNow(page)).toBeGreaterThan(whole * 2)
+    await allInside(page, board, scenario.steps[1]!.highlight, 'at step 2')
+  })
+
   test('a lit tile of a sixty-part board keeps its tag in the far view', async ({ page }) => {
     const board = raw(SIXTY_WALK)
     const scenario = board.scenarios[0]!
