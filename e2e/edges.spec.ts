@@ -45,9 +45,12 @@ async function expectBorderlessLinks(root: Locator, where: string) {
   for (const width of borders) expect(width, `link border on ${where}`).toBe('0px')
 }
 
-test('the Overview keeps its edges: links on the title edge, row text one lead in, figures one trail in', async ({ page }) => {
-  for (const size of WIDTHS) {
-    for (const board of BOARDS) {
+// One test per board and width: together they take longer than one test may run while the suite runs in parallel.
+// Opening the sixty-part board alone takes about 15 seconds, and up to 27 with four workers, so each gets a minute.
+for (const size of WIDTHS) {
+  for (const board of BOARDS) {
+    test(`the Overview keeps its edges on ${board.name} at ${size.name}: links on the title edge, row text one lead in, figures one trail in`, async ({ page }) => {
+      test.setTimeout(60_000)
       const overview = await openOverview(page, size, board.file)
       const where = `${board.name} at ${size.name}`
 
@@ -74,9 +77,9 @@ test('the Overview keeps its edges: links on the title edge, row text one lead i
         const meta = kind === 'walk' ? row.getByText(/\d+ steps?/) : row.getByText(/^on /)
         expectEdge(await textRight(meta), listRight - 20, `${where}: ${kind} row figure`)
       }
-    }
+    })
   }
-})
+}
 
 test('the sidebar Start here rows put icons on the panel edge, text one lead in, and figures one trail in', async ({ page }) => {
   // The example board has both a walkthrough and a lesson, so the list holds both row kinds.
