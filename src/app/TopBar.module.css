@@ -93,9 +93,17 @@
   flex: 0 4 auto;
 }
 
+/* The part is where the reader is, so its crumb stays whole up to 240 px: the board and the group give up room first,
+ * and fold into one segment once they would show a few letters. Only after the fold, with the room still short, does
+ * the part's crumb shrink as well. */
 .last {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  max-width: 240px;
   color: var(--fg);
+}
+
+.fold ~ .last {
+  flex-shrink: 1;
 }
 
 .fold {
