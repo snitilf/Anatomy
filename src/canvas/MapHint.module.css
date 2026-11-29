@@ -3,7 +3,7 @@
   composes: surface from '../app/float.module.css';
   display: flex;
   position: absolute;
-  left: 50%;
+  left: calc((100% - var(--cover-right, 0px)) / 2);
   /* Above the whiteboard tool bar (12px up, 38px high, 8px gap), which holds the bottom middle of the map. */
   bottom: 58px;
   z-index: 6;
@@ -31,9 +31,10 @@
   color: var(--fg-3);
 }
 
-/* A toast shows in the same place, and the walkthrough bar over it, so the hint steps aside while either shows. It keeps
- * its room, so the fit does not change. */
-.hint[data-yielding] {
+/* A toast shows in the same place, and the walkthrough bar over it, so the hint steps aside while either shows, and while the
+ * drawer is open. It keeps its room, so the fit does not change. */
+.hint[data-yielding],
+:global([data-drawer-open]) .hint {
   visibility: hidden;
 }
 

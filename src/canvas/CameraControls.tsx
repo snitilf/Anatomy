@@ -6,8 +6,9 @@ import { useUi, useUiApi } from '../app/ui'
 import { hasRememberedView, writeHash } from '../app/view'
 import { usePhone } from '../app/usePhone'
 import type { Rect } from '../layout/geometry'
-import { clampViewport, boxInView, frameViewport, viewportFor, zoomAround, type Limits } from './camera'
+import { clampViewport, boxInView, frameViewport, freeWidth, viewportFor, zoomAround, type Limits } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
+import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
 import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
 
@@ -15,6 +16,8 @@ import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, nameLines, nextDetail, TITL
 const STEP_MS = 300
 /** How long past its duration a step's glide may run before the map says it settled anyway: a backstop only. */
 const BACKSTOP_MS = 250
+/** How long the camera glides to uncover a part for the sidebar drawer: as long as the drawer takes to slide in. */
+const DRAWER_MS = 200
 /** How long a change of the map's size waits before it keeps the middle of the view. */
 const RESIZE_MS = 150
 
@@ -55,6 +58,7 @@ export function KeepSelectionInView({ takePicked, rectOf }: { takePicked: () => 
   const height = useStore((s) => s.height)
   const phone = usePhone()
   const stop = useUi((u) => u.sheet)
+  const drawer = useUi((u) => u.drawer)
   const previous = useRef<string | undefined>(undefined)
   /** The selection that was picked on the map, which the sheet coming up does not move the view for. */
   const pickedKey = useRef<string | undefined>(undefined)
@@ -91,12 +95,15 @@ export function KeepSelectionInView({ takePicked, rectOf }: { takePicked: () => 
         else void flow.setViewport(frameViewport(camera.limits(), area, { box: ends, padding: 0.12, maxZoom: 1 }), { duration: 0 })
         return
       }
-      // A card picked on the map is under the pointer already, so the view stays put, even where the sheet covers it.
-      if (selection.type === 'component' && picked) return
       const node = rectOf(selection.id)
       if (!node) return
+      const { x, zoom } = flow.getViewport()
+      // A card picked on the map is under the pointer already, so the view stays put, even where the sheet covers it.
+      // Only a card under the sidebar drawer moves.
+      if (selection.type === 'component' && picked && (node.x + node.width) * zoom + x <= freeWidth(area)) return
       const next = viewportFor(flow.getViewport(), area, node, narrow)
-      if (next) camera.move(next)
+      // The card glides left as the drawer slides in, one motion for the two.
+      if (next) camera.move(next, !area.right || prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
     },
     [selection, board, camera, flow, width, covered, rectOf],
   )
@@ -117,6 +124,12 @@ export function KeepSelectionInView({ takePicked, rectOf }: { takePicked: () => 
     if (phone && stop === 1 && pickedKey.current !== key) reveal(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone, stop, height])
+
+  // The sidebar drawer opening over a part that is already selected.
+  useEffect(() => {
+    if (drawer) reveal(pickedKey.current === key)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawer])
 
   return null
 }

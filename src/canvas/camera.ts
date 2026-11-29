@@ -27,6 +27,8 @@ export interface Size {
 export interface MapArea extends Size {
   top?: number
   bottom?: number
+  /** The room at the right that the sidebar drawer covers while it is open. */
+  right?: number
 }
 
 /** How far the map can zoom and pan, worked out from what is on it and the size of the map. */
@@ -161,7 +163,8 @@ export function clampViewport(viewport: Viewport, limits: Pick<Limits, 'minZoom'
   }
   const top = map.top ?? 0
   const bottom = map.bottom ?? 0
-  return { x: axis(viewport.x, x0, x1, 0, map.width), y: axis(viewport.y, y0, y1, top, Math.max(top + 1, map.height - bottom)), zoom }
+  // The strip under the sidebar drawer may show past the extent, so a part can be panned clear of the drawer.
+  return { x: axis(viewport.x, x0, x1, 0, freeWidth(map)), y: axis(viewport.y, y0, y1, top, Math.max(top + 1, map.height - bottom)), zoom }
 }
 
 export interface Frame {
@@ -184,6 +187,11 @@ export function coveredTop(map: HTMLElement): number {
     if (r.width > 0 && r.height > 0 && r.bottom > box.top) top = Math.max(top, r.bottom - box.top + 8)
   }
   return top
+}
+
+/** The width at the right of the map that the open sidebar drawer covers, or 0. `offsetWidth` holds still while the drawer slides. */
+export function coveredRight(): number {
+  return document.querySelector<HTMLElement>('aside[data-drawer][data-open]')?.offsetWidth ?? 0
 }
 
 /** The room a toast takes above the bottom controls: the same as the first-run hint, one line of it and its 8 px gap. */
@@ -252,7 +260,7 @@ export function coveredBottom(map: HTMLElement): number {
  */
 export function toastPlace(map: HTMLElement): { bottom: number; center: number } {
   const box = map.getBoundingClientRect()
-  return { bottom: Math.max(0, window.innerHeight - box.bottom) + toolbarRoom(map), center: (box.left + box.right) / 2 }
+  return { bottom: Math.max(0, window.innerHeight - box.bottom) + toolbarRoom(map), center: (box.left + box.right - coveredRight()) / 2 }
 }
 
 /**
@@ -286,6 +294,9 @@ export function stepZoom(zoom: number, direction: 1 | -1, limits: Pick<Limits, '
 /** The lowest line of the free part of the map: above the bottom controls and the toast slot. Both selection cameras stop there. */
 export const freeBottom = (map: Size & { bottom?: number }) => map.height - (map.bottom ?? 0)
 
+/** The rightmost line of the free part of the map: left of the sidebar drawer, when it is open. */
+export const freeWidth = (map: Size & { right?: number }) => map.width - (map.right ?? 0)
+
 /**
  * The lowest line a part is placed above: `freeBottom`, kept at least `LEAST_ROOM` below the top of the free area, so a
  * short window whose notices and walkthrough bar cover almost all of the map never sends a part above the map.
@@ -297,13 +308,13 @@ const placeBottom = (map: Size & { top: number; bottom?: number }) => Math.max(m
  * the bottom controls (`freeBottom`), with half a pixel allowed for rounding. A card half cut off, or under a control, is
  * out of view. A walkthrough step and a review item whose targets already show leave the camera where it is.
  */
-export function boxInView(viewport: Viewport, map: Size & { top: number; bottom?: number }, box: Rect): boolean {
+export function boxInView(viewport: Viewport, map: Size & { top: number; bottom?: number; right?: number }, box: Rect): boolean {
   const { x, y, zoom } = viewport
   const left = box.x * zoom + x
   const top = box.y * zoom + y
   const right = left + box.width * zoom
   const bottom = top + box.height * zoom
-  return left >= -0.5 && right <= map.width + 0.5 && top >= map.top - 0.5 && bottom <= freeBottom(map) + 0.5
+  return left >= -0.5 && right <= freeWidth(map) + 0.5 && top >= map.top - 0.5 && bottom <= freeBottom(map) + 0.5
 }
 
 /** The viewport after zooming to a level around a point of the map, such as its middle or the pointer. */
@@ -352,14 +363,14 @@ export const LEGIBLE_ZOOM = 0.8
  * step looks for it, so a step moves the camera once. When it is smaller than `LEGIBLE_WIDTH` on screen, or the screen is
  * narrow, the zoom is raised to `LEGIBLE_ZOOM` and the part is centered. Returns undefined when nothing needs to move.
  */
-export function viewportFor(viewport: Viewport, map: Size & { top: number; bottom?: number }, card: Rect, narrow = false): Viewport | undefined {
+export function viewportFor(viewport: Viewport, map: Size & { top: number; bottom?: number; right?: number }, card: Rect, narrow = false): Viewport | undefined {
   const { x, y } = viewport
   const small = card.width * viewport.zoom < LEGIBLE_WIDTH
   const zoom = narrow || small ? Math.max(viewport.zoom, LEGIBLE_ZOOM) : viewport.zoom
   const lowest = placeBottom(map)
   if (zoom !== viewport.zoom) {
     const room = lowest - map.top
-    return { x: map.width / 2 - (card.x + card.width / 2) * zoom, y: map.top + room / 2 - (card.y + card.height / 2) * zoom, zoom }
+    return { x: freeWidth(map) / 2 - (card.x + card.width / 2) * zoom, y: map.top + room / 2 - (card.y + card.height / 2) * zoom, zoom }
   }
   const left = card.x * zoom + x
   const top = card.y * zoom + y
@@ -371,7 +382,7 @@ export function viewportFor(viewport: Viewport, map: Size & { top: number; botto
     if (low < min) return min - low
     return high > max ? max - high : 0
   }
-  const dx = shift(left, right, SELECT_ROOM, map.width - SELECT_ROOM)
+  const dx = shift(left, right, SELECT_ROOM, freeWidth(map) - SELECT_ROOM)
   // Where the free area is too short to keep the select room, the part goes in what there is of it.
   const high = Math.min(map.height - SELECT_ROOM, lowest)
   const dy = high >= map.top + SELECT_ROOM ? shift(top, bottom, map.top + SELECT_ROOM, high) : shift(top, bottom, map.top, lowest)

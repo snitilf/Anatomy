@@ -46,12 +46,12 @@ import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLi
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, editedId, GraphCache, MANUAL_PREFIX, MARK_PREFIX, moveCard, type Geometry, type UserParts } from './buildGraph'
 import { MANUAL_LINE } from './kinds'
-import { boxInView, clampViewport, contentBounds, controlsBottom, coveredBottom, coveredTop, overlayBottom, fitBounds, mayReachFar, easeOutCubic, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
+import { boxInView, clampViewport, contentBounds, controlsBottom, coveredBottom, coveredRight, coveredTop, overlayBottom, fitBounds, mayReachFar, easeOutCubic, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
 import { hiddenDetailText, type DetailLevel } from './far'
 import { bundleSelection } from '../app/state'
-import { usePhone } from '../app/usePhone'
+import { onMid, usePhone } from '../app/usePhone'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
 import { bundleWords, type BundleWords } from './bundleWords'
 import { bundleGroups, connectionsOf } from './bundles'
@@ -454,6 +454,12 @@ export function Canvas() {
     }
   }, [board, measureMap])
 
+  // The drawer opening or closing moves the toolbars and the middle of the free area, which toasts follow.
+  const drawerOpen = useUi((u) => u.drawer)
+  useLayoutEffect(() => {
+    if (mapBox.current) measureMap()
+  }, [drawerOpen, measureMap])
+
   // The limits follow what is on the map once it is solved, never a card in hand.
   const solved = shown?.geometry.solved
   // The lines of the far view run around the outside of the cards, so a fit that lands in the far view frames them too.
@@ -522,7 +528,7 @@ export function Canvas() {
     const size = () => {
       const el = mapBox.current
       const r = el?.getBoundingClientRect()
-      return { width: r?.width ?? 0, height: r?.height ?? 0, top: el ? coveredTop(el) : 0, ...(el ? { bottom: coveredBottom(el) } : {}) }
+      return { width: r?.width ?? 0, height: r?.height ?? 0, top: el ? coveredTop(el) : 0, ...(el ? { bottom: coveredBottom(el), right: coveredRight() } : {}) }
     }
     // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken.
     const limitRoom = () => {
@@ -1131,12 +1137,14 @@ export function Canvas() {
         if (farRef.current && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) < 5) pickGroup(node.id.slice('group:'.length))
         return
       }
+      // A click on the card that is already selected opens the drawer, since its selection does not change.
+      if (!playing.current && !node.id.startsWith(MARK_PREFIX) && onMid()) uiApi.setSidebarOpen(true)
       if (!playing.current || node.id.startsWith(MARK_PREFIX)) return
       pickedOnMap.current = node.id
       const proposal = store.getState().layer?.proposals.some((p) => p.id === node.id)
       dispatch({ type: 'select', selection: { type: proposal ? 'proposal' : 'component', id: node.id } })
     },
-    [dispatch, store, pickGroup],
+    [dispatch, store, pickGroup, uiApi],
   )
 
   // A double click on text, a sticky note, or a proposed part types in place.
@@ -1311,7 +1319,9 @@ export function Canvas() {
   const onPaneClick = useCallback(() => {
     if (performance.now() - connectEndedAt.current < PANE_CLICK_GUARD_MS) return
     dispatch({ type: 'select', selection: { type: 'board' } })
-  }, [dispatch])
+    // A click on the empty map puts the drawer away.
+    if (onMid() && uiApi.store.getState().tool === 'select') uiApi.setSidebarOpen(false)
+  }, [dispatch, uiApi])
 
   const handles = useMemo<EndHandle[]>(() => {
     if (activeTool !== 'select' || !selection || !geometryNow) return []
