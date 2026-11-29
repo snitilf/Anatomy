@@ -46,7 +46,7 @@ import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLi
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, editedId, GraphCache, MANUAL_PREFIX, MARK_PREFIX, moveCard, type Geometry, type UserParts } from './buildGraph'
 import { MANUAL_LINE } from './kinds'
-import { boxInView, contentBounds, coveredBottom, coveredTop, fitBounds, mayReachFar, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
+import { boxInView, clampViewport, contentBounds, coveredBottom, coveredTop, fitBounds, mayReachFar, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
 import { hiddenDetailText, type DetailLevel } from './far'
@@ -520,18 +520,28 @@ export function Canvas() {
       if (bottomFloor.current > 0 && viewport.zoom >= liveFit() - 1e-6) release()
       return place(viewport, duration)
     }
-    const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
-      release()
-      const limits = options.box && !options.readable ? current() : fresh()
+    /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
+    const framing = (options: Frame) => {
+      const room = size()
+      const free = { ...room, bottom: room.bottom ?? 0 }
+      const limits = options.box && !options.readable ? zoomLimits(boundsRef.current, free) : zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, free), free)
       let framed: Frame = options
       if (options.readable) {
-        const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, size())
+        const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room)
         framed = { ...options, ...(box ? { box } : {}) }
       }
-      const room = size()
-      const at = place(frameViewport(limits, room, framed), duration, limits)
+      return { limits, room, viewport: frameViewport(limits, room, framed) }
+    }
+    const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
+      release()
+      const { limits, room, viewport } = framing(options)
+      const at = place(viewport, duration, limits)
       last.fitted = options.box ? undefined : { options, at, room, board: viewRef.current?.board.id }
       return at
+    }
+    const preview: CameraApi['preview'] = (options = {}) => {
+      const { limits, room, viewport } = framing(options)
+      return clampViewport(viewport, limits, room)
     }
     const show: CameraApi['show'] = (box, { padding = 0.25, maxZoom = 1, upper = false } = {}) => {
       const flow = flowRef.current
@@ -583,6 +593,7 @@ export function Canvas() {
       size,
       move,
       frame,
+      preview,
       show,
       refit,
       fitAfterLayout: () => {

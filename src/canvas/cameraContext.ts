@@ -14,6 +14,8 @@ export interface Camera {
   move(viewport: Viewport, duration?: number): Viewport
   /** Frames the whole content, or a box of it. */
   frame(options?: Frame, duration?: number): Viewport
+  /** Where `frame` would take the camera with these options, without moving it. */
+  preview(options?: Frame): Viewport
   /**
    * Frames a box at once when any of it is off the free part of the map, and leaves a box that shows whole alone.
    * `upper` frames it in the upper half, above a phone's sheet. Returns whether the camera moved.

@@ -9,7 +9,7 @@ import type { Rect } from '../layout/geometry'
 import { clampViewport, boxInView, frameViewport, viewportFor, zoomAround, type Limits } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { blockRect } from './bundleFrame'
-import { detailFor, FAR_ENTER, labelScale, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
+import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step whose targets are out of view. */
 const STEP_MS = 300
@@ -25,6 +25,12 @@ function box(rects: readonly Rect[]): Rect | undefined {
   const minY = Math.min(...rects.map((r) => r.y))
   return { x: minX, y: minY, width: Math.max(...rects.map((r) => r.x + r.width)) - minX, height: Math.max(...rects.map((r) => r.y + r.height)) - minY }
 }
+
+/** Whether, at this viewport, some of these parts are tiles in the far view too small to carry their own names. */
+const specks = (view: Viewport, rects: readonly Rect[]) => view.zoom < FAR_EXIT && rects.some((r) => nameLines(view.zoom, r.width, r.height) === 0)
+
+/** Whether every one of these parts reads at this viewport: out of the far view, or a tile that carries its own name. */
+const legible = (view: Viewport, rects: readonly Rect[]) => view.zoom >= FAR_EXIT || rects.every((r) => nameLines(view.zoom, r.width, r.height) > 0)
 
 /**
  * Keeps the selected part in view. On a narrow screen the whole map is tiny, so it zooms in on the part.
@@ -164,23 +170,24 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
     (animate: boolean, step: boolean) => {
       const { stepKey: key, focus: parts } = latest.current
       const duration = animate && !prefersStillness() ? STEP_MS : 0
-      const focusBox = key !== undefined ? box(parts.map(rectOf).filter((r): r is Rect => r !== undefined)) : undefined
-      // A step whose targets are in view moves nothing, not even when a glide to another step is still in flight: that
-      // glide is already on its way to a frame that shows them. The parts of a step are always fully in frame. They
-      // show at the zoom that fits them, which is 0.8 or more when they fit there, and names show. When they do not fit
-      // at 0.8, they are fitted anyway and may land in the far view, where the spotlight accents the lit tiles. A step
-      // that names no parts is the whole board, and fitting the whole board in the far view is deliberate: it is the
-      // overview.
+      const rects = key !== undefined ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
+      const focusBox = box(rects)
+      const framing = focusBox ? { box: focusBox, padding: 0.25, maxZoom: 1 } : { readable: true }
+      // A step whose targets are in view and readable moves nothing, not even when a glide to another step is still in
+      // flight: that glide is already on its way to a frame that shows them. In view is not enough in the far view: a
+      // part too small there to carry its own name is a speck, so the step frames its parts when that makes each of
+      // them carry its name, or leaves the far view. The parts of a step are always fully in frame, at the zoom that
+      // fits them and at most 100 percent. A step that names no parts is the whole board, and fitting the whole board
+      // in the far view is deliberate: it is the overview.
       const going = heading.current
       const flying = going !== undefined && performance.now() < going.until
-      if (step && focusBox && boxInView(flying ? going.viewport : flow.getViewport(), camera.size(), focusBox)) {
+      const now = flying ? going.viewport : flow.getViewport()
+      if (step && focusBox && boxInView(now, camera.size(), focusBox) && !(specks(now, rects) && legible(camera.preview(framing), rects))) {
         // The glide in flight ends on its own timer. Without one, the camera is at rest already.
         if (!flying) settle(false)
         return
       }
-      const at = focusBox
-        ? camera.frame({ box: focusBox, padding: 0.25, maxZoom: 1 }, duration)
-        : camera.frame({ readable: true }, duration)
+      const at = camera.frame(framing, duration)
       if (duration > 0) heading.current = { viewport: at, until: performance.now() + duration }
       settle(duration > 0, duration)
       framed.current = map ? map.getBoundingClientRect() : undefined
