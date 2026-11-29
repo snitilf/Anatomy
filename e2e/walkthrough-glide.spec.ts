@@ -117,13 +117,16 @@ async function play(page: Page, title: string) {
 test.describe('with motion', () => {
   test.use({ reducedMotion: 'no-preference' })
 
-  for (const [name, file, scenarioId] of [
-    ['url shortener', SHORTENER, 's-create-link'],
-    ['refund approval', REFUND, 'approve-and-pay'],
-    ['claude code harness', CLAUDE, 'fix-a-failing-test'],
-    ['large language model', LLM, 'prompt-to-first-token'],
+  for (const [name, file, scenarioId, size] of [
+    ['url shortener', SHORTENER, 's-create-link', undefined],
+    ['refund approval', REFUND, 'approve-and-pay', undefined],
+    ['claude code harness', CLAUDE, 'fix-a-failing-test', undefined],
+    ['large language model', LLM, 'prompt-to-first-token', undefined],
+    // In the far view, but every tile is wide enough to carry its own name, so nothing needs a closer look.
+    ['claude code harness at 1024', CLAUDE, 'fix-a-failing-test', { width: 1024, height: 768 }],
   ] as const) {
     test(`a step whose targets are in view leaves the camera still: ${name}`, async ({ page }) => {
+      if (size) await page.setViewportSize(size)
       const board = raw(file)
       const scenario = board.scenarios.find((s) => s.id === scenarioId)!
       await open(page, file)
@@ -276,14 +279,43 @@ test.describe('with motion', () => {
     })
   }
 
+  for (const [name, size, steps] of [
+    ['at 1440', { width: 1440, height: 900 }, [1, 3]],
+    ['on a phone', { width: 390, height: 844 }, [3]],
+  ] as const) {
+    test(`a step zooms in when its parts are too small to carry their names: sixty parts ${name}`, async ({ page }) => {
+      await page.setViewportSize(size)
+      const board = raw(SIXTY_WALK)
+      const scenario = board.scenarios[0]!
+      await open(page, SIXTY_WALK)
+      // The whole board opens in the far view, where its tiles are too small to name themselves.
+      await expect(page.locator('[data-far]')).toHaveCount(1)
+      const bar = await play(page, scenario.title)
+      await settled(page)
+      for (let index = 1; index < scenario.steps.length; index++) {
+        await page.keyboard.press('ArrowRight')
+        await expect(bar.getByText(`${index + 1} / ${scenario.steps.length}`)).toBeVisible()
+        await settled(page)
+        if (!(steps as readonly number[]).includes(index)) continue
+        // Framing the step leaves the far view, so the camera moved there: every part it names reads as a card.
+        await expect(page.locator('[data-far]'), `far view at step ${index + 1}`).toHaveCount(0)
+        await allInside(page, board, scenario.steps[index]!.highlight, `at step ${index + 1}`)
+      }
+    })
+  }
+
   test('a lit tile of a sixty-part board keeps its tag in the far view', async ({ page }) => {
     const board = raw(SIXTY_WALK)
     const scenario = board.scenarios[0]!
     await open(page, SIXTY_WALK)
     const bar = await play(page, scenario.title)
-    await page.keyboard.press('ArrowRight')
-    await expect(bar.getByText('2 / 4')).toBeVisible()
+    // Step 3 lights two parts at opposite ends of the board, so its frame stays in the far view.
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('ArrowRight')
+      await expect(bar.getByText(`${i + 2} / 4`)).toBeVisible()
+    }
     await settled(page)
+    await expect(page.locator('[data-far]')).toHaveCount(1)
     const lit = await litTiles(page)
     expect(lit.length).toBeGreaterThan(0)
     for (const tile of lit) {
