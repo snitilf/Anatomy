@@ -37,6 +37,12 @@ const specks = (view: Viewport, rects: readonly Rect[]) => view.zoom < FAR_EXIT 
 /** Whether every one of these parts reads at this viewport: out of the far view, or a tile that carries its own name. */
 const legible = (view: Viewport, rects: readonly Rect[]) => view.zoom >= FAR_EXIT || rects.every((r) => nameLines(view.zoom, r.width, r.height) > 0)
 
+/** How much closer a frame must bring parts too small to read before a step moves for them: a quarter, so the move shows. */
+const CLOSER = 1.25
+
+/** Whether framing these parts helps a reader who cannot read them now: it makes them legible, or brings them much closer. */
+const helps = (now: Viewport, framed: Viewport, rects: readonly Rect[]) => legible(framed, rects) || framed.zoom >= now.zoom * CLOSER
+
 /**
  * Keeps the selected part in view. On a narrow screen the whole map is tiny, so it zooms in on the part.
  * A part picked on the map itself (a click, or the start of a drag) is under the pointer already, so the view stays put.
@@ -184,7 +190,7 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
       // A step whose targets are in view and readable moves nothing, not even when a glide to another step is still in
       // flight: that glide is already on its way to a frame that shows them. In view is not enough in the far view: a
       // part too small there to carry its own name is a speck, so the step frames its parts when that makes each of
-      // them carry its name, or leaves the far view. The parts of a step are always fully in frame, at the zoom that
+      // them carry its name, leaves the far view, or brings them a quarter closer or more. The parts of a step are always fully in frame, at the zoom that
       // fits them and at most 100 percent. A step that names no parts is the whole board, and fitting the whole board
       // in the far view is deliberate: it is the overview.
       const going = camera.heading()
@@ -193,7 +199,7 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
         // The glide in flight ends when it lands. Without one, the camera is at rest already.
         if (!going) settle(false)
       }
-      if (step && focusBox && boxInView(now, camera.size(), focusBox) && !(specks(now, rects) && legible(camera.preview(framing), rects))) return still()
+      if (step && focusBox && boxInView(now, camera.size(), focusBox) && !(specks(now, rects) && helps(now, camera.preview(framing), rects))) return still()
       // A frame the camera is at already, or already heading for, is no move at all.
       if (step && same(now, camera.preview(framing))) return still()
       camera.frame(framing, duration)

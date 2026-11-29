@@ -323,7 +323,7 @@ A walkthrough step moves the camera only when it must.
 The parts it is about are the ones it names and both ends of every connection it follows.
 It must move when one of them lies outside the view.
 On screen means wholly inside the free area that J and K framing also checks (`boxInView` in `src/canvas/camera.ts`).
-It must also move when, in the far view, one of them is a tile too small to carry its own name, and framing the step would make every such tile carry its name or leave the far view.
+It must also move when, in the far view, one of them is a tile too small to carry its own name, and framing the step would make every such tile carry its name, leave the far view, or bring the tiles a quarter closer or more.
 Otherwise the camera stays where it is, and it also stays when the glide in flight is heading to a frame that already shows them, or when the frame is where the camera is already.
 When a second step arrives while a glide is in flight, the camera retargets that glide from where it is, starting at its speed; it never queues a second move behind the first.
 A move frames the parts with a quarter of their size as margin, at 100 percent zoom at most, and glides there for about 300 ms; under reduced motion it moves at once.
