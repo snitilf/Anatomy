@@ -256,12 +256,18 @@ export function stepZoom(zoom: number, direction: 1 | -1, limits: Pick<Limits, '
 /** The lowest line of the free part of the map: above the bottom controls and the toast slot. Both selection cameras stop there. */
 export const freeBottom = (map: Size & { bottom?: number }) => map.height - (map.bottom ?? 0)
 
-/** Whether all of a box shows in the free part of the map: inside its sides, below the notices, and above the bottom controls. */
+/**
+ * Whether all of a box shows in the free part of the map at this viewport: inside its sides, below the notices, and above
+ * the bottom controls (`freeBottom`), with half a pixel allowed for rounding. A card half cut off, or under a control, is
+ * out of view. A walkthrough step and a review item whose targets already show leave the camera where it is.
+ */
 export function boxInView(viewport: Viewport, map: Size & { top: number; bottom?: number }, box: Rect): boolean {
   const { x, y, zoom } = viewport
   const left = box.x * zoom + x
   const top = box.y * zoom + y
-  return left >= 0 && top >= map.top && left + box.width * zoom <= map.width && top + box.height * zoom <= freeBottom(map)
+  const right = left + box.width * zoom
+  const bottom = top + box.height * zoom
+  return left >= -0.5 && right <= map.width + 0.5 && top >= map.top - 0.5 && bottom <= freeBottom(map) + 0.5
 }
 
 /** The viewport after zooming to a level around a point of the map, such as its middle or the pointer. */
@@ -334,9 +340,12 @@ export function viewportFor(viewport: Viewport, map: Size & { top: number; botto
   return { x: x + dx, y: y + dy, zoom }
 }
 
-/** Moves the camera, always inside the limits. Returns where it goes. */
-export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0): Viewport {
+/** The cubic ease-out: a glide that starts at speed and settles. */
+export const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
+
+/** Moves the camera, always inside the limits, on the camera's own curve unless `ease` is given. Returns where it goes. */
+export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, ease?: (t: number) => number): Viewport {
   const next = clampViewport(viewport, limits, map)
-  void flow.setViewport(next, { duration })
+  void flow.setViewport(next, ease ? { duration, ease } : { duration })
   return next
 }

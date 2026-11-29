@@ -4,7 +4,7 @@ import type { Point, Rect } from '../layout/geometry'
 import { type BundleWords } from './bundleWords'
 import { middleOf, nearestBundle, visibleArrows, type Bundle } from './bundleRoutes'
 import { spotlight } from './emphasis'
-import { farLabelScale } from './far'
+import { farLabelScale, nameLines } from './far'
 import { YOURS_DASH, YOURS_FAR_DASH } from './kinds'
 import { farNames, isMixed, placeCounts, tagRect, type FarName } from './farLabels'
 import { farMark } from './startMarks'
@@ -23,6 +23,8 @@ export interface FarGroup {
 export interface FarLit {
   rect: Rect
   label: string
+  /** Lit by a walkthrough step and not selected. Such a tile shows no tag while it is wide enough to carry its own name. */
+  step: boolean
 }
 
 /** A tile where a walkthrough starts, with the walkthroughs by title, and whether the tile is filled with the accent. */
@@ -69,7 +71,7 @@ export const FarLayer = memo(function FarLayer({
   tiles: readonly Rect[]
   /** The tiles where a walkthrough starts. Each draws a small mark inside it, clear of the names of the groups. */
   starts: readonly FarStart[]
-  /** The tiles whose name tag stays up. The names of the groups keep clear of the tags. */
+  /** The tiles whose name tag stays up. The names of the groups keep clear of the tags that show. */
   lit: readonly FarLit[]
   /** The key of the selected bundle. */
   selected?: string | undefined
@@ -82,6 +84,8 @@ export const FarLayer = memo(function FarLayer({
   onOpen: (bundle: Bundle) => void
 }) {
   const scale = useStore((s) => farLabelScale(s.transform[2]))
+  // Which lit tiles carry a tag at this zoom, one flag per tile: a step-lit tile that names itself has none (CardNode).
+  const tagged = useStore((s) => lit.map((t) => (t.step && nameLines(s.transform[2], t.rect.width, t.rect.height) > 0 ? '0' : '1')).join(''))
   const flow = useStoreApi()
   // The frame Fit shows: every group and every tile. A name never runs past its right edge, and keeps clear of the parts,
   // the lines, and the name tags that stay up.
@@ -90,8 +94,9 @@ export const FarLayer = memo(function FarLayer({
     const x = Math.min(...boxes.map((b) => b.x))
     const y = Math.min(...boxes.map((b) => b.y))
     const frame = { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) - x, height: Math.max(...boxes.map((b) => b.y + b.height)) - y }
-    return farNames(groups, [...tiles, ...lit.map((t) => tagRect(t.rect, t.label, scale))], frame, scale, bundles)
-  }, [groups, tiles, lit, bundles, scale])
+    const tags = lit.flatMap((t, i) => (tagged[i] === '1' ? [tagRect(t.rect, t.label, scale)] : []))
+    return farNames(groups, [...tiles, ...tags], frame, scale, bundles)
+  }, [groups, tiles, lit, tagged, bundles, scale])
   // The names on the map, which the counts and the marks keep clear of. A name left off the map takes no room.
   const shownNames = useMemo(() => [...names.values()].filter((n) => !n.hidden).map((n) => n.rect), [names])
   const placed = useMemo(() => placeCounts(bundles, [...tiles, ...shownNames], scale), [bundles, tiles, scale, shownNames])

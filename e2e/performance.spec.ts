@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { cardCenter, cardTransform, drag, grabbable, nextFrame, open, startFrameLog, stopFrameLog, viewport } from './helpers.ts'
 
@@ -207,6 +207,33 @@ test('a pen stroke of 300 moves on forty parts stays smooth, and is saved as one
     await page.mouse.up()
   })
   await expect(page.locator('[data-mark]')).toHaveCount(1)
+})
+
+// A step change renders the graph again on the frame where the camera's glide and the line's draw start.
+test('three walkthrough steps that glide across forty parts stay smooth', async ({ page }, info) => {
+  // Forty parts with a walkthrough that follows one line at a time, each far from the one before.
+  const board = JSON.parse(await readFile(BOARDS[3]!.file, 'utf8')) as Record<string, unknown>
+  const steps = ['r-0', 'r-20', 'r-38', 'r-0'].map((id, i) => ({ caption: `Step ${i + 1}.`, highlight: [id] }))
+  const file = info.outputPath('forty-parts-walk.board.json')
+  await writeFile(file, JSON.stringify({ ...board, scenarios: [{ id: 'across', title: 'Across the board', steps }] }))
+  await open(page, file)
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('dialog', { name: 'Command menu' }).getByRole('combobox').fill('Play Across the board')
+  await page.keyboard.press('Enter')
+  const bar = page.getByRole('region', { name: 'Walkthrough: Across the board' })
+  const map = page.locator('.react-flow')
+  await expect(map).toHaveAttribute('data-camera', 'settled')
+  const glides: string[] = []
+  await budget(page, 'walkthrough, three gliding steps, forty parts', async () => {
+    for (let i = 2; i <= 4; i++) {
+      await page.keyboard.press('ArrowRight')
+      await expect(bar.getByText(`${i} / 4`)).toBeVisible()
+      glides.push((await map.getAttribute('data-camera')) ?? '')
+      await expect(map).toHaveAttribute('data-camera', 'settled')
+    }
+  })
+  // Each of the three steps glided: its line was far out of view of the one before.
+  expect(glides).toEqual(['gliding', 'gliding', 'gliding'])
 })
 
 // A row in the sidebar spotlights its part and line on the map with one style rule, so the map does not render again.

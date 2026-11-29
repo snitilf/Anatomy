@@ -1,13 +1,36 @@
 import clsx from 'clsx'
 import { CircleHelp } from 'lucide-react'
-import { memo, useState, type CSSProperties } from 'react'
-import { BaseEdge, EdgeLabelRenderer, type Edge, type EdgeProps } from '@xyflow/react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { BaseEdge, EdgeLabelRenderer, useStoreApi, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
 import type { EdgeData, TabSide } from './buildGraph'
+import { prefersStillness, useCamera } from './cameraContext'
+import { nextFar } from './far'
 import { KIND_STYLE, SELECTED_WIDTH, LINE_INK } from './kinds'
 import { LabelCutout } from './LabelCutout'
 import { pillHeight } from './labelPlacement'
 import styles from './RelationshipEdge.module.css'
+
+/** How long a followed line takes to draw once, while the camera glides the same length of time. */
+const DRAW_MS = 300
+/** A line coming in is an entrance, so it draws on the interface's ease-out (`--ease-out` in the tokens). */
+const drawEase = (el: Element) => getComputedStyle(el).getPropertyValue('--ease-out').trim() || 'ease-out'
+
+/** The lengths of an SVG dash pattern such as `6 4`. Empty for a solid line. */
+const dashLengths = (dash: string) => dash.split(/[\s,]+/).filter(Boolean).map(parseFloat).filter((n) => n > 0)
+
+/**
+ * The dash that draws a line of `screen` pixels from its start, and the offset that hides all of it. The line's own dash
+ * repeats over its whole length and is followed by a gap as long as the line, so moving the offset from `hidden` to 0
+ * shows the line from its source in its own dash, and at 0 the pattern is exactly the line's own: nothing snaps at the end.
+ */
+function drawPattern(dash: string, screen: number): { pattern: string; hidden: number } {
+  const unit = dashLengths(dash)
+  const period = unit.reduce((sum, n) => sum + n, 0)
+  if (period === 0) return { pattern: `${screen} ${screen}`, hidden: screen }
+  const reps = Math.ceil(screen / period)
+  return { pattern: [...Array.from({ length: reps }, () => unit).flat(), 0, screen].join(' '), hidden: reps * period }
+}
 
 /** Puts a revision tab against one side of its label, 2 units off it, at the label's scale. */
 function tabTransform(side: TabSide, x: number, y: number, width: number, height: number): string {
@@ -22,7 +45,58 @@ function tabTransform(side: TabSide, x: number, y: number, width: number, height
 export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<Edge<EdgeData>>) {
   const { id, data, selected, markerEnd, interactionWidth, source, target } = props
   const dispatch = useAppDispatch()
+  const flow = useStoreApi()
+  const camera = useCamera()
   const [hover, setHover] = useState(false)
+  const line = useRef<SVGGElement>(null)
+  const highlighted = data?.highlighted === true
+  // The line's own dash now, which the draw hands the line back to, even when a new revision changed its kind meanwhile.
+  // Kept before any passive effect runs, so the end of a draw in the same commit already reads the new one.
+  const dash = data ? KIND_STYLE[data.kind].dash : ''
+  const ownDash = useRef(dash)
+  useLayoutEffect(() => {
+    ownDash.current = dash
+  })
+
+  // A connection the step follows draws once, from its source to its target, and then rests. The end state is an
+  // attribute on the path: `done` once the draw has finished, `still` when reduced motion skipped it. No frame is sampled.
+  useEffect(() => {
+    const path = line.current?.querySelector<SVGPathElement>(':scope > .react-flow__edge-path') ?? null
+    if (!path) return
+    delete path.dataset.drawn
+    if (!highlighted) return
+    if (prefersStillness()) {
+      path.dataset.drawn = 'still'
+      return
+    }
+    // The stroke is drawn at its size on screen (`vector-effect: non-scaling-stroke`), so the dash is measured there, at
+    // the zoom the camera lands on when it glides in: the line is whole at both ends of the glide, and lands with it.
+    const zoom = Math.max(flow.getState().transform[2], camera.heading()?.zoom ?? 0)
+    const screen = path.getTotalLength() * zoom
+    if (!(screen > 0)) {
+      path.dataset.drawn = 'done'
+      return
+    }
+    // The dash the line rests in where the draw lands: its kind's, or solid in the far view, which draws the agent's lines
+    // solid. It is set as important for the draw, so the far view's own solid rule does not hide the draw.
+    const far = nextFar(path.closest('[data-far]') !== null, zoom)
+    const { pattern, hidden } = drawPattern(far ? '' : ownDash.current, screen)
+    const rest = () => {
+      path.style.removeProperty('stroke-dasharray')
+      if (ownDash.current) path.style.setProperty('stroke-dasharray', ownDash.current)
+    }
+    path.style.setProperty('stroke-dasharray', pattern, 'important')
+    const draw = path.animate([{ strokeDashoffset: hidden }, { strokeDashoffset: 0 }], { duration: DRAW_MS, easing: drawEase(path), fill: 'none' })
+    draw.onfinish = () => {
+      rest()
+      path.dataset.drawn = 'done'
+    }
+    return () => {
+      // A new step ends this draw: the line goes back to its own dash.
+      draw.cancel()
+      rest()
+    }
+  }, [highlighted, flow, camera])
   if (!data) return null
   const unknown = data.kind === 'unknown'
   const text = unknown ? `Meaning unknown: ${data.label}` : data.label
@@ -40,7 +114,18 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           aria-hidden="true"
         />
       )}
-      <g className={styles.line} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} data-dimmed={data.dimmed || undefined} data-faded={data.faded || undefined} data-highlighted={data.highlighted || undefined} data-active={emphasized || undefined} data-ends={ends} data-edge={id}>
+      <g
+        ref={line}
+        className={styles.line}
+        onPointerEnter={() => setHover(true)}
+        onPointerLeave={() => setHover(false)}
+        data-dimmed={data.dimmed || undefined}
+        data-faded={data.faded || undefined}
+        data-highlighted={data.highlighted || undefined}
+        data-active={emphasized || undefined}
+        data-ends={ends}
+        data-edge={id}
+      >
         <BaseEdge
           id={id}
           path={data.path}
