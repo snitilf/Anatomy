@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
 
+/** When a shown tag is measured again after it appears, in ms: the camera glide takes a moment to land. */
+export const TIP_SETTLE = [0, 120, 320, 720] as const
+
 /** Room kept between a name tag and the edge of the map, in screen pixels. */
 const MARGIN = 6
 
@@ -41,7 +44,7 @@ export function useTipClamp(far: boolean, shown: boolean) {
       clampTip(el, map, node.offsetWidth > 0 ? node.getBoundingClientRect().width / node.offsetWidth : 1)
     }
     node.addEventListener('mouseenter', place)
-    const timers = shown ? [0, 120, 320, 720].map((ms) => window.setTimeout(place, ms)) : []
+    const timers = shown ? TIP_SETTLE.map((ms) => window.setTimeout(place, ms)) : []
     return () => {
       node.removeEventListener('mouseenter', place)
       timers.forEach(window.clearTimeout)

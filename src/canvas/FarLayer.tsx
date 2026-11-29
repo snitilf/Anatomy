@@ -10,7 +10,7 @@ import { farNames, isMixed, placeCounts, tagRect, type FarName } from './farLabe
 import { farMark } from './startMarks'
 import { startsLabel } from '../scenarios/starts'
 import { declutterTags } from './tagDeclutter'
-import { clampTip } from './useTipClamp'
+import { clampTip, TIP_SETTLE } from './useTipClamp'
 import styles from './FarLayer.module.css'
 
 export interface FarGroup {
@@ -117,23 +117,30 @@ export const FarLayer = memo(function FarLayer({
   const byId = useMemo(() => new Map(bundles.map((b) => [b.id, b])), [bundles])
 
   // The name tags that stay up leave one another room, and the group names and the map's edge. Each tag finds its own place
-  // after it has drawn (`useTipClamp`), so this runs once those have settled, and again when the camera comes to rest.
+  // after it has drawn (`useTipClamp`), so this runs one frame after each of those measures, and again when the camera comes
+  // to rest. While a rest run is waiting, the others stand aside: the camera is still moving and the tags with it.
   useEffect(() => {
     const map = flow.getState().domNode
     if (!map) return
-    const run = () => declutterTags(map)
-    const settle = [130, 340, 740, 780].map((ms) => window.setTimeout(run, ms))
-    let moved: number | undefined
+    let resting: number | undefined
+    const settle = TIP_SETTLE.map((ms) =>
+      window.setTimeout(() => {
+        if (resting === undefined) declutterTags(map)
+      }, ms + 20),
+    )
     let last = flow.getState().transform
     const off = flow.subscribe((state) => {
       if (state.transform === last) return
       last = state.transform
-      window.clearTimeout(moved)
-      moved = window.setTimeout(run, 140)
+      window.clearTimeout(resting)
+      resting = window.setTimeout(() => {
+        resting = undefined
+        declutterTags(map)
+      }, 140)
     })
     return () => {
       settle.forEach(window.clearTimeout)
-      window.clearTimeout(moved)
+      window.clearTimeout(resting)
       off()
     }
   }, [flow, lit, tagged, names])

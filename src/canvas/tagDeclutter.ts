@@ -34,16 +34,28 @@ export function crowdedTags(tags: readonly TagBox[], names: readonly Box[], map:
 
 /**
  * Sets `data-crowded` on the name tags of a map's far view that would cover another tag, a group name, or the map's edge.
- * The tags are placed by CSS and moved inside the map by `clampTip`, so this runs after they have drawn.
+ * Only the tags that stay up are measured: those of the selected tile and of the tiles a walkthrough step lights, in board
+ * order. The pointer plays no part, so the same camera and the same step give the same tags wherever it rests. A tag
+ * under the pointer shows over the rest by CSS alone. The map is the whole box of the flow, so a tag under the walkthrough
+ * bar or the phone sheet counts as inside it.
+ * The tags are placed by CSS and moved inside the map by `clampTip`, so this runs after they have drawn. `visibility` does
+ * not move a box, so each tag is measured first and its attribute changes only where the answer changed.
  */
 export function declutterTags(map: HTMLElement) {
-  const els = [...map.querySelectorAll<HTMLElement>('.react-flow__node [data-name-tag]')]
-  for (const el of els) delete el.dataset.crowded
-  const shown = els.filter((el) => getComputedStyle(el).display !== 'none')
+  const shown: { el: HTMLElement; selected: boolean }[] = []
+  for (const node of map.querySelectorAll<HTMLElement>('.react-flow__node')) {
+    const el = node.querySelector<HTMLElement>('[data-name-tag]')
+    if (!el) continue
+    const selected = node.classList.contains('selected')
+    if ((selected || node.querySelector('[data-highlighted]')) && getComputedStyle(el).display !== 'none') shown.push({ el, selected })
+    else delete el.dataset.crowded
+  }
   const names = [...map.querySelectorAll<HTMLElement>('button[data-far-label]')].filter((el) => getComputedStyle(el).opacity !== '0').map((el) => el.getBoundingClientRect())
-  const tags = shown.map((el) => {
-    const node = el.closest('.react-flow__node')
-    return { box: el.getBoundingClientRect(), keep: node?.classList.contains('selected') === true || node?.matches(':hover') === true }
-  })
-  for (const i of crowdedTags(tags, names, map.getBoundingClientRect())) shown[i]!.dataset.crowded = ''
+  const tags = shown.map(({ el, selected }) => ({ box: el.getBoundingClientRect(), keep: selected }))
+  const crowded = crowdedTags(tags, names, map.getBoundingClientRect())
+  for (const [i, { el }] of shown.entries()) {
+    if (crowded.has(i) === ('crowded' in el.dataset)) continue
+    if (crowded.has(i)) el.dataset.crowded = ''
+    else delete el.dataset.crowded
+  }
 }
