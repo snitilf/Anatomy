@@ -670,7 +670,10 @@ export function boardCommands(c: CommandContext): Command[] {
     out.push({
       id: `goto.connection.${r.id}`,
       group: 'Go to',
-      label: `${r.label}: ${names.get(r.from) ?? r.from} to ${names.get(r.to) ?? r.to}`,
+      // The row is titled by the connection; the two parts it joins are its figure at the right, so the label never
+      // reads "may this tool call run?: Agent loop to Permission check".
+      label: r.label,
+      meta: `${names.get(r.from) ?? r.from} to ${names.get(r.to) ?? r.to}`,
       icon: Spline,
       searchOnly: true,
       run: (ctx) => ctx.dispatch({ type: 'select', selection: { type: 'relationship', id: r.id } }),

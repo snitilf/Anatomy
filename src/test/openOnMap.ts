@@ -16,7 +16,8 @@ export async function openPart(label: string | RegExp): Promise<HTMLElement> {
   return row
 }
 
-/** A connection by its menu entry, which reads "label: from to to". Typing finds it. */
+/** A connection by its menu entry, which is titled by the connection, with the two parts it joins at the right.
+ * Typing either finds it. */
 export async function openConnection(label: string | RegExp) {
   act(() => {
     fireEvent.keyDown(document.body, { key: 'k', metaKey: true })

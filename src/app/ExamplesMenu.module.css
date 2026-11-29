@@ -1,44 +1,6 @@
-.caret {
-  margin-right: -4px;
-  opacity: 0.7;
-}
-
-.positioner {
-  z-index: 20;
-}
-
-.list {
-  box-sizing: border-box;
-  display: grid;
-  gap: 1px;
-  width: 300px;
-  max-width: calc(100vw - 16px);
-  margin: 0;
-  padding: var(--space-1);
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-float);
-  transform-origin: var(--transform-origin);
-  transition:
-    opacity 140ms var(--ease-out),
-    transform 140ms var(--ease-out);
-}
-
-.list[data-starting-style],
-.list[data-ending-style] {
-  opacity: 0;
-  transform: scale(0.97);
-}
-
-.list:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-float);
-}
-
 .plain {
   display: grid;
-  gap: 1px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;

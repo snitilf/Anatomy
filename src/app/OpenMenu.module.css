@@ -4,7 +4,8 @@
 
 .panel {
   display: grid;
-  gap: var(--space-1);
+  /* One row rhythm with the Settings menu: rows meet, and a row's own hover fill marks where it ends. */
+  gap: 0;
   box-sizing: border-box;
   width: 360px;
   max-width: calc(100vw - 16px);
@@ -39,7 +40,7 @@
 
 .section {
   display: grid;
-  gap: 1px;
+  gap: 0;
   padding-top: var(--space-1);
   border-top: 1px solid var(--border);
 }

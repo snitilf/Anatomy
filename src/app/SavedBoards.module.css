@@ -6,6 +6,17 @@
   gap: 1px;
 }
 
+/* In the Open menu the rows sit among rows with icons, so the list takes the menu's rhythm and the row lead, and every
+ * title in the menu starts on one edge, with or without an icon. The start screen has no icons beside its rows, so it
+ * keeps its own. */
+.list.lead {
+  gap: 0;
+}
+
+.lead .item {
+  padding-left: calc(var(--space-2) + var(--row-lead));
+}
+
 .item {
   display: flex;
   align-items: center;
@@ -28,6 +39,7 @@
 .title {
   font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .meta {
@@ -41,4 +53,20 @@
   display: flex;
   flex: none;
   gap: var(--space-1);
+}
+
+/* Delete is a step below Open: the third color of ink at rest, and the danger color when the pointer or the keyboard
+ * reaches it. Scoped to the row, so it wins over the quiet button's ink whatever order the styles load in. */
+.item .delete {
+  color: var(--fg-3);
+}
+
+.item .delete:not(:disabled, [aria-disabled='true']):focus-visible {
+  color: var(--danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item .delete:not(:disabled, [aria-disabled='true']):hover {
+    color: var(--danger);
+  }
 }

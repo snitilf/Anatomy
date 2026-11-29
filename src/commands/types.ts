@@ -45,6 +45,8 @@ export interface Command {
   keys?: readonly Keys[]
   /** Other words that find it in the menu. */
   keywords?: readonly string[]
+  /** A quiet figure at the row's right, after the label, such as the two parts a connection joins. */
+  meta?: string
   /** Hidden commands still answer their keys, but the menu does not list them. */
   visible?(ctx: CommandContext): boolean
   enabled?(ctx: CommandContext): boolean

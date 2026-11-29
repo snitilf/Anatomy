@@ -167,15 +167,23 @@
   color: var(--fg-2);
 }
 
+/* One footer row: the caption reads at the left, the button answers at the right, and their centers align. */
 .foot {
-  display: grid;
-  gap: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
 
 .foot > button {
-  justify-self: end;
+  flex: none;
+}
+
+/* A caption that wraps beside the button splits into two even lines, not a full line and a stray word or two. */
+.foot > p {
+  text-wrap: balance;
 }
 
 .actions {

@@ -93,9 +93,24 @@
   flex: 0 4 auto;
 }
 
+/* The group says where the part sits and its name is short, so it stays whole up to 180 px: the board's long name,
+ * which the reader already knows, gives way first. */
+.groupCrumb {
+  flex: 0 0 auto;
+  max-width: 180px;
+}
+
+/* The part is where the reader is, so its crumb stays whole up to 240 px: the board gives up room first, and the board
+ * and the group fold into one segment once the board would show a few letters. Only after the fold, with the room still
+ * short, does the part's crumb shrink as well. */
 .last {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  max-width: 240px;
   color: var(--fg);
+}
+
+.fold ~ .last {
+  flex-shrink: 1;
 }
 
 .fold {

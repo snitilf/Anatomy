@@ -120,7 +120,7 @@ function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?
       {group && (
         <>
           <Slash />
-          <button ref={groupEl} type="button" className={clsx(buttons.button, buttons.quiet, styles.segment, styles.middle)} title={group.label} onClick={frame}>
+          <button ref={groupEl} type="button" className={clsx(buttons.button, buttons.quiet, styles.segment, styles.middle, styles.groupCrumb)} title={group.label} onClick={frame}>
             {group.label}
           </button>
         </>
