@@ -468,15 +468,17 @@ test.describe('the Parts table', () => {
     }
   }
 
-  test('every part name on the shipped examples is whole at 1440 and 1280', async ({ page }) => {
-    for (const width of [1440, 1280]) {
-      for (const file of SHIPPED) {
-        const overview = await openBoard(page, { name: 'example', file }, { width, height: 900 })
+  // One test per board: a second board opened in the same page would find the first one's map still on screen.
+  for (const file of SHIPPED) {
+    test(`every part name is whole at 1440 and 1280 on ${file.split('/').pop()}`, async ({ page }) => {
+      const overview = await openBoard(page, { name: 'example', file }, { width: 1440, height: 900 })
+      for (const width of [1440, 1280]) {
+        await page.setViewportSize({ width, height: 900 })
         const cut = await overview.locator('[data-part-title]').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))
         expect(cut, `${file} at ${width}: names cut short`).toEqual([])
       }
-    }
-  })
+    })
+  }
 
   test('the name column keeps one width whatever the names, and a long name yields only its own cell', async ({ page }) => {
     for (const size of WIDTHS) {
