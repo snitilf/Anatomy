@@ -1461,7 +1461,7 @@ export function Canvas() {
           <FlowHandle onFlow={setFlow} />
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />
           <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
-          <Camera stepKey={stepKey} top={mapSize.top ?? 0} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
+          <Camera stepKey={stepKey} top={mapSize.top ?? 0} right={mapSize.right ?? 0} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
           <KeepInLimits limits={limits} opening={stillOpening} />
           <LabelMode crowded={crowded} onChange={setQuiet} />
           <DetailMode onChange={setDetail} />

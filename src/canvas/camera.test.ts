@@ -348,6 +348,8 @@ describe('an overlay over the bottom of the map, such as the walkthrough bar', (
     expect(boxInView({ x: 0, y: 0, zoom: 1 }, area, card)).toBe(false)
     const framed = frameViewport(zoomLimits(card, area), area, { box: card, padding: 0.25, maxZoom: 1 })
     expect(boxInView(framed, area, card)).toBe(true)
+  })
+})
 
 describe('a drawer over the right of the map', () => {
   const covered = { width: 1006, height: 718, top: 0, right: 360 }
