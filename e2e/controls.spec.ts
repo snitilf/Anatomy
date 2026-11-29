@@ -248,8 +248,6 @@ test.describe('with a fine pointer', () => {
 
   test('the Open menu: its rows are 32 high, and a saved board has small buttons', async ({ page }) => {
     await open(page, REFUND)
-    // A board opened from a file is kept in this browser, so the menu lists it.
-    await page.waitForTimeout(800)
     await page.getByRole('banner').getByRole('button', { name: /Local file/ }).click()
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
@@ -258,11 +256,11 @@ test.describe('with a fine pointer', () => {
       const row = menu.getByRole('button', { name })
       if (await row.count()) expect((await row.boundingBox())!.height).toBe(32)
     }
+    // A board opened from a file is kept in this browser, so the menu lists it once the save has landed.
     const saved = menu.getByRole('button', { name: /^Open Refund approval/ })
-    if (await saved.count()) {
-      expect((await saved.boundingBox())!.height).toBe(24)
-      expect((await menu.getByRole('button', { name: /^Delete Refund approval/ }).boundingBox())!.height).toBe(24)
-    }
+    await expect(saved).toBeVisible()
+    expect((await saved.boundingBox())!.height).toBe(24)
+    expect((await menu.getByRole('button', { name: /^Delete Refund approval/ }).boundingBox())!.height).toBe(24)
     await expectSizes(menu)
   })
 
@@ -284,6 +282,7 @@ test.describe('with a fine pointer', () => {
     await expect(done).toBeVisible()
     await expect(done).toBeFocused()
     expect((await done.boundingBox())!.height).toBe(24)
+    await stepAtRest(page)
     await expectSizes(page)
     await page.keyboard.press('Enter')
     await expect(bar).toBeHidden()
@@ -362,6 +361,7 @@ test.describe('with a fine pointer', () => {
     await settings.click()
     await expect(page.getByRole('menu')).toBeVisible()
     await page.mouse.move(10, 450)
+    await expect.poll(() => settings.evaluate((el) => el.matches(':hover'))).toBe(false)
     await atRest(settings)
     expect((await look(settings)).background).toBe(active)
     await page.keyboard.press('Escape')
