@@ -2,7 +2,7 @@ import type { Board } from '../board/schema'
 import { MANUAL_PREFIX, editedId } from '../canvas/buildGraph'
 import { KIND_STYLE, MANUAL_STYLE } from '../canvas/kinds'
 import { contentBounds } from '../canvas/camera'
-import { measuringByTable } from '../canvas/textMeasure'
+import { measuringByTable, textWidth } from '../canvas/textMeasure'
 import { solveMap } from '../feedback/build'
 import { CARD_TEXT, summaryLinesFor, wrapLines } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
@@ -60,6 +60,20 @@ function wrap(text: string, width: number, charWidth: number, maxLines: number):
   let used = last.reduce((sum, c) => sum + weight(c), 0)
   while (last.length > 0 && used + 1 > Math.max(1, Math.floor(width / charWidth))) used -= weight(last.pop() ?? '')
   kept[maxLines - 1] = `${last.join('').trimEnd()}…`
+  return kept
+}
+
+/** The rows of a line label: the map breaks it at spaces only, so each row is measured by the font table, as the pill was. Labels hold at most 60 characters. */
+function labelRows(text: string, width: number, maxLines: number): string[] {
+  const rows: string[] = []
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = rows[rows.length - 1]
+    if (last !== undefined && textWidth(`${last} ${word}`, 'label') <= width) rows[rows.length - 1] = `${last} ${word}`
+    else rows.push(word)
+  }
+  if (rows.length <= maxLines) return rows
+  const kept = rows.slice(0, maxLines)
+  kept[maxLines - 1] = `${kept[maxLines - 1] ?? ''}…`
   return kept
 }
 
@@ -160,7 +174,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     const ys = shape.points.map((q) => q.y)
     routes.push({ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) })
     if (shape.labelHidden || text === '') return
-    const rows = wrap(text, shape.labelWidth - 12, CHAR(11, false), shape.labelLines)
+    const rows = labelRows(text, shape.labelWidth - 12, shape.labelLines)
     const top = shape.labelY - (rows.length * 16) / 2
     labels.push(words(rows, { x: shape.labelX, top, lineHeight: 16, size: 11, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle', halo: p.canvas }))
     routes.push({ x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16 })
