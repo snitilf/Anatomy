@@ -287,10 +287,12 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       file: shown,
       valid: result.ok,
       ...(board === undefined ? {} : { revision: board.revision }),
-      ...(formatted === undefined ? {} : { formatted }),
+      // In a dry run nothing is written, so nothing is formatted.
+      ...(formatted === undefined ? {} : { formatted: formatted && !options.dryRun }),
       ...(bumped === undefined ? {} : { bumped }),
-      ...(options.dryRun ? { dryRun: true } : {}),
-      ...(fixes === undefined ? {} : { fixes: fixes.map((f) => (f.was === undefined ? f : { ...f, was: cutText(f.was, 80) })) }),
+      ...(options.command === 'fmt' ? { dryRun: options.dryRun } : {}),
+      // The fixes made, or in a dry run the ones it would make. When it writes nothing, only how many it could make.
+      ...(fixes === undefined ? {} : result.ok ? { fixes: fixes.map((f) => (f.was === undefined ? f : { ...f, was: cutText(f.was, 80) })) } : { fixable: fixes.length }),
       errors: errors.map(plain),
       omittedErrors,
       warnings: warnings.map(plain),
