@@ -384,6 +384,7 @@ function NeedsRelinking({ board, layer, previous, needsRelinking, brokenLinks }:
           {brokenLinks.map((link) => (
             <li key={link.id} className={notes.feedItem}>
               <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)} onClick={() => choose({ type: 'link', id: link.id })}>
+                {createElement(itemIcon({ type: 'link', item: link }), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })}
                 <span className={styles.rowMain}>
                   <span className={styles.rowTitle}>{link.label || 'Link'}</span>
                   <span className={styles.rowMeta}>

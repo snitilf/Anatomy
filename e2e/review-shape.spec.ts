@@ -153,6 +153,15 @@ for (const size of [
     expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge + 20, `${size.name}: the outdated note's words`)
     expectEdge(await textLeft(outdated.getByText(/changed after you wrote this/)), edge + 20, `${size.name}: the outdated note's state line`)
 
+    // A broken link in Needs relinking has the same two edges: the amber glyph of its kind on A, its words one lead in.
+    const relinking = sidebar.getByRole('region', { name: 'Needs relinking' })
+    const linkRow = relinking.getByRole('button', { name: /^Broken link/ })
+    await expect(linkRow.locator('svg'), `${size.name}: the broken link's kind glyph`).toHaveCount(1)
+    const linkGlyph = await box(linkRow.locator('svg'))
+    const linkEdge = (await box(relinking)).left
+    expectEdge(linkGlyph.left + linkGlyph.width / 2, linkEdge + 6, `${size.name}: the broken link's kind glyph`)
+    expectEdge(await textLeft(linkRow.getByText('Broken link', { exact: true })), linkEdge + 20, `${size.name}: the broken link's words`)
+    expectEdge(await textLeft(relinking.getByText(/was removed/).last()), linkEdge + 20, `${size.name}: the broken link's state line`)
   })
 }
 
