@@ -34,7 +34,18 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
   await seedFolder(page, text, { ...layer, notes, answers })
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
-  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  // The sidebar is a panel beside the map, or a sheet over it on a phone, raised to half from its header.
+  const sidebar = page.getByTestId('inspector')
+  if (size.width < 760) {
+    // A phone may open on the Overview page; the sheet is on the map.
+    const mapTab = page.getByRole('tab', { name: 'Map' })
+    await expect(mapTab).toBeVisible()
+    await page.waitForTimeout(300)
+    if ((await mapTab.getAttribute('aria-selected')) !== 'true') await mapTab.click()
+    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    await sidebar.getByRole('button', { name: /Show details$/ }).press('Enter')
+    await expect(page.locator('[data-stop="1"]')).toBeVisible()
+  }
   await sidebar.getByRole('tab', { name: /^Review/ }).click()
   await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
   await fontsReady(page)
@@ -135,6 +146,12 @@ for (const size of [
     // A 44-character question stays on one line.
     const question = itemOf(sidebar, LONG_QUESTION).getByText(LONG_QUESTION, { exact: true })
     expect((await box(question)).height, 'the question takes one line').toBeLessThanOrEqual(21)
+
+    // A note in Possibly outdated keeps the same two edges: its words and its state line one lead in from the panel's edge.
+    const outdated = sidebar.getByRole('region', { name: 'Possibly outdated' })
+    const edge = (await box(outdated)).left
+    expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge + 20, `${size.name}: the outdated note's words`)
+    expectEdge(await textLeft(outdated.getByText(/changed after you wrote this/)), edge + 20, `${size.name}: the outdated note's state line`)
   })
 }
 
@@ -201,6 +218,27 @@ test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Sa
     const after = close === 'Save' ? itemOf(sidebar, `${DECLINED}, said again`) : card
     await expect(after.locator('[data-review-item]'), `after ${close}`).toBeFocused()
   }
+})
+
+test('on a phone, Edit in a card opens the field in view, and the sheet stays at its stop', async ({ page }) => {
+  const sidebar = await openReview(page, { width: 390, height: 844 })
+  await page.waitForTimeout(400)
+  const sheet = await box(sidebar)
+  // The user scrolls the card's Edit into view in the sheet, and taps it.
+  const edit = itemOf(sidebar, DECLINED).getByRole('button', { name: 'Edit', exact: true })
+  await edit.evaluate((el) => {
+    const scroller = el.closest('[data-scroll]')!
+    scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 120
+  })
+  const at = await box(edit)
+  await page.mouse.click(at.left + at.width / 2, at.top + at.height / 2)
+  const field = sidebar.getByRole('textbox', { name: 'Edit note' })
+  await expect(field).toBeFocused()
+  await page.waitForTimeout(300)
+  expect((await box(sidebar)).top, 'the sheet stays at half').toBeCloseTo(sheet.top, 0)
+  const edges = await box(field)
+  expect(edges.top, 'the field is below the top of the sheet').toBeGreaterThan(sheet.top)
+  expect(edges.bottom, 'the field is above the bottom of the screen').toBeLessThanOrEqual(844)
 })
 
 test('Attach to on a note whose part left keeps the focus on the card\'s Keep', async ({ page }) => {
