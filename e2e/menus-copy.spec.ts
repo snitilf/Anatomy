@@ -4,7 +4,7 @@ import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { open } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
-import { box, fontsReady, textLeft } from './geometry.ts'
+import { box, fontsReady, textBox, textLeft } from './geometry.ts'
 
 /*
  * Slice 6 of the design pass: menus, popovers, and copy.
@@ -28,6 +28,9 @@ const WIDTHS = [
   { name: 'one-column', width: 1024, height: 768 },
 ] as const
 
+// The Recent meta spells its day in English and counts the year in local time, so the browser's are pinned here.
+test.use({ locale: 'en-US', timezoneId: 'America/New_York' })
+
 const RECENT = 'section[aria-labelledby="open-saved"]'
 const EXAMPLES = 'section[aria-labelledby="open-examples"]'
 
@@ -36,20 +39,33 @@ function expectNear(actual: number, expected: number, what: string) {
   expect(Math.abs(actual - expected), `${what}: expected ${expected} within 1, measured ${actual}`).toBeLessThanOrEqual(1)
 }
 
+/** A row rhythm matches its reference exactly, within the 0.5 px of rounding: a 1 px hairline is a different rhythm. */
+function expectSame(actual: number, expected: number, what: string) {
+  expect(Math.abs(actual - expected), `${what}: expected ${expected}, measured ${actual}`).toBeLessThanOrEqual(0.5)
+}
+
 /** A popover opens with a short scale, so geometry is read once it stands still. */
 const settled = (panel: Locator) => expect(panel).toHaveCSS('transform', 'none')
 
-/** Opens the board file and waits for the browser to keep it, so the Open menu's Recent section lists it. */
-async function openMenu(page: Page, file: string): Promise<Locator> {
-  await open(page, file)
-  await page.waitForTimeout(800)
+/**
+ * Opens the Open menu and waits until the browser has kept every one of `titles`: the save lands a moment after a
+ * board opens, and the Recent section lists it as soon as it does, with the menu open or not.
+ */
+async function openMenuWith(page: Page, titles: readonly string[]): Promise<Locator> {
   await page.getByRole('banner').getByRole('button', { name: /Local file/ }).click()
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu).toBeVisible()
-  await expect(menu.getByRole('heading', { name: 'Recent' })).toBeVisible()
+  for (const title of titles) await expect(menu.locator(RECENT).getByText(title, { exact: true })).toBeVisible()
   await settled(menu)
   await fontsReady(page)
   return menu
+}
+
+/** Opens the board file, then the Open menu once its Recent section lists the board. */
+async function openMenu(page: Page, file: string): Promise<Locator> {
+  const { title } = JSON.parse(await readFile(file, 'utf8')) as BoardFile
+  await open(page, file)
+  return openMenuWith(page, [title])
 }
 
 /** The gap between the Settings menu's own rows: the reference rhythm for every menu. */
@@ -91,14 +107,8 @@ test('the Open menu keeps the Settings menu row rhythm, and every title shares o
       const json = JSON.parse(await readFile(board.file, 'utf8')) as BoardFile
       titles.push(json.title)
       await open(page, board.file)
-      await page.waitForTimeout(800)
       const reference = await settingsRowGap(page)
-      await page.getByRole('banner').getByRole('button', { name: /Local file/ }).click()
-      const menu = page.getByRole('dialog', { name: 'Open' })
-      await expect(menu).toBeVisible()
-      await expect(menu.getByRole('heading', { name: 'Recent' })).toBeVisible()
-      await settled(menu)
-      await fontsReady(page)
+      const menu = await openMenuWith(page, titles)
       const where = `${size.name}: ${board.name}`
 
       // The rows that lead with an icon: Open folder, Open file, and Start screen. The folder row prints its shortcut,
@@ -107,17 +117,17 @@ test('the Open menu keeps the Settings menu row rhythm, and every title shares o
       expect(await iconRows.count(), `${where}: icon rows`).toBeGreaterThanOrEqual(2)
       const firstTop = await box(iconRows.nth(0))
       const secondTop = await box(iconRows.nth(1))
-      expectNear(secondTop.top - firstTop.bottom, reference, `${where}: the first two icon rows`)
+      expectSame(secondTop.top - firstTop.bottom, reference, `${where}: the first two icon rows`)
 
       const recentItems = menu.locator(RECENT).locator('li')
       const recentCount = await recentItems.count()
       expect(recentCount, `${where}: recent entries`).toBeGreaterThanOrEqual(1)
       for (let i = 1; i < recentCount; i++)
-        expectNear((await box(recentItems.nth(i))).top - (await box(recentItems.nth(i - 1))).bottom, reference, `${where}: recent rows ${i - 1} to ${i}`)
+        expectSame((await box(recentItems.nth(i))).top - (await box(recentItems.nth(i - 1))).bottom, reference, `${where}: recent rows ${i - 1} to ${i}`)
 
       const exampleRows = menu.locator(EXAMPLES).getByRole('button')
       for (let i = 1; i < (await exampleRows.count()); i++)
-        expectNear((await box(exampleRows.nth(i))).top - (await box(exampleRows.nth(i - 1))).bottom, reference, `${where}: example rows ${i - 1} to ${i}`)
+        expectSame((await box(exampleRows.nth(i))).top - (await box(exampleRows.nth(i - 1))).bottom, reference, `${where}: example rows ${i - 1} to ${i}`)
 
       // One title edge: the Recent entries take the menu's 20 px lead, so their titles sit where an icon row's text sits.
       const edge = await textLeft(iconRows.nth(0))
@@ -136,7 +146,7 @@ test('a recent board names its revision and the day it was saved, and leaves thi
   await expect(meta).toHaveText(/^Revision \d+ · saved [A-Z][a-z]{2} \d{1,2}$/)
 })
 
-test('Delete in Recent sits below Open, and says its consequence on hover', async ({ page }) => {
+test('Delete in Recent sits below Open, and says its consequence on hover and on keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const menu = await openMenu(page, BOARDS[0].file)
   const recent = menu.locator(RECENT)
@@ -144,16 +154,24 @@ test('Delete in Recent sits below Open, and says its consequence on hover', asyn
   const deleteBtn = recent.getByRole('button', { name: /^Delete / })
   await expect(deleteBtn).toBeVisible()
   const color = (el: Locator) => el.evaluate((node) => getComputedStyle(node).color)
+  const danger = await tokenColor(page, '--danger')
 
   // At rest it is a quiet word in the third color of ink, a step below Open's.
-  expect(await deleteBtn.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
-  expect(await color(deleteBtn)).toBe(await tokenColor(page, '--fg-3'))
+  await expect(deleteBtn).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(deleteBtn).toHaveCSS('color', await tokenColor(page, '--fg-3'))
   expect(await color(openBtn)).not.toBe(await color(deleteBtn))
 
-  // On hover it turns to the danger color.
+  // On hover it turns to the danger color, once its short color change has run.
   await deleteBtn.hover()
-  await page.waitForTimeout(200)
-  expect(await color(deleteBtn)).toBe(await tokenColor(page, '--danger'))
+  await expect(deleteBtn).toHaveCSS('color', danger)
+
+  // A keyboard user reaches it with Tab and sees the same warning beside the focus ring.
+  await page.mouse.move(0, 0)
+  await expect(deleteBtn).not.toHaveCSS('color', danger)
+  await openBtn.focus()
+  await page.keyboard.press('Tab')
+  await expect(deleteBtn).toBeFocused()
+  await expect(deleteBtn).toHaveCSS('color', danger)
 })
 
 /** The every-state board with one note to send, opened from the stand-in repository folder, as controls.spec.ts sets it up. */
@@ -197,29 +215,84 @@ test('the Send popover holds one footer row: caption left, button right, centers
   }
 })
 
+/** Opens the command menu from the top bar's Search, which a phone has as well as a keyboard. */
+async function commandMenu(page: Page): Promise<Locator> {
+  await page.getByRole('banner').getByRole('button', { name: 'Search' }).click()
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+/** Whether the element's text is cut short by its ellipsis. */
+const ellipsized = (el: Locator) => el.evaluate((node) => node.scrollWidth > node.clientWidth)
+
+/** A board's connection and the words of the two parts it joins, as the command menu names them. */
+async function connection(file: string, pick: (r: BoardFile['relationships'][number]) => boolean) {
+  const json = JSON.parse(await readFile(file, 'utf8')) as BoardFile
+  const rel = json.relationships.find(pick) ?? json.relationships[0]!
+  const names = new Map(json.components.map((c) => [c.id, c.label]))
+  return { rel, ends: `${names.get(rel.from) ?? rel.from} to ${names.get(rel.to) ?? rel.to}` }
+}
+
 test('a connection result is titled by the connection, with its ends at the right and no punctuation collision', async ({ page }) => {
   for (const size of WIDTHS) {
     for (const board of BOARDS) {
       await page.setViewportSize(size)
-      const json = JSON.parse(await readFile(board.file, 'utf8')) as BoardFile
-      const rel = json.relationships.find((r) => r.label.includes('may this')) ?? json.relationships[0]!
-      const names = new Map(json.components.map((c) => [c.id, c.label]))
-      const ends = `${names.get(rel.from) ?? rel.from} to ${names.get(rel.to) ?? rel.to}`
+      const { rel, ends } = await connection(board.file, (r) => r.label.includes('may this'))
       await open(page, board.file)
-      await page.keyboard.press('ControlOrMeta+k')
-      const menu = page.getByRole('dialog', { name: 'Command menu' })
-      await expect(menu).toBeVisible()
+      const menu = await commandMenu(page)
       await menu.getByRole('combobox').fill(rel.label)
       const option = menu.getByRole('option', { name: `${rel.label} ${ends}` })
       await expect(option).toBeVisible()
+      await fontsReady(page)
       expect(await option.textContent(), `${board.name}: no punctuation collision`).not.toContain('?:')
-      // The ends sit at the right of the row, where every figure of the row system ends. The span is measured by its
-      // box: on a board with unbreakable names the ends ellipsize inside it, and the box is the edge the reader sees.
-      const rowBox = await box(option)
-      expectNear((await box(option.getByText(ends, { exact: true }))).right, rowBox.right - 8, `${board.name}: the connection's ends`)
+      // The ends sit at the right of the row, where every figure of the row system ends. Whole, their text ends there;
+      // cut short, the ellipsis does, at the end of their box. The full words are on the pointer's tooltip.
+      const meta = option.getByText(ends, { exact: true })
+      await expect(meta).toHaveAttribute('title', ends)
+      const right = (await ellipsized(meta)) ? (await box(meta)).right : (await textBox(meta)).right
+      expectNear(right, (await box(option)).right - 8, `${size.name}: ${board.name}: the connection's ends`)
+
+      // Typing the ends finds the connection as well as typing its label.
+      await menu.getByRole('combobox').fill(ends)
+      await expect(menu.getByRole('option', { name: `${rel.label} ${ends}` })).toBeVisible()
       await page.keyboard.press('Escape')
+      await expect(menu).toBeHidden()
     }
   }
+})
+
+test('a short connection title leaves its ends the room to show whole', async ({ page }) => {
+  // On a phone the example's "may this tool call run?" takes less than half the row, and its ends fit in the rest.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { rel, ends } = await connection(BOARDS[0].file, (r) => r.label.includes('may this'))
+  await open(page, BOARDS[0].file)
+  const menu = await commandMenu(page)
+  await menu.getByRole('combobox').fill(rel.label)
+  const option = menu.getByRole('option', { name: `${rel.label} ${ends}` })
+  await expect(option).toBeVisible()
+  await fontsReady(page)
+  expect(await ellipsized(option.getByText(rel.label, { exact: true })), 'the title is whole').toBe(false)
+  expect(await ellipsized(option.getByText(ends, { exact: true })), 'the ends are whole').toBe(false)
+})
+
+test('long connection ends take the room a short title leaves, with no hole between them', async ({ page }) => {
+  // "🔥 → 🔥" joins two long names: the ends cannot fit, so they start one gap after the title and ellipsize at the right.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { rel, ends } = await connection(BOARDS[1].file, (r) => r.label === '🔥 → 🔥')
+  expect(rel.label).toBe('🔥 → 🔥')
+  await open(page, BOARDS[1].file)
+  const menu = await commandMenu(page)
+  await menu.getByRole('combobox').fill('Launch')
+  const option = menu.getByRole('option', { name: `${rel.label} ${ends}` })
+  await expect(option).toBeVisible()
+  await fontsReady(page)
+  const label = option.getByText(rel.label, { exact: true })
+  const meta = option.getByText(ends, { exact: true })
+  expect(await ellipsized(label), 'the short title is whole').toBe(false)
+  expect(await ellipsized(meta), 'the long ends are cut short').toBe(true)
+  // Measured from the title's text, not its box: a box that grows to fill the row would hide the hole it leaves.
+  expectNear((await box(meta)).left - (await textBox(label)).right, 8, 'the gap between the title and its ends')
 })
 
 test("Tab walks the Open menu into Recent, Open before Delete", async ({ page }) => {
