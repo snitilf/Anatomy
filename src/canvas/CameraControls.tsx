@@ -214,6 +214,9 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
     if (started.current || !map || width === 0 || height === 0) return
     started.current = true
     fit(false, false)
+    // A walkthrough that started with the board, before the map had a size, is framed now, at once: the opening has no glide.
+    shown.current = latest.current.stepKey
+    if (shown.current !== undefined) fit(false, true)
     // On a phone, a board opened for the first time whose whole is in the far view opens on the Overview, which lists
     // everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
     if (phone && boardId !== undefined && stepKey === undefined && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER) {
@@ -225,7 +228,8 @@ export function Camera({ stepKey, focus, dragging, rectOf }: { stepKey: string |
   }, [map, width, height, fit])
 
   useEffect(() => {
-    if (shown.current === stepKey) return
+    // Until the first frame, a step waits for it: the first frame frames the step that plays then.
+    if (!started.current || shown.current === stepKey) return
     const before = shown.current
     shown.current = stepKey
     // A walkthrough that ends frames the whole board.

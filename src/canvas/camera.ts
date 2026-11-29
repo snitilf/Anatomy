@@ -198,12 +198,33 @@ function toolbarRoom(map: HTMLElement): number {
   return bottom
 }
 
+/** Room kept between an overlay over the bottom of the map, such as the walkthrough bar, and the cards above it. */
+export const OVERLAY_ROOM = 16
+
+/**
+ * The room at the bottom of the map that an overlay from outside the map covers while it shows, such as the walkthrough
+ * bar: from its top to the bottom of the map, and `OVERLAY_ROOM` above it. An overlay says so with `data-covers-map`. Its top
+ * is where it is laid out, not where it is drawn while it moves in, so the room is the same during its entrance and after it.
+ */
+export function overlayBottom(map: HTMLElement): number {
+  const box = map.getBoundingClientRect()
+  let bottom = 0
+  for (const el of document.querySelectorAll<HTMLElement>('[data-covers-map]')) {
+    const r = el.getBoundingClientRect()
+    if (r.width === 0 || r.height === 0) continue
+    const host = el.offsetParent
+    const top = host instanceof HTMLElement ? host.getBoundingClientRect().top + host.clientTop + el.offsetTop : r.top
+    if (top < box.bottom) bottom = Math.max(bottom, box.bottom - top + OVERLAY_ROOM)
+  }
+  return bottom
+}
+
 /**
  * The room at the bottom of the map that floating controls (toolbars, hint, detail notice) cover, and the toast slot above the
  * toolbars. The slot is where the first-run hint sits, so a fit leaves the same room with the hint and without it, and a toast
  * never lands on a card of a fitted view.
  */
-export function coveredBottom(map: HTMLElement): number {
+export function controlsBottom(map: HTMLElement): number {
   const box = map.getBoundingClientRect()
   let bottom = toolbarRoom(map) + TOAST_ROOM
   for (const el of map.querySelectorAll('[role="note"], [data-testid="hidden-detail"]')) {
@@ -214,6 +235,11 @@ export function coveredBottom(map: HTMLElement): number {
     }
   }
   return bottom
+}
+
+/** The room at the bottom of the map that is not free: the controls with the toast slot, or an overlay such as the walkthrough bar. */
+export function coveredBottom(map: HTMLElement): number {
+  return Math.max(controlsBottom(map), overlayBottom(map))
 }
 
 /**

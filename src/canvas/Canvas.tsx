@@ -46,7 +46,7 @@ import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLi
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, editedId, GraphCache, MANUAL_PREFIX, MARK_PREFIX, moveCard, type Geometry, type UserParts } from './buildGraph'
 import { MANUAL_LINE } from './kinds'
-import { boxInView, clampViewport, contentBounds, coveredBottom, coveredTop, fitBounds, mayReachFar, easeOutCubic, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
+import { boxInView, clampViewport, contentBounds, controlsBottom, coveredBottom, coveredTop, overlayBottom, fitBounds, mayReachFar, easeOutCubic, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
 import { hiddenDetailText, type DetailLevel } from './far'
@@ -406,8 +406,11 @@ export function Canvas() {
     if (r.width !== measuredSize.current.width || r.height !== measuredSize.current.height) bottomFloor.current = 0
     measuredSize.current = { width: r.width, height: r.height }
     publishToast()
-    const bottom = Math.max(coveredBottom(el), bottomFloor.current)
-    bottomFloor.current = bottom
+    // The floor keeps the most room the controls and the hint have taken. An overlay such as the walkthrough bar takes its
+    // room only while it shows, so the room it leaves when it goes is free again at once.
+    const floor = Math.max(controlsBottom(el), bottomFloor.current)
+    bottomFloor.current = floor
+    const bottom = Math.max(floor, overlayBottom(el))
     setMapSize((s) => (s.width === r.width && s.height === r.height && s.bottom === bottom ? s : { width: r.width, height: r.height, bottom }))
   }, [publishToast])
   useLayoutEffect(() => {
@@ -426,9 +429,22 @@ export function Canvas() {
     const controls = el.querySelector('.react-flow')
     const changes = typeof MutationObserver === 'undefined' || !controls ? undefined : new MutationObserver(measureMap)
     if (controls) changes?.observe(controls, { childList: true })
+    // An overlay over the map from outside it, such as the walkthrough bar, comes, goes, or changes height with its caption.
+    const host = el.parentElement
+    const overlays = new ResizeObserver(measureMap)
+    const watchOverlays = () => {
+      overlays.disconnect()
+      if (host) for (const o of host.querySelectorAll('[data-covers-map]')) overlays.observe(o)
+      measureMap()
+    }
+    const arrivals = typeof MutationObserver === 'undefined' || !host ? undefined : new MutationObserver(watchOverlays)
+    if (host) arrivals?.observe(host, { childList: true })
+    watchOverlays()
     return () => {
       observer.disconnect()
       changes?.disconnect()
+      overlays.disconnect()
+      arrivals?.disconnect()
       leave()
     }
   }, [board, measureMap])
