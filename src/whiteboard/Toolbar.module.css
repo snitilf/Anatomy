@@ -100,8 +100,8 @@
     bottom: 70px;
   }
 
-  /* The zoom bar is 52px high here, so a narrow map's tool bar clears it. */
-  @container map (max-width: 860px) {
+  /* The zoom bar is 52px high and 44px buttons make it wide, so the tool bar goes above it on any map up to 1180px. */
+  @container map (max-width: 1180px) {
     .bar {
       bottom: 70px;
     }

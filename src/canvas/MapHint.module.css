@@ -51,7 +51,8 @@
     bottom: 72px;
   }
 
-  @container map (max-width: 860px) {
+  /* The 44px zoom bar is wide, so the tool bar goes above it on any map up to 1180px. */
+  @container map (max-width: 1180px) {
     .hint {
       bottom: 130px;
     }
