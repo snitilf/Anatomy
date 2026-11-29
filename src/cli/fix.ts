@@ -163,7 +163,7 @@ export function fixIds(input: Obj): FixResult {
     r.entry.id = r.slug
     taken.delete(r.was!)
     taken.add(r.slug)
-    const fix: IdFix = { path: r.path, id: r.slug, was: r.was, references: 0 }
+    const fix: IdFix = { path: r.path, id: r.slug, was: r.was!, references: 0 }
     changed.set(r.was!, fix)
     fixes.push(fix)
   }

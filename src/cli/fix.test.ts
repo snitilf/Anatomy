@@ -157,7 +157,7 @@ describe('fmt --fix adds a missing ID', () => {
   })
 
   it('makes a connection ID from its label when its ends have no letters or digits', () => {
-    for (const [from, to] of [['', ''], [' ', ' '], ['支付', 'api']]) {
+    for (const [from, to] of [['', ''], [' ', ' '], ['支付', 'api']] as const) {
       const doc = baseBoard()
       doc.relationships.push(link(from, to))
       expect(fixIds(doc).fixes).toEqual([{ path: 'relationships[5].id', id: 'check' }])
