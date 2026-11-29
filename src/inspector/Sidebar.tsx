@@ -114,10 +114,10 @@ function Body({ header }: { header?: ReactNode }) {
     else ui.setTab('details')
   }, [key, ui])
 
-  // A new selection or a new board starts at the top of the panel.
+  // A new selection, a new board, or a new revision of it starts at the top of the panel, where the view says what changed.
   useEffect(() => {
     if (!reviewing) scrollRef.current?.scrollTo?.({ top: 0 })
-  }, [key, board?.id, reviewing])
+  }, [key, board?.id, board?.revision, reviewing])
 
   // A change of view made from inside the panel is also said aloud, because the heading it focuses is not a control.
   const [announced, setAnnounced] = useState('')
