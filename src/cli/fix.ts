@@ -1,6 +1,6 @@
 import { LIMITS } from '../board/schema.ts'
 import { nameFor } from './apply.ts'
-import { canNumber, idsOn, makeId, slugFor } from './ids.ts'
+import { canNumber, makeId, slugFor } from './ids.ts'
 import { shown } from './output.ts'
 
 // The ID repairs of `fmt --fix`, the ones that cannot change what a board means:
@@ -106,7 +106,7 @@ export function fixIds(input: Obj): FixResult {
     const list = doc[name]
     if (Array.isArray(list)) for (const entry of list) if (isObj(entry) && typeof entry.id === 'string') uses.set(entry.id, (uses.get(entry.id) ?? 0) + 1)
   }
-  const before = idsOn(doc)
+  const before = new Set(uses.keys())
   // A reference to an ID that nothing has will point to whatever a repair gives that ID.
   const dangling = new Set(refs.map((ref) => ref.get()).filter((value): value is string => typeof value === 'string' && !before.has(value)))
 
@@ -207,15 +207,20 @@ interface Claim {
 
 /** The IDs that references name and nothing has, that more than one repair could give, with those repairs. */
 function contested(claims: readonly Claim[], dangling: ReadonlySet<string>, before: ReadonlySet<string>): Map<string, Claim[]> {
+  const push = (map: Map<string, Claim[]>, key: string, item: Claim) => {
+    const list = map.get(key)
+    if (list === undefined) map.set(key, [item])
+    else list.push(item)
+  }
   const bySlug = new Map<string, Claim[]>()
-  for (const c of claims) bySlug.set(c.slug, [...(bySlug.get(c.slug) ?? []), c])
+  for (const c of claims) push(bySlug, c.slug, c)
   // A missing ID is numbered when its slug is taken, or when another repair wants the same slug. A number at the end of
   // a slug is replaced, and a long one is cut, so the key is the start of the slug without its number.
   const stem = (id: string) => id.replace(/-\d+$/, '').slice(0, 40)
   const byStem = new Map<string, Claim[]>()
   for (const c of claims) {
     if (c.was !== undefined || (!before.has(c.slug) && bySlug.get(c.slug)!.length < 2)) continue
-    byStem.set(stem(c.slug), [...(byStem.get(stem(c.slug)) ?? []), c])
+    push(byStem, stem(c.slug), c)
   }
   const found = new Map<string, Claim[]>()
   for (const id of dangling) {
