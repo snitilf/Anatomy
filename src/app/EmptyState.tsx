@@ -120,15 +120,19 @@ function Steps() {
 
 /**
  * One example as a button. The title names it, and the description and counts are its description.
- * The lead example also offers its first walkthrough, as a button of its own beside the card, never inside it.
+ * The lead example also offers its first walkthrough, as a button of its own beside the card, never inside it, drawn at
+ * the end of the card's counts row.
  */
 function ExampleCard({ example, offer = false }: { example: Example; offer?: boolean }) {
   const { openText } = useWorkspace()
   const { context } = useCommands()
   const id = useId()
   const open = (play: boolean) => {
-    if (play) context().shell.playFirstWalkthroughOf(example.boardId)
-    void openExample(example, (fileName, text) => openText(fileName, text, 'example'))
+    void openExample(example, (fileName, text) => {
+      // Only the example that loaded, and was the last one asked for, plays: a failed load or a later click asks nothing.
+      if (play) context().shell.playFirstWalkthroughOf(example.boardId)
+      openText(fileName, text, 'example')
+    })
   }
   const card = (
     <button
@@ -166,9 +170,9 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
   return (
     <>
       {card}
-      <button type="button" className={clsx(buttons.button, buttons.small, styles.offer)} onClick={() => open(true)}>
+      <button type="button" className={clsx(buttons.button, buttons.small, styles.offer)} aria-label="Play the first walkthrough" onClick={() => open(true)}>
         <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
-        Play the first walkthrough
+        Play
       </button>
     </>
   )
