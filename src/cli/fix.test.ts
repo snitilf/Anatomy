@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { LIMITS } from '../board/schema'
 import { inSchemaOrder } from '../board/shape'
 import { slugify } from '../board/suggest'
 import { parseBoard } from '../board/validate'
 import { LESSON_IDS } from '../lessons/ids'
 import { runAnatomy } from './anatomy'
 import { baseBoard, memoryIo } from './corpus'
+import { fixIds } from './fix'
 
 // `fmt --fix`: the repairs that cannot change what a board means. It adds a missing part or connection ID made from its
 // name, and turns an ID of the wrong form into a valid one along with every reference to it. Anything it cannot do
@@ -33,6 +35,28 @@ function setup(change: (board: Json) => void = () => {}, text?: string) {
 const source = { kind: 'agent-explanation' }
 const part = (label: string, extra: Json = {}) => ({ label, summary: 'Checks the order for fraud.', source, ...extra })
 const link = (from: string, to: string, extra: Json = {}) => ({ from, to, kind: 'calls', label: 'check', explanation: 'The API asks for a check.', source, ...extra })
+
+/**
+ * The text of a valid board of `bytes` bytes on one line, changed by `change`. Written with two spaces, as fmt writes
+ * it, it is more than 10,000 bytes longer.
+ */
+function oneLine(bytes: number, change: (board: Json) => void = () => {}) {
+  const b = baseBoard()
+  change(b)
+  for (let i = b.components.length; i < LIMITS.components - 2; i++) b.components.push(part(`Part ${i}`, { id: `part-${i}` }))
+  for (let i = b.relationships.length; i < LIMITS.relationships; i++) b.relationships.push({ id: `save-${i}`, ...link('api', 'database') })
+  const all: Json[] = [...b.components, ...b.relationships]
+  for (const x of all) x.explanation ??= 'S'
+  let missing = bytes - JSON.stringify(b).length
+  for (const x of all) {
+    const add = Math.max(0, Math.min(missing, LIMITS.markdown - x.explanation.length))
+    x.explanation += 'x'.repeat(add)
+    missing -= add
+  }
+  const text = JSON.stringify(b)
+  expect(text.length).toBe(bytes)
+  return text
+}
 
 /** The base board with one part and one connection that have no ID. */
 const missingIds = (b: Json) => {
@@ -117,6 +141,29 @@ describe('fmt --fix adds a missing ID', () => {
     expect(s.board().components.slice(6).map((c: Json) => c.id)).toEqual(['worker', 'worker-2'])
   })
 
+  it('gives a part the ID of its own name before it numbers another one', () => {
+    const s = setup((b) => b.components.push(part('Worker', { id: 'worker' }), part('Worker'), part('Worker 2')))
+    expect(s.run('fmt', '--fix').code).toBe(0)
+    expect(s.board().components.slice(6).map((c: Json) => c.id)).toEqual(['worker', 'worker-3', 'worker-2'])
+  })
+
+  it('numbers a part to the ID a reference names when no other part could take it', () => {
+    const s = setup((b) => {
+      b.components.push(part('Worker', { id: 'worker' }), part('Worker'))
+      b.relationships.push(link('api', 'worker-2', { id: 'api-to-worker-2' }))
+    })
+    expect(s.run('fmt', '--fix').code).toBe(0)
+    expect(s.board().components[7].id).toBe('worker-2')
+  })
+
+  it('makes a connection ID from its label when its ends have no letters or digits', () => {
+    for (const [from, to] of [['', ''], [' ', ' '], ['支付', 'api']]) {
+      const doc = baseBoard()
+      doc.relationships.push(link(from, to))
+      expect(fixIds(doc).fixes).toEqual([{ path: 'relationships[5].id', id: 'check' }])
+    }
+  })
+
   it('numbers connections between the same two parts', () => {
     const s = setup((b) => b.relationships.push(link('api', 'payment', { kind: 'reads-from' }), link('api', 'payment', { kind: 'depends-on' })))
     expect(s.run('fmt', '--fix').code).toBe(0)
@@ -175,7 +222,61 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
     })
     expect(out).toContain('components[6].id: ')
     expect(out).toContain('components[7].id: ')
-    expect(out).toMatch(/Two parts without an ID would both be "worker"/)
+    expect(out).toMatch(/A reference names "worker", and 2 items without a valid ID could get it\. Set their IDs by hand\./)
+  })
+
+  it('three parts with the same name, and says how many', () => {
+    const out = refused((b) => {
+      b.components.push(part('Worker'), part('Worker'), part('Worker'))
+      b.relationships.push(link('api', 'worker', { id: 'api-to-worker' }))
+    })
+    for (const i of [6, 7, 8]) expect(out).toMatch(new RegExp(`components\\[${i}\\]\\.id: .*A reference names "worker", and 3 items without a valid ID could get it`))
+  })
+
+  it('a part and a connection whose names would give the ID a reference names', () => {
+    const out = refused((b) => {
+      b.components.push(part('cart to payment'))
+      b.relationships.push(link('cart', 'payment'))
+      b.items.push({ id: 'q-cart', kind: 'question', text: 'Which one?', about: 'cart-to-payment' })
+    })
+    expect(out).toMatch(/components\[6\]\.id: .*A reference names "cart-to-payment", and 2 items/)
+    expect(out).toMatch(/relationships\[5\]\.id: .*A reference names "cart-to-payment", and 2 items/)
+  })
+
+  it.each([
+    ['"Fraud"', 'Fraud', 'fraud'],
+    ['"Fraud Check"', 'Fraud Check', 'fraud-check'],
+  ])('an ID of the wrong form, %s, and a part without one that would both give the ID a reference names', (_name, wrong, id) => {
+    const out = refused((b) => {
+      b.components.push(part(`${wrong} A`, { id: wrong }), part(wrong))
+      b.relationships.push(link('api', id, { id: `api-to-${id}` }))
+    })
+    expect(out).toMatch(new RegExp(`components\\[6\\]\\.id: .*A reference names "${id}", and 2 items`))
+    expect(out).toMatch(new RegExp(`components\\[7\\]\\.id: .*A reference names "${id}", and 2 items`))
+  })
+
+  it.each([
+    ['a part named for the number', (b: Json) => b.components.push(part('Worker', { id: 'worker' }), part('Worker'), part('Worker 2'))],
+    ['two parts with the same name, one numbered', (b: Json) => b.components.push(part('Worker', { id: 'worker' }), part('Worker'), part('Worker'))],
+    ['two parts with the same name and no ID taken', (b: Json) => b.components.push(part('Worker', { id: 'unused' }), part('Worker'), part('Worker'))],
+  ])('a reference to a numbered ID that %s could take', (_name, change) => {
+    const out = refused((b) => {
+      change(b)
+      b.relationships.push(link('api', 'worker-2', { id: 'api-to-worker-2' }))
+    })
+    expect(out).toMatch(/components\[7\]\.id: .*A reference names "worker-2", and 2 items/)
+    expect(out).toMatch(/components\[8\]\.id: .*A reference names "worker-2", and 2 items/)
+  })
+
+  it('names the items in its errors as the file does', () => {
+    const out = refused((b) => {
+      b.components.push(part('Fraud check', { id: 'Fraud Check', group: 'risk' }))
+      b.relationships.push(link('api', 'nope'))
+    })
+    expect(out).toMatch(/^components\[6\]\.group: Component "Fraud Check" is in group "risk", which is not a group on this board\./m)
+    expect(out).toMatch(/^relationships\[5\]\.to: This relationship points to "nope", which is not a component on this board\./m)
+    expect(out).not.toMatch(/fraud-check|api-to-nope/)
+    expect(out.trimEnd().split('\n').at(-1)).toBe('fmt --fix can fix 2 IDs once these errors are gone.')
   })
 
   it('a part with no label', () => {
@@ -242,6 +343,30 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
     const result = s.run('fmt', '--fix')
     expect(result.code).toBe(1)
     expect(result.stdout).toMatch(/^\.anatomy\/board\.json: (not changed, )?invalid, /)
+    expect(s.io.written).toEqual([])
+  })
+})
+
+describe('fmt and fmt --fix on a board that formatting makes too large', () => {
+  const near = oneLine(995_000)
+  expect(parseBoard(near).ok).toBe(true)
+  const formatted = pretty(JSON.parse(near))
+  const size = new TextEncoder().encode(formatted).length.toLocaleString('en-US')
+
+  it.each(['fmt', 'fmt --fix', 'fmt --dry-run'])('%s writes nothing and gives the size it would have', (command) => {
+    const s = setup(() => {}, near)
+    const result = s.run(...command.split(' '))
+    expect(result.stdout).toBe(`.anatomy/board.json: ${command.includes('--fix') ? 'not changed, ' : ''}invalid, 1 error\n(file): Formatted, the board would be ${size} bytes. The limit is 1,000,000 bytes.\n`)
+    expect(result.code).toBe(1)
+    expect(s.io.written).toEqual([])
+  })
+
+  it('fmt --fix says the same when it would also add an ID', () => {
+    const s = setup(() => {}, oneLine(995_000, (b) => b.components.push(part('Fraud check'))))
+    const result = s.run('fmt', '--fix')
+    expect(result.code).toBe(1)
+    expect(result.stdout).toMatch(/^\(file\): Formatted, the board would be [\d,]+ bytes\. The limit is 1,000,000 bytes\.$/m)
+    expect(result.stdout).not.toMatch(/The file is/)
     expect(s.io.written).toEqual([])
   })
 })
@@ -364,15 +489,33 @@ describe('fmt --fix with other options', () => {
       b.components.push(part('Ledger', { id: 'Ledger' }))
     })
     const report = JSON.parse(s.run('fmt', '--fix', '--json').stdout) as Json
-    expect(report).toMatchObject({ file: BOARD, valid: true, revision: 3, formatted: true, errors: [], omittedErrors: 0 })
+    expect(report).toMatchObject({ file: BOARD, valid: true, revision: 3, formatted: true, dryRun: false, errors: [], omittedErrors: 0 })
     expect(report.fixes).toEqual([
       { path: 'components[6].id', id: 'fraud-check' },
       { path: 'components[7].id', id: 'ledger', was: 'Ledger', references: 0 },
       { path: 'relationships[5].id', id: 'api-to-fraud-check' },
     ])
-    expect(report.dryRun).toBeUndefined()
+    expect(report.fixable).toBeUndefined()
+  })
+
+  it('in a dry run, lists the fixes it would make and says it wrote nothing', () => {
     const dry = JSON.parse(setup(missingIds).run('fmt', '--fix', '--dry-run', '--json').stdout) as Json
-    expect(dry).toMatchObject({ dryRun: true, formatted: true, valid: true })
+    expect(dry).toMatchObject({ dryRun: true, formatted: false, valid: true })
+    expect(dry.fixes).toHaveLength(2)
+    const plainFmt = JSON.parse(setup(() => {}, JSON.stringify(baseBoard())).run('fmt', '--dry-run', '--json').stdout) as Json
+    expect(plainFmt).toMatchObject({ dryRun: true, formatted: false, valid: true })
+    expect(JSON.parse(setup().run('fmt', '--json').stdout)).toMatchObject({ dryRun: false, formatted: false })
+  })
+
+  it('when it fixes nothing, counts the fixes it could make in place of listing them', () => {
+    const s = setup((b) => {
+      b.components.push(part('Worker'), part('Worker'))
+      b.relationships.push(link('api', 'worker'))
+    })
+    const report = JSON.parse(s.run('fmt', '--fix', '--json').stdout) as Json
+    expect(report).toMatchObject({ valid: false, fixable: 1 })
+    expect(report.fixes).toBeUndefined()
+    expect(s.io.written).toEqual([])
   })
 
   it('raises the revision too with --bump', () => {
