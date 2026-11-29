@@ -100,6 +100,20 @@ const look = (button: Locator) =>
     return { background: style.backgroundColor, transform: style.transform, color: style.color }
   })
 
+/** A color token as the page paints it, so it compares with a computed background. */
+const paint = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('i')
+    probe.style.background = `var(${name})`
+    document.body.append(probe)
+    const color = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return color
+  }, token)
+
+/** Waits until no transition runs on the button, so its paint is the one its state gives it. */
+const atRest = (button: Locator) => expect.poll(() => button.evaluate((el) => el.getAnimations().length)).toBe(0)
+
 /** Hovers a button, waits for the hover to settle, then holds the mouse down on it. The press is read before release and then cancelled. */
 async function press(page: Page, button: Locator) {
   const box = (await button.boundingBox())!
@@ -324,6 +338,34 @@ test.describe('with a fine pointer', () => {
     expect(over.background).toBe(away.background)
     expect(over.color).toBe(away.color)
     await page.keyboard.press('Escape')
+  })
+
+  test('a tooltip never makes its button look pressed, and an open menu still does', async ({ page }) => {
+    await open(page, REFUND)
+    const hover = await paint(page, '--hover')
+    const active = await paint(page, '--active')
+    expect(hover).not.toBe(active)
+    const bar = await startWalkthrough(page)
+    // Close has a tooltip and nothing else. Settings has a tooltip and opens a menu.
+    for (const button of [bar.getByRole('button', { name: 'Close' }), page.getByRole('banner').getByRole('button', { name: 'Settings' })]) {
+      const box = (await button.boundingBox())!
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await expect(page.getByRole('tooltip')).toBeVisible()
+      await atRest(button)
+      expect((await look(button)).background).toBe(hover)
+      await page.mouse.move(box.x - 300, box.y + 300)
+      await expect(page.getByRole('tooltip')).toBeHidden()
+    }
+    const settings = page.getByRole('banner').getByRole('button', { name: 'Settings' })
+    await settings.click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.mouse.move(10, 450)
+    await atRest(settings)
+    expect((await look(settings)).background).toBe(active)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toBeHidden()
+    await atRest(settings)
+    expect((await look(settings)).background).not.toBe(active)
   })
 
   test('a press answers at once: the primary, default, quiet, and link variants each change on the way down', async ({ page }) => {
