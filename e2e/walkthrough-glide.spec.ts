@@ -453,7 +453,8 @@ test.describe('with motion', () => {
 
   test('a line that draws while the camera zooms in is whole when the glide lands', async ({ page }) => {
     // The Anatomy example at 1024 opens in the far view, and its first step zooms in on the agent writing the board file.
-    await page.setViewportSize({ width: 1024, height: 768 })
+    // The window is short, because the map has the whole panel and a taller one would fit the board above the far view.
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/anatomy.board.json')
     await watchCamera(page)
     await watchDraw(page, 'agent-writes-file')
@@ -471,8 +472,8 @@ test.describe('with motion', () => {
   })
 
   test('in the far view a followed line still draws, and rests in the far view\'s solid ink', async ({ page }) => {
-    // The harness at 1024 opens in the far view, and its steps never move the camera.
-    await page.setViewportSize({ width: 1024, height: 768 })
+    // The harness at 1024 opens in the far view, and its steps never move the camera. The window is short, as above.
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, CLAUDE)
     await expect(page.locator('[data-far]')).toHaveCount(1)
     const bar = await play(page, 'Fix a failing test')
@@ -570,13 +571,14 @@ test.describe('with motion', () => {
   }
 
   for (const [name, width, height, namedBranch] of [
-    ['wide tiles name themselves', 1024, 768, true],
-    ['narrow tiles are framed until they read', 900, 700, false],
+    ['wide tiles name themselves', 1024, 576, true],
+    ['narrow tiles are framed until they read', 540, 700, false],
   ] as const) {
     test(`a lit tile never carries both its own name and a tag above it: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       // The worst-text board: every card is wide, so just above the far view's small end its lit tiles name
-      // themselves, and just below that size they are too narrow to. Both windows open in the far view.
+      // themselves, and just below that size they are too narrow to. Both windows open in the far view. The narrow one is 540 px,
+      // the width that the map of a 900 px window had when the sidebar sat beside it, since a window of that width now gives the map its whole panel.
       const board = raw(WORST)
       const scenario = board.scenarios[0]!
       await open(page, WORST)
@@ -607,7 +609,7 @@ test.describe('with motion', () => {
   }
 
   test('a lit tile that names itself still shows its full name on hover, like every other tile', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.setViewportSize({ width: 1024, height: 576 })
     const board = raw(WORST)
     await open(page, WORST)
     await play(page, board.scenarios[0]!.title)
@@ -685,7 +687,7 @@ test.describe('with motion', () => {
   test('a walkthrough that ends glides back to the whole board, even as the bar leaves the map', async ({ page }) => {
     // The Anatomy example at 1024: step 4 of "Open a board" frames in the far view near the edge of the limits, which
     // move when the walkthrough bar goes, so a pull back into the limits could cut the glide to the whole board short.
-    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/anatomy.board.json')
     const whole = await zoomNow(page)
     const bar = await play(page, 'Open a board')

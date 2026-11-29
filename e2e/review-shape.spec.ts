@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textLeft } from './geometry.ts'
-import { writeStandInFile } from './helpers.ts'
+import { showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, RELINK_TEXT, seedFolder } from './states.ts'
 
 const DECLINED = 'Note the agent declined'
@@ -45,6 +45,9 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await sidebar.getByRole('button', { name: /Show details$/ }).press('Enter')
     await expect(page.locator('[data-stop="1"]')).toBeVisible()
+  } else {
+    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    await showSidebar(page)
   }
   await sidebar.getByRole('tab', { name: /^Review/ }).click()
   await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()

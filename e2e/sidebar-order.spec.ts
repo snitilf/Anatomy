@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart } from './helpers.ts'
+import { open, pickConnection, pickPart, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
@@ -19,7 +19,10 @@ async function openExample(page: Page, title: string) {
   await expect(page.locator('[data-detail]')).toBeAttached()
   const overview = page.getByTestId('overview')
   if (await overview.isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
-  await expect(page.getByTestId('inspector')).toBeVisible()
+  // Between 760 and 1100 px the sidebar is a drawer that starts closed.
+  const width = page.viewportSize()?.width ?? 0
+  if (width > 760 && width < 1100) await showSidebar(page)
+  else await expect(page.getByTestId('inspector')).toBeVisible()
 }
 
 async function openStates(page: Page) {
