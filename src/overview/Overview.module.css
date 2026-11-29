@@ -486,9 +486,10 @@
   white-space: nowrap;
 }
 
-/* J and K bring a row into view below the two sticky heads, never under them. */
+/* A row brought into view by a key or by focus lands below the two sticky heads, and above the page bottom, with
+ * room for its focus ring on both sides. */
 .part {
-  scroll-margin-top: calc(var(--parts-header) + var(--row-md));
+  scroll-margin-block: calc(var(--parts-header) + var(--row-md) + var(--space-1)) var(--space-1);
 }
 
 .colRight {
@@ -511,7 +512,7 @@
 }
 
 .groupToggle {
-  scroll-margin-top: var(--parts-header);
+  scroll-margin-block: calc(var(--parts-header) + var(--space-1)) var(--space-1);
   color: var(--fg-2);
 }
 
