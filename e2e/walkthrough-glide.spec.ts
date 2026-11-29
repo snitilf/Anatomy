@@ -89,6 +89,14 @@ const litTiles = (page: Page) =>
       })),
   )
 
+/** Where each group name of the far view sits on the board, by group label. */
+const groupNames = (page: Page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll<HTMLElement>('[data-far-label]')].map((b) => [b.title, `${b.parentElement!.style.left} ${b.parentElement!.style.top}`]),
+    ),
+  )
+
 const allInside = async (page: Page, board: RawBoard, highlight: readonly string[], where: string) => {
   const found = await inside(page, focusOf(board, highlight))
   for (const [id, ok] of Object.entries(found)) expect(ok, `${id} in view ${where}`).toBe(true)
@@ -250,6 +258,7 @@ test.describe('with motion', () => {
       const scenario = board.scenarios[0]!
       await open(page, WORST)
       await expect(page.locator('[data-far]')).toHaveCount(1)
+      const namesBefore = await groupNames(page)
       await play(page, scenario.title)
       await settled(page)
       const lit = await litTiles(page)
@@ -259,8 +268,11 @@ test.describe('with motion', () => {
         expect(tile.named && tile.tag, `${tile.id} carries both its name and a tag`).toBe(false)
         expect(tile.named || tile.tag, `${tile.id} says its name some way`).toBe(true)
       }
-      if (namedBranch) for (const tile of lit) expect(tile.named, `${tile.id} is wide enough to name itself`).toBe(true)
-      else for (const tile of lit) expect(tile.tag, `${tile.id} carries the tag`).toBe(true)
+      if (namedBranch) {
+        for (const tile of lit) expect(tile.named, `${tile.id} is wide enough to name itself`).toBe(true)
+        // With no tag up, the group names have nothing new to keep clear of: they stay where they were.
+        expect(await groupNames(page)).toEqual(namesBefore)
+      } else for (const tile of lit) expect(tile.tag, `${tile.id} carries the tag`).toBe(true)
     })
   }
 
