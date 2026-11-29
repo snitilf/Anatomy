@@ -35,18 +35,18 @@ describe('a notice that comes after the first fit', () => {
   /** A map with a notice above it. `grow` makes the notice end at a new height and tells the map's observers. */
   function mount(make: (state: AppState) => AppState = (s) => s) {
     // The map watches its own box and the box of the notices. The stand-in lets the test say when one of them changed.
-    const watchers = new Set<ResizeObserverCallback>()
+    const watchers = new Set<{ run: ResizeObserverCallback }>()
     globalThis.ResizeObserver = class {
-      private readonly run: ResizeObserverCallback
+      readonly run: ResizeObserverCallback
       constructor(run: ResizeObserverCallback) {
         this.run = run
       }
       observe() {
-        watchers.add(this.run)
+        watchers.add(this)
       }
       unobserve() {}
       disconnect() {
-        watchers.delete(this.run)
+        watchers.delete(this)
       }
     }
     let bottom = 12
@@ -69,7 +69,7 @@ describe('a notice that comes after the first fit', () => {
       grow: (to: number) => {
         bottom = to
         act(() => {
-          for (const run of [...watchers]) run([], {} as ResizeObserver)
+          for (const { run } of [...watchers]) run([], {} as ResizeObserver)
         })
       },
       restore,

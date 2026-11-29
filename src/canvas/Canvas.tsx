@@ -427,6 +427,9 @@ export function Canvas() {
     if (typeof ResizeObserver === 'undefined') return leave
     const observer = new ResizeObserver(measureMap)
     observer.observe(el)
+    // The notices float over the top of the map from outside it, and their box grows and shrinks with each notice.
+    const notices = document.querySelector('[data-notices]')
+    if (notices) observer.observe(notices)
     // A toolbar, the hint, or the line that says what is hidden comes or goes: they are the direct children of the map.
     const controls = el.querySelector('.react-flow')
     const changes = typeof MutationObserver === 'undefined' || !controls ? undefined : new MutationObserver(measureMap)
@@ -437,9 +440,6 @@ export function Canvas() {
     const watchOverlays = () => {
       overlays.disconnect()
       if (host) for (const o of host.querySelectorAll('[data-covers-map]')) overlays.observe(o)
-      // The notices float over the top of the map from outside it, and their box grows and shrinks with each notice.
-      const notices = document.querySelector('[data-notices]')
-      if (notices) overlays.observe(notices)
       measureMap()
     }
     const arrivals = typeof MutationObserver === 'undefined' || !host ? undefined : new MutationObserver(watchOverlays)
@@ -559,7 +559,10 @@ export function Canvas() {
     // again. While the board is still opening, so does any change: the hint coming in, or the map built again.
     const last: { fitted?: { options: Frame; at: Viewport; room: ReturnType<typeof size>; board: string | undefined } | undefined } = {}
     const near = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
-    const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) => Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
+    // The room that notices cover at the top counts, so a notice that comes or goes frames a fitted view again. The room at the
+    // bottom does not: dismissing the hint keeps the view where it is.
+    const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
+      Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height) && Math.round(a.top ?? 0) === Math.round(b.top ?? 0)
     const move: CameraApi['move'] = (viewport, duration = 0) => {
       last.fitted = undefined
       if (bottomFloor.current > 0 && viewport.zoom >= liveFit() - 1e-6) release()
@@ -1408,7 +1411,7 @@ export function Canvas() {
           <FlowHandle onFlow={setFlow} />
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />
           <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} />
-          <Camera stepKey={stepKey} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
+          <Camera stepKey={stepKey} top={mapSize.top ?? 0} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
           <KeepInLimits limits={limits} opening={stillOpening} />
           <LabelMode crowded={crowded} onChange={setQuiet} />
           <DetailMode onChange={setDetail} />
