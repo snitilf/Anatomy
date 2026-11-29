@@ -214,3 +214,77 @@ test('the Open menu rows keep one lead, with every row icon drawn at the size of
   // And every row's text on one edge.
   for (const left of lefts) expectEdge(left, lefts[0]!, 'Open menu row text against the first row')
 })
+
+/*
+ * A Start here title that wraps: the glyph, the figure, and the arrow stay on its first line, and the row keeps the
+ * air of a one-line row above and below its text, on the Overview and in the sidebar.
+ */
+const WORST = 'e2e/fixtures/worst-text.board.json'
+
+/** For every Start here row under `scope` whose title wraps: its lines, the glyph and figure offsets from the first
+ * line's middle, and the air above and below the text against a one-line row's. */
+function wrappedStartRows(page: Page, scope: string) {
+  return page.locator(scope).first().evaluate((root) => {
+    const middle = (el: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const first = [...range.getClientRects()].find((r) => r.width > 0)!
+      const lh = Number.parseFloat(getComputedStyle(el).lineHeight)
+      const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size
+      return { mid: (first.top + first.bottom) / 2, top: first.top + first.height / 2 - lh / 2, lines, lh }
+    }
+    return [...root.querySelectorAll('[data-row^="walk:"], [data-row^="lesson:"]')]
+      .filter((row) => row.getClientRects().length > 0)
+      .map((row) => {
+        const box = row.getBoundingClientRect()
+        const title = middle(row.querySelector('span')!)
+        const glyph = row.querySelector('svg')!.getBoundingClientRect()
+        const meta = middle(row.querySelector('[class*="meta"]')!)
+        const text = row.querySelector('span')!.getBoundingClientRect()
+        const size = Number.parseFloat(getComputedStyle(row).minHeight)
+        return {
+          id: row.getAttribute('data-row')!,
+          lines: title.lines,
+          glyph: (glyph.top + glyph.bottom) / 2 - title.mid,
+          meta: meta.mid - title.mid,
+          above: text.top - box.top,
+          below: box.bottom - text.bottom,
+          air: (size - title.lh) / 2,
+        }
+      })
+      .filter((r) => r.lines > 1)
+  })
+}
+
+function expectFirstLine(rows: Awaited<ReturnType<typeof wrappedStartRows>>, where: string) {
+  expect(rows.length, `${where}: Start here rows that wrap`).toBeGreaterThan(0)
+  for (const r of rows) {
+    expect(Math.abs(r.glyph), `${where}: ${r.id} (${r.lines} lines) glyph from its first line's middle, ${r.glyph}`).toBeLessThanOrEqual(1)
+    expect(Math.abs(r.meta), `${where}: ${r.id} (${r.lines} lines) figure from its first line's middle, ${r.meta}`).toBeLessThanOrEqual(1)
+    expect(Math.abs(r.above - r.air), `${where}: ${r.id} air above the text, ${r.above} against ${r.air}`).toBeLessThanOrEqual(1)
+    expect(Math.abs(r.below - r.air), `${where}: ${r.id} air below the text, ${r.below} against ${r.air}`).toBeLessThanOrEqual(1)
+  }
+}
+
+test('a Start here title that wraps keeps its glyph and figure on its first line, in the sidebar and on the Overview', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, WORST)
+  expectFirstLine(await wrappedStartRows(page, '[aria-label="Sidebar"]'), 'worst-text sidebar at 1440')
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await fontsReady(page)
+  expectFirstLine(await wrappedStartRows(page, '[data-testid="overview"] [data-section="start"]'), 'worst-text Overview at 1440')
+})
+
+test.describe('Start here on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('a scenario title on three lines keeps its play glyph and step count on its first line', async ({ page }) => {
+    await open(page, WORST)
+    const overview = page.getByTestId('overview')
+    if (!(await overview.isVisible())) await page.getByRole('tab', { name: 'Overview' }).click()
+    await fontsReady(page)
+    const rows = await wrappedStartRows(page, '[data-testid="overview"] [data-section="start"]')
+    expect(rows.some((r) => r.lines >= 3), 'a title on three lines').toBe(true)
+    expectFirstLine(rows, 'worst-text Overview on a phone')
+  })
+})

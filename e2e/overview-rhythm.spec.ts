@@ -17,7 +17,7 @@ import { expectEdge, expectNear, fontsReady } from './geometry.ts'
 
 const EXAMPLE = 'src/examples/claude-code-harness.board.json'
 
-type BoardName = 'example' | 'worst-text' | 'every-state'
+type BoardName = 'example' | 'worst-text' | 'every-state' | 'sixty-parts'
 const BOARDS: { name: BoardName; file: string }[] = [
   { name: 'example', file: EXAMPLE },
   { name: 'worst-text', file: 'e2e/fixtures/worst-text.board.json' },
@@ -409,4 +409,176 @@ test.describe('on a phone', () => {
       expect(Math.max(...values) - Math.min(...values), `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(6.5)
     })
   }
+})
+
+/*
+ * The Parts table (decision 1.6 as amended by D164, ledger rows O-14, O-15, O-16, O-25).
+ * The column header and every row are separate grids on one set of tracks: a name track of one stable width that
+ * holds a long name whole, the summary that yields first, the three figure columns, and the trailing slot. The column
+ * header sticks to the top of the page and each group head sticks under it.
+ */
+const SIXTY: { name: BoardName; file: string } = { name: 'sixty-parts', file: 'e2e/fixtures/sixty-parts-walkthrough.board.json' }
+const SHIPPED = ['src/examples/claude-code-harness.board.json', 'src/examples/anatomy.board.json', 'src/examples/how-an-llm-works.board.json']
+
+/** The six column boxes of the column header and of every visible part row, the filter's right edge, and the header
+ * word "Yours". Screen-reader text inside a row is not a column. */
+function partsColumns(page: Page) {
+  return page.getByTestId('overview').evaluate((root) => {
+    const cols = (el: Element) =>
+      [...el.children]
+        .filter((c) => !c.classList.contains('sr-only'))
+        .map((c) => {
+          const r = c.getBoundingClientRect()
+          return { left: r.left, right: r.right }
+        })
+    const header = root.querySelector('[data-parts-header]')!
+    const yours = [...header.children].find((c) => c.textContent === 'Yours')!
+    const range = document.createRange()
+    range.selectNodeContents(yours)
+    return {
+      header: cols(header),
+      rows: [...root.querySelectorAll('[data-row^="part:"]')].map((row) => ({ id: row.getAttribute('data-row')!, cols: cols(row) })),
+      yoursText: range.getBoundingClientRect().right,
+      filter: root.querySelector('[data-section="parts"] label')!.getBoundingClientRect().right,
+    }
+  })
+}
+
+test.describe('the Parts table', () => {
+  for (const board of [BOARDS[0]!, BOARDS[1]!, BOARDS[2]!]) {
+    for (const size of WIDTHS) {
+      const where = `${board.name} at ${size.name}`
+
+      test(`${where}: every column has one left and one right edge from the header down, and the figures end one trail inside the filter`, async ({ page }) => {
+        await openBoard(page, board, size)
+        const t = await partsColumns(page)
+        expect(t.header.length, `${where}: header columns`).toBe(6)
+        expect(t.rows.length, `${where}: part rows`).toBeGreaterThan(3)
+        for (const row of t.rows) {
+          expect(row.cols.length, `${where}: ${row.id} columns`).toBe(6)
+          for (let i = 0; i < 6; i++) {
+            expectNear(row.cols[i]!.left, t.header[i]!.left, `${where}: ${row.id} column ${i + 1} left`)
+            expectNear(row.cols[i]!.right, t.header[i]!.right, `${where}: ${row.id} column ${i + 1} right`)
+          }
+        }
+        // The header word "Yours" and the last figure column end where every figure on the page ends.
+        expectNear(t.yoursText, t.filter - 20, `${where}: the header word Yours`)
+        expectNear(t.header[4]!.right, t.filter - 20, `${where}: the Yours column`)
+      })
+    }
+  }
+
+  test('every part name on the shipped examples is whole at 1440 and 1280', async ({ page }) => {
+    for (const width of [1440, 1280]) {
+      for (const file of SHIPPED) {
+        const overview = await openBoard(page, { name: 'example', file }, { width, height: 900 })
+        const cut = await overview.locator('[data-part-title]').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))
+        expect(cut, `${file} at ${width}: names cut short`).toEqual([])
+      }
+    }
+  })
+
+  test('the name column keeps one width whatever the names, and a long name yields only its own cell', async ({ page }) => {
+    for (const size of WIDTHS) {
+      const widths: number[] = []
+      for (const board of [BOARDS[0]!, BOARDS[1]!, SIXTY]) {
+        const overview = await openBoard(page, board, size)
+        const w = await overview.locator('[data-parts-header] > :first-child').evaluate((el) => el.getBoundingClientRect().width)
+        expect(w, `${board.name} at ${size.name}: name column`).toBeGreaterThanOrEqual(160)
+        expect(w, `${board.name} at ${size.name}: name column`).toBeLessThanOrEqual(220)
+        widths.push(w)
+      }
+      for (const w of widths) expectNear(w, widths[0]!, `${size.name}: the name column on every board`)
+    }
+  })
+
+  for (const board of [BOARDS[0]!, BOARDS[1]!, SIXTY]) {
+    test(`${board.name}: a name ends at least 16 before its summary`, async ({ page }) => {
+      for (const size of WIDTHS) {
+        const overview = await openBoard(page, board, size)
+        const gaps = await overview.locator('[data-row^="part:"]').evaluateAll((rows) =>
+          rows.map((row) => {
+            const title = row.querySelector('[data-part-title]')!
+            const range = document.createRange()
+            range.selectNodeContents(title)
+            // A cut name ends at its own box, where the ellipsis is drawn.
+            const end = Math.min(range.getBoundingClientRect().right, title.getBoundingClientRect().right)
+            return { id: row.getAttribute('data-row')!, gap: row.querySelector('[data-part-summary]')!.getBoundingClientRect().left - end }
+          }),
+        )
+        for (const g of gaps) expect(g.gap, `${board.name} at ${size.name}: ${g.id} name to summary`).toBeGreaterThanOrEqual(15.5)
+      }
+    })
+  }
+
+  for (const size of WIDTHS) {
+    test(`at ${size.name} the column header sticks to the top of the page, and the group head in view sticks under it`, async ({ page }) => {
+      const overview = await openBoard(page, SIXTY, size)
+      const second = overview.locator('[data-section="parts"] [data-head]').nth(1)
+      // Scroll so the second group's first rows have passed under the top of the page.
+      await overview.evaluate((el, by) => {
+        const head = el.querySelectorAll('[data-section="parts"] [data-head]')[1]!
+        el.scrollTop += head.getBoundingClientRect().top - el.getBoundingClientRect().top + by
+      }, 120)
+      const m = await overview.evaluate((el) => {
+        const header = el.querySelector('[data-parts-header]')!.getBoundingClientRect()
+        return { page: el.getBoundingClientRect().top, top: header.top, bottom: header.bottom }
+      })
+      expectNear(m.top, m.page, `${size.name}: the column header against the page's top`)
+      expectNear((await second.boundingBox())!.y, m.bottom, `${size.name}: the second group head against the header's bottom`)
+      // The header paints over the rows that pass under it.
+      const bg = await overview.locator('[data-parts-header]').evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(bg, `${size.name}: the header background`).not.toBe('rgba(0, 0, 0, 0)')
+    })
+  }
+
+  test('K onto a row under the sticky headers brings the whole row into view at once under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const overview = await openBoard(page, SIXTY, { width: 1440, height: 900 })
+    const rows = overview.locator('[data-row^="part:"]')
+    const start = rows.nth(20)
+    await start.focus()
+    await page.keyboard.press('j')
+    await expect(rows.nth(21)).toBeFocused()
+    await page.keyboard.press('k')
+    await expect(start).toBeFocused()
+    // Put the row above the focused one under the column header and the group head, then step up onto it.
+    await overview.evaluate((el, id) => {
+      const row = el.querySelector(`[data-row="${id}"]`)!
+      el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - 40
+    }, (await start.getAttribute('data-row'))!)
+    await page.keyboard.press('k')
+    const target = rows.nth(19)
+    await expect(target).toBeFocused()
+    const m = await overview.evaluate((el, id) => {
+      const row = el.querySelector(`[data-row="${id}"]`)!.getBoundingClientRect()
+      const group = el.querySelector(`[data-row="${id}"]`)!.closest('ul')!.previousElementSibling!.getBoundingClientRect()
+      return { top: row.top, bottom: row.bottom, under: group.bottom, end: el.getBoundingClientRect().bottom }
+    }, (await target.getAttribute('data-row'))!)
+    expect(m.top, 'the row top against the bottom of the group head above it').toBeGreaterThanOrEqual(m.under - 0.5)
+    expect(m.bottom, 'the row bottom against the page bottom').toBeLessThanOrEqual(m.end + 0.5)
+  })
+})
+
+test.describe('the Parts table on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('rows keep the name over the summary, and the column header is hidden', async ({ page }) => {
+    for (const board of [BOARDS[0]!, BOARDS[1]!]) {
+      const overview = await openBoard(page, board)
+      await expect(overview.locator('[data-parts-header]')).toBeHidden()
+      const rows = await overview.locator('[data-row^="part:"]').evaluateAll((els) =>
+        els.map((row) => ({
+          id: row.getAttribute('data-row')!,
+          title: row.querySelector('[data-part-title]')!.getBoundingClientRect(),
+          summary: row.querySelector('[data-part-summary]')!.getBoundingClientRect(),
+        })),
+      )
+      expect(rows.length).toBeGreaterThan(3)
+      for (const r of rows) {
+        expect(r.summary.top, `${board.name}: ${r.id} summary under its name`).toBeGreaterThanOrEqual(r.title.bottom - 0.5)
+        expectNear(r.summary.left, r.title.left, `${board.name}: ${r.id} summary on the name's edge`)
+      }
+    }
+  })
 })

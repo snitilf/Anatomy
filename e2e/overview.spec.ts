@@ -562,7 +562,7 @@ test.describe('the Overview page order', () => {
     expect(chars).toBeLessThanOrEqual(72)
   })
 
-  test('Parts header row aligns Lesson, Open, and Yours within 1 px, Agent loop summary shows >= 60 chars, and part names align with group labels', async ({ page }) => {
+  test('Parts header row aligns Lesson, Open, and Yours within 1 px, the longest names are whole while Agent loop summary shows >= 48 chars, and part names align with group labels', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, EXAMPLES[0].file)
     await tab(page, 'Overview').click()
@@ -588,7 +588,12 @@ test.describe('the Overview page order', () => {
     const partTitle = (await overview.locator('[data-row^="part:"]').first().locator('[data-part-title]').boundingBox())!
     expect(Math.abs(partTitle.x - groupLabel.x)).toBeLessThanOrEqual(1)
 
-    // Check Agent loop summary shows at least 60 visible characters at 1440px.
+    // The name column takes its room before the summary does: the longest names are whole, and the Agent loop summary
+    // still shows at least 48 visible characters at 1440px.
+    for (const id of ['your-files', 'context-window']) {
+      const cut = await overview.locator(`[data-row="part:${id}"] [data-part-title]`).evaluate((el) => el.scrollWidth > el.clientWidth)
+      expect(cut, `${id} name cut short`).toBe(false)
+    }
     const visibleChars = await overview.locator('[data-row="part:agent-loop"] [data-part-summary]').evaluate((el) => {
       const text = el.textContent ?? ''
       const style = getComputedStyle(el)
@@ -605,7 +610,7 @@ test.describe('the Overview page order', () => {
       }
       return fit
     })
-    expect(visibleChars).toBeGreaterThanOrEqual(60)
+    expect(visibleChars).toBeGreaterThanOrEqual(48)
   })
 
   test('a clean board has zero raised blocks', async ({ page }) => {
