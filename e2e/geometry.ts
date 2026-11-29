@@ -83,3 +83,20 @@ export function expectGap(after: number, before: number, expected: number, what:
 export async function fontsReady(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 }
+
+/** The color of one pixel of the page, read from a screenshot: for what paints over what, which no box can tell. */
+export async function pixel(page: Page, x: number, y: number): Promise<[number, number, number]> {
+  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } })
+  return page.evaluate(async (data) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${data}`
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = 1
+    canvas.height = 1
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    const d = ctx.getImageData(0, 0, 1, 1).data
+    return [d[0]!, d[1]!, d[2]!] as [number, number, number]
+  }, png.toString('base64'))
+}
