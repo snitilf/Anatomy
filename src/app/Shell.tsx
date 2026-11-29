@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FocusEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FocusEvent } from 'react'
 import { toast } from 'sonner'
 import { CameraSlotContext, createCameraSlot } from '../canvas/cameraContext'
 import { CommandMenu } from '../commands/CommandMenu'
@@ -9,6 +9,7 @@ import { WalkthroughBar } from '../scenarios/WalkthroughBar'
 import { writeAgentFiles } from './agentFiles'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import { copyText } from './clipboard'
+import { leaveDrawer } from './drawerFocus'
 import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { LessonHost } from './LessonHost'
@@ -130,12 +131,21 @@ function ShellBody() {
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
 
-  // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room.
-  useEffect(() => {
-    if (mid) uiApi.setSidebarOpen(false)
+  // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room. It closes before the first
+  // paint and at once, so the drawer that was open at wide never shows or slides out.
+  useLayoutEffect(() => {
+    if (!mid) return
+    leaveDrawer()
+    uiApi.store.setState({ drawer: false, drawerInstant: true })
   }, [mid, uiApi])
 
-  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside h2') ?? null
+  // A walkthrough frames its steps in the whole map, so the drawer is out of the way while one starts.
+  useEffect(() => {
+    if (scenario && mid) uiApi.setSidebarOpen(false)
+  }, [scenario, mid, uiApi])
+
+  // Where focus goes when the place it was in has gone: the panel heading, or the map when the drawer is closed and out of reach.
+  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ?? main.current?.querySelector<HTMLElement>(MAP_FOCUS) ?? null
   const focusIfLost = (target: HTMLElement | null) => {
     const active = document.activeElement
     if (active && active !== document.body) return

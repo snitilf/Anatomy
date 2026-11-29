@@ -1,5 +1,7 @@
 /** The control that opened the drawer, so Escape can give focus back to it. */
 let opener: HTMLElement | null = null
+/** A selection the drawer must not open for: a card picked up on the map, or a mark just drawn. Only a click on it opens the drawer. */
+let quiet: string | undefined
 
 const DRAWER = 'aside[data-drawer]'
 
@@ -10,9 +12,28 @@ export function enterDrawer() {
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`${DRAWER} h2`)?.focus())
 }
 
-/** Call before the drawer closes, while it is still in reach: focus inside it goes back to the opener, or to the toggle. */
+/** Call when the drawer opens another way, such as a picked part: the old opener is no place to send focus back to. */
+export function forgetOpener() {
+  opener = null
+}
+
+/** Call just before a selection that must not open the drawer. */
+export function selectQuietly(type: string, id: string) {
+  quiet = `${type}:${id}`
+}
+
+/** Whether the selection with this key was made quietly. Any selection that comes next ends the quiet. */
+export function takeQuiet(key: string) {
+  const was = quiet === key
+  quiet = undefined
+  return was
+}
+
+/** Call before the drawer closes, while it is still in reach: focus inside it goes back to the opener, the selected card, or the toggle. */
 export function leaveDrawer() {
   if (!document.activeElement?.closest(DRAWER)) return
-  const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('button[aria-controls="sidebar"]')
-  target?.focus()
+  const target = opener?.isConnected
+    ? opener
+    : (document.querySelector<HTMLElement>('.react-flow__node.selected') ?? document.querySelector<HTMLElement>('button[aria-controls="sidebar"]'))
+  target?.focus({ preventScroll: true })
 }

@@ -50,7 +50,7 @@ const helps = (now: Viewport, framed: Viewport, rects: readonly Rect[]) => legib
  * Keeps the selected part in view. On a narrow screen the whole map is tiny, so it zooms in on the part.
  * A part picked on the map itself (a click, or the start of a drag) is under the pointer already, so the view stays put.
  */
-export function KeepSelectionInView({ takePicked, rectOf }: { takePicked: () => string | undefined; rectOf: (id: string) => Rect | undefined }) {
+export function KeepSelectionInView({ takePicked, rectOf, held }: { takePicked: () => string | undefined; rectOf: (id: string) => Rect | undefined; held: boolean }) {
   const { selection, board, playing } = useAppStore(useShallow((s) => ({ selection: s.selection, board: s.board, playing: s.scenario !== undefined })))
   const flow = useReactFlow()
   const camera = useCamera()
@@ -60,6 +60,9 @@ export function KeepSelectionInView({ takePicked, rectOf }: { takePicked: () => 
   const stop = useUi((u) => u.sheet)
   const drawer = useUi((u) => u.drawer)
   const previous = useRef<string | undefined>(undefined)
+  // Moving the view under a card in hand would move it away from the pointer.
+  const holding = useRef(held)
+  holding.current = held
   /** The selection that was picked on the map, which the sheet coming up does not move the view for. */
   const pickedKey = useRef<string | undefined>(undefined)
   const key = selection && selection.type !== 'board' ? `${selection.type}:${selection.id}` : undefined
@@ -69,7 +72,7 @@ export function KeepSelectionInView({ takePicked, rectOf }: { takePicked: () => 
   /** Moves the camera so the selection shows in the part of the map that is not under the sheet. */
   const reveal = useCallback(
     (picked: boolean) => {
-      if (!selection || selection.type === 'board' || !board) return
+      if (!selection || selection.type === 'board' || !board || holding.current) return
       const size = camera.size()
       // The controls at the bottom of the map sit under the sheet, so the half above it has none.
       const area = covered ? { ...size, height: size.height / 2, bottom: 0 } : size

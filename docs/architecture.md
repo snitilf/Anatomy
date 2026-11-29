@@ -581,11 +581,14 @@ The user drags the sheet by its header only.
 The drawer starts closed on every board, so the map has the whole panel.
 The app does not keep the state of the drawer, and the docked choice stays as the user left it.
 The drawer opens when the user presses the sidebar button or `]`, or selects a part, a connection, or another item.
-It stays closed while a walkthrough plays.
+A click on a part or a mark opens it too.
+Picking a card up to drag it does not open it, and neither does drawing a new mark or part.
+It stays closed while a walkthrough plays, and it closes when a walkthrough starts.
 It closes with the button, with `]`, with the first `Escape`, or with a click on the empty map.
 A second `Escape` clears the selection.
 There is no scrim and no focus trap, so the map stays usable beside the drawer.
 The map does not resize or move when the drawer opens, with one exception: a selected part under the drawer glides to the left of it.
+While the drawer is open, the pan limits reach as far past the content as the drawer is wide, so a part can stay where it glided to.
 `--cover-right` on the `main` element holds the width of the open drawer.
 The zoom bar, the "hidden" notice, the tool bar, the hint, the walkthrough bar, and the notices read it, so none of them sits under the drawer.
 The drawer slides in 200 ms.

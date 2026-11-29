@@ -113,7 +113,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: var(--cover-right, min(var(--sidebar-width), calc(100% - 440px)));
+  width: var(--drawer-width);
   border-left-color: var(--border-strong);
   box-shadow: var(--shadow-float);
   transform: translate3d(0, 0, 0);

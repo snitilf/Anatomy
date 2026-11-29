@@ -3,6 +3,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
+import { forgetOpener, takeQuiet } from '../app/drawerFocus'
 import { Segmented, type SegmentedOption } from '../app/Segmented'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
@@ -250,7 +251,10 @@ function ResizeHandle() {
   )
 }
 
-/** At mid width a part chosen anywhere opens the drawer. The board does not, and neither does a choice during a walkthrough, where the bar has the step. */
+/**
+ * At mid width a part chosen anywhere opens the drawer. The board does not, and neither does a choice during a walkthrough,
+ * where the bar has the step, or one made quietly: a card picked up to drag it, or a mark just drawn.
+ */
 function DrawerFollowsSelection() {
   const ui = useUiApi()
   const key = useAppStore((s) => selectionKey(s.selection))
@@ -259,7 +263,9 @@ function DrawerFollowsSelection() {
   useEffect(() => {
     if (previous.current === key) return
     previous.current = key
-    if (key !== 'board' && !playing) ui.setSidebarOpen(true)
+    if (takeQuiet(key) || key === 'board' || playing) return
+    forgetOpener()
+    ui.setSidebarOpen(true)
   }, [key, playing, ui])
   return null
 }

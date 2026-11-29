@@ -102,7 +102,7 @@ export function TopBar() {
                   onClick={sidebar.run}
                   aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
                   aria-pressed={open}
-                  aria-controls="sidebar"
+                  aria-controls={open ? 'sidebar' : undefined}
                 >
                   <PanelRight size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>

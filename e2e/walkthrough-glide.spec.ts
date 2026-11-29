@@ -570,15 +570,16 @@ test.describe('with motion', () => {
     })
   }
 
-  for (const [name, width, height, namedBranch] of [
-    ['wide tiles name themselves', 1024, 576, true],
-    ['narrow tiles are framed until they read', 540, 700, false],
+  for (const [name, width, height, namedBranch, docked] of [
+    ['wide tiles name themselves', 1024, 576, true, undefined],
+    // 1100 px with the sidebar docked at its widest leaves a map of 562 px, about what a 900 px window gave when the sidebar sat beside it.
+    ['narrow tiles are framed until they read', 1100, 700, false, 520],
   ] as const) {
     test(`a lit tile never carries both its own name and a tag above it: ${name}`, async ({ page }) => {
+      if (docked) await page.addInitScript((w) => window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: w })), docked)
       await page.setViewportSize({ width, height })
       // The worst-text board: every card is wide, so just above the far view's small end its lit tiles name
-      // themselves, and just below that size they are too narrow to. Both windows open in the far view. The narrow one is 540 px,
-      // the width that the map of a 900 px window had when the sidebar sat beside it, since a window of that width now gives the map its whole panel.
+      // themselves, and just below that size they are too narrow to. Both windows open in the far view.
       const board = raw(WORST)
       const scenario = board.scenarios[0]!
       await open(page, WORST)

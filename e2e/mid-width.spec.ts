@@ -113,7 +113,8 @@ for (const win of WINDOWS) {
       await expect(drawer(page)).toBeHidden()
       expect(await viewport(page)).toBe(view)
       const to = (await card(page, 'context-window').boundingBox())!
-      expect(Math.abs(from.x - to.x - 60)).toBeLessThan(3)
+      // The card lands on the 8 px grid, so it is within a step of the pointer.
+      expect(Math.abs(from.x - to.x - 60)).toBeLessThan(12)
     })
 
     test('starting a walkthrough from the drawer closes it, so no step is framed under it', async ({ page }) => {

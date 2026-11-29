@@ -139,9 +139,11 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea): Limits {
     maxZoom: MAX_ZOOM,
     fitZoom,
     bounds: box,
+    // The sidebar drawer covers the right of the map, so the view may pan the content that far left of the map's edge.
+    // React Flow and `clampViewport` read the same extent, so a part panned clear of the drawer stays where it is.
     extent: [
       [box.x - PAN_MARGIN, box.y - PAN_MARGIN],
-      [box.x + box.width + PAN_MARGIN, box.y + box.height + PAN_MARGIN],
+      [box.x + box.width + PAN_MARGIN + (map.right ?? 0) / minZoom, box.y + box.height + PAN_MARGIN],
     ],
   }
 }
@@ -163,8 +165,7 @@ export function clampViewport(viewport: Viewport, limits: Pick<Limits, 'minZoom'
   }
   const top = map.top ?? 0
   const bottom = map.bottom ?? 0
-  // The strip under the sidebar drawer may show past the extent, so a part can be panned clear of the drawer.
-  return { x: axis(viewport.x, x0, x1, 0, freeWidth(map)), y: axis(viewport.y, y0, y1, top, Math.max(top + 1, map.height - bottom)), zoom }
+  return { x: axis(viewport.x, x0, x1, 0, map.width), y: axis(viewport.y, y0, y1, top, Math.max(top + 1, map.height - bottom)), zoom }
 }
 
 export interface Frame {
@@ -191,7 +192,7 @@ export function coveredTop(map: HTMLElement): number {
 
 /** The width at the right of the map that the open sidebar drawer covers, or 0. `offsetWidth` holds still while the drawer slides. */
 export function coveredRight(): number {
-  return document.querySelector<HTMLElement>('aside[data-drawer][data-open]')?.offsetWidth ?? 0
+  return document.querySelector<HTMLElement>('main[data-drawer-open] aside[data-drawer][data-open]')?.offsetWidth ?? 0
 }
 
 /** The room a toast takes above the bottom controls: the same as the first-run hint, one line of it and its 8 px gap. */

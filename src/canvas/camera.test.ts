@@ -380,7 +380,7 @@ describe('a drawer over the right of the map', () => {
     const clear = { x: 646 - 1500 * zoom, y: 40, zoom }
     expect(clampViewport(clear, limits, covered)).toEqual(clear)
     // The extent alone says how far the view may go: past it, the view is pulled back to it.
-    const past = { ...clear, x: clear.x - 400 * zoom }
+    const past = { ...clear, x: clear.x - 3000 * zoom }
     expect(clampViewport(past, limits, covered).x).toBeGreaterThan(past.x)
   })
 

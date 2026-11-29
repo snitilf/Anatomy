@@ -50,6 +50,7 @@ import { boxInView, clampViewport, contentBounds, controlsBottom, coveredBottom,
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
 import { hiddenDetailText, type DetailLevel } from './far'
+import { forgetOpener, selectQuietly } from '../app/drawerFocus'
 import { bundleSelection } from '../app/state'
 import { onMid, usePhone } from '../app/usePhone'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
@@ -367,7 +368,7 @@ export function Canvas() {
   }, [])
 
   // The size of the map and its bottom overlay room, for the zoom limits. Read before the first paint and on every change.
-  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number }>({ width: 0, height: 0 })
+  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number; right?: number }>({ width: 0, height: 0 })
   // When the hint goes from under a fitted view, the zoom limits keep the room it took, so the reader's view stays a
   // view they can zoom out to. The floor holds until Fit frames the board again, the zoom goes up to where Fit would
   // put it now, or the map changes size. From then on the lowest zoom is Fit's.
@@ -413,7 +414,9 @@ export function Canvas() {
     const bottom = Math.max(floor, overlayBottom(el))
     // A notice that comes after the first fit covers the top of the map, so the view is framed again below it.
     const top = coveredTop(el)
-    setMapSize((s) => (s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom ? s : { width: r.width, height: r.height, top, bottom }))
+    // The open drawer covers the right edge. It feeds the same room, so the view is framed again beside it.
+    const right = coveredRight()
+    setMapSize((s) => (s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right ? s : { width: r.width, height: r.height, top, bottom, right }))
   }, [publishToast])
   useLayoutEffect(() => {
     const el = mapBox.current
@@ -1011,7 +1014,10 @@ export function Canvas() {
       const mark = store.getState().layer?.marks.find((m) => m.id === id)
       if (!mark || (mark.kind !== 'text' && mark.kind !== 'sticky')) return
       if (change.type === 'select' && change.selected) {
-        if (!playing.current) dispatch({ type: 'select', selection: { type: 'mark', id } })
+        if (!playing.current) {
+          selectQuietly('mark', id)
+          dispatch({ type: 'select', selection: { type: 'mark', id } })
+        }
       } else if (change.type === 'position' && change.position && change.dragging) {
         const { x, y } = change.position
         setMoving((m) => ({ ...(m?.id === id ? m : {}), id, x: Math.round(x), y: Math.round(y) }))
@@ -1091,6 +1097,8 @@ export function Canvas() {
           if (playing.current) continue
           pickedOnMap.current = change.id
           const proposal = store.getState().layer?.proposals.some((p) => p.id === change.id)
+          // Picking a card up to drag it must not slide the drawer over it. A click opens the drawer (`onNodeClick`).
+          selectQuietly(proposal ? 'proposal' : 'component', change.id)
           dispatch({ type: 'select', selection: { type: proposal ? 'proposal' : 'component', id: change.id } })
         }
       }
@@ -1137,8 +1145,11 @@ export function Canvas() {
         if (farRef.current && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) < 5) pickGroup(node.id.slice('group:'.length))
         return
       }
-      // A click on the card that is already selected opens the drawer, since its selection does not change.
-      if (!playing.current && !node.id.startsWith(MARK_PREFIX) && onMid()) uiApi.setSidebarOpen(true)
+      // A click on a part or a mark opens the drawer, including the one that is selected already, whose selection does not change.
+      if (!playing.current && onMid()) {
+        forgetOpener()
+        uiApi.setSidebarOpen(true)
+      }
       if (!playing.current || node.id.startsWith(MARK_PREFIX)) return
       pickedOnMap.current = node.id
       const proposal = store.getState().layer?.proposals.some((p) => p.id === node.id)
@@ -1242,7 +1253,10 @@ export function Canvas() {
       if (drawn.mark) {
         const id = newId('mark')
         dispatch({ type: 'markAdded', mark: { ...drawn.mark, id, createdAt: new Date().toISOString() } as Mark })
-        if (used !== 'pen') dispatch({ type: 'select', selection: { type: 'mark', id } })
+        if (used !== 'pen') {
+          selectQuietly('mark', id)
+          dispatch({ type: 'select', selection: { type: 'mark', id } })
+        }
       } else if (drawn.place) {
         const kind = used === 'text' ? 'text' : used === 'sticky' ? 'sticky' : 'part'
         const size = kind === 'sticky' ? STICKY_SIZE : kind === 'part' ? CARD_SIZE : undefined
@@ -1272,6 +1286,7 @@ export function Canvas() {
         } else if (label) {
           const id = newId('part')
           dispatch({ type: 'proposalAdded', proposal: { id, label, summary, x: at.x, y: at.y, ...CARD_SIZE, createdAt: now } })
+          selectQuietly('proposal', id)
           dispatch({ type: 'select', selection: { type: 'proposal', id } })
         }
         return
@@ -1287,6 +1302,7 @@ export function Canvas() {
       const id = newId('mark')
       const box = at.kind === 'sticky' ? STICKY_SIZE : (typed.size ?? { width: 120, height: 26 })
       dispatch({ type: 'markAdded', mark: { id, createdAt: now, kind: at.kind, x: at.x, y: at.y, width: box.width, height: box.height, text } })
+      selectQuietly('mark', id)
       dispatch({ type: 'select', selection: { type: 'mark', id } })
     },
     [dispatch, store, uiApi],
@@ -1422,7 +1438,7 @@ export function Canvas() {
         >
           <FlowHandle onFlow={setFlow} />
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />
-          <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} />
+          <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
           <Camera stepKey={stepKey} top={mapSize.top ?? 0} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
           <KeepInLimits limits={limits} opening={stillOpening} />
           <LabelMode crowded={crowded} onChange={setQuiet} />
