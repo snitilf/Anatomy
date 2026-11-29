@@ -24,8 +24,9 @@ function setup() {
     const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\) scale\(([\d.]+)\)/.exec(style)!
     return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) }
   }
-  const wheel = (init: WheelEventInit) => {
+  const wheel = (init: WheelEventInit, timeStamp?: number) => {
     const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: 400, clientY: 300, ...init })
+    if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp })
     act(() => {
       map().dispatchEvent(event)
     })
@@ -77,5 +78,38 @@ describe('the wheel on the map', () => {
     wheel({ deltaY: -6.5, ctrlKey: true })
     const after = viewport()
     expect(after.zoom).toBeGreaterThan(before.zoom)
+  })
+
+  it('zooms on Cmd and wheel', () => {
+    const { wheel, viewport } = setup()
+    const before = viewport()
+    wheel({ deltaY: -6.5, metaKey: true })
+    expect(viewport().zoom).toBeGreaterThan(before.zoom)
+  })
+
+  it('keeps panning when a fast flick sends a large whole delta in the middle of a swipe', () => {
+    const { wheel, viewport } = setup()
+    wheel({ deltaY: 9.5 }, 1000)
+    const before = viewport()
+    wheel({ deltaY: 120 }, 1050)
+    const after = viewport()
+    expect(after.zoom).toBeCloseTo(before.zoom, 6)
+    expect(after.y).toBeCloseTo(before.y - 120, 3)
+  })
+
+  it('zooms on a notch once the swipe is over', () => {
+    const { wheel, viewport } = setup()
+    wheel({ deltaY: 9.5 }, 1000)
+    const before = viewport()
+    wheel({ deltaY: -120 }, 1300)
+    expect(viewport().zoom).toBeGreaterThan(before.zoom)
+  })
+
+  it('zooms on a pinch in the middle of a swipe', () => {
+    const { wheel, viewport } = setup()
+    wheel({ deltaY: 9.5 }, 1000)
+    const before = viewport()
+    wheel({ deltaY: -6.5, ctrlKey: true }, 1050)
+    expect(viewport().zoom).toBeGreaterThan(before.zoom)
   })
 })

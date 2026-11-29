@@ -311,6 +311,14 @@ The map zooms out only until the whole content fits, and never needs more than 1
 It zooms in to 200%.
 Panning stops a margin past the content.
 
+Scrolling pans the map, and a pinch, Ctrl with the wheel, or Cmd with the wheel zooms it.
+A two-finger swipe on a trackpad pans in both directions and never changes the zoom.
+A mouse wheel notch zooms around the pointer, by at most 20 percent for each event.
+The app tells a swipe from a notch by the event itself (`swipes` in `src/canvas/CameraControls.tsx`).
+A swipe has a sideways part, a fractional delta, or a small whole delta that is not a multiple of 120.
+For 200 ms after a swipe event, the next wheel events count as part of the swipe, so a fast flick never zooms half way.
+You can also pan by dragging the empty map, with Space held, or with the Hand tool.
+
 React Flow applies the limits only to panning by the user.
 For this reason, every camera move that the app makes goes through `clampViewport`.
 
@@ -510,7 +518,7 @@ When the user lets go, the app saves one mark:
 A click with Text, Sticky note, or New part opens an editor in place.
 The app saves what the user typed as one change when the editor loses focus, or when the user presses Escape.
 If the user typed nothing, the app saves nothing.
-The wheel and a pinch zoom over the surface, as on the map.
+A swipe pans and a pinch zooms over the surface, as on the map.
 
 Pen lines, rectangles, ellipses, and arrows are one SVG in board coordinates, above the cards and the labels (`InkLayer`).
 Only a wide invisible copy of each line takes the pointer, so the cards under a shape stay reachable.
