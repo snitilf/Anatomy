@@ -315,7 +315,7 @@ function fromIssue(issue: z.core.$ZodIssue, data: unknown, ids: () => Set<string
       if (issue.origin === 'array') return withHint('too-few')
       return withHint('out-of-range')
     case 'invalid_format': {
-      const slug = typeof value === 'string' ? slugify(value).slice(0, LIMITS.id).replace(/-+$/, '') : ''
+      const slug = typeof value === 'string' ? slugify(value, LIMITS.id) : ''
       if (slug === '') return withHint('bad-id')
       const taken = ids()
       return withHint('bad-id', `Try "${taken.has(slug) ? freeId(slug, taken, LIMITS.id) : slug}".`)

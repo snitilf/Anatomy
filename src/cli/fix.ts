@@ -1,7 +1,6 @@
 import { LIMITS } from '../board/schema.ts'
-import { slugify } from '../board/suggest.ts'
 import { nameFor } from './apply.ts'
-import { idsOn, makeId } from './ids.ts'
+import { idsOn, makeId, slugFor } from './ids.ts'
 import { shown } from './output.ts'
 
 // The ID repairs of `fmt --fix`, the ones that cannot change what a board means:
@@ -23,8 +22,6 @@ const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const isValidId = (value: string) => value.length <= LIMITS.id && ID.test(value)
 /** An ID that names nothing: absent, null, or only spaces. */
 const isBlank = (value: unknown) => value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
-/** The valid ID closest to a text, or empty when nothing in it can be kept. */
-const slugOf = (text: string) => slugify(text).slice(0, LIMITS.id).replace(/-+$/, '')
 
 export interface IdFix {
   /** Where the ID is, for example `components[6].id`. */
@@ -118,7 +115,7 @@ export function fixIds(input: Obj): FixResult {
     for (const { entry, path } of indexed(list)) {
       const was = entry.id
       if (typeof was !== 'string' || isBlank(was) || isValidId(was)) continue
-      const id = slugOf(was)
+      const id = slugFor(was)
       if (id === '') continue
       const count = uses.get(was) ?? 0
       if (count > 1) notes.set(path, `${shown(was, 80, true)} is the ID of ${count} items, so what refers to it is unclear. Change them by hand.`)
@@ -161,7 +158,7 @@ export function fixIds(input: Obj): FixResult {
         notes.set(path, `This ${singular(list)} has no label to make an ID from. Add an "id".`)
         continue
       }
-      const slug = slugOf(name)
+      const slug = slugFor(name)
       if (slug === '') {
         notes.set(path, `The label ${shown(name, 80, true)} has no letters or digits to make an ID from. Add an "id".`)
         continue
