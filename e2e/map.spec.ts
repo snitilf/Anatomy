@@ -232,7 +232,7 @@ test.describe('moving and resizing cards', () => {
     })
   }
 
-  test('the wheel zooms around the pointer, and dragging empty map pans', async ({ page }) => {
+  test('a mouse wheel notch zooms around the pointer, and dragging empty map pans', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page, SHORTENER)
     await level(page).click()
@@ -255,7 +255,7 @@ test.describe('moving and resizing cards', () => {
     expect(point(zoomed).y).toBeCloseTo(point(start).y, 0)
     await page.mouse.wheel(0, 100)
     await expect.poll(async () => (await view()).zoom).toBeLessThan(zoomed.zoom)
-    // Dragging empty space pans, and scrolling does not.
+    // Dragging empty space pans.
     const before = await view()
     // Empty map: a spot with the pane itself under it, so no card, label, or control takes the press.
     const empty = await page.evaluate(() => {
@@ -275,6 +275,36 @@ test.describe('moving and resizing cards', () => {
     const panned = await view()
     expect(panned.zoom).toBeCloseTo(before.zoom, 4)
     expect(Math.abs(panned.x - before.x) + Math.abs(panned.y - before.y)).toBeGreaterThan(5)
+  })
+
+  test('a trackpad swipe pans the map without changing the zoom', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await open(page, SHORTENER)
+    await level(page).click()
+    await page.waitForTimeout(300)
+    const pane = (await page.locator('.react-flow__pane').boundingBox())!
+    await page.mouse.move(pane.x + pane.width * 0.5, pane.y + pane.height * 0.5)
+    // Zoom in with mouse notches so there is room to pan on both axes.
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100)
+    await page.waitForTimeout(300)
+    const view = async () => {
+      const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\) scale\(([\d.]+)\)/.exec(await viewport(page))!
+      return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) }
+    }
+    const start = await view()
+    // A trackpad sends small, fractional deltas, and a sideways part. The map follows the fingers.
+    await page.evaluate(
+      ({ x, y }) => {
+        const el = document.elementFromPoint(x, y)!
+        el.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaX: 30, deltaY: 12.5, bubbles: true, cancelable: true }))
+      },
+      { x: pane.x + pane.width * 0.5, y: pane.y + pane.height * 0.5 },
+    )
+    await expect.poll(async () => (await view()).x).toBeLessThan(start.x - 20)
+    const after = await view()
+    expect(after.zoom).toBeCloseTo(start.zoom, 6)
+    expect(after.x).toBeCloseTo(start.x - 30, 0)
+    expect(after.y).toBeCloseTo(start.y - 12.5, 0)
   })
 
   test('alignment guides show while a card moves near a neighbor, and go when it drops', async ({ page }) => {

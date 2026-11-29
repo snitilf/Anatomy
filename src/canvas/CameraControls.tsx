@@ -301,11 +301,30 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
 /** The most one wheel event may change the zoom: a share of 20 per cent either way. */
 const WHEEL_STEP = 1.2
 
+/** A mouse wheel notch is a delta of this many units, or a multiple of it. */
+const NOTCH = 120
+/** How long after a swipe the next wheel events are still part of it, even when one looks like a notch. */
+const SWIPE_MS = 200
+
 /**
- * The wheel zooms around the pointer, and so does a pinch on a trackpad (which arrives as Ctrl and wheel). A mouse
- * wheel notch sends a large delta, and React Flow turns the largest ones into a jump of several times the size. This
- * takes those events first and keeps each one to a step of about 20 per cent, inside the zoom limits. Small deltas are
- * not changed. Panning is by dragging the empty map, with Space held, or with the Hand tool.
+ * Whether a wheel event is a two-finger swipe on a trackpad and not a mouse wheel notch. Chrome, Edge, and Safari send
+ * `wheelDeltaY`, a multiple of 120 for a notch at any page zoom, so a vertical event with one is a notch. Otherwise a
+ * swipe has a fractional delta or one under 60 pixels. A sideways part always makes a swipe. Lines and pages
+ * (`deltaMode` other than 0) come from a mouse. Ctrl or Cmd with the wheel is a zoom, never a swipe.
+ */
+function swipes(event: WheelEvent): boolean {
+  if (event.ctrlKey || event.metaKey || event.deltaMode !== 0) return false
+  if (event.deltaX !== 0) return true
+  const { wheelDeltaY } = event as WheelEvent & { wheelDeltaY?: number }
+  if (wheelDeltaY) return wheelDeltaY % NOTCH !== 0
+  return !Number.isInteger(event.deltaY) || Math.abs(event.deltaY) < NOTCH / 2
+}
+
+/**
+ * A swipe pans the map. A pinch on a trackpad (which arrives as Ctrl and wheel), Cmd and wheel, and a mouse wheel notch zoom around the
+ * pointer. A notch sends a large delta, and React Flow turns the largest ones into a jump of several times the size.
+ * This takes those events first and keeps each one to a step of about 20 per cent, inside the zoom limits. Panning is
+ * also by dragging the empty map, with Space held, or with the Hand tool.
  */
 export function WheelZoom() {
   const flow = useReactFlow()
@@ -314,13 +333,21 @@ export function WheelZoom() {
   useEffect(() => {
     if (!map) return
     const mac = /Mac/i.test(navigator.platform)
+    // When the last swipe event came. A fast flick sends large whole deltas, which must not turn into a zoom half way.
+    let swiped = Number.NEGATIVE_INFINITY
     const onWheel = (event: WheelEvent) => {
       if ((event.target as Element | null)?.closest('.nowheel')) return
       event.preventDefault()
       event.stopImmediatePropagation()
+      if (swipes(event) || (!event.ctrlKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
+        swiped = event.timeStamp
+        const at: Viewport = flow.getViewport()
+        camera.move({ ...at, x: at.x - event.deltaX, y: at.y - event.deltaY })
+        return
+      }
       const unit = event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002
-      // A pinch on a Mac sends small deltas, so it is amplified. A wheel notch is not.
-      const octaves = -event.deltaY * unit * (mac && event.ctrlKey ? 10 : 1)
+      // A pinch on a Mac, or Cmd and a swipe, sends small deltas, so it is amplified. A wheel notch is not.
+      const octaves = -event.deltaY * unit * ((mac && event.ctrlKey) || event.metaKey ? 10 : 1)
       const limit = Math.log2(WHEEL_STEP)
       const limits = camera.limits()
       const view: Viewport = flow.getViewport()

@@ -67,7 +67,7 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
   if (!open || !roomy) return null
   return (
     <div className={styles.hint} role="note" data-yielding={toasting || undefined}>
-      <span>Drag a card to move it, its edge dot to link. Scroll to zoom. Draw with the tools below.</span>
+      <span>Drag a card to move it, its edge dot to link. Draw with the tools below.</span>
       <button
         type="button"
         className={styles.close}
