@@ -39,6 +39,7 @@
 .title {
   font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .meta {

@@ -181,6 +181,11 @@
   flex: none;
 }
 
+/* A caption that wraps beside the button splits into two even lines, not a full line and a stray word or two. */
+.foot > p {
+  text-wrap: balance;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
