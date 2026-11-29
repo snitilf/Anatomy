@@ -105,13 +105,21 @@
   white-space: nowrap;
 }
 
-/* The quiet figure at the row's right, after the row's own words, such as the two parts a connection joins. */
+/* A row with a figure: its own words take their width, up to 60 % of the row, and the figure takes the rest. */
+.label:has(+ .meta) {
+  flex: 0 1 auto;
+  max-width: 60%;
+}
+
+/* The quiet figure at the row's right, after the row's own words, such as the two parts a connection joins.
+ * It fills the room the words leave and ends on the row's trailing edge, so a short title never strands it. */
 .meta {
-  flex: none;
-  max-width: 45%;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: end;
   font-size: var(--text-sm);
   color: var(--fg-3);
 }

@@ -26,7 +26,11 @@ function Row({ command, ctx, onRun, phone, inContext = false }: { command: Comma
     >
       <Icon className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
       <span className={styles.label}>{inContext ? (command.contextLabel ?? command.label) : command.label}</span>
-      {command.meta && <span className={styles.meta}>{command.meta}</span>}
+      {command.meta && (
+        <span className={styles.meta} title={command.meta}>
+          {command.meta}
+        </span>
+      )}
       {checked && (
         <>
           <Check className={styles.check} size={16} strokeWidth={1.5} aria-hidden="true" />
