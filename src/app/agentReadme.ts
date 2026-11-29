@@ -96,7 +96,7 @@ If you cannot run it, read the topic files and follow the \`checklist\` topic.
 | \`feedback\` | Lists the open feedback items, one line each. Run it instead of reading \`feedback.json\`. |
 | \`outline\` | Lists every part, connection, item, and scenario with its ID, one line each. |
 | \`show <id...>\` | Prints the full JSON of the parts you name. |
-| \`stale\` | Reads changed file paths from stdin, one per line, and lists the parts whose references cite them. |
+| \`stale\` | Reads changed file paths from stdin and lists the parts whose references cite them. The \`revise\` topic has the git command. |
 | \`apply [patch]\` | Edits an existing board with a short patch, \`.anatomy/patch.json\` by default. Use it for every change after the first board. An added item may leave out its \`id\`, and \`apply\` prints the one it made. The \`revise\` topic explains it. |
 | \`topic [name]\` | Prints a topic. Without a name, it lists the topics. |
 | \`schema\` | Prints every field of a board with its limits. |

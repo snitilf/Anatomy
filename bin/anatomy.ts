@@ -58,9 +58,11 @@ function read(path: string): ReadResult {
   }
 }
 
-/** What was piped in, a regular file or a pipe, read to the size of the largest patch and one byte more. */
+/** What was piped in, a regular file or a pipe, read to the size cap that `apply` and `stale` share and one byte more. A terminal has nothing piped in. */
 function stdin(): ReadResult {
   try {
+    // A terminal is a character device, so reading it would wait for typing with no prompt.
+    if (fstatSync(0).isCharacterDevice()) return { ok: false, missing: true, reason: 'nothing was piped in' }
     const buffer = Buffer.allocUnsafe(PATCH_LIMITS.bytes + 1)
     let length = 0
     while (length < buffer.length) {

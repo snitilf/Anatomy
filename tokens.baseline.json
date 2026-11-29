@@ -1,9 +1,9 @@
 {
-  "readme": { "characters": 6280, "tokens": 1570 },
+  "readme": { "characters": 6305, "tokens": 1577 },
   "hardCap": { "characters": 8000, "tokens": 2000 },
   "allowedGrowth": 0.05,
   "cli": {
-    "anatomy help": { "characters": 2103, "tokens": 526 },
+    "anatomy help": { "characters": 2124, "tokens": 531 },
     "anatomy topic": { "characters": 673, "tokens": 169 },
     "anatomy schema": { "characters": 2126, "tokens": 532 },
     "anatomy validate, valid example": { "characters": 38, "tokens": 10 },

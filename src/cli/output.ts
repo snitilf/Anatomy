@@ -11,7 +11,7 @@ export interface CliIo {
   /** How the user starts the tool, for the help text, for example `node .anatomy/anatomy.mjs`. */
   invocation: string
   read(path: string): ReadResult
-  /** What was piped in, up to the size cap of a patch. Only `apply` reads it. */
+  /** What was piped in, up to the size cap of a patch. `apply` and `stale` read it. */
   stdin(): ReadResult
   /** Replaces the whole file. Throws when it cannot. With `create`, a file that does not exist yet is made. */
   write(path: string, text: string, options?: { create?: boolean }): void

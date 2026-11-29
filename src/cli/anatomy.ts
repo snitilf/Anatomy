@@ -30,7 +30,7 @@ Commands:
   feedback         List the open feedback items, one line each, with what a response needs.
   outline          List every part, connection, item, and scenario of the board, one line each.
   show <id...>     Print the full JSON of the parts, connections, items, groups, or scenarios you name.
-  stale            Read changed file paths from stdin, one per line, and list the parts that cite them.
+  stale            Read changed file paths from stdin, one per line or ending with a NUL, and list the parts that cite them.
   topic [name]     Print a topic of the authoring guide. Without a name, list the topics.
   schema           Print every field of a board with its limits.
   help             Show this text.
