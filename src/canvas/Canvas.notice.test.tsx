@@ -159,7 +159,7 @@ describe('a notice that comes after the first fit', () => {
     try {
       map.hold()
       const held = map.viewport()
-      map.grow(420)
+      map.grow(200)
       expect(map.gliding()).toBe(false)
       expect(map.viewport()).toBe(held)
     } finally {

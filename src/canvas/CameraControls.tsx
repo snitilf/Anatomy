@@ -239,15 +239,20 @@ export function Camera({ stepKey, top, focus, dragging, rectOf }: { stepKey: str
     fit(true, true)
   }, [stepKey, fit])
 
-  // A notice that comes, or grows, while a step shows can cover its parts. The step is framed again the way it was: it
-  // moves nothing when its parts still clear the notice.
+  // A notice that comes, or grows, while a step shows can cover its parts. A view that showed them, or the whole board for a
+  // step that names none, before the notice is framed again the way the step is, and moves nothing when they still clear
+  // it. A view the reader moved, or a card in hand, is left alone.
   const covered = useRef(top)
   useEffect(() => {
     const before = covered.current
     covered.current = top
-    if (!started.current || stepKey === undefined || top <= before) return
+    if (!started.current || stepKey === undefined || top <= before || busy.current) return
+    const rects = latest.current.focus.map(rectOf).filter((r): r is Rect => r !== undefined)
+    const targets = box(rects) ?? camera.limits().bounds
+    const room = { ...camera.size(), top: before }
+    if (!boxInView(camera.heading() ?? flow.getViewport(), room, targets)) return
     fit(true, true)
-  }, [top, stepKey, fit])
+  }, [top, stepKey, fit, camera, flow, rectOf])
 
   // A new size of the map, such as the sidebar opening, closing, or changing width, keeps what is in the middle of the
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.

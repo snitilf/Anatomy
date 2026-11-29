@@ -611,6 +611,8 @@ export function Canvas() {
       if (!fitted || !flow || fitted.board !== viewRef.current?.board.id) return undefined
       // A view somewhere else, set without the camera or still gliding to the fit, is not fitted now.
       if (!near(flow.getViewport(), fitted.at)) return undefined
+      // A card in hand stays under the pointer: the view is not moved under it.
+      if (hold.current) return 'kept'
       if (!opening && sameSize(size(), fitted.room)) return 'kept'
       frame(fitted.options)
       return 'framed'
