@@ -1,4 +1,5 @@
 import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, readFeedback, revisionAdvice } from '../board/advice.ts'
+import { LIMITS } from '../board/schema.ts'
 import { inSchemaOrder } from '../board/shape.ts'
 import { checkBoard, parseBoard, type BoardProblem, type ParseResult, type ProblemCode } from '../board/validate.ts'
 import { editDistance } from '../board/suggest.ts'
@@ -238,10 +239,13 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       board = { ...result.board, revision: to }
     }
     const next = `${JSON.stringify(inSchemaOrder(doc), null, 2)}\n`
-    // The repairs make the file longer, so the written text is checked once more, as the app will read it.
-    const final = repaired === undefined ? result : parseBoard(next, parseOptions)
+    // Indents and repairs make the file longer, so the text is checked once more, as the app will read it.
+    const final = parseBoard(next, parseOptions)
     if (!final.ok) {
-      result = final
+      const bytes = new TextEncoder().encode(next).length.toLocaleString('en-US')
+      const limit = LIMITS.fileBytes.toLocaleString('en-US')
+      const formattedSize = (e: BoardProblem) => (e.code === 'file-too-large' ? { ...e, message: `Formatted, the board would be ${bytes} bytes. The limit is ${limit} bytes.` } : e)
+      result = { ...final, errors: final.errors.map(formattedSize) }
       board = undefined
       bumped = undefined
     } else {
