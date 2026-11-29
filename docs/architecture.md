@@ -711,6 +711,9 @@ That label is the title of its line, which most viewers show on hover.
 It uses the same card placement and line routing as the map (`solveMap` in `src/feedback/build.ts`), so the picture has the same layout.
 The same input always gives the same file.
 Text widths come from the font tables and not from the browser, so a font that has not loaded yet changes nothing.
+Lines break where the map breaks them: `wrapLines` in `src/layout/cards.ts` is the one function that the card layout and the picture share.
+A moved line end keeps a faded copy of the original route, and your links use the dashed stroke of the map, so neither depends on color alone.
+Every part and drawing has a title for screen readers and for hover.
 
 The file is plain data.
 It has no link, style sheet, script, picture, or `url()` reference, and it reads nothing from the board as markup or as an address.
