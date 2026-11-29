@@ -60,16 +60,17 @@ The `feedback-format` topic shows how to answer an item.
 
 ## Find parts that are out of date
 
-`stale` reads changed file paths from stdin, one per line.
-It lists the parts that cite them.
+`stale` reads changed file paths from stdin, one per line or ending with a NUL, and lists the parts that cite them.
+It checks the references of parts, not of connections.
+A path is relative to the root of the repository.
 
 ```sh
-git diff --name-only main | node .anatomy/anatomy.mjs stale
+git diff --name-only --no-renames -z main | node .anatomy/anatomy.mjs stale
 ```
 
 Use your base branch, for example `main`, in the command.
 It says nothing about the other parts.
-A part can be out of date even when none of its files changed.
+A part can be out of date even when no file that it cites changed.
 
 ## Learn more
 
