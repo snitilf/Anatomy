@@ -366,3 +366,96 @@ describe('codes and hints', () => {
     expect(errorsOf(parse(data)).at(-1)?.code).toBe('more-problems')
   })
 })
+
+describe('one pass reports the shape and the references', () => {
+  const codes = (result: ParseResult) => errorsOf(result).map((e) => e.code)
+
+  it('reports a missing field and a dangling connection together', () => {
+    const data = minimalBoard()
+    delete data.goal
+    data.relationships[0].to = 'databse'
+    const errors = errorsOf(parse(data))
+    expect(errors).toEqual([
+      expect.objectContaining({ path: 'goal', code: 'missing' }),
+      expect.objectContaining({ path: 'relationships[0].to', code: 'unknown-component', message: expect.stringContaining('"databse"') }),
+    ])
+  })
+
+  it('reports every kind of reference problem next to a shape problem', () => {
+    const data = minimalBoard()
+    data.title = ''
+    data.components[0].group = 'nowhere'
+    data.items[0].about = 'ghost'
+    data.scenarios[0].steps[0].highlight = ['phantom']
+    data.items.push({ id: 'api', kind: 'unknown', text: 'A repeated ID.' })
+    expect(codes(parse(data))).toEqual(['empty', 'duplicate-id', 'unknown-group', 'unknown-target', 'unknown-target'])
+  })
+
+  it('lists the shape problems first, then the reference problems in the order of the file', () => {
+    const data = minimalBoard()
+    delete data.goal
+    data.scope = 'wide'
+    data.relationships[0].from = 'nope'
+    data.relationships[0].to = 'never'
+    const errors = errorsOf(parse(data))
+    expect(errors.map((e) => e.path)).toEqual(['goal', 'scope', 'relationships[0].from', 'relationships[0].to'])
+  })
+
+  it('does not call a connection dangling when the list of components did not read', () => {
+    const data = minimalBoard()
+    data.components[1].label = ''
+    const errors = errorsOf(parse(data))
+    expect(errors).toEqual([expect.objectContaining({ path: 'components[1].label', code: 'empty' })])
+  })
+
+  it('still checks what the readable lists say about each other', () => {
+    const data = minimalBoard()
+    data.components[1].label = ''
+    data.items[0].id = 'save'
+    expect(errorsOf(parse(data)).map((e) => [e.code, e.path])).toEqual([
+      ['empty', 'components[1].label'],
+      ['duplicate-id', 'scenarios[0].id'],
+    ])
+  })
+
+  it('skips the checks that need a list that did not read, and keeps the others', () => {
+    const data = minimalBoard()
+    data.relationships[0].label = ''
+    data.components[1].group = 'nowhere'
+    data.items[0].about = 'api-to-db'
+    const errors = errorsOf(parse(data))
+    expect(errors.map((e) => e.path)).toEqual(['relationships[0].label', 'components[1].group'])
+  })
+
+  it('counts both kinds toward the limit of 25 and the count of problems left out', () => {
+    const data = minimalBoard()
+    for (let i = 0; i < 10; i++) data.components.push({ id: `p-${i}`, label: '', summary: 'P.', source: { kind: 'agent-proposal' } })
+    const shapeOnly = parse(data)
+    expect(errorsOf(shapeOnly)).toHaveLength(10)
+
+    const many = minimalBoard()
+    delete many.goal
+    for (let i = 0; i < 40; i++) many.relationships.push({ id: `r-${i}`, from: 'api', to: `ghost-${i}`, kind: 'stores-in', label: 'x', source: { kind: 'agent-proposal' } })
+    const result = parse(many)
+    if (result.ok) throw new Error('expected the board to be rejected')
+    expect(result.errors).toHaveLength(26)
+    expect(result.omitted).toBe(16)
+    expect(result.errors[0]).toMatchObject({ path: 'goal', code: 'missing' })
+    expect(result.errors.at(-1)).toMatchObject({ code: 'more-problems', message: '16 more problems are not shown.' })
+  })
+
+  it('suggests an ID that is free in the whole file, including entries that did not read', () => {
+    const data = minimalBoard()
+    data.components.push({ id: 'again-2', label: '', summary: 'P.', source: { kind: 'agent-proposal' } })
+    data.items[0].id = 'again'
+    data.scenarios[0].id = 'again'
+    expect(errorsOf(parse(data)).find((e) => e.code === 'duplicate-id')).toMatchObject({ path: 'scenarios[0].id', hint: 'Use a new ID, for example "again-3".' })
+  })
+
+  it('keeps reporting only the shape problem for a file that has no readable lists', () => {
+    const data = minimalBoard()
+    data.components = 'many'
+    data.relationships = 3
+    expect(codes(parse(data))).toEqual(['wrong-type', 'wrong-type'])
+  })
+})

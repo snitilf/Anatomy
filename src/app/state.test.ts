@@ -105,6 +105,8 @@ describe('reducer', () => {
     expect(next.board).toBe(state.board)
     expect(next.layer).toBe(state.layer)
     expect(next.openErrors?.fileName).toBe('bad.json')
+    expect(next.openErrors?.omitted).toBeUndefined()
+    expect(reducer(state, { type: 'openFailed', fileName: 'bad.json', errors: [], omitted: 7 }).openErrors?.omitted).toBe(7)
     expect(reducer(next, { type: 'dismissErrors' }).openErrors).toBeUndefined()
   })
 

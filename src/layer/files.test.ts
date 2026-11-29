@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import anatomyText from '../examples/anatomy.board.json?raw'
 import { addNote, moveCards } from './edits'
+import { parseBoard } from '../board/validate'
 import { makeExport, parseOpenedFile, serializeExport } from './files'
 import { emptyLayer } from './model'
 import { anatomyBoard, clone } from './testBoards'
@@ -95,5 +96,20 @@ describe('export files', () => {
     const r = parseOpenedFile('x'.repeat(2_000_001))
     expect(!r.ok && r.errors[0]!.message).toContain('Anatomy opens files up to 2 MB')
     expect(parseOpenedFile('{}', { maxExportBytes: 1 }).ok).toBe(false)
+  })
+})
+
+describe('problems of an export file', () => {
+  it('keeps the count of problems the board check left out', () => {
+    const board = clone(anatomyBoard()) as unknown as Record<string, any>
+    board.relationships = Array.from({ length: 40 }, (_, i) => ({ id: `r-${i}`, from: 'nowhere', to: 'nothing', kind: 'calls', label: 'x', source: { kind: 'agent-proposal' } }))
+    const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: '2026-01-01T00:00:00.000Z', board, layer: {} }
+    const opened = parseOpenedFile(JSON.stringify(file))
+    if (opened.ok) throw new Error('expected the file to be rejected')
+    expect(opened.errors.at(-1)?.code).toBe('more-problems')
+    const direct = parseBoard(JSON.stringify(board))
+    if (direct.ok) throw new Error('expected the board to be rejected')
+    expect(direct.omitted).toBeGreaterThan(0)
+    expect(opened.omitted).toBe(direct.omitted)
   })
 })

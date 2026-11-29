@@ -342,7 +342,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         settle()
         setFolder({ folder: target, state: 'open' })
         dispatch({ type: 'closed' })
-        dispatch({ type: 'openFailed', fileName: `${target.name}/.anatomy/${FILES.board}`, errors: parsed.errors })
+        dispatch({ type: 'openFailed', fileName: `${target.name}/.anatomy/${FILES.board}`, errors: parsed.errors, ...(parsed.omitted === undefined ? {} : { omitted: parsed.omitted }) })
         watch(file.stamp)
         refreshAgentFiles(target)
         return

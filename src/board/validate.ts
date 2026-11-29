@@ -117,10 +117,14 @@ export function checkBoard(data: unknown, options: ParseOptions = {}): ParseResu
     // Hints are computed only for the problems that are reported, so a file with thousands of problems stays fast.
     const ids = once(() => idsIn(data))
     const issues = parsed.error.issues
-    return limit(issues.slice(0, MAX_REPORTED_ERRORS).map((issue) => fromIssue(issue, data, ids)), issues.length)
+    const shape = issues.slice(0, MAX_REPORTED_ERRORS).map((issue) => fromIssue(issue, data, ids))
+    // The parts of the board that do read still get their cross-checks, so one pass lists both kinds of problem.
+    const references = checkReferences(readableParts(data), { taken: ids(), newIds: options.newIds, hints: MAX_REPORTED_ERRORS - shape.length })
+    const total = issues.length + references.length
+    return limit([...shape, ...references].slice(0, MAX_REPORTED_ERRORS), total)
   }
 
-  const errors = checkReferences(parsed.data, options.newIds)
+  const errors = checkReferences(parsed.data, { newIds: options.newIds })
   if (errors.length > 0) return limit(errors.slice(0, MAX_REPORTED_ERRORS), errors.length)
 
   return { ok: true, board: parsed.data, warnings: collectWarnings(parsed.data, options) }
@@ -149,7 +153,33 @@ function checkHeader(data: unknown): BoardProblem | undefined {
   return undefined
 }
 
-function checkReferences(board: Board, newIds: ReadonlyMap<string, string | undefined> = new Map()): BoardProblem[] {
+/**
+ * The parts of a board that checks between fields read. A list that fails the schema is left out, and so is every check
+ * that needs it, so a bad part is never reported as a missing one.
+ */
+type PartName = 'id' | 'groups' | 'components' | 'relationships' | 'items' | 'scenarios'
+type ReferenceParts = { [K in PartName]?: Board[K] | undefined }
+
+/** Reads each list of a board that failed the schema on its own. Needs `data` to be an object, which `checkHeader` ensures. */
+function readableParts(data: unknown): ReferenceParts {
+  const record = data as Record<string, unknown>
+  const field = <K extends PartName>(key: K): Board[K] | undefined => {
+    const read = boardSchema.shape[key].safeParse(Object.hasOwn(record, key) ? record[key] : undefined)
+    return read.success ? (read.data as Board[K]) : undefined
+  }
+  return { id: field('id'), groups: field('groups'), components: field('components'), relationships: field('relationships'), items: field('items'), scenarios: field('scenarios') }
+}
+
+interface ReferenceOptions {
+  /** IDs the lists do not show, so a suggested new ID is free in the whole file. */
+  taken?: ReadonlySet<string> | undefined
+  /** The IDs `fmt --fix` made, as `ParseOptions.newIds` says. */
+  newIds?: ReadonlyMap<string, string | undefined> | undefined
+  /** How many problems may still get a hint, because the list is cut at the limit. */
+  hints?: number
+}
+
+function checkReferences(board: ReferenceParts, { taken = new Set(), newIds = new Map(), hints = MAX_REPORTED_ERRORS }: ReferenceOptions = {}): BoardProblem[] {
   const errors: BoardProblem[] = []
   // An item whose ID is not in the file is named by the ID it has there, or by its kind alone.
   const named = (kind: string, id: string) => {
@@ -163,7 +193,8 @@ function checkReferences(board: Board, newIds: ReadonlyMap<string, string | unde
   // IDs are unique across the whole document, so a reference like `about`
   // or a scenario highlight always points at exactly one thing.
   const owners = new Map<string, string>()
-  const allIds = new Set([board.id, ...[board.groups, board.components, board.relationships, board.items, board.scenarios].flatMap((list) => list.map((x) => x.id))])
+  const lists = [board.groups, board.components, board.relationships, board.items, board.scenarios]
+  const allIds = new Set([...taken, ...(board.id === undefined ? [] : [board.id]), ...lists.flatMap((list) => (list ?? []).map((x) => x.id))])
   const claim = (id: string, path: string) => {
     const first = owners.get(id)
     if (first === undefined) owners.set(id, path)
@@ -175,25 +206,25 @@ function checkReferences(board: Board, newIds: ReadonlyMap<string, string | unde
         hint: `Use a new ID, for example "${freeId(id, allIds, LIMITS.id)}".`,
       })
   }
-  claim(board.id, 'id')
-  board.groups.forEach((g, i) => claim(g.id, `groups[${i}].id`))
-  board.components.forEach((c, i) => claim(c.id, `components[${i}].id`))
-  board.relationships.forEach((r, i) => claim(r.id, `relationships[${i}].id`))
-  board.items.forEach((it, i) => claim(it.id, `items[${i}].id`))
-  board.scenarios.forEach((s, i) => claim(s.id, `scenarios[${i}].id`))
+  if (board.id !== undefined) claim(board.id, 'id')
+  board.groups?.forEach((g, i) => claim(g.id, `groups[${i}].id`))
+  board.components?.forEach((c, i) => claim(c.id, `components[${i}].id`))
+  board.relationships?.forEach((r, i) => claim(r.id, `relationships[${i}].id`))
+  board.items?.forEach((it, i) => claim(it.id, `items[${i}].id`))
+  board.scenarios?.forEach((s, i) => claim(s.id, `scenarios[${i}].id`))
 
-  const groups = new Set(board.groups.map((g) => g.id))
-  const components = new Set(board.components.map((c) => c.id))
-  const relationships = new Set(board.relationships.map((r) => r.id))
-  const targets = new Set([...components, ...relationships])
-  const isTarget = (id: string) => targets.has(id)
-  const suggestedComponents = known(components)
-  const suggestedTargets = known(targets)
+  const groups = board.groups && new Set(board.groups.map((g) => g.id))
+  const components = board.components && new Set(board.components.map((c) => c.id))
+  const relationships = board.relationships && new Set(board.relationships.map((r) => r.id))
+  // A target is a component or a relationship, so it is known only when both lists read.
+  const targets = components && relationships && new Set([...components, ...relationships])
+  const suggestedComponents = known(components ?? new Set())
+  const suggestedTargets = known(targets ?? new Set())
   // Only problems that will be reported get a hint.
-  const didYouMean = (value: string, candidates: ReadonlySet<string>) => (errors.length < MAX_REPORTED_ERRORS ? hintFor(value, candidates) : {})
+  const didYouMean = (value: string, candidates: ReadonlySet<string>) => (errors.length < hints ? hintFor(value, candidates) : {})
 
-  board.components.forEach((c, i) => {
-    if (c.group !== undefined && !groups.has(c.group)) {
+  board.components?.forEach((c, i) => {
+    if (groups && c.group !== undefined && !groups.has(c.group)) {
       errors.push({
         path: `components[${i}].group`,
         code: 'unknown-group',
@@ -203,9 +234,9 @@ function checkReferences(board: Board, newIds: ReadonlyMap<string, string | unde
     }
   })
 
-  board.relationships.forEach((r, i) => {
+  board.relationships?.forEach((r, i) => {
     for (const end of ['from', 'to'] as const) {
-      if (!components.has(r[end])) {
+      if (components && !components.has(r[end])) {
         errors.push({
           path: `relationships[${i}].${end}`,
           code: 'unknown-component',
@@ -216,8 +247,8 @@ function checkReferences(board: Board, newIds: ReadonlyMap<string, string | unde
     }
   })
 
-  board.items.forEach((it, i) => {
-    if (it.about !== undefined && !isTarget(it.about)) {
+  board.items?.forEach((it, i) => {
+    if (targets && it.about !== undefined && !targets.has(it.about)) {
       errors.push({
         path: `items[${i}].about`,
         code: 'unknown-target',
@@ -227,10 +258,10 @@ function checkReferences(board: Board, newIds: ReadonlyMap<string, string | unde
     }
   })
 
-  board.scenarios.forEach((s, si) => {
+  board.scenarios?.forEach((s, si) => {
     s.steps.forEach((step, ti) => {
       step.highlight.forEach((target, hi) => {
-        if (!isTarget(target)) {
+        if (targets && !targets.has(target)) {
           errors.push({
             path: `scenarios[${si}].steps[${ti}].highlight[${hi}]`,
             code: 'unknown-target',

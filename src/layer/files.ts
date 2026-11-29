@@ -7,7 +7,7 @@ import { readLayer } from './upgrade'
 export type OpenedFile =
   | { ok: true; kind: 'board'; board: Board; warnings: BoardProblem[] }
   | { ok: true; kind: 'export'; board: Board; layer: Layer; warnings: BoardProblem[] }
-  | { ok: false; errors: BoardProblem[] }
+  | { ok: false; errors: BoardProblem[]; omitted?: number }
 
 /**
  * A board and the user's layer in one portable file. Version 2 holds a layer; version 1 held a human overlay,
@@ -102,7 +102,7 @@ function open(text: string, options: OpenOptions): OpenedFile {
   }
 
   const boardResult = parseBoard(JSON.stringify(top.data.board))
-  if (!boardResult.ok) return { ok: false, errors: prefixed('board', boardResult.errors) }
+  if (!boardResult.ok) return { ok: false, errors: prefixed('board', boardResult.errors), ...(boardResult.omitted === undefined ? {} : { omitted: boardResult.omitted }) }
 
   const key = top.data.schemaVersion === 1 ? 'overlay' : 'layer'
   const layerResult = readLayer(top.data.schemaVersion === 1 ? top.data.overlay : top.data.layer, boardResult.board)
