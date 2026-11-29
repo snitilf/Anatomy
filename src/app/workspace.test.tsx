@@ -469,6 +469,9 @@ describe('folder mode', () => {
   })
 })
 
+/** The watched line, read as one line of text however its spans split it. */
+const watchedLine = (text: string) => (_: string, el: Element | null) => el?.hasAttribute('data-watching') === true && el.textContent === text
+
 describe('the watched file', () => {
   it('says which file it watches while the folder has no board, and in the sidebar once the board opens', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -477,11 +480,11 @@ describe('the watched file', () => {
       app(memoryFolderAccess(folder))
       fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
       await screen.findByRole('heading', { name: 'shop has no board yet.' })
-      expect(within(screen.getByRole('main')).getByText('Watching shop/.anatomy/board.json')).toBeInTheDocument()
+      expect(within(screen.getByRole('main')).getByText(watchedLine('Watching shop/.anatomy/board.json'))).toBeInTheDocument()
       await folder.write(FILES.board, refundRaw)
       await act(() => vi.advanceTimersByTimeAsync(4100))
       expect(await opened()).toBeInTheDocument()
-      expect(panel().getByText('Watching shop/.anatomy/board.json')).toBeInTheDocument()
+      expect(panel().getByText(watchedLine('Watching shop/.anatomy/board.json'))).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
@@ -493,7 +496,7 @@ describe('the watched file', () => {
       openBoardFile(refundRaw, 'refund-approval.board.json')
     })
     expect(await opened()).toBeInTheDocument()
-    expect(screen.queryByText(/^Watching /)).not.toBeInTheDocument()
+    expect(document.querySelector('[data-watching]')).toBeNull()
   })
 })
 

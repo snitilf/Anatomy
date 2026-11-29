@@ -1,17 +1,32 @@
 .badge {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-1);
   min-width: 0;
   margin: 0;
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
-/* Centered on the first line of the text, which can wrap under a long folder name. */
 .icon {
   flex: none;
-  margin-top: 2px;
+}
+
+/* One line: the folder name is cut with an ellipsis, never the file after it. */
+.path {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rest {
+  flex: none;
 }
