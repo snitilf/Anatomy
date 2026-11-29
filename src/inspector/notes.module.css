@@ -133,11 +133,12 @@
   padding-left: var(--indent, calc(var(--space-2) + var(--row-lead)));
 }
 
-/* Where the note stands against this revision: glyph on edge A (16px), text and buttons on edge B (36px). */
+/* Where the note stands against this revision: glyph on edge A (16px), text and buttons on edge B (36px). The list it
+   sits in reaches 8px past both edges of the panel, so the right padding brings its lines back to the right edge. */
 .state {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-1) 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
 }
 
 .stateLine {
@@ -162,11 +163,11 @@
   margin-top: 1px;
 }
 
-/* The agent's answer: neutral and flat, text and actions aligned on edge B (36px). */
+/* The agent's answer: neutral and flat, text and actions aligned on edge B (36px), lines ending on the right edge. */
 .answer {
   display: grid;
   gap: 2px;
-  padding: 2px 0 0 var(--indent, calc(var(--space-2) + var(--row-lead)));
+  padding: 2px var(--space-2) 0 var(--indent, calc(var(--space-2) + var(--row-lead)));
 }
 
 .answerHead {
@@ -251,6 +252,11 @@
 .feedItem {
   display: grid;
   gap: var(--space-1);
+}
+
+/* The note field that takes the place of the words in a card spans the panel's content edges, as the words did. */
+.feedItem > .editor {
+  margin-inline: var(--space-2);
 }
 
 /* The first action's text sits on edge B: the link's own padding is the step back. */
