@@ -448,14 +448,18 @@
 
 /*
  * The Parts table: the column header and every row are separate grids on one set of tracks, so each column keeps one
- * left and one right edge from the header down. The name track has one width on every board, wide enough for a long
- * name, so the summary yields before a name does, and a name cell keeps one gap of air on its right, so a name ends
- * 16 before its summary while every other column is 8 apart. Each figure column is as wide as its header word, and
- * the trailing slot after them puts the last figure one trail inside the column edge (R - 20).
+ * left and one right edge from the header down. The name track is 200 on every board, wide enough for a long name,
+ * so the summary yields before a name does, and a name cell keeps one gap of air on its right, so a name ends 16
+ * before its summary while every other column is 8 apart. Each figure column holds an icon and three digits and its
+ * header word with room to spare, and the trailing slot after them puts the last figure one trail inside the column
+ * edge (R - 20).
  * The column header sticks to the top of the page, and each group head sticks under it.
  */
 .parts {
-  --parts-columns: clamp(160px, 28%, 220px) minmax(0, 1fr) 42px 32px 34px calc(var(--row-trail) - var(--space-2));
+  --parts-name: 200px;
+  --parts-figure: 40px;
+  --parts-lesson: 44px;
+  --parts-columns: var(--parts-name) minmax(0, 1fr) var(--parts-lesson) var(--parts-figure) var(--parts-figure) calc(var(--row-trail) - var(--space-2));
   --parts-header: var(--space-6);
 }
 
