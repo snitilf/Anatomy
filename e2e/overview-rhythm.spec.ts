@@ -669,7 +669,7 @@ test.describe('the Parts table', () => {
       const head = el.querySelectorAll('[data-section="parts"] [data-head]')[1]!
       el.scrollTop += head.getBoundingClientRect().top - el.getBoundingClientRect().top + 120
     })
-    await second.locator('[data-row]').nth(5).focus({ preventScroll: true } as never)
+    await second.locator('[data-row]').nth(5).focus()
     for (let i = 0; i < 6; i++) await page.keyboard.press('k')
     const head = second.locator('[data-head]')
     await expect(head).toBeFocused()
@@ -742,6 +742,7 @@ test.describe('the Parts table', () => {
     for (const s of m.slots) expect(s.inkLeft, `${s.slot}: the icon and figure inside the column`).toBeGreaterThanOrEqual(s.left - 0.5)
     for (const w of m.words) expect(w.width - w.text, `the header word ${w.word}: room to spare in its column`).toBeGreaterThanOrEqual(1.5)
   })
+
   test('a right-to-left name or summary keeps its start in view and cuts at its end', async ({ page }) => {
     const overview = await openBoard(page, BOARDS[1]!, { width: 1440, height: 900 })
     const dirs = await overview.locator('[data-part-title], [data-part-summary], [data-section="parts"] [class*="groupLabel"]').evaluateAll((els) => [...new Set(els.map((el) => el.getAttribute('dir')))])
