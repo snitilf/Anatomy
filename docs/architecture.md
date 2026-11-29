@@ -596,9 +596,11 @@ Figures end one row trail (20 px) inside the column's right edge, and a pair's m
 Its edge is an inset ring, not a border, so its glyphs, words, and button sit 12 px inside it.
 The Parts section has a quiet filter input and a column header row ("Part", "What it does", "Lesson", "Open", "Yours").
 The header and every row are separate grids on one set of tracks, so each column keeps one left and one right edge from the header down.
-The name track has one width on every board (`clamp(160px, 28%, 220px)`, about 194 px in the 720 px column), so a long name is whole and the summary yields first.
-A name ends at least 16 px before its summary, the other columns are 8 px apart, each figure column is as wide as its header word, and the last one ends one row trail inside the column edge.
-The column header sticks to the top of the page while the Parts section is in view, and each group head sticks under it; J and K bring a row into view below both.
+The name track is 200 px on every board, so a long name is whole and the summary yields first.
+A name ends at least 16 px before its summary, the other columns are 8 px apart, each figure column holds an icon and a three-digit count, and the last one ends one row trail inside the column edge.
+Names, summaries, and group labels take their direction from their own text, so a right-to-left name keeps its start and cuts at its end.
+The column header sticks to the top of the page while the Parts section is in view, and each group head sticks under it; both span the rows that pass under them.
+A row or group head brought into view by J, K, the arrow keys, or Tab lands below both heads and above the page bottom with room for its focus ring.
 On a phone the column header hides, each row shows its name over its summary, and the group heads stick to the top.
 Part names align with their group label, connection counts ("N in, M out") live in the row's accessible name and tooltip, and the source icon appears on a row only for undecided agent proposals.
 
