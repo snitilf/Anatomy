@@ -1,7 +1,7 @@
 import { Graph, layout } from '@dagrejs/dagre'
 import type { Board } from '../board/schema'
 import { MAX_WIDTH, narrowest } from '../canvas/labelPlacement'
-import { checkLines } from '../canvas/crossings'
+import { checkLines, type LineCheck } from '../canvas/crossings'
 import { measuringByTable } from '../canvas/textMeasure'
 import type { Point, Size } from './geometry'
 import { FAR_PARTS, groupPadding } from './groupArea'
@@ -695,9 +695,12 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
     const level = Math.max(...ranked.map((c) => c.level))
     const close = ranked.filter((c) => c.size <= smallest + ROUTED_BAND && c.level === level).slice(0, ROUTED)
     let chosen = (close[0] ?? ranked[0]) as (typeof ranked)[number]
+    // The labels with no place in the chosen layout, when it was drawn to compare it: making room starts from them.
+    let unplaced: readonly string[] | undefined
     if (close.length > 1) {
-      const tangles = close.map((c) => {
-        const check = checkLines(board, rectsOf(c.out), loops)
+      const checks = close.map((c) => checkLines(board, rectsOf(c.out), loops))
+      const tangles = close.map((c, i) => {
+        const check = checks[i] as LineCheck
         return check.crossings + BACKWARD_TANGLE * (backwardOf(c.out) ?? 0) + 3 * check.unplaced.length
       })
       const cleanest = Math.min(...tangles)
@@ -706,10 +709,11 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
         if ((tangles[i] as number) <= cleanest * TANGLE_SLACK + 1 && c.size < chosenSize - 1e-9) {
           chosen = c
           chosenSize = c.size
+          unplaced = (checks[i] as LineCheck).unplaced
         }
       })
     }
-    return makeRoom(board, chosen.out, sizeOf, loops, ROOM_STEP)
+    return makeRoom(board, chosen.out, sizeOf, loops, ROOM_STEP, unplaced)
   } finally {
     dagreMemo = undefined
   }
@@ -723,13 +727,15 @@ const ROOM_STEP = 32
 /**
  * Opens the gap a label could not find a place in. For a connection between cards side by side, every card that starts
  * right of the left card moves right; between cards one above the other, every card that starts below the upper card
- * moves down. Nothing else moves, so no two cards get closer. Repeats while labels still find no place.
+ * moves down. Nothing else moves, so no two cards get closer. Repeats while labels still find no place. `known` is the
+ * labels with no place in the start layout, when the caller has already drawn it.
  */
-function makeRoom(board: Board, start: Record<string, Point>, sizeOf: (id: string) => Size, skip: ReadonlySet<string>, step: number): Record<string, Point> {
+function makeRoom(board: Board, start: Record<string, Point>, sizeOf: (id: string) => Size, skip: ReadonlySet<string>, step: number, known?: readonly string[]): Record<string, Point> {
   let out = start
   for (let pass = 0; pass < ROOM_PASSES; pass++) {
     const rects = Object.fromEntries(Object.entries(out).map(([id, p]) => [id, { ...p, ...sizeOf(id) }]))
-    const { unplaced } = checkLines(board, rects, skip)
+    // The first pass draws the start layout, which the caller may have drawn already (`known`).
+    const unplaced = pass === 0 && known !== undefined ? known : checkLines(board, rects, skip).unplaced
     if (unplaced.length === 0) break
     const across = new Set<number>()
     const down = new Set<number>()
