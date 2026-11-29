@@ -221,7 +221,7 @@ test('the Open menu rows keep one lead, with every row icon drawn at the size of
  */
 const WORST = 'e2e/fixtures/worst-text.board.json'
 
-/** For every Start here row under `scope` whose title wraps: its lines, the glyph and figure offsets from the first
+/** For every Start here row under `scope` whose title wraps: its lines, the glyph, figure, and arrow offsets from the first
  * line's middle, and the air above and below the text against a one-line row's. */
 function wrappedStartRows(page: Page, scope: string) {
   return page.locator(scope).first().evaluate((root) => {
@@ -240,6 +240,9 @@ function wrappedStartRows(page: Page, scope: string) {
         const title = middle(row.querySelector('span')!)
         const glyph = row.querySelector('svg')!.getBoundingClientRect()
         const meta = middle(row.querySelector('[class*="meta"]')!)
+        // The arrow, on a row that has one: the last of its icons, after the glyph.
+        const icons = row.querySelectorAll('svg')
+        const go = icons.length > 1 ? icons[icons.length - 1]!.getBoundingClientRect() : undefined
         const text = row.querySelector('span')!.getBoundingClientRect()
         const size = Number.parseFloat(getComputedStyle(row).minHeight)
         return {
@@ -247,6 +250,7 @@ function wrappedStartRows(page: Page, scope: string) {
           lines: title.lines,
           glyph: (glyph.top + glyph.bottom) / 2 - title.mid,
           meta: meta.mid - title.mid,
+          go: go ? (go.top + go.bottom) / 2 - title.mid : undefined,
           above: text.top - box.top,
           below: box.bottom - text.bottom,
           air: (size - title.lh) / 2,
@@ -258,7 +262,9 @@ function wrappedStartRows(page: Page, scope: string) {
 
 function expectFirstLine(rows: Awaited<ReturnType<typeof wrappedStartRows>>, where: string) {
   expect(rows.length, `${where}: Start here rows that wrap`).toBeGreaterThan(0)
+  expect(rows.filter((r) => r.go !== undefined).length, `${where}: wrapping rows with an arrow`).toBeGreaterThan(0)
   for (const r of rows) {
+    if (r.go !== undefined) expect(Math.abs(r.go), `${where}: ${r.id} (${r.lines} lines) arrow from its first line's middle, ${r.go}`).toBeLessThanOrEqual(1)
     expect(Math.abs(r.glyph), `${where}: ${r.id} (${r.lines} lines) glyph from its first line's middle, ${r.glyph}`).toBeLessThanOrEqual(1)
     expect(Math.abs(r.meta), `${where}: ${r.id} (${r.lines} lines) figure from its first line's middle, ${r.meta}`).toBeLessThanOrEqual(1)
     expect(Math.abs(r.above - r.air), `${where}: ${r.id} air above the text, ${r.above} against ${r.air}`).toBeLessThanOrEqual(1)

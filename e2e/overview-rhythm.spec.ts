@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { open } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
-import { expectEdge, expectNear, fontsReady } from './geometry.ts'
+import { expectEdge, expectNear, fontsReady, pixel } from './geometry.ts'
 
 /*
  * The Overview's rhythm, headings, and edges (the design pass, decisions 1.1 to 1.3 and the ledger rows O-1 to O-5,
@@ -17,7 +17,7 @@ import { expectEdge, expectNear, fontsReady } from './geometry.ts'
 
 const EXAMPLE = 'src/examples/claude-code-harness.board.json'
 
-type BoardName = 'example' | 'worst-text' | 'every-state' | 'sixty-parts'
+type BoardName = 'example' | 'worst-text' | 'every-state' | 'sixty-parts' | 'url-shortener'
 const BOARDS: { name: BoardName; file: string }[] = [
   { name: 'example', file: EXAMPLE },
   { name: 'worst-text', file: 'e2e/fixtures/worst-text.board.json' },
@@ -444,6 +444,33 @@ function partsColumns(page: Page) {
   })
 }
 
+const SHORTENER: { name: BoardName; file: string } = { name: 'url-shortener', file: 'e2e/fixtures/url-shortener.board.json' }
+
+/** The focus ring's width: a row stepped onto keeps this much clear of the sticky heads and the page bottom. */
+const RING = 2
+
+/** Each part row's name-to-summary air, from the last visible thing in the name cell: the name's text, cut at its
+ * own box where the ellipsis is drawn, or the proposal mark after it. */
+function nameToSummary(rows: Element[]) {
+  return rows.map((row) => {
+    const title = row.querySelector('[data-part-title]')!
+    const range = document.createRange()
+    range.selectNodeContents(title)
+    const mark = title.nextElementSibling
+    const end = Math.max(Math.min(range.getBoundingClientRect().right, title.getBoundingClientRect().right), mark ? mark.getBoundingClientRect().right : 0)
+    return { id: row.getAttribute('data-row')!, mark: mark !== null, gap: row.querySelector('[data-part-summary]')!.getBoundingClientRect().left - end }
+  })
+}
+
+/** The focused part row's box, the bottom of the group head above it, and the bottom of the page's scrollport. */
+function ringFrame(page: Page) {
+  return page.getByTestId('overview').evaluate((el) => {
+    const row = document.activeElement!.closest('[data-row]')!
+    const r = row.getBoundingClientRect()
+    return { top: r.top, bottom: r.bottom, under: row.closest('ul')!.previousElementSibling!.getBoundingClientRect().bottom, end: el.getBoundingClientRect().top + el.clientHeight }
+  })
+}
+
 test.describe('the Parts table', () => {
   for (const board of [BOARDS[0]!, BOARDS[1]!, BOARDS[2]!]) {
     for (const size of WIDTHS) {
@@ -480,35 +507,23 @@ test.describe('the Parts table', () => {
     })
   }
 
-  test('the name column keeps one width whatever the names, and a long name yields only its own cell', async ({ page }) => {
+  test('the name column is 200 wide on every board at every width, and a long name yields only its own cell', async ({ page }) => {
     for (const size of WIDTHS) {
-      const widths: number[] = []
       for (const board of [BOARDS[0]!, BOARDS[1]!, SIXTY]) {
         const overview = await openBoard(page, board, size)
         const w = await overview.locator('[data-parts-header] > :first-child').evaluate((el) => el.getBoundingClientRect().width)
-        expect(w, `${board.name} at ${size.name}: name column`).toBeGreaterThanOrEqual(160)
-        expect(w, `${board.name} at ${size.name}: name column`).toBeLessThanOrEqual(220)
-        widths.push(w)
+        expectNear(w, 200, `${board.name} at ${size.name}: name column`)
       }
-      for (const w of widths) expectNear(w, widths[0]!, `${size.name}: the name column on every board`)
     }
   })
 
-  for (const board of [BOARDS[0]!, BOARDS[1]!, SIXTY]) {
+  for (const board of [BOARDS[0]!, BOARDS[1]!, SIXTY, SHORTENER]) {
     test(`${board.name}: a name ends at least 16 before its summary`, async ({ page }) => {
       for (const size of WIDTHS) {
         const overview = await openBoard(page, board, size)
-        const gaps = await overview.locator('[data-row^="part:"]').evaluateAll((rows) =>
-          rows.map((row) => {
-            const title = row.querySelector('[data-part-title]')!
-            const range = document.createRange()
-            range.selectNodeContents(title)
-            // A cut name ends at its own box, where the ellipsis is drawn.
-            const end = Math.min(range.getBoundingClientRect().right, title.getBoundingClientRect().right)
-            return { id: row.getAttribute('data-row')!, gap: row.querySelector('[data-part-summary]')!.getBoundingClientRect().left - end }
-          }),
-        )
+        const gaps = await overview.locator('[data-row^="part:"]').evaluateAll(nameToSummary)
         for (const g of gaps) expect(g.gap, `${board.name} at ${size.name}: ${g.id} name to summary`).toBeGreaterThanOrEqual(15.5)
+        if (board.name === 'url-shortener') expect(gaps.filter((g) => g.mark).length, 'rows with a proposal mark after the name').toBeGreaterThan(0)
       }
     })
   }
@@ -528,37 +543,219 @@ test.describe('the Parts table', () => {
       })
       expectNear(m.top, m.page, `${size.name}: the column header against the page's top`)
       expectNear((await second.boundingBox())!.y, m.bottom, `${size.name}: the second group head against the header's bottom`)
-      // The header paints over the rows that pass under it.
+      // The header paints over the rows that pass under it, and the group head over the rows under it.
       const bg = await overview.locator('[data-parts-header]').evaluate((el) => getComputedStyle(el).backgroundColor)
       expect(bg, `${size.name}: the header background`).not.toBe('rgba(0, 0, 0, 0)')
+      const hits = await overview.evaluate((el) => {
+        const header = el.querySelector('[data-parts-header]')!.getBoundingClientRect()
+        const head = el.querySelectorAll('[data-section="parts"] h3')[1]!.getBoundingClientRect()
+        const x = header.left + header.width / 2
+        return {
+          header: document.elementFromPoint(x, (header.top + header.bottom) / 2)?.closest('[data-parts-header]') !== null,
+          head: document.elementFromPoint(x, (head.top + head.bottom) / 2)?.closest('h3') !== null,
+        }
+      })
+      expect(hits, `${size.name}: what is on top of the rows`).toEqual({ header: true, head: true })
     })
   }
 
-  test('K onto a row under the sticky headers brings the whole row into view at once under reduced motion', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
+  test('a stuck group head is as wide as the rows that pass under it, and both heads cover the focus ring of a row under them', async ({ page }) => {
     const overview = await openBoard(page, SIXTY, { width: 1440, height: 900 })
     const rows = overview.locator('[data-row^="part:"]')
-    const start = rows.nth(20)
-    await start.focus()
+    await rows.nth(19).focus()
     await page.keyboard.press('j')
-    await expect(rows.nth(21)).toBeFocused()
-    await page.keyboard.press('k')
-    await expect(start).toBeFocused()
-    // Put the row above the focused one under the column header and the group head, then step up onto it.
-    await overview.evaluate((el, id) => {
-      const row = el.querySelector(`[data-row="${id}"]`)!
-      el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - 40
-    }, (await start.getAttribute('data-row'))!)
-    await page.keyboard.press('k')
-    const target = rows.nth(19)
+    const target = rows.nth(20)
     await expect(target).toBeFocused()
-    const m = await overview.evaluate((el, id) => {
-      const row = el.querySelector(`[data-row="${id}"]`)!.getBoundingClientRect()
-      const group = el.querySelector(`[data-row="${id}"]`)!.closest('ul')!.previousElementSibling!.getBoundingClientRect()
-      return { top: row.top, bottom: row.bottom, under: group.bottom, end: el.getBoundingClientRect().bottom }
-    }, (await target.getAttribute('data-row'))!)
-    expect(m.top, 'the row top against the bottom of the group head above it').toBeGreaterThanOrEqual(m.under - 0.5)
-    expect(m.bottom, 'the row bottom against the page bottom').toBeLessThanOrEqual(m.end + 0.5)
+    const id = (await target.getAttribute('data-row'))!
+    // The focused row under the group head, then under the column header.
+    for (const under of ['group head', 'column header'] as const) {
+      const m = await overview.evaluate(
+        (el, [id, under]) => {
+          const row = el.querySelector(`[data-row="${id}"]`)!
+          const head = row.closest('ul')!.previousElementSibling!
+          const header = el.querySelector('[data-parts-header]')!
+          // Where each head sticks: the column header at the page top, the group head at the header's bottom.
+          const stuck = el.getBoundingClientRect().top + (under === 'group head' ? header.getBoundingClientRect().height : 0)
+          el.scrollTop += row.getBoundingClientRect().top - stuck
+          const r = row.getBoundingClientRect()
+          const c = (under === 'group head' ? head : header).getBoundingClientRect()
+          return { row: { left: r.left, right: r.right, top: r.top }, cover: { left: c.left, right: c.right, top: c.top, bottom: c.bottom } }
+        },
+        [id, under] as const,
+      )
+      expectNear(m.row.top, m.cover.top, `the row under the ${under}`)
+      expectNear(m.cover.left, m.row.left, `the ${under}'s left edge against the row's`)
+      expectNear(m.cover.right, m.row.right, `the ${under}'s right edge against the row's`)
+      const y = Math.round((m.cover.top + m.cover.bottom) / 2)
+      const page_ = await pixel(page, Math.round(m.row.left) - 8, y)
+      for (const x of [Math.floor(m.row.left) - 1, Math.ceil(m.row.right)]) expect(await pixel(page, x, y), `the ring beside the ${under} at x ${x}`).toEqual(page_)
+    }
+  })
+
+  for (const [key, step] of [
+    ['k', -1],
+    ['ArrowUp', -1],
+    ['j', 1],
+    ['ArrowDown', 1],
+  ] as const) {
+    test(`${key} onto a row under the sticky heads or past the page bottom lands it in view with its whole ring, at once under reduced motion`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const overview = await openBoard(page, SIXTY, { width: 1440, height: 900 })
+      const rows = overview.locator('[data-row^="part:"]')
+      const start = rows.nth(20)
+      await start.focus()
+      await page.keyboard.press(step < 0 ? 'j' : 'k')
+      await page.keyboard.press(step < 0 ? 'k' : 'j')
+      await expect(start).toBeFocused()
+      // Put the row the key steps onto under the column header and the group head, or just past the page bottom.
+      await overview.evaluate(
+        (el, [id, step]) => {
+          const row = el.querySelector(`[data-row="${id}"]`)!.getBoundingClientRect()
+          const page = el.getBoundingClientRect()
+          if (step < 0) el.scrollTop += row.top - page.top - 40
+          else el.scrollTop += row.bottom - (page.top + el.clientHeight) + 4
+        },
+        [(await start.getAttribute('data-row'))!, step] as const,
+      )
+      await page.keyboard.press(key)
+      await expect(rows.nth(20 + step)).toBeFocused()
+      const m = await ringFrame(page)
+      expect(m.top, `${key}: the row top against the bottom of the group head above it, one ring clear`).toBeGreaterThanOrEqual(m.under + RING - 0.5)
+      expect(m.bottom, `${key}: the row bottom against the page bottom, one ring clear`).toBeLessThanOrEqual(m.end - RING + 0.5)
+    })
+  }
+
+  test('Tab and Shift+Tab onto the remembered row under the sticky heads bring it below them with its whole ring', async ({ page }) => {
+    const overview = await openBoard(page, SIXTY, { width: 1440, height: 900 })
+    const rows = overview.locator('[data-row^="part:"]')
+    await rows.nth(19).focus()
+    await page.keyboard.press('j')
+    const target = rows.nth(20)
+    await expect(target).toBeFocused()
+    const id = (await target.getAttribute('data-row'))!
+    for (const [key, from] of [
+      ['Tab', 'its own group head'],
+      ['Shift+Tab', 'the next group head'],
+    ] as const) {
+      await overview.evaluate(
+        (el, [id, from]) => {
+          const row = el.querySelector(`[data-row="${id}"]`)!
+          el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - 40
+          const group = row.closest('ul')!.parentElement!
+          const head = (from === 'its own group head' ? group : group.nextElementSibling!).querySelector<HTMLElement>('[data-head]')!
+          head.focus({ preventScroll: true })
+        },
+        [id, from] as const,
+      )
+      await page.keyboard.press(key)
+      await expect(target, `${key} from ${from}`).toBeFocused()
+      const m = await ringFrame(page)
+      expect(m.top, `${key} from ${from}: the row top against the bottom of the group head above it, one ring clear`).toBeGreaterThanOrEqual(m.under + RING - 0.5)
+    }
+  })
+
+  test('K onto a stuck group head keeps its whole focus ring in view, above it as beside it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const overview = await openBoard(page, SIXTY, { width: 1440, height: 900 })
+    const second = overview.locator('[data-section="parts"] > div:has(> h3)').nth(1)
+    // The second group head stuck under the column header, its first rows passed under them.
+    await overview.evaluate((el) => {
+      const head = el.querySelectorAll('[data-section="parts"] [data-head]')[1]!
+      el.scrollTop += head.getBoundingClientRect().top - el.getBoundingClientRect().top + 120
+    })
+    await second.locator('[data-row]').nth(5).focus({ preventScroll: true } as never)
+    for (let i = 0; i < 6; i++) await page.keyboard.press('k')
+    const head = second.locator('[data-head]')
+    await expect(head).toBeFocused()
+    const m = await head.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left, top: r.top, bottom: r.bottom }
+    })
+    const ring = await pixel(page, Math.floor(m.left) - 1, Math.round((m.top + m.bottom) / 2))
+    expect(await pixel(page, Math.round(m.left) + 60, Math.floor(m.top) - 1), 'the ring above the group head').toEqual(ring)
+  })
+
+  test('J and K step across a group head, and stop at the first head and the last row', async ({ page }) => {
+    const overview = await openBoard(page, SIXTY, { width: 1440, height: 900 })
+    const heads = overview.locator('[data-section="parts"] [data-head]')
+    const first = overview.locator('[data-section="parts"] > div:has(> h3)').nth(0)
+    const second = overview.locator('[data-section="parts"] > div:has(> h3)').nth(1)
+    await heads.first().focus()
+    await page.keyboard.press('k')
+    await expect(heads.first(), 'K on the first head').toBeFocused()
+    await page.keyboard.press('j')
+    await expect(first.locator('[data-row]').first(), 'J from the first head').toBeFocused()
+    await first.locator('[data-row]').last().focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(heads.nth(1), 'ArrowDown from the last row of a group').toBeFocused()
+    await page.keyboard.press('j')
+    await expect(second.locator('[data-row]').first(), 'J from a group head').toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(heads.nth(1), 'ArrowUp from the first row of a group').toBeFocused()
+    await page.keyboard.press('k')
+    await expect(first.locator('[data-row]').last(), 'K from a group head').toBeFocused()
+    const last = overview.locator('[data-row^="part:"]').last()
+    await last.focus()
+    await page.keyboard.press('j')
+    await expect(last, 'J on the last row').toBeFocused()
+  })
+
+  test('a figure of three digits and every header word fit their columns, with room to spare for the words', async ({ page }) => {
+    const { text, layer } = await everyState()
+    const board = JSON.parse(text) as { items: { id: string; kind: string; text: string; about: string }[] }
+    board.items = Array.from({ length: 100 }, (_, i) => ({ id: `q-many-${i}`, kind: 'question', text: `Open question number ${i + 1}.`, about: 'web-form' }))
+    const note = layer.notes[0]!
+    for (let i = 0; i < 120; i++) layer.notes.push({ ...note, id: `note-many${String(i).padStart(3, '0')}` })
+    await seedFolder(page, JSON.stringify(board), layer)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Open folder' }).click()
+    await expect(page.locator('[data-detail]')).toBeAttached()
+    if ((await page.getByTestId('overview').count()) === 0) await page.getByRole('tab', { name: 'Overview' }).click()
+    const overview = page.getByTestId('overview')
+    await expect(overview.locator('[data-row="part:web-form"]')).toBeVisible()
+    await fontsReady(page)
+    const m = await overview.evaluate((root) => {
+      const ink = (el: Element) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const r = range.getBoundingClientRect()
+        return { left: r.left, right: r.right, width: r.width }
+      }
+      const row = root.querySelector('[data-row="part:web-form"]')!
+      const slots = [...row.querySelectorAll('[data-slot]')].map((slot) => {
+        const box = slot.getBoundingClientRect()
+        const seen = [...slot.children].filter((c) => !c.classList.contains('sr-only')).map((c) => c.getBoundingClientRect())
+        return { slot: slot.getAttribute('data-slot')!, text: slot.textContent, left: box.left, right: box.right, inkLeft: Math.min(...seen.map((r) => r.left), box.right) }
+      })
+      const words = [...root.querySelector('[data-parts-header]')!.children].slice(2, 5).map((c) => ({ word: c.textContent, width: c.getBoundingClientRect().width, text: ink(c).width }))
+      return { slots, words }
+    })
+    expect(m.slots.find((s) => s.slot === 'open')!.text, 'the open figure').toContain('100')
+    expect(m.slots.find((s) => s.slot === 'notes')!.text, 'the notes figure').toContain('121')
+    for (const s of m.slots) expect(s.inkLeft, `${s.slot}: the icon and figure inside the column`).toBeGreaterThanOrEqual(s.left - 0.5)
+    for (const w of m.words) expect(w.width - w.text, `the header word ${w.word}: room to spare in its column`).toBeGreaterThanOrEqual(1.5)
+  })
+  test('a right-to-left name or summary keeps its start in view and cuts at its end', async ({ page }) => {
+    const overview = await openBoard(page, BOARDS[1]!, { width: 1440, height: 900 })
+    const dirs = await overview.locator('[data-part-title], [data-part-summary], [data-section="parts"] [class*="groupLabel"]').evaluateAll((els) => [...new Set(els.map((el) => el.getAttribute('dir')))])
+    expect(dirs, 'the direction of names, summaries, and group labels').toEqual(['auto'])
+    const m = await overview.locator('[data-row="part:ar-2"]').evaluate((row) =>
+      ['[data-part-title]', '[data-part-summary]'].map((sel) => {
+        const el = row.querySelector(sel)!
+        const range = document.createRange()
+        range.setStart(el.firstChild!, 0)
+        range.setEnd(el.firstChild!, 1)
+        const first = range.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        return { sel, cut: el.scrollWidth > el.clientWidth, first: { left: first.left, right: first.right }, box: { left: box.left, right: box.right } }
+      }),
+    )
+    for (const c of m) {
+      expect(c.cut, `${c.sel} of ar-2 is long enough to cut`).toBe(true)
+      expect(c.first.left, `${c.sel} of ar-2: its first letter inside the cell`).toBeGreaterThanOrEqual(c.box.left - 0.5)
+      expect(c.first.right, `${c.sel} of ar-2: its first letter inside the cell`).toBeLessThanOrEqual(c.box.right + 0.5)
+    }
   })
 })
 
@@ -582,5 +779,17 @@ test.describe('the Parts table on a phone', () => {
         expectNear(r.summary.left, r.title.left, `${board.name}: ${r.id} summary on the name's edge`)
       }
     }
+  })
+
+  test('the group head in view sticks to the top of the page, over the rows under it', async ({ page }) => {
+    const overview = await openBoard(page, SIXTY)
+    const m = await overview.evaluate((el) => {
+      const head = el.querySelectorAll('[data-section="parts"] h3')[1]!
+      el.scrollTop += head.getBoundingClientRect().top - el.getBoundingClientRect().top + 120
+      const r = head.getBoundingClientRect()
+      return { page: el.getBoundingClientRect().top, top: r.top, onTop: document.elementFromPoint(r.left + r.width / 2, (r.top + r.bottom) / 2)?.closest('h3') === head }
+    })
+    expectNear(m.top, m.page, 'the group head against the top of the page')
+    expect(m.onTop, 'the group head paints over the rows').toBe(true)
   })
 })
