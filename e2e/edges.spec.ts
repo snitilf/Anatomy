@@ -10,8 +10,7 @@ import { box, expectEdge, fontsReady, textBox, textLeft, textRight } from './geo
  * S-2, S-5, M-2, T-2). One shipped example, the longest-text board, and the busiest parts board, at a wide and a
  * one-column width: the rules must hold on every board, not on one tuned board.
  *
- * The sidebar's own Start here alignment (icons on the panel edge) lands with the sidebar bleed of a later slice;
- * here the rows are measured against their own box, which this slice's rules own.
+ * In the sidebar, the Start here list bleeds like every other list of rows, so its icons sit on the panel's content edge.
  */
 
 const EXAMPLE = 'src/examples/claude-code-harness.board.json'
@@ -79,26 +78,30 @@ test('the Overview keeps its edges: links on the title edge, row text one lead i
   }
 })
 
-test('the sidebar holds one lead and one trailing edge inside every Start here row', async ({ page }) => {
+test('the sidebar Start here rows put icons on the panel edge, text one lead in, and figures one trail in', async ({ page }) => {
   // The example board has both a walkthrough and a lesson, so the list holds both row kinds.
   for (const size of WIDTHS) {
     await page.setViewportSize(size)
     await open(page, EXAMPLE)
+    await fontsReady(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    // Edge A and the right edge are the panel's content box, which the board title spans.
+    const content = await box(sidebar.getByRole('heading', { level: 2 }))
     // The Start here group is a labelled region, whatever the count in its heading.
     const start = sidebar.getByRole('region', { name: 'Start here' })
     await expect(start).toBeVisible()
+    expectEdge(await textLeft(start.getByRole('heading').locator('span').first()), content.left, `${size.name}: Start here heading`)
     const rows = start.locator('[data-row^="walk:"], [data-row^="lesson:"]')
     const count = await rows.count()
     expect(count, `${size.name}: Start here rows`).toBeGreaterThan(0)
     for (let i = 0; i < count; i++) {
       const row = rows.nth(i)
       const kind = (await row.getAttribute('data-row'))!.startsWith('walk') ? 'walk' : 'lesson'
-      const rowBox = await box(row)
-      // Measured against the row's own box: the panel's bleed around the list is a later slice.
-      expectEdge(await textLeft(row.locator('span').first()), rowBox.left + 8 + 20, `${size.name}: ${kind} row text`)
+      const icon = await box(row.locator('svg').first())
+      expectEdge((icon.left + icon.right) / 2, content.left + 6, `${size.name}: ${kind} row icon center`)
+      expectEdge(await textLeft(row.locator('span').first()), content.left + 20, `${size.name}: ${kind} row text`)
       const meta = kind === 'walk' ? row.getByText(/\d+ steps?/) : row.getByText(/^on /)
-      expectEdge(await textRight(meta), rowBox.right - 8 - 20, `${size.name}: ${kind} row figure`)
+      expectEdge(await textRight(meta), content.right - 20, `${size.name}: ${kind} row figure`)
     }
   }
 })

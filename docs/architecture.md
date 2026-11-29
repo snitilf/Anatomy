@@ -229,6 +229,9 @@ After a send, the Send button reads **Waiting for the agent** while the revision
 A higher revision ends the wait, and a new note takes the button back as the primary action.
 The wait comes from `layer.sent`, so a reload keeps it.
 
+A new revision starts the sidebar at the top, on Details and on Review, where the view says what changed.
+While the user writes in a field in the sidebar, it stays where it is, and a change to the user's own items never moves it.
+
 A changed part, connection, or the board shows what changed in its details, under "Changed in revision N" (`RevisionChange`; the word comparison in `RevisionFields` loads the first time one is opened).
 `fieldChanges` in `src/inspector/fieldChanges.ts` lists the fields that differ in plain words, with the old words and the new.
 `diffText` in `src/inspector/textDiff.ts` compares them by word, with no library, and marks the words that left (struck through) and the words that came (underlined), so the change reads without color.
@@ -642,9 +645,19 @@ For this reason, an item restored from the archive stays restored when the same 
 The Review tab lists these things:
 
 - The answers that wait for a decision, each with Keep, Dismiss, and Reply, and the adopted items of this revision under them.
+- The notes whose part changed (possibly outdated) and the notes and links whose part left the board (needs relinking).
 - Each moved connection with its old ends.
 - The ends that the user asked for, and whether the board now has them.
 - The rest of the archive, which the user can restore.
+
+Each item is listed in one group only (`reviewGroups` in `src/notes/review.ts`), and the counts of the tab and of Needs you count it once.
+An item whose answer waits is listed under Answers, and when its target also changed or left the board, that line and its actions (Still true and Edit, or Attach to and Delete) show inside the same card.
+A card reads from the top: the user's words beside the amber glyph of their kind, the status and the agent's answer one step in, then Keep, Dismiss, and Reply, which are always in view.
+Every action in a card hands the focus on.
+Still true and Attach to leave it on the card's Keep, and the note field's Save, Cancel, and Escape leave it on the card's words.
+Keep, Dismiss, and Delete remove the card, so the focus moves to the next card, or the one before when it was the last.
+The panel's title, Review, is its `h2`, so the groups under it are `h3` and their sub-heads `h4`.
+A group heading is named by its title alone; its count is part of the toggle's name.
 
 ## Export file
 

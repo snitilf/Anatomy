@@ -74,8 +74,29 @@ function decode(value: string): Target {
   return { type, id }
 }
 
-/** Where the note stands against the open revision: a neutral history line, or a danger line when its target left. */
-function StatusLine({ note, status, board, onEdit }: { note: Note; status: Exclude<NoteStatus, 'current'>; board: Board; onEdit: () => void }) {
+/**
+ * Where the note stands against the open revision: a neutral history line, or a danger line when its target left.
+ * Edit is gone while the note's field is open (`editing`), as the note's own tools are.
+ * `onSettled` runs after Still true or Attach to, which take the line away. `onRemove` runs just before Delete, while the
+ * note is still there, and what it returns runs after it, so a caller can hand the focus on.
+ */
+export function StatusLine({
+  note,
+  status,
+  board,
+  onEdit,
+  editing = false,
+  onSettled,
+  onRemove,
+}: {
+  note: Note
+  status: Exclude<NoteStatus, 'current'>
+  board: Board
+  onEdit: () => void
+  editing?: boolean | undefined
+  onSettled?: (() => void) | undefined
+  onRemove?: (() => () => void) | undefined
+}) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const previous = useAppStore((s) => s.previousBoard)
@@ -91,12 +112,21 @@ function StatusLine({ note, status, board, onEdit }: { note: Note; status: Exclu
           </span>
         </p>
         <div className={styles.stateActions}>
-          <button type="button" className={clsx(buttons.button, buttons.small)} onClick={() => dispatch({ type: 'noteConfirmed', id: note.id, now: new Date() })}>
+          <button
+            type="button"
+            className={clsx(buttons.button, buttons.small)}
+            onClick={() => {
+              dispatch({ type: 'noteConfirmed', id: note.id, now: new Date() })
+              onSettled?.()
+            }}
+          >
             Still true
           </button>
-          <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={onEdit}>
-            Edit
-          </button>
+          {!editing && (
+            <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={onEdit}>
+              Edit
+            </button>
+          )}
         </div>
       </div>
     )
@@ -113,14 +143,19 @@ function StatusLine({ note, status, board, onEdit }: { note: Note; status: Exclu
           trigger="Attach to"
           placeholder="Search parts and connections"
           items={targetItems(board)}
-          onPick={(value) => dispatch({ type: 'noteRelinked', id: note.id, target: decode(value), now: new Date() })}
+          onPick={(value) => {
+            dispatch({ type: 'noteRelinked', id: note.id, target: decode(value), now: new Date() })
+            onSettled?.()
+          }}
         />
         <button
           type="button"
           className={clsx(buttons.button, buttons.quiet, buttons.small)}
           onClick={() => {
+            const after = onRemove?.()
             dispatch({ type: 'noteDeleted', id: note.id })
             deletedToast(note.kind === 'note' ? 'Note deleted' : 'Question deleted', dispatch, store)
+            after?.()
           }}
         >
           Delete
@@ -158,6 +193,52 @@ function NoteText({ text }: { text: string }) {
   )
 }
 
+/** The note's words in a field, with Save and Cancel. Cmd or Ctrl with Enter saves, and Escape cancels. */
+export function NoteEditor({ note, onClose }: { note: Note; onClose: () => void }) {
+  const dispatch = useAppDispatch()
+  const [draft, setDraft] = useState(note.text)
+  const kind = note.kind === 'note' ? 'note' : 'question'
+
+  function save() {
+    const text = draft.trim()
+    if (text.length === 0) return
+    if (text !== note.text) dispatch({ type: 'noteEdited', id: note.id, text, now: new Date() })
+    onClose()
+  }
+
+  return (
+    <div className={styles.editor}>
+      <textarea
+        className={styles.textarea}
+        name="note-edit"
+        aria-label={`Edit ${kind}`}
+        value={draft}
+        maxLength={LAYER_LIMITS.noteText}
+        rows={3}
+        autoFocus
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+            event.preventDefault()
+            save()
+          } else if (event.key === 'Escape') {
+            event.stopPropagation()
+            onClose()
+          }
+        }}
+      />
+      <div className={styles.editorActions}>
+        <button type="button" className={clsx(buttons.button, buttons.small)} disabled={draft.trim().length === 0} onClick={save}>
+          Save
+        </button>
+        <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /** One note or question: a block in the user's color, with its state and the agent's answer under it. */
 export function NoteBlock({ note, board, showTarget = false }: { note: Note; board: Board; showTarget?: boolean }) {
   const dispatch = useAppDispatch()
@@ -166,7 +247,6 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   const { choose, scrollRef, recentNoteId } = usePanel()
   const itemRef = useRef<HTMLLIElement>(null)
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(note.text)
   const status = noteStatus(board, note)
   const Icon = note.kind === 'note' ? StickyNote : CircleHelp
   const kind = note.kind === 'note' ? 'Note' : 'Question'
@@ -201,13 +281,6 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
     return () => cancelAnimationFrame(raf)
   }, [isRecent, scrollRef])
 
-  function save() {
-    const text = draft.trim()
-    if (text.length === 0) return
-    if (text !== note.text) dispatch({ type: 'noteEdited', id: note.id, text, now: new Date() })
-    setEditing(false)
-  }
-
   return (
     <li ref={itemRef} className={styles.item} data-status={status} data-yours="" data-flash={flashing ? '' : undefined}>
       <div className={styles.note}>
@@ -215,35 +288,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
         <span className="sr-only">{kind}: </span>
         <div className={styles.body}>
           {editing ? (
-            <div className={styles.editor}>
-              <textarea
-                className={styles.textarea}
-                name="note-edit"
-                aria-label={`Edit ${kind.toLowerCase()}`}
-                value={draft}
-                maxLength={LAYER_LIMITS.noteText}
-                rows={3}
-                autoFocus
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                    event.preventDefault()
-                    save()
-                  } else if (event.key === 'Escape') {
-                    event.stopPropagation()
-                    setEditing(false)
-                  }
-                }}
-              />
-              <div className={styles.editorActions}>
-                <button type="button" className={clsx(buttons.button, buttons.small)} disabled={draft.trim().length === 0} onClick={save}>
-                  Save
-                </button>
-                <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={() => setEditing(false)}>
-                  Cancel
-                </button>
-              </div>
-            </div>
+            <NoteEditor note={note} onClose={() => setEditing(false)} />
           ) : (
             <NoteText text={note.text} />
           )}
@@ -270,10 +315,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
                     type="button"
                     className={clsx(buttons.button, buttons.quiet, buttons.small, buttons.icon)}
                     aria-label={`Edit ${kind.toLowerCase()}`}
-                    onClick={() => {
-                      setDraft(note.text)
-                      setEditing(true)
-                    }}
+                    onClick={() => setEditing(true)}
                   >
                     <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
                   </button>
@@ -301,10 +343,8 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
           note={note}
           status={status}
           board={board}
-          onEdit={() => {
-            setDraft(note.text)
-            setEditing(true)
-          }}
+          onEdit={() => setEditing(true)}
+          editing={editing}
         />
       )}
       <ItemAnswer board={board} id={note.id} />

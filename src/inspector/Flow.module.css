@@ -45,12 +45,21 @@
 
 .what {
   flex: 0 1 auto;
+  min-width: 0;
   max-width: 45%;
+  /* The quiet button keeps a 1px clear border, so the step past it puts the label's last letter on the right edge. */
+  margin-inline-end: -1px;
   color: var(--fg-3);
   font-weight: var(--weight-regular);
   justify-content: flex-end;
+}
+
+/* The label is its own box, so a long one keeps its first letters and ends in an ellipsis. */
+.whatText {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .what[data-unlabeled] {

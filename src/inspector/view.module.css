@@ -21,7 +21,7 @@
   align-items: center;
   flex-wrap: nowrap;
   min-width: 0;
-  gap: 0 2px;
+  gap: 0 var(--space-1);
   margin: 0;
   color: var(--fg-3);
   font-size: var(--text-sm);
@@ -33,9 +33,11 @@
   flex: none;
 }
 
+/* The link's own padding is the step back, so the dot has 4px of air on each side. */
 .eyebrowGroup {
   min-width: 0;
   max-width: 100%;
+  margin-inline: calc(var(--space-1) * -1);
   color: var(--fg-2);
   font-weight: var(--weight-regular);
 }
@@ -299,13 +301,16 @@
   gap: var(--space-2);
 }
 
+/* Semibold, so a sub-head steps up from the 12px text beside it by weight, as the group heads do. */
 .subHead {
+  display: flex;
+  gap: var(--space-1);
   margin: 0;
   padding-top: var(--space-1);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-label);
 }
 
@@ -317,6 +322,11 @@
   margin: 0 calc(var(--space-2) * -1);
   padding: 0;
   list-style: none;
+}
+
+/* A shared list that brings its own margin (Start here) bleeds the same way. The element in the selector outranks the list's own rule. */
+ul.bleed {
+  margin-inline: calc(var(--space-2) * -1);
 }
 
 .multiRow,

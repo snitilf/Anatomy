@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CircleHelp, Link2, Shapes, SquarePlus, StickyNote, Spline, type LucideIcon } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -18,6 +18,7 @@ import { StartHere } from '../overview/StartHere'
 import { startHereCount } from '../overview/model'
 import { Group, Heading } from './bits'
 import { boardMeta } from './boardMeta'
+import { itemIcon } from './itemGlyph'
 import { partName } from './names'
 import { NotesSection } from './notes'
 import { RevisionChange } from './RevisionChange'
@@ -45,21 +46,21 @@ function yoursRows(board: Board, layer: Layer): YoursRow[] {
   const rows: YoursRow[] = []
   for (const n of layer.notes) {
     const select: Selection = n.target.type === 'board' ? { type: 'board' } : { type: n.target.type, id: n.target.id }
-    rows.push({ key: n.id, icon: n.kind === 'note' ? StickyNote : CircleHelp, text: n.text, where: targetName(board, n.target), state: itemState(board, layer, { type: 'note', item: n }), select })
+    rows.push({ key: n.id, icon: itemIcon({ type: 'note', item: n }), text: n.text, where: targetName(board, n.target), state: itemState(board, layer, { type: 'note', item: n }), select })
   }
   for (const l of layer.links) {
-    rows.push({ key: l.id, icon: Link2, text: l.label || 'Link', where: `${name(l.from)} to ${name(l.to)}`, state: itemState(board, layer, { type: 'link', item: l }), select: { type: 'link', id: l.id } })
+    rows.push({ key: l.id, icon: itemIcon({ type: 'link', item: l }), text: l.label || 'Link', where: `${name(l.from)} to ${name(l.to)}`, state: itemState(board, layer, { type: 'link', item: l }), select: { type: 'link', id: l.id } })
   }
   for (const p of layer.proposals) {
-    rows.push({ key: p.id, icon: SquarePlus, text: p.label, where: 'New part', state: itemState(board, layer, { type: 'proposal', item: p }), select: { type: 'proposal', id: p.id } })
+    rows.push({ key: p.id, icon: itemIcon({ type: 'proposal', item: p }), text: p.label, where: 'New part', state: itemState(board, layer, { type: 'proposal', item: p }), select: { type: 'proposal', id: p.id } })
   }
   for (const m of layer.marks) {
     const text = m.kind === 'text' || m.kind === 'sticky' ? m.text || MARK_WORD[m.kind] : (m.note ?? MARK_WORD[m.kind])
-    rows.push({ key: m.id, icon: Shapes, text, where: MARK_WORD[m.kind], state: itemState(board, layer, { type: 'mark', item: m }), select: { type: 'mark', id: m.id } })
+    rows.push({ key: m.id, icon: itemIcon({ type: 'mark', item: m }), text, where: MARK_WORD[m.kind], state: itemState(board, layer, { type: 'mark', item: m }), select: { type: 'mark', id: m.id } })
   }
   for (const e of layer.reconnects) {
     const r = board.relationships.find((x) => x.id === e.relationshipId)
-    if (r) rows.push({ key: e.id, icon: Spline, text: r.label, where: 'Moved connection', state: itemState(board, layer, { type: 'reconnect', item: e }), select: { type: 'relationship', id: r.id } })
+    if (r) rows.push({ key: e.id, icon: itemIcon({ type: 'reconnect', item: e }), text: r.label, where: 'Moved connection', state: itemState(board, layer, { type: 'reconnect', item: e }), select: { type: 'relationship', id: r.id } })
   }
   return rows
 }
@@ -121,6 +122,7 @@ function StartHereSection({ board }: { board: Board }) {
         board={board}
         compact
         limit={5}
+        listClassName={styles.bleed}
         onPlay={(id) => context().shell.playWalkthrough(id)}
         onOpenLesson={(lessonId, partId) => ui.openLesson(lessonId, partId)}
       />

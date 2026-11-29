@@ -14,12 +14,13 @@
   gap: var(--space-1);
 }
 
-/* A note is the user's: a block in their tint, no border. Icon at edge A (16px), text at edge B (36px). */
+/* A note is the user's: a block in their tint, no border. Icon at edge A (16px), text at edge B (36px): the 14px icon
+   and the gap make one lead. */
 .note {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: calc(var(--row-lead) - 14px);
   padding: var(--space-2);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--yours-tint) 55%, transparent);
@@ -133,17 +134,19 @@
   padding-left: var(--indent, calc(var(--space-2) + var(--row-lead)));
 }
 
-/* Where the note stands against this revision: glyph on edge A (16px), text and buttons on edge B (36px). */
+/* Where the note stands against this revision: glyph on edge A (16px), text and buttons on edge B (36px). The list it
+   sits in reaches 8px past both edges of the panel, so the right padding brings its lines back to the right edge. */
 .state {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-1) 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
 }
 
 .stateLine {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  /* The 14px glyph and this gap make one lead, so the words start on edge B. */
+  gap: calc(var(--row-lead) - 14px);
   margin: 0;
   padding-left: var(--space-2);
   color: var(--fg-2);
@@ -161,11 +164,11 @@
   margin-top: 1px;
 }
 
-/* The agent's answer: neutral and flat, text and actions aligned on edge B (36px). */
+/* The agent's answer: neutral and flat, text and actions aligned on edge B (36px), lines ending on the right edge. */
 .answer {
   display: grid;
   gap: 2px;
-  padding: 2px 0 0 var(--indent, calc(var(--space-2) + var(--row-lead)));
+  padding: 2px var(--space-2) 0 var(--indent, calc(var(--space-2) + var(--row-lead)));
 }
 
 .answerHead {
@@ -179,17 +182,26 @@
   font-weight: var(--weight-medium);
 }
 
+/* The status word starts on edge B, with the answer under it: the 14px glyph and this gap make one lead. */
+.answerHead > span {
+  gap: calc(var(--row-lead) - 14px);
+}
+
+/* The answer is what the user reads to decide, so it is body text; its place under the status and --fg-2 still tell it
+   apart from the user's own words. What it changed is a meta line. */
 .answerText,
 .answerChanged {
   margin: 0;
   color: var(--fg-2);
-  font-size: var(--text-sm);
-  line-height: 18px;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
   text-wrap: pretty;
 }
 
 .answerChanged {
   color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .answerActions {
@@ -202,16 +214,41 @@
   color: var(--fg-3);
 }
 
-.textAction[data-tone='danger']:hover {
-  color: var(--danger);
+/* On a touch screen the words keep their own width, so the first one stays on edge B and the gaps stay even. The hit
+ * area grows into the wider gap instead, half of it on each side, which takes even "Keep" past the 44px a thumb needs. */
+@media (pointer: coarse) {
+  .feedActions,
+  .answerActions {
+    gap: var(--space-3);
+  }
+
+  .feedActions .textAction,
+  .answerActions .textAction {
+    min-width: 0;
+  }
+
+  .feedActions .textAction::after,
+  .answerActions .textAction::after {
+    inset-inline: calc(var(--space-3) / -2);
+  }
 }
 
-/* In the review feed, actions show on hover and on focus, and always where there is no hover. */
+@media (hover: hover) and (pointer: fine) {
+  .textAction:hover {
+    color: var(--fg);
+  }
+
+  .textAction[data-tone='danger']:hover {
+    color: var(--danger);
+  }
+}
+
+/* The review feed: one card per item, 16 apart. Its actions are always in view, quiet until the pointer is on one. */
 .feed {
   /* Inside .feed (which starts at 8px), edge A is 8px (16px) and edge B is one lead in (36px). */
   --indent: calc(var(--space-2) + var(--row-lead));
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
   margin: 0 calc(var(--space-2) * -1);
   padding: 0;
   list-style: none;
@@ -219,37 +256,26 @@
 
 .feedItem {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
-.feedItem .answerActions,
+/* The kind of the user's item, in their color, beside the first line of their words. */
+.yoursGlyph {
+  align-self: flex-start;
+  margin-top: 3px;
+  color: var(--yours);
+}
+
+/* The note field that takes the place of the words in a card spans the panel's content edges, as the words did. */
+.feedItem > .editor {
+  margin-inline: var(--space-2);
+}
+
+/* The first action's text sits on edge B: the link's own padding is the step back. */
 .feedActions {
   display: flex;
   gap: var(--space-1);
-  opacity: 0;
-}
-
-.feedActions {
   padding-left: calc(var(--indent) - var(--space-1));
-}
-
-.feedItem:focus-within .answerActions,
-.feedItem:focus-within .feedActions {
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .feedItem:hover .answerActions,
-  .feedItem:hover .feedActions {
-    opacity: 1;
-  }
-}
-
-@media (hover: none), (max-width: 760px) {
-  .feedItem .answerActions,
-  .feedActions {
-    opacity: 1;
-  }
 }
 
 .textarea {
@@ -288,7 +314,8 @@
   inset: auto 0 0;
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3);
+  /* The panel's content edges, so the field lines up with everything above it. */
+  padding: var(--space-3) var(--space-4);
   padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--panel);
@@ -414,7 +441,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--panel);
