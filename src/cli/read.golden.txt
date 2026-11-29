@@ -787,7 +787,7 @@ relationships/agent-writes-file
   "to": "board-file",
   "kind": "sends-data-to",
   "label": "writes a revision",
-  "explanation": "The agent writes the first board as one file. After that it changes the board with `anatomy apply`, which saves a new revision each time. Everything you see on the map starts from this file.",
+  "explanation": "The agent writes the first board as one file. After that it changes the board with `node .anatomy/anatomy.mjs apply`, which saves a new revision each time. Everything you see on the map starts from this file.",
   "source": {
     "kind": "user-stated"
   }

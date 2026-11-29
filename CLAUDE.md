@@ -80,7 +80,8 @@ Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/
    Edits address list items by ID, `for` ties an edit to a feedback item, and one `respond` operation per item answers it with the status `adopted`, `declined`, or `answered`.
    The script raises `revision` by one, writes `responses` and `changed`, and writes the board only when it is valid.
    Pass `--base N` with the revision you read, `--dry-run` to preview, and `--cascade` to drop what refers to a removed part.
-3. Run `node .anatomy/anatomy.mjs validate` again. It also warns about an item with no answer.
+3. Run `node .anatomy/anatomy.mjs validate`.
+   It also warns about an item with no answer.
 4. If you edited the file by hand, run `node .anatomy/anatomy.mjs fmt --bump` to raise `revision`.
 
 The full format is in the `revise` and `feedback-format` topics in `.anatomy/guide/`.

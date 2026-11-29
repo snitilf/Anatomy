@@ -109,7 +109,7 @@ A first step with an empty highlight is about the whole board, so it marks no pa
 
 ## Responses
 
-When the user sends feedback from Anatomy, the agent writes the next revision.
+When the user sends feedback from Anatomy, the agent changes the board with `apply`, which writes the next revision.
 The agent answers each feedback item in `responses`.
 Boards without `responses` stay valid.
 

@@ -24,11 +24,12 @@ const docs: Record<string, string> = {
   'docs/architecture.md': read('docs/architecture.md'),
   'the .anatomy/README.md that the app writes': agentReadme(),
   'the Send prompt': SEND_PROMPT,
+  'anatomy help': help,
   'src/examples/anatomy.board.json': read('src/examples/anatomy.board.json'),
 }
 if (existsSync(join(root, 'AGENTS.md'))) docs['AGENTS.md'] = read('AGENTS.md')
 
-/** The inline code of a text, one string per span. */
+/** The inline code of a text, one string per span. Fenced code blocks are not read; none names a flag today. */
 const spans = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!)
 
 /** The paragraphs and table rows that talk about the tool, so a flag of something else, such as a CSS variable, is not read as a flag of the tool. */
@@ -53,11 +54,19 @@ describe('the commands and flags in the docs and prompts', () => {
     const named = aboutTool(text).flatMap((p) => spans(p).flatMap((span) => [...span.matchAll(/(?<![\w-])--[a-z][a-z-]*/g)].map((m) => m[0])))
     expect(named.filter((f) => !flags.includes(f))).toEqual([])
   })
+
+  it('has the README core command table list every command', () => {
+    // The table holds the only bare command spans, such as `outline` and `show <id...>`.
+    const table = agentReadme().split('## Commands')[1]!.split('## Topics')[0]!
+    const rows = [...table.matchAll(/^\| `([a-z]+)/gm)].map((m) => m[1]!)
+    expect(rows.filter((c) => !commands.includes(c))).toEqual([])
+    expect(commands.filter((c) => !rows.includes(c))).toEqual([])
+  })
 })
 
 describe('changing a board', () => {
   // The first board is written as a file, because `apply` needs a board to change. Every later change is a patch.
-  const rewrite = [/\b(?:re)?writ(?:e|ing) the (?:whole|entire|full) (?:file|board)\b/i, /\bfull rewrite\b/i, /\brewrite the (?:file|board)\b/i, /\bafter you rewrite\b/i, /\bwhole board as one file\b/i, /\bbig restructure\b/i]
+  const rewrite = [/\b(?:re)?writ(?:e|ing) the (?:whole|entire|full) (?:file|board)\b/i, /\bfull rewrite\b/i, /\brewrite of the whole file\b/i, /\brewrite the (?:file|board)\b/i, /\bafter you rewrite\b/i, /\bwhole board as one file\b/i, /\bbig restructure\b/i]
 
   it.each(Object.entries(docs))('%s does not recommend writing the whole file again', (_name, text) => {
     expect(rewrite.filter((pattern) => pattern.test(text)).map(String)).toEqual([])
