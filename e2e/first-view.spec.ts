@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * The first view of a board: what a person sees right after it opens, on three laptop windows.
+ * The first view of a board: what a person sees right after it opens, on four laptop windows.
  *
  * Every board and window is checked for up to three things, and each one is its own test (a "cell"):
  * - "in view": every card lies inside the visible map area, not under the sidebar, a toolbar, the hint, or a notice.
@@ -28,8 +28,10 @@ const MIN_TEXT = 11
 const READABLE_PARTS = 12
 /** The narrowest docked sidebar, `SIDEBAR.min` in `src/app/ui.ts`. */
 const SIDEBAR_MIN = 300
-/** Windows where the sidebar stays docked beside the map. At 1024x768 it may slide over the map instead (21.1). */
+/** Windows where the sidebar stays docked beside the map. */
 const DOCKED = new Set(['1440x900', '1280x800'])
+/** At 1024x768 and 900x700 the sidebar is a drawer over the map, closed on first view (21.1). */
+const DRAWER = new Set(['1024x768', '900x700'])
 
 interface RawBoard {
   components: { id: string; label: string }[]
@@ -51,6 +53,7 @@ const WINDOWS = [
   { name: '1440x900', width: 1440, height: 900 },
   { name: '1280x800', width: 1280, height: 800 },
   { name: '1024x768', width: 1024, height: 768 },
+  { name: '900x700', width: 900, height: 700 },
 ] as const
 
 type Check = 'in view' | 'readable' | 'says what it hides'
@@ -61,16 +64,13 @@ const cell = (board: string, window: string, check: Check) => `${board} @ ${wind
  * The cells that fail today, each with the slice that makes it pass.
  * Every other cell passes today and must keep passing.
  */
-const EXPECTED_FAILURES: Record<string, string> = {
-  // 21.1 "Mid width": the sidebar slides over the map at 1024 px, so a small board fits at a zoom where it reads.
-  [cell('claude code harness', '1024x768', 'readable')]: '21.1',
-}
+const EXPECTED_FAILURES: Record<string, string> = {}
 
-/** The checks that apply to a board on a window. At 1024x768 a small board is held to "readable" too, which waits for 21.1. */
+/** The checks that apply to a board on a window. On a drawer window a small board is held to "says what it hides" too. */
 function checksFor(parts: number, window: string): Check[] {
   const checks: Check[] = ['in view']
   if (parts <= READABLE_PARTS) checks.push('readable')
-  if (parts > READABLE_PARTS || window === '1024x768') checks.push('says what it hides')
+  if (parts > READABLE_PARTS || DRAWER.has(window)) checks.push('says what it hides')
   return checks
 }
 
@@ -253,6 +253,10 @@ for (const board of BOARDS) {
         expect(view.zoom, 'the zoom is read from the viewport transform').toBeGreaterThan(0)
         // The map keeps its chrome: a view that wins room by dropping the sidebar or the tool bars does not count.
         if (DOCKED.has(window.name)) expect(view.sidebar, `the sidebar is open beside the map, at least ${SIDEBAR_MIN} px wide`).toBeGreaterThanOrEqual(SIDEBAR_MIN)
+        if (DRAWER.has(window.name)) {
+          expect(view.sidebar, 'the drawer is closed on first view, so the map has the whole panel').toBe(0)
+          await expect(page.getByRole('button', { name: 'Show sidebar' }), 'the toggle is still there').toBeVisible()
+        }
         expect(view.toolbars, 'a toolbar is shown').toBeGreaterThan(0)
 
         if (check === 'in view') {

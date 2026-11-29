@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { boxInView, clampViewport, contentBounds, coveredBottom, fitBounds, freeBottom, frameViewport, LEGIBLE_ZOOM, MAX_ZOOM, SELECT_ROOM, PAN_MARGIN, stepZoom, viewportFor, viewportShowing, zoomLimits } from './camera'
+import { boxInView, clampViewport, contentBounds, coveredBottom, fitBounds, freeBottom, frameViewport, freeWidth, LEGIBLE_ZOOM, MAX_ZOOM, SELECT_ROOM, PAN_MARGIN, stepZoom, viewportFor, viewportShowing, zoomLimits } from './camera'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }
@@ -348,5 +348,24 @@ describe('an overlay over the bottom of the map, such as the walkthrough bar', (
     expect(boxInView({ x: 0, y: 0, zoom: 1 }, area, card)).toBe(false)
     const framed = frameViewport(zoomLimits(card, area), area, { box: card, padding: 0.25, maxZoom: 1 })
     expect(boxInView(framed, area, card)).toBe(true)
+
+describe('a drawer over the right of the map', () => {
+  const covered = { width: 1006, height: 718, top: 0, right: 360 }
+  const view = { x: 0, y: 0, zoom: 1 }
+
+  it('takes the covered width off the free width, and none without a drawer', () => {
+    expect(freeWidth(covered)).toBe(646)
+    expect(freeWidth({ width: 1006, height: 718 })).toBe(1006)
+  })
+
+  it('moves a card under the drawer to the left of it, and leaves a card in the free area', () => {
+    const under = viewportFor(view, covered, { x: 820, y: 300, width: 160, height: 80 })
+    expect(under?.x).toBe(646 - SELECT_ROOM - 980)
+    expect(viewportFor(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBeUndefined()
+  })
+
+  it('does not count a box under the drawer as in view', () => {
+    expect(boxInView(view, covered, { x: 820, y: 300, width: 160, height: 80 })).toBe(false)
+    expect(boxInView(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBe(true)
   })
 })

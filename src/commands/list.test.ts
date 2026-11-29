@@ -7,7 +7,7 @@ import { parseBoard } from '../board/validate'
 import { addNote } from '../layer/edits'
 import { emptyLayer, type Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
-import { commandById, COMMANDS, isListed } from './list'
+import { commandById, COMMANDS, isEnabled, isListed } from './list'
 import type { CommandContext } from './types'
 
 const realMatchMedia = window.matchMedia
@@ -29,6 +29,10 @@ function setPhone(phone: boolean) {
         return false
       },
     }) as MediaQueryList
+}
+
+function setMid(on: boolean) {
+  window.matchMedia = ((query: string) => ({ matches: on && query === '(760px < width < 1100px)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
 }
 
 function makeContext(overrides: { hasBoard?: boolean; view?: 'map' | 'overview'; selectedPart?: string; layer?: Layer; tab?: 'details' | 'review' } = {}): {
@@ -167,5 +171,38 @@ describe('review step commands', () => {
     closed.ctx.ui = closed.ctx.uiApi.store.getState()
     commandById('review.previous').run(closed.ctx)
     expect(closed.ctx.uiApi.store.getState().groups.answers).toBe(true)
+  })
+})
+
+describe('Escape', () => {
+  /** The command that Escape runs now: the first enabled one in list order. */
+  const escapeRuns = (ctx: CommandContext) => COMMANDS.find((c) => c.keys?.includes('Escape') && isEnabled(c, ctx))?.id
+
+  it('closes the drawer at mid width, before it clears the selection', () => {
+    setMid(true)
+    const { ctx, dispatch } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
+    expect(escapeRuns(ctx)).toBe('goto.overview')
+    ctx.uiApi.setSidebarOpen(true)
+    const open = { ...ctx, ui: ctx.uiApi.store.getState() }
+    expect(escapeRuns(open)).toBe('sidebar.close')
+    commandById('sidebar.close').run(open)
+    expect(ctx.uiApi.store.getState().drawer).toBe(false)
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(escapeRuns({ ...ctx, ui: ctx.uiApi.store.getState() })).toBe('goto.overview')
+  })
+
+  it('leaves a drawing tool first', () => {
+    setMid(true)
+    const { ctx } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
+    ctx.uiApi.setSidebarOpen(true)
+    ctx.uiApi.setTool('pen')
+    expect(escapeRuns({ ...ctx, ui: ctx.uiApi.store.getState() })).toBe('tool.cancel')
+  })
+
+  it('clears the selection at wide width, as before', () => {
+    setMid(false)
+    const { ctx } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
+    expect(commandById('sidebar.close').enabled?.(ctx)).toBe(false)
+    expect(escapeRuns(ctx)).toBe('goto.overview')
   })
 })

@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { createUi } from './ui'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createUi, sidebarShown } from './ui'
+import { MID } from './usePhone'
 
 describe('sidebar groups', () => {
   beforeEach(() => window.localStorage.clear())
@@ -38,5 +39,66 @@ describe('the open lesson', () => {
     expect(ui.store.getState().lesson).toEqual({ id: 'approval-gate', opener: 'permission-check' })
     ui.closeLesson()
     expect(ui.store.getState().lesson).toBeUndefined()
+  })
+})
+
+describe('the sidebar drawer at mid width', () => {
+  const real = window.matchMedia
+  const mid = (on: boolean) => {
+    window.matchMedia = ((query: string) => ({ matches: on && query === MID, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+  }
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => {
+    window.matchMedia = real
+  })
+
+  it('opens and closes the drawer, and leaves the docked choice and storage alone', () => {
+    mid(true)
+    const ui = createUi()
+    expect(ui.store.getState().drawer).toBe(false)
+    ui.setSidebarOpen(true)
+    expect(ui.store.getState().drawer).toBe(true)
+    expect(ui.store.getState().sidebar.open).toBe(true)
+    ui.setSidebarOpen(false)
+    expect(ui.store.getState().drawer).toBe(false)
+    expect(ui.store.getState().sidebar.open).toBe(true)
+    expect(window.localStorage.getItem('anatomy:sidebar')).toBeNull()
+  })
+
+  it('toggles the drawer', () => {
+    mid(true)
+    const ui = createUi()
+    ui.toggleSidebar()
+    expect(ui.store.getState().drawer).toBe(true)
+    ui.toggleSidebar()
+    expect(ui.store.getState().drawer).toBe(false)
+  })
+
+  it('docks and remembers the choice when the width is not mid', () => {
+    mid(false)
+    const ui = createUi()
+    ui.setSidebarOpen(false)
+    expect(ui.store.getState().drawer).toBe(false)
+    expect(ui.store.getState().sidebar.open).toBe(false)
+    expect(JSON.parse(window.localStorage.getItem('anatomy:sidebar') ?? '{}')).toMatchObject({ open: false })
+  })
+
+  it('says whether the sidebar shows, by layout', () => {
+    const state = (drawer: boolean, open: boolean) => ({ ...createUi().store.getState(), drawer, sidebar: { open, width: 360 } })
+    expect(sidebarShown(state(true, false), true)).toBe(true)
+    expect(sidebarShown(state(false, true), true)).toBe(false)
+    expect(sidebarShown(state(false, true), false)).toBe(true)
+    expect(sidebarShown(state(true, false), false)).toBe(false)
+  })
+
+  it('opens without motion after a key, and with motion after a pointer', () => {
+    mid(true)
+    const ui = createUi()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ']' }))
+    ui.toggleSidebar()
+    expect(ui.store.getState().drawerInstant).toBe(true)
+    window.dispatchEvent(new Event('pointerdown'))
+    ui.toggleSidebar()
+    expect(ui.store.getState().drawerInstant).toBe(false)
   })
 })
