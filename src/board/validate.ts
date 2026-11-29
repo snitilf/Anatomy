@@ -1,16 +1,5 @@
 import type { z } from 'zod'
-import {
-  BOARD_FORMAT,
-  LIMITS,
-  SCHEMA_VERSION,
-  board as boardSchema,
-  type Board,
-  type BoardComponent,
-  type BoardGroup,
-  type BoardItem,
-  type BoardRelationship,
-  type BoardScenario,
-} from './schema.ts'
+import { BOARD_FORMAT, LIMITS, SCHEMA_VERSION, board as boardSchema, type Board } from './schema.ts'
 import { keysOf, schemaAt } from './shape.ts'
 import { freeId, nearest, slugify } from './suggest.ts'
 
@@ -130,7 +119,7 @@ export function checkBoard(data: unknown, options: ParseOptions = {}): ParseResu
     const issues = parsed.error.issues
     const shape = issues.slice(0, MAX_REPORTED_ERRORS).map((issue) => fromIssue(issue, data, ids))
     // The parts of the board that do read still get their cross-checks, so one pass lists both kinds of problem.
-    const references = checkReferences(readableParts(data), { taken: ids(), newIds: options.newIds })
+    const references = checkReferences(readableParts(data), { taken: ids(), newIds: options.newIds, hints: MAX_REPORTED_ERRORS - shape.length })
     const total = issues.length + references.length
     return limit([...shape, ...references].slice(0, MAX_REPORTED_ERRORS), total)
   }
@@ -168,30 +157,17 @@ function checkHeader(data: unknown): BoardProblem | undefined {
  * The parts of a board that checks between fields read. A list that fails the schema is left out, and so is every check
  * that needs it, so a bad part is never reported as a missing one.
  */
-interface ReferenceParts {
-  id?: string | undefined
-  groups?: BoardGroup[] | undefined
-  components?: BoardComponent[] | undefined
-  relationships?: BoardRelationship[] | undefined
-  items?: BoardItem[] | undefined
-  scenarios?: BoardScenario[] | undefined
-}
+type PartName = 'id' | 'groups' | 'components' | 'relationships' | 'items' | 'scenarios'
+type ReferenceParts = { [K in PartName]?: Board[K] | undefined }
 
 /** Reads each list of a board that failed the schema on its own. Needs `data` to be an object, which `checkHeader` ensures. */
 function readableParts(data: unknown): ReferenceParts {
   const record = data as Record<string, unknown>
-  const field = (key: 'id' | 'groups' | 'components' | 'relationships' | 'items' | 'scenarios') => {
+  const field = <K extends PartName>(key: K): Board[K] | undefined => {
     const read = boardSchema.shape[key].safeParse(Object.hasOwn(record, key) ? record[key] : undefined)
-    return read.success ? read.data : undefined
+    return read.success ? (read.data as Board[K]) : undefined
   }
-  return {
-    id: field('id') as string | undefined,
-    groups: field('groups') as BoardGroup[] | undefined,
-    components: field('components') as BoardComponent[] | undefined,
-    relationships: field('relationships') as BoardRelationship[] | undefined,
-    items: field('items') as BoardItem[] | undefined,
-    scenarios: field('scenarios') as BoardScenario[] | undefined,
-  }
+  return { id: field('id'), groups: field('groups'), components: field('components'), relationships: field('relationships'), items: field('items'), scenarios: field('scenarios') }
 }
 
 interface ReferenceOptions {
@@ -199,9 +175,11 @@ interface ReferenceOptions {
   taken?: ReadonlySet<string> | undefined
   /** The IDs `fmt --fix` made, as `ParseOptions.newIds` says. */
   newIds?: ReadonlyMap<string, string | undefined> | undefined
+  /** How many problems may still get a hint, because the list is cut at the limit. */
+  hints?: number
 }
 
-function checkReferences(board: ReferenceParts, { taken = new Set(), newIds = new Map() }: ReferenceOptions = {}): BoardProblem[] {
+function checkReferences(board: ReferenceParts, { taken = new Set(), newIds = new Map(), hints = MAX_REPORTED_ERRORS }: ReferenceOptions = {}): BoardProblem[] {
   const errors: BoardProblem[] = []
   // An item whose ID is not in the file is named by the ID it has there, or by its kind alone.
   const named = (kind: string, id: string) => {
@@ -243,7 +221,7 @@ function checkReferences(board: ReferenceParts, { taken = new Set(), newIds = ne
   const suggestedComponents = known(components ?? new Set())
   const suggestedTargets = known(targets ?? new Set())
   // Only problems that will be reported get a hint.
-  const didYouMean = (value: string, candidates: ReadonlySet<string>) => (errors.length < MAX_REPORTED_ERRORS ? hintFor(value, candidates) : {})
+  const didYouMean = (value: string, candidates: ReadonlySet<string>) => (errors.length < hints ? hintFor(value, candidates) : {})
 
   board.components?.forEach((c, i) => {
     if (groups && c.group !== undefined && !groups.has(c.group)) {
