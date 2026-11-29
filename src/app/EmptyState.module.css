@@ -40,6 +40,11 @@
   text-wrap: pretty;
 }
 
+/* The live line under the hint: which file the app watches. */
+.watching {
+  margin-top: calc(var(--space-1) * -1);
+}
+
 .path {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
@@ -93,8 +98,20 @@
 }
 
 .item {
+  position: relative;
   display: flex;
   min-width: 0;
+}
+
+/* The lead example keeps a row at the bottom of its card for the button that plays its first walkthrough. */
+.item[data-offer] .cardBody {
+  padding-bottom: calc(var(--space-4) + var(--control-sm) + var(--space-3));
+}
+
+.offer {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
 }
 
 .card {
