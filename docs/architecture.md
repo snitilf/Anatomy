@@ -319,19 +319,24 @@ Until the reader first presses, types, or scrolls, any change frames it again, f
 Once the reader has moved the view, a new size of the map keeps the middle of the view and the zoom.
 The zoom limits keep the room that the hint took, so dismissing the hint never zooms the view in.
 
-A walkthrough step moves the camera only when the parts it is about lie outside the view.
+A walkthrough step moves the camera only when it must.
 The parts it is about are the ones it names and both ends of every connection it follows.
-When they are on screen already, the camera stays where it is.
+It must move when one of them lies outside the view.
 On screen means wholly inside the free area that J and K framing also checks (`boxInView` in `src/canvas/camera.ts`).
-When a second step arrives while a glide is in flight, the camera retargets that glide from where it is; it never queues a second move behind the first.
-When the parts are out of view, the camera glides to frame them for about 300 ms, and under reduced motion it moves at once.
+It must also move when, in the far view, one of them is a tile too small to carry its own name, and framing the step would make every such tile carry its name or leave the far view.
+Otherwise the camera stays where it is, and it also stays when the glide in flight is heading to a frame that already shows them, or when the frame is where the camera is already.
+When a second step arrives while a glide is in flight, the camera retargets that glide from where it is, starting at its speed; it never queues a second move behind the first.
+A move frames the parts with a quarter of their size as margin, at 100 percent zoom at most, and glides there for about 300 ms; under reduced motion it moves at once.
 A step that names nothing fits the whole board.
-The map root carries `data-camera`: `settled` while the camera is at rest, `gliding` while a step's glide is in flight, so a test waits on that state instead of on a clock.
+The camera keeps one heading for every glide, from a step, a zoom button, or any other move (`camera.heading()`), and the heading ends when the glide lands, when the reader drags or wheels the map, or when another move replaces it.
+The map root carries `data-camera`: `gliding` while a step's glide is in flight, and `settled` once it lands or the reader takes over, so a test waits on that state instead of on a clock.
 While a walkthrough plays, the step lights what it is about (`lit` in `src/scenarios/step.ts`), so the caption never talks about a card that stays dimmed.
-A followed line draws once from its source to its target and then rests.
+A followed line draws once from its source to its target, in its own dash pattern, and then rests.
+The draw is measured on screen at the zoom the camera lands on, so a line that draws during a glide is whole when the glide lands, and at the end the pattern is exactly the line's own, so nothing snaps.
+In the far view the line draws solid, as the far view shows it.
 The end of the draw is the `data-drawn` attribute on the line's path: `done` once the draw has finished, `still` when reduced motion skipped it.
 A followed line's label shows whole while it is followed, even where the label had found no free place.
-In the far view, a lit tile that carries its own name gets no name tag above it, and a narrow tile keeps the tag.
+In the far view, a lit tile that carries its own name gets no name tag above it, unless it is hovered or selected, and a narrow tile keeps the tag.
 The group names keep clear only of the tags that show, so a step whose tiles name themselves leaves them where they were.
 
 The room at the bottom also holds one toast, in the slot above the tool bars where the hint sits (`TOAST_ROOM` and `coveredBottom` in `src/canvas/camera.ts`).
