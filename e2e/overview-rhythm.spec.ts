@@ -259,7 +259,13 @@ function edges(page: Page) {
       }
       // Every visible word, nested ones too: a label may open with a quiet word in its own span ("Inside").
       walk(el, true)
-      return { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)) }
+      const left = Math.min(...rects.map((r) => r.left))
+      const right = Math.max(...rects.map((r) => r.right))
+      // A cut text is seen only inside its box, where the ellipsis is drawn: on the right for a left-to-right text, on
+      // the left for a right-to-left one, whose overflowing start lies left of the box.
+      if (getComputedStyle(el).overflowX === 'visible') return { left, right }
+      const box = el.getBoundingClientRect()
+      return { left: Math.max(left, box.left), right: Math.min(right, box.right) }
     }
     const center = (el: Element) => {
       const r = el.getBoundingClientRect()
