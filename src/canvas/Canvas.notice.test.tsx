@@ -1,8 +1,8 @@
-import { act, render } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
 import { AppStoreContext } from '../app/store'
-import { initialState, reducer } from '../app/state'
+import { initialState, reducer, type AppState } from '../app/state'
 import { refundBoard } from '../layer/testBoards'
 import { Shellless } from '../test/Shellless'
 import { Canvas } from './Canvas'
@@ -24,13 +24,16 @@ function lay(noticeBottom: () => number) {
   }
 }
 
+const y = (transform: string) => Number(/translate\([^,]+,\s*(-?[\d.]+)px\)/.exec(transform)?.[1])
+
 describe('a notice that comes after the first fit', () => {
   const realObserver = globalThis.ResizeObserver
   afterEach(() => {
     globalThis.ResizeObserver = realObserver
   })
 
-  it('frames the board again below the notice', () => {
+  /** A map with a notice above it. `grow` makes the notice end at a new height and tells the map's observers. */
+  function mount(make: (state: AppState) => AppState = (s) => s) {
     // The map watches its own box and the box of the notices. The stand-in lets the test say when one of them changed.
     const watchers = new Set<ResizeObserverCallback>()
     globalThis.ResizeObserver = class {
@@ -48,34 +51,72 @@ describe('a notice that comes after the first fit', () => {
     }
     let bottom = 12
     const restore = lay(() => bottom)
-    try {
-      const state = reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [] })
-      const { container } = render(
-        <AppStoreContext.Provider value={{ store: createStore(() => state), dispatch: vi.fn() }}>
-          <Shellless>
-            <div data-canvas-host="">
-              <div data-notices="">
-                <p>A new revision arrived.</p>
-              </div>
-              <Canvas />
+    const state = make(reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [] }))
+    const { container } = render(
+      <AppStoreContext.Provider value={{ store: createStore(() => state), dispatch: vi.fn() }}>
+        <Shellless>
+          <div data-canvas-host="">
+            <div data-notices="">
+              <p>A new revision arrived.</p>
             </div>
-          </Shellless>
-        </AppStoreContext.Provider>,
-      )
-      const viewport = () => container.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform
-      const before = viewport()
+            <Canvas />
+          </div>
+        </Shellless>
+      </AppStoreContext.Provider>,
+    )
+    return {
+      viewport: () => container.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform,
+      grow: (to: number) => {
+        bottom = to
+        act(() => {
+          for (const run of [...watchers]) run([], {} as ResizeObserver)
+        })
+      },
+      restore,
+    }
+  }
+
+  it('frames the board again below the notice', () => {
+    const map = mount()
+    try {
+      const before = map.viewport()
       expect(before).not.toBe('')
       // The notice grows to 60 high after the board is fitted.
-      bottom = 72
-      act(() => {
-        for (const run of [...watchers]) run([], {} as ResizeObserver)
-      })
-      const after = viewport()
-      expect(after).not.toBe(before)
-      const y = (transform: string) => Number(/translate\([^,]+,\s*(-?[\d.]+)px\)/.exec(transform)?.[1])
-      expect(y(after)).toBeGreaterThan(y(before))
+      map.grow(72)
+      expect(map.viewport()).not.toBe(before)
+      expect(y(map.viewport())).toBeGreaterThan(y(before))
     } finally {
-      restore()
+      map.restore()
+    }
+  })
+
+  it('frames a fitted board again after the opening is over, as for a new revision', () => {
+    const map = mount()
+    try {
+      const before = map.viewport()
+      // The reader presses a key, which ends the opening.
+      act(() => {
+        window.dispatchEvent(new Event('keydown'))
+      })
+      map.grow(72)
+      expect(y(map.viewport())).toBeGreaterThan(y(before))
+    } finally {
+      map.restore()
+    }
+  })
+
+  it('moves a walkthrough step clear of a notice that covers its lit parts', async () => {
+    const map = mount((state) => reducer(state, { type: 'scenarioStarted', id: refundBoard().scenarios[0]!.id }))
+    try {
+      act(() => {
+        window.dispatchEvent(new Event('keydown'))
+      })
+      const before = map.viewport()
+      // A notice that reaches well down the map comes while the step shows.
+      map.grow(420)
+      await waitFor(() => expect(map.viewport()).not.toBe(before))
+    } finally {
+      map.restore()
     }
   })
 })
