@@ -76,8 +76,8 @@ describe('changing a board', () => {
 
   it.each(['the .anatomy/README.md that the app writes', 'CLAUDE.md', 'docs/authoring-guide.md', 'docs/board-format.md'])('%s tells the agent to use apply, validate, and fmt --fix', (name) => {
     const text = docs[name]!
-    expect(text, name).toContain('anatomy.mjs apply')
-    expect(text, name).toContain('anatomy.mjs validate')
+    // The README core names the commands in a table, as `apply [patch]`, and the others as `node .anatomy/anatomy.mjs apply`.
+    for (const command of ['apply', 'validate']) expect(text, `${name} ${command}`).toMatch(new RegExp(`anatomy\\.mjs ${command}\\b|\`${command}[ \`]`))
     expect(text, name).toMatch(/fmt --fix/)
   })
 

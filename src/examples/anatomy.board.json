@@ -31,7 +31,7 @@
       "id": "agent",
       "label": "Your agent",
       "summary": "Any coding agent you already use. It writes the board, and later reads your feedback and answers it in a new revision.",
-      "explanation": "Anatomy has no built-in AI and makes no network calls. Your agent works in the repository as it always does. `.anatomy/README.md`, which Anatomy writes, tells it the board format and how to answer feedback.",
+      "explanation": "Anatomy has no built-in AI and makes no network calls. Your agent works in the repository as it always does. `.anatomy/README.md`, which Anatomy writes, tells it the board format and how to answer feedback. The script `.anatomy/anatomy.mjs`, which Anatomy also writes, checks and edits the board.",
       "inputs": [
         "What you ask it to explain",
         "Your feedback"
@@ -269,7 +269,7 @@
       "to": "board-file",
       "kind": "sends-data-to",
       "label": "writes a revision",
-      "explanation": "The agent writes the whole board as one file and saves a new revision each time it changes it. Everything you see on the map starts from this file.",
+      "explanation": "The agent writes the first board as one file. After that it changes the board with `anatomy apply`, which saves a new revision each time. Everything you see on the map starts from this file.",
       "source": {
         "kind": "user-stated"
       }
