@@ -469,6 +469,14 @@
   padding-right: var(--space-2);
 }
 
+/* Both sticky heads span the rows that pass under them, and cover the side overhang of a focused row's ring too. */
+.partsHeader,
+.groupHead {
+  box-shadow:
+    calc(var(--ring-width) * -1) 0 var(--bg),
+    var(--ring-width) 0 var(--bg);
+}
+
 .partsHeader {
   position: sticky;
   z-index: 3;
@@ -505,7 +513,8 @@
   position: sticky;
   z-index: 2;
   top: var(--parts-header);
-  margin: 0;
+  margin: 0 calc(var(--space-2) * -1);
+  padding-inline: var(--space-2);
   background: var(--bg);
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
