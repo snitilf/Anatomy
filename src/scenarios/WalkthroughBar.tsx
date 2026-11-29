@@ -94,7 +94,7 @@ export function WalkthroughBar() {
   const scenarios = board.scenarios
   const following = last ? scenarios[scenarios.findIndex((s) => s.id === step.scenario.id) + 1] : undefined
   return (
-    <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-instant={instant || undefined} data-covers-map="" data-walkthrough="">
+    <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-instant={instant || undefined} data-covers-map="">
       <p className={styles.caption} aria-live="polite" aria-atomic="true">
         {step.caption}
       </p>
@@ -103,7 +103,7 @@ export function WalkthroughBar() {
           <button
             type="button"
             className={clsx(buttons.button, buttons.quiet, buttons.small, styles.following)}
-            onClick={() => context().shell.playWalkthrough(following.id)}
+            onClick={() => context().shell.playWalkthrough(following.id, { next: true })}
           >
             <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
             <span className={styles.followingText}>Play next: {following.title}</span>
@@ -112,7 +112,7 @@ export function WalkthroughBar() {
           <p className={styles.title}>{step.scenario.title}</p>
         )}
         <IconStep view={previous} label="Previous" disabled={step.index === 0} />
-        <p className={styles.count}>
+        <p className={styles.count} aria-live="polite">
           Step {step.index + 1} of {total}
         </p>
         {/* One button for the main action, so it keeps its place and its focus from the first step to the last. */}

@@ -194,11 +194,12 @@ function ShellBody() {
         wasPlaying.current = true
         dispatch({ type: 'scenarioStopped' })
       },
-      playWalkthrough: (id) => {
-        const active = document.activeElement
+      playWalkthrough: (id, { next = false } = {}) => {
         // The next walkthrough, played from the bar of the last one, gives focus back where the first one started.
-        const fromBar = active instanceof HTMLElement && active.closest('[data-walkthrough]') !== null
-        if (!fromBar) playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null
+        if (!next) {
+          const active = document.activeElement
+          playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null
+        }
         dispatch({ type: 'scenarioStarted', id })
       },
       playFirstWalkthroughOf: (id) => {
