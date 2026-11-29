@@ -446,28 +446,49 @@
   color: var(--fg-3);
 }
 
-/* Column header and part rows share one grid and one left edge (edge B, one lead past the padding edge). */
+/*
+ * The Parts table: the column header and every row are separate grids on one set of tracks, so each column keeps one
+ * left and one right edge from the header down. The name track has one width on every board, wide enough for a long
+ * name, so the summary yields before a name does, and a name cell keeps one gap of air on its right, so a name ends
+ * 16 before its summary while every other column is 8 apart. Each figure column is as wide as its header word, and
+ * the trailing slot after them puts the last figure one trail inside the column edge (R - 20).
+ * The column header sticks to the top of the page, and each group head sticks under it.
+ */
+.parts {
+  --parts-columns: clamp(160px, 28%, 220px) minmax(0, 1fr) 42px 32px 34px calc(var(--row-trail) - var(--space-2));
+  --parts-header: var(--space-6);
+}
+
 .partsHeader,
 .part {
   display: grid;
-  grid-template-columns: minmax(112px, 140px) minmax(0, 1fr) 46px 36px 38px 12px;
-  column-gap: 6px;
+  grid-template-columns: var(--parts-columns);
+  column-gap: var(--space-2);
   align-items: center;
   padding-left: calc(var(--space-2) + var(--row-lead));
   padding-right: var(--space-2);
 }
 
 .partsHeader {
+  position: sticky;
+  z-index: 3;
+  top: 0;
   width: calc(100% + var(--space-4));
   margin-inline: calc(var(--space-2) * -1);
   box-sizing: border-box;
-  min-height: 24px;
+  min-height: var(--parts-header);
+  background: var(--bg);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-label);
   white-space: nowrap;
+}
+
+/* J and K bring a row into view below the two sticky heads, never under them. */
+.part {
+  scroll-margin-top: calc(var(--parts-header) + var(--row-md));
 }
 
 .colRight {
@@ -482,7 +503,7 @@
 .groupHead {
   position: sticky;
   z-index: 2;
-  top: 0;
+  top: var(--parts-header);
   margin: 0;
   background: var(--bg);
   font-size: var(--text-md);
@@ -490,6 +511,7 @@
 }
 
 .groupToggle {
+  scroll-margin-top: var(--parts-header);
   color: var(--fg-2);
 }
 
@@ -513,6 +535,7 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  padding-right: var(--space-2);
 }
 
 .partTitle,
@@ -553,8 +576,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* On a phone the summary drops under the name, and the column header hides. */
+/* On a phone the summary drops under the name, and the column header hides, so the group heads stick to the top. */
 @media (max-width: 760px) {
+  .parts {
+    --parts-header: 0px;
+  }
+
   .partsHeader {
     display: none;
   }
@@ -571,6 +598,7 @@
 
   .partName {
     grid-area: title;
+    padding-right: 0;
   }
 
   .partSummary {

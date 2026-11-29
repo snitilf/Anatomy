@@ -58,11 +58,14 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
     const all = [...(root.current?.querySelectorAll<HTMLElement>('[data-row], [data-head]') ?? [])]
     const next = all[all.indexOf(here) + step]
     event.preventDefault()
-    next?.focus()
+    if (!next) return
+    // Into view by its scroll margin, so a row lands below the sticky heads instead of under them.
+    next.focus({ preventScroll: true })
+    next.scrollIntoView({ block: 'nearest' })
   }
 
   return (
-    <section ref={root} className={styles.section} aria-labelledby="ov-parts" data-section="parts" onKeyDown={onKeyDown} onFocus={onFocus}>
+    <section ref={root} className={clsx(styles.section, styles.parts)} aria-labelledby="ov-parts" data-section="parts" onKeyDown={onKeyDown} onFocus={onFocus}>
       <div className={styles.headRow}>
         <h2 id="ov-parts" className={styles.heading}>
           Parts <span className={styles.count}>{filtering ? `${count} of ${total}` : total}</span>
