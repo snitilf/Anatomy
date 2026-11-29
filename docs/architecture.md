@@ -334,14 +334,15 @@ A walkthrough step moves the camera only when it must.
 The parts it is about are the ones it names and both ends of every connection it follows.
 It must move when one of them lies outside the view.
 On screen means wholly inside the free area that J and K framing also checks (`boxInView` in `src/canvas/camera.ts`).
-While a walkthrough plays, its bar is part of what covers the bottom of the map: the free area ends 16 px above the top of the bar, as the bar is laid out for the caption of the step (`overlayBottom` in `src/canvas/camera.ts`, which reads any element marked `data-covers-map`).
+While a walkthrough plays, its bar is part of what covers the bottom of the map: the free area ends 16 px above the top of the bar, as the bar is laid out for the caption of the step (`overlayBottom` in `src/canvas/camera.ts`, which reads any element marked `data-covers-map` beside the map, where the map watches for one to come, go, or change height).
 So the bar never covers a part the step is about, and a step whose parts already show above the bar leaves the camera still.
-A step that names nothing fits the whole board above the bar.
+A step that names nothing moves only when part of the board lies outside the free area, and then fits the whole board above the bar.
 It must also move when, in the far view, one of them is a tile too small to carry its own name, and framing the step would make every such tile carry its name, leave the far view, or bring the tiles a quarter closer or more.
 Otherwise the camera stays where it is, and it also stays when the glide in flight is heading to a frame that already shows them, or when the frame is where the camera is already.
 When a second step arrives while a glide is in flight, the camera retargets that glide from where it is, starting at its speed; it never queues a second move behind the first.
 A move frames the parts with a quarter of their size as margin, at 100 percent zoom at most, and glides there for about 300 ms; under reduced motion it moves at once.
-A walkthrough that starts as the board opens, such as the first walkthrough of an example played from the start screen, is framed with the first frame of the map, at once.
+A walkthrough that starts as the board opens, such as the first walkthrough of an example played from the start screen, is framed with the first frame of the map, at once: the first frame fits the whole board above the bar, and the first step then moves only as any other step would.
+The first-run hint waits while a walkthrough plays: it steps aside as it does for a toast, keeping its room, and no press uses it up until the walkthrough closes.
 The camera keeps one heading for every glide, from a step, a zoom button, or any other move (`camera.heading()`), and the heading ends when the glide lands, when the reader drags or wheels the map, or when another move replaces it.
 A glide in flight is judged where it is going when new zoom limits arrive in the same commit, such as the walkthrough bar coming or going, so the pull back into the limits never cuts it short.
 The zoom limits count the bar's room only while it shows: unlike the hint's room, it is not kept after the bar goes.
@@ -574,7 +575,7 @@ On a screen 760 px wide or less, the sidebar is a bottom sheet with three stops.
 The user drags the sheet by its header only.
 
 Every view in the sidebar aligns its content to two left edges (16 px and 36 px: the panel edge, and one row lead further in), uses 13 px semibold section headings with trailing chevrons and 20 px between sections, and drops hairlines between sections.
-With nothing selected, the board view shows the title, full goal, one meta line (`boardMeta` in `src/inspector/boardMeta.ts`), a quiet "Watching <folder>/.anatomy/board.json" line while a repository folder is open (`WatchBadge` in `src/app/WatchBadge.tsx`, also above the Overview page's meta line), the shared Start here section (`src/overview/StartHere.tsx`, showing walkthrough scenarios and interactive lessons), Yours, and Notes.
+With nothing selected, the board view shows the title, full goal, one meta line (`boardMeta` in `src/inspector/boardMeta.ts`), a quiet "Watching <folder>/.anatomy/board.json" line while a repository folder is open (`WatchBadge` in `src/app/WatchBadge.tsx`; one line, where a long folder name gives way at its end and the file always shows whole), the shared Start here section (`src/overview/StartHere.tsx`, showing walkthrough scenarios and interactive lessons), Yours, and Notes.
 A selected part reads top to bottom: eyebrow (`Part` and its group button, which frames the group), title, summary, source line (always shown, including for the agent's own explanation), a raised Lesson row when the part has a lesson, Explanation (uncut up to 320 px, then cut cleanly between blocks when at least 40 px is hidden via `explanationCut` in `src/inspector/explanationClamp.ts`, followed by Takes in and Gives out), one Connections section (`connectionRows` in `src/inspector/flowRows.ts`, incoming first, with `Add link` in the heading), Open items, Cited (closed by default), and Notes directly above the pinned composer.
 After adding a note by pointer or keyboard, the scroll area brings the new note fully above the composer and holds a 600 ms `--yours-tint` flash; under `prefers-reduced-motion: reduce`, it scrolls immediately without flashing.
 
@@ -593,7 +594,7 @@ It opens the eight status glyphs, each with its word and what it means (`src/sta
 The Overview page (`src/overview/`) uses a container query (`@container overview (min-width: 960px)`) to choose between two columns and one column.
 At 960 px or wider, the page shows a main column and a sticky 280 px rail inside a 1,040 px container.
 The main column holds the head (`<h1>` title at 24/30, the goal capped to 68 ch and four lines with a "Show more" link only when a full line is hidden, and a quiet meta line of jump links), "Needs you" when something waits, "Start here" (`src/overview/StartHere.tsx`), Parts, Connections, and Open questions.
-The rail holds Scope (Covers and Does not cover, each capped at five items with a "Show all N" link) and Details (Revision, Last sent, and Undecided).
+The rail holds Scope (Covers and Does not cover, each capped at five items with a "Show all N" link) and Details (Revision, Last sent, Undecided, and, while a repository folder is open, Watching with the watched file).
 Below 960 px, the page collapses to one 720 px column in the order: head, Needs you, Start here, Scope (capped at three items), Parts, Connections, Open questions, and Details.
 
 The page keeps one rule per kind of space, set once on `.page` in `src/overview/Overview.module.css`.
@@ -891,7 +892,8 @@ These load on their own scripts:
 The generator calls `computeGeometry`, the same function the map uses, so the outlines follow any change to the layout or the line routing.
 `src/app/ExamplePreview.tsx` reads the outlines and draws the miniature, and loads on its own script, so the first script stays small.
 The start screen draws a miniature SVG preview of each example from its outline and shows three short steps for using your own agent, while loading no example board.
-The first example also offers "Play the first walkthrough", a button beside its card, which opens the example and plays its first walkthrough on the map with focus on Next.
+The first example also offers Play (named "Play the first walkthrough"), a button beside its card drawn at the end of the card's counts row, which opens the example and plays its first walkthrough on the map with focus on Next.
+It plays only when that example loads and is still the last one asked for, so a failed load or a later click on a card plays nothing.
 The steps follow the browser: where it cannot open folders, the last step opens a board file instead of a folder.
 After the first paint (the load event, then two animation frames, then an idle moment), the app fetches the map and the example boards, so a board opens at once and still opens if the server has stopped.
 The Overview page is not a lazy component: a component that suspends on its first render leaves the panel empty until its script arrives.
