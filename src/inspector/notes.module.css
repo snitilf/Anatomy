@@ -143,7 +143,8 @@
 .stateLine {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  /* The 14px glyph and this gap make one lead, so the words start on edge B. */
+  gap: calc(var(--row-lead) - 14px);
   margin: 0;
   padding-left: var(--space-2);
   color: var(--fg-2);
@@ -179,6 +180,11 @@
   font-weight: var(--weight-medium);
 }
 
+/* The status word starts on edge B, with the answer under it: the 14px glyph and this gap make one lead. */
+.answerHead > span {
+  gap: calc(var(--row-lead) - 14px);
+}
+
 .answerText,
 .answerChanged {
   margin: 0;
@@ -202,16 +208,41 @@
   color: var(--fg-3);
 }
 
-.textAction[data-tone='danger']:hover {
-  color: var(--danger);
+/* On a touch screen the words keep their own width, so the first one stays on edge B and the gaps stay even. The hit
+ * area grows into the wider gap instead, half of it on each side, which takes even "Keep" past the 44px a thumb needs. */
+@media (pointer: coarse) {
+  .feedActions,
+  .answerActions {
+    gap: var(--space-3);
+  }
+
+  .feedActions .textAction,
+  .answerActions .textAction {
+    min-width: 0;
+  }
+
+  .feedActions .textAction::after,
+  .answerActions .textAction::after {
+    inset-inline: calc(var(--space-3) / -2);
+  }
 }
 
-/* In the review feed, actions show on hover and on focus, and always where there is no hover. */
+@media (hover: hover) and (pointer: fine) {
+  .textAction:hover {
+    color: var(--fg);
+  }
+
+  .textAction[data-tone='danger']:hover {
+    color: var(--danger);
+  }
+}
+
+/* The review feed: one card per item, 16 apart. Its actions are always in view, quiet until the pointer is on one. */
 .feed {
   /* Inside .feed (which starts at 8px), edge A is 8px (16px) and edge B is one lead in (36px). */
   --indent: calc(var(--space-2) + var(--row-lead));
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
   margin: 0 calc(var(--space-2) * -1);
   padding: 0;
   list-style: none;
@@ -219,37 +250,14 @@
 
 .feedItem {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
-.feedItem .answerActions,
+/* The first action's text sits on edge B: the link's own padding is the step back. */
 .feedActions {
   display: flex;
   gap: var(--space-1);
-  opacity: 0;
-}
-
-.feedActions {
   padding-left: calc(var(--indent) - var(--space-1));
-}
-
-.feedItem:focus-within .answerActions,
-.feedItem:focus-within .feedActions {
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .feedItem:hover .answerActions,
-  .feedItem:hover .feedActions {
-    opacity: 1;
-  }
-}
-
-@media (hover: none), (max-width: 760px) {
-  .feedItem .answerActions,
-  .feedActions {
-    opacity: 1;
-  }
 }
 
 .textarea {

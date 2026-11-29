@@ -1,10 +1,9 @@
 import type { Board } from '../board/schema'
 import type { Selection } from '../app/state'
 import type { BoardDiff } from '../layer/diff'
-import { itemsOf, type ArchiveEntry, type Item, type Layer } from '../layer/model'
+import { itemsOf, type ArchiveEntry, type Item, type Layer, type Link, type Note } from '../layer/model'
 import { summarizeLayer } from '../layer/status'
 
-/** How many entries each group of the Review tab holds. */
 /** Items this revision adopted and the app archived. They show with the answers until the next revision. */
 export function adoptedNow(board: Board, layer: Layer): ArchiveEntry[] {
   const responses = board.responses
@@ -42,6 +41,25 @@ export function stepAnswer(pending: readonly Item[], current: string | undefined
   return pending[(from + move + pending.length) % pending.length]!
 }
 
+/** What the Review tab lists, each item in one group. */
+export interface ReviewGroups {
+  /** The items whose answers wait for a decision. An outdated or removed target shows inside the item, not in a group of its own. */
+  pending: Item[]
+  outdated: Note[]
+  needsRelinking: Note[]
+  brokenLinks: Link[]
+}
+
+/** The groups of the Review tab. An item whose answer waits is listed only under Answers, so it is counted and decided once. */
+export function reviewGroups(board: Board, layer: Layer): ReviewGroups {
+  const pending = pendingAnswers(layer)
+  const waiting = new Set(pending.map((e) => e.item.id))
+  const { outdated, needsRelinking, brokenLinks } = summarizeLayer(board, layer)
+  const own = <T extends { id: string }>(list: T[]) => list.filter((x) => !waiting.has(x.id))
+  return { pending, outdated: own(outdated), needsRelinking: own(needsRelinking), brokenLinks: own(brokenLinks) }
+}
+
+/** How many entries each group of the Review tab holds. */
 export interface ReviewCounts {
   answers: number
   /** Archived items, which can be restored. */
@@ -68,13 +86,13 @@ function changeCount(d: BoardDiff): number {
 export function reviewCounts(board: Board | undefined, layer: Layer | undefined, changes: BoardDiff | undefined): ReviewCounts {
   if (!board || !layer) return { answers: 0, archive: 0, relinking: 0, outdated: 0, changes: 0, decisions: 0, total: 0 }
   // Answers on the map wait for a decision, unless the user kept them. Adoptions are done, so they show without asking for one.
-  const open = pendingAnswers(layer).length
+  const groups = reviewGroups(board, layer)
+  const open = groups.pending.length
   const adopted = adoptedNow(board, layer).length
   const answers = open + adopted
   const archive = layer.archive.length - adopted
-  const summary = summarizeLayer(board, layer)
-  const relinking = summary.needsRelinking.length + summary.brokenLinks.length
-  const outdated = summary.outdated.length
+  const relinking = groups.needsRelinking.length + groups.brokenLinks.length
+  const outdated = groups.outdated.length
   const changed = changes ? changeCount(changes) : 0
   return { answers, archive, relinking, outdated, changes: changed, decisions: open + relinking + outdated, total: answers + archive + relinking + outdated + changed }
 }

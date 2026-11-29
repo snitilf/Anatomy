@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ArrowRight } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
@@ -11,17 +11,16 @@ import { useCommands } from '../commands/context'
 import { frontReviewCard, reviewRow } from '../commands/list'
 import type { Board } from '../board/schema'
 import type { BoardDiff } from '../layer/diff'
-import { type ArchiveEntry, type Item, type Layer, type Reconnect } from '../layer/model'
+import { type ArchiveEntry, type Item, type Layer, type Link, type Note, type Reconnect } from '../layer/model'
 import { revisionSummary, summaryLine } from '../layer/revisionSummary'
-import { summarizeLayer } from '../layer/status'
-import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, sameSelection, selectionOf } from '../notes/review'
+import { linkStatus, noteStatus } from '../layer/status'
+import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, reviewGroups, sameSelection, selectionOf } from '../notes/review'
 import { deletedToast } from '../notes/undoToast'
-import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
-import type { ItemState } from '../status/state'
+import { StatusGlyph } from '../status/StatusGlyph'
 import { answerFor } from './answers'
 import { Group, SubHead } from './bits'
 import { partName } from './names'
-import { AgentAnswer, NoteBlock } from './notes'
+import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
 import notes from './notes.module.css'
 import { usePanel } from './panelContext'
 import { Picker } from './Picker'
@@ -45,30 +44,16 @@ function itemWords(board: Board, layer: Layer, entry: Item): string {
   }
 }
 
-function ItemRow({
-  board,
-  layer,
-  entry,
-  status,
-  live = true,
-  reviewId,
-  titleId,
-}: { board: Board; layer: Layer; entry: Item; status?: ItemState; live?: boolean; reviewId?: string; titleId?: string }) {
+/** The user's words, as the first line of a card: the whole width of the panel, and a press shows the item on the map. */
+function ItemRow({ board, layer, entry, live = true, reviewId, titleId }: { board: Board; layer: Layer; entry: Item; live?: boolean; reviewId?: string; titleId?: string }) {
   const { choose } = usePanel()
   const content = (
-    <>
-      <span className={styles.rowMain}>
-        {/* A card that waits for a decision shows the whole of what the user wrote. */}
-        <span id={titleId} className={clsx(styles.rowTitle, reviewId && styles.wraps)}>
-          {itemWords(board, layer, entry)}
-        </span>
+    <span className={styles.rowMain}>
+      {/* A card that waits for a decision shows the whole of what the user wrote. */}
+      <span id={titleId} className={clsx(styles.rowTitle, reviewId && styles.wraps)}>
+        {itemWords(board, layer, entry)}
       </span>
-      {status && (
-        <span className={styles.rowEnd}>
-          <StatusWord state={status} />
-        </span>
-      )}
-    </>
+    </span>
   )
   if (!live) return <p className={clsx(rowsCss.row, rowsCss.sm, styles.staticRow)}>{content}</p>
   return (
@@ -123,9 +108,9 @@ function ArchivedItem({ board, previous, layer, entry, deletable = false }: { bo
   const item = { type: entry.type, item: entry.item } as Item
   return (
     <li className={notes.feedItem}>
-      <ItemRow board={board} layer={layer} entry={item} status={entry.response.status} live={false} />
+      <ItemRow board={board} layer={layer} entry={item} live={false} />
       {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} layer={layer} reconnect={entry.item} />}
-      <AgentAnswer board={board} answer={entry.response} bare />
+      <AgentAnswer board={board} answer={entry.response} />
       <div className={notes.feedActions}>
         <button
           type="button"
@@ -152,6 +137,50 @@ function ArchivedItem({ board, previous, layer, entry, deletable = false }: { bo
   )
 }
 
+/** What became of a broken link's missing part, and the ways to mend it: attach the end to another part, or delete the link. */
+function BrokenLinkState({ board, previous, layer, link }: { board: Board; previous: Board | undefined; layer: Layer; link: Link }) {
+  const dispatch = useAppDispatch()
+  const was = previous ?? board
+  const ids = new Set([...board.components.map((c) => c.id), ...layer.proposals.map((p) => p.id)])
+  const missing = ids.has(link.from) ? 'to' : 'from'
+  return (
+    <div className={notes.state}>
+      <p className={notes.stateLine} data-tone="danger">
+        <StatusGlyph state="relinking" withWord />
+        <span>{partName(was, link[missing]) ?? link[missing]} was removed.</span>
+      </p>
+      <div className={notes.stateActions}>
+        <Picker
+          label="Attach to"
+          trigger="Attach to"
+          items={partItems(board, layer.proposals, missing === 'from' ? link.to : link.from)}
+          onPick={(part) => dispatch({ type: 'linkEdited', id: link.id, change: { [missing]: part } })}
+        />
+        <button
+          type="button"
+          className={clsx(buttons.button, buttons.quiet, buttons.small)}
+          onClick={() => {
+            dispatch({ type: 'linkDeleted', id: link.id })
+            deletedToast('Link deleted', dispatch)
+          }}
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** An answered item whose target changed or left the board says so inside its card, since the card is its one place in the review. */
+function TargetState({ board, previous, layer, entry, onEdit }: { board: Board; previous: Board | undefined; layer: Layer; entry: Item; onEdit: () => void }) {
+  if (entry.type === 'note') {
+    const status = noteStatus(board, entry.item)
+    return status === 'current' ? null : <StatusLine note={entry.item} status={status} board={board} onEdit={onEdit} />
+  }
+  if (entry.type === 'link' && linkStatus(board, layer, entry.item) === 'needs-relinking') return <BrokenLinkState board={board} previous={previous} layer={layer} link={entry.item} />
+  return null
+}
+
 /**
  * One answer that waits for a decision: the user's words, the agent's answer, and the three ways to settle it.
  * Keep leaves both on the map, Dismiss archives them, and Reply writes a follow-up where the item lives.
@@ -162,6 +191,7 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
   const ui = useUiApi()
   const { context } = useCommands()
   const titleId = useId()
+  const [editing, setEditing] = useState(false)
   const answer = answerFor(layer, entry.item.id)
   if (!answer) return null
 
@@ -200,9 +230,14 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
 
   return (
     <li className={notes.feedItem}>
-      <ItemRow board={board} layer={layer} entry={entry} status={answer.status} reviewId={entry.item.id} titleId={titleId} />
+      {editing && entry.type === 'note' ? (
+        <NoteEditor note={entry.item} onClose={() => setEditing(false)} />
+      ) : (
+        <ItemRow board={board} layer={layer} entry={entry} reviewId={entry.item.id} titleId={titleId} />
+      )}
       {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} layer={layer} reconnect={entry.item} />}
-      <AgentAnswer board={board} answer={answer} bare />
+      <AgentAnswer board={board} answer={answer} />
+      <TargetState board={board} previous={previous} layer={layer} entry={entry} onEdit={() => setEditing(true)} />
       <div className={notes.feedActions}>
         <button type="button" className={textAction} aria-describedby={titleId} onClick={() => settle({ type: 'answerKept', id: entry.item.id })}>
           Keep
@@ -257,14 +292,11 @@ function Archive({ board, previous, layer }: { board: Board; previous: Board | u
   )
 }
 
-function NeedsRelinking({ board, layer, previous }: { board: Board; layer: Layer; previous: Board | undefined }) {
-  const dispatch = useAppDispatch()
+function NeedsRelinking({ board, layer, previous, needsRelinking, brokenLinks }: { board: Board; layer: Layer; previous: Board | undefined; needsRelinking: Note[]; brokenLinks: Link[] }) {
   const { choose } = usePanel()
-  const { needsRelinking, brokenLinks } = summarizeLayer(board, layer)
   const count = needsRelinking.length + brokenLinks.length
   if (count === 0) return null
   const was = previous ?? board
-  const ids = new Set([...board.components.map((c) => c.id), ...layer.proposals.map((p) => p.id)])
   return (
     <Group name="relinking" title="Needs relinking" count={count}>
       {needsRelinking.length > 0 && (
@@ -276,45 +308,19 @@ function NeedsRelinking({ board, layer, previous }: { board: Board; layer: Layer
       )}
       {brokenLinks.length > 0 && (
         <ul className={notes.feed}>
-          {brokenLinks.map((link) => {
-            const missing = ids.has(link.from) ? 'to' : 'from'
-            return (
-              <li key={link.id} className={notes.feedItem}>
-                <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)} onClick={() => choose({ type: 'link', id: link.id })}>
-                  <span className={styles.rowMain}>
-                    <span className={styles.rowTitle}>{link.label || 'Link'}</span>
-                    <span className={styles.rowMeta}>
-                      {partName(was, link.from, layer.proposals) ?? link.from} to {partName(was, link.to, layer.proposals) ?? link.to}
-                    </span>
+          {brokenLinks.map((link) => (
+            <li key={link.id} className={notes.feedItem}>
+              <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)} onClick={() => choose({ type: 'link', id: link.id })}>
+                <span className={styles.rowMain}>
+                  <span className={styles.rowTitle}>{link.label || 'Link'}</span>
+                  <span className={styles.rowMeta}>
+                    {partName(was, link.from, layer.proposals) ?? link.from} to {partName(was, link.to, layer.proposals) ?? link.to}
                   </span>
-                </button>
-                <div className={notes.state}>
-                  <p className={notes.stateLine} data-tone="danger">
-                    <StatusGlyph state="relinking" withWord />
-                    <span>{partName(was, link[missing]) ?? link[missing]} was removed.</span>
-                  </p>
-                  <div className={notes.stateActions}>
-                    <Picker
-                      label="Attach to"
-                      trigger="Attach to"
-                      items={partItems(board, layer.proposals, missing === 'from' ? link.to : link.from)}
-                      onPick={(part) => dispatch({ type: 'linkEdited', id: link.id, change: { [missing]: part } })}
-                    />
-                    <button
-                      type="button"
-                      className={clsx(buttons.button, buttons.quiet, buttons.small)}
-                      onClick={() => {
-                        dispatch({ type: 'linkDeleted', id: link.id })
-                        deletedToast('Link deleted', dispatch)
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </li>
-            )
-          })}
+                </span>
+              </button>
+              <BrokenLinkState board={board} previous={previous} layer={layer} link={link} />
+            </li>
+          ))}
         </ul>
       )}
     </Group>
@@ -406,14 +412,14 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
 export function Review() {
   const { board, layer, previous, changes } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })))
   if (!board || !layer) return null
-  const outdated = summarizeLayer(board, layer).outdated
+  const { outdated, needsRelinking, brokenLinks } = reviewGroups(board, layer)
   // The same sentence as the banner. Once the changes are marked reviewed, only the answers are left to count.
   const line = summaryLine(revisionSummary(hasChanges(changes) ? previous : undefined, board, layer.sent)) ?? `Revision ${board.revision} is open.`
   return (
     <div className={styles.view}>
       <p className={styles.summary}>{line}</p>
       <Answers board={board} previous={previous} layer={layer} />
-      <NeedsRelinking board={board} layer={layer} previous={previous} />
+      <NeedsRelinking board={board} layer={layer} previous={previous} needsRelinking={needsRelinking} brokenLinks={brokenLinks} />
       {outdated.length > 0 && (
         <Group name="outdated" title="Possibly outdated" count={outdated.length}>
           <ul className={notes.list}>
