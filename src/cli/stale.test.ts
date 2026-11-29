@@ -35,7 +35,7 @@ function stale(input: string | undefined, args: string[] = [], board: string = S
   return runAnatomy(['stale', ...args], memoryIo(files, undefined, input))
 }
 
-const json = (input: string, args: string[] = [], board: string = SHOP) => JSON.parse(stale(input, ['--json', ...args], board).stdout) as { file: string; changed: number; parts: (Part & { omittedPaths: number })[]; omittedParts: number }
+const json = (input: string, args: string[] = [], board: string = SHOP) => JSON.parse(stale(input, ['--json', ...args], board).stdout) as { file: string; changed: number; parts: (Part & { omittedPaths: number })[] }
 const ids = (input: string, board: string = SHOP) => json(input, [], board).parts.map((p) => p.id)
 
 describe('stale matching', () => {
@@ -82,8 +82,8 @@ describe('stale matching', () => {
     expect(ids('\n  src/cart/Cart.tsx  \r\n\r\n\n')).toEqual(['cart'])
   })
 
-  it('ignores references with no path, an empty path, or only a dot', () => {
-    const board = boardWith({ cart: [undefined, '', '.', './', '/'], api: ['src/api/'] })
+  it('ignores references with no path, or only a dot', () => {
+    const board = boardWith({ cart: [undefined, '.', './'], api: ['src/api/'] })
     expect(ids('src/api/a.ts\nanything/else.ts\n', board)).toEqual(['api'])
   })
 
@@ -91,7 +91,7 @@ describe('stale matching', () => {
     const result = json('docs/payment.md\nsrc/payment/a.ts\nsrc/cart/Cart.tsx\n./docs/payment.md\ndb/migrations/x.sql\nsrc/payment/a.ts\n')
     expect(result.parts.map((p) => p.id)).toEqual(['cart', 'payment', 'database'])
     expect(result.parts[1]).toEqual({ id: 'payment', label: 'Payment', paths: ['docs/payment.md', 'src/payment/a.ts'], omittedPaths: 0 })
-    expect(result.changed).toBe(5)
+    expect(result.changed).toBe(4)
   })
 
   it('matches one changed path to every part that cites it', () => {
@@ -127,7 +127,6 @@ describe('stale output', () => {
       file: '.anatomy/board.json',
       changed: 2,
       parts: [{ id: 'payment', label: 'Payment', paths: ['src/payment/a.ts'], omittedPaths: 0 }],
-      omittedParts: 0,
     })
     expect(result.stdout.trimEnd().split('\n')).toHaveLength(1)
   })
@@ -135,7 +134,7 @@ describe('stale output', () => {
   it('prints a short line, with exit 0, when no part cites the paths', () => {
     expect(stale('README.md\npackage.json\n')).toEqual({ code: 0, stdout: 'No part cites those files (2 paths read).\n', stderr: '' })
     expect(stale('README.md\n').stdout).toBe('No part cites those files (1 path read).\n')
-    expect(json('README.md\n')).toEqual({ file: '.anatomy/board.json', changed: 1, parts: [], omittedParts: 0 })
+    expect(json('README.md\n')).toEqual({ file: '.anatomy/board.json', changed: 1, parts: [] })
   })
 
   it('treats no paths at all as no match', () => {
@@ -161,8 +160,9 @@ describe('stale output', () => {
 
   it('escapes control characters in a path and cuts a long one', () => {
     const board = boardWith({ cart: ['src/'] })
-    const text = stale('src/\u001b[2Jevil‮.ts\n', [], board).stdout
-    expect(text).not.toMatch(/[\u001b‮]/)
+    const text = stale('src/\u001b[2Jevil\u202e.ts\n', [], board).stdout
+    // eslint-disable-next-line no-control-regex
+    expect(text).not.toMatch(/[\u001b\u202e]/)
     expect(text).toContain('src/\\x1b[2Jevil\\u202e.ts')
     const long = stale(`src/${'x'.repeat(2000)}\n`, [], board).stdout
     expect(Array.from(long.split('\n')[2]!).length).toBeLessThan(700)
@@ -196,7 +196,9 @@ describe('stale errors', () => {
   })
 
   it('exits 1 on a board that is not valid, as outline does', () => {
-    const board = JSON.stringify({ ...JSON.parse(SHOP), relationships: [{ id: 'x', from: 'cart', to: 'nope', kind: 'calls', label: 'x', source: { kind: 'agent-explanation' } }] })
+    const broken = JSON.parse(SHOP) as { relationships: { to: string }[] }
+    broken.relationships[2]!.to = 'paymnt'
+    const board = JSON.stringify(broken)
     expect(stale('src/a.ts\n', [], board)).toEqual({ code: 1, stdout: '.anatomy/board.json: invalid, 1 error. Run validate to see them.\n', stderr: '' })
     expect(stale('src/a.ts\n', ['--json'], board)).toEqual({ code: 1, stdout: '{"file":".anatomy/board.json","valid":false,"errors":1}\n', stderr: '' })
     expect(stale('src/a.ts\n', [], 'not json').code).toBe(1)

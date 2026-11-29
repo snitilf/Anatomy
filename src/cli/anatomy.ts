@@ -8,6 +8,7 @@ import { runApply, type ApplyOptions } from './applyCommand.ts'
 import { fixIds, type IdFix } from './fix.ts'
 import { idsOn, makeId, previousName, revisionIn } from './ids.ts'
 import { MAX_SHOW_IDS, runRead } from './readCommands.ts'
+import { runStale } from './staleCommand.ts'
 import { clip, count, cutText, finalText, jsonLine, line, MAX_WARNINGS, plain, safe, shown as quoted, type CliIo, type CliResult } from './output.ts'
 import { splitGuide, topicIndex, TOPICS } from './topics.ts'
 
@@ -29,19 +30,20 @@ Commands:
   feedback         List the open feedback items, one line each, with what a response needs.
   outline          List every part, connection, item, and scenario of the board, one line each.
   show <id...>     Print the full JSON of the parts, connections, items, groups, or scenarios you name.
+  stale            Read changed file paths from stdin, one per line, and list the parts that cite them.
   topic [name]     Print a topic of the authoring guide. Without a name, list the topics.
   schema           Print every field of a board with its limits.
   help             Show this text.
 
 Options:
-  --json         Print the result as one JSON object (validate, fmt, apply, id, feedback, outline, show).
+  --json         Print the result as one JSON object (validate, fmt, apply, id, feedback, outline, show, stale).
   --bump         Raise revision by one, after you edit the file by hand (fmt).
   --fix          Add missing part and connection IDs, made from their names, and correct IDs of the wrong form (fmt).
   --strict       Exit with 1 when there are warnings (validate, fmt).
   --base N       Stop unless the board is at revision N (apply).
   --cascade      Drop what refers to a removed part (apply).
   --dry-run      Print the changes and write nothing (fmt, apply).
-  --board file   The board to edit or read (apply, id, feedback, outline, show).
+  --board file   The board to edit or read (apply, id, feedback, outline, show, stale).
 
 Exit codes: 0 valid or applied, 1 problems, patch not applied, or unknown ID, 2 file not readable or wrong usage.
 fmt and apply write the board. apply raises revision by one and keeps the old board as board.prev.json.
@@ -50,7 +52,7 @@ apply gives an added item with no id one made from its label. validate warns whe
 }
 
 interface Options {
-  command: 'validate' | 'fmt' | 'apply' | 'id' | 'feedback' | 'outline' | 'show' | 'help'
+  command: 'validate' | 'fmt' | 'apply' | 'id' | 'feedback' | 'outline' | 'show' | 'stale' | 'help'
   file: string | undefined
   ids: string[]
   json: boolean
@@ -64,7 +66,7 @@ interface Options {
 }
 
 const APPLY_ONLY = ['--base', '--cascade']
-const COMMANDS = ['validate', 'fmt', 'apply', 'id', 'feedback', 'outline', 'show']
+const COMMANDS = ['validate', 'fmt', 'apply', 'id', 'feedback', 'outline', 'show', 'stale']
 
 /** `topic [name]` and `schema`, which take no options. */
 function parseText(command: 'topic' | 'schema', rest: readonly string[]): { command: 'topic' | 'schema' | 'help'; name: string | undefined } | string {
@@ -82,12 +84,12 @@ function parseArgs(args: readonly string[]): Options | string {
   if (first === undefined || first === 'help' || first === '--help' || first === '-h') return options
   if (!COMMANDS.includes(first)) return `Unknown command "${first}".`
   options.command = first as Options['command']
-  const reads = first === 'feedback' || first === 'outline' || first === 'show'
+  const reads = first === 'feedback' || first === 'outline' || first === 'show' || first === 'stale'
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!
     const [name, inline] = arg.startsWith('--') && arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined]
     if (APPLY_ONLY.includes(name) && first !== 'apply') return `"${name}" works only with apply.`
-    if (name === '--board' && first !== 'apply' && first !== 'id' && !reads) return '"--board" works only with apply, id, feedback, outline, and show.'
+    if (name === '--board' && first !== 'apply' && first !== 'id' && !reads) return '"--board" works only with apply, id, feedback, outline, show, and stale.'
     if (arg === '--json') options.json = true
     else if (arg === '--strict') {
       if (first !== 'validate' && first !== 'fmt') return '"--strict" works only with validate and fmt.'
@@ -189,6 +191,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   if (options.command === 'feedback' || options.command === 'outline' || options.command === 'show') {
     return runRead({ command: options.command, board: options.board, ids: options.ids, json: options.json }, io)
   }
+  if (options.command === 'stale') return runStale({ board: options.board, json: options.json }, io)
   if (options.command === 'id') return runId(options.file ?? '', options.board, options.json, io)
   if (options.command === 'apply') {
     const apply: ApplyOptions = { patch: options.file, board: options.board, base: options.base, cascade: options.cascade, dryRun: options.dryRun, json: options.json }
