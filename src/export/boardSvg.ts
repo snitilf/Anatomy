@@ -85,7 +85,6 @@ interface Words {
   fill: string
   weight?: number
   anchor?: 'middle'
-  halo?: string
 }
 
 /** One text element per line, so no renderer has to wrap. `top` is the top of the first line. */
@@ -101,7 +100,6 @@ function words(lines: readonly string[], w: Words): string {
           'font-weight': w.weight,
           fill: w.fill,
           'text-anchor': w.anchor,
-          ...(w.halo ? { stroke: w.halo, 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke' } : {}),
         },
         esc(line),
       ),
@@ -176,7 +174,10 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     if (shape.labelHidden || text === '') return
     const rows = labelRows(text, shape.labelWidth - 12, shape.labelLines)
     const top = shape.labelY - (rows.length * 16) / 2
-    labels.push(words(rows, { x: shape.labelX, top, lineHeight: 16, size: 11, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle', halo: p.canvas }))
+    // A canvas-colored box behind the words keeps the line from crossing them, in every viewer.
+    labels.push(
+      el('g', { class: 'label' }, el('rect', { x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16, rx: 4, fill: p.canvas }) + words(rows, { x: shape.labelX, top, lineHeight: 16, size: 11, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle' })),
+    )
     routes.push({ x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16 })
   }
   for (const r of board.relationships) {

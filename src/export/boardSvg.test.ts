@@ -218,6 +218,22 @@ describe('boardToSvg', () => {
     }
   })
 
+  it('puts a canvas-colored box behind every line label and needs no paint order for it', () => {
+    const board = urlShortenerBoard()
+    const svg = boardToSvg(board, busyLayer(board), PALETTE)
+    expect(svg).not.toContain('paint-order')
+    const doc = parse(svg)
+    const labels = [...doc.querySelectorAll('.label')]
+    expect(labels.length).toBeGreaterThan(0)
+    for (const label of labels) {
+      const box = label.firstElementChild!
+      expect(box.tagName).toBe('rect')
+      expect(box.getAttribute('fill')).toBe(PALETTE.canvas)
+      expect(label.querySelectorAll('text').length).toBeGreaterThan(0)
+      for (const t of label.querySelectorAll('text')) expect(t.getAttribute('stroke')).toBeNull()
+    }
+  })
+
   it('shows where a moved connection ran before, dimmed, as the map does', () => {
     const board = urlShortenerBoard()
     const layer = busyLayer(board)
