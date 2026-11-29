@@ -1,13 +1,14 @@
 import type { Board } from '../board/schema'
 import { MANUAL_PREFIX, editedId } from '../canvas/buildGraph'
 import { KIND_STYLE, MANUAL_STYLE } from '../canvas/kinds'
-import { measuringByTable, textWidth, type TextStyle } from '../canvas/textMeasure'
+import { contentBounds } from '../canvas/camera'
+import { measuringByTable } from '../canvas/textMeasure'
 import { solveMap } from '../feedback/build'
-import { CARD_TEXT, summaryLinesFor } from '../layout/cards'
+import { CARD_TEXT, summaryLinesFor, wrapLines } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
 import type { Layer, Mark } from '../layer/model'
-import { arrowEnds, markBounds } from '../whiteboard/geometry'
-import { PEN_SIZE, centerLine } from '../whiteboard/stroke'
+import { arrowEnds } from '../whiteboard/geometry'
+import { cachedStrokePath } from '../whiteboard/stroke'
 
 /** The resolved colors of one theme, as plain color values. The file has no style sheet to look them up in. */
 export interface Palette {
@@ -26,12 +27,14 @@ export interface Palette {
   sticky: string
 }
 
+/** What the map calls each kind of drawing, for the title of its group. */
+const WORD: Record<Mark['kind'], string> = { stroke: 'Drawing', rect: 'Rectangle', ellipse: 'Ellipse', arrow: 'Arrow', text: 'Text', sticky: 'Sticky note' }
 const MARGIN = 32
 const ARROW = { length: 9, half: 4 }
 
 const num = (v: number) => String(Math.round(v * 100) / 100 + 0)
 // Control characters and lone surrogates are not allowed in XML. Whitespace runs become one space.
-const INVALID = /[^\P{Cc}\t\n\r]|\p{Cs}|[￾￿]/gu
+const INVALID = /[^\P{Cc}\t\n\r]|\p{Cs}|[\uFFFE\uFFFF]/gu
 const plain = (s: string) => s.replace(INVALID, '').replace(/\s+/g, ' ').trim()
 const esc = (s: string) => plain(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 
@@ -43,38 +46,19 @@ const attrs = (a: Attrs) =>
     .join('')
 const el = (name: string, a: Attrs, inner?: string) => (inner === undefined ? `<${name}${attrs(a)}/>` : `<${name}${attrs(a)}>${inner}</${name}>`)
 
-/** The words of one style, in the sizes the map draws them: the table's size, scaled. */
-const EM: Record<TextStyle, number> = { label: 11, title: 12 }
+/** What the map's own layout takes for an average character, at the size of each text: the card's title and summary figures, scaled. */
+const CHAR = (size: number, bold: boolean) => ((bold ? CARD_TEXT.titleChar / 13 : CARD_TEXT.summaryChar / 12) * size)
+/** Wide glyphs, such as Chinese, Japanese, and emoji, take the room of two and a half average characters. */
+const weight = (char: string) => ((char.codePointAt(0) ?? 0) >= 0x2e80 ? 2.5 : 1)
 
-/** Breaks text into lines of at most `width`, at spaces, and ends the last line with an ellipsis when words are left over. */
-function wrap(text: string, width: number, size: number, style: TextStyle, maxLines: number): string[] {
-  const measure = (s: string) => (textWidth(s, style) * size) / EM[style]
-  const lines: string[] = []
-  for (const paragraph of text.split('\n')) {
-    let line = ''
-    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-      const next = line === '' ? word : `${line} ${word}`
-      if (measure(next) <= width) {
-        line = next
-        continue
-      }
-      if (line !== '') lines.push(line)
-      line = word
-      // A word wider than the line breaks where it must.
-      while (measure(line) > width && [...line].length > 1) {
-        const chars = [...line]
-        let cut = chars.length - 1
-        while (cut > 1 && measure(chars.slice(0, cut).join('')) > width) cut--
-        lines.push(chars.slice(0, cut).join(''))
-        line = chars.slice(cut).join('')
-      }
-    }
-    lines.push(line)
-  }
+/** Breaks text into lines the way the map does (`wrapLines`), and ends the last line with an ellipsis when words are left over. */
+function wrap(text: string, width: number, charWidth: number, maxLines: number): string[] {
+  const lines = text.split('\n').flatMap((paragraph) => wrapLines(paragraph, width, charWidth, weight))
   if (lines.length <= maxLines) return lines
   const kept = lines.slice(0, maxLines)
   const last = [...(kept[maxLines - 1] ?? '')]
-  while (last.length > 0 && measure(`${last.join('')}…`) > width) last.pop()
+  let used = last.reduce((sum, c) => sum + weight(c), 0)
+  while (last.length > 0 && used + 1 > Math.max(1, Math.floor(width / charWidth))) used -= weight(last.pop() ?? '')
   kept[maxLines - 1] = `${last.join('').trimEnd()}…`
   return kept
 }
@@ -146,14 +130,15 @@ function draw(board: Board, layer: Layer, p: Palette): string {
   const { scene, geometry } = solveMap(board, layer)
   const { rects } = scene
   const parts: string[] = []
-  const bounds: Rect[] = [...Object.values(rects), ...geometry.groups]
+  /** The extent of the lines and their labels, which `contentBounds` adds to the cards, groups, and marks. */
+  const routes: Rect[] = []
 
   const groups = geometry.groups.map((g) =>
     el(
       'g',
       { class: 'group', 'aria-label': g.label },
       el('rect', { x: g.x, y: g.y, width: g.width, height: g.height, rx: 12, fill: p.wash, stroke: p.groupEdge }) +
-        words(wrap(g.label, g.width - 32, 12, 'title', 1), { x: g.x + 16, top: g.y + 12, lineHeight: 16, size: 12, weight: 500, fill: p.text3 }),
+        words(wrap(g.label, g.width - 32, CHAR(12, true), 1), { x: g.x + 16, top: g.y + 12, lineHeight: 16, size: 12, weight: 500, fill: p.text3 }),
     ),
   )
 
@@ -171,40 +156,40 @@ function draw(board: Board, layer: Layer, p: Palette): string {
           head(shape.points, ink),
       ),
     )
-    bounds.push({ x: Math.min(...shape.points.map((q) => q.x)), y: Math.min(...shape.points.map((q) => q.y)), width: 0, height: 0 }, {
-      x: Math.max(...shape.points.map((q) => q.x)),
-      y: Math.max(...shape.points.map((q) => q.y)),
-      width: 0,
-      height: 0,
-    })
+    const xs = shape.points.map((q) => q.x)
+    const ys = shape.points.map((q) => q.y)
+    routes.push({ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) })
     if (shape.labelHidden || text === '') return
-    const rows = wrap(text, shape.labelWidth - 12, 11, 'label', shape.labelLines)
+    const rows = wrap(text, shape.labelWidth - 12, CHAR(11, false), shape.labelLines)
     const top = shape.labelY - (rows.length * 16) / 2
     labels.push(words(rows, { x: shape.labelX, top, lineHeight: 16, size: 11, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle', halo: p.canvas }))
-    bounds.push({ x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16 })
+    routes.push({ x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16 })
   }
   for (const r of board.relationships) {
     const moved = geometry.edges.get(editedId(r.id))
     const shape = moved ?? geometry.edges.get(r.id)
+    const was = moved ? geometry.edges.get(r.id) : undefined
+    if (was) lines.push(el('path', { class: 'ghost', d: was.path, fill: 'none', stroke: p.line, 'stroke-width': KIND_STYLE[r.kind].width, 'stroke-dasharray': KIND_STYLE[r.kind].dash || undefined, opacity: 0.6 }))
     const ends = `${names.get(moved ? (layer.reconnects.find((e) => e.relationshipId === r.id)?.from ?? r.from) : r.from) ?? r.from} to ${names.get(moved ? (layer.reconnects.find((e) => e.relationshipId === r.id)?.to ?? r.to) : r.to) ?? r.to}`
     if (shape) drawLine(shape, KIND_STYLE[r.kind], moved ? p.yoursInk : p.line, r.kind === 'unknown' ? `? ${r.label}` : r.label, ends)
   }
   for (const l of layer.links) {
     const shape = geometry.edges.get(`${MANUAL_PREFIX}${l.id}`)
-    if (shape) drawLine(shape, MANUAL_STYLE, p.yoursInk, l.label === '' ? 'Your link' : `You ${l.label}`, `${names.get(l.from) ?? l.from} to ${names.get(l.to) ?? l.to}`)
+    if (shape) drawLine(shape, MANUAL_STYLE, p.yoursInk, l.label === '' ? 'Your link' : l.label, `${names.get(l.from) ?? l.from} to ${names.get(l.to) ?? l.to}`)
   }
 
   const card = (label: string, summary: string, size: { width: number; height: number }, at: Point, edge: Attrs, lead: Attrs, lesson?: string) => {
     const inner = size.width - CARD_TEXT.padX * 2
-    const title = wrap(label, inner, 13, 'title', CARD_TEXT.titleLines)
+    const title = wrap(label, inner, CARD_TEXT.titleChar, CARD_TEXT.titleLines)
     const x = at.x + CARD_TEXT.padX
     const top = at.y + CARD_TEXT.padY
-    const body = wrap(summary, inner, 12, 'label', summaryLinesFor({ label, lesson }, size))
+    const body = wrap(summary, inner, CARD_TEXT.summaryChar, summaryLinesFor({ label, lesson }, size))
     parts.push(
       el(
         'g',
         { class: 'part', 'aria-label': label },
-        el('rect', { x: at.x, y: at.y, width: size.width, height: size.height, rx: 8, fill: p.card, ...edge, ...lead }) +
+        el('title', {}, esc(label)) +
+          el('rect', { x: at.x, y: at.y, width: size.width, height: size.height, rx: 8, fill: p.card, ...edge, ...lead }) +
           words(title, { x, top, lineHeight: CARD_TEXT.titleLine, size: 13, weight: 500, fill: p.text }) +
           words(summary === '' ? [] : body, { x, top: top + title.length * CARD_TEXT.titleLine + CARD_TEXT.gap, lineHeight: CARD_TEXT.summaryLine, size: 12, fill: p.text2 }),
       ),
@@ -221,10 +206,10 @@ function draw(board: Board, layer: Layer, p: Palette): string {
 
   const ink = { fill: 'none', stroke: p.yoursInk, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
   const mark = (m: Mark): string => {
-    const g = (inner: string) => el('g', { class: 'mark', 'data-kind': m.kind }, inner)
+    const g = (inner: string) => el('g', { class: 'mark', 'data-kind': m.kind }, el('title', {}, WORD[m.kind]) + inner)
     switch (m.kind) {
       case 'stroke':
-        return g(el('path', { d: centerLine(m.points), ...ink, 'stroke-width': PEN_SIZE }))
+        return g(el('path', { d: cachedStrokePath(m), fill: p.yoursInk }))
       case 'rect':
         return g(el('rect', { x: m.x, y: m.y, width: m.width, height: m.height, rx: 6, ...ink }))
       case 'ellipse':
@@ -234,24 +219,21 @@ function draw(board: Board, layer: Layer, p: Palette): string {
         return ends ? g(el('path', { d: `M${num(ends.a.x)},${num(ends.a.y)}L${num(ends.b.x)},${num(ends.b.y)}${chevron(ends.a, ends.b)}`, ...ink })) : ''
       }
       case 'text':
-        return g(words(wrap(m.text, m.width - 8, 15, 'title', Math.max(1, Math.floor((m.height - 4) / 22))), { x: m.x + 4, top: m.y + 2, lineHeight: 22, size: 15, weight: 500, fill: p.yoursText }))
+        return g(words(wrap(m.text, m.width - 8, CHAR(15, true), Math.max(1, Math.floor((m.height - 4) / 22))), { x: m.x + 4, top: m.y + 2, lineHeight: 22, size: 15, weight: 500, fill: p.yoursText }))
       case 'sticky':
         return g(
           el('rect', { x: m.x, y: m.y, width: m.width, height: m.height, rx: 6, fill: p.sticky }) +
-            words(wrap(m.text, m.width - 24, 13, 'label', Math.max(1, Math.floor((m.height - 24) / 20))), { x: m.x + 12, top: m.y + 12, lineHeight: 20, size: 13, fill: p.text }),
+            words(wrap(m.text, m.width - 24, CHAR(13, false), Math.max(1, Math.floor((m.height - 24) / 20))), { x: m.x + 12, top: m.y + 12, lineHeight: 20, size: 13, fill: p.text }),
         )
     }
   }
   const marks = layer.marks.map(mark)
-  for (const m of layer.marks) {
-    const box = markBounds(m, scene)
-    if (box) bounds.push(box)
-  }
 
-  const x0 = Math.floor(Math.min(...bounds.map((b) => b.x)) - MARGIN)
-  const y0 = Math.floor(Math.min(...bounds.map((b) => b.y)) - MARGIN)
-  const width = Math.ceil(Math.max(...bounds.map((b) => b.x + b.width)) + MARGIN) - x0
-  const height = Math.ceil(Math.max(...bounds.map((b) => b.y + b.height)) + MARGIN) - y0
+  const frame = contentBounds(Object.values(rects), geometry.groups, layer.marks, [], routes) ?? { x: 0, y: 0, width: 0, height: 0 }
+  const x0 = Math.floor(frame.x - MARGIN)
+  const y0 = Math.floor(frame.y - MARGIN)
+  const width = Math.ceil(frame.x + frame.width + MARGIN) - x0
+  const height = Math.ceil(frame.y + frame.height + MARGIN) - y0
   const body = [el('title', {}, esc(board.title)), el('rect', { x: x0, y: y0, width, height, fill: p.canvas }), ...groups, ...lines, ...parts, ...labels, ...marks].join('\n')
   return `<svg${attrs({ xmlns: 'http://www.w3.org/2000/svg', viewBox: `${x0} ${y0} ${width} ${height}`, width, height, 'font-family': p.font })}>\n${body}\n</svg>\n`
 }
