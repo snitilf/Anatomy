@@ -22,6 +22,7 @@ const docs: Record<string, string> = {
   'docs/authoring-guide.md': read('docs/authoring-guide.md'),
   'docs/board-format.md': read('docs/board-format.md'),
   'docs/architecture.md': read('docs/architecture.md'),
+  'skills/anatomy/SKILL.md': read('skills/anatomy/SKILL.md'),
   'the .anatomy/README.md that the app writes': agentReadme(),
   'the Send prompt': SEND_PROMPT,
   'anatomy help': help,
