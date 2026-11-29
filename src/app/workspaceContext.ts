@@ -61,6 +61,8 @@ export interface WorkspaceApi {
   confirmDelete: () => void
   resolveChoice: (use: 'file' | 'browser' | undefined) => void
   exportNow: () => void
+  /** Saves the map as an SVG picture. */
+  exportSvg: () => void
   retrySave: () => void
 }
 
@@ -85,6 +87,7 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   confirmDelete: nothing,
   resolveChoice: nothing,
   exportNow: nothing,
+  exportSvg: nothing,
   retrySave: nothing,
 })
 
