@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickPart, viewport } from './helpers.ts'
+import { open, openStandInFolder, pickPart, viewport, writeStandInFile } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -101,6 +101,46 @@ const allInside = async (page: Page, board: RawBoard, highlight: readonly string
   const found = await inside(page, focusOf(board, highlight))
   for (const [id, ok] of Object.entries(found)) expect(ok, `${id} in view ${where}`).toBe(true)
 }
+
+interface DrawSample {
+  dash: string
+  inline: string
+  length: number
+  running: number
+  from: number
+  easing: string
+}
+
+/** Records how a line looks each time its style changes while its draw runs: its dash on screen and the draw itself. */
+async function watchDraw(page: Page, id: string) {
+  await page.evaluate((id) => {
+    const w = window as unknown as { __draw?: unknown[] }
+    const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)
+    if (!path) return
+    w.__draw = []
+    new MutationObserver(() => {
+      const running = path.getAnimations()
+      if (running.length === 0) return
+      const effect = running[0]!.effect as KeyframeEffect
+      w.__draw?.push({
+        dash: getComputedStyle(path).strokeDasharray,
+        inline: path.style.strokeDasharray,
+        length: path.getTotalLength(),
+        running: running.length,
+        from: parseFloat(String(effect.getKeyframes()[0]?.strokeDashoffset ?? '0')),
+        easing: effect.getTiming().easing ?? '',
+      })
+    }).observe(path, { attributes: true, attributeFilter: ['style'] })
+  }, id)
+}
+
+const drawSamples = (page: Page) => page.evaluate(() => ((window as unknown as { __draw?: unknown[] }).__draw ?? []) as DrawSample[])
+
+/** The lengths of a dash pattern as the browser reports it, such as `6px, 4px`. */
+const lengths = (dash: string) => (dash === 'none' ? [] : dash.split(/[\s,]+/).filter(Boolean).map((n) => parseFloat(n)))
+
+/** The map's zoom now. */
+const zoomNow = (page: Page) => page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform).a)
 
 /** Starts a walkthrough with the keyboard: the command menu, then Enter. */
 async function play(page: Page, title: string) {
@@ -236,6 +276,84 @@ test.describe('with motion', () => {
     await settled(page)
     expect(await cameraStates(page)).toEqual(['settled'])
     expect(await viewport(page)).toBe(before)
+  })
+
+  test('a dashed line draws in its own dash, with the ease of an entrance', async ({ page }) => {
+    // The harness at its full size: step 2 follows "loop-to-context", which stores into the context, a dashed kind.
+    await open(page, CLAUDE)
+    const bar = await play(page, 'Fix a failing test')
+    await settled(page)
+    await watchDraw(page, 'loop-to-context')
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('2 / 6')).toBeVisible()
+    const path = page.locator('.react-flow__edge[data-id="loop-to-context"] path.react-flow__edge-path')
+    await expect(path).toHaveAttribute('data-drawn', 'done')
+    const [first] = await drawSamples(page)
+    expect(first, 'the draw ran').toBeDefined()
+    // One draw runs, and it starts hidden, so the line comes in from its source.
+    expect(first!.running).toBe(1)
+    expect(first!.from).toBeGreaterThan(0)
+    // While it draws, the line is already in its own dash: the kind never reads wrong, and nothing snaps at the end.
+    expect(lengths(first!.dash).slice(0, 2)).toEqual([6, 4])
+    expect(first!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)')
+    expect(await path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('6px, 4px')
+  })
+
+  test('a line that draws while the camera zooms in is whole when the glide lands', async ({ page }) => {
+    // The Anatomy example at 1024 opens in the far view, and its first step zooms in on the agent writing the board file.
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await open(page, 'src/examples/anatomy.board.json')
+    await watchCamera(page)
+    await watchDraw(page, 'agent-writes-file')
+    const before = await zoomNow(page)
+    await play(page, 'Open a board')
+    await settled(page)
+    expect(await cameraStates(page)).toEqual(['settled', 'gliding', 'settled'])
+    const after = await zoomNow(page)
+    expect(after).toBeGreaterThan(before)
+    const [first] = await drawSamples(page)
+    expect(first, 'the draw ran').toBeDefined()
+    // The part the draw shows covers the line at the zoom the glide lands on, so the line never stops short.
+    const drawn = first!.from
+    expect(drawn).toBeGreaterThanOrEqual(first!.length * after - 1)
+  })
+
+  test('in the far view a followed line still draws, and rests in the far view\'s solid ink', async ({ page }) => {
+    // The harness at 1024 opens in the far view, and its steps never move the camera.
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await open(page, CLAUDE)
+    await expect(page.locator('[data-far]')).toHaveCount(1)
+    const bar = await play(page, 'Fix a failing test')
+    await settled(page)
+    await watchDraw(page, 'loop-to-context')
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('2 / 6')).toBeVisible()
+    const path = page.locator('.react-flow__edge[data-id="loop-to-context"] path.react-flow__edge-path')
+    await expect(path).toHaveAttribute('data-drawn', 'done')
+    const [first] = await drawSamples(page)
+    expect(first, 'the draw ran').toBeDefined()
+    // The far view's solid line does not cover the draw: the pattern that hides the rest of the line shows.
+    expect(first!.dash).not.toBe('none')
+    expect(await path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('none')
+  })
+
+  test('a line whose kind changes in a new revision keeps the new dash after the step', async ({ page }) => {
+    const board = await openStandInFolder(page, REFUND)
+    const bar = await play(page, 'Approve and pay')
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('2 / 5')).toBeVisible()
+    const path = page.locator('.react-flow__edge[data-id="request-to-policy-check"] path.react-flow__edge-path')
+    await expect(path).toHaveAttribute('data-drawn', 'done')
+    expect(await path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('none')
+    // The agent writes a new revision in which the followed line stores into the policy check: a dashed kind.
+    const next = structuredClone(board)
+    next.revision += 1
+    next.relationships = next.relationships.map((r) => (r.id === 'request-to-policy-check' ? { ...r, kind: 'stores-in' } : r))
+    await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
+    await expect(page.getByRole('status', { name: 'Revision update' })).toBeVisible({ timeout: 15_000 })
+    // The walkthrough moves on (or has ended), and the line keeps the dash of its new kind.
+    if (await bar.isVisible()) await page.keyboard.press('ArrowRight')
+    await expect.poll(() => path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('6px, 4px')
   })
 
   test('the followed line draws once and then rests', async ({ page }) => {
