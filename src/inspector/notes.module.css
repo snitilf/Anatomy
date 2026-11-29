@@ -186,17 +186,21 @@
   gap: calc(var(--row-lead) - 14px);
 }
 
+/* The answer is what the user reads to decide, so it is body text; its place under the status and --fg-2 still tell it
+   apart from the user's own words. What it changed is a meta line. */
 .answerText,
 .answerChanged {
   margin: 0;
   color: var(--fg-2);
-  font-size: var(--text-sm);
-  line-height: 18px;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
   text-wrap: pretty;
 }
 
 .answerChanged {
   color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .answerActions {
