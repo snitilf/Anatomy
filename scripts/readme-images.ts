@@ -37,7 +37,7 @@ async function lightUp(page: Page, shot: Shot) {
   const bar = page.getByRole('region', { name: `Walkthrough: ${shot.walkthrough}` })
   await bar.waitFor()
   for (let step = 1; step < shot.step; step++) await page.keyboard.press('ArrowRight')
-  await bar.getByText(new RegExp(`^${shot.step} / \\d+$`)).waitFor()
+  await bar.getByText(new RegExp(`^Step ${shot.step} of \\d+$`)).waitFor()
   // Let the camera, the lit lines, and the fonts come to rest. Reduced motion makes this a short wait.
   await page.waitForTimeout(1200)
   // Move the pointer off the map so no hover state or tooltip is in the picture.

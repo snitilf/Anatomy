@@ -42,7 +42,7 @@ React components read from the app state and dispatch actions.
 | `src/canvas/` | React Flow map: cards, group areas, connections, user links. | `@xyflow/react`, `src/app/` |
 | `src/whiteboard/` | The tool bar, the draw surface, the ink layer, text and sticky notes, proposed parts, the in-place editor, and the end handles that move line ends. Arrow geometry and end drops are pure functions. | `@xyflow/react`, `perfect-freehand`, `src/app/`, `src/layer/` |
 | `src/inspector/` | The sidebar: the overview, a view for every kind of selection, the flow block, notes and the agent's answers, the Review tab, and the bottom sheet on a phone. | `src/app/`, `src/commands/`, `src/text/` |
-| `src/scenarios/` | The walkthrough bar: step state, highlights, captions, its Previous, Next (Done on the last step), and Close controls, and its one line that says nothing runs. | `src/app/`, `src/commands/` |
+| `src/scenarios/` | The walkthrough bar: step state, highlights, captions, "Step 2 of 5", its Previous, Next (Done on the last step), and Close controls, and on the last step the board's next walkthrough. | `src/app/`, `src/commands/` |
 | `src/notes/` | Note targets in words, the review counts after an update, and the undo toast. | `src/layer/`, `src/app/` |
 | `src/theme/` | Theme choice (system, light, dark), stored in `localStorage` and applied as `data-theme` on `<html>`. An inline script in `index.html` applies it before the first paint. | `react` |
 | `src/styles/` | Design tokens: colors for both themes (checked for contrast in `tokens.test.ts`: text on every surface, faded line labels, the edge of a selected card and the user's marks on the group washes, and the steps of prompt wells, sidebar fields, and the segmented track), type scale, spacing, radii, the control and row sizes (each larger under a coarse pointer), the row lead and trail, and the one shadow for floating surfaces. | none |
@@ -334,13 +334,17 @@ A walkthrough step moves the camera only when it must.
 The parts it is about are the ones it names and both ends of every connection it follows.
 It must move when one of them lies outside the view.
 On screen means wholly inside the free area that J and K framing also checks (`boxInView` in `src/canvas/camera.ts`).
+While a walkthrough plays, its bar is part of what covers the bottom of the map: the free area ends 16 px above the top of the bar, as the bar is laid out for the caption of the step (`overlayBottom` in `src/canvas/camera.ts`, which reads any element marked `data-covers-map`).
+So the bar never covers a part the step is about, and a step whose parts already show above the bar leaves the camera still.
+A step that names nothing fits the whole board above the bar.
 It must also move when, in the far view, one of them is a tile too small to carry its own name, and framing the step would make every such tile carry its name, leave the far view, or bring the tiles a quarter closer or more.
 Otherwise the camera stays where it is, and it also stays when the glide in flight is heading to a frame that already shows them, or when the frame is where the camera is already.
 When a second step arrives while a glide is in flight, the camera retargets that glide from where it is, starting at its speed; it never queues a second move behind the first.
 A move frames the parts with a quarter of their size as margin, at 100 percent zoom at most, and glides there for about 300 ms; under reduced motion it moves at once.
-A step that names nothing fits the whole board.
+A walkthrough that starts as the board opens, such as the first walkthrough of an example played from the start screen, is framed with the first frame of the map, at once.
 The camera keeps one heading for every glide, from a step, a zoom button, or any other move (`camera.heading()`), and the heading ends when the glide lands, when the reader drags or wheels the map, or when another move replaces it.
 A glide in flight is judged where it is going when new zoom limits arrive in the same commit, such as the walkthrough bar coming or going, so the pull back into the limits never cuts it short.
+The zoom limits count the bar's room only while it shows: unlike the hint's room, it is not kept after the bar goes.
 The map root carries `data-camera`: `gliding` while a step's glide is in flight, and `settled` once it lands or the reader takes over, so a test waits on that state instead of on a clock.
 While a walkthrough plays, the step lights what it is about (`lit` in `src/scenarios/step.ts`), so the caption never talks about a card that stays dimmed.
 A followed line draws once from its source to its target, in its own dash pattern, and then rests.
@@ -570,7 +574,7 @@ On a screen 760 px wide or less, the sidebar is a bottom sheet with three stops.
 The user drags the sheet by its header only.
 
 Every view in the sidebar aligns its content to two left edges (16 px and 36 px: the panel edge, and one row lead further in), uses 13 px semibold section headings with trailing chevrons and 20 px between sections, and drops hairlines between sections.
-With nothing selected, the board view shows the title, full goal, one meta line (`boardMeta` in `src/inspector/boardMeta.ts`), the shared Start here section (`src/overview/StartHere.tsx`, showing walkthrough scenarios and interactive lessons), Yours, and Notes.
+With nothing selected, the board view shows the title, full goal, one meta line (`boardMeta` in `src/inspector/boardMeta.ts`), a quiet "Watching <folder>/.anatomy/board.json" line while a repository folder is open (`WatchBadge` in `src/app/WatchBadge.tsx`, also under the Overview page's meta line), the shared Start here section (`src/overview/StartHere.tsx`, showing walkthrough scenarios and interactive lessons), Yours, and Notes.
 A selected part reads top to bottom: eyebrow (`Part` and its group button, which frames the group), title, summary, source line (always shown, including for the agent's own explanation), a raised Lesson row when the part has a lesson, Explanation (uncut up to 320 px, then cut cleanly between blocks when at least 40 px is hidden via `explanationCut` in `src/inspector/explanationClamp.ts`, followed by Takes in and Gives out), one Connections section (`connectionRows` in `src/inspector/flowRows.ts`, incoming first, with `Add link` in the heading), Open items, Cited (closed by default), and Notes directly above the pinned composer.
 After adding a note by pointer or keyboard, the scroll area brings the new note fully above the composer and holds a 600 ms `--yours-tint` flash; under `prefers-reduced-motion: reduce`, it scrolls immediately without flashing.
 
@@ -767,7 +771,9 @@ The app uses these files in the folder:
 The app keeps the folder handle in IndexedDB.
 After a reload, the app opens the folder again if the browser still allows it.
 Otherwise, the app shows "Reopen" with the folder name, because the browser needs a click to ask again.
-If `board.json` is missing, the app says so and points to "How to make a board".
+If `board.json` is missing, the app says so, says which file it watches ("Watching <folder>/.anatomy/board.json"), and offers Copy prompt and "How to make a board".
+With a folder open, "How to make a board" teaches that loop: the short prompt that points at `.anatomy/README.md`, and the map opening on its own; copying it writes the agent files, as Copy prompt does.
+With no folder open, it gives the guide and the schema as downloads and the longer prompt, and its last step matches the start screen: open the project folder where the browser can, or the file the agent wrote.
 
 While the page is visible, the app looks at `board.json` every 2 seconds.
 While the page is hidden, it keeps looking, every 10 seconds, so a revision that arrives in another tab is found and counted in the tab title.
@@ -885,6 +891,7 @@ These load on their own scripts:
 The generator calls `computeGeometry`, the same function the map uses, so the outlines follow any change to the layout or the line routing.
 `src/app/ExamplePreview.tsx` reads the outlines and draws the miniature, and loads on its own script, so the first script stays small.
 The start screen draws a miniature SVG preview of each example from its outline and shows three short steps for using your own agent, while loading no example board.
+The first example also offers "Play the first walkthrough", a button beside its card, which opens the example and plays its first walkthrough on the map with focus on Next.
 The steps follow the browser: where it cannot open folders, the last step opens a board file instead of a folder.
 After the first paint (the load event, then two animation frames, then an idle moment), the app fetches the map and the example boards, so a board opens at once and still opens if the server has stopped.
 The Overview page is not a lazy component: a component that suspends on its first render leaves the panel empty until its script arrives.
