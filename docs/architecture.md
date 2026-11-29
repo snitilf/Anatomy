@@ -762,12 +762,20 @@ The folder layer writes only inside `.anatomy` and in one folder below it, `.ana
 `filePath` in `src/workspace/folder.ts` turns a file name into that place and refuses any other name, such as one with `..`, a slash in the wrong place, or a hidden file.
 The browser folder, the in-memory folder, and the end-to-end test folder all call it.
 
-`anatomy.mjs` is `bin/anatomy.ts` and everything it imports, bundled into one file of about 148 KB.
+`anatomy.mjs` is `bin/anatomy.ts` and everything it imports, bundled into one file of about 170 KB.
 It also carries, as text, the guide sections that the topics use and the field list `schema/board.v1.fields.txt`, so `topic` and `schema` need no other file.
-`bin/anatomy.test.ts` holds it under 150,000 bytes.
+`bin/anatomy.test.ts` holds it under 172,000 bytes.
 The Vite plugin in `scripts/lib/cliBundle.ts` builds it during the dev server, the build, and the tests, and serves the text as `virtual:anatomy-cli`.
 The app loads that module only when it writes the file, so the tool adds nothing to the first load.
 The tool and the app run the same `parseBoard`, and `bin/anatomy.test.ts` runs the bundle in Node on every board in the repository to prove that they agree.
+
+`fmt --fix` (`src/cli/fix.ts`) repairs only the IDs of parts and connections, and only on a board whose file and header pass.
+A missing ID gets one made from the name, as `apply` makes one: the label of a part, the ends of a connection.
+An ID of the wrong form, such as `Fraud Check`, becomes a valid one, and every reference to it follows.
+A repair that could mean two things is not made, and the output says why: two IDs that would become the same, an ID already in use, or two repairs in any list that could give the ID a reference names, numbered IDs included.
+The tool writes only when the whole board is valid after the repairs, so a later `fmt --fix` changes nothing.
+Every `fmt` run checks the exact text it would write with `parseBoard`, so it never writes a board over the size limit.
+It keeps no history of removed IDs.
 
 The folder sits behind the `Folder` interface in `src/workspace/folder.ts`.
 Unit tests use the in-memory folder in `src/workspace/memoryFolder.ts`.

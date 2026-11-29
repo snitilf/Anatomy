@@ -94,9 +94,10 @@ describe('the bundled tool', () => {
   })
 
   it('stays small, with the topics and the field sheet inside it', () => {
-    // The file holds Zod, the validator, the guide, and the commands. The three read commands added about 9 KB. The limit keeps
-    // the file the app writes small, and it is not a product rule: raise it on purpose, with the reason, when a command needs it.
-    expect(Buffer.byteLength(script)).toBeLessThan(165_000)
+    // The file holds Zod, the validator, the guide, and the commands. The three read commands added about 9 KB, and fmt --fix
+    // about 6 KB, with its checks for references that two repairs could take. The limit keeps the file the app writes small, and it is not a product rule: raise it on purpose, with
+    // the reason, when a command needs it.
+    expect(Buffer.byteLength(script)).toBeLessThan(172_000)
     expect(script).toContain('The decision tree')
     expect(script).toContain('anatomy-board')
   })
@@ -325,6 +326,23 @@ describe('fmt in the bundled tool', () => {
     expect((await node(['fmt', 'board.json'], dir)).code).toBe(0)
     expect(readFileSync(join(dir, 'victim.txt'), 'utf8')).toBe('keep me')
     expect(readFileSync(join(dir, 'board.json'), 'utf8')).toBe(pretty)
+  })
+
+  it('fixes IDs in place as the source does, without building code with Function', async () => {
+    const dir = join(root, 'fmt-fix')
+    mkdirSync(dir)
+    const broken = baseBoard()
+    broken.components.push({ id: 'Fraud Check', label: 'Fraud check', summary: 'Checks the order.', source: { kind: 'agent-explanation' } })
+    broken.relationships.push({ from: 'api', to: 'Fraud Check', kind: 'calls', label: 'check', explanation: 'The API asks for a check.', source: { kind: 'agent-explanation' } })
+    const text = JSON.stringify(broken)
+    writeFileSync(join(dir, 'board.json'), text)
+    const files = new Map([['board.json', text]])
+    const local = runAnatomy(['fmt', '--fix', 'board.json'], memoryIo(files))
+    const bundled = await node(['fmt', '--fix', 'board.json'], dir, ['--import', functionTrap(false)])
+    expect(local.code, local.stdout).toBe(0)
+    expect(bundled).toEqual({ code: 0, stdout: local.stdout, stderr: 'Function calls: 0\n' })
+    expect(readFileSync(join(dir, 'board.json'), 'utf8')).toBe(files.get('board.json'))
+    expect(readdirSync(dir)).toEqual(['board.json'])
   })
 })
 

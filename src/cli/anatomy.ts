@@ -1,12 +1,14 @@
 import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, readFeedback, revisionAdvice } from '../board/advice.ts'
+import { LIMITS } from '../board/schema.ts'
 import { inSchemaOrder } from '../board/shape.ts'
-import { parseBoard, type BoardProblem } from '../board/validate.ts'
+import { checkBoard, parseBoard, type BoardProblem, type ParseResult, type ProblemCode } from '../board/validate.ts'
 import { editDistance } from '../board/suggest.ts'
 import { LESSON_IDS } from '../lessons/ids.ts'
 import { runApply, type ApplyOptions } from './applyCommand.ts'
+import { fixIds, type IdFix } from './fix.ts'
 import { idsOn, makeId, previousName, revisionIn } from './ids.ts'
 import { MAX_SHOW_IDS, runRead } from './readCommands.ts'
-import { clip, count, finalText, jsonLine, line, MAX_WARNINGS, plain, safe, type CliIo, type CliResult } from './output.ts'
+import { clip, count, cutText, finalText, jsonLine, line, MAX_WARNINGS, plain, safe, shown as quoted, type CliIo, type CliResult } from './output.ts'
 import { splitGuide, topicIndex, TOPICS } from './topics.ts'
 
 export { clip }
@@ -34,10 +36,11 @@ Commands:
 Options:
   --json         Print the result as one JSON object (validate, fmt, apply, id, feedback, outline, show).
   --bump         Raise revision by one, after a rewrite of the whole file (fmt).
+  --fix          Add missing part and connection IDs, made from their names, and correct IDs of the wrong form (fmt).
   --strict       Exit with 1 when there are warnings (validate, fmt).
   --base N       Stop unless the board is at revision N (apply).
   --cascade      Drop what refers to a removed part (apply).
-  --dry-run      Print the changes and write nothing (apply).
+  --dry-run      Print the changes and write nothing (fmt, apply).
   --board file   The board to edit or read (apply, id, feedback, outline, show).
 
 Exit codes: 0 valid or applied, 1 problems, patch not applied, or unknown ID, 2 file not readable or wrong usage.
@@ -57,9 +60,10 @@ interface Options {
   cascade: boolean
   dryRun: boolean
   bump: boolean
+  fix: boolean
 }
 
-const APPLY_ONLY = ['--base', '--cascade', '--dry-run']
+const APPLY_ONLY = ['--base', '--cascade']
 const COMMANDS = ['validate', 'fmt', 'apply', 'id', 'feedback', 'outline', 'show']
 
 /** `topic [name]` and `schema`, which take no options. */
@@ -74,7 +78,7 @@ function parseText(command: 'topic' | 'schema', rest: readonly string[]): { comm
 
 function parseArgs(args: readonly string[]): Options | string {
   const [first, ...rest] = args
-  const options: Options = { command: 'help', file: undefined, ids: [], json: false, strict: false, board: undefined, base: undefined, cascade: false, dryRun: false, bump: false }
+  const options: Options = { command: 'help', file: undefined, ids: [], json: false, strict: false, board: undefined, base: undefined, cascade: false, dryRun: false, bump: false, fix: false }
   if (first === undefined || first === 'help' || first === '--help' || first === '-h') return options
   if (!COMMANDS.includes(first)) return `Unknown command "${first}".`
   options.command = first as Options['command']
@@ -89,7 +93,13 @@ function parseArgs(args: readonly string[]): Options | string {
       if (first !== 'validate' && first !== 'fmt') return '"--strict" works only with validate and fmt.'
       options.strict = true
     } else if (arg === '--cascade') options.cascade = true
-    else if (arg === '--dry-run') options.dryRun = true
+    else if (arg === '--dry-run') {
+      if (first !== 'apply' && first !== 'fmt') return '"--dry-run" works only with fmt and apply.'
+      options.dryRun = true
+    } else if (arg === '--fix') {
+      if (first !== 'fmt') return '"--fix" works only with fmt.'
+      options.fix = true
+    }
     else if (arg === '--bump') {
       if (first !== 'fmt') return '"--bump" works only with fmt.'
       options.bump = true
@@ -148,6 +158,15 @@ function runId(label: string, boardFile: string | undefined, json: boolean, io: 
   return { code: 0, stdout: json ? `${jsonLine({ id })}\n` : `${id}\n`, stderr: '' }
 }
 
+/** Problems of the file or its header: such a file may not be a board, so --fix leaves it alone. */
+const NOT_REPAIRED = new Set<ProblemCode>(['file-too-large', 'not-json', 'not-object', 'not-board', 'schema-version'])
+
+function fixLine(fix: IdFix): string {
+  if (fix.was === undefined) return `${fix.path}: added "${fix.id}"`
+  const references = fix.references ? `, and ${count(fix.references, 'reference')} to it` : ''
+  return clip(`${fix.path}: changed ${quoted(fix.was, 80, true)} to "${fix.id}"${references}`)
+}
+
 export function runAnatomy(args: readonly string[], io: CliIo): CliResult {
   const result = runCommand(args, io)
   return { code: result.code, stdout: finalText(result.stdout), stderr: finalText(result.stderr) }
@@ -184,7 +203,25 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   let text = read.text
   let formatted: boolean | undefined
   let bumped: { from: number; to: number } | undefined
-  const result = parseBoard(text, { knownLessons: LESSON_IDS })
+  const parseOptions = { knownLessons: LESSON_IDS }
+  let result: ParseResult = parseBoard(text, parseOptions)
+  // With --fix, the ID repairs: the document they made, the repairs, and why an ID was left alone.
+  let fixes: IdFix[] | undefined
+  let notes = new Map<string, string>()
+  let repaired: Record<string, unknown> | undefined
+  if (options.fix) {
+    fixes = []
+    // Only a board whose file and header pass is repaired: anything else may not be a board at all.
+    if (!result.ok && result.errors.every((e) => e.code === undefined || !NOT_REPAIRED.has(e.code))) {
+      const repair = fixIds(JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>)
+      ;({ fixes, notes } = repair)
+      if (fixes.length > 0) {
+        // Errors left after the repairs name an item only as the file does.
+        result = checkBoard(repair.doc, { ...parseOptions, newIds: new Map(fixes.map((f) => [f.id, f.was])) })
+        if (result.ok) repaired = repair.doc
+      }
+    }
+  }
   // The last version seen is the one `apply` kept as board.prev.json.
   const lastFile = previousName(file)
   const lastText = result.ok ? io.read(io.sibling(file, lastFile)) : undefined
@@ -192,7 +229,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   let board = result.ok ? result.board : undefined
   // fmt writes only a valid board. The schema bounds its depth and its numbers, so the rewrite keeps every value.
   if (options.command === 'fmt' && result.ok) {
-    const doc = JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>
+    const doc = repaired ?? (JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>)
     if (options.bump) {
       const from = result.board.revision
       const to = Math.max(from, lastRevision ?? 0) + 1
@@ -202,14 +239,25 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       board = { ...result.board, revision: to }
     }
     const next = `${JSON.stringify(inSchemaOrder(doc), null, 2)}\n`
-    formatted = next !== text
-    if (formatted) {
-      try {
-        io.write(file, next)
-      } catch (error) {
-        return { code: 2, stdout: '', stderr: `Cannot write ${shown}: ${error instanceof Error ? error.message : String(error)}.\n` }
+    // Indents and repairs make the file longer, so the text is checked once more, as the app will read it.
+    const final = parseBoard(next, parseOptions)
+    if (!final.ok) {
+      const bytes = new TextEncoder().encode(next).length.toLocaleString('en-US')
+      const limit = LIMITS.fileBytes.toLocaleString('en-US')
+      const formattedSize = (e: BoardProblem) => (e.code === 'file-too-large' ? { ...e, message: `Formatted, the board would be ${bytes} bytes. The limit is ${limit} bytes.` } : e)
+      result = { ...final, errors: final.errors.map(formattedSize) }
+      board = undefined
+      bumped = undefined
+    } else {
+      formatted = next !== text
+      if (formatted && !options.dryRun) {
+        try {
+          io.write(file, next)
+        } catch (error) {
+          return { code: 2, stdout: '', stderr: `Cannot write ${shown}: ${error instanceof Error ? error.message : String(error)}.\n` }
+        }
+        text = next
       }
-      text = next
     }
   }
 
@@ -225,7 +273,8 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     const current = board ?? result.board
     warnings = [...feedbackAdvice(current, feedback), ...revisionAdvice(current, lastRevision === undefined ? undefined : { revision: lastRevision, file: lastFile }), ...result.warnings, ...boardAdvice(current), ...explanationAdvice(current), ...firstBoardAdvice(current)]
   } else {
-    errors = result.errors.filter((e) => e.code !== 'more-problems')
+    // A note on an ID that --fix left alone says why, in place of the usual hint.
+    errors = result.errors.filter((e) => e.code !== 'more-problems').map((e) => (notes.has(e.path) ? { ...e, hint: notes.get(e.path)! } : e))
     omittedErrors = result.omitted ?? 0
   }
 
@@ -238,8 +287,12 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       file: shown,
       valid: result.ok,
       ...(board === undefined ? {} : { revision: board.revision }),
-      ...(formatted === undefined ? {} : { formatted }),
+      // In a dry run nothing is written, so nothing is formatted.
+      ...(formatted === undefined ? {} : { formatted: formatted && !options.dryRun }),
       ...(bumped === undefined ? {} : { bumped }),
+      ...(options.command === 'fmt' ? { dryRun: options.dryRun } : {}),
+      // The fixes made, or in a dry run the ones it would make. When it writes nothing, only how many it could make.
+      ...(fixes === undefined ? {} : result.ok ? { fixes: fixes.map((f) => (f.was === undefined ? f : { ...f, was: cutText(f.was, 80) })) } : { fixable: fixes.length }),
       errors: errors.map(plain),
       omittedErrors,
       warnings: warnings.map(plain),
@@ -249,7 +302,11 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   }
 
   const status: string[] = []
-  if (formatted !== undefined) status.push(formatted ? 'formatted' : 'already formatted')
+  const fixCount = fixes?.length ?? 0
+  const fixed = result.ok && fixCount > 0
+  if (formatted === true && options.dryRun) status.push('dry run, nothing written', fixed ? `would fix ${count(fixCount, 'ID')}` : 'would format')
+  else if (formatted !== undefined) status.push(fixed ? `fixed ${count(fixCount, 'ID')}` : formatted ? 'formatted' : options.fix ? 'nothing to fix' : 'already formatted')
+  else if (options.fix) status.push('not changed')
   if (result.ok) {
     status.push(bumped === undefined ? `valid, revision ${result.board.revision}` : `valid, revision ${bumped.from} to ${bumped.to}`)
     if (warningCount > 0) status.push(count(warningCount, 'warning'))
@@ -260,6 +317,12 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     ...(omittedErrors > 0 ? [`${omittedErrors} more errors are not shown.`] : []),
     ...(omittedWarnings > 0 ? [`${omittedWarnings} more warnings are not shown.`] : []),
   ]
-  const lines = [`${shown}: ${status.join(', ')}`, ...[...errors, ...warnings].map(line), ...more]
+  const lines = [
+    `${shown}: ${status.join(', ')}`,
+    ...(fixed ? (fixes ?? []).map(fixLine) : []),
+    ...[...errors, ...warnings].map(line),
+    ...more,
+    ...(!result.ok && fixCount > 0 ? [`fmt --fix can fix ${count(fixCount, 'ID')} once these errors are gone.`] : []),
+  ]
   return { code, stdout: `${lines.join('\n')}\n`, stderr: '' }
 }

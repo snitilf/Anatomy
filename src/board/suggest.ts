@@ -77,20 +77,29 @@ export function nearest(value: string, candidates: ReadonlySet<string> | readonl
 
 /** `id-2`, `id-3`, and so on: the first one that is not taken and fits in `maxLength`. */
 export function freeId(id: string, taken: ReadonlySet<string>, maxLength = Infinity): string {
-  const stem = id.replace(/-\d+$/, '')
   for (let n = 2; ; n++) {
-    const suffix = `-${n}`
-    const candidate = `${stem.slice(0, maxLength - suffix.length).replace(/-+$/, '')}${suffix}`
+    const candidate = numbered(id, n, maxLength)
     if (!taken.has(candidate)) return candidate
   }
 }
 
-/** A valid ID made from any text: lowercase letters and digits joined by single hyphens. Empty when nothing is left. */
-export function slugify(text: string): string {
+/** `id-n`, cut to fit in `maxLength`. A number at the end of `id` is replaced: `payment-2` gives `payment-3`. */
+export function numbered(id: string, n: number, maxLength = Infinity): string {
+  const suffix = `-${n}`
+  return `${id.replace(/-\d+$/, '').slice(0, maxLength - suffix.length).replace(/-+$/, '')}${suffix}`
+}
+
+/**
+ * A valid ID made from any text: lowercase letters and digits joined by single hyphens, cut to `maxLength`. Empty when
+ * nothing is left.
+ */
+export function slugify(text: string, maxLength = Infinity): string {
   return text
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+    .slice(0, maxLength)
+    .replace(/-+$/, '')
 }

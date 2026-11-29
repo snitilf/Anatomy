@@ -26,6 +26,17 @@ function applied(patch: unknown[], args: string[] = []): string {
   return runAnatomy(['apply', '-', ...args], memoryIo(files, undefined, JSON.stringify(patch))).stdout
 }
 
+/** The output of `fmt --fix` on the corpus base board with a part ID of the wrong form and a connection with no ID. */
+function fixed(): string {
+  const found = CORPUS.find((c) => c.name === 'base board')
+  if (!found) throw new Error('No base board in the corpus.')
+  const board = JSON.parse(found.text) as { components: unknown[]; relationships: unknown[] }
+  const source = { kind: 'agent-proposal' }
+  board.components.push({ id: 'Fraud Check', label: 'Fraud check', summary: 'Scores each order before it is charged.', source })
+  board.relationships.push({ from: 'api', to: 'Fraud Check', kind: 'calls', label: 'score', explanation: 'The API asks for a score first.', source })
+  return runAnatomy(['fmt', '--fix'], memoryIo(new Map([['.anatomy/board.json', JSON.stringify(board)]]))).stdout
+}
+
 /** The output of a read command on the corpus case `name`, with the example feedback when it has one. */
 function read(name: string, args: string[]): string {
   const found = CORPUS.find((c) => c.name === name)
@@ -78,6 +89,7 @@ export function cliOutputs(examples: Record<string, string>, texts: CliTexts): C
     },
     { name: 'anatomy id, a taken slug', text: read('base board', ['id', 'Checkout page']), kind: 'prose' },
     { name: 'anatomy fmt --bump', text: read('base board', ['fmt', '--bump']), kind: 'prose' },
+    { name: 'anatomy fmt --fix, one ID of the wrong form and one missing', text: fixed(), kind: 'prose' },
     { name: 'anatomy validate, no explanations and a revision that did not rise', text: corpus('connections with no explanation') + corpus('revision not above the last version'), kind: 'prose' },
     { name: 'anatomy feedback, three items', text: read('feedback not answered yet', ['feedback']), kind: 'prose' },
     { name: 'anatomy feedback --json, three items', text: read('feedback not answered yet', ['feedback', '--json']), kind: 'json' },
