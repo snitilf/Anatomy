@@ -266,10 +266,24 @@ test.describe('with motion', () => {
     }
     await watchCamera(page)
     const seen = (await cameraStates(page)).length
-    await page.keyboard.press('ArrowRight')
-    // The second press arrives while the first step's glide is in flight.
-    await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'gliding')
-    await page.keyboard.press('ArrowRight')
+    // The second press arrives while the first step's glide is in flight: the page sends it the moment the map says
+    // `gliding`, so a busy test runner cannot let the glide land in between.
+    const second = await page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const map = document.querySelector('.react-flow')!
+          const press = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+          const watch = new MutationObserver(() => {
+            if (map.getAttribute('data-camera') !== 'gliding') return
+            watch.disconnect()
+            press()
+            resolve(map.getAttribute('data-camera') ?? '')
+          })
+          watch.observe(map, { attributes: true, attributeFilter: ['data-camera'] })
+          press()
+        }),
+    )
+    expect(second).toBe('gliding')
     await expect(bar.getByText('3 / 4')).toBeVisible()
     await settled(page)
     // One glide served both presses: the second retargeted it, or found its targets in the frame it was already
