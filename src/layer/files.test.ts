@@ -97,3 +97,15 @@ describe('export files', () => {
     expect(parseOpenedFile('{}', { maxExportBytes: 1 }).ok).toBe(false)
   })
 })
+
+describe('problems of an export file', () => {
+  it('keeps the count of problems the board check left out', () => {
+    const board = clone(anatomyBoard()) as unknown as Record<string, any>
+    board.relationships = Array.from({ length: 40 }, (_, i) => ({ id: `r-${i}`, from: 'nowhere', to: 'nothing', kind: 'calls', label: 'x', source: { kind: 'agent-proposal' } }))
+    const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: '2026-01-01T00:00:00.000Z', board, layer: {} }
+    const opened = parseOpenedFile(JSON.stringify(file))
+    if (opened.ok) throw new Error('expected the file to be rejected')
+    expect(opened.errors.at(-1)?.code).toBe('more-problems')
+    expect(opened.omitted).toBe(55)
+  })
+})
