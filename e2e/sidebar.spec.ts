@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { box, expectNear, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
+import { box, expectEdge, expectNear, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
 import { open, openStandInFolder, pickPart, writeStandInFile } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
@@ -132,7 +132,8 @@ test.describe('the inspector Connections list', () => {
             if (!label || label.tagName !== 'BUTTON') return []
             const range = document.createRange()
             range.selectNodeContents(label)
-            const first = [...range.getClientRects()].find((r) => r.width > 0)
+            const rects = [...range.getClientRects()].filter((r) => r.width > 0)
+            const first = rects[0]
             const clip = (label.querySelector('span') as HTMLElement | null) ?? label
             const style = getComputedStyle(clip)
             const clipBox = clip.getBoundingClientRect()
@@ -141,6 +142,7 @@ test.describe('the inspector Connections list', () => {
                 text: label.textContent ?? '',
                 title: label.getAttribute('title'),
                 textLeft: first?.left ?? 0,
+                textRight: Math.max(...rects.map((r) => r.right)),
                 clipLeft: clipBox.left + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.borderLeftWidth),
                 clipped: clip.scrollWidth > clip.clientWidth + 0.5,
                 ellipsis: style.textOverflow,
@@ -149,10 +151,16 @@ test.describe('the inspector Connections list', () => {
           }),
         )
         expect(found.length, `${file} at ${size.name}: labels`).toBeGreaterThan(0)
+        const edges = await contentEdges(page.getByRole('complementary', { name: 'Sidebar' }))
         for (const label of found) {
           const where = `${file} at ${size.name}: "${label.text}"`
           expect(label.textLeft, `${where} starts inside its box`).toBeGreaterThanOrEqual(label.clipLeft - 0.5)
-          if (!label.clipped) continue
+          if (!label.clipped) {
+            // A label shown whole ends on the panel's right edge, and has no tooltip to repeat it.
+            expectEdge(label.textRight, edges.right, `${where}: its right edge`)
+            expect(label.title, `${where} has no tooltip`).toBeNull()
+            continue
+          }
           clipped++
           expect(label.ellipsis, `${where} ends in an ellipsis`).toBe('ellipsis')
           expect(label.title, `${where} has the whole label as its tooltip`).toBe(label.text)
@@ -226,5 +234,107 @@ test.describe('the sidebar edges', () => {
 
     await expect(sidebar.getByRole('heading', { level: 2, name: 'Agent loop' })).toBeVisible()
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0)
+  })
+})
+
+/*
+ * A new revision starts the panel at the top on both tabs, where the view says what changed, unless the user is writing
+ * in it. A change to the user's own items is not a new revision, so it leaves the panel where it is.
+ */
+test.describe('the panel scroll across revisions', () => {
+  const SHORT = { width: 1440, height: 560 }
+
+  /** The every-state board, opened from the stand-in folder, so a test can write its next revision. */
+  async function openStates(page: Page) {
+    await page.setViewportSize(SHORT)
+    const { board, text, layer } = await everyState()
+    await seedFolder(page, text, layer)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Open folder' }).click()
+    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    // The folder watcher takes its first look before the agent writes.
+    await page.waitForTimeout(400)
+    return board
+  }
+
+  /**
+   * The agent writes the next revision, with the words of a part no note is on changed. It has arrived when the banner
+   * says so, or, with the Review tab open (which takes the banner's place), when the tab lists what changed.
+   */
+  async function nextRevision(page: Page, board: Awaited<ReturnType<typeof openStates>>) {
+    const next = structuredClone(board)
+    next.revision = board.revision + 1
+    next.components = next.components.map((c) => (c.id === 'redirect-handler' ? { ...c, summary: `${c.summary} It answers in one hop.` } : c))
+    await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
+    const changed = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: `Changed in revision ${next.revision}` })
+    await expect(page.getByRole('status', { name: 'Revision update' }).or(changed).first()).toBeVisible({ timeout: 15_000 })
+  }
+
+  async function scrollDown(scroller: Locator) {
+    await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  }
+
+  test('a new revision opens the Review tab at the top', async ({ page }) => {
+    const board = await openStates(page)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await sidebar.getByRole('tab', { name: /^Review/ }).click()
+    const scroller = sidebar.locator('[data-scroll]')
+    await scrollDown(scroller)
+    await nextRevision(page, board)
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0)
+  })
+
+  test('a new revision leaves the panel where it is while the user writes in a note field', async ({ page }) => {
+    const board = await openStates(page)
+    await pickPart(page, 'edge-dns')
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    const scroller = sidebar.locator('[data-scroll]')
+    await scrollDown(scroller)
+    const note = sidebar.getByRole('listitem').filter({ hasText: 'Note the agent declined' })
+    await note.hover()
+    await note.getByRole('button', { name: 'Edit note' }).click()
+    const field = sidebar.getByRole('textbox', { name: 'Edit note' })
+    await expect(field).toBeFocused()
+    await field.pressSequentially(' More words.')
+    const before = await scroller.evaluate((el) => el.scrollTop)
+    expect(before).toBeGreaterThan(0)
+
+    await nextRevision(page, board)
+    await page.waitForTimeout(300)
+    expect(await scroller.evaluate((el) => el.scrollTop), 'the panel stays where the user is writing').toBe(before)
+    await expect(field).toBeFocused()
+  })
+
+  test('Still true and a saved edit leave the panel where it is', async ({ page }) => {
+    await openStates(page)
+    await pickPart(page, 'code-generator')
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    const scroller = sidebar.locator('[data-scroll]')
+    const stillTrue = sidebar.getByRole('button', { name: 'Still true' })
+    await stillTrue.scrollIntoViewIfNeeded()
+    const before = await scroller.evaluate((el) => el.scrollTop)
+    expect(before, 'the note is below the fold').toBeGreaterThan(0)
+
+    await stillTrue.click()
+    await expect(sidebar.getByRole('button', { name: 'Still true' })).toHaveCount(0)
+    await page.waitForTimeout(300)
+    // The panel stays where it was, or as near as its shorter content lets it.
+    const stay = (from: number) => scroller.evaluate((el, top) => [el.scrollTop, Math.min(top, el.scrollHeight - el.clientHeight)], from)
+    const [afterStill, nearStill] = await stay(before)
+    expect(afterStill, 'after Still true').toBe(nearStill)
+    expect(afterStill, 'after Still true').toBeGreaterThan(0)
+
+    const note = sidebar.getByRole('listitem').filter({ hasText: 'Note on a part that changed' })
+    await note.hover()
+    await note.getByRole('button', { name: 'Edit note' }).click()
+    await sidebar.getByRole('textbox', { name: 'Edit note' }).fill('Note on a part that changed, said again')
+    const editing = await scroller.evaluate((el) => el.scrollTop)
+    await sidebar.getByRole('button', { name: 'Save' }).click()
+    await expect(sidebar.getByText('Note on a part that changed, said again', { exact: true })).toBeVisible()
+    await page.waitForTimeout(300)
+    const [afterSave, nearSave] = await stay(editing)
+    expect(afterSave, 'after Save').toBe(nearSave)
+    expect(afterSave, 'after Save').toBeGreaterThan(0)
   })
 })

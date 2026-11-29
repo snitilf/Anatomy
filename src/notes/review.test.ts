@@ -141,4 +141,16 @@ describe('one item, one place', () => {
     expect(counts.outdated).toBe(1)
     expect(reviewGroups(board, kept).outdated.map((n) => n.id)).toEqual(['note-quest0'])
   })
+
+  it('lists a note whose part left the board under Needs relinking again once its answer is kept', () => {
+    const board = anatomyBoard()
+    const part = board.components[0]!
+    let layer = addNote(emptyLayer(board.id), board, { kind: 'note', text: 'Keep this part.', target: { type: 'component', id: part.id } }, t0, 'note-gone00')
+    layer = { ...layer, answers: [{ id: 'note-gone00', response: response() }], kept: ['note-gone00'] }
+    const next = { ...board, components: board.components.filter((c) => c.id !== part.id), relationships: board.relationships.filter((r) => r.from !== part.id && r.to !== part.id) }
+    const counts = reviewCounts(next, layer, undefined)
+    expect(counts.answers).toBe(0)
+    expect(counts.relinking).toBe(1)
+    expect(reviewGroups(next, layer).needsRelinking.map((n) => n.id)).toEqual(['note-gone00'])
+  })
 })

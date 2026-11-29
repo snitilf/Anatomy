@@ -1,16 +1,20 @@
 /// <reference lib="dom" />
 /**
  * The shape of the Review tab (design pass, decision 1.5; ledger rows S-8 and S-9).
- * Each item sits in one group only, its actions are always in view, the user's words take the full width with the
- * status on the answer's line, and the panel's headings make an outline with no skipped level.
+ * Each item sits in one group only, its actions are always in view, the user's words sit beside the amber glyph of their
+ * kind with the status on the answer's line, an action hands the focus on, and the panel's headings make an outline
+ * with no skipped level.
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textLeft } from './geometry.ts'
+import { writeStandInFile } from './helpers.ts'
 import { everyState, RELINK_TEXT, seedFolder } from './states.ts'
 
 const DECLINED = 'Note the agent declined'
 const LONG_QUESTION = 'Does the loop stop after a failed tool call?'
+/** Two lines in the panel at its default width, so a line box that runs past the right edge shows. */
+const RELINK_ANSWER = 'Attach it to the store, where every short link and the address it points to now live.'
 
 /**
  * The every-state board, with two overlaps the review must not show twice: the declined note's part changed after it
@@ -26,7 +30,7 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
     return n
   })
   const relink = notes.find((n) => n.text === RELINK_TEXT)!
-  const answers = [...layer.answers, { id: relink.id, response: { respondsTo: 'feedback-state01', status: 'answered', text: 'Attach it to the store.', changed: [] } }]
+  const answers = [...layer.answers, { id: relink.id, response: { respondsTo: 'feedback-state01', status: 'answered', text: RELINK_ANSWER, changed: [] } }]
   await seedFolder(page, text, { ...layer, notes, answers })
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
@@ -91,17 +95,42 @@ for (const size of [
       const words = row.locator('span[id]')
       const wordsBox = await box(words)
       const where = `${size.name}, item ${i + 1}`
-      // The user's words start on the panel's edge and may use its whole width: no status column at their right.
-      expectEdge(await textLeft(words), region.left, `${where}: the words`)
+      // The amber glyph of the item's kind sits in the row's glyph slot on edge A, and the user's words start one lead in,
+      // with the whole width to the right edge: no status column at their right.
+      const kind = await box(row.locator('svg'))
+      expectEdge(kind.left + kind.width / 2, region.left + 6, `${where}: the kind glyph's center`)
+      const [glyphColor, yours] = await row.locator('svg').evaluate((el) => {
+        const probe = document.createElement('span')
+        probe.style.color = 'var(--yours)'
+        el.parentElement!.append(probe)
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return [getComputedStyle(el).color, color]
+      })
+      expect(glyphColor, `${where}: the kind glyph is in the user's color`).toBe(yours)
+      expectEdge(await textLeft(words), region.left + 20, `${where}: the words`)
       expectNear(wordsBox.right, region.right, `${where}: the words' right edge`)
-      // The status word, the answer, and the first action all start one lead in from the words.
+      // The status glyph sits on edge A under the kind glyph; the status word, the answer, and the first action start
+      // one lead in, on the words' edge.
+      expectEdge((await box(item.locator('p svg[data-state]').first())).left, region.left, `${where}: the status glyph`)
       const status = item.getByText(/^(Answered|Adopted|Declined)$/)
       expectEdge(await textLeft(status), region.left + 20, `${where}: the status word`)
-      expectEdge(await textLeft(item.getByText(/^(The agent \w+ it|Attach it to the store)\.$/)), region.left + 20, `${where}: the answer`)
+      const answer = item.getByText(/^(The agent \w+ it\.|Attach it to the store, .*)$/)
+      expectEdge(await textLeft(answer), region.left + 20, `${where}: the answer`)
       expectEdge(await textLeft(item.getByRole('button', { name: 'Keep' })), region.left + 20, `${where}: Keep`)
+      // The answer is the words the decision rests on, so it reads at the body size.
+      expect(await answer.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]), `${where}: the answer's size`).toEqual(['13px', '20px'])
+      // No line of the card runs past the right edge of the panel.
+      const lines = await item.locator('p').evaluateAll((ps) =>
+        ps.map((p) => ({ text: (p.textContent ?? '').slice(0, 40), right: p.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(p).paddingRight) })),
+      )
+      for (const line of lines) expect(line.right, `${where}: "${line.text}" ends inside the panel (${region.right})`).toBeLessThanOrEqual(region.right + 1)
       // Items are 16 apart.
       if (i > 0) expectNear((await box(item)).top - (await box(items.nth(i - 1))).bottom, 16, `${where}: the gap to the item before`)
     }
+
+    // The answer to the note whose part left takes two lines, and they end inside the panel too.
+    expect((await box(itemOf(sidebar, RELINK_TEXT).getByText(RELINK_ANSWER))).height, 'the long answer takes two lines').toBeGreaterThan(30)
 
     // A 44-character question stays on one line.
     const question = itemOf(sidebar, LONG_QUESTION).getByText(LONG_QUESTION, { exact: true })
@@ -131,4 +160,152 @@ test('J moves to the next answer, and Keep is one Tab from it', async ({ page })
   await expect(row).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(answers(sidebar).locator('li').nth(1).getByRole('button', { name: 'Keep' })).toBeFocused()
+})
+
+/*
+ * The focus after an action in an Answers card (M19c: every decision hands the focus on). An action that changes the
+ * card leaves the focus in it, and one that removes the card hands it to the card before or after.
+ */
+
+test('Still true from the keyboard leaves the focus on the card\'s Keep', async ({ page }) => {
+  const sidebar = await openReview(page)
+  const card = itemOf(sidebar, DECLINED)
+  await card.getByRole('button', { name: 'Still true' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(card.getByRole('button', { name: 'Still true' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Keep' })).toBeFocused()
+})
+
+test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Save each give the focus back to the card', async ({ page }) => {
+  const sidebar = await openReview(page)
+  const region = await box(answers(sidebar))
+  const card = itemOf(sidebar, DECLINED)
+  const keep = card.getByRole('button', { name: 'Keep' })
+  for (const close of ['Escape', 'Cancel', 'Save'] as const) {
+    await card.getByRole('button', { name: 'Edit', exact: true }).click()
+    const field = sidebar.getByRole('textbox', { name: 'Edit note' })
+    await expect(field).toBeFocused()
+    const edges = await box(field)
+    expectEdge(edges.left, region.left, `before ${close}: the field's left`)
+    expectEdge(edges.right, region.right, `before ${close}: the field's right`)
+    // While the words are in the field, Keep is described by nothing, or by something that is on the page.
+    const described = await keep.getAttribute('aria-describedby')
+    if (described !== null) await expect(page.locator(`[id="${described}"]`), `before ${close}: Keep's description`).toHaveCount(1)
+
+    if (close === 'Escape') await page.keyboard.press('Escape')
+    else if (close === 'Cancel') await sidebar.getByRole('button', { name: 'Cancel' }).click()
+    else {
+      await field.fill(`${DECLINED}, said again`)
+      await sidebar.getByRole('button', { name: 'Save' }).click()
+    }
+    const after = close === 'Save' ? itemOf(sidebar, `${DECLINED}, said again`) : card
+    await expect(after.locator('[data-review-item]'), `after ${close}`).toBeFocused()
+  }
+})
+
+test('Attach to on a note whose part left keeps the focus on the card\'s Keep', async ({ page }) => {
+  const sidebar = await openReview(page)
+  const card = itemOf(sidebar, RELINK_TEXT)
+  await card.getByRole('button', { name: 'Attach to' }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Link store')
+  await page.keyboard.press('Enter')
+  await expect(card.getByRole('button', { name: 'Attach to' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Keep' })).toBeFocused()
+})
+
+test('Delete on a note whose part left hands the focus to the card before it', async ({ page }) => {
+  const sidebar = await openReview(page)
+  await itemOf(sidebar, RELINK_TEXT).getByRole('button', { name: 'Delete' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(itemOf(sidebar, RELINK_TEXT)).toHaveCount(0)
+  await expect(itemOf(sidebar, DECLINED).locator('[data-review-item]')).toBeFocused()
+})
+
+/*
+ * A revision that removes a part the user linked to, after the agent answered the link, and that changes and adds
+ * parts, so the Review shows the answered broken link and what changed.
+ */
+const WARMS = 'Warms'
+const linkCard = (sidebar: Locator) => answers(sidebar).locator('li').filter({ has: sidebar.page().locator('[data-review-item="link-state02"]') })
+async function openRevisedReview(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { board, text, layer } = await everyState()
+  const link = { id: 'link-state02', from: 'link-cache', to: 'redirect-handler', label: WARMS, createdAt: '2026-11-14T00:00:00.000Z' }
+  const answered = { id: link.id, response: { respondsTo: 'feedback-state01', status: 'answered', text: 'The cache is out of this revision.', changed: [] } }
+  await seedFolder(page, text, { ...layer, links: [...layer.links, link], answers: [...layer.answers, answered] })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  // The folder watcher takes its first look before the agent writes.
+  await page.waitForTimeout(400)
+
+  type Steps = { highlight: string[] }[]
+  const next = structuredClone(board) as typeof board & {
+    relationships: { id: string; from: string; to: string }[]
+    items: { about?: string }[]
+    scenarios: { steps: Steps }[]
+  }
+  next.revision = board.revision + 1
+  // The cache leaves, with its one connection and everything that named either.
+  const gone = new Set(['link-cache', ...next.relationships.filter((r) => r.from === 'link-cache' || r.to === 'link-cache').map((r) => r.id)])
+  next.items = next.items.filter((i) => i.about === undefined || !gone.has(i.about))
+  next.scenarios = next.scenarios.map((sc) => ({ ...sc, steps: sc.steps.map((st) => ({ ...st, highlight: st.highlight.filter((h) => !gone.has(h)) })) }))
+  next.components = [
+    ...next.components.filter((c) => c.id !== 'link-cache').map((c) => (c.id === 'create-endpoint' ? { ...c, summary: `${c.summary} It also checks the rate.` } : c)),
+    { ...board.components.find((c) => c.id === 'code-generator')!, id: 'rate-limiter', label: 'Rate limiter' },
+  ]
+  next.relationships = next.relationships.filter((r) => !gone.has(r.id))
+  await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
+
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  await sidebar.getByRole('tab', { name: /^Review/ }).click()
+  await expect(sidebar.getByRole('region', { name: `Changed in revision ${next.revision}` })).toBeVisible({ timeout: 15_000 })
+  await expect(answers(sidebar)).toBeVisible()
+  await fontsReady(page)
+  return sidebar
+}
+
+test('an answered link whose part left in this revision names that part, in its words and in its state line', async ({ page }) => {
+  const sidebar = await openRevisedReview(page)
+  const card = linkCard(sidebar)
+  await expect(card.locator('[data-review-item]')).toHaveText(`${WARMS}: Cache (not decided) to Redirect handler`)
+  await expect(card).toContainText('Cache (not decided) was removed.')
+  await expect(card).not.toContainText('link-cache')
+})
+
+test('Attach to on an answered link whose part left keeps the focus on the card\'s Keep', async ({ page }) => {
+  const sidebar = await openRevisedReview(page)
+  const card = linkCard(sidebar)
+  await card.getByRole('button', { name: 'Attach to' }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Link store')
+  await page.keyboard.press('Enter')
+  await expect(card.getByRole('button', { name: 'Attach to' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Keep' })).toBeFocused()
+})
+
+test('Delete on an answered link whose part left hands the focus to the card before it', async ({ page }) => {
+  const sidebar = await openRevisedReview(page)
+  await linkCard(sidebar).getByRole('button', { name: 'Delete' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(linkCard(sidebar)).toHaveCount(0)
+  await expect(itemOf(sidebar, DECLINED).locator('[data-review-item]')).toBeFocused()
+})
+
+test('the headings of what changed are h4s named by their words alone, each over a list', async ({ page }) => {
+  const sidebar = await openRevisedReview(page)
+  const levels = await sidebar.evaluate((el) => [...el.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => Number(h.tagName[1])))
+  expect(levels[0], 'the panel starts with an h2').toBe(2)
+  expect(levels, 'the outline has h4s').toContain(4)
+  for (let i = 1; i < levels.length; i++) expect(levels[i]! - levels[i - 1]!, `heading ${i + 1} after heading ${i}`).toBeLessThanOrEqual(1)
+  const changes = sidebar.getByRole('region', { name: /^Changed in revision/ })
+  // Added: the new part. Changed: the part whose words changed. Removed: the part and its one connection.
+  for (const [name, count] of [['Added', 1], ['Changed', 1], ['Removed', 2]] as const) {
+    const heading = changes.getByRole('heading', { level: 4, name, exact: true })
+    await expect(heading, name).toBeVisible()
+    // The count is shown beside the words, and the list under the heading keeps its list role for screen readers.
+    await expect(heading, `${name}: its count`).toHaveText(`${name}${count}`)
+    await expect(heading.locator('xpath=following-sibling::ul[1]'), `${name}: the list under it`).toHaveAttribute('role', 'list')
+  }
 })
