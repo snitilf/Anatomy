@@ -244,7 +244,7 @@ test.describe('the watched folder', () => {
   test('a board from a folder says quietly which file is watched', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, REFUND)
-    const line = page.getByRole('region', { name: 'Sidebar' }).getByText('Watching project/.anatomy/board.json', { exact: true })
+    const line = page.getByRole('complementary', { name: 'Sidebar' }).getByText('Watching project/.anatomy/board.json', { exact: true })
     await expect(line).toBeVisible()
     // Quiet: the size and ink of the line above it, never the accent.
     const look = await line.evaluate((el) => ({ size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color }))
