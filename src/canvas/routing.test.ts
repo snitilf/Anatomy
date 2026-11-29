@@ -130,7 +130,9 @@ describe('routeConnection', () => {
     // times those, so a solve that gets twice as slow fails.
     expect(relativeCost(() => computeGeometry(board, rects), FULL_LIMIT)).toBeLessThan(FULL_LIMIT)
     expect(relativeCost(() => computeGeometry(board, moved, [], full), MOVED_LIMIT)).toBeLessThan(MOVED_LIMIT)
-  })
+    // The ratio holds on a busy machine, but the time to measure it does not: a loaded run can take a second window, so
+    // the case gets more than the default time.
+  }, 120_000)
 })
 
 describe('labels', () => {
