@@ -16,17 +16,23 @@
   color: var(--danger);
 }
 
-/* The head stays in view while a long list of problems scrolls under it, so Dismiss is always there. */
+/* The head and the copy button stay in view while a long list of problems scrolls under them, so Dismiss and Copy are always there. */
 .error {
   padding: 0;
 }
 
-.error .head {
+.top {
   position: sticky;
   top: 0;
   z-index: 1;
   padding: var(--space-2) var(--space-2) var(--space-1) var(--space-3);
   background: var(--raised);
+}
+
+/* The button sits in a row of its own, in line with the problems below, so it never shares a line with the headline or Dismiss. */
+.actions {
+  display: flex;
+  margin: var(--space-2) 0 0 calc(16px + var(--space-2));
 }
 
 .error .list {
