@@ -118,7 +118,8 @@ const atRest = (button: Locator) => expect.poll(() => button.evaluate((el) => el
 async function press(page: Page, button: Locator) {
   const box = (await button.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.waitForTimeout(250)
+  await expect.poll(() => button.evaluate((el) => el.matches(':hover'))).toBe(true)
+  await atRest(button)
   const rest = await look(button)
   await page.mouse.down()
   const held = await look(button)
@@ -328,11 +329,12 @@ test.describe('with a fine pointer', () => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await expect(page.getByRole('menu')).toBeVisible()
     await expect(trigger).toHaveAttribute('data-popup-open', '')
-    await page.waitForTimeout(250)
+    await atRest(trigger)
     const over = await look(trigger)
     // Away from the trigger, the menu stays open and the trigger shows the open fill alone.
     await page.mouse.move(box.x - 300, box.y + 400)
-    await page.waitForTimeout(250)
+    await expect.poll(() => trigger.evaluate((el) => el.matches(':hover'))).toBe(false)
+    await atRest(trigger)
     await expect(page.getByRole('menu')).toBeVisible()
     const away = await look(trigger)
     expect(over.background).toBe(away.background)
