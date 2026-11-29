@@ -329,6 +329,7 @@ When a second step arrives while a glide is in flight, the camera retargets that
 A move frames the parts with a quarter of their size as margin, at 100 percent zoom at most, and glides there for about 300 ms; under reduced motion it moves at once.
 A step that names nothing fits the whole board.
 The camera keeps one heading for every glide, from a step, a zoom button, or any other move (`camera.heading()`), and the heading ends when the glide lands, when the reader drags or wheels the map, or when another move replaces it.
+A glide in flight is judged where it is going when new zoom limits arrive in the same commit, such as the walkthrough bar coming or going, so the pull back into the limits never cuts it short.
 The map root carries `data-camera`: `gliding` while a step's glide is in flight, and `settled` once it lands or the reader takes over, so a test waits on that state instead of on a clock.
 While a walkthrough plays, the step lights what it is about (`lit` in `src/scenarios/step.ts`), so the caption never talks about a card that stays dimmed.
 A followed line draws once from its source to its target, in its own dash pattern, and then rests.
