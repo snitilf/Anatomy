@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { allBoards, anatomyBoard, clone, refundBoard } from '../layer/testBoards'
 import { autoLayout, layoutStats, resetLayoutStats } from './autoLayout'
-import { CARD_MAX, CARD_MIN, CARD_SIZE, CARD_WIDTH, clampSize, contentSize, groupAreas, lineCount, placeCards, summaryLinesFor } from './cards'
+import { CARD_MAX, CARD_MIN, CARD_SIZE, CARD_WIDTH, clampSize, contentSize, groupAreas, lineCount, placeCards, summaryLinesFor, wrapLines } from './cards'
 import { overlaps, type Rect } from './geometry'
 
 const none = { positions: {}, sizes: {} }
@@ -229,5 +229,46 @@ describe('placeCards', () => {
       const r = placeCards(next, { positions: moved, sizes: {} })
       for (const id of Object.keys(moved)) expect(overlaps(r['added-in-revision-two']!, r[id]!)).toBe(false)
     }
+  })
+})
+
+describe('wrapLines', () => {
+  const samples = [
+    '',
+    'short',
+    'a b c d e f g h i j',
+    '   spaced   out\n\nwords  ',
+    'x'.repeat(500),
+    `${'y'.repeat(37)} tail ${'z'.repeat(81)} end`,
+    '\u{1F525}'.repeat(60),
+    `emoji \u{1F642}\u{1F525} and ${'\u{1F600}'.repeat(30)} words`,
+    'Authentication_and_Authorization_Gateway_Service_Orchestrat',
+  ]
+
+  it('gives as many lines as lineCount, for every width and every character width', () => {
+    for (const text of samples) {
+      for (const width of [1, 6, 7, 40, 100, 212, 400]) {
+        for (const charWidth of [5.78, 6.3, 7.1]) {
+          expect(wrapLines(text, width, charWidth).length, `${text.slice(0, 20)} at ${width}/${charWidth}`).toBe(lineCount(text, width, charWidth))
+        }
+      }
+    }
+  })
+
+  it('keeps every word in order and loses no character but the spaces', () => {
+    for (const text of samples) {
+      expect(wrapLines(text, 100, 6.3).join('').replace(/\s/g, '')).toBe(text.replace(/\s/g, ''))
+    }
+  })
+
+  it('weighs a wide character as more than one, when told to', () => {
+    const lines = wrapLines('\u{1F525}'.repeat(10), 60, 6, (c) => (c.codePointAt(0)! >= 0x1f000 ? 2 : 1))
+    expect(lines.every((l) => [...l].length <= 5)).toBe(true)
+  })
+
+  it('wraps a very long unbroken word in linear time', () => {
+    const start = performance.now()
+    expect(wrapLines('a'.repeat(200_000), 212, 6.3).length).toBeGreaterThan(1000)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 })

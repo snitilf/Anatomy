@@ -600,6 +600,16 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     }
   }, [appStore, notice])
 
+  // The serializer loads on first use, so it stays out of the first load.
+  const exportSvg = useCallback(() => {
+    const { board: b, layer: l } = appStore.getState()
+    if (!b || !l) return
+    import('../export/saveSvg')
+      .then((m) => m.saveBoardSvg(b, l))
+      .then(() => toast('Downloaded'))
+      .catch(() => notice('The SVG file could not be made. Try again.'))
+  }, [appStore, notice])
+
   const retrySave = useCallback(() => void queueRef.current?.retry(), [])
 
   const save: SaveState = useMemo(() => {
@@ -629,6 +639,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     confirmDelete,
     resolveChoice,
     exportNow,
+    exportSvg,
     retrySave,
   }
   return <WorkspaceContext.Provider value={api}>{children}</WorkspaceContext.Provider>

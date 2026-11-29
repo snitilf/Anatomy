@@ -88,6 +88,7 @@ Open a built-in example: How the Claude Code harness works, Anatomy itself, or H
 - An Overview page that opens on the goal, the scope, and where to start, then lists every part, connection, and open question.
 - A whiteboard on top: pen, shapes, arrows, text, sticky notes, and parts you propose.
 - A Review tab with every answer from your agent, plus undo and redo for your last 100 steps.
+- A picture of your map: **Save as SVG** in the command menu saves a standalone vector file, with every part, group, line, and mark you drew.
 - Light and dark themes, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
 
 Boards are data, never code.

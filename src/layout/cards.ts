@@ -42,24 +42,44 @@ export interface CardPlacement {
 
 const own = <T,>(record: Readonly<Record<string, T>>, id: string): T | undefined => (Object.hasOwn(record, id) ? record[id] : undefined)
 
-/** Rough count of lines a text wraps to in a width, at an average character width. Long words break anywhere. */
-export function lineCount(text: string, width: number, charWidth: number): number {
+/**
+ * The lines a text wraps to in a width, at an average character width: words fill a line, and a word wider than a line
+ * breaks where it must. `weight` counts a character as more than one, such as a wide glyph. One pass over the text.
+ */
+export function wrapLines(text: string, width: number, charWidth: number, weight: (char: string) => number = () => 1): string[] {
   const perLine = Math.max(1, Math.floor(width / charWidth))
-  let lines = 1
+  const lines: string[] = []
+  let line = ''
   let used = 0
   for (const word of text.split(/\s+/).filter(Boolean)) {
-    const length = [...word].length
-    if (used === 0) {
-      lines += Math.ceil(length / perLine) - 1
-      used = length % perLine || perLine
-    } else if (used + 1 + length <= perLine) {
-      used += 1 + length
-    } else {
-      lines += Math.ceil(length / perLine)
-      used = length % perLine || perLine
+    let size = 0
+    for (const char of word) size += weight(char)
+    if (used > 0 && used + 1 + size <= perLine) {
+      line += ` ${word}`
+      used += 1 + size
+      continue
+    }
+    if (used > 0) lines.push(line)
+    line = ''
+    used = 0
+    for (const char of word) {
+      const w = weight(char)
+      if (used > 0 && used + w > perLine) {
+        lines.push(line)
+        line = ''
+        used = 0
+      }
+      line += char
+      used += w
     }
   }
+  lines.push(line)
   return lines
+}
+
+/** Rough count of lines a text wraps to in a width, at an average character width. Long words break anywhere. */
+export function lineCount(text: string, width: number, charWidth: number): number {
+  return wrapLines(text, width, charWidth).length
 }
 
 export const snap = (value: number, grid = GRID) => Math.round(value / grid) * grid

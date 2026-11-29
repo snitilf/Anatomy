@@ -37,6 +37,7 @@ React components read from the app state and dispatch actions.
 | `src/text/` | Safe renderer for the Markdown subset. | `react` |
 | `src/lessons/` | Built-in lesson catalog and lesson components. | `react` |
 | `src/app/` | App state (one pure reducer in a zustand store, with undo history), the screen state (sidebar, menus), the workspace provider, shell, top bar, empty states, dialogs. | all of the above |
+| `src/export/` | The SVG picture of the map: a pure serializer, and the save step that reads the colors of the theme in use. | `src/canvas/`, `src/feedback/`, `src/whiteboard/` |
 | `src/commands/` | The one list of commands, their keys, the command menu, and the single key listener. | `src/app/`, `src/canvas/` |
 | `src/canvas/` | React Flow map: cards, group areas, connections, user links. | `@xyflow/react`, `src/app/` |
 | `src/whiteboard/` | The tool bar, the draw surface, the ink layer, text and sticky notes, proposed parts, the in-place editor, and the end handles that move line ends. Arrow geometry and end drops are pure functions. | `@xyflow/react`, `perfect-freehand`, `src/app/`, `src/layer/` |
@@ -697,6 +698,31 @@ The app opens a bare board file of up to 1,000,000 bytes.
 It also opens an export file of up to 2,000,000 bytes.
 A version 1 export file holds an `overlay` instead of a `layer`, and the app upgrades it when it opens.
 An export file is valid only if the `boardId` of the layer matches the `id` of the board.
+
+## SVG picture
+
+**Save as SVG** in the command menu saves the map as a picture file.
+The file name is the board title in lowercase words joined by hyphens, with the board `id` as the fallback.
+The picture holds every part with its name and summary, every group with its name, every line with its label, and everything you added: your parts, your links, moved line ends, drawings, text, and sticky notes.
+It does not hold the lesson icon, note counts, revision tabs, or the label of a line that the map hides because it has no free place.
+That label is the title of its line, which most viewers show on hover.
+
+`boardToSvg` in `src/export/boardSvg.ts` is a pure function of the board, the layer, and a palette of resolved colors.
+It uses the same card placement and line routing as the map (`solveMap` in `src/feedback/build.ts`), so the picture has the same layout.
+The same input always gives the same file.
+Text widths come from the font tables and not from the browser, so a font that has not loaded yet changes nothing.
+Lines break where the map breaks them: `wrapLines` in `src/layout/cards.ts` is the one function that the card layout and the picture share.
+A moved line end keeps a faded copy of the original route, and your links use the dashed stroke of the map, so neither depends on color alone.
+Every part and drawing has a title for screen readers and for hover.
+
+The file is plain data.
+It has no link, style sheet, script, picture, or `url()` reference, and it reads nothing from the board as markup or as an address.
+Every word is escaped, and characters that XML does not allow are dropped.
+Arrowheads are drawn as shapes, not as markers.
+The only web address in the file is the SVG namespace.
+
+`saveBoardSvg` in `src/export/saveSvg.ts` reads the theme in use through the page, turns each color into a plain `#rrggbb` or `rgba()` value, and starts a download through a Blob and an object URL.
+The command loads this code only when you use it, so it is not part of the first load.
 
 The app checks the size of a file before it reads the file.
 `readFileText` in `src/app/openFile.ts` refuses a picked or dropped file over 2,000,000 bytes without calling `text()`.
