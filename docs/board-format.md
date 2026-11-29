@@ -243,7 +243,7 @@ Change a board with `apply`, check it with `validate`, and tidy it with `fmt --f
 | `node .anatomy/anatomy.mjs fmt [file]` | Validates the board and, when it is valid, puts the keys in schema order and indents with two spaces. It writes only when the text changes, and never a board that the indents would take over 1,000,000 bytes. With `--bump`, it also raises `revision` by one (above `board.prev.json` when that is higher), so use it after you edit the file by hand. With `--fix`, it first repairs part and connection IDs. See [Fix IDs](#fix-ids). With `--dry-run`, it prints what it would do and writes nothing. |
 | `node .anatomy/anatomy.mjs id <label>` | Prints an ID made from the label that nothing on the board uses: `payment-step`, then `payment-step-2`. |
 | `node .anatomy/anatomy.mjs apply [patch \| -]` | Edits a board that exists with a list of operations, and raises `revision` by one. See [Revise a board with a patch](#revise-a-board-with-a-patch). |
-| `node .anatomy/anatomy.mjs stale` | Reads changed file paths from stdin, one per line, and lists the parts whose references cite them. See [Find parts that cite changed files](#find-parts-that-cite-changed-files). |
+| `node .anatomy/anatomy.mjs stale` | Reads changed file paths from stdin and lists the parts whose references cite them. See [Find parts that cite changed files](#find-parts-that-cite-changed-files). |
 | `node .anatomy/anatomy.mjs topic [name]` | Prints a topic of the authoring guide, the same text as `.anatomy/guide/<name>.md`. Without a name, it lists the topics. |
 | `node .anatomy/anatomy.mjs schema` | Prints every field of a board with its limits, from `schema/board.v1.fields.txt`. |
 | `node .anatomy/anatomy.mjs help` | Shows the commands. |
@@ -334,14 +334,20 @@ In a dry run, `formatted` is `false`, since nothing is written, and `fixes` list
 
 ## Find parts that cite changed files
 
-`node .anatomy/anatomy.mjs stale` reads changed file paths from stdin, one per line, and lists the parts whose references cite one of them.
+`node .anatomy/anatomy.mjs stale` reads changed file paths from stdin and lists the parts whose references cite one of them.
+A path ends at a line end or at a NUL, so it reads the output of `git diff -z` too.
 A reference cites a path when it names that file, or a folder that holds it.
 It compares text only: it does not open any file and does not start any program.
 
 ```text
-git diff --name-only main | node .anatomy/anatomy.mjs stale
+git diff --name-only --no-renames -z main | node .anatomy/anatomy.mjs stale
 ```
 
+Use `--no-renames`, or git prints only the new name of a moved file and the part that cites the old name is missed.
+Use `-z`, or git puts quotes around names with unusual characters.
+A path that it can match is relative to the root of the repository, such as `src/api/order.ts` or `src/api/`.
+A reference may end with a line number, such as `src/api/order.ts:42` or `src/api/order.ts:10-30`, or with an anchor, such as `#L10`.
+It checks the references of parts, not of connections.
 It lists the parts that cite changed files, each with the paths it matched.
 It says nothing about the other parts, because a part can be out of date even when no file that it cites changed.
 With `--json`, it prints `file`, `changed` (how many paths it read), and `parts`, each with `id`, `label`, `paths`, and `omittedPaths`.
