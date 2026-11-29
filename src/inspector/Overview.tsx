@@ -121,6 +121,7 @@ function StartHereSection({ board }: { board: Board }) {
         board={board}
         compact
         limit={5}
+        listClassName={styles.bleed}
         onPlay={(id) => context().shell.playWalkthrough(id)}
         onOpenLesson={(lessonId, partId) => ui.openLesson(lessonId, partId)}
       />
