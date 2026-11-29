@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder, pickPart, viewport, writeStandInFile } from './helpers.ts'
+import { nextFrame, open, openStandInFolder, pickPart, viewport, writeStandInFile } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -31,50 +31,92 @@ function focusOf(board: RawBoard, highlight: readonly string[]): string[] {
   return [...ids].filter((id) => board.components.some((c) => c.id === id))
 }
 
-/** Records every value the map's camera state attribute takes from here on. */
+/** Records every value the map's camera state attribute takes from here on, and when it took it. */
 async function watchCamera(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __camera?: string[] }
+    const w = window as unknown as { __camera?: string[]; __cameraAt?: number[] }
     const el = document.querySelector('.react-flow')
     if (!el) return
     w.__camera = [el.getAttribute('data-camera') ?? '']
+    w.__cameraAt = [performance.now()]
     new MutationObserver(() => {
       const now = el.getAttribute('data-camera') ?? ''
       const seen = w.__camera
-      if (seen && seen[seen.length - 1] !== now) seen.push(now)
+      if (seen && seen[seen.length - 1] !== now) {
+        seen.push(now)
+        w.__cameraAt?.push(performance.now())
+      }
     }).observe(el, { attributes: true, attributeFilter: ['data-camera'] })
   })
 }
 
 const cameraStates = (page: Page) => page.evaluate(() => (window as unknown as { __camera?: string[] }).__camera ?? [])
 
+/** How long each recorded glide lasted, from `gliding` to the next `settled`, in milliseconds. */
+const glideTimes = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __camera?: string[]; __cameraAt?: number[] }
+    const states = w.__camera ?? []
+    const at = w.__cameraAt ?? []
+    return states.flatMap((s, i) => (s === 'gliding' && states[i + 1] === 'settled' ? [at[i + 1]! - at[i]!] : []))
+  })
+
 /** Waits on the map's settled state attribute, never on a clock. */
 const settled = (page: Page) => expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
 
-/** Which of these parts are fully inside the map now. */
+/**
+ * Which of these parts show whole in the free area of the map now: inside its sides, below the notices, and above the
+ * bottom controls with the toast slot over them. The same area the camera frames in. The walkthrough bar is not part of
+ * it yet: keeping the lit parts clear of the bar is a later slice (M20b).
+ */
 const inside = (page: Page, ids: readonly string[]) =>
   page.evaluate(
     (ids: readonly string[]) => {
-      const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+      const el = document.querySelector<HTMLElement>('.react-flow')!
+      const map = el.getBoundingClientRect()
+      const shown = (r: DOMRect) => r.width > 0 && r.height > 0
+      let top = map.top
+      for (const n of document.querySelectorAll('[data-notices] > *')) {
+        const r = n.getBoundingClientRect()
+        if (shown(r) && r.bottom > map.top) top = Math.max(top, r.bottom + 8)
+      }
+      // The toolbars at the bottom, the toast slot of 46 px above them, and any note or detail notice.
+      let bottom = map.bottom - 48
+      for (const n of el.querySelectorAll('[role="toolbar"]')) {
+        if (n.closest('.react-flow__viewport')) continue
+        const r = n.getBoundingClientRect()
+        if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
+      }
+      bottom -= 46
+      for (const n of el.querySelectorAll('[role="note"], [data-testid="hidden-detail"]')) {
+        if (n.closest('.react-flow__viewport')) continue
+        const r = n.getBoundingClientRect()
+        if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
+      }
       return Object.fromEntries(
         ids.map((id) => {
           const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)?.getBoundingClientRect()
-          return [id, !!r && r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= map.top - 1 && r.bottom <= map.bottom + 1]
+          return [id, !!r && r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1]
         }),
       )
     },
     ids,
   )
 
-/** Zooms the map in around its middle with the wheel, the way a reader does. */
+/** Zooms the map in around its middle with the wheel, the way a reader does, and waits for the view to stand still. */
 async function zoomIn(page: Page, times: number) {
   const map = (await page.locator('.react-flow').boundingBox())!
-  for (let i = 0; i < times; i++) {
-    await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2)
-    await page.mouse.wheel(0, -120)
-    await page.waitForTimeout(20)
+  const before = await viewport(page)
+  await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2)
+  for (let i = 0; i < times; i++) await page.mouse.wheel(0, -120)
+  await expect.poll(() => viewport(page)).not.toBe(before)
+  let last = ''
+  for (let same = 0; same < 3; ) {
+    await nextFrame(page)
+    const now = await viewport(page)
+    same = now === last ? same + 1 : 0
+    last = now
   }
-  await page.waitForTimeout(300)
 }
 
 /** What every tile a walkthrough step lights says in the far view: its own name, a tag above it, or both. */
@@ -201,11 +243,11 @@ test.describe('with motion', () => {
     expect(Object.values(out).some((ok) => !ok)).toBe(true)
     await watchCamera(page)
     await play(page, scenario.title)
-    const started = Date.now()
     await settled(page)
-    // The camera glided, and the glide took about 300 ms, not no time at all.
+    // The camera glided, and the glide took about 300 ms, not no time at all: timed by the page, between the two states.
     expect(await cameraStates(page)).toEqual(['settled', 'gliding', 'settled'])
-    expect(Date.now() - started).toBeGreaterThanOrEqual(120)
+    const [glide] = await glideTimes(page)
+    expect(glide).toBeGreaterThanOrEqual(250)
     await allInside(page, board, scenario.steps[0]!.highlight, 'after the glide')
   })
 
@@ -217,11 +259,16 @@ test.describe('with motion', () => {
     await settled(page)
     // A reader zooms in around the middle, so the steps' parts are out of view.
     await zoomIn(page, 12)
-    const out = await inside(page, focusOf(board, scenario.steps[2]!.highlight))
-    expect(Object.values(out).some((ok) => !ok)).toBe(true)
+    // Both steps' parts are out of view, so each step on its own would glide.
+    for (const index of [1, 2]) {
+      const out = await inside(page, focusOf(board, scenario.steps[index]!.highlight))
+      expect(Object.values(out).some((ok) => !ok), `step ${index + 1} out of view`).toBe(true)
+    }
     await watchCamera(page)
     const seen = (await cameraStates(page)).length
     await page.keyboard.press('ArrowRight')
+    // The second press arrives while the first step's glide is in flight.
+    await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'gliding')
     await page.keyboard.press('ArrowRight')
     await expect(bar.getByText('3 / 4')).toBeVisible()
     await settled(page)
@@ -370,9 +417,14 @@ test.describe('with motion', () => {
         }),
       ),
     )
+    await watchDraw(page, 'request-to-policy-check')
     await page.keyboard.press('ArrowRight')
     await expect(bar.getByText('2 / 5')).toBeVisible()
     await settled(page)
+    // It really drew: one animation ran, and it started with the line hidden.
+    const [first] = await drawSamples(page)
+    expect(first?.running).toBe(1)
+    expect(first?.from).toBeGreaterThan(0)
     for (const id of ['request-to-policy-check', 'limit-to-policy-check']) {
       const path = page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)
       // The end state of the draw, by attribute: the line is whole.
