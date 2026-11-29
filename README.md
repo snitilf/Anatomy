@@ -32,7 +32,7 @@ Your agent does the thinking, and Anatomy shows it.
 - Layout: dagre computes the layers, and a custom orthogonal edge router draws the lines (`src/layout/autoLayout.ts`, `src/canvas/routing.ts`).
 - Board format: the board is a Zod schema (`src/board/schema.ts`).
   The JSON Schema is generated from it, and CI fails when the checked-in copy is out of date.
-- Command line: a bundled Node tool (`bin/anatomy.ts`) validates boards and applies patches.
+- Command line: a bundled Node tool (`bin/anatomy.ts`) validates boards, repairs IDs, and applies patches.
   Anatomy writes it into your project as `.anatomy/anatomy.mjs`.
 - No network: the built app ships a Content Security Policy (`connect-src 'none'`) that blocks fetch, WebSocket, and every request to another origin, so the page can load only its own files.
 - State: undo and redo for the last 100 steps.

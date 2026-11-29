@@ -62,6 +62,7 @@ Run `node .anatomy/anatomy.mjs validate` in the user's project, or `npm run anat
 It runs the same checks as the app and prints one line per problem with its location, for example `relationships[2].to`.
 Exit code 0 means valid, 1 means problems, and 2 means the file could not be read.
 Fix the errors and run it again, because some checks run only once the earlier ones pass.
+When a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it.
 The JSON Schema checks only shapes and limits, so Anatomy can reject a file that passes it.
 
 ## Answer feedback

@@ -231,7 +231,7 @@ In this repository, `npm run anatomy -- <command>` runs the same tool from the s
 | Command | What it does |
 | --- | --- |
 | `node .anatomy/anatomy.mjs validate [file]` | Checks the board the way Anatomy does. The file is `.anatomy/board.json` unless you name one. |
-| `node .anatomy/anatomy.mjs fmt [file]` | Validates the board and, when it is valid, puts the keys in schema order and indents with two spaces. It writes only when the text changes. With `--bump`, it also raises `revision` by one (above `board.prev.json` when that is higher), so use it after you rewrite the whole file. |
+| `node .anatomy/anatomy.mjs fmt [file]` | Validates the board and, when it is valid, puts the keys in schema order and indents with two spaces. It writes only when the text changes. With `--bump`, it also raises `revision` by one (above `board.prev.json` when that is higher), so use it after you rewrite the whole file. With `--fix`, it first repairs part and connection IDs. See [Fix IDs](#fix-ids). With `--dry-run`, it prints what it would do and writes nothing. |
 | `node .anatomy/anatomy.mjs id <label>` | Prints an ID made from the label that nothing on the board uses: `payment-step`, then `payment-step-2`. |
 | `node .anatomy/anatomy.mjs apply [patch \| -]` | Edits the board with a list of operations. See [Revise a board with a patch](#revise-a-board-with-a-patch). |
 | `node .anatomy/anatomy.mjs topic [name]` | Prints a topic of the authoring guide, the same text as `.anatomy/guide/<name>.md`. Without a name, it lists the topics. |
@@ -294,6 +294,28 @@ When the board file itself is a link, they write the file the link points to, if
 It refuses a link to a file anywhere else.
 Links among the folders of the path you name are followed, as for any path you name: the board's folder is the folder that path leads to.
 It never runs anything from the board and makes no network calls.
+
+## Fix IDs
+
+`node .anatomy/anatomy.mjs fmt --fix` repairs the IDs of parts and connections, then formats the board as `fmt` does:
+
+- A part or connection with no `id`, or an empty one, gets one made from its name: `Fraud check` becomes `fraud-check`, and a connection from `api` to `fraud-check` becomes `api-to-fraud-check`.
+  An ID that the board already uses gets a number: `payment-2`.
+- An ID of the wrong form, such as `Fraud Check`, becomes `fraud-check`, in `from`, `to`, `about`, `highlight`, and `changed` too.
+
+```text
+.anatomy/board.json: fixed 2 IDs, valid, revision 3
+components[6].id: changed "Fraud Check" to "fraud-check", and 4 references to it
+relationships[5].id: added "api-to-fraud-check"
+```
+
+It never guesses.
+It leaves an ID alone, and says why next to the error, when the new ID is already in use, when two IDs would become the same one, or when two parts with no ID have the same name and a reference names that ID.
+It writes only when the whole board is valid after the repairs.
+Otherwise it prints the errors that are left, says how many IDs it can fix once they are gone, and exits with 1.
+Groups, items, and scenarios with no ID are reported, not repaired.
+With nothing to fix, it prints one line, `.anatomy/board.json: nothing to fix, valid, revision 3`, and a second run of `fmt --fix` never changes anything.
+`--json` lists the repairs as `fixes`, each with `path` and `id`, and `was` and `references` for a changed ID.
 
 ## Revise a board with a patch
 
