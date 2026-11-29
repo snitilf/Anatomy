@@ -741,6 +741,9 @@ It opens the file only if the file is valid and its `revision` is higher.
 A new revision goes through the update review.
 A file that was read and not opened keeps the board that is open, and shows a quiet notice once for each change of the file (`onProblem` in `src/workspace/watch.ts`).
 A look that cannot read the folder shows nothing and tries again.
+A board that does not open shows its problems in the notice panel (`Notices.tsx`).
+`parseBoard` reports the shape problems and the broken references in one pass, for each list that reads on its own.
+The panel's **Copy problems for your agent** button copies the same list as plain text (`problemsText.ts`), and names the folder when the file is the board of the open folder.
 
 The app writes `README.md`, the topics in `guide/`, `board.schema.json`, and `anatomy.mjs` when the user clicks **Copy prompt** or sends feedback.
 It also writes them once each time a folder that has a `.anatomy` board opens, so a clone or an update of Anatomy does not leave them missing or old.

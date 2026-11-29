@@ -216,6 +216,13 @@ Anatomy rejects a file and keeps the current board open if the file has one of t
 5. A relationship, item, group membership, or scenario step points at something that does not exist.
 
 The error list names the location of each problem, for example `relationships[2].to`.
+It lists the shape problems first, then the broken references.
+A list that has a shape problem is not checked for broken references, so one bad part is never reported as a missing one.
+A board with a missing field and a connection to a part that does not exist gets both problems in one pass.
+
+The error panel has a **Copy problems for your agent** button.
+It copies the problems as plain text, each with its path, so you can paste them to the agent that wrote the file.
+When the file is the board of the open folder, the text names the folder.
 
 The JSON Schema file validates the shape and the limits only.
 It cannot validate unique IDs or references.
