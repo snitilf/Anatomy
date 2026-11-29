@@ -167,6 +167,37 @@ describe('the first example', () => {
     expect(card.contains(offers[0]!)).toBe(false)
   })
 
+  it('says Play on screen, beside the counts it plays, and names the walkthrough for a screen reader', () => {
+    render(<App />)
+    const offer = within(screen.getByRole('main')).getByRole('button', { name: 'Play the first walkthrough' })
+    expect(offer).toHaveTextContent(/^Play$/)
+  })
+
+  it('plays nothing when the example could not load, so opening it later opens it still', async () => {
+    const load = vi.spyOn(first, 'load').mockRejectedValueOnce(new Error('gone'))
+    try {
+      render(<App />)
+      fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Play the first walkthrough' }))
+      expect(await screen.findByText('Could not load that example.')).toBeInTheDocument()
+      fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: first.title }))
+      await screen.findByTestId('inspector')
+      await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+      expect(screen.queryByRole('region', { name: /^Walkthrough:/ })).not.toBeInTheDocument()
+    } finally {
+      load.mockRestore()
+    }
+  })
+
+  it('plays nothing when the card is opened after Play, before the example has loaded', async () => {
+    render(<App />)
+    const main = within(screen.getByRole('main'))
+    fireEvent.click(main.getByRole('button', { name: 'Play the first walkthrough' }))
+    fireEvent.click(main.getByRole('button', { name: first.title }))
+    await screen.findByTestId('inspector')
+    await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+    expect(screen.queryByRole('region', { name: /^Walkthrough:/ })).not.toBeInTheDocument()
+  })
+
   it('opens the example and plays its first walkthrough from step 1, with focus on Next', async () => {
     render(<App />)
     fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Play the first walkthrough' }))

@@ -506,11 +506,14 @@ describe('How to make a board with a folder open', () => {
     fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'How to make a board' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'How to make a board', hidden: true }))
     // The same prompt as Copy prompt on the screen behind it.
-    expect(dialog.getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(FIRST_BOARD_PROMPT)
+    const field = dialog.getByRole('textbox', { name: 'Prompt for your agent', hidden: true })
+    expect(field).toHaveValue(FIRST_BOARD_PROMPT)
+    // The short prompt is one line, two on a phone: the field is that tall, not a well around it.
+    expect(field).toHaveAttribute('rows', '2')
     expect(dialog.queryByRole('button', { name: /^Download/, hidden: true })).not.toBeInTheDocument()
     const steps = dialog.getAllByRole('listitem', { hidden: true }).map((li) => li.textContent ?? '')
     expect(steps).toHaveLength(3)
-    expect(steps.join(' ')).toContain('shop')
+    expect(steps[1]).toBe('Give it to your agent in the shop folder.')
     expect(steps[2]).toMatch(/opens here/)
     expect(steps[2]).toContain('.anatomy/board.json')
     // Copying writes the guide the prompt points at, as Copy prompt does.

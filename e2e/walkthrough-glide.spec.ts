@@ -406,6 +406,30 @@ test.describe('with motion', () => {
     expect(await viewport(page)).toBe(before)
   })
 
+  for (const [name, file, size, glides] of [
+    // The whole board already shows above the bar: the step that names nothing leaves it there.
+    ['large language model', LLM, { width: 1024, height: 768 }, ['settled']],
+    ['refund approval', REFUND, { width: 1024, height: 768 }, ['settled']],
+    // The bottom of the board lies where the bar comes: the step fits the whole board above it, in one glide.
+    ['refund approval', REFUND, { width: 1440, height: 900 }, ['settled', 'gliding', 'settled']],
+  ] as const) {
+    test(`a first step that names nothing moves only when the bar hides part of the board: ${name} at ${size.width}x${size.height}`, async ({ page }, info) => {
+      await page.setViewportSize(size)
+      const board = JSON.parse(readFileSync(file, 'utf8')) as RawBoard & { scenarios: { steps: { caption: string; highlight: string[] }[] }[] }
+      const [walk, ...rest] = board.scenarios
+      const whole = { ...walk!, steps: [{ caption: 'The whole board, end to end.', highlight: [] }, ...walk!.steps] }
+      const copy = info.outputPath('whole-first.board.json')
+      writeFileSync(copy, JSON.stringify({ ...board, scenarios: [whole, ...rest] }))
+      await open(page, copy)
+      await watchCamera(page)
+      const bar = await play(page, whole.title)
+      await expect(bar.getByText(`Step 1 of ${whole.steps.length}`)).toBeVisible()
+      await settled(page)
+      expect(await cameraStates(page)).toEqual(glides)
+      await allInside(page, board, board.components.map((c) => c.id), 'at the whole-board step')
+    })
+  }
+
   test('a dashed line draws in its own dash, with the ease of an entrance', async ({ page }) => {
     // The harness at its full size: step 2 follows "loop-to-context", which stores into the context, a dashed kind.
     await open(page, CLAUDE)

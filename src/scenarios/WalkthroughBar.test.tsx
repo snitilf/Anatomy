@@ -103,6 +103,31 @@ describe('walkthroughs', () => {
     await waitFor(() => expect(start).toHaveFocus())
   })
 
+  it('gives focus back to where the first walkthrough started, even when a click on Play next does not focus it', async () => {
+    render(<App />)
+    await loadRefund()
+    const start = play()
+    const player = within(bar())
+    const after = refund.scenarios[1]!
+    for (let step = 1; step < walk.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
+    // Safari and Firefox do not focus a button on a mouse click, and a click on the map takes focus out of the bar.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.click(player.getByRole('button', { name: `Play next: ${after.title}` }))
+    const next = screen.getByRole('region', { name: `Walkthrough: ${after.title}` })
+    await waitFor(() => expect(within(next).getByRole('button', { name: 'Next' })).toHaveFocus())
+    fireEvent.click(within(next).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(start).toHaveFocus())
+  })
+
+  it('announces the step number when it changes, from the one line on screen', async () => {
+    render(<App />)
+    await loadRefund()
+    play()
+    const count = within(bar()).getByText(`Step 1 of ${walk.steps.length}`)
+    expect(count).toHaveAttribute('aria-live', 'polite')
+  })
+
   it('offers nothing after the last walkthrough of the board', async () => {
     render(<App />)
     await loadRefund()

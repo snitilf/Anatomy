@@ -80,7 +80,9 @@ const against = (page: Page, ids: readonly string[]) =>
   }, ids)
 
 async function expectClear(page: Page, board: RawBoard, highlight: readonly string[], where: string) {
-  for (const part of await against(page, focusOf(board, highlight))) {
+  // A step that names nothing is about the whole board, so every part of it must clear the bar.
+  const ids = highlight.length === 0 ? board.components.map((c) => c.id) : focusOf(board, highlight)
+  for (const part of await against(page, ids)) {
     expect(part.missing, `${part.id} is on the map ${where}`).toBe(false)
     // The bar never covers a part the step is about, not by a pixel.
     expect(part.under, `${part.id} is clear of the walkthrough bar ${where}`).toBeLessThanOrEqual(0.5)
@@ -202,6 +204,35 @@ test.describe('the next walkthrough', () => {
     await expectClear(page, board, second!.steps[0]!.highlight, 'at step 1 of the next walkthrough')
   })
 
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 360, height: 780 },
+  ]) {
+    test(`at ${size.width} wide the offer shows the whole title of the next walkthrough, and Done keeps focus`, async ({ page }) => {
+      await page.setViewportSize(size)
+      const board = raw(REFUND)
+      const [first, second] = board.scenarios
+      await open(page, REFUND)
+      const bar = await play(page, first!.title)
+      for (let i = 1; i < first!.steps.length; i++) await page.keyboard.press('ArrowRight')
+      const offer = bar.getByRole('button', { name: `Play next: ${second!.title}` })
+      await expect(offer).toBeVisible()
+      await expect(bar.getByRole('button', { name: 'Done' })).toBeFocused()
+      const label = offer.getByText(`Play next: ${second!.title}`, { exact: true })
+      const fit = await label.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+      expect(fit.scroll, 'the label is not cut').toBeLessThanOrEqual(fit.client)
+      // Previous, the count, Done, and Close keep the right edge of the bar.
+      const edges = await bar.evaluate((el) => {
+        const close = el.querySelector('button[aria-label="Close"]')!.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        return { close: close.right, bar: box.right - parseFloat(getComputedStyle(el).paddingRight) - parseFloat(getComputedStyle(el).borderRightWidth) }
+      })
+      expect(Math.abs(edges.close - edges.bar)).toBeLessThanOrEqual(1)
+      await settled(page)
+      await expectClear(page, board, first!.steps[first!.steps.length - 1]!.highlight, 'on the last step')
+    })
+  }
+
   test('the last walkthrough of a board offers nothing more', async ({ page }) => {
     const board = raw(REFUND)
     const last = board.scenarios[board.scenarios.length - 1]!
@@ -236,9 +267,122 @@ test.describe('the first example', () => {
       await expect(bar.getByRole('button', { name: 'Next' })).toBeFocused()
       await settled(page)
       await expectClear(page, board, walk.steps[0]!.highlight, 'at step 1 from the start screen')
+      if (size.width === 1440) {
+        // The step's parts already show in the whole board above the bar, so the first frame is the whole board.
+        await expectClear(page, board, [], 'at step 1 from the start screen, the whole board')
+      }
     })
   }
+
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+  ]) {
+    test(`at ${size.width} wide Play sits in the first card's counts row, and every card's counts share one line`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto('/')
+      const main = page.getByRole('main').getByRole('region', { name: 'Examples' })
+      const offer = main.getByRole('button', { name: 'Play the first walkthrough' })
+      await expect(offer).toHaveText('Play')
+      const counts = main.locator('li small')
+      await expect(counts).toHaveCount(3)
+      for (const one of await counts.all()) await expect(one).toContainText(/\d/)
+      const look = await main.evaluate((el) => {
+        /** Where the first text of an element sits on screen: its top and bottom, the bottom being its baseline's line. */
+        const text = (node: Element) => {
+          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, { acceptNode: (t) => ((t.textContent ?? '').trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) })
+          const first = walker.nextNode()!
+          const range = document.createRange()
+          range.selectNodeContents(first)
+          const r = range.getBoundingClientRect()
+          return { top: r.top, bottom: r.bottom, right: r.right }
+        }
+        const smalls = [...el.querySelectorAll('li small')].map(text)
+        const button = [...el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Play the first walkthrough')!
+        const card = button.closest('li')!.querySelector('button')!.getBoundingClientRect()
+        const play = button.getBoundingClientRect()
+        return { tops: smalls.map((t) => t.top), first: smalls[0]!, offer: text(button), play: { right: play.right, left: play.left }, card: card.right }
+      })
+      // One counts line in all three cards, whatever else the first card holds.
+      expect(Math.max(...look.tops) - Math.min(...look.tops)).toBeLessThanOrEqual(1)
+      // Play reads on the counts line, after the counts, inside the card.
+      expect(Math.abs(look.offer.bottom - look.first.bottom)).toBeLessThanOrEqual(1)
+      expect(look.play.left).toBeGreaterThan(look.first.right)
+      expect(look.play.right).toBeLessThanOrEqual(look.card)
+      // The keyboard goes from the card to Play.
+      await main.getByRole('button', { name: 'How the Claude Code harness works' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(offer).toBeFocused()
+    })
+  }
+
+  test('the first-run hint waits while the first walkthrough plays, and shows once it closes', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Play the first walkthrough' }).click()
+    const bar = page.getByRole('region', { name: /^Walkthrough:/ })
+    await expect(bar.getByText(/^Step 1 of/)).toBeVisible()
+    const hint = page.locator('[role="note"]')
+    await expect(hint).toBeHidden()
+    // A click on Next is the reader's first press on the page: it does not use up a hint they have not seen.
+    await bar.getByRole('button', { name: 'Next' }).click()
+    await expect(bar.getByText(/^Step 2 of/)).toBeVisible()
+    await expect(hint).toBeHidden()
+    await bar.getByRole('button', { name: 'Close' }).click()
+    await expect(bar).toBeHidden()
+    await expect(page.getByRole('note')).toBeVisible()
+  })
 })
+
+/** Opens a stand-in folder with this name, with a board in it or none. */
+async function openLongFolder(page: Page, name: string, board?: string) {
+  await page.addInitScript(
+    ([folder, text]) => {
+      const files = text === null ? {} : { 'board.json': { text, lastModified: 1 } }
+      if (localStorage.getItem('anatomy:test-folder') === null) localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: folder, files, remembered: false }))
+    },
+    [name, board ?? null] as const,
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  if (board) await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  else await expect(page.getByRole('heading', { name: `${name} has no board yet.` })).toBeVisible()
+}
+
+/** The watched line is one 16 px line: the folder name gives way, and the file shows whole at its end. */
+async function expectOneLine(line: Locator, folder: string) {
+  await expect(line).toBeVisible()
+  await expect(line).toHaveText(`Watching ${folder}/.anatomy/board.json`)
+  const look = await line.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let file: Text | undefined
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if ((node.textContent ?? '').endsWith('/.anatomy/board.json')) file = node as Text
+    const range = document.createRange()
+    const text = file?.textContent ?? ''
+    if (file) {
+      range.setStart(file, text.length - '/.anatomy/board.json'.length)
+      range.setEnd(file, text.length)
+    }
+    const r = range.getBoundingClientRect()
+    // Every box from the file's text up to the line cuts nothing off it.
+    let clipped = false
+    for (let up = file?.parentElement; up && up !== el.parentElement; up = up.parentElement) {
+      const s = getComputedStyle(up)
+      if (s.overflow !== 'visible' && up.scrollWidth > up.clientWidth + 0.5 && up.contains(file!)) {
+        const u = up.getBoundingClientRect()
+        if (r.right > u.right + 0.5 || r.left < u.left - 0.5) clipped = true
+      }
+    }
+    return { height: box.height, fileWidth: r.width, fileRight: r.right, right: box.right, clipped, title: el.querySelector('[title]')?.getAttribute('title') ?? null }
+  })
+  expect(look.height).toBe(16)
+  expect(look.fileWidth).toBeGreaterThan(40)
+  expect(look.fileRight).toBeLessThanOrEqual(look.right + 0.5)
+  expect(look.clipped).toBe(false)
+  // The whole path, for a pointer that rests on it.
+  expect(look.title).toBe(`${folder}/.anatomy/board.json`)
+}
 
 test.describe('the watched folder', () => {
   test('a board from a folder says quietly which file is watched', async ({ page }) => {
@@ -246,11 +390,60 @@ test.describe('the watched folder', () => {
     await openStandInFolder(page, REFUND)
     const line = page.getByRole('complementary', { name: 'Sidebar' }).getByText('Watching project/.anatomy/board.json', { exact: true })
     await expect(line).toBeVisible()
-    // Quiet: the size and ink of the line above it, never the accent.
-    const look = await line.evaluate((el) => ({ size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color }))
+    // Quiet: the size of the meta line above it and the third ink, never the accent. Tokens resolve the way the line's color does.
+    const look = await line.evaluate((el) => {
+      const resolve = (token: string) => {
+        const probe = document.createElement('span')
+        probe.style.color = `var(${token})`
+        el.append(probe)
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return color
+      }
+      return { size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color, quiet: resolve('--fg-3'), accent: resolve('--accent') }
+    })
     expect(look.size).toBe('12px')
-    const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())
-    expect(look.color).not.toBe(accent)
+    expect(look.color).toMatch(/^rgb/)
+    expect(look.color).toBe(look.quiet)
+    expect(look.color).not.toBe(look.accent)
+  })
+
+  const LONG = 'quarterly-planning-and-forecasting-service-for-the-northwind-group'
+
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+  ]) {
+    test(`at ${size.width} wide a long folder name keeps the line to one line, cut in the name, never the file`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await openLongFolder(page, LONG, readFileSync(REFUND, 'utf8'))
+      await expectOneLine(page.locator('[data-watching]').first(), LONG)
+    })
+  }
+
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 360, height: 780 },
+  ]) {
+    test(`at ${size.width} wide a folder with a long name and no board keeps the line to one line`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await openLongFolder(page, LONG)
+      await expectOneLine(page.getByRole('main').locator('[data-watching]'), LONG)
+    })
+  }
+
+  test('the Overview names the watched file in its Details, and keeps its header to the board', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openStandInFolder(page, REFUND)
+    await page.getByRole('tab', { name: 'Overview' }).click()
+    const overview = page.getByTestId('overview')
+    const details = overview.locator('[data-section="details"] dl')
+    await expect(details).toBeVisible()
+    await expect(overview.locator('header [data-watching]')).toHaveCount(0)
+    // The last row of Details, a state fact like Revision and Last sent.
+    const row = details.locator(':scope > div').last()
+    await expect(row.locator('dt')).toHaveText('Watching')
+    await expect(row.locator('dd')).toHaveText('project/.anatomy/board.json')
   })
 
   test('a folder with no board yet says it watches for the file', async ({ page }) => {

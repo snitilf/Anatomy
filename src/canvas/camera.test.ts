@@ -236,6 +236,22 @@ describe('viewportFor', () => {
   it('keeps a zoom that is already readable', () => {
     expect(viewportFor({ x: 0, y: 0, zoom: 1.5 }, area, { x: -900, y: 100, ...card })!.zoom).toBe(1.5)
   })
+
+  // A short window with a notice at the top and the walkthrough bar at the bottom: 12 px of free area, or none at all.
+  for (const bottom of [168, 200]) {
+    const short = { width: 800, height: 240, top: 60, bottom }
+    const part = { x: 300, y: 500, width: 200, height: 100 }
+
+    it(`never puts a part above the top of the map when the free area is ${240 - 60 - bottom} px tall`, () => {
+      // Too small to read: it is zoomed in and centered.
+      const zoomed = viewportFor({ x: 0, y: 0, zoom: 0.3 }, short, part)!
+      expect(part.y * zoomed.zoom + zoomed.y).toBeGreaterThanOrEqual(short.top - 0.5)
+      // Readable: it is moved just far enough, or centered when it is too big for the room.
+      const moved = viewportFor({ x: 0, y: 0, zoom: 1 }, short, part)!
+      expect(part.y + moved.y).toBeGreaterThanOrEqual(short.top - 0.5)
+      expect(part.y + moved.y).toBeLessThan(short.height)
+    })
+  }
 })
 
 describe('framing with a floor zoom', () => {
@@ -309,6 +325,13 @@ describe('an overlay over the bottom of the map, such as the walkthrough bar', (
 
   it('reads where the overlay is laid out, not where it is drawn while it moves in', () => {
     expect(coveredBottom(scene({ top: 600, height: 124, shift: 8 }))).toBe(740 - 600 + 16)
+  })
+
+  it('counts only an overlay beside the map, never a marked element elsewhere on the page', () => {
+    const el = scene()
+    document.body.insertAdjacentHTML('beforeend', '<section id="stray" data-covers-map></section>')
+    document.getElementById('stray')!.getBoundingClientRect = () => rect(220, 600, 560, 124)
+    expect(coveredBottom(el)).toBe(48 + 46)
   })
 
   it('never gives less room than the controls take', () => {
