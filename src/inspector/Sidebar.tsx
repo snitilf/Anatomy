@@ -26,6 +26,12 @@ import { LinkView, MarkView, ProposalView } from './YoursViews'
 
 const selectionKey = (s: Selection | undefined) => (s && s.type !== 'board' ? `${s.type}:${s.id}` : 'board')
 
+/** Whether the focus is in a text field inside the panel. */
+function writingIn(panel: Element | null): boolean {
+  const active = document.activeElement
+  return panel !== null && active !== null && panel.contains(active) && active.matches('textarea, input, [contenteditable="true"]')
+}
+
 /** What a note written in the panel is about: the part or connection shown, or the board. A user's own item has its own note field. */
 function composerTarget(board: Board | undefined, layer: Layer | undefined, s: Selection | undefined): Target | undefined {
   if (!board) return undefined
@@ -114,10 +120,19 @@ function Body({ header }: { header?: ReactNode }) {
     else ui.setTab('details')
   }, [key, ui])
 
-  // A new selection, a new board, or a new revision of it starts at the top of the panel, where the view says what changed.
+  // A new selection or a new board starts the details at the top of the panel.
   useEffect(() => {
     if (!reviewing) scrollRef.current?.scrollTo?.({ top: 0 })
-  }, [key, board?.id, board?.revision, reviewing])
+  }, [key, board?.id, reviewing])
+
+  // A new revision starts either tab at the top, where the view says what changed, unless the user is writing in the
+  // panel: then the field stays where it is. A change to the user's own items keeps the revision, so it never moves.
+  const revision = board?.revision
+  useEffect(() => {
+    const scroller = scrollRef.current
+    if (!scroller || revision === undefined || writingIn(scroller.parentElement)) return
+    scroller.scrollTo?.({ top: 0 })
+  }, [revision])
 
   // A change of view made from inside the panel is also said aloud, because the heading it focuses is not a control.
   const [announced, setAnnounced] = useState('')

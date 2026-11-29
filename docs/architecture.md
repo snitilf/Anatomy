@@ -229,6 +229,9 @@ After a send, the Send button reads **Waiting for the agent** while the revision
 A higher revision ends the wait, and a new note takes the button back as the primary action.
 The wait comes from `layer.sent`, so a reload keeps it.
 
+A new revision starts the sidebar at the top, on Details and on Review, where the view says what changed.
+While the user writes in a field in the sidebar, it stays where it is, and a change to the user's own items never moves it.
+
 A changed part, connection, or the board shows what changed in its details, under "Changed in revision N" (`RevisionChange`; the word comparison in `RevisionFields` loads the first time one is opened).
 `fieldChanges` in `src/inspector/fieldChanges.ts` lists the fields that differ in plain words, with the old words and the new.
 `diffText` in `src/inspector/textDiff.ts` compares them by word, with no library, and marks the words that left (struck through) and the words that came (underlined), so the change reads without color.
