@@ -14,12 +14,13 @@
   gap: var(--space-1);
 }
 
-/* A note is the user's: a block in their tint, no border. Icon at edge A (16px), text at edge B (36px). */
+/* A note is the user's: a block in their tint, no border. Icon at edge A (16px), text at edge B (36px): the 14px icon
+   and the gap make one lead. */
 .note {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: calc(var(--row-lead) - 14px);
   padding: var(--space-2);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--yours-tint) 55%, transparent);
