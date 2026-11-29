@@ -304,7 +304,7 @@
 /* Semibold, so a sub-head steps up from the 12px text beside it by weight, as the group heads do. */
 .subHead {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
   margin: 0;
   padding-top: var(--space-1);
   color: var(--fg-3);
