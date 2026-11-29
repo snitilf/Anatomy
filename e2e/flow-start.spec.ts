@@ -165,7 +165,8 @@ for (const scheme of ['light', 'dark'] as const) {
       for (const m of found) expectQuietMark(m, `the title level (${zoom.toFixed(2)})`)
     })
 
-    for (const [width, height] of [[390, 844], [1024, 768]] as const) {
+    // The 1024 window is short, because its map has the whole panel and a taller one would fit the board above the far view.
+    for (const [width, height] of [[390, 844], [1024, 420]] as const) {
       test(`keeps clear of group names and bundle lines in the far view of the harness at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height })
         await open(page, CLAUDE)

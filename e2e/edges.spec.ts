@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickPart } from './helpers.ts'
+import { open, pickPart, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 import { box, expectEdge, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
 
@@ -87,6 +87,7 @@ test('the sidebar Start here rows put icons on the panel edge, text one lead in,
     await page.setViewportSize(size)
     await open(page, EXAMPLE)
     await fontsReady(page)
+    await showSidebar(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     // Edge A and the right edge are the panel's content box, which the board title spans.
     const content = await box(sidebar.getByRole('heading', { level: 2 }))

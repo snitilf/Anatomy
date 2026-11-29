@@ -82,6 +82,13 @@ export async function open(page: Page, file: string) {
   }
 }
 
+/** Shows the sidebar when a window is narrow enough that it starts closed as a drawer. A docked sidebar is already shown. */
+export async function showSidebar(page: Page) {
+  const toggle = page.getByRole('button', { name: /^(Show|Hide) sidebar$/ })
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeVisible()
+}
+
 /**
  * A card whose middle is not covered by a label or another card, so a press there grabs it.
  * With `move`, also a card that has clear room at the place it is about to be dragged to, so the drop is not pushed aside.

@@ -324,7 +324,7 @@ test.describe('the opening view', () => {
     await open(page, 'src/examples/how-an-llm-works.board.json')
     await settled(page)
     await page.getByRole('note').getByRole('button', { name: 'Dismiss' }).click()
-    await page.keyboard.press(']')
+    // At this width the sidebar is a drawer that starts closed, so it is already gone.
     await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeHidden()
     await settled(page)
     await page.keyboard.press('Shift+Digit1')
