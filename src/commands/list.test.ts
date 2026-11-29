@@ -85,6 +85,16 @@ describe('Start screen command', () => {
   })
 })
 
+describe('Save as SVG command', () => {
+  it('sits in the Board group next to Download a copy and is listed only while a board is open', () => {
+    const save = COMMANDS.find((c) => c.label === 'Save as SVG')
+    expect(save).toBeDefined()
+    expect(save!.group).toBe('Board')
+    expect(isListed(save!, makeContext({ hasBoard: false }).ctx)).toBe(false)
+    expect(isListed(save!, makeContext({ hasBoard: true }).ctx)).toBe(true)
+  })
+})
+
 describe('phone View commands', () => {
   it('omits View commands that do nothing on a phone while keeping the ones that work', () => {
     setPhone(true)
