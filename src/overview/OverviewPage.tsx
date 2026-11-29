@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { ArrowRight, Diff } from 'lucide-react'
 import { Fragment, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { WatchBadge } from '../app/WatchBadge'
 import buttons from '../app/buttons.module.css'
 import { ITEM_LABEL } from '../app/labels'
 import { BoardProblem } from '../app/RevisionBanner'
@@ -195,6 +196,7 @@ export function OverviewPage() {
           </Fragment>
         ))}
       </div>
+      <WatchBadge />
     </header>
   )
 

@@ -85,6 +85,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.watching {
+  margin-top: var(--space-1);
+}
+
 .source {
   display: inline-flex;
   align-items: center;
