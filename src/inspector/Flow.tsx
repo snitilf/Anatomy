@@ -60,9 +60,10 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
           type="button"
           className={clsx(buttons.button, buttons.quiet, buttons.small, styles.what)}
           data-unlabeled={row.unlabeled || undefined}
+          title={what}
           onClick={() => choose(select)}
         >
-          {what}
+          <span className={styles.whatText}>{what}</span>
         </button>
       )}
     </li>
