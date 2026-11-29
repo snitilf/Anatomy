@@ -83,7 +83,7 @@ Letter tracking tokens (`--tracking-title`, `--tracking-heading`, `--tracking-la
 The top bar (`src/app/TopBar.tsx`) is 40 px high and laid out as a three-zone grid (`minmax(0, 1fr) auto minmax(0, 1fr)`).
 The left zone holds the brand mark and source name (which open the Open menu), the breadcrumb trail (`src/app/BoardCrumbs.tsx`), and the save status when it has something to say.
 `measureCrumbRoom` in `src/app/crumbRoom.ts` measures the left zone alone so the trail folds before it crowds the center switch.
-The last crumb, the selected part or line, stays whole up to 240 px: the board and group crumbs give up room first, then fold into one "Board and group" segment, and only then does the last crumb shrink.
+The last crumb, the selected part or line, stays whole up to 240 px, and the group crumb up to 180 px: the board crumb gives up room first, the board and group then fold into one "Board and group" segment once the board would show only a few letters, and only then does the last crumb shrink.
 The center zone holds the segmented `Map | Overview` switch (`src/app/ViewTabs.tsx`), which stays fixed in the middle of the bar regardless of title, selection, or count.
 The right zone holds Search, Send to agent (which reserves room for its count chip, and reads "Waiting for the agent" after a send until the agent writes back), the sidebar toggle (which keeps its 28 px slot hidden on the Overview so neighbors do not shift), and Settings.
 On a phone, the left zone shows the mark and chevron as the Open menu trigger, the center holds the view switch, and the right holds Search, Send, and Settings.

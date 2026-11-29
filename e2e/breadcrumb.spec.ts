@@ -197,3 +197,23 @@ test('a part name longer than the trail allows is cut at 240 px, and never below
     await expect.poll(() => lastCrumb(page).then((c) => Math.round(c.width)), { message: `${size.width}: the last crumb's width` }).toBe(LAST_MAX)
   }
 })
+
+test('the group crumb stays whole while the board name gives way, and a short group never folds on its own', async ({ page }) => {
+  // At 1280 the example's "The harness" is whole and the board's long name is the one cut short.
+  const [board] = GROUPED
+  await page.setViewportSize(LAPTOPS[0])
+  await open(page, board.file)
+  await pickPart(page, board.part)
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const whole = (el: Element) => el.scrollWidth <= el.clientWidth
+  await expect.poll(() => crumb(page).getByRole('button', { name: board.group }).evaluate(whole), { message: 'the group crumb is whole' }).toBe(true)
+  expect(await crumb(page).getByRole('button', { name: /How the Claude Code/ }).evaluate(whole), 'the board crumb gives way').toBe(false)
+
+  // A four-letter group beside a very long board name keeps the trail unfolded while the board has room to give.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'e2e/fixtures/worst-text.board.json')
+  await pickPart(page, 'a')
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await expect(crumb(page).getByRole('button', { name: 'Solo' })).toBeVisible()
+  await expect(crumb(page).getByRole('button', { name: 'Board and group' })).toHaveCount(0)
+})
