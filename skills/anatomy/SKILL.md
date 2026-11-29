@@ -1,6 +1,6 @@
 ---
 name: anatomy
-description: Make or update an Anatomy board, the visual map of a plan, feature, or project, in `.anatomy/board.json`. Use when the user asks to see, map, or explain a project in Anatomy, or to answer their feedback on a board.
+description: Make or update an Anatomy board, the visual map of a plan, feature, or project, in `.anatomy/board.json`. Use when the user asks to see, map, or explain a project in Anatomy, when the project has a `.anatomy/` folder, or to answer their feedback on a board.
 ---
 
 # Anatomy
@@ -11,6 +11,8 @@ You write the board.
 The user reads it and sends questions back.
 
 ## Set up `.anatomy/`
+
+If `.anatomy/README.md` exists, read it and skip to the next section.
 
 1. Tell the user to open their project in Anatomy (**Open folder**) and click **Copy prompt**.
 2. Anatomy then writes these files into `.anatomy/`:
@@ -37,21 +39,24 @@ They hold the working state of the user.
    Never guess.
 4. Run `node .anatomy/anatomy.mjs validate`.
    Fix every error and read the warnings.
+   If an ID is missing or has the wrong form, run `node .anatomy/anatomy.mjs fmt --fix`, then `validate` again.
 
 ## Change a board that exists
 
 Do not write the file again.
 Write a short patch to `.anatomy/patch.json`, and run `node .anatomy/anatomy.mjs apply`.
 It raises `revision` by one and writes the board only when the board is valid.
+The `revise` topic explains the patch format: run `node .anatomy/anatomy.mjs topic revise`.
 
 - `node .anatomy/anatomy.mjs outline` lists every part, connection, item, and scenario, one line each.
 - `node .anatomy/anatomy.mjs show <id...>` prints the full JSON of what you name.
 - `node .anatomy/anatomy.mjs validate` checks the board the way the app does.
-- `node .anatomy/anatomy.mjs fmt --fix` adds missing IDs and corrects IDs of the wrong form.
+- `node .anatomy/anatomy.mjs fmt --fix` adds missing part and connection IDs and corrects IDs of the wrong form.
 - If you edit the file by hand, run `node .anatomy/anatomy.mjs fmt --bump` after.
 
 To answer the user, run `node .anatomy/anatomy.mjs feedback` for the open items.
 Answer each one with `apply`.
+The `feedback-format` topic shows how to answer an item.
 
 ## Find parts that are out of date
 
@@ -62,11 +67,14 @@ It lists the parts that cite them.
 git diff --name-only main | node .anatomy/anatomy.mjs stale
 ```
 
+Use your base branch, for example `main`, in the command.
 It says nothing about the other parts.
 A part can be out of date even when none of its files changed.
 
 ## Learn more
 
+- `node .anatomy/anatomy.mjs topic` lists the topics you can read.
+- `node .anatomy/anatomy.mjs schema` shows every field of a board.
 - [Authoring guide](https://github.com/snitilf/Anatomy/blob/main/docs/authoring-guide.md): the rules for a good board.
 - [Board format](https://github.com/snitilf/Anatomy/blob/main/docs/board-format.md): every field, every check, and the patch format.
 - `node .anatomy/anatomy.mjs help` lists the commands.

@@ -30,8 +30,11 @@ const docs: Record<string, string> = {
 }
 if (existsSync(join(root, 'AGENTS.md'))) docs['AGENTS.md'] = read('AGENTS.md')
 
-/** The inline code of a text, one string per span. Fenced code blocks are not read; none names a flag today. */
+/** The inline code of a text, one string per span. */
 const spans = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!)
+
+/** The fenced code blocks of a text, one string per block, read for commands only. */
+const blocks = (text: string) => [...text.matchAll(/^```[^\n]*\n([\s\S]*?)\n```/gm)].map((m) => m[1]!)
 
 /** The paragraphs and table rows that talk about the tool, so a flag of something else, such as a CSS variable, is not read as a flag of the tool. */
 const aboutTool = (text: string) =>
@@ -48,7 +51,10 @@ describe('the commands and flags in the docs and prompts', () => {
 
   it.each(Object.entries(docs))('%s names only commands that the tool has', (_name, text) => {
     const named = spans(text).flatMap((span) => [...span.matchAll(/(?:anatomy\.mjs|npm run anatomy --|^anatomy) ([a-z]+)\b/g)].map((m) => m[1]!))
+    // A fenced block names a command only after `anatomy.mjs`, so prose such as "anatomy.mjs is" is not read.
+    const inBlocks = blocks(text).flatMap((block) => [...block.matchAll(/anatomy\.mjs ([a-z]+)\b/g)].map((m) => m[1]!))
     expect(named.filter((c) => !commands.includes(c))).toEqual([])
+    expect(inBlocks.filter((c) => !commands.includes(c))).toEqual([])
   })
 
   it.each(Object.entries(docs))('%s names only flags that the tool has', (_name, text) => {
@@ -84,7 +90,7 @@ describe('changing a board', () => {
     for (const path of ['README.md', 'CLAUDE.md', 'docs/authoring-guide.md']) expect(docs[path], path).toContain(SEND_PROMPT)
   })
 
-  it.each(['the .anatomy/README.md that the app writes', 'CLAUDE.md', 'docs/authoring-guide.md', 'docs/board-format.md'])('%s tells the agent to use apply, validate, and fmt --fix', (name) => {
+  it.each(['the .anatomy/README.md that the app writes', 'CLAUDE.md', 'docs/authoring-guide.md', 'docs/board-format.md', 'skills/anatomy/SKILL.md'])('%s tells the agent to use apply, validate, and fmt --fix', (name) => {
     const text = docs[name]!
     // The README core names the commands in a table, as `apply [patch]`, and the others as `node .anatomy/anatomy.mjs apply`.
     for (const command of ['apply', 'validate']) expect(text, `${name} ${command}`).toMatch(new RegExp(`anatomy\\.mjs ${command}\\b|\`${command}[ \`]`))
@@ -100,7 +106,7 @@ describe('changing a board', () => {
 describe('the .gitignore lines', () => {
   const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
 
-  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes'])('%s lists every file of .anatomy that stays out of git', (name) => {
+  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes', 'skills/anatomy/SKILL.md'])('%s lists every file of .anatomy that stays out of git', (name) => {
     const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
     expect(paragraph, name).toBeDefined()
     expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
