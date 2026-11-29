@@ -66,8 +66,8 @@ const settled = (page: Page) => expect(page.locator('.react-flow')).toHaveAttrib
 
 /**
  * Which of these parts show whole in the free area of the map now: inside its sides, below the notices, and above the
- * bottom controls with the toast slot over them. The same area the camera frames in. The walkthrough bar is not part of
- * it yet: keeping the lit parts clear of the bar is a later slice (M20b).
+ * bottom controls with the toast slot over them, and 16 px above the walkthrough bar while it shows, as it is laid out.
+ * The same area the camera frames in.
  */
 const inside = (page: Page, ids: readonly string[]) =>
   page.evaluate(
@@ -93,6 +93,9 @@ const inside = (page: Page, ids: readonly string[]) =>
         const r = n.getBoundingClientRect()
         if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
       }
+      const bar = document.querySelector<HTMLElement>('[data-covers-map]')
+      const host = bar?.offsetParent as HTMLElement | null | undefined
+      if (bar && host) bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
       return Object.fromEntries(
         ids.map((id) => {
           const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)?.getBoundingClientRect()
@@ -101,6 +104,53 @@ const inside = (page: Page, ids: readonly string[]) =>
       )
     },
     ids,
+  )
+
+/**
+ * Which of these parts would show whole in the free area at another viewport, such as the one the camera left: the same
+ * check as `inside`, with each card placed by where it is on the board and the zoom and pan of that viewport.
+ */
+const insideAt = (page: Page, ids: readonly string[], transform: string) =>
+  page.evaluate(
+    ([ids, transform]: readonly [readonly string[], string]) => {
+      const el = document.querySelector<HTMLElement>('.react-flow')!
+      const map = el.getBoundingClientRect()
+      const [, tx, ty, zoom] = /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([-\d.e]+)\)/.exec(transform)!.map(Number) as [number, number, number, number]
+      const shown = (r: DOMRect) => r.width > 0 && r.height > 0
+      let top = map.top
+      for (const n of document.querySelectorAll('[data-notices] > *')) {
+        const r = n.getBoundingClientRect()
+        if (shown(r) && r.bottom > map.top) top = Math.max(top, r.bottom + 8)
+      }
+      let bottom = map.bottom - 48
+      for (const n of el.querySelectorAll('[role="toolbar"]')) {
+        if (n.closest('.react-flow__viewport')) continue
+        const r = n.getBoundingClientRect()
+        if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
+      }
+      bottom -= 46
+      for (const n of el.querySelectorAll('[role="note"], [data-testid="hidden-detail"]')) {
+        if (n.closest('.react-flow__viewport')) continue
+        const r = n.getBoundingClientRect()
+        if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
+      }
+      const bar = document.querySelector<HTMLElement>('[data-covers-map]')
+      const host = bar?.offsetParent as HTMLElement | null | undefined
+      if (bar && host) bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
+      return Object.fromEntries(
+        ids.map((id) => {
+          const node = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)
+          const at = /translate\(([-\d.e]+)px, ([-\d.e]+)px\)/.exec(node?.style.transform ?? '')
+          if (!node || !at) return [id, false]
+          const left = map.left + Number(at[1]) * zoom + tx
+          const up = map.top + Number(at[2]) * zoom + ty
+          const right = left + node.offsetWidth * zoom
+          const down = up + node.offsetHeight * zoom
+          return [id, left >= map.left && right <= map.right && up >= top && down <= bottom]
+        }),
+      )
+    },
+    [ids, transform] as const,
   )
 
 /** Zooms the map in around its middle with the wheel, the way a reader does, and waits for the view to stand still. */
@@ -204,32 +254,43 @@ test.describe('with motion', () => {
     ['refund approval', REFUND, 'approve-and-pay', undefined],
     ['claude code harness', CLAUDE, 'fix-a-failing-test', undefined],
     ['large language model', LLM, 'prompt-to-first-token', undefined],
+    ['claude code harness at 1440', CLAUDE, 'fix-a-failing-test', { width: 1440, height: 900 }],
     // In the far view, but every tile is wide enough to carry its own name, so nothing needs a closer look.
     ['claude code harness at 1024', CLAUDE, 'fix-a-failing-test', { width: 1024, height: 768 }],
   ] as const) {
-    test(`a step whose targets are in view leaves the camera still: ${name}`, async ({ page }) => {
+    test(`a step moves the camera only when the bar or an edge hides its parts: ${name}`, async ({ page }) => {
       if (size) await page.setViewportSize(size)
       const board = raw(file)
       const scenario = board.scenarios.find((s) => s.id === scenarioId)!
       await open(page, file)
       await watchCamera(page)
-      // The board opens fitted, so every step of the walkthrough is already in view.
-      const before = await viewport(page)
+      let still = 0
+      let moves = 0
+      let before = await viewport(page)
       const bar = await play(page, scenario.title)
-      await settled(page)
-      expect(await viewport(page)).toBe(before)
       for (const [index, step] of scenario.steps.entries()) {
         if (index > 0) {
+          before = await viewport(page)
           await page.keyboard.press('ArrowRight')
-          await expect(bar.getByText(`${index + 1} / ${scenario.steps.length}`)).toBeVisible()
-          await settled(page)
-          // The camera never moved.
-          expect(await viewport(page)).toBe(before)
+        }
+        await expect(bar.getByText(`Step ${index + 1} of ${scenario.steps.length}`)).toBeVisible()
+        await settled(page)
+        const ids = focusOf(board, step.highlight)
+        const now = await viewport(page)
+        if (now === before) {
+          still++
+        } else {
+          moves++
+          // It moved, so at the view it left some part of the step was outside the free area the bar leaves.
+          const was = await insideAt(page, ids, before)
+          expect(Object.values(was).some((ok) => !ok), `step ${index + 1} of ${name} moved with every part in view`).toBe(true)
         }
         await allInside(page, board, step.highlight, `at step ${index + 1} of ${name}`)
       }
-      // No step asked for a glide at any point.
-      expect(await cameraStates(page)).toEqual(['settled'])
+      // Every glide was one glide per move: no step glided twice or queued a second move.
+      expect((await cameraStates(page)).filter((s) => s === 'gliding').length).toBe(moves)
+      // Most steps of a fitted board find their parts already clear of the bar.
+      expect(still, `steps that left the camera still on ${name}`).toBeGreaterThan(0)
     })
   }
 
@@ -284,7 +345,7 @@ test.describe('with motion', () => {
         }),
     )
     expect(second).toBe('gliding')
-    await expect(bar.getByText('3 / 4')).toBeVisible()
+    await expect(bar.getByText('Step 3 of 4')).toBeVisible()
     await settled(page)
     // One glide served both presses: the second retargeted it, or found its targets in the frame it was already
     // heading for. Either way the camera never finished one move and then ran another.
@@ -322,18 +383,24 @@ test.describe('with motion', () => {
     expect(Object.values(await inside(page, ['payout-ledger']))).toEqual([false])
     // The next step is judged where the camera is now, not where the stopped glide was going: it brings the ledger in.
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByRole('region', { name: `Walkthrough: ${walk.title}` }).getByText('2 / 2')).toBeVisible()
+    await expect(page.getByRole('region', { name: `Walkthrough: ${walk.title}` }).getByText('Step 2 of 2')).toBeVisible()
     await settled(page)
     await allInside(page, board, ['payout-ledger'], 'after the reader took over')
   })
 
-  test('a whole-board step on a view that already shows the whole board marks no glide', async ({ page }) => {
-    const board = raw(SIXTY_WALK)
-    await open(page, SIXTY_WALK)
-    await watchCamera(page)
+  test('a whole-board step on a view that already shows the whole board above the bar marks no glide', async ({ page }, info) => {
+    // Two whole-board steps with captions of one length, so the bar keeps its height: the first fits the board above
+    // the bar, and the second finds the camera there already.
+    const walk = { id: 'whole-twice', title: 'Whole twice', steps: [{ caption: 'The whole board.', highlight: [] }, { caption: 'The whole board!', highlight: [] }] }
+    const file = info.outputPath('whole-twice.board.json')
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(SIXTY_WALK, 'utf8')), scenarios: [walk] }))
+    await open(page, file)
+    const bar = await play(page, walk.title)
+    await settled(page)
     const before = await viewport(page)
-    // The first step names no part: it is the whole board, which the board opened on.
-    await play(page, board.scenarios[0]!.title)
+    await watchCamera(page)
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 2 of 2')).toBeVisible()
     await settled(page)
     expect(await cameraStates(page)).toEqual(['settled'])
     expect(await viewport(page)).toBe(before)
@@ -346,7 +413,7 @@ test.describe('with motion', () => {
     await settled(page)
     await watchDraw(page, 'loop-to-context')
     await page.keyboard.press('ArrowRight')
-    await expect(bar.getByText('2 / 6')).toBeVisible()
+    await expect(bar.getByText('Step 2 of 6')).toBeVisible()
     const path = page.locator('.react-flow__edge[data-id="loop-to-context"] path.react-flow__edge-path')
     await expect(path).toHaveAttribute('data-drawn', 'done')
     const [first] = await drawSamples(page)
@@ -388,7 +455,7 @@ test.describe('with motion', () => {
     await settled(page)
     await watchDraw(page, 'loop-to-context')
     await page.keyboard.press('ArrowRight')
-    await expect(bar.getByText('2 / 6')).toBeVisible()
+    await expect(bar.getByText('Step 2 of 6')).toBeVisible()
     const path = page.locator('.react-flow__edge[data-id="loop-to-context"] path.react-flow__edge-path')
     await expect(path).toHaveAttribute('data-drawn', 'done')
     const [first] = await drawSamples(page)
@@ -402,7 +469,7 @@ test.describe('with motion', () => {
     const board = await openStandInFolder(page, REFUND)
     const bar = await play(page, 'Approve and pay')
     await page.keyboard.press('ArrowRight')
-    await expect(bar.getByText('2 / 5')).toBeVisible()
+    await expect(bar.getByText('Step 2 of 5')).toBeVisible()
     const path = page.locator('.react-flow__edge[data-id="request-to-policy-check"] path.react-flow__edge-path')
     await expect(path).toHaveAttribute('data-drawn', 'done')
     expect(await path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('none')
@@ -433,7 +500,7 @@ test.describe('with motion', () => {
     )
     await watchDraw(page, 'request-to-policy-check')
     await page.keyboard.press('ArrowRight')
-    await expect(bar.getByText('2 / 5')).toBeVisible()
+    await expect(bar.getByText('Step 2 of 5')).toBeVisible()
     await settled(page)
     // It really drew: one animation ran, and it started with the line hidden.
     const [first] = await drawSamples(page)
@@ -461,7 +528,7 @@ test.describe('with motion', () => {
       const bar = await play(page, scenario.title)
       for (let i = 0; i < stepIndex; i++) {
         await page.keyboard.press('ArrowRight')
-        await expect(bar.getByText(`${i + 2} / ${scenario.steps.length}`)).toBeVisible()
+        await expect(bar.getByText(`Step ${i + 2} of ${scenario.steps.length}`)).toBeVisible()
       }
       await settled(page)
       // Every part the step lights, named or only the end of a followed line.
@@ -544,7 +611,7 @@ test.describe('with motion', () => {
       await settled(page)
       for (let index = 1; index < scenario.steps.length; index++) {
         await page.keyboard.press('ArrowRight')
-        await expect(bar.getByText(`${index + 1} / ${scenario.steps.length}`)).toBeVisible()
+        await expect(bar.getByText(`Step ${index + 1} of ${scenario.steps.length}`)).toBeVisible()
         await settled(page)
         if (!(steps as readonly number[]).includes(index)) continue
         // Framing the step leaves the far view, so the camera moved there: every part it names reads as a card.
@@ -564,7 +631,7 @@ test.describe('with motion', () => {
     const bar = await play(page, scenario.title)
     await settled(page)
     await page.keyboard.press('ArrowRight')
-    await expect(bar.getByText('2 / 4')).toBeVisible()
+    await expect(bar.getByText('Step 2 of 4')).toBeVisible()
     await settled(page)
     // Framing them more than doubles their size on screen, so the step moves, though they stay tiles.
     expect(await zoomNow(page)).toBeGreaterThan(whole * 2)
@@ -579,7 +646,7 @@ test.describe('with motion', () => {
     // Step 3 lights two parts at opposite ends of the board, so its frame stays in the far view.
     for (let i = 0; i < 2; i++) {
       await page.keyboard.press('ArrowRight')
-      await expect(bar.getByText(`${i + 2} / 4`)).toBeVisible()
+      await expect(bar.getByText(`Step ${i + 2} of 4`)).toBeVisible()
     }
     await settled(page)
     await expect(page.locator('[data-far]')).toHaveCount(1)
@@ -601,7 +668,7 @@ test.describe('with motion', () => {
     await settled(page)
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press('ArrowRight')
-      await expect(bar.getByText(`${i + 2} / 5`)).toBeVisible()
+      await expect(bar.getByText(`Step ${i + 2} of 5`)).toBeVisible()
       await settled(page)
     }
     expect(await zoomNow(page)).toBeGreaterThan(whole + 0.01)
@@ -631,7 +698,7 @@ test.describe('with reduced motion', () => {
     await allInside(page, board, scenario.steps[0]!.highlight, 'after the instant move')
     // The line of the next step rests whole from the start.
     await page.keyboard.press('ArrowRight')
-    await expect(bar.getByText('2 / 5')).toBeVisible()
+    await expect(bar.getByText('Step 2 of 5')).toBeVisible()
     await settled(page)
     const path = page.locator('.react-flow__edge[data-id="request-to-policy-check"] path.react-flow__edge-path')
     await expect(path).toHaveAttribute('data-drawn', 'still')

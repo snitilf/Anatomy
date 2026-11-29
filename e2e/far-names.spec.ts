@@ -184,7 +184,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     const map = page.locator('[data-detail]')
     let checked = 0
     for (let step = 1; step <= 6; step++) {
-      await expect(page.getByText(new RegExp(`^${step} / 6$`))).toBeVisible()
+      await expect(page.getByText(new RegExp(`^Step ${step} of 6$`))).toBeVisible()
       await page.waitForTimeout(900)
       if ((await map.getAttribute('data-detail')) === 'far') {
         await expectClearNames(page, `step ${step}`)

@@ -6,6 +6,8 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { FILES, type Folder } from '../workspace/folder'
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
 import { agentFiles, agentReadme, README_MARK } from './agentReadme'
+import { FIRST_BOARD_PROMPT } from './agentPrompts'
+import { openBoardFile } from '../test/openFile'
 import { AppStoreProvider } from './AppStoreProvider'
 import { Shell } from './Shell'
 import { WorkspaceProvider } from './workspace'
@@ -382,7 +384,7 @@ describe('folder mode', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
       expect(await screen.findByRole('heading', { name: 'shop has no board yet.' })).toBeInTheDocument()
       const main = within(screen.getByRole('main'))
-      expect(main.getByText(/It opens here when your agent writes/)).toHaveTextContent('It opens here when your agent writes .anatomy/board.json.')
+      expect(main.getByText(/The map opens here/)).toHaveTextContent('Copy the prompt for your agent. The map opens here when it writes the board.')
       expect(main.getByRole('button', { name: 'How to make a board' })).toBeInTheDocument()
       // Copy prompt writes the format next to the board and copies the prompt that points the agent at it.
       const writeText = vi.fn().mockResolvedValue(undefined)
@@ -464,5 +466,56 @@ describe('folder mode', () => {
     await opened()
     expect(folder.files.get(FILES.layerBackup)?.text).toBe('{ not json')
     expect(await screen.findByText(/kept as layer.backup.json/)).toBeInTheDocument()
+  })
+})
+
+describe('the watched file', () => {
+  it('says which file it watches while the folder has no board, and in the sidebar once the board opens', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const folder = repo({})
+      app(memoryFolderAccess(folder))
+      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+      await screen.findByRole('heading', { name: 'shop has no board yet.' })
+      expect(within(screen.getByRole('main')).getByText('Watching shop/.anatomy/board.json')).toBeInTheDocument()
+      await folder.write(FILES.board, refundRaw)
+      await act(() => vi.advanceTimersByTimeAsync(4100))
+      expect(await opened()).toBeInTheDocument()
+      expect(panel().getByText('Watching shop/.anatomy/board.json')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says nothing about watching a board that came from a file', async () => {
+    app(memoryFolderAccess(repo()))
+    act(() => {
+      openBoardFile(refundRaw, 'refund-approval.board.json')
+    })
+    expect(await opened()).toBeInTheDocument()
+    expect(screen.queryByText(/^Watching /)).not.toBeInTheDocument()
+  })
+})
+
+describe('How to make a board with a folder open', () => {
+  it('teaches the folder loop: the short prompt, no downloads, and the map opening here', async () => {
+    const folder = repo({})
+    app(memoryFolderAccess(folder))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await screen.findByRole('heading', { name: 'shop has no board yet.' })
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'How to make a board' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'How to make a board', hidden: true }))
+    // The same prompt as Copy prompt on the screen behind it.
+    expect(dialog.getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(FIRST_BOARD_PROMPT)
+    expect(dialog.queryByRole('button', { name: /^Download/, hidden: true })).not.toBeInTheDocument()
+    const steps = dialog.getAllByRole('listitem', { hidden: true }).map((li) => li.textContent ?? '')
+    expect(steps).toHaveLength(3)
+    expect(steps.join(' ')).toContain('shop')
+    expect(steps[2]).toMatch(/opens here/)
+    expect(steps[2]).toContain('.anatomy/board.json')
+    // Copying writes the guide the prompt points at, as Copy prompt does.
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Copy prompt', hidden: true }))
+    await waitFor(() => expect(folder.files.get(FILES.readme)?.text).toMatch(/^<!-- Written by Anatomy/))
   })
 })

@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import App from '../App'
+import { press } from '../test/press'
+import { AGENT_PROMPT } from './agentPrompts'
 import { commandById } from '../commands/list'
 import { EXAMPLE_OUTLINES } from './exampleOutlines.generated'
 import { EXAMPLES } from './examples'
@@ -146,5 +148,70 @@ describe('the start steps and folder support', () => {
       expect(card).toHaveAccessibleDescription(new RegExp(example.description.slice(0, 20)))
       expect(card.querySelector('div')).toBeNull()
     }
+  })
+})
+
+describe('the first example', () => {
+  const first = EXAMPLES[0]!
+  const firstWalk = (byFile.get(first.fileName)!.scenarios as { title: string; steps: unknown[] }[])[0]!
+
+  it('offers to play its first walkthrough, and only the first example does', () => {
+    render(<App />)
+    const main = within(screen.getByRole('main'))
+    const offers = main.getAllByRole('button', { name: 'Play the first walkthrough' })
+    expect(offers).toHaveLength(1)
+    // It sits in the first example's card, beside the button that opens it.
+    const card = main.getByRole('button', { name: first.title })
+    expect(offers[0]!.closest('li')).toBe(card.closest('li'))
+    // Never a button inside a button.
+    expect(card.contains(offers[0]!)).toBe(false)
+  })
+
+  it('opens the example and plays its first walkthrough from step 1, with focus on Next', async () => {
+    render(<App />)
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Play the first walkthrough' }))
+    const bar = await screen.findByRole('region', { name: `Walkthrough: ${firstWalk.title}` })
+    expect(within(bar).getByText(`Step 1 of ${firstWalk.steps.length}`)).toBeInTheDocument()
+    await waitFor(() => expect(within(bar).getByRole('button', { name: 'Next' })).toHaveFocus())
+  })
+})
+
+describe('How to make a board matches the start screen', () => {
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    })
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open')
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function dialogSteps() {
+    render(<App />)
+    press(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
+    const dialog = await screen.findByRole('dialog', { name: 'How to make a board', hidden: true })
+    return { dialog, steps: within(dialog).getAllByRole('listitem', { hidden: true }).map((li) => li.textContent?.trim() ?? '') }
+  }
+
+  it('with folder access, ends where the start screen ends: the project folder opens here', async () => {
+    vi.stubGlobal('showDirectoryPicker', async () => ({}))
+    const { dialog, steps } = await dialogSteps()
+    expect(steps).toHaveLength(3)
+    expect(steps[2]).toMatch(/\.anatomy\/board\.json/)
+    expect(steps[2]).toMatch(/open the project folder/i)
+    expect(steps.join(' ')).not.toMatch(/open that file/i)
+    expect(within(dialog).getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(AGENT_PROMPT)
+  })
+
+  it('without folder access, ends with the file, as the start screen does', async () => {
+    vi.stubGlobal('showDirectoryPicker', undefined)
+    const { steps } = await dialogSteps()
+    expect(steps).toHaveLength(3)
+    expect(steps[2]).toMatch(/open that file here/i)
+    expect(steps.join(' ')).not.toMatch(/folder/i)
   })
 })
