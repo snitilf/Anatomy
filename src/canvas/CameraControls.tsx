@@ -142,6 +142,7 @@ export function KeepSelectionInView({ takePicked, rectOf, held }: { takePicked: 
  * board (D141). A walkthrough step glides to the parts it is about only when they lie outside the view, and leaves the
  * camera where it is when they are on screen already; a step that names no parts is the whole board. A resize of
  * the map fits a view the reader has not moved again, and otherwise keeps the middle of the view, once nothing is held.
+ * Once the first frame is placed, the map carries `data-opened="map"` or `data-opened="overview"`, the view in front once that frame is placed.
  * While the camera glides, the map carries `data-camera="gliding"`, and `data-camera="settled"` once it rests, so a
  * test waits on that state and never on a clock.
  */
@@ -237,10 +238,13 @@ export function Camera({ stepKey, top, focus, dragging, rectOf }: { stepKey: str
     if (shown.current !== undefined) fit(false, true)
     // On a phone, a board opened for the first time whose whole is in the far view opens on the Overview, which lists
     // everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
-    if (phone && boardId !== undefined && stepKey === undefined && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER) {
+    const overview = phone && boardId !== undefined && stepKey === undefined && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
+    if (overview) {
       ui.setViewState('overview')
       writeHash('overview', false, boardId)
     }
+    // Says which view the first frame chose, so a test waits on that and never on a clock.
+    map.setAttribute('data-opened', overview ? 'overview' : ui.store.getState().view)
     // Only the first frame decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, width, height, fit])

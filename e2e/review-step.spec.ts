@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { openStandInFolder, standInFileText, writeStandInFile, type FolderFile } from './helpers.ts'
+import { openedView, openStandInFolder, standInFileText, writeStandInFile, type FolderFile } from './helpers.ts'
 import { fingerprintPart, seedFolder, SHORTENER } from './states.ts'
 
 const BOARDS = ['e2e/fixtures/url-shortener.board.json', 'e2e/fixtures/refund-approval.board.json']
@@ -273,10 +273,8 @@ async function openAnswered(page: Page, items: Record<string, unknown[]>, replie
   await seedFolder(page, text, layer)
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
-  await expect(page.getByRole('tab', { name: 'Map' }).or(page.getByRole('region', { name: 'Sidebar' })).first()).toBeVisible()
-  await page.waitForTimeout(300)
   // A crowded window opens on the Overview. The steps are on the map.
-  if (await page.getByTestId('overview').isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
+  if ((await openedView(page)) === 'overview') await page.getByRole('tab', { name: 'Map' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await review(page).getByRole('tab', { name: /^Review/ }).click()
   await expect(answers(page).locator('li')).toHaveCount(replies.length)
