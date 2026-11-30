@@ -204,17 +204,33 @@ test('undo and redo are the first controls of the zoom surface, not the top bar'
   await expect(redo).toBeDisabled()
 })
 
-test('Cmd or Ctrl with Enter adds a question right after a click on the Question choice', async ({ page }) => {
+test('Cmd or Ctrl with Enter adds after a click on either choice, and the arrow keys keep focus on the choice', async ({ page }) => {
   await open(page, SHORTENER)
   await page.locator('.react-flow__node-card').first().click()
   const composer = page.locator('[data-composer]')
+  const listed = (text: string) => page.getByRole('complementary').getByRole('listitem').filter({ hasText: text })
+  await composer.fill('Is this one cached?')
+  // The choice that is already on keeps the focus in the field too.
+  await page.getByRole('radio', { name: 'Note' }).click()
+  await expect(composer).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(composer).toHaveValue('')
+  await expect(listed('Is this one cached?')).toBeVisible()
+
   await composer.fill('Where does this one live?')
   await page.getByRole('radio', { name: 'Question' }).click()
   await expect(composer).toBeFocused()
   await page.keyboard.press('ControlOrMeta+Enter')
   await expect(composer).toHaveValue('')
-  await expect(page.getByRole('complementary').getByRole('listitem').filter({ hasText: 'Where does this one live?' })).toBeVisible()
+  await expect(listed('Where does this one live?')).toBeVisible()
   await expect(page.getByRole('radio', { name: 'Question' })).toBeChecked()
+
+  // A key keeps it on the choice.
+  await composer.fill('Third')
+  await page.getByRole('radio', { name: 'Question' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('radio', { name: 'Note' })).toBeFocused()
+  await expect(page.getByRole('radio', { name: 'Note' })).toBeChecked()
 })
 
 test('the Parts count is the number of rows, with the new parts the user proposed', async ({ page }) => {

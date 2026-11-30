@@ -18,7 +18,6 @@ import { deletedToast } from '../notes/undoToast'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { noteState } from '../status/state'
 import { answerFor, targetItems } from './answers'
-import { lastInputWasKeyboard } from '../app/inputMode'
 import { formatKeys } from '../commands/keys'
 import { Group, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
@@ -419,12 +418,6 @@ export function Composer({ target }: { target: Target }) {
   const empty = text.trim().length === 0
   const active = focused || !empty
 
-  /** A click on the choice hands the focus back to the field, so typing and Cmd or Ctrl with Enter go on. The arrow keys keep it on the choice. */
-  function chooseKind(next: Note['kind']) {
-    setKind(next)
-    if (!lastInputWasKeyboard()) field.current?.focus()
-  }
-
   /** From the keyboard the field stays in use, for the next note. After a press on Add it closes. */
   function submit(keyboard: boolean) {
     if (empty) return
@@ -485,7 +478,10 @@ export function Composer({ target }: { target: Target }) {
         </div>
         {active && (
           <div className={styles.composerFoot}>
-            <Segmented kind="choice" size="sm" label="Kind" value={kind} options={KINDS} onChange={chooseKind} />
+            {/* A click on a choice, even the one that is on, hands the focus back to the field, so Cmd or Ctrl with Enter adds. A key press keeps it. */}
+            <div className={styles.kind} onClick={(event) => event.detail > 0 && field.current?.focus()}>
+              <Segmented kind="choice" size="sm" label="Kind" value={kind} options={KINDS} onChange={setKind} />
+            </div>
             {text.length >= LAYER_LIMITS.noteText - 200 && (
               <span className={styles.counter} role="status">
                 {text.length} of {LAYER_LIMITS.noteText}

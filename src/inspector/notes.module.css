@@ -457,3 +457,8 @@
 .footerAction {
   margin-left: auto;
 }
+
+/* The wrapper that hears a click on the choice takes no box of its own. */
+.kind {
+  display: contents;
+}
