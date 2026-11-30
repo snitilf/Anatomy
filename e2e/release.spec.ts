@@ -12,6 +12,9 @@ const BUILD = 'dist-release'
 const OUT = 'release-test'
 const FOLDER = join(OUT, `anatomy-${VERSION}`)
 
+// The tests share one build and one server from `beforeAll`, so they stay in one worker.
+test.describe.configure({ mode: 'default' })
+
 let server: ChildProcess
 let origin: string
 

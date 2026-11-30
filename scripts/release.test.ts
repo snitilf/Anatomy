@@ -59,13 +59,19 @@ describe('the release workflow', () => {
 
   it('runs on Node 24 and holds every gate that CI holds', () => {
     expect(release).toContain('node-version: 24')
-    for (const gate of ['npm ci', 'npm run check', 'npm run build', 'npm run schema && git diff --exit-code -- schema/']) {
+    for (const gate of ['npm ci', 'npm run build', 'npm run schema && git diff --exit-code -- schema/']) {
       expect(release, gate).toContain(`- run: ${gate}`)
       expect(ci, gate).toContain(`- run: ${gate}`)
     }
-    const browserRun = /run: (npx playwright test '[^\n]*)/.exec(ci)?.[1]
-    expect(browserRun).toBeDefined()
-    expect(release).toContain(browserRun)
+    // The release runs `npm run check` in one step; CI runs each of its scripts as its own step, so they can run in parallel jobs.
+    expect(release).toContain('- run: npm run check')
+    const checkScripts = [...(pkg.scripts.check ?? '').matchAll(/npm run (\S+)/g)].map((m) => m[1])
+    expect(checkScripts.length).toBeGreaterThan(2)
+    for (const script of checkScripts) expect(ci, `npm run ${script}`).toMatch(new RegExp(`- run: npm run ${script}(?: |$)`, 'm'))
+    // Both run the same browser tests; CI only splits them into shards.
+    const browserTests = (workflow: string) => /run: npx playwright test ('[^']*')/.exec(workflow)?.[1]
+    expect(browserTests(ci)).toBeDefined()
+    expect(browserTests(release)).toBe(browserTests(ci))
   })
 
   it('refuses a tag that is not the version in package.json', () => {

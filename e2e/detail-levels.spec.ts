@@ -1,24 +1,15 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, pickPart, viewport } from './helpers.ts'
+import { open, settleMap, pickPart, viewport } from './helpers.ts'
 
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
 const CLAUDE = 'src/examples/claude-code-harness.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
-/** Waits until the map has stopped moving: the same viewport transform over a few frames. */
-async function settled(page: Page) {
-  let last = ''
-  let same = 0
-  for (let i = 0; i < 60 && same < 4; i++) {
-    await page.waitForTimeout(50)
-    const now = await viewport(page)
-    same = now === last ? same + 1 : 0
-    last = now
-  }
-}
+/** Waits until the map has stopped moving: the viewport and the cards are the same over a quiet window of frames. */
+const settled = (page: Page) => settleMap(page, 200)
 
 const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
 
