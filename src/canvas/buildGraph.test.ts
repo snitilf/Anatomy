@@ -19,8 +19,7 @@ function setup(board: Board) {
   const geometry = computeGeometry(board, positions)
   const cache = new GraphCache()
   const noCounts = new Map<string, number>()
-  const build = (pos: Record<string, Rect>, geo = geometry, held?: string) =>
-    assembleGraph(board, pos, geo, undefined, undefined, [], noCounts, cache, held)
+  const build = (pos: Record<string, Rect>, geo = geometry, held?: string) => assembleGraph(board, pos, geo, undefined, undefined, [], noCounts, cache, held)
   return { positions, geometry, build }
 }
 
@@ -246,7 +245,8 @@ describe('where a walkthrough starts', () => {
   it('says so in the description a screen reader reads after the summary', () => {
     const board = refundBoard()
     const { nodes } = buildGraph(board, placeCards(board, { positions: {}, sizes: {} }), undefined)
-    const description = (id: string) => (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
+    const description = (id: string) =>
+      (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
     expect(description('refund-request')).toContain('Starts the walkthrough Approve and pay.')
     expect(description('refund-request')).toContain(board.components.find((c) => c.id === 'refund-request')!.summary)
     expect(description('policy-check')).not.toContain('Starts')
@@ -261,8 +261,21 @@ describe('where a walkthrough starts', () => {
     const reconnect = { id: 'edit:one', relationshipId: rel.id, to: c, createdAt: '2026-01-01T00:00:00.000Z' }
     const proposal = { id: 'part:mine', label: 'Mine', summary: 'My own part.', x: 0, y: 0, width: 200, height: 80, createdAt: '2026-01-01T00:00:00.000Z' }
     const user = { proposals: [proposal], reconnects: [reconnect], marks: [] }
-    const { nodes } = assembleGraph(board, { ...rects, [proposal.id]: { x: 0, y: 0, width: 200, height: 80 } }, computeGeometry(board, rects, [link]), undefined, undefined, [link, { ...link, id: 'link:two', to: proposal.id }], new Map(), new GraphCache(), undefined, undefined, user)
-    const description = (id: string) => (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
+    const { nodes } = assembleGraph(
+      board,
+      { ...rects, [proposal.id]: { x: 0, y: 0, width: 200, height: 80 } },
+      computeGeometry(board, rects, [link]),
+      undefined,
+      undefined,
+      [link, { ...link, id: 'link:two', to: proposal.id }],
+      new Map(),
+      new GraphCache(),
+      undefined,
+      undefined,
+      user,
+    )
+    const description = (id: string) =>
+      (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
     const ends = [...board.relationships.map((r) => (r.id === rel.id ? { from: r.from, to: c } : r)), link, { ...link, to: proposal.id }]
     for (const id of [...board.components.map((x) => x.id), proposal.id]) {
       const out = ends.filter((r) => r.from === id).length
@@ -309,7 +322,8 @@ describe('RunIndex', () => {
       lines.forEach((runs, owner) => {
         if (owner === skip) return
         for (const [p, q] of runs) {
-          if (Math.max(p.x, q.x) > box.x && Math.min(p.x, q.x) < box.x + box.width && Math.max(p.y, q.y) > box.y && Math.min(p.y, q.y) < box.y + box.height) expected = true
+          if (Math.max(p.x, q.x) > box.x && Math.min(p.x, q.x) < box.x + box.width && Math.max(p.y, q.y) > box.y && Math.min(p.y, q.y) < box.y + box.height)
+            expected = true
         }
       })
       expect(index.hits(box, skip)).toBe(expected)
@@ -396,8 +410,7 @@ describe.each([
     const { positions, solved } = start()
     const away = { ...positions, [id]: { ...positions[id]!, x: positions[id]!.x + 40, y: positions[id]!.y + 30 } }
     const cheap = moveCard(board, solved, away, id)
-    const build = (geometry: typeof cheap) =>
-      assembleGraph(board, away, geometry, undefined, undefined, [], new Map(), new GraphCache(), id).edges
+    const build = (geometry: typeof cheap) => assembleGraph(board, away, geometry, undefined, undefined, [], new Map(), new GraphCache(), id).edges
     for (const edge of build(cheap)) expect((edge.data as { moving: boolean }).moving).toBe(mine.has(edge.id))
     for (const edge of build(computeGeometry(board, away, [], cheap))) expect((edge.data as { moving: boolean }).moving).toBe(false)
   })
@@ -522,7 +535,11 @@ describe('a hidden label after room frees up', () => {
     const board = anatomyBoard()
     const laid = placeCards(board, { positions: {}, sizes: {} })
     // The agent and the board file it writes sit 60 px apart, away from the rest: no pill fits between them.
-    const positions = { ...laid, agent: { ...laid.agent!, x: -2000, y: -2000 }, 'board-file': { ...laid['board-file']!, x: -2000 + laid.agent!.width + 60, y: -2000 } }
+    const positions = {
+      ...laid,
+      agent: { ...laid.agent!, x: -2000, y: -2000 },
+      'board-file': { ...laid['board-file']!, x: -2000 + laid.agent!.width + 60, y: -2000 },
+    }
     const before = computeGeometry(board, positions)
     expect(before.edges.get('agent-writes-file')!.labelHidden).toBe(true)
     const next = computeGeometry(board, positions, [], before)

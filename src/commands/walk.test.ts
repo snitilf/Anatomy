@@ -16,7 +16,8 @@ function diamond(): Board {
 }
 
 const at = (id: string) => ({ type: 'component' as const, id })
-const to = (board: Board, selection: ReturnType<typeof at> | undefined, trail: Trail | undefined, move: Parameters<typeof walkStep>[4]) => walkStep(board, undefined, selection, trail, move)
+const to = (board: Board, selection: ReturnType<typeof at> | undefined, trail: Trail | undefined, move: Parameters<typeof walkStep>[4]) =>
+  walkStep(board, undefined, selection, trail, move)
 
 describe('walkStep', () => {
   it('follows the first line out or in, in the order the sidebar lists them', () => {

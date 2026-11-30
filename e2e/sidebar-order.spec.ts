@@ -7,11 +7,7 @@ import { everyState, seedFolder } from './states.ts'
 const WORST = 'e2e/fixtures/worst-text.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
-const EXAMPLES = [
-  'How the Claude Code harness works',
-  'Anatomy itself',
-  'How a large language model like Opus 5.5 works',
-] as const
+const EXAMPLES = ['How the Claude Code harness works', 'Anatomy itself', 'How a large language model like Opus 5.5 works'] as const
 
 async function openExample(page: Page, title: string) {
   await page.goto('/')
@@ -98,11 +94,13 @@ test.describe('sidebar header and Review switch', () => {
       await openExample(page, title)
       const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
       await expect(sidebar.getByRole('tab', { name: /^Review/ })).toHaveCount(0)
-      const disabled = await sidebar.locator('button:visible, [role="tab"]:visible').evaluateAll((els) =>
-        els
-          .filter((el) => (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
-          .map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()),
-      )
+      const disabled = await sidebar
+        .locator('button:visible, [role="tab"]:visible')
+        .evaluateAll((els) =>
+          els
+            .filter((el) => (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
+            .map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()),
+        )
       expect(disabled).toEqual([])
     })
   }
@@ -154,9 +152,7 @@ test.describe('part reading order and above-the-fold visibility', () => {
     await sidebar.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(sidebar.getByRole('region', { name: 'Notes' })).toBeVisible()
 
-    const names = await sidebar.locator('[data-scroll] section[aria-label]').evaluateAll((els) =>
-      els.map((el) => el.getAttribute('aria-label')),
-    )
+    const names = await sidebar.locator('[data-scroll] section[aria-label]').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
     expect(names).toEqual(['Lesson', 'Explanation', 'Connections', 'Open items', 'Cited, not checked', 'Notes'])
   })
 
@@ -268,13 +264,13 @@ test.describe('new note visibility and reduced motion', () => {
     await sidebar.locator('[data-scroll]').evaluate((el) => {
       const orig = el.scrollTo.bind(el)
       ;(window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors = []
-      el.scrollTo = ((...args: unknown[]) => {
+      el.scrollTo = (...args: unknown[]) => {
         const first = args[0] as ScrollToOptions | number | undefined
         if (first && typeof first === 'object' && first.behavior) {
           ;(window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors.push(first.behavior)
         }
         return (orig as (...a: unknown[]) => void)(...args)
-      })
+      }
     })
 
     const noteText = 'Reduced motion note'

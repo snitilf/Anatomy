@@ -66,7 +66,15 @@ function valueImports(text: string): string[] {
     if (m[1]) continue
     const names = m[2]?.trim()
     const braces = names?.match(/^\{([^}]*)\}$/)
-    if (braces && braces[1]!.split(',').map((n) => n.trim()).filter(Boolean).every((n) => n.startsWith('type '))) continue
+    if (
+      braces &&
+      braces[1]!
+        .split(',')
+        .map((n) => n.trim())
+        .filter(Boolean)
+        .every((n) => n.startsWith('type '))
+    )
+      continue
     out.push(m[3]!)
   }
   return out
@@ -181,7 +189,10 @@ describe('the first script', () => {
     expect(users.length, 'modules that use Zod').toBeGreaterThan(3)
     for (const file of users) {
       const closure = staticClosure(file)
-      expect(closure.has(setting) || closure.has(boardSchema), `${relative(root, file)} uses Zod without importing the jitless setting or the board schema`).toBe(true)
+      expect(
+        closure.has(setting) || closure.has(boardSchema),
+        `${relative(root, file)} uses Zod without importing the jitless setting or the board schema`,
+      ).toBe(true)
     }
   })
 

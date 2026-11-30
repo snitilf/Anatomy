@@ -21,7 +21,10 @@ const NAME = 80
 
 /** A path as text: forward slashes, no repeated slashes, no leading `./`, no `/./` inside, and no trailing `/`. */
 function normal(path: string): string {
-  let p = path.trim().replace(/\\/g, '/').replace(/\/{2,}/g, '/')
+  let p = path
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/\/{2,}/g, '/')
   while (p.includes('/./')) p = p.replace(/\/(?:\.\/)+/g, '/')
   while (p.startsWith('./')) p = p.slice(2)
   if (p.endsWith('/')) p = p.slice(0, -1)
@@ -39,11 +42,23 @@ export function runStale(options: StaleOptions, io: CliIo): CliResult {
   const input = io.stdin()
   if (!input.ok) return { code: 2, stdout: '', stderr: `Cannot read the changed paths from stdin: ${input.reason}.\n` }
   if (new TextEncoder().encode(input.text).length > PATCH_LIMITS.bytes) {
-    return { code: 2, stdout: '', stderr: `Too many changed paths: stdin has more than ${PATCH_LIMITS.bytes.toLocaleString('en-US')} bytes. Give fewer paths.\n` }
+    return {
+      code: 2,
+      stdout: '',
+      stderr: `Too many changed paths: stdin has more than ${PATCH_LIMITS.bytes.toLocaleString('en-US')} bytes. Give fewer paths.\n`,
+    }
   }
 
   // Git prints a path on each line, or ends it with a NUL when it is run with -z.
-  const changed = [...new Set(input.text.replace(/^\uFEFF/, '').split(/\r?\n|\0/).map(normal).filter((p) => p !== ''))]
+  const changed = [
+    ...new Set(
+      input.text
+        .replace(/^\uFEFF/, '')
+        .split(/\r?\n|\0/)
+        .map(normal)
+        .filter((p) => p !== ''),
+    ),
+  ]
   // A cited path, whether a file or a folder, names the changed paths that equal it or lie below it. An empty one cites nothing.
   const cited = new Map<string, number[]>()
   loaded.board.components.forEach((component, index) => {
@@ -59,14 +74,21 @@ export function runStale(options: StaleOptions, io: CliIo): CliResult {
     for (let end = path.length; end > 0; end = path.lastIndexOf('/', end - 1)) for (const index of cited.get(path.slice(0, end)) ?? []) hit.add(index)
     for (const index of hit) must(found[index]).push(path)
   }
-  const parts = loaded.board.components.flatMap((component, index) => (must(found[index]).length > 0 ? [{ id: component.id, label: component.label, paths: must(found[index]) }] : []))
+  const parts = loaded.board.components.flatMap((component, index) =>
+    must(found[index]).length > 0 ? [{ id: component.id, label: component.label, paths: must(found[index]) }] : [],
+  )
 
   const shownFile = io.display(file)
   if (options.json) {
     const report = {
       file: shownFile,
       changed: changed.length,
-      parts: parts.map((p) => ({ id: p.id, label: p.label, paths: p.paths.slice(0, MAX_PATHS).map((path) => cutText(path, PATH)), omittedPaths: Math.max(0, p.paths.length - MAX_PATHS) })),
+      parts: parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        paths: p.paths.slice(0, MAX_PATHS).map((path) => cutText(path, PATH)),
+        omittedPaths: Math.max(0, p.paths.length - MAX_PATHS),
+      })),
     }
     return { code: 0, stdout: `${jsonLine(report)}\n`, stderr: '' }
   }

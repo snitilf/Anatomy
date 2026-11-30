@@ -256,8 +256,7 @@ describe('walkthroughs', () => {
     play()
     const lit = new Set(walk.steps[0]!.highlight)
     const parts = refund.components.map((c) => c.id)
-    const marked = [...container.querySelectorAll<HTMLElement>('[data-id]')]
-      .filter((el) => parts.includes(el.dataset.id ?? ''))
+    const marked = [...container.querySelectorAll<HTMLElement>('[data-id]')].filter((el) => parts.includes(el.dataset.id ?? ''))
     expect(marked.length).toBe(parts.length)
     for (const el of marked) {
       const card = el.querySelector('[data-highlighted], [data-dimmed]')

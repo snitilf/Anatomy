@@ -35,7 +35,14 @@ for (const board of BOARDS) {
             for (const r of rects) lines.add(Math.round(r.top))
           }
         }
-        return { id: el.dataset.edge, lines: lines.size, brokenWord, overflow: el.scrollWidth - el.clientWidth, height: el.offsetHeight, scale: Number.parseFloat(getComputedStyle(el).getPropertyValue('--label-scale')) || 1 }
+        return {
+          id: el.dataset.edge,
+          lines: lines.size,
+          brokenWord,
+          overflow: el.scrollWidth - el.clientWidth,
+          height: el.offsetHeight,
+          scale: Number.parseFloat(getComputedStyle(el).getPropertyValue('--label-scale')) || 1,
+        }
       }),
     )
     expect(pills.length).toBeGreaterThan(0)
@@ -72,9 +79,15 @@ for (const board of BOARDS) {
     await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
     await page.keyboard.press('Shift+Digit0')
     await page.keyboard.press('ControlOrMeta+Minus')
-    const zoom = () => page.evaluate(() => Number(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')?.[1]))
+    const zoom = () =>
+      page.evaluate(() => Number(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')?.[1]))
     // Between 0.69, where the far view starts, and 0.85, where labels are not grown, so they are grown and still shown.
-    await expect.poll(async () => { const z = await zoom(); return z > 0.7 && z < 0.85 }).toBe(true)
+    await expect
+      .poll(async () => {
+        const z = await zoom()
+        return z > 0.7 && z < 0.85
+      })
+      .toBe(true)
     await settleMap(page)
     const found = await page.evaluate(() => {
       const box = (el: Element) => {
@@ -83,17 +96,24 @@ for (const board of BOARDS) {
       }
       const labels = [...document.querySelectorAll<HTMLElement>('[data-label]')]
         .filter((el) => getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0')
-        .map((el) => ({ id: el.dataset.edge ?? '', box: box(el.querySelector('span') ?? el), scale: Number.parseFloat(getComputedStyle(el).getPropertyValue('--label-scale')) || 1, size: Number.parseFloat(getComputedStyle(el).fontSize) }))
+        .map((el) => ({
+          id: el.dataset.edge ?? '',
+          box: box(el.querySelector('span') ?? el),
+          scale: Number.parseFloat(getComputedStyle(el).getPropertyValue('--label-scale')) || 1,
+          size: Number.parseFloat(getComputedStyle(el).fontSize),
+        }))
       const cards = [...document.querySelectorAll('.react-flow__node-card')].map((el) => ({ id: (el as HTMLElement).dataset.id ?? '', box: box(el) }))
       return { labels, cards }
     })
-    const over = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+    const over = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
     for (const label of found.labels) {
       expect(label.scale, `${label.id} scale`).toBeLessThanOrEqual(1.3)
       for (const card of found.cards) expect(over(label.box, card.box), `${label.id} covers ${card.id}`).toBe(false)
     }
     for (let i = 0; i < found.labels.length; i++)
-      for (let j = i + 1; j < found.labels.length; j++) expect(over(found.labels[i]!.box, found.labels[j]!.box), `${found.labels[i]!.id} covers ${found.labels[j]!.id}`).toBe(false)
+      for (let j = i + 1; j < found.labels.length; j++)
+        expect(over(found.labels[i]!.box, found.labels[j]!.box), `${found.labels[i]!.id} covers ${found.labels[j]!.id}`).toBe(false)
     // The crowded boards keep their labels quiet at this zoom, so only the others have any to check.
     if (board.name !== 'forty parts') expect(found.labels.length).toBeGreaterThan(0)
   })

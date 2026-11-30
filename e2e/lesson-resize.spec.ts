@@ -16,14 +16,20 @@ async function selectPart(page: Page) {
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill('Permission check')
-  await menu.getByRole('option', { name: /^Permission check/ }).first().click()
+  await menu
+    .getByRole('option', { name: /^Permission check/ })
+    .first()
+    .click()
 }
 
 /** The lesson row in the part's details, the way a visitor reaches it: pick the part, then the row. */
 async function openFromPart(page: Page): Promise<Locator> {
   await openHarness(page)
   await selectPart(page)
-  await page.getByTestId('inspector').getByRole('button', { name: /^Approval gate/ }).click()
+  await page
+    .getByTestId('inspector')
+    .getByRole('button', { name: /^Approval gate/ })
+    .click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
   return lesson
@@ -33,7 +39,10 @@ async function openFromPart(page: Page): Promise<Locator> {
 async function openFromOverview(page: Page): Promise<Locator> {
   await openHarness(page)
   await page.getByRole('tab', { name: 'Overview' }).click()
-  await page.getByTestId('overview').getByRole('button', { name: /^Approval gate/ }).click()
+  await page
+    .getByTestId('overview')
+    .getByRole('button', { name: /^Approval gate/ })
+    .click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
   return lesson
@@ -120,7 +129,10 @@ test('with the part selected first, the Overview has two rows and focus returns 
   await page.getByRole('tab', { name: 'Overview' }).click()
   // The sidebar stays mounted but inert behind the Overview, so its row exists too.
   await expect(page.locator('[data-lesson-opener="permission-check"]')).toHaveCount(2)
-  await page.getByTestId('overview').getByRole('button', { name: /^Approval gate/ }).click()
+  await page
+    .getByTestId('overview')
+    .getByRole('button', { name: /^Approval gate/ })
+    .click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
   await page.setViewportSize(PHONE)
@@ -135,7 +147,10 @@ test('focus does not fall to the page when the desktop sidebar is hidden and the
   await page.getByRole('button', { name: 'Hide sidebar' }).click()
   await page.setViewportSize(PHONE)
   await selectPart(page)
-  await page.getByTestId('inspector').getByRole('button', { name: /^Approval gate/ }).click()
+  await page
+    .getByTestId('inspector')
+    .getByRole('button', { name: /^Approval gate/ })
+    .click()
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await page.setViewportSize(DESKTOP)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()

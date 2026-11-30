@@ -39,9 +39,7 @@ describe('fingerprints', () => {
     const b = anatomyBoard()
     expect(fingerprintTarget(b, { type: 'board' })).toBe(fingerprintBoard(b))
     expect(fingerprintTarget(b, { type: 'component', id: b.components[0]!.id })).toBe(fingerprintComponent(b.components[0]!))
-    expect(fingerprintTarget(b, { type: 'relationship', id: b.relationships[0]!.id })).toBe(
-      fingerprintRelationship(b.relationships[0]!),
-    )
+    expect(fingerprintTarget(b, { type: 'relationship', id: b.relationships[0]!.id })).toBe(fingerprintRelationship(b.relationships[0]!))
     expect(fingerprintTarget(b, { type: 'component', id: 'nope' })).toBeUndefined()
     expect(fingerprintTarget(b, { type: 'relationship', id: 'nope' })).toBeUndefined()
   })

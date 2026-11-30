@@ -290,7 +290,16 @@ export default function ApprovalGateLesson() {
   )
 
   return (
-    <div ref={root} className="iso ag" data-settled="true" data-theme={dark ? 'dark' : 'light'} tabIndex={0} role="group" aria-label="Approval gate lesson" aria-keyshortcuts="A R E S P 0">
+    <div
+      ref={root}
+      className="iso ag"
+      data-settled="true"
+      data-theme={dark ? 'dark' : 'light'}
+      tabIndex={0}
+      role="group"
+      aria-label="Approval gate lesson"
+      aria-keyshortcuts="A R E S P 0"
+    >
       <Plate
         fig="Fig 1"
         title="Approval gate"
@@ -331,7 +340,13 @@ export default function ApprovalGateLesson() {
         <button type="button" onClick={() => dispatch('reject')} aria-keyshortcuts="R">
           Reject <kbd>R</kbd>
         </button>
-        <button type="button" onClick={() => dispatch('edit')} disabled={!canEdit(state)} aria-keyshortcuts="E" title={canEdit(state) ? undefined : `The press holds ${MAX_VERSION} versions`}>
+        <button
+          type="button"
+          onClick={() => dispatch('edit')}
+          disabled={!canEdit(state)}
+          aria-keyshortcuts="E"
+          title={canEdit(state) ? undefined : `The press holds ${MAX_VERSION} versions`}
+        >
           Edit message <kbd>E</kbd>
         </button>
         <button type="button" data-primary onClick={() => dispatch('trySend')} aria-keyshortcuts="S">

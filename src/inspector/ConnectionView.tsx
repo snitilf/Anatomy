@@ -86,7 +86,11 @@ export function ConnectionView({ board, relationship: r }: { board: Board; relat
       </Props>
       {ends.edit && (
         <div className={styles.actions}>
-          <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={() => ends.edit && dispatch({ type: 'reconnectDeleted', id: ends.edit.id })}>
+          <button
+            type="button"
+            className={clsx(buttons.button, buttons.quiet, buttons.small)}
+            onClick={() => ends.edit && dispatch({ type: 'reconnectDeleted', id: ends.edit.id })}
+          >
             Put back
           </button>
         </div>

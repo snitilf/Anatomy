@@ -70,41 +70,38 @@ const settled = (page: Page) => expect(page.locator('.react-flow')).toHaveAttrib
  * The same area the camera frames in.
  */
 const inside = (page: Page, ids: readonly string[]) =>
-  page.evaluate(
-    (ids: readonly string[]) => {
-      const el = document.querySelector<HTMLElement>('.react-flow')!
-      const map = el.getBoundingClientRect()
-      const shown = (r: DOMRect) => r.width > 0 && r.height > 0
-      let top = map.top
-      for (const n of document.querySelectorAll('[data-notices] > *')) {
-        const r = n.getBoundingClientRect()
-        if (shown(r) && r.bottom > map.top) top = Math.max(top, r.bottom + 8)
-      }
-      // The toolbars at the bottom, the toast slot of 46 px above them, and any note or detail notice.
-      let bottom = map.bottom - 48
-      for (const n of el.querySelectorAll('[role="toolbar"]')) {
-        if (n.closest('.react-flow__viewport')) continue
-        const r = n.getBoundingClientRect()
-        if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
-      }
-      bottom -= 46
-      for (const n of el.querySelectorAll('[role="note"], [data-testid="hidden-detail"]')) {
-        if (n.closest('.react-flow__viewport')) continue
-        const r = n.getBoundingClientRect()
-        if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
-      }
-      const bar = document.querySelector<HTMLElement>('[data-covers-map]')
-      const host = bar?.offsetParent as HTMLElement | null | undefined
-      if (bar && host) bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
-      return Object.fromEntries(
-        ids.map((id) => {
-          const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)?.getBoundingClientRect()
-          return [id, !!r && r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1]
-        }),
-      )
-    },
-    ids,
-  )
+  page.evaluate((ids: readonly string[]) => {
+    const el = document.querySelector<HTMLElement>('.react-flow')!
+    const map = el.getBoundingClientRect()
+    const shown = (r: DOMRect) => r.width > 0 && r.height > 0
+    let top = map.top
+    for (const n of document.querySelectorAll('[data-notices] > *')) {
+      const r = n.getBoundingClientRect()
+      if (shown(r) && r.bottom > map.top) top = Math.max(top, r.bottom + 8)
+    }
+    // The toolbars at the bottom, the toast slot of 46 px above them, and any note or detail notice.
+    let bottom = map.bottom - 48
+    for (const n of el.querySelectorAll('[role="toolbar"]')) {
+      if (n.closest('.react-flow__viewport')) continue
+      const r = n.getBoundingClientRect()
+      if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
+    }
+    bottom -= 46
+    for (const n of el.querySelectorAll('[role="note"], [data-testid="hidden-detail"]')) {
+      if (n.closest('.react-flow__viewport')) continue
+      const r = n.getBoundingClientRect()
+      if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
+    }
+    const bar = document.querySelector<HTMLElement>('[data-covers-map]')
+    const host = bar?.offsetParent as HTMLElement | null | undefined
+    if (bar && host) bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
+    return Object.fromEntries(
+      ids.map((id) => {
+        const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)?.getBoundingClientRect()
+        return [id, !!r && r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= top - 1 && r.bottom <= bottom + 1]
+      }),
+    )
+  }, ids)
 
 /**
  * Which of these parts would show whole in the free area at another viewport, such as the one the camera left: the same
@@ -161,7 +158,7 @@ async function zoomIn(page: Page, times: number) {
   for (let i = 0; i < times; i++) await page.mouse.wheel(0, -120)
   await expect.poll(() => viewport(page)).not.toBe(before)
   let last = ''
-  for (let same = 0; same < 3; ) {
+  for (let same = 0; same < 3;) {
     await nextFrame(page)
     const now = await viewport(page)
     same = now === last ? same + 1 : 0
@@ -229,7 +226,13 @@ async function watchDraw(page: Page, id: string) {
 const drawSamples = (page: Page) => page.evaluate(() => ((window as unknown as { __draw?: unknown[] }).__draw ?? []) as DrawSample[])
 
 /** The lengths of a dash pattern as the browser reports it, such as `6px, 4px`. */
-const lengths = (dash: string) => (dash === 'none' ? [] : dash.split(/[\s,]+/).filter(Boolean).map((n) => parseFloat(n)))
+const lengths = (dash: string) =>
+  dash === 'none'
+    ? []
+    : dash
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map((n) => parseFloat(n))
 
 /** The map's zoom now. */
 const zoomNow = (page: Page) => page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform).a)
@@ -283,7 +286,10 @@ test.describe('with motion', () => {
           moves++
           // It moved, so at the view it left some part of the step was outside the free area the bar leaves.
           const was = await insideAt(page, ids, before)
-          expect(Object.values(was).some((ok) => !ok), `step ${index + 1} of ${name} moved with every part in view`).toBe(true)
+          expect(
+            Object.values(was).some((ok) => !ok),
+            `step ${index + 1} of ${name} moved with every part in view`,
+          ).toBe(true)
         }
         await allInside(page, board, step.highlight, `at step ${index + 1} of ${name}`)
       }
@@ -323,7 +329,10 @@ test.describe('with motion', () => {
     // Both steps' parts are out of view, so each step on its own would glide.
     for (const index of [1, 2]) {
       const out = await inside(page, focusOf(board, scenario.steps[index]!.highlight))
-      expect(Object.values(out).some((ok) => !ok), `step ${index + 1} out of view`).toBe(true)
+      expect(
+        Object.values(out).some((ok) => !ok),
+        `step ${index + 1} out of view`,
+      ).toBe(true)
     }
     await watchCamera(page)
     const seen = (await cameraStates(page)).length
@@ -357,7 +366,14 @@ test.describe('with motion', () => {
   test('a reader who takes over mid-glide stops it, and the next step is judged where the camera is', async ({ page }, info) => {
     // The refund board with a walkthrough of two steps: the whole board, then one part.
     const board = raw(REFUND)
-    const walk = { id: 'whole-then-one', title: 'Whole then one', steps: [{ caption: 'The whole board.', highlight: [] }, { caption: 'The ledger.', highlight: ['payout-ledger'] }] }
+    const walk = {
+      id: 'whole-then-one',
+      title: 'Whole then one',
+      steps: [
+        { caption: 'The whole board.', highlight: [] },
+        { caption: 'The ledger.', highlight: ['payout-ledger'] },
+      ],
+    }
     const file = info.outputPath('whole-then-one.board.json')
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(REFUND, 'utf8')), scenarios: [walk] }))
     await open(page, file)
@@ -372,7 +388,10 @@ test.describe('with motion', () => {
     // The reader wheels in on the corner away from the ledger, mid-glide. The glide is over at once.
     const box = (await map.boundingBox())!
     const ledger = (await page.locator('.react-flow__node-card[data-id="payout-ledger"]').boundingBox())!
-    const corner = { x: ledger.x + ledger.width / 2 < box.x + box.width / 2 ? box.x + box.width - 40 : box.x + 40, y: ledger.y + ledger.height / 2 < box.y + box.height / 2 ? box.y + box.height - 120 : box.y + 120 }
+    const corner = {
+      x: ledger.x + ledger.width / 2 < box.x + box.width / 2 ? box.x + box.width - 40 : box.x + 40,
+      y: ledger.y + ledger.height / 2 < box.y + box.height / 2 ? box.y + box.height - 120 : box.y + 120,
+    }
     // Six wheel notches in one go, so they land well inside the 300 ms glide, and the camera state read at once after them.
     const state = await page.evaluate(({ x, y }) => {
       const el = document.querySelector('.react-flow')!
@@ -391,7 +410,14 @@ test.describe('with motion', () => {
   test('a whole-board step on a view that already shows the whole board above the bar marks no glide', async ({ page }, info) => {
     // Two whole-board steps with captions of one length, so the bar keeps its height: the first fits the board above
     // the bar, and the second finds the camera there already.
-    const walk = { id: 'whole-twice', title: 'Whole twice', steps: [{ caption: 'The whole board.', highlight: [] }, { caption: 'The whole board!', highlight: [] }] }
+    const walk = {
+      id: 'whole-twice',
+      title: 'Whole twice',
+      steps: [
+        { caption: 'The whole board.', highlight: [] },
+        { caption: 'The whole board!', highlight: [] },
+      ],
+    }
     const file = info.outputPath('whole-twice.board.json')
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(SIXTY_WALK, 'utf8')), scenarios: [walk] }))
     await open(page, file)
@@ -430,7 +456,12 @@ test.describe('with motion', () => {
       await expect(bar.getByText(`Step 1 of ${whole.steps.length}`)).toBeVisible()
       await settled(page)
       expect(await cameraStates(page)).toEqual(glides)
-      await allInside(page, board, board.components.map((c) => c.id), 'at the whole-board step')
+      await allInside(
+        page,
+        board,
+        board.components.map((c) => c.id),
+        'at the whole-board step',
+      )
     })
   }
 
@@ -475,7 +506,7 @@ test.describe('with motion', () => {
     expect(drawn).toBeGreaterThanOrEqual(first!.length * after - 1)
   })
 
-  test('in the far view a followed line still draws, and rests in the far view\'s solid ink', async ({ page }) => {
+  test("in the far view a followed line still draws, and rests in the far view's solid ink", async ({ page }) => {
     // The harness at 1024 opens in the far view, and its steps never move the camera. The window is short, as above.
     await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, CLAUDE)
@@ -547,7 +578,15 @@ test.describe('with motion', () => {
   })
 
   for (const [name, file, scenarioId, stepIndex, litParts, dimmedPart, lines] of [
-    ['claude code harness', CLAUDE, 'fix-a-failing-test', 1, ['agent-loop', 'model', 'context-window'], 'permission-check', ['loop-to-context', 'loop-calls-model']],
+    [
+      'claude code harness',
+      CLAUDE,
+      'fix-a-failing-test',
+      1,
+      ['agent-loop', 'model', 'context-window'],
+      'permission-check',
+      ['loop-to-context', 'loop-calls-model'],
+    ],
     ['large language model', LLM, 'prompt-to-first-token', 0, ['tokenizer', 'context-window'], 'feed-forward', ['tokenizer-to-context']],
   ] as const) {
     test(`a step lights both ends of the lines it follows, with their labels: ${name}`, async ({ page }) => {

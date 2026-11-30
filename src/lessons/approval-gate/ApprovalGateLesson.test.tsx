@@ -7,10 +7,20 @@ const realMatchMedia = window.matchMedia
 /** Reduced motion moves every part at once and keeps only fades of 150 ms or less, so a test reads the end pose after the fades. */
 function stillMotion() {
   window.matchMedia = (query: string) =>
-    ({ matches: query.includes('prefers-reduced-motion'), media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) as MediaQueryList
+    ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList
 }
 
-const frame = () => act(async () => {
+const frame = () =>
+  act(async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 220))
   })
 

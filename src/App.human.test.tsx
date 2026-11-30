@@ -427,7 +427,7 @@ describe('export and open', () => {
 
     await openFile(first.container, text, 'export.json')
     const dialog = await screen.findByRole('dialog', { name: /Notes and layout for/ })
-    fireEvent.click(within(dialog).getByRole('button', { name: "Use file notes and layout" }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use file notes and layout' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(panel().getByText('In the file')).toBeInTheDocument()
     expect(panel().queryByText('Only in the browser')).not.toBeInTheDocument()

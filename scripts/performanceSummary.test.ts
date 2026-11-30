@@ -47,7 +47,9 @@ describe('parseMeasure', () => {
 
 describe('tableRow', () => {
   it('shows a drag line as a pass', () => {
-    expect(summary.tableRow('chromium: dragging a card stays smooth: forty parts', DRAG)).toBe('| chromium: dragging a card stays smooth: forty parts | 16.70 | 33.30 | Pass |')
+    expect(summary.tableRow('chromium: dragging a card stays smooth: forty parts', DRAG)).toBe(
+      '| chromium: dragging a card stays smooth: forty parts | 16.70 | 33.30 | Pass |',
+    )
   })
 
   it('passes a glide inside its limit and says what the limit was', () => {
@@ -73,7 +75,9 @@ describe('tableRow', () => {
   })
 
   it('fails a resize release at the limit', () => {
-    expect(summary.tableRow('chromium: releasing a resize leaves no long frame: sixty parts', '[resize release] sixty parts: frames=40 max=50.0ms')).toBe('| chromium: releasing a resize leaves no long frame: sixty parts | - | 50.00 | Fail |')
+    expect(summary.tableRow('chromium: releasing a resize leaves no long frame: sixty parts', '[resize release] sixty parts: frames=40 max=50.0ms')).toBe(
+      '| chromium: releasing a resize leaves no long frame: sixty parts | - | 50.00 | Fail |',
+    )
   })
 
   it('says Not measured when there is no line', () => {

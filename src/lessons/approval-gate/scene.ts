@@ -47,12 +47,7 @@ export function tabLayerOf(tip: number): 0 | 1 | 2 | 3 {
   return layer as 0 | 1 | 2 | 3
 }
 
-export type LitPart =
-  | { kind: 'tab' }
-  | { kind: 'finger'; version: number }
-  | { kind: 'pin'; version: number }
-  | { kind: 'shutter' }
-  | { kind: 'lamp' }
+export type LitPart = { kind: 'tab' } | { kind: 'finger'; version: number } | { kind: 'pin'; version: number } | { kind: 'shutter' } | { kind: 'lamp' }
 
 /** The one part that carries the accent: the part that explains the latest outcome. */
 export function litOf(state: LessonState): LitPart {

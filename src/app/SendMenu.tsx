@@ -25,9 +25,7 @@ import { useWorkspace } from './workspaceContext'
 const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /** What the popover shows after the user pressed Send. */
-type Outcome =
-  | { kind: 'sent'; count: number; prompt: string; copied: boolean; downloaded: boolean }
-  | { kind: 'failed'; draft: FeedbackDraft; prompt: string }
+type Outcome = { kind: 'sent'; count: number; prompt: string; copied: boolean; downloaded: boolean } | { kind: 'failed'; draft: FeedbackDraft; prompt: string }
 
 /** The prompt box: read-only, so the user can still select it by hand when the copy fails, with a Copy button. */
 function PromptBox({ prompt }: { prompt: string }) {
@@ -134,7 +132,13 @@ export function SendMenu({ className }: { className?: string | undefined }) {
       }
     }
     dispatch({ type: 'feedbackSent', sent: ready.sent })
-    setOutcome({ kind: 'sent', count: ready.feedback.items.length + ready.feedback.withdrawn.length, prompt: text, copied: await copying, downloaded: download })
+    setOutcome({
+      kind: 'sent',
+      count: ready.feedback.items.length + ready.feedback.withdrawn.length,
+      prompt: text,
+      copied: await copying,
+      downloaded: download,
+    })
   }
 
   function send(download = !inFolder) {
@@ -163,7 +167,9 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   const skippedLine = skipped.length > 0 && (
     <div className={styles.skipped}>
       <p className={styles.line}>
-        {skipped.length === 1 ? '1 drawing left out. It has no note and touches nothing.' : `${skipped.length} drawings left out. They have no note and touch nothing.`}
+        {skipped.length === 1
+          ? '1 drawing left out. It has no note and touches nothing.'
+          : `${skipped.length} drawings left out. They have no note and touch nothing.`}
       </p>
       {firstSkipped && (
         <button

@@ -9,9 +9,11 @@ export async function openPart(label: string | RegExp): Promise<HTMLElement> {
   press(screen.getByRole('tab', { name: 'Overview' }))
   const page = await screen.findByTestId('overview')
   const name = typeof label === 'string' ? new RegExp(`^${label}`) : label
-  const row = must(within(page)
-    .getAllByRole('button', { name })
-    .find((b) => b.dataset.row?.startsWith('part:')))
+  const row = must(
+    within(page)
+      .getAllByRole('button', { name })
+      .find((b) => b.dataset.row?.startsWith('part:')),
+  )
   row.focus()
   fireEvent.click(row)
   return row

@@ -33,7 +33,9 @@ test('a connection has no group segment, and a link is named by its label', asyn
 test('the board segment clears the selection, and Escape still does', async ({ page }) => {
   await open(page, REFUND)
   await pickPart(page, 'policy-check')
-  await crumb(page).getByRole('button', { name: /Refund approval/ }).focus()
+  await crumb(page)
+    .getByRole('button', { name: /Refund approval/ })
+    .focus()
   await page.keyboard.press('Enter')
   await expect(crumb(page).locator('[aria-current="location"]')).toHaveCount(0)
   // Focus is not lost with the button: it returns to the card that was selected.
@@ -77,7 +79,9 @@ test('long names shrink the middle segments first and the part stays readable', 
 test('the board segment says what it does, and how to do it from the keyboard', async ({ page }) => {
   await open(page, REFUND)
   await pickPart(page, 'policy-check')
-  await crumb(page).getByRole('button', { name: /Refund approval/ }).hover()
+  await crumb(page)
+    .getByRole('button', { name: /Refund approval/ })
+    .hover()
   const tip = page.getByRole('tooltip')
   await expect(tip).toContainText('Back to board')
   await expect(tip).toContainText('Esc')
@@ -99,7 +103,9 @@ test('with too little room the board and the group fold into one menu, and the w
 test('a one-letter part is as wide as its letter, not a padded pill', async ({ page }) => {
   await open(page, 'e2e/fixtures/worst-text.board.json')
   await pickPart(page, 'a')
-  const width = await crumb(page).locator('[aria-current="location"]').evaluate((el) => el.getBoundingClientRect().width)
+  const width = await crumb(page)
+    .locator('[aria-current="location"]')
+    .evaluate((el) => el.getBoundingClientRect().width)
   expect(width).toBeLessThan(48)
 })
 
@@ -208,7 +214,12 @@ test('the group crumb stays whole while the board name gives way, and a short gr
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const whole = (el: Element) => el.scrollWidth <= el.clientWidth
   await expect.poll(() => crumb(page).getByRole('button', { name: board.group }).evaluate(whole), { message: 'the group crumb is whole' }).toBe(true)
-  expect(await crumb(page).getByRole('button', { name: /How the Claude Code/ }).evaluate(whole), 'the board crumb gives way').toBe(false)
+  expect(
+    await crumb(page)
+      .getByRole('button', { name: /How the Claude Code/ })
+      .evaluate(whole),
+    'the board crumb gives way',
+  ).toBe(false)
 
   // A four-letter group beside a very long board name keeps the trail unfolded while the board has room to give.
   await page.setViewportSize({ width: 1440, height: 900 })

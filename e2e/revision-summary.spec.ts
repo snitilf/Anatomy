@@ -203,7 +203,10 @@ test.describe('with reduced motion', () => {
     next.components[0]!.summary = 'A new summary of the form.'
     await writeFile(page, 'board.json', JSON.stringify(next, null, 2))
     await expect(banner(page)).toBeVisible({ timeout: 15_000 })
-    const rest = await banner(page).evaluate((el) => ({ opacity: Number(getComputedStyle(el).opacity), running: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length }))
+    const rest = await banner(page).evaluate((el) => ({
+      opacity: Number(getComputedStyle(el).opacity),
+      running: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+    }))
     expect(rest).toEqual({ opacity: 1, running: 0 })
     await banner(page).getByRole('button', { name: 'Review' }).focus()
     await page.keyboard.press('Enter')

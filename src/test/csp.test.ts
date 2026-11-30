@@ -2,7 +2,8 @@ import { resolveConfig } from 'vite'
 import { describe, expect, it } from 'vitest'
 import { POLICY, contentSecurityPolicy } from '../../scripts/lib/csp.ts'
 
-const names = async (command: 'build' | 'serve', mode = 'production') => (await resolveConfig({ configFile: 'vite.config.ts' }, command, mode)).plugins.map((p) => p.name)
+const names = async (command: 'build' | 'serve', mode = 'production') =>
+  (await resolveConfig({ configFile: 'vite.config.ts' }, command, mode)).plugins.map((p) => p.name)
 
 describe('the Content Security Policy', () => {
   it('goes into the build, and into the e2e build, and not into the dev server', async () => {

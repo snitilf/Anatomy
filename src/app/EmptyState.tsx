@@ -104,9 +104,7 @@ function Steps() {
       <ol className={styles.stepList} data-testid="start-steps">
         {steps.map((step, i) => (
           <li key={step.title} className={styles.step}>
-            <span aria-hidden="true">
-              {i + 1}
-            </span>
+            <span aria-hidden="true">{i + 1}</span>
             <span>
               <span>{step.title}</span>
               <span>{step.body}</span>
@@ -135,13 +133,7 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
     })
   }
   const card = (
-    <button
-      type="button"
-      className={styles.card}
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-text ${id}-meta`}
-      onClick={() => open(false)}
-    >
+    <button type="button" className={styles.card} aria-labelledby={`${id}-title`} aria-describedby={`${id}-text ${id}-meta`} onClick={() => open(false)}>
       <span className={styles.preview} data-testid={`example-preview-${example.id}`} aria-hidden="true">
         <ChunkBoundary fallback={null}>
           <Suspense fallback={null}>
@@ -150,12 +142,8 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
         </ChunkBoundary>
       </span>
       <span className={styles.cardBody}>
-        <strong id={`${id}-title`}>
-          {example.title}
-        </strong>
-        <span id={`${id}-text`}>
-          {example.description}
-        </span>
+        <strong id={`${id}-title`}>{example.title}</strong>
+        <span id={`${id}-text`}>{example.description}</span>
         <small>
           <ChunkBoundary fallback={null}>
             <Suspense fallback={null}>

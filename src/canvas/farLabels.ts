@@ -62,7 +62,14 @@ const NAME_MIN = 64
 const NAME_STEP = 2
 
 /** The stretches of a horizontal band, from `top` to `bottom`, that the boxes and lines cover. */
-function covered(top: number, bottom: number, boxes: readonly Rect[], lines: readonly { points: readonly Point[]; pad: number }[], padX: number, padY: number): [number, number][] {
+function covered(
+  top: number,
+  bottom: number,
+  boxes: readonly Rect[],
+  lines: readonly { points: readonly Point[]; pad: number }[],
+  padX: number,
+  padY: number,
+): [number, number][] {
   const out: [number, number][] = []
   for (const r of boxes) if (r.y < bottom + padY && r.y + r.height > top - padY) out.push([r.x - padX, r.x + r.width + padX])
   for (const line of lines) {
@@ -87,8 +94,17 @@ function covered(top: number, bottom: number, boxes: readonly Rect[], lines: rea
  * A free stretch starts at `x` or just past something covered, or ends just before something covered or at `end`.
  * Undefined when there is none.
  */
-function freeNear(stretches: readonly [number, number][], x: number, lo: number, hi: number, end: number, need: number): { x: number; width: number } | undefined {
-  const starts = [x, end - need, ...stretches.flatMap(([a, b]) => [b, a - need])].filter((s) => s >= lo && s <= hi).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))
+function freeNear(
+  stretches: readonly [number, number][],
+  x: number,
+  lo: number,
+  hi: number,
+  end: number,
+  need: number,
+): { x: number; width: number } | undefined {
+  const starts = [x, end - need, ...stretches.flatMap(([a, b]) => [b, a - need])]
+    .filter((s) => s >= lo && s <= hi)
+    .sort((a, b) => Math.abs(a - x) - Math.abs(b - x))
   for (const at of starts) {
     if (stretches.some(([a, b]) => a < at + need && b > at)) continue
     const width = Math.min(end, ...stretches.filter(([a]) => a >= at + need).map(([a]) => a)) - at
@@ -138,7 +154,14 @@ export function farNames(
         // The name reads as the block's: it starts at the block's left edge, or as near it as is free while half of it, or
         // of a block narrower than it, still lies over the block.
         const over = Math.min(want, width) / 2
-        const free = freeNear(covered(top, top + line, blocks, lines, pad, CLEAR_Y * scale), x, Math.max(frame.x, x + over - want), x + width - over, right, want)
+        const free = freeNear(
+          covered(top, top + line, blocks, lines, pad, CLEAR_Y * scale),
+          x,
+          Math.max(frame.x, x + over - want),
+          x + width - over,
+          right,
+          want,
+        )
         if (free) return { top, x: free.x, width: Math.min(free.width, cap) }
       }
       return undefined

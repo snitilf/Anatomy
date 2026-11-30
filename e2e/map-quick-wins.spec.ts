@@ -38,11 +38,21 @@ async function moveACard(page: Page) {
  * something to do. Opening a file is no touch of the map, so the first-run hint stays.
  */
 async function revise(page: Page, testInfo: TestInfo, file: string) {
-  const board = JSON.parse(await readFile(file, 'utf8')) as { revision: number; components: { id: string; label: string; summary: string; position?: unknown; lesson?: unknown }[]; relationships: { id: string }[] }
+  const board = JSON.parse(await readFile(file, 'utf8')) as {
+    revision: number
+    components: { id: string; label: string; summary: string; position?: unknown; lesson?: unknown }[]
+    relationships: { id: string }[]
+  }
   board.revision += 1
   const { position: _p, lesson: _l, ...base } = board.components[0]!
   board.components.push({ ...base, id: 'added-in-revision', label: 'Added in revision', summary: 'A part the next revision adds.' })
-  board.relationships.push({ ...structuredClone(board.relationships[0]!), id: 'added-line', from: base.id, to: 'added-in-revision', label: 'hands over to' } as (typeof board.relationships)[number])
+  board.relationships.push({
+    ...structuredClone(board.relationships[0]!),
+    id: 'added-line',
+    from: base.id,
+    to: 'added-in-revision',
+    label: 'hands over to',
+  } as (typeof board.relationships)[number])
   const path = testInfo.outputPath(`revision-${board.revision}.board.json`)
   await writeFile(path, JSON.stringify(board))
   await page.getByLabel('Board file').setInputFiles(path)
@@ -92,13 +102,16 @@ for (const size of WINDOWS) {
               const r = el.getBoundingClientRect()
               return r.width > 0 && r.height > 0
             }
-            const cards = [...document.querySelectorAll('.react-flow__node-card')].filter(shown).map((el) => ({ id: (el as HTMLElement).dataset.id ?? '', ...box(el.getBoundingClientRect()) }))
+            const cards = [...document.querySelectorAll('.react-flow__node-card')]
+              .filter(shown)
+              .map((el) => ({ id: (el as HTMLElement).dataset.id ?? '', ...box(el.getBoundingClientRect()) }))
             const controls = [...document.querySelectorAll('.react-flow [role="toolbar"]')].filter(shown).map((el) => box(el.getBoundingClientRect()))
             const walkthrough = document.querySelector('section[aria-label^="Walkthrough:"]')
             const bar = walkthrough ? box(walkthrough.getBoundingClientRect()) : undefined
             return { map, toast: t, cards, controls, bar }
           })
-          const overlap = (a: Box, b: Box) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+          const overlap = (a: Box, b: Box) =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
           const t = read.toast
 
           // On the map, whole.
@@ -194,7 +207,9 @@ test.describe('a toast with a button', () => {
   test('Alt+T moves to the toasts, Tab reaches Undo, and Enter undoes the tidy', async ({ page }) => {
     await open(page, SHORTENER)
     await moveACard(page)
-    const moved = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].map((n) => [n.dataset.id ?? '', n.style.transform])))
+    const moved = await page.evaluate(() =>
+      Object.fromEntries([...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].map((n) => [n.dataset.id ?? '', n.style.transform])),
+    )
     await tidyLayout(page)
     const toast = page.locator('[data-sonner-toast]')
     await expect(toast).toBeVisible()
@@ -207,7 +222,11 @@ test.describe('a toast with a button', () => {
     await page.keyboard.press('Enter')
     await expect(toast).toBeHidden()
     await expect
-      .poll(() => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].map((n) => [n.dataset.id ?? '', n.style.transform]))))
+      .poll(() =>
+        page.evaluate(() =>
+          Object.fromEntries([...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].map((n) => [n.dataset.id ?? '', n.style.transform])),
+        ),
+      )
       .toEqual(moved)
   })
 })
@@ -260,7 +279,8 @@ test.describe('a card with a note', () => {
       const titleWords = document.createRange()
       titleWords.selectNodeContents(title)
       const badge = card.querySelector<HTMLElement>('[class*="foot"] [role="img"]')
-      const hit = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+      const hit = (a: DOMRect, b: DOMRect) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
       const badgeBox = badge?.getBoundingClientRect()
       return {
         text: summary.textContent ?? '',
@@ -268,7 +288,8 @@ test.describe('a card with a note', () => {
         shownLines: lines.size,
         clipped: summary.scrollHeight > summary.clientHeight + 1,
         badge: !!badge,
-        inside: !!badgeBox && badgeBox.left >= cardBox.left && badgeBox.right <= cardBox.right && badgeBox.top >= cardBox.top && badgeBox.bottom <= cardBox.bottom,
+        inside:
+          !!badgeBox && badgeBox.left >= cardBox.left && badgeBox.right <= cardBox.right && badgeBox.top >= cardBox.top && badgeBox.bottom <= cardBox.bottom,
         overTitle: !!badgeBox && [...titleWords.getClientRects()].some((r) => hit(r, badgeBox)),
         overSummary: !!badgeBox && [...words.getClientRects()].some((r) => hit(r, badgeBox)),
       }

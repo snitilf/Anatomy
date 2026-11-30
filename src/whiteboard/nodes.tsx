@@ -31,7 +31,14 @@ const SIDES = Object.keys(SIDE_POSITION) as Side[]
 /** The corner grip that resizes a node. */
 function Grip({ min, max }: { min: { width: number; height: number }; max: { width: number; height: number } }) {
   return (
-    <NodeResizeControl position="bottom-right" className={cards.resize ?? ''} minWidth={min.width} minHeight={min.height} maxWidth={max.width} maxHeight={max.height}>
+    <NodeResizeControl
+      position="bottom-right"
+      className={cards.resize ?? ''}
+      minWidth={min.width}
+      minHeight={min.height}
+      maxWidth={max.width}
+      maxHeight={max.height}
+    >
       <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
         <path d="M9 3 L3 9 M9 6.5 L6.5 9" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" fill="none" />
       </svg>
@@ -48,7 +55,13 @@ export const ProposalNode = memo(function ProposalNode({ data, selected }: NodeP
     <>
       <Handle id={EDGE_IN_HANDLE} type="target" position={Position.Top} isConnectable={false} className={cards.handle} />
       <Handle id={EDGE_OUT_HANDLE} type="source" position={Position.Top} isConnectable={false} className={cards.handle} />
-      <div className={cards.card} data-yours="" data-count-corner={data.noteCount > 0 || undefined} data-selected={selected || undefined} style={{ '--title-lines': heading } as CSSProperties}>
+      <div
+        className={cards.card}
+        data-yours=""
+        data-count-corner={data.noteCount > 0 || undefined}
+        data-selected={selected || undefined}
+        style={{ '--title-lines': heading } as CSSProperties}
+      >
         {data.far && data.noteCount > 0 && <span className={cards.dot} aria-hidden="true" />}
         {lines > 0 && (
           <div className={cards.tileName} data-lines={lines} aria-hidden="true">
@@ -63,7 +76,12 @@ export const ProposalNode = memo(function ProposalNode({ data, selected }: NodeP
         )}
         {data.noteCount > 0 && (
           <div className={cards.foot}>
-            <span className={cards.mine} data-state={data.noteState} role="img" aria-label={noteBadgeLabel(data.noteCount, data.noteState, data.noteStateCount)}>
+            <span
+              className={cards.mine}
+              data-state={data.noteState}
+              role="img"
+              aria-label={noteBadgeLabel(data.noteCount, data.noteState, data.noteStateCount)}
+            >
               <StatusGlyph state={data.noteState} withWord />
               <span aria-hidden="true">{data.noteCount}</span>
             </span>

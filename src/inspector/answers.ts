@@ -13,7 +13,10 @@ export function targetItems(board: Board): PickerItem[] {
   return [
     { value: 'board', label: 'The whole board' },
     ...board.components.map((c) => ({ value: `component:${c.id}`, label: c.label, group: 'Parts' })),
-    ...board.relationships.map((r) => ({ value: `relationship:${r.id}`, label: `${r.label}: ${names.get(r.from) ?? r.from} to ${names.get(r.to) ?? r.to}`, group: 'Connections' })),
+    ...board.relationships.map((r) => ({
+      value: `relationship:${r.id}`,
+      label: `${r.label}: ${names.get(r.from) ?? r.from} to ${names.get(r.to) ?? r.to}`,
+      group: 'Connections',
+    })),
   ]
 }
-

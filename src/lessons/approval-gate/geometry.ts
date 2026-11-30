@@ -142,7 +142,7 @@ const onFaceX = (x: number, y: number, z: number, r: number, steps = 20): string
     }),
     true,
   )
-const sorted = <T,>(items: readonly T[], key: (item: T) => number) => [...items].sort((a, b) => key(a) - key(b))
+const sorted = <T>(items: readonly T[], key: (item: T) => number) => [...items].sort((a, b) => key(a) - key(b))
 /** Far before near for things on the floor. */
 const byDepth = (points: Plane[]) => sorted(points, ([x, y]) => iso([x, y, 0], P)[1])
 const versions = Array.from({ length: SLOTS }, (_, i) => i + 1)
@@ -150,7 +150,9 @@ const versions = Array.from({ length: SLOTS }, (_, i) => i + 1)
 // Base, feet, ruler, label plate and the power switch
 
 const baseHalo = slab(BASE, -BASE_H, BASE_H, 8).fill
-const feet = byDepth(corners(BASE, 8)).map(([x, y]) => [disc(x, y, 6.6, -BASE_H - FOOT_H, 1.6, 28), disc(x, y, 5.2, -BASE_H - FOOT_H + 1.6, FOOT_H - 1.6, 28)] as const)
+const feet = byDepth(corners(BASE, 8)).map(
+  ([x, y]) => [disc(x, y, 6.6, -BASE_H - FOOT_H, 1.6, 28), disc(x, y, 5.2, -BASE_H - FOOT_H + 1.6, FOOT_H - 1.6, 28)] as const,
+)
 const baseSlab = slab(BASE, -BASE_H, BASE_H, 8, 1.4)
 const baseGroove = planOutline(insetPlan(BASE, 5), 0, P, 8)
 const baseScrewAt = corners(BASE, 10)
@@ -164,7 +166,10 @@ const rulerTicks = topTicks(RULER.x + 4, RULER.x + RULER.w - 4, 4, 5, RULER.y + 
 const LABEL: Plan = { x: 62, y: 47.5, w: 62, d: 8.5, r: 2 }
 const labelPlate = slab(LABEL, 0, 0.9, 4)
 const labelInset = planOutline(insetPlan(LABEL, 1.6), 0.9, P, 4)
-const labelRules = [lineOnTop([LABEL.x + 37, LABEL.y + 3.4], [LABEL.x + 56, LABEL.y + 3.4], 0.9, P), lineOnTop([LABEL.x + 37, LABEL.y + 5.2], [LABEL.x + 50, LABEL.y + 5.2], 0.9, P)].join('')
+const labelRules = [
+  lineOnTop([LABEL.x + 37, LABEL.y + 3.4], [LABEL.x + 56, LABEL.y + 3.4], 0.9, P),
+  lineOnTop([LABEL.x + 37, LABEL.y + 5.2], [LABEL.x + 50, LABEL.y + 5.2], 0.9, P),
+].join('')
 const labelScrews = dots([
   [LABEL.x + 3.4, LABEL.y + LABEL.d / 2, 0.9],
   [LABEL.x + LABEL.w - 3.4, LABEL.y + LABEL.d / 2, 0.9],
@@ -182,7 +187,25 @@ const FAR_RULER: Plan = { x: -86, y: -54, w: 128, d: 5, r: 1 }
 const farRuler = slab(FAR_RULER, 0, 0.8, 3)
 const farRulerTicks = topTicks(FAR_RULER.x + 4, FAR_RULER.x + FAR_RULER.w - 4, 4, 5, FAR_RULER.y + 0.4, 0.8, [2, 3.6], P)
 
-export const BASE_ART = { ventPlate, ventSlots, farRuler, farRulerTicks, halo: baseHalo, feet, slab: baseSlab, groove: baseGroove, screwRings: baseScrewRings, screws: baseScrews, rulerStrip, rulerTicks, labelPlate, labelInset, labelRules, labelScrews, labelMatrix }
+export const BASE_ART = {
+  ventPlate,
+  ventSlots,
+  farRuler,
+  farRulerTicks,
+  halo: baseHalo,
+  feet,
+  slab: baseSlab,
+  groove: baseGroove,
+  screwRings: baseScrewRings,
+  screws: baseScrews,
+  rulerStrip,
+  rulerTicks,
+  labelPlate,
+  labelInset,
+  labelRules,
+  labelScrews,
+  labelMatrix,
+}
 
 export const SWITCH_HOUSING: Plan = { x: -134, y: 38, w: 30, d: 16, r: 2 }
 const switchHousing = slab(SWITCH_HOUSING, 0, 8, 4, 0.6)
@@ -204,7 +227,17 @@ const lampLens = disc(LAMP.x, LAMP.y, 1.8, 10.6, 0.6, 20)
 const lampRing = ring(LAMP.x, LAMP.y, 3.6, 8, P, 24)
 export const SWITCH_TRAVEL = 5
 
-export const SWITCH_ART = { housing: switchHousing, seam: switchSeam, screws: switchScrews, track: switchTrack, knob: switchKnob, ridges: switchKnobRidges, lampBody, lampLens, lampRing }
+export const SWITCH_ART = {
+  housing: switchHousing,
+  seam: switchSeam,
+  screws: switchScrews,
+  track: switchTrack,
+  knob: switchKnob,
+  ridges: switchKnobRidges,
+  lampBody,
+  lampLens,
+  lampRing,
+}
 
 // Deck, lips, stop and end wall
 
@@ -236,14 +269,29 @@ const deckTicks = (() => {
   return lines.join('')
 })()
 
-export const DECK_ART = { slab: deckSlab, groove: deckGroove, lipFar, lipNear, farRivets: lipRivets(LIP_FAR), nearRivets: lipRivets(LIP_NEAR), stop: stopSlab, stopScrews, wall: wallSlab, wallScrews, wallSeam, ticks: deckTicks }
+export const DECK_ART = {
+  slab: deckSlab,
+  groove: deckGroove,
+  lipFar,
+  lipNear,
+  farRivets: lipRivets(LIP_FAR),
+  nearRivets: lipRivets(LIP_NEAR),
+  stop: stopSlab,
+  stopScrews,
+  wall: wallSlab,
+  wallScrews,
+  wallSeam,
+  ticks: deckTicks,
+}
 
 // The pusher: a flat paddle that rides behind the card. Everything on it stays under 5.5.
 
 const pusherPlate = slab(PUSHER, DECK_TOP, CARD_H, 3, 0.4)
 const pusherTongue = slab(TONGUE, DECK_TOP, CARD_H, 5, 0.4)
 const pusherHole = planOutline({ x: TONGUE.x + 4, y: -3, w: 9, d: 6, r: 3 }, CARD_TOP, P, 6)
-const pusherRidges = [3, 5, 7].map((dy) => lineOnTop([PUSHER.x + 3, PUSHER.y + 6 + dy * 4 - 10], [PUSHER.x + PUSHER.w - 3, PUSHER.y + 6 + dy * 4 - 10], CARD_TOP, P)).join('')
+const pusherRidges = [3, 5, 7]
+  .map((dy) => lineOnTop([PUSHER.x + 3, PUSHER.y + 6 + dy * 4 - 10], [PUSHER.x + PUSHER.w - 3, PUSHER.y + 6 + dy * 4 - 10], CARD_TOP, P))
+  .join('')
 const pusherScrews = dots([
   [PUSHER.x + 3, PUSHER.y + 3, CARD_TOP],
   [PUSHER.x + 3, PUSHER.y + PUSHER.d - 3, CARD_TOP],
@@ -258,9 +306,7 @@ export const PUSHER_ART = { plate: pusherPlate, tongue: pusherTongue, hole: push
 
 const cardSlab = slab(CARD, DECK_TOP, CARD_H, 4, 0.4)
 const cardInset = planOutline(insetPlan(CARD, 2.2), CARD_TOP, P, 4)
-const slotTicks = versions
-  .map((v) => lineOnTop([CARD_FRONT, slotY(v)], [CARD_FRONT - 3, slotY(v)], CARD_TOP, P))
-  .join('')
+const slotTicks = versions.map((v) => lineOnTop([CARD_FRONT, slotY(v)], [CARD_FRONT - 3, slotY(v)], CARD_TOP, P)).join('')
 const cardRules = [
   lineOnTop([CARD.x + 5, CARD.y + 8], [CARD.x + 22, CARD.y + 8], CARD_TOP, P),
   lineOnTop([CARD.x + 5, CARD.y + 11.5], [CARD.x + 28, CARD.y + 11.5], CARD_TOP, P),
@@ -342,8 +388,7 @@ function comb(cx: number) {
 export const GATE_COMB = comb(GATE_X)
 export const LEDGER_COMB = comb(LEDGER_X)
 
-const slotNumbers = (cx: number, z: number) =>
-  versions.map((v) => ({ v, matrix: topMatrix([cx - 1.2, slotY(v) + 1.2], z, P, 'x') }))
+const slotNumbers = (cx: number, z: number) => versions.map((v) => ({ v, matrix: topMatrix([cx - 1.2, slotY(v) + 1.2], z, P, 'x') }))
 export const GATE_NUMBERS = slotNumbers(GATE_X, BAR_Z + BAR_H)
 export const LEDGER_NUMBERS = slotNumbers(LEDGER_X, BAR_Z + BAR_H)
 
@@ -391,7 +436,7 @@ const pins = versions.map((v) => {
     capRing: ring(pinX, y, 1.2, top + 2.8, P, 14),
     band: pathOf(
       Array.from({ length: 9 }, (_, i) => {
-        const a = (RADIANS * (AZIMUTH - 90)) + (i / 8) * Math.PI
+        const a = RADIANS * (AZIMUTH - 90) + (i / 8) * Math.PI
         return iso([pinX + PIN_R * Math.cos(a), y + PIN_R * Math.sin(a), BLOCK_Z + 5], P)
       }),
     ),

@@ -10,7 +10,8 @@ import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
 const KEY = 'anatomy:test-folder'
-const PROMPT = 'Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.'
+const PROMPT =
+  'Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.'
 
 interface FeedbackFile {
   id: string
@@ -20,10 +21,10 @@ interface FeedbackFile {
 }
 
 const fileText = (page: Page, name: string) =>
-  page.evaluate(
-    ([key, file]) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files[file]?.text,
-    [KEY, name] as const,
-  )
+  page.evaluate(([key, file]) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files[file]?.text, [
+    KEY,
+    name,
+  ] as const)
 
 /** Copies the stand-in folder to disk and runs the `anatomy.mjs` that the app wrote there, as an agent would. */
 async function runTool(page: Page, args: string[]): Promise<{ code: number; stdout: string }> {
@@ -88,7 +89,8 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   const boardText = await readFile('e2e/fixtures/url-shortener.board.json', 'utf8')
   await page.addInitScript(
     ([key, text]) => {
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'shortener', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
+      if (localStorage.getItem(key) === null)
+        localStorage.setItem(key, JSON.stringify({ name: 'shortener', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
     },
     [KEY, boardText] as const,
   )
@@ -108,7 +110,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
 
   // A rectangle around two cards.
   const map = (await page.locator('.react-flow').boundingBox())!
-  const shown = (await cards(page)).filter((c) => c.x > map.x + 10 && c.x + c.width < map.x + map.width - 20 && c.y > map.y + 10 && c.y + c.height < map.y + map.height - 120)
+  const shown = (await cards(page)).filter(
+    (c) => c.x > map.x + 10 && c.x + c.width < map.x + map.width - 20 && c.y > map.y + 10 && c.y + c.height < map.y + map.height - 120,
+  )
   const [a, b] = shown
   if (!a || !b) throw new Error('the board needs two cards in view')
   await page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button', { name: 'Rectangle' }).click()
@@ -132,7 +136,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   if (!line) throw new Error('no connection label in view')
   await page.locator(`[data-label][data-edge="${line.id}"]`).click()
   const end = (await page.locator('[data-end="to"] circle').first().boundingBox())!
-  const other = (await cards(page)).find((c) => !line.ends.includes(c.id) && c.x > map.x && c.x + c.width < map.x + map.width - 20 && c.y + c.height < map.y + map.height - 100)
+  const other = (await cards(page)).find(
+    (c) => !line.ends.includes(c.id) && c.x > map.x && c.x + c.width < map.x + map.width - 20 && c.y + c.height < map.y + map.height - 100,
+  )
   if (!other) throw new Error('no free card')
   await dragLine(page, { x: end.x + end.width / 2, y: end.y + end.height / 2 }, { x: other.x + other.width / 2, y: other.y + other.height / 2 }, 16)
   await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toBeVisible()
@@ -161,7 +167,10 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   // The script the README names is there too, and it checks the board the agent is about to revise.
   expect(await fileText(page, 'anatomy.mjs')).toMatch(/^\/\/ Written by Anatomy/)
   // The test board has connections with no explanation, so the tool adds one warning line.
-  expect(await runTool(page, ['validate'])).toEqual({ code: 0, stdout: expect.stringMatching(/^\.anatomy\/board\.json: valid, revision 1(, 1 warning\nrelationships: .*)?\n$/s) })
+  expect(await runTool(page, ['validate'])).toEqual({
+    code: 0,
+    stdout: expect.stringMatching(/^\.anatomy\/board\.json: valid, revision 1(, 1 warning\nrelationships: .*)?\n$/s),
+  })
   await page.keyboard.press('Escape')
   // Until the agent writes its revision, the button says it is waiting.
   await expect(sendButton(page)).toHaveAccessibleName('Send to agent, waiting for the agent')
@@ -196,7 +205,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   const checked = await runTool(page, ['validate'])
   expect(checked.code).toBe(0)
   // The one warning about the answers, then the one about connections with no explanation, which the test board has.
-  expect(checked.stdout).toMatch(/^\.anatomy\/board\.json: valid, revision 2, 2 warnings\nresponses\.items: Feedback item "[a-z0-9-]+" has no answer\.\nrelationships: \d+ connections have no explanation: .*\n$/)
+  expect(checked.stdout).toMatch(
+    /^\.anatomy\/board\.json: valid, revision 2, 2 warnings\nresponses\.items: Feedback item "[a-z0-9-]+" has no answer\.\nrelationships: \d+ connections have no explanation: .*\n$/,
+  )
 
   // The poll picks it up. The adopted move leaves the map, and the agent's own line now has the new end.
   await expect(page.getByRole('complementary').getByText(/revision 2/)).toBeVisible({ timeout: 15_000 })

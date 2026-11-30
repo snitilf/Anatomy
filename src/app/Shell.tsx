@@ -1,4 +1,16 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FocusEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CSSProperties,
+  type FocusEvent,
+} from 'react'
 import { clsx } from 'clsx'
 import { toast } from 'sonner'
 import { CameraSlotContext, createCameraSlot } from '../canvas/cameraContext'
@@ -149,7 +161,9 @@ function ShellBody() {
   const onMap = () => {
     const last = lastOnMap.current
     if (last?.isConnected && last.tabIndex >= 0 && !last.closest('[inert]')) return last
-    const here = [...(main.current?.querySelectorAll<HTMLElement>('.react-flow__node-card, [data-unit] button, button[data-far-label]') ?? [])].filter((el) => el.tabIndex >= 0)
+    const here = [...(main.current?.querySelectorAll<HTMLElement>('.react-flow__node-card, [data-unit] button, button[data-far-label]') ?? [])].filter(
+      (el) => el.tabIndex >= 0,
+    )
     return here.find((el) => el.classList.contains('selected')) ?? here[0] ?? null
   }
   // Where focus goes when the place it was in has gone: the panel heading, or the map when the drawer is closed and out of reach.

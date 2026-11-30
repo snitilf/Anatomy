@@ -36,7 +36,11 @@ interface BoardFile {
 function scrub(value: unknown, gone: ReadonlySet<string>): unknown {
   if (Array.isArray(value)) {
     return value
-      .filter((v) => !(typeof v === 'string' && gone.has(v)) && !(v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).some((x) => typeof x === 'string' && gone.has(x))))
+      .filter(
+        (v) =>
+          !(typeof v === 'string' && gone.has(v)) &&
+          !(v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).some((x) => typeof x === 'string' && gone.has(x))),
+      )
       .map((v) => scrub(v, gone))
   }
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrub(v, gone)]))
@@ -67,7 +71,13 @@ async function revise(file: string, testInfo: TestInfo, extra = 0) {
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'added-line', from: anchor.id, to: 'added-in-revision', label: 'hands over to' })
   for (let i = 0; i < extra; i++) {
     next.components.push({ ...base, id: `extra-${i}`, label: `Extra part ${i}`, summary: 'Another part the next revision adds.' })
-    next.relationships.push({ ...structuredClone(next.relationships[0]!), id: `extra-line-${i}`, from: anchor.id, to: `extra-${i}`, label: 'also hands over to' })
+    next.relationships.push({
+      ...structuredClone(next.relationships[0]!),
+      id: `extra-line-${i}`,
+      from: anchor.id,
+      to: `extra-${i}`,
+      label: 'also hands over to',
+    })
   }
   const path = testInfo.outputPath(`revision-${next.revision}.board.json`)
   await writeFile(path, JSON.stringify(next))
@@ -143,7 +153,10 @@ for (const file of BOARDS) {
     const ghost = page.getByRole('img', { name: `${removed.label}, removed in revision ${revision}` })
     await expect(ghost).toBeVisible()
     await expect(ghost.getByText('Removed', { exact: true })).toBeVisible()
-    const look = await ghost.evaluate((n) => ({ opacity: Number(getComputedStyle(n.querySelector('[data-ghost]')!).opacity), at: (n as HTMLElement).style.transform }))
+    const look = await ghost.evaluate((n) => ({
+      opacity: Number(getComputedStyle(n.querySelector('[data-ghost]')!).opacity),
+      at: (n as HTMLElement).style.transform,
+    }))
     expect(look.opacity).toBeLessThan(0.7)
     expect(look.at).toBe(`translate(${before[removed.id]!.x}px, ${before[removed.id]!.y}px)`)
 
@@ -213,10 +226,12 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
   const [a, b] = await Promise.all([banner.boundingBox(), toast.boundingBox()])
   expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y)
   await toast.getByRole('button', { name: 'Undo' }).click()
-  await expect.poll(async () => {
-    const now = await places(page)
-    return Object.keys(before).every((id) => now[id]?.x === before[id]!.x && now[id]?.y === before[id]!.y)
-  }).toBe(true)
+  await expect
+    .poll(async () => {
+      const now = await places(page)
+      return Object.keys(before).every((id) => now[id]?.x === before[id]!.x && now[id]?.y === before[id]!.y)
+    })
+    .toBe(true)
   await expect(part(page, 'Stop check')).toBeVisible()
 })
 

@@ -212,12 +212,19 @@ export function* bundleSteps(board: Board, rects: Readonly<Record<string, Rect>>
   const blocks = blocksOf(board, rects)
   const pairs = counted.filter((p) => blocks.has(p.a) && blocks.has(p.b))
   const ends: EdgeEnds[] = pairs.map((p) => ({ id: `${p.a}|${p.b}`, from: p.a, to: p.b }))
-  const rectOf = Object.fromEntries([...blocks].map(([id, r]) => [id, { x: r.x / ROUTE_SHRINK, y: r.y / ROUTE_SHRINK, width: r.width / ROUTE_SHRINK, height: r.height / ROUTE_SHRINK }]))
+  const rectOf = Object.fromEntries(
+    [...blocks].map(([id, r]) => [id, { x: r.x / ROUTE_SHRINK, y: r.y / ROUTE_SHRINK, width: r.width / ROUTE_SHRINK, height: r.height / ROUTE_SHRINK }]),
+  )
   const plans = planEdges(rectOf, ends)
   // The name of a group is drawn above its top edge. The lines keep out of the room it takes.
   const names = [...blocks]
     .filter(([id]) => id.startsWith('group:'))
-    .map(([, r]) => ({ x: r.x / ROUTE_SHRINK, y: (r.y - NAME_ROOM) / ROUTE_SHRINK, width: (r.width * NAME_SHARE) / ROUTE_SHRINK, height: NAME_ROOM / ROUTE_SHRINK }))
+    .map(([, r]) => ({
+      x: r.x / ROUTE_SHRINK,
+      y: (r.y - NAME_ROOM) / ROUTE_SHRINK,
+      width: (r.width * NAME_SHARE) / ROUTE_SHRINK,
+      height: NAME_ROOM / ROUTE_SHRINK,
+    }))
   const all = [...Object.values(rectOf), ...names]
   const obstacles = new Obstacles(all)
   const blocksOnly = new Obstacles(Object.values(rectOf))
@@ -234,7 +241,9 @@ export function* bundleSteps(board: Board, rects: Readonly<Record<string, Rect>>
     if (!plan) continue
     // Keep out of every block the pair does not join. The planned sides come first. When they leave no way through, the
     // other sides are tried, and then the same again with the room taken by the group names left free.
-    const keepOut = Object.entries(rectOf).filter(([k]) => k !== p.a && k !== p.b).map(([, r]) => r)
+    const keepOut = Object.entries(rectOf)
+      .filter(([k]) => k !== p.a && k !== p.b)
+      .map(([, r]) => r)
     let route = yield* routeConnectionSteps(plan, all, drawn, obstacles)
     yield
     if (crossesAny(route, keepOut)) {

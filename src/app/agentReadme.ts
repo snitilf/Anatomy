@@ -134,7 +134,13 @@ function markedSchema(existing: string): boolean {
   } catch {
     return false
   }
-  return typeof data === 'object' && data !== null && !Array.isArray(data) && Object.hasOwn(data, '$comment') && (data as { $comment: unknown }).$comment === SCHEMA_MARK
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    !Array.isArray(data) &&
+    Object.hasOwn(data, '$comment') &&
+    (data as { $comment: unknown }).$comment === SCHEMA_MARK
+  )
 }
 
 /** A text file Anatomy writes into `.anatomy/`, and whether an existing file must stay as it is. */

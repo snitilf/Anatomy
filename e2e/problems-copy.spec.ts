@@ -29,7 +29,8 @@ const openAsFile = async (page: Page, board: unknown) => {
 const openAsFolder = async (page: Page, board: unknown, name = 'shop') => {
   await page.addInitScript(
     ([key, folder, text]) => {
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: folder, files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
+      if (localStorage.getItem(key) === null)
+        localStorage.setItem(key, JSON.stringify({ name: folder, files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
     },
     [FOLDER_KEY, name, JSON.stringify(board)] as const,
   )
@@ -83,7 +84,9 @@ test.describe('copy the problems', () => {
     const lines = text.split('\n')
     expect(lines[0]).toBe('Anatomy did not open shop.board.json. It has 3 problems:')
     expect(lines[2]).toMatch(/^1\. goal: /)
-    expect(lines[3]).toMatch(/^2\. relationships\[0\]\.to: Relationship "r-form-to-create" points to "creat-endpoint", which is not a component on this board\. Did you mean "create-endpoint"\?$/)
+    expect(lines[3]).toMatch(
+      /^2\. relationships\[0\]\.to: Relationship "r-form-to-create" points to "creat-endpoint", which is not a component on this board\. Did you mean "create-endpoint"\?$/,
+    )
     expect(lines[4]).toMatch(/^3\. items\[0\]\.about: .*"ghost-part"/)
     expect(text).toContain('Fix them in the file, then open it again.')
     expect(text).not.toContain('watched folder')
@@ -191,25 +194,28 @@ test('at phone width the file name in the headline breaks after a slash, not ins
   await openAsFolder(page, await brokenBoard())
   const title = page.getByRole('alert').getByRole('heading')
   await expect(title).toContainText('shop/.anatomy/board.json')
-  const breaks = await title.locator('span').first().evaluate((el) => {
-    const node = el
-    const text = node.textContent ?? ''
-    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
-    const tops: { char: string; top: number }[] = []
-    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-      const data = (t as Text).data
-      for (let i = 0; i < data.length; i++) {
-        const range = document.createRange()
-        range.setStart(t, i)
-        range.setEnd(t, i + 1)
-        const rect = range.getClientRects()[0]
-        if (rect) tops.push({ char: data[i]!, top: Math.round(rect.top) })
+  const breaks = await title
+    .locator('span')
+    .first()
+    .evaluate((el) => {
+      const node = el
+      const text = node.textContent ?? ''
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      const tops: { char: string; top: number }[] = []
+      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+        const data = (t as Text).data
+        for (let i = 0; i < data.length; i++) {
+          const range = document.createRange()
+          range.setStart(t, i)
+          range.setEnd(t, i + 1)
+          const rect = range.getClientRects()[0]
+          if (rect) tops.push({ char: data[i]!, top: Math.round(rect.top) })
+        }
       }
-    }
-    const ends: string[] = []
-    for (let i = 1; i < tops.length; i++) if (tops[i]!.top > tops[i - 1]!.top + 4) ends.push(tops[i - 1]!.char)
-    return { text, ends }
-  })
+      const ends: string[] = []
+      for (let i = 1; i < tops.length; i++) if (tops[i]!.top > tops[i - 1]!.top + 4) ends.push(tops[i - 1]!.char)
+      return { text, ends }
+    })
   expect(breaks.text).toBe('shop/.anatomy/board.json')
   expect(breaks.ends.every((c) => c === '/')).toBe(true)
 })

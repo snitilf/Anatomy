@@ -33,7 +33,12 @@ test('a request to another origin from the page is blocked', async ({ page, viol
   await expect.poll(() => violations.list.length).toBeGreaterThan(0)
   expect(violations.take().map((v) => v.directive)).toContain('connect-src')
   // A request to the page's own origin is blocked too: nothing in the app needs `fetch`.
-  const same = await page.evaluate(() => fetch('/').then(() => 'sent', () => 'blocked'))
+  const same = await page.evaluate(() =>
+    fetch('/').then(
+      () => 'sent',
+      () => 'blocked',
+    ),
+  )
   expect(same).toBe('blocked')
   await expect.poll(() => violations.list.length).toBeGreaterThan(0)
   expect(violations.take().map((v) => v.directive)).toContain('connect-src')
@@ -107,7 +112,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await watchTheme(page)
     await page.goto('/')
-    const head = await page.evaluate(() => [...document.head.querySelectorAll('script')].map((s) => ({ src: s.getAttribute('src'), inline: !s.src, async: s.async, defer: s.defer, module: s.type === 'module' })))
+    const head = await page.evaluate(() =>
+      [...document.head.querySelectorAll('script')].map((s) => ({
+        src: s.getAttribute('src'),
+        inline: !s.src,
+        async: s.async,
+        defer: s.defer,
+        module: s.type === 'module',
+      })),
+    )
     expect(head.filter((s) => s.inline)).toEqual([])
     const theme = head.find((s) => !s.module)
     expect(theme?.src).toBeTruthy()
@@ -116,7 +129,10 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
-for (const [system, stored] of [['light', 'dark'], ['dark', 'light']] as const) {
+for (const [system, stored] of [
+  ['light', 'dark'],
+  ['dark', 'light'],
+] as const) {
   test(`a stored ${stored} theme wins over the ${system} system theme, before the first paint`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: system })
     await page.addInitScript((value) => localStorage.setItem('anatomy:theme', value), stored)
@@ -153,7 +169,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await open(page, SHORTENER)
     const card = page.locator('.react-flow__node-card').first()
     await card.hover()
-    const rules = await page.locator('[data-hover-scope] > style').first().evaluate((el) => el.textContent ?? '')
+    const rules = await page
+      .locator('[data-hover-scope] > style')
+      .first()
+      .evaluate((el) => el.textContent ?? '')
     expect(rules).toContain('[data-ends~=')
     // The step back is a short transition, so wait until the other lines have moved.
     await expect

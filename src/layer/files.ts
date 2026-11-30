@@ -82,8 +82,7 @@ function open(text: string, options: OpenOptions): OpenedFile {
     return fail('', `The file is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
   }
 
-  const isExport =
-    typeof data === 'object' && data !== null && !Array.isArray(data) && (data as Record<string, unknown>).format === 'anatomy-export'
+  const isExport = typeof data === 'object' && data !== null && !Array.isArray(data) && (data as Record<string, unknown>).format === 'anatomy-export'
   if (!isExport) {
     // A bare board file keeps the board limit.
     if (bytes > LIMITS.fileBytes) {
@@ -102,7 +101,8 @@ function open(text: string, options: OpenOptions): OpenedFile {
   }
 
   const boardResult = parseBoard(JSON.stringify(top.data.board))
-  if (!boardResult.ok) return { ok: false, errors: prefixed('board', boardResult.errors), ...(boardResult.omitted === undefined ? {} : { omitted: boardResult.omitted }) }
+  if (!boardResult.ok)
+    return { ok: false, errors: prefixed('board', boardResult.errors), ...(boardResult.omitted === undefined ? {} : { omitted: boardResult.omitted }) }
 
   const key = top.data.schemaVersion === 1 ? 'overlay' : 'layer'
   const layerResult = readLayer(top.data.schemaVersion === 1 ? top.data.overlay : top.data.layer, boardResult.board)

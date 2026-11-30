@@ -39,7 +39,15 @@ const fingerprintValue = (value: unknown) => cyrb53(canonical(value))
 
 export function fingerprintPart(board: Board, id: string): string {
   const c = board.components.find((x) => x.id === id)!
-  return fingerprintValue({ label: c.label, summary: c.summary, explanation: c.explanation, group: c.group, inputs: c.inputs ?? [], outputs: c.outputs ?? [], source: { references: [], ...c.source } })
+  return fingerprintValue({
+    label: c.label,
+    summary: c.summary,
+    explanation: c.explanation,
+    group: c.group,
+    inputs: c.inputs ?? [],
+    outputs: c.outputs ?? [],
+    source: { references: [], ...c.source },
+  })
 }
 
 export const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -77,7 +85,15 @@ export async function everyState(file = SHORTENER) {
       updatedAt: AT,
     }
   })
-  notes.push({ id: id(9), kind: 'note', text: RELINK_TEXT, target: { type: 'component', id: 'removed-part' }, targetFingerprint: 'old', createdAt: AT, updatedAt: AT })
+  notes.push({
+    id: id(9),
+    kind: 'note',
+    text: RELINK_TEXT,
+    target: { type: 'component', id: 'removed-part' },
+    targetFingerprint: 'old',
+    createdAt: AT,
+    updatedAt: AT,
+  })
   const links = [{ id: 'link-state01', from: 'web-form', to: 'removed-part', label: 'Broken link', createdAt: AT }]
   const response = (status: Status) => ({ respondsTo: 'feedback-state01', status, text: `The agent ${status} it.`, changed: [] as string[] })
   const answers = [
@@ -85,8 +101,27 @@ export async function everyState(file = SHORTENER) {
     { id: id(3), response: response('adopted') },
     { id: id(4), response: response('declined') },
   ]
-  const sent = { feedbackId: 'feedback-state01', baseRevision: board.revision, at: AT, items: [1, 2, 3, 4].map((i) => ({ id: id(i), fingerprint: fingerprintValue(notes[i]) })) }
-  const layer = { format: 'anatomy-layer', schemaVersion: 2, boardId: board.id, positions: {}, sizes: {}, notes, links, marks: [], proposals: [], reconnects: [], archive: [], answers, sent }
+  const sent = {
+    feedbackId: 'feedback-state01',
+    baseRevision: board.revision,
+    at: AT,
+    items: [1, 2, 3, 4].map((i) => ({ id: id(i), fingerprint: fingerprintValue(notes[i]) })),
+  }
+  const layer = {
+    format: 'anatomy-layer',
+    schemaVersion: 2,
+    boardId: board.id,
+    positions: {},
+    sizes: {},
+    notes,
+    links,
+    marks: [],
+    proposals: [],
+    reconnects: [],
+    archive: [],
+    answers,
+    sent,
+  }
   return { board, text, layer }
 }
 
@@ -95,7 +130,14 @@ export async function seedFolder(page: Page, text: string, layer: unknown) {
   await page.addInitScript(
     ([key, boardText, layerText]) => {
       if (localStorage.getItem(key) === null)
-        localStorage.setItem(key, JSON.stringify({ name: 'states', files: { 'board.json': { text: boardText, lastModified: 1 }, 'layer.json': { text: layerText, lastModified: 1 } }, remembered: false }))
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            name: 'states',
+            files: { 'board.json': { text: boardText, lastModified: 1 }, 'layer.json': { text: layerText, lastModified: 1 } },
+            remembered: false,
+          }),
+        )
     },
     [KEY, text, JSON.stringify(layer)] as const,
   )

@@ -54,7 +54,7 @@ const READ_LIMITS: Record<string, number> = {
   [FILES.layer]: 16_000_000,
 }
 const HELPER_READ_LIMIT = 2_000_000
-export const readLimit = (name: string): number => Object.hasOwn(READ_LIMITS, name) ? must(READ_LIMITS[name]) : HELPER_READ_LIMIT
+export const readLimit = (name: string): number => (Object.hasOwn(READ_LIMITS, name) ? must(READ_LIMITS[name]) : HELPER_READ_LIMIT)
 
 /** A file is over the size `read` accepts. Nothing of it was read. */
 export class FileTooLargeError extends Error {
@@ -62,7 +62,11 @@ export class FileTooLargeError extends Error {
   readonly size: number
   readonly limit: number
   constructor(file: string, size: number, limit: number) {
-    super(file === FILES.board ? boardTooLargeMessage(size) : `${file} is ${size.toLocaleString('en-US')} bytes. The limit is ${limit.toLocaleString('en-US')} bytes.`)
+    super(
+      file === FILES.board
+        ? boardTooLargeMessage(size)
+        : `${file} is ${size.toLocaleString('en-US')} bytes. The limit is ${limit.toLocaleString('en-US')} bytes.`,
+    )
     this.name = 'FileTooLargeError'
     this.file = file
     this.size = size
@@ -128,7 +132,12 @@ function folderError(error: unknown): StorageError {
 }
 
 function isHandle(value: unknown): value is DirectoryHandle {
-  return typeof value === 'object' && value !== null && (value as { kind?: unknown }).kind === 'directory' && typeof (value as { getFileHandle?: unknown }).getFileHandle === 'function'
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { kind?: unknown }).kind === 'directory' &&
+    typeof (value as { getFileHandle?: unknown }).getFileHandle === 'function'
+  )
 }
 
 function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHandle } {

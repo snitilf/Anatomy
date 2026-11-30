@@ -290,7 +290,9 @@ test.describe('the first example', () => {
       const look = await main.evaluate((el) => {
         /** Where the first text of an element sits on screen: its top and bottom, the bottom being its baseline's line. */
         const text = (node: Element) => {
-          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, { acceptNode: (t) => ((t.textContent ?? '').trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) })
+          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
+            acceptNode: (t) => ((t.textContent ?? '').trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+          })
           const first = walker.nextNode()!
           const range = document.createRange()
           range.selectNodeContents(first)
@@ -339,7 +341,8 @@ async function openLongFolder(page: Page, name: string, board?: string) {
   await page.addInitScript(
     ([folder, text]) => {
       const files = text === null ? {} : { 'board.json': { text, lastModified: 1 } }
-      if (localStorage.getItem('anatomy:test-folder') === null) localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: folder, files, remembered: false }))
+      if (localStorage.getItem('anatomy:test-folder') === null)
+        localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: folder, files, remembered: false }))
     },
     [name, board ?? null] as const,
   )
@@ -374,7 +377,14 @@ async function expectOneLine(line: Locator, folder: string) {
         if (r.right > u.right + 0.5 || r.left < u.left - 0.5) clipped = true
       }
     }
-    return { height: box.height, fileWidth: r.width, fileRight: r.right, right: box.right, clipped, title: el.querySelector('[title]')?.getAttribute('title') ?? null }
+    return {
+      height: box.height,
+      fileWidth: r.width,
+      fileRight: r.right,
+      right: box.right,
+      clipped,
+      title: el.querySelector('[title]')?.getAttribute('title') ?? null,
+    }
   })
   expect(look.height).toBe(16)
   expect(look.fileWidth).toBeGreaterThan(40)
@@ -449,7 +459,8 @@ test.describe('the watched folder', () => {
 
   test('a folder with no board yet says it watches for the file', async ({ page }) => {
     await page.addInitScript(() => {
-      if (localStorage.getItem('anatomy:test-folder') === null) localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
+      if (localStorage.getItem('anatomy:test-folder') === null)
+        localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
     })
     await page.goto('/')
     await page.getByRole('button', { name: 'Open folder' }).click()
@@ -494,7 +505,8 @@ test.describe('How to make a board', () => {
 
   test('with a folder open it teaches the folder loop with the same gaps', async ({ page }) => {
     await page.addInitScript(() => {
-      if (localStorage.getItem('anatomy:test-folder') === null) localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
+      if (localStorage.getItem('anatomy:test-folder') === null)
+        localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
     })
     await page.goto('/')
     await page.getByRole('button', { name: 'Open folder' }).click()

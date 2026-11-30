@@ -36,7 +36,10 @@ describe('dropping the end of a connection', () => {
   })
 
   it('removes the edit when the end goes back to the original part, as one step of undo', () => {
-    const moved = reducer(opened(), endDropAction({ kind: 'relationship', id: rel.id, end: 'to' }, { at: { x: 0, y: 0 }, part: third }, ctx(emptyLayer(board.id)), make)!)
+    const moved = reducer(
+      opened(),
+      endDropAction({ kind: 'relationship', id: rel.id, end: 'to' }, { at: { x: 0, y: 0 }, part: third }, ctx(emptyLayer(board.id)), make)!,
+    )
     const back = endDropAction({ kind: 'relationship', id: rel.id, end: 'to' }, { at: { x: 0, y: 0 }, part: rel.to }, ctx(moved.layer!), make)
     const state = reducer(moved, back!)
     expect(state.layer!.reconnects).toEqual([])
@@ -48,7 +51,11 @@ describe('dropping the end of a link', () => {
   it('moves the end, and refuses the part at the other end', () => {
     const layer: Layer = { ...emptyLayer(board.id), links: [{ id: 'link-abcdef', from: rel.from, to: rel.to, label: '', createdAt: iso }] }
     const ref = { kind: 'link', id: 'link-abcdef', end: 'from' } as const
-    expect(endDropAction(ref, { at: { x: 0, y: 0 }, part: third }, ctx(layer), make)).toEqual({ type: 'linkEdited', id: 'link-abcdef', change: { from: third } })
+    expect(endDropAction(ref, { at: { x: 0, y: 0 }, part: third }, ctx(layer), make)).toEqual({
+      type: 'linkEdited',
+      id: 'link-abcdef',
+      change: { from: third },
+    })
     expect(endDropAction(ref, { at: { x: 0, y: 0 }, part: rel.to }, ctx(layer), make)).toBeUndefined()
   })
 })

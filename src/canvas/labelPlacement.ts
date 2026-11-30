@@ -178,7 +178,12 @@ export interface LabelContext {
 }
 
 /** A box grown by `k` about its middle. */
-const scaled = (box: Rect, k: number): Rect => ({ x: box.x - (box.width * (k - 1)) / 2, y: box.y - (box.height * (k - 1)) / 2, width: box.width * k, height: box.height * k })
+const scaled = (box: Rect, k: number): Rect => ({
+  x: box.x - (box.width * (k - 1)) / 2,
+  y: box.y - (box.height * (k - 1)) / 2,
+  width: box.width * k,
+  height: box.height * k,
+})
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 
@@ -291,7 +296,13 @@ function placeSized(runs: readonly Run[], size: { lines: number; width: number }
         // Beside the run, the box and the run bound a strip that no other line may cross either.
         if (!labelFits(side === 0 ? box : reaching(box, px, py), ctx, run)) continue
         const mid = before + t
-        const cost = (side === 0 ? 0 : 40) + (level ? 0 : 12) + Math.abs(mid - total / 2) / 12 + (k === runs.length - 1 ? 6 : 0) + (side === 0 ? 0 : overhang(t, len, along) / 4) + crowding(box, ctx)
+        const cost =
+          (side === 0 ? 0 : 40) +
+          (level ? 0 : 12) +
+          Math.abs(mid - total / 2) / 12 +
+          (k === runs.length - 1 ? 6 : 0) +
+          (side === 0 ? 0 : overhang(t, len, along) / 4) +
+          crowding(box, ctx)
         if (!best || cost < best.cost) best = { spot: { x: cx, y: cy, width: size.width, lines: size.lines }, cost }
       }
     }

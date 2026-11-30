@@ -53,7 +53,12 @@ export function Editor({
     if (done.current) return
     done.current = true
     const el = first.current
-    onDone({ text, label, summary, ...(editing.kind === 'text' && el ? { size: { width: Math.ceil(el.offsetWidth) + TEXT_SLACK, height: Math.ceil(el.offsetHeight) } } : {}) })
+    onDone({
+      text,
+      label,
+      summary,
+      ...(editing.kind === 'text' && el ? { size: { width: Math.ceil(el.offsetWidth) + TEXT_SLACK, height: Math.ceil(el.offsetHeight) } } : {}),
+    })
   }
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (root.current?.contains(event.relatedTarget as Node | null)) return
@@ -99,7 +104,15 @@ export function Editor({
                   }
                 }}
               />
-              <textarea className={styles.summary} name="part-summary" aria-label="Summary" placeholder="Summary" value={summary} maxLength={LAYER_LIMITS.partSummary} onChange={(e) => setSummary(e.target.value)} />
+              <textarea
+                className={styles.summary}
+                name="part-summary"
+                aria-label="Summary"
+                placeholder="Summary"
+                value={summary}
+                maxLength={LAYER_LIMITS.partSummary}
+                onChange={(e) => setSummary(e.target.value)}
+              />
             </div>
             <YoursEdge selected />
           </>

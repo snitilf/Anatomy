@@ -31,7 +31,10 @@ test('Alt with the arrows steps from a connection to the part at its end', async
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill('proposes a payout')
-  await menu.getByRole('option', { name: /^proposes a payout/ }).first().click()
+  await menu
+    .getByRole('option', { name: /^proposes a payout/ })
+    .first()
+    .click()
   await expect(here(page)).toHaveText('proposes a payout')
   await page.keyboard.press('Alt+ArrowRight')
   await expect(here(page)).toHaveText('Payout preview')

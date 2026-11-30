@@ -22,9 +22,17 @@ export const TOPICS: readonly TopicSpec[] = [
   { name: 'honesty', when: 'Before a first board: source kinds, planned parts, and claims.', sections: ['Honesty rules'] },
   { name: 'writing', when: 'Before a first board: parts, connections, groups, IDs, and text.', sections: ['What a board is for', 'Writing rules'] },
   { name: 'scenarios', when: 'When you write walkthroughs.', sections: ['Scenarios'] },
-  { name: 'revise', when: 'When a board exists and you change it or answer feedback.', sections: ['Updating a board and answering feedback', 'Revise with a patch'] },
+  {
+    name: 'revise',
+    when: 'When a board exists and you change it or answer feedback.',
+    sections: ['Updating a board and answering feedback', 'Revise with a patch'],
+  },
   { name: 'feedback-format', when: 'When you answer feedback: every item type and the responses block.', sections: ['The feedback file'] },
-  { name: 'checklist', when: 'Before you hand over a board, and always when you cannot run the script.', sections: ['Checklist before you hand over the file'] },
+  {
+    name: 'checklist',
+    when: 'Before you hand over a board, and always when you cannot run the script.',
+    sections: ['Checklist before you hand over the file'],
+  },
   { name: 'example', when: 'When you want to see a whole valid board.', sections: ['Minimal valid example'] },
 ]
 
@@ -37,7 +45,10 @@ function sections(guide: string, numbered = false): Map<string, string> {
   for (const part of guide.replace(/\r\n/g, '\n').split(/^(?=## )/m)) {
     if (!part.startsWith('## ')) continue
     const heading = part.slice(0, part.indexOf('\n') === -1 ? part.length : part.indexOf('\n'))
-    const title = heading.slice(3).replace(/^\d+\.\s+/, '').trim()
+    const title = heading
+      .slice(3)
+      .replace(/^\d+\.\s+/, '')
+      .trim()
     found.set(title, (numbered ? part : part.replace(/^## \d+\.\s+/, '## ')).trimEnd())
   }
   return found
@@ -65,7 +76,10 @@ export function splitGuide(guide: string): Topic[] {
  */
 export function agentGuide(guide: string): string {
   const keep = new Set(TOPICS.flatMap((t) => t.sections))
-  return `${[...sections(guide, true)].filter(([title]) => keep.has(title)).map(([, text]) => text).join('\n\n')}\n`
+  return `${[...sections(guide, true)]
+    .filter(([title]) => keep.has(title))
+    .map(([, text]) => text)
+    .join('\n\n')}\n`
 }
 
 /** The topic index, one line per topic, as the README and `anatomy topic` give it. */

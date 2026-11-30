@@ -51,7 +51,9 @@ describe('readLayer', () => {
 
   it('rejects a __proto__ key, out-of-range numbers, unknown keys inside a known field, and too many items, without polluting', () => {
     const layer = emptyLayer('x')
-    const direct = JSON.parse('{"format":"anatomy-layer","schemaVersion":2,"boardId":"x","positions":{"__proto__":{"x":1,"y":2}},"sizes":{},"notes":[],"links":[],"marks":[],"proposals":[],"reconnects":[],"archive":[]}')
+    const direct = JSON.parse(
+      '{"format":"anatomy-layer","schemaVersion":2,"boardId":"x","positions":{"__proto__":{"x":1,"y":2}},"sizes":{},"notes":[],"links":[],"marks":[],"proposals":[],"reconnects":[],"archive":[]}',
+    )
     expect(readLayer(direct).ok).toBe(false)
     expect(({} as Record<string, unknown>).x).toBeUndefined()
     expect(readLayer({ ...layer, positions: { a: { x: 1e6, y: 0 } } }).ok).toBe(false)

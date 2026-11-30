@@ -17,7 +17,12 @@ const DRAW_MS = 300
 const drawEase = (el: Element) => getComputedStyle(el).getPropertyValue('--ease-out').trim() || 'ease-out'
 
 /** The lengths of an SVG dash pattern such as `6 4`. Empty for a solid line. */
-const dashLengths = (dash: string) => dash.split(/[\s,]+/).filter(Boolean).map(parseFloat).filter((n) => n > 0)
+const dashLengths = (dash: string) =>
+  dash
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map(parseFloat)
+    .filter((n) => n > 0)
 
 /**
  * The dash that draws a line of `screen` pixels from its start, and the offset that hides all of it. The line's own dash
@@ -156,7 +161,12 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           data-kind={data.kind}
           data-edited={data.edited || undefined}
           data-revision={data.revision}
-          style={{ transform: `translate(-50%, -50%) translate(${data.labelX}px, ${data.labelY}px)`, ...(data.labelHidden ? {} : { '--label-width': `${data.labelWidth}px` }) } as CSSProperties}
+          style={
+            {
+              transform: `translate(-50%, -50%) translate(${data.labelX}px, ${data.labelY}px)`,
+              ...(data.labelHidden ? {} : { '--label-width': `${data.labelWidth}px` }),
+            } as CSSProperties
+          }
           title={text}
           aria-hidden="true"
           onClick={() => dispatch({ type: 'select', selection: { type: 'relationship', id: data.relationshipId } })}

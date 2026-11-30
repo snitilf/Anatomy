@@ -11,7 +11,18 @@ async function openWithMarks(page: Page) {
   const own = layer as unknown as Record<string, unknown>
   own.notes = []
   own.answers = []
-  own.proposals = [{ id: 'part-ratelimit1', label: 'Rate limiter', summary: 'Caps how many links one visitor can create.', x: 1400, y: 0, width: 240, height: 112, createdAt: AT }]
+  own.proposals = [
+    {
+      id: 'part-ratelimit1',
+      label: 'Rate limiter',
+      summary: 'Caps how many links one visitor can create.',
+      x: 1400,
+      y: 0,
+      width: 240,
+      height: 112,
+      createdAt: AT,
+    },
+  ]
   own.links = [
     { id: 'link-mine00001', from: 'web-form', to: 'link-cache', label: 'Warms the cache', createdAt: AT },
     { id: 'link-mine00002', from: 'create-endpoint', to: 'part-ratelimit1', label: 'Asks first', createdAt: AT },
@@ -68,13 +79,19 @@ test("the user's link and the user's part share one dash and dot, which no agent
   await expect(userCard).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
   await expect(page.locator('.react-flow__node[data-id="link-store"] [data-card]')).toHaveCSS('border-top-style', 'dashed')
   const agentDashes = await page.evaluate(() =>
-    [...document.querySelectorAll<SVGPathElement>('.react-flow__edge g:not([data-mine]) path.react-flow__edge-path')].map((p) => getComputedStyle(p).strokeDasharray),
+    [...document.querySelectorAll<SVGPathElement>('.react-flow__edge g:not([data-mine]) path.react-flow__edge-path')].map(
+      (p) => getComputedStyle(p).strokeDasharray,
+    ),
   )
   expect(agentDashes.length).toBeGreaterThan(0)
   for (const dash of agentDashes) expect(dash.replace(/px|,/g, '')).not.toBe('7 3 1.5 3')
 
   // Selected, the part keeps its dash and dot, in the accent.
-  await page.getByRole('complementary').getByRole('button', { name: /^Rate limiter/ }).first().click()
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /^Rate limiter/ })
+    .first()
+    .click()
   await expect(page.locator('.react-flow__node[data-id="part-ratelimit1"]')).toHaveClass(/selected/)
   await expect(page.locator(proposalEdge)).toHaveCSS('stroke', await accent(page))
   expect((await dashOnScreen(page, proposalEdge))?.length).toBe(4)
@@ -84,10 +101,18 @@ test('a part of the user that was just clicked keeps the accent edge while the p
   await page.setViewportSize({ width: 1440, height: 900 })
   await openWithMarks(page)
   // Bring the part into view at a readable zoom, then click it on the map and leave the pointer there.
-  await page.getByRole('complementary').getByRole('button', { name: /^Rate limiter/ }).first().click()
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /^Rate limiter/ })
+    .first()
+    .click()
   await page.keyboard.press('Escape')
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
-  await page.getByRole('complementary').getByRole('button', { name: /^Rate limiter/ }).first().click()
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /^Rate limiter/ })
+    .first()
+    .click()
   await page.keyboard.press('Shift+Digit2')
   const node = page.locator('.react-flow__node[data-id="part-ratelimit1"]')
   await expect.poll(async () => (await node.boundingBox())?.width ?? 0).toBeGreaterThan(150)
@@ -113,7 +138,11 @@ test('with forced colors the edge of the user part keeps its gaps, in system col
   await expect(page.locator(proposalEdge)).toHaveCSS('stroke', await systemColor(page, 'CanvasText'))
   await expect.poll(() => dashOnScreen(page, proposalEdge)).toEqual([7, 3, 1.5, 3])
   await expect(page.locator('.react-flow__node[data-id="link-store"] [data-card]')).toHaveCSS('border-top-style', 'dashed')
-  await page.getByRole('complementary').getByRole('button', { name: /^Rate limiter/ }).first().click()
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /^Rate limiter/ })
+    .first()
+    .click()
   await expect(page.locator(proposalEdge)).toHaveCSS('stroke', await systemColor(page, 'Highlight'))
 })
 

@@ -21,7 +21,15 @@ interface Line {
 const round = (n: number) => Math.round(n * 2) / 2
 
 function same(a: Measured, b: Measured): boolean {
-  return a.centerX === b.centerX && a.centerY === b.centerY && a.lines.length === b.lines.length && a.lines.every((l, i) => l.left === must(b.lines[i]).left && l.top === must(b.lines[i]).top && l.width === must(b.lines[i]).width && l.height === must(b.lines[i]).height)
+  return (
+    a.centerX === b.centerX &&
+    a.centerY === b.centerY &&
+    a.lines.length === b.lines.length &&
+    a.lines.every(
+      (l, i) =>
+        l.left === must(b.lines[i]).left && l.top === must(b.lines[i]).top && l.width === must(b.lines[i]).width && l.height === must(b.lines[i]).height,
+    )
+  )
 }
 
 /**
@@ -46,7 +54,12 @@ export function LabelCutout({ tint, children }: { tint: string; children: ReactN
       if (scale <= 0) return
       const next = [...span.getClientRects()]
         .filter((r) => r.width > 0 && r.height > 0)
-        .map((r) => ({ left: round((r.left - box.left) / scale), top: round((r.top - box.top) / scale), width: round(r.width / scale), height: round(r.height / scale) }))
+        .map((r) => ({
+          left: round((r.left - box.left) / scale),
+          top: round((r.top - box.top) / scale),
+          width: round(r.width / scale),
+          height: round(r.height / scale),
+        }))
       const measured = { lines: next, centerX: pill.offsetWidth / 2, centerY: pill.offsetHeight / 2 }
       setMeasured((prev) => (same(prev, measured) ? prev : measured))
     }
@@ -60,9 +73,20 @@ export function LabelCutout({ tint, children }: { tint: string; children: ReactN
   return (
     <>
       {lines.map((line, i) => (
-        <span key={i} className={styles.backdrop} data-cutout="" aria-hidden="true" style={{ left: line.left, top: line.top, width: line.width, height: line.height }}>
+        <span
+          key={i}
+          className={styles.backdrop}
+          data-cutout=""
+          aria-hidden="true"
+          style={{ left: line.left, top: line.top, width: line.width, height: line.height }}
+        >
           {areas.map((a, j) => (
-            <span key={j} className={styles.tint} data-tint="" style={{ left: centerX + a.left - line.left, top: centerY + a.top - line.top, width: a.width, height: a.height }} />
+            <span
+              key={j}
+              className={styles.tint}
+              data-tint=""
+              style={{ left: centerX + a.left - line.left, top: centerY + a.top - line.top, width: a.width, height: a.height }}
+            />
           ))}
         </span>
       ))}

@@ -140,7 +140,12 @@ describe('apply assigns missing IDs', () => {
 
   it('takes a free ID when the slug is taken, also by an item added earlier in the patch', () => {
     const r = apply([addPart(part), addPart({ ...part, label: 'Queue!' }), addPart({ ...part, label: 'Payment' })])
-    expect(r.board().components.slice(-3).map((c: Json) => c.id)).toEqual(['queue', 'queue-2', 'payment-2'])
+    expect(
+      r
+        .board()
+        .components.slice(-3)
+        .map((c: Json) => c.id),
+    ).toEqual(['queue', 'queue-2', 'payment-2'])
     expect(r.stdout).toContain('ops[1] ID: queue-2')
   })
 
@@ -160,7 +165,12 @@ describe('apply assigns missing IDs', () => {
     const link = { from: 'cart', to: 'api', kind: 'calls', label: 'prices', source: { kind: 'agent-explanation' } }
     const r = apply([addPart(link, '/relationships'), addPart(link, '/relationships')])
     expect(r.code, r.stdout).toBe(0)
-    expect(r.board().relationships.slice(-2).map((x: Json) => x.id)).toEqual(['cart-to-api', 'cart-to-api-2'])
+    expect(
+      r
+        .board()
+        .relationships.slice(-2)
+        .map((x: Json) => x.id),
+    ).toEqual(['cart-to-api', 'cart-to-api-2'])
   })
 
   it('still refuses an added item that has neither an ID nor a label', () => {
@@ -178,7 +188,9 @@ describe('apply assigns missing IDs', () => {
   })
 
   it('never gives an item the ID of one that the same patch removed, because the notes stay attached by ID', () => {
-    const s = setup((b) => b.components.push({ ...part, id: 'queue' }), { '.anatomy/patch.json': JSON.stringify([{ op: 'remove', path: '/components/queue' }, addPart(part)]) })
+    const s = setup((b) => b.components.push({ ...part, id: 'queue' }), {
+      '.anatomy/patch.json': JSON.stringify([{ op: 'remove', path: '/components/queue' }, addPart(part)]),
+    })
     const r = s.run('apply')
     expect(r.code, r.stdout).toBe(0)
     expect(s.board().components.map((c: Json) => c.id)).not.toContain('queue')
@@ -187,7 +199,19 @@ describe('apply assigns missing IDs', () => {
   })
 
   it('never gives an item the ID of one that a replaced list held', () => {
-    const s = setup((b) => b.groups.push({ id: 'data', label: 'Data' }), { '.anatomy/patch.json': JSON.stringify([{ op: 'replace', path: '/groups', value: [{ id: 'backend', label: 'Backend' }, { id: 'frontend', label: 'Frontend' }] }, addPart({ label: 'Data' }, '/groups')]) })
+    const s = setup((b) => b.groups.push({ id: 'data', label: 'Data' }), {
+      '.anatomy/patch.json': JSON.stringify([
+        {
+          op: 'replace',
+          path: '/groups',
+          value: [
+            { id: 'backend', label: 'Backend' },
+            { id: 'frontend', label: 'Frontend' },
+          ],
+        },
+        addPart({ label: 'Data' }, '/groups'),
+      ]),
+    })
     const r = s.run('apply')
     expect(r.code, r.stdout).toBe(0)
     expect(s.board().groups.at(-1).id).toBe('data-2')
@@ -202,7 +226,11 @@ describe('apply assigns missing IDs', () => {
   })
 
   it('keeps an ID the patch gives', () => {
-    expect(apply([addPart({ ...part, id: 'jobs' })]).board().components.at(-1).id).toBe('jobs')
+    expect(
+      apply([addPart({ ...part, id: 'jobs' })])
+        .board()
+        .components.at(-1).id,
+    ).toBe('jobs')
   })
 
   it('assigns IDs in a dry run too, and writes nothing', () => {
@@ -213,7 +241,12 @@ describe('apply assigns missing IDs', () => {
 
   it('respects "before" when the ID is assigned', () => {
     const r = apply([{ ...addPart(part), before: 'api' }])
-    expect(r.board().components.map((c: Json) => c.id).slice(0, 4)).toEqual(['cart', 'checkout', 'queue', 'api'])
+    expect(
+      r
+        .board()
+        .components.map((c: Json) => c.id)
+        .slice(0, 4),
+    ).toEqual(['cart', 'checkout', 'queue', 'api'])
   })
 
   it('counts the lines of the map past 50', () => {
@@ -399,7 +432,11 @@ describe('validate warns about connections with no explanation', () => {
   })
 
   it('is also printed by apply', () => {
-    const s = setup(() => {}, { '.anatomy/patch.json': JSON.stringify([addPart({ id: 'api-to-queue', from: 'api', to: 'warehouse', kind: 'calls', label: 'jobs', source: { kind: 'agent-explanation' } }, '/relationships')]) })
+    const s = setup(() => {}, {
+      '.anatomy/patch.json': JSON.stringify([
+        addPart({ id: 'api-to-queue', from: 'api', to: 'warehouse', kind: 'calls', label: 'jobs', source: { kind: 'agent-explanation' } }, '/relationships'),
+      ]),
+    })
     expect(s.run('apply').stdout).toContain('relationships: 1 connection has no explanation: api-to-queue.')
   })
 })

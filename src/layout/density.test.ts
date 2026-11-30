@@ -154,7 +154,10 @@ describe('tighter is still clean', () => {
 })
 
 /** Every test board, and the generated ones. */
-const everyBoard: [string, Board][] = [...boards, ...Array.from({ length: GENERATED_BOARDS }, (_, i) => [`generated ${i + 1}`, generatedBoard(i + 1)] as [string, Board])]
+const everyBoard: [string, Board][] = [
+  ...boards,
+  ...Array.from({ length: GENERATED_BOARDS }, (_, i) => [`generated ${i + 1}`, generatedBoard(i + 1)] as [string, Board]),
+]
 
 describe('a group reads left to right', () => {
   // A connection that follows the order of the file points right, to a later column, or straight down a stack of single
@@ -198,7 +201,10 @@ describe('a group has room for its far-view name', () => {
     const problems: string[] = []
     for (const [name, board] of boards) {
       const { cards, groups } = lay(board)
-      const blocks = [...Object.entries(groups).map(([id, r]) => ({ id: `group ${id}`, r })), ...board.components.filter((c) => c.group === undefined && cards[c.id]).map((c) => ({ id: c.id, r: cards[c.id]! }))]
+      const blocks = [
+        ...Object.entries(groups).map(([id, r]) => ({ id: `group ${id}`, r })),
+        ...board.components.filter((c) => c.group === undefined && cards[c.id]).map((c) => ({ id: c.id, r: cards[c.id]! })),
+      ]
       for (const [id, g] of Object.entries(groups)) {
         for (const b of blocks) {
           if (b.id === `group ${id}`) continue
@@ -214,13 +220,23 @@ describe('a group has room for its far-view name', () => {
 
 describe('the layout is a pure function of the board', () => {
   const all: [string, Board, () => Board][] = [
-    ...boards.map(([name]) => [name, (boards.find(([n]) => n === name) as [string, Board])[1], () => {
-      const text = boardSources[Object.keys(boardSources).find((p) => fileName(p) === name) as string] as string
-      const parsed = parseBoard(text)
-      if (!parsed.ok) throw new Error(name)
-      return parsed.board
-    }] as [string, Board, () => Board]),
-    ...Array.from({ length: GENERATED_BOARDS }, (_, i) => [`generated ${i + 1}`, generatedBoard(i + 1), () => generatedBoard(i + 1)] as [string, Board, () => Board]),
+    ...boards.map(
+      ([name]) =>
+        [
+          name,
+          (boards.find(([n]) => n === name) as [string, Board])[1],
+          () => {
+            const text = boardSources[Object.keys(boardSources).find((p) => fileName(p) === name) as string] as string
+            const parsed = parseBoard(text)
+            if (!parsed.ok) throw new Error(name)
+            return parsed.board
+          },
+        ] as [string, Board, () => Board],
+    ),
+    ...Array.from(
+      { length: GENERATED_BOARDS },
+      (_, i) => [`generated ${i + 1}`, generatedBoard(i + 1), () => generatedBoard(i + 1)] as [string, Board, () => Board],
+    ),
   ]
 
   // The boards in batches of 30, each with a generous timeout, so a busy machine slows a batch and never fails it.
@@ -236,7 +252,9 @@ describe('the layout is a pure function of the board', () => {
         if (JSON.stringify(laid.cards) !== JSON.stringify(second.cards)) problems.push(`${name}: a second layout differs`)
         for (const o of overlapsOf(board, laid)) problems.push(`${name}: ${o}`)
         const rects = Object.values(laid.cards)
-        for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) if (clearGap(rects[i]!, rects[j]!) < MIN_GAP) problems.push(`${name}: two cards ${clearGap(rects[i]!, rects[j]!)} px apart`)
+        for (let i = 0; i < rects.length; i++)
+          for (let j = i + 1; j < rects.length; j++)
+            if (clearGap(rects[i]!, rects[j]!) < MIN_GAP) problems.push(`${name}: two cards ${clearGap(rects[i]!, rects[j]!)} px apart`)
       }
       expect(problems.slice(0, 10)).toEqual([])
     })

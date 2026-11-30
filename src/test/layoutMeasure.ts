@@ -131,7 +131,8 @@ export function lines(board: Board, laid: Laid): Lines {
     const near = Math.min(...(segments.get(r.id) ?? []).map((s) => boxToSegment(box, s)))
     if (!(near <= 8)) problems.push(`${r.id}: label ${near.toFixed(1)} px from its line`)
     const b = laid.bounds
-    if (box.x < b.x || box.y < b.y || box.x + box.width > b.x + b.width || box.y + box.height > b.y + b.height) problems.push(`${r.id}: label outside the board`)
+    if (box.x < b.x || box.y < b.y || box.x + box.width > b.x + b.width || box.y + box.height > b.y + b.height)
+      problems.push(`${r.id}: label outside the board`)
   }
   for (let i = 0; i < pills.length; i++) {
     for (let j = i + 1; j < pills.length; j++) {

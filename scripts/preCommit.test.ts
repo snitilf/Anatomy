@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { testsFor } from './pre-commit.ts'
+import { formatTargets, testsFor } from './pre-commit.ts'
 
 describe('the pre-commit hook', () => {
   const files = new Set(['src/a.test.ts', 'src/b.test.tsx', 'src/my dir/c.test.ts', 'src/d.test.ts'])
@@ -20,5 +20,14 @@ describe('the pre-commit hook', () => {
 
   it('runs a test once when both it and its source are staged', () => {
     expect(testsFor(['src/a.ts', 'src/a.test.ts'], exists)).toEqual(['src/a.test.ts'])
+  })
+
+  it('checks the formatting of staged code and style files only', () => {
+    expect(formatTargets(['src/a.ts', 'src/b.tsx', 'src/c.module.css', 'README.md', 'schema/board.schema.json', 'scripts/x.mjs'])).toEqual([
+      'src/a.ts',
+      'src/b.tsx',
+      'src/c.module.css',
+      'scripts/x.mjs',
+    ])
   })
 })

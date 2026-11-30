@@ -161,8 +161,7 @@ export const response = z.strictObject({
   changed: z.array(boardId).max(LAYER_LIMITS.changed),
 })
 
-const archived = <T extends string, S extends z.ZodType>(type: T, item: S) =>
-  z.strictObject({ type: z.literal(type), item, response, archivedAt: isoDate })
+const archived = <T extends string, S extends z.ZodType>(type: T, item: S) => z.strictObject({ type: z.literal(type), item, response, archivedAt: isoDate })
 
 /** An item the agent resolved. It leaves the map but is kept, so it can be restored. */
 export const archiveEntry = z.discriminatedUnion('type', [

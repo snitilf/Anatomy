@@ -253,12 +253,7 @@ export function ShortList({ items, first = 2 }: { items: readonly string[]; firs
         ))}
       </ul>
       {rest > 0 && (
-        <button
-          type="button"
-          className={clsx(buttons.button, buttons.link, buttons.small, styles.more)}
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-        >
+        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? 'Show less' : `Show ${rest} more`}
         </button>
       )}

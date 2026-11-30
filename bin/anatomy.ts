@@ -4,7 +4,22 @@
 // (fmt and apply), and imports no network module.
 // Must stay first. See src/cli/jitless.ts.
 import '../src/cli/jitless.ts'
-import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runAnatomy, type ReadResult } from '../src/cli/anatomy.ts'
@@ -46,7 +61,8 @@ function read(path: string): ReadResult {
       if (count === 0) break
       length += count
     }
-    if (length > MAX_READ_BYTES) return { ok: false, missing: false, reason: `it has more than ${MAX_READ_BYTES.toLocaleString('en-US')} bytes, too large to be a board` }
+    if (length > MAX_READ_BYTES)
+      return { ok: false, missing: false, reason: `it has more than ${MAX_READ_BYTES.toLocaleString('en-US')} bytes, too large to be a board` }
     return { ok: true, text: buffer.toString('utf8', 0, length) }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code

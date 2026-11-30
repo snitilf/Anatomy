@@ -41,7 +41,10 @@ import { emptyHistory, remember, stepBack, stepForward, type History } from './h
  * What is selected. A bundle is the set of connections between two blocks of the far view. It is keyed by its two ends
  * (`id` is the key of the pair), never by an index, so it holds across layouts and reimports.
  */
-export type Selection = { type: 'board' } | { type: 'component' | 'relationship' | 'link' | 'mark' | 'proposal'; id: string } | { type: 'bundle'; id: string; a: string; b: string }
+export type Selection =
+  | { type: 'board' }
+  | { type: 'component' | 'relationship' | 'link' | 'mark' | 'proposal'; id: string }
+  | { type: 'bundle'; id: string; a: string; b: string }
 
 /** The selection of the bundle between two ends, as `bundleGroups` names them. */
 export const bundleSelection = (a: string, b: string): Selection => ({ type: 'bundle', id: bundleKey(a, b), a, b })
@@ -142,7 +145,8 @@ export const initialState: AppState = { warnings: [], history: emptyHistory }
 
 type Edit<T extends LayerAction['type']> = (layer: Layer, board: Board, action: Extract<LayerAction, { type: T }>) => Layer
 
-const onBoard = (b: Board, positions: Readonly<Record<string, Point>>) => Object.fromEntries(Object.entries(positions).filter(([id]) => b.components.some((c) => c.id === id)))
+const onBoard = (b: Board, positions: Readonly<Record<string, Point>>) =>
+  Object.fromEntries(Object.entries(positions).filter(([id]) => b.components.some((c) => c.id === id)))
 
 const EDITS: { [T in LayerAction['type']]: Edit<T> } = {
   noteAdded: (l, b, a) => addNote(l, b, { kind: a.kind, text: a.text, target: a.target }, a.now, a.id),
@@ -248,7 +252,8 @@ export function reducer(state: AppState, action: Action): AppState {
       const was = sameBoard ? old : undefined
       const changes = was ? diffBoards(was, board) : undefined
       // A revision that adds, removes, or changes parts or connections keeps every card where it was drawn.
-      const moves = changes !== undefined && [changes.added, changes.removed, changes.changed].some((c) => c.components.length > 0 || c.relationships.length > 0)
+      const moves =
+        changes !== undefined && [changes.added, changes.removed, changes.changed].some((c) => c.components.length > 0 || c.relationships.length > 0)
       // Otherwise no ghost is drawn, so the places of removed parts go.
       const placed = was && moves ? placeRevision(received, was, board) : { layer: dropRemovedPlaces(received, board) }
       const layer = placed.layer
@@ -299,7 +304,10 @@ export function reducer(state: AppState, action: Action): AppState {
       return action.problem ? { ...rest, boardProblem: action.problem } : rest
     }
     case 'openFailed':
-      return { ...state, openErrors: { fileName: action.fileName, errors: action.errors, ...(action.omitted === undefined ? {} : { omitted: action.omitted }) } }
+      return {
+        ...state,
+        openErrors: { fileName: action.fileName, errors: action.errors, ...(action.omitted === undefined ? {} : { omitted: action.omitted }) },
+      }
     case 'dismissErrors': {
       const { openErrors: _dropped, ...rest } = state
       return rest

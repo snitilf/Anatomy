@@ -114,7 +114,13 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
         return (
           <div key={g.key} className={styles.group} data-yours={g.yours || undefined}>
             <h3 className={styles.groupHead}>
-              <button type="button" className={clsx(rowStyles.row, styles.bleedRow, styles.groupToggle)} data-head={g.key} aria-expanded={!closed} onClick={() => toggle(g.key)}>
+              <button
+                type="button"
+                className={clsx(rowStyles.row, styles.bleedRow, styles.groupToggle)}
+                data-head={g.key}
+                aria-expanded={!closed}
+                onClick={() => toggle(g.key)}
+              >
                 <ChevronRight className={rowStyles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
                 <span className={styles.groupLabel} dir="auto">
                   {g.label}

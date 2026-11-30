@@ -36,8 +36,12 @@ export class SnapTargets {
   private readonly ys: Target[]
 
   constructor(cards: readonly Rect[]) {
-    this.xs = cards.flatMap((card) => [card.x, card.x + card.width / 2, card.x + card.width].map((value) => ({ value, card }))).sort((a, b) => a.value - b.value)
-    this.ys = cards.flatMap((card) => [card.y, card.y + card.height / 2, card.y + card.height].map((value) => ({ value, card }))).sort((a, b) => a.value - b.value)
+    this.xs = cards
+      .flatMap((card) => [card.x, card.x + card.width / 2, card.x + card.width].map((value) => ({ value, card })))
+      .sort((a, b) => a.value - b.value)
+    this.ys = cards
+      .flatMap((card) => [card.y, card.y + card.height / 2, card.y + card.height].map((value) => ({ value, card })))
+      .sort((a, b) => a.value - b.value)
   }
 
   /** The nearest target to any of the values, within reach. `shift` moves the value onto it. */

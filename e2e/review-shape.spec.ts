@@ -56,7 +56,10 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
 }
 
 const answers = (sidebar: Locator) => sidebar.getByRole('region', { name: 'Answers' })
-const itemOf = (sidebar: Locator, words: string) => answers(sidebar).locator('li').filter({ has: sidebar.page().getByText(words, { exact: true }) })
+const itemOf = (sidebar: Locator, words: string) =>
+  answers(sidebar)
+    .locator('li')
+    .filter({ has: sidebar.page().getByText(words, { exact: true }) })
 
 test('an item whose answer waits is listed once, under Answers, with its outdated or relinking line there', async ({ page }) => {
   const sidebar = await openReview(page)
@@ -133,10 +136,16 @@ for (const size of [
       expectEdge(await textLeft(answer), region.left + 20, `${where}: the answer`)
       expectEdge(await textLeft(item.getByRole('button', { name: 'Keep' })), region.left + 20, `${where}: Keep`)
       // The answer is the words the decision rests on, so it reads at the body size.
-      expect(await answer.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]), `${where}: the answer's size`).toEqual(['13px', '20px'])
+      expect(await answer.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]), `${where}: the answer's size`).toEqual([
+        '13px',
+        '20px',
+      ])
       // No line of the card runs past the right edge of the panel.
       const lines = await item.locator('p').evaluateAll((ps) =>
-        ps.map((p) => ({ text: (p.textContent ?? '').slice(0, 40), right: p.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(p).paddingRight) })),
+        ps.map((p) => ({
+          text: (p.textContent ?? '').slice(0, 40),
+          right: p.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(p).paddingRight),
+        })),
       )
       for (const line of lines) expect(line.right, `${where}: "${line.text}" ends inside the panel (${region.right})`).toBeLessThanOrEqual(region.right + 1)
       // Items are 16 apart.
@@ -197,7 +206,7 @@ test('J moves to the next answer, and Keep is one Tab from it', async ({ page })
  * card leaves the focus in it, and one that removes the card hands it to the card before or after.
  */
 
-test('Still true from the keyboard leaves the focus on the card\'s Keep', async ({ page }) => {
+test("Still true from the keyboard leaves the focus on the card's Keep", async ({ page }) => {
   const sidebar = await openReview(page)
   const card = itemOf(sidebar, DECLINED)
   await card.getByRole('button', { name: 'Still true' }).focus()
@@ -257,7 +266,7 @@ test('on a phone, Edit in a card opens the field in view, and the sheet stays at
   expect(edges.bottom, 'the field is above the bottom of the screen').toBeLessThanOrEqual(844)
 })
 
-test('Attach to on a note whose part left keeps the focus on the card\'s Keep', async ({ page }) => {
+test("Attach to on a note whose part left keeps the focus on the card's Keep", async ({ page }) => {
   const sidebar = await openReview(page)
   const card = itemOf(sidebar, RELINK_TEXT)
   await card.getByRole('button', { name: 'Attach to' }).focus()
@@ -281,7 +290,10 @@ test('Delete on a note whose part left hands the focus to the card before it', a
  * parts, so the Review shows the answered broken link and what changed.
  */
 const WARMS = 'Warms'
-const linkCard = (sidebar: Locator) => answers(sidebar).locator('li').filter({ has: sidebar.page().locator('[data-review-item="link-state02"]') })
+const linkCard = (sidebar: Locator) =>
+  answers(sidebar)
+    .locator('li')
+    .filter({ has: sidebar.page().locator('[data-review-item="link-state02"]') })
 async function openRevisedReview(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   const { board, text, layer } = await everyState()
@@ -305,7 +317,9 @@ async function openRevisedReview(page: Page) {
   next.items = next.items.filter((i) => i.about === undefined || !gone.has(i.about))
   next.scenarios = next.scenarios.map((sc) => ({ ...sc, steps: sc.steps.map((st) => ({ ...st, highlight: st.highlight.filter((h) => !gone.has(h)) })) }))
   next.components = [
-    ...next.components.filter((c) => c.id !== 'link-cache').map((c) => (c.id === 'create-endpoint' ? { ...c, summary: `${c.summary} It also checks the rate.` } : c)),
+    ...next.components
+      .filter((c) => c.id !== 'link-cache')
+      .map((c) => (c.id === 'create-endpoint' ? { ...c, summary: `${c.summary} It also checks the rate.` } : c)),
     { ...board.components.find((c) => c.id === 'code-generator')!, id: 'rate-limiter', label: 'Rate limiter' },
   ]
   next.relationships = next.relationships.filter((r) => !gone.has(r.id))
@@ -341,7 +355,10 @@ test('a broken link spotlights the part still on the board, and never fades the 
   const sidebar = await openRevisedReview(page)
   // What the spotlight writes into the page: the rules of the row under the pointer.
   const spotlight = () => page.evaluate(() => [...document.head.querySelectorAll('style')].map((el) => el.textContent ?? '').join('\n'))
-  await sidebar.getByRole('region', { name: 'Needs relinking' }).getByRole('button', { name: /^Broken link/ }).hover()
+  await sidebar
+    .getByRole('region', { name: 'Needs relinking' })
+    .getByRole('button', { name: /^Broken link/ })
+    .hover()
   expect(await spotlight()).toContain('data-id="web-form"')
   expect(await spotlight(), 'no line steps back').not.toContain('g[data-ends]:not(')
   await linkCard(sidebar).locator('[data-review-item]').hover()
@@ -349,7 +366,7 @@ test('a broken link spotlights the part still on the board, and never fades the 
   expect(await spotlight(), 'no line steps back').not.toContain('g[data-ends]:not(')
 })
 
-test('Attach to on an answered link whose part left keeps the focus on the card\'s Keep', async ({ page }) => {
+test("Attach to on an answered link whose part left keeps the focus on the card's Keep", async ({ page }) => {
   const sidebar = await openRevisedReview(page)
   const card = linkCard(sidebar)
   await card.getByRole('button', { name: 'Attach to' }).focus()
@@ -376,7 +393,11 @@ test('the headings of what changed are h4s named by their words alone, each over
   for (let i = 1; i < levels.length; i++) expect(levels[i]! - levels[i - 1]!, `heading ${i + 1} after heading ${i}`).toBeLessThanOrEqual(1)
   const changes = sidebar.getByRole('region', { name: /^Changed in revision/ })
   // Added: the new part. Changed: the part whose words changed. Removed: the part and its one connection.
-  for (const [name, count] of [['Added', 1], ['Changed', 1], ['Removed', 2]] as const) {
+  for (const [name, count] of [
+    ['Added', 1],
+    ['Changed', 1],
+    ['Removed', 2],
+  ] as const) {
     const heading = changes.getByRole('heading', { level: 4, name, exact: true })
     await expect(heading, name).toBeVisible()
     // The count is shown beside the words, and the list under the heading keeps its list role for screen readers.

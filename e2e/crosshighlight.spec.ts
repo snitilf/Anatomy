@@ -18,13 +18,17 @@ async function firstRow(page: Page) {
   return (await section.count()) > 0 ? section.locator('li').first() : undefined
 }
 
-for (const [name, file] of [['url shortener', SHORTENER], ['sixty parts', SIXTY]] as const) {
+for (const [name, file] of [
+  ['url shortener', SHORTENER],
+  ['sixty parts', SIXTY],
+] as const) {
   test(`hovering a flow row outlines the part and the line on the map, on ${name}`, async ({ page }) => {
     await open(page, file)
     // The part with the most lines on the board, so it has both kinds of row.
     const id = await page.evaluate(() => {
       const counts = new Map<string, number>()
-      for (const g of document.querySelectorAll('g[data-ends]')) for (const end of (g.getAttribute('data-ends') ?? '').split(' ')) counts.set(end, (counts.get(end) ?? 0) + 1)
+      for (const g of document.querySelectorAll('g[data-ends]'))
+        for (const end of (g.getAttribute('data-ends') ?? '').split(' ')) counts.set(end, (counts.get(end) ?? 0) + 1)
       return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
     })
     expect(id).not.toBe('')
@@ -39,13 +43,17 @@ for (const [name, file] of [['url shortener', SHORTENER], ['sixty parts', SIXTY]
       if (card) card.__same = true
     })
     await row!.hover()
-    const lit = await page.evaluate(() => [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('--accent-line') && s.textContent.includes('data-edge')))
+    const lit = await page.evaluate(() =>
+      [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('--accent-line') && s.textContent.includes('data-edge')),
+    )
     expect(lit).toBe(true)
     // Moving off the row clears it.
     await page.mouse.move(5, 5)
     const cleared = await page.evaluate(() => [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('data-edge')))
     expect(cleared).toBe(false)
-    const same = await page.evaluate(() => (document.querySelector('.react-flow__node [data-card]') as (HTMLElement & { __same?: boolean }) | null)?.__same === true)
+    const same = await page.evaluate(
+      () => (document.querySelector('.react-flow__node [data-card]') as (HTMLElement & { __same?: boolean }) | null)?.__same === true,
+    )
     expect(same).toBe(true)
   })
 }

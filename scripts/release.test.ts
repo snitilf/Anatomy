@@ -20,7 +20,13 @@ const usesOf = (workflow: string) => [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S
 
 describe('the files of a release', () => {
   it('exist', () => {
-    const files = [`docs/release-notes/${pkg.version}.md`, 'docs/release-checklist.md', 'scripts/package-release.ts', 'scripts/release/serve.mjs', 'scripts/release/README-run.txt']
+    const files = [
+      `docs/release-notes/${pkg.version}.md`,
+      'docs/release-checklist.md',
+      'scripts/package-release.ts',
+      'scripts/release/serve.mjs',
+      'scripts/release/README-run.txt',
+    ]
     expect(files.filter((file) => !existsSync(join(root, file)))).toEqual([])
   })
 })

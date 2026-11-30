@@ -427,7 +427,10 @@ describe('contrast matrix', () => {
 
 describe('grounds, wells, fields, and tracks', () => {
   it('paints a prompt well that reads as a well on the dialog or popover around it', () => {
-    const wells = [paintedWith('src/app/HowToDialog.module.css', '.prompt {', 'background'), paintedWith('src/app/SendMenu.module.css', '.promptBox {', 'background')]
+    const wells = [
+      paintedWith('src/app/HowToDialog.module.css', '.prompt {', 'background'),
+      paintedWith('src/app/SendMenu.module.css', '.promptBox {', 'background'),
+    ]
     const failures: string[] = []
     for (const [theme, block] of themes) {
       for (const well of wells) {
@@ -454,7 +457,8 @@ describe('grounds, wells, fields, and tracks', () => {
         const line = over(block, edge, fill)
         const onShell = contrastRatio(line, parseColor(token(block, '--panel')))
         const onField = contrastRatio(line, fill)
-        if (onShell < 1.35 || onField < 1.35) failures.push(`${theme}: ${path} ${selector} ${edge} (${onShell.toFixed(2)}:1 on the shell, ${onField.toFixed(2)}:1 on the field)`)
+        if (onShell < 1.35 || onField < 1.35)
+          failures.push(`${theme}: ${path} ${selector} ${edge} (${onShell.toFixed(2)}:1 on the shell, ${onField.toFixed(2)}:1 on the field)`)
       }
     }
     expect(failures).toEqual([])

@@ -57,7 +57,12 @@ test.describe('the icon of the page', () => {
           c.fillRect(0, 0, 1, 1)
           return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(',')
         }
-        return { seen: [...seen], corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]), accent: rgb(root.getPropertyValue('--accent')), ink: rgb(root.getPropertyValue('--fg')) }
+        return {
+          seen: [...seen],
+          corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]),
+          accent: rgb(root.getPropertyValue('--accent')),
+          ink: rgb(root.getPropertyValue('--fg')),
+        }
       }, svg)
       // One flat ink, the text color of the theme, on no tile: every solid pixel is the ink, and there is no accent.
       expect(result.seen).toEqual([result.ink])
@@ -78,7 +83,10 @@ test.describe('the theme color of the page', () => {
     })
   }
 
-  for (const [system, stored] of [['light', 'dark'], ['dark', 'light']] as const) {
+  for (const [system, stored] of [
+    ['light', 'dark'],
+    ['dark', 'light'],
+  ] as const) {
     test(`follows a stored ${stored} theme over the ${system} system theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: system })
       await page.addInitScript((value) => localStorage.setItem('anatomy:theme', value), stored)

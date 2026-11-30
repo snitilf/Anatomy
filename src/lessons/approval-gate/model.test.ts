@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  MAX_VERSION,
-  caption,
-  canEdit,
-  hasStaleApproval,
-  initialState,
-  readout,
-  step,
-  type LessonEvent,
-  type LessonState,
-} from './model'
+import { MAX_VERSION, caption, canEdit, hasStaleApproval, initialState, readout, step, type LessonEvent, type LessonState } from './model'
 
 const run = (events: LessonEvent[], from: LessonState = initialState) => events.reduce(step, from)
 

@@ -33,7 +33,8 @@ describe('the field sheet', () => {
 
   it('lists every allowed value and the limits an agent meets most', () => {
     for (const value of [...SOURCE_KINDS, ...RELATIONSHIP_KINDS, ...ITEM_KINDS, ...RESPONSE_STATUSES]) expect(sheet, value).toContain(value)
-    for (const limit of [LIMITS.label, LIMITS.summary, LIMITS.shortText, LIMITS.markdown, LIMITS.title, LIMITS.id, LIMITS.components]) expect(sheet).toContain(String(limit))
+    for (const limit of [LIMITS.label, LIMITS.summary, LIMITS.shortText, LIMITS.markdown, LIMITS.title, LIMITS.id, LIMITS.components])
+      expect(sheet).toContain(String(limit))
     expect(sheet).toContain('anatomy-board')
   })
 

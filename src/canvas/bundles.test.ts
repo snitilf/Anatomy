@@ -4,7 +4,18 @@ import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { placeCards } from '../layout/cards'
 import { bundleGroups, clusterOf, linesOf, countPairs } from './bundles'
-import { arrowOf, nearestBundle, type Bundle, visibleArrows, blocksOf, bundleWidth, BUNDLE_MAX_WIDTH, computeBundles, roundedPath, sharedBundles } from './bundleRoutes'
+import {
+  arrowOf,
+  nearestBundle,
+  type Bundle,
+  visibleArrows,
+  blocksOf,
+  bundleWidth,
+  BUNDLE_MAX_WIDTH,
+  computeBundles,
+  roundedPath,
+  sharedBundles,
+} from './bundleRoutes'
 
 const sixty = (): Board => {
   const r = parseBoard(sixtyText)
@@ -61,7 +72,10 @@ describe('counting pairs', () => {
   it('lists the pairs of groups with their connection ids, from the board alone', () => {
     const pairs = bundleGroups(board)
     expect(pairs.flatMap((p) => p.connectionIds).sort()).toEqual(
-      board.relationships.filter((r) => clusters.get(r.from) !== clusters.get(r.to)).map((r) => r.id).sort(),
+      board.relationships
+        .filter((r) => clusters.get(r.from) !== clusters.get(r.to))
+        .map((r) => r.id)
+        .sort(),
     )
     for (const p of pairs) expect(p.connectionIds.length).toBe(p.count)
     expect(pairs.some((p) => p.a.startsWith('group:') && p.b.startsWith('group:'))).toBe(true)
@@ -88,7 +102,10 @@ describe('counting pairs', () => {
   })
 
   it("counts the user's links in a bundle they share with the agent's lines", () => {
-    const map = new Map([['p', 'group:g'], ['q', 'group:h']])
+    const map = new Map([
+      ['p', 'group:g'],
+      ['q', 'group:h'],
+    ])
     const [pair] = countPairs(map, [
       { id: 'r1', from: 'p', to: 'q', mine: false },
       { id: 'link-1', from: 'p', to: 'q', mine: true },
@@ -195,7 +212,13 @@ describe('arrowheads at a crowded edge', () => {
 })
 
 describe('resolving a tap to a line', () => {
-  const line = (id: string, y: number) => ({ id, points: [{ x: 0, y }, { x: 100, y }] })
+  const line = (id: string, y: number) => ({
+    id,
+    points: [
+      { x: 0, y },
+      { x: 100, y },
+    ],
+  })
   const lines = [line('late', 5), line('early', 0)]
 
   it('picks the line nearest the point, whatever order the lines are drawn in', () => {
@@ -204,7 +227,14 @@ describe('resolving a tap to a line', () => {
   })
 
   it('measures to the corners of a line as well as its straight runs', () => {
-    const bent = { id: 'bent', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 80 }] }
+    const bent = {
+      id: 'bent',
+      points: [
+        { x: 0, y: 0 },
+        { x: 40, y: 0 },
+        { x: 40, y: 80 },
+      ],
+    }
     expect(nearestBundle([bent, line('flat', 30)], { x: 38, y: 60 }, 12)).toBe('bent')
   })
 

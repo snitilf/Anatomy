@@ -26,7 +26,8 @@ export function selectionOf(entry: UserItem): Selection {
 }
 
 /** Whether two selections point at the same thing. An item never selects a bundle, so the ids settle it. */
-export const sameSelection = (a: Selection | undefined, b: Selection): boolean => a !== undefined && a.type === b.type && (a.type === 'board' || a.id === (b as { id: string }).id)
+export const sameSelection = (a: Selection | undefined, b: Selection): boolean =>
+  a !== undefined && a.type === b.type && (a.type === 'board' || a.id === (b as { id: string }).id)
 
 /** The items whose answers still wait for a decision: answered, and not kept. */
 export function pendingAnswers(layer: Layer): UserItem[] {
@@ -78,10 +79,7 @@ export function hasChanges(changes: BoardDiff | undefined): changes is BoardDiff
 }
 
 function changeCount(d: BoardDiff): number {
-  return (
-    (d.boardChanged ? 1 : 0) +
-    [d.added, d.removed, d.changed].reduce((n, c) => n + c.components.length + c.relationships.length, 0)
-  )
+  return (d.boardChanged ? 1 : 0) + [d.added, d.removed, d.changed].reduce((n, c) => n + c.components.length + c.relationships.length, 0)
 }
 
 export function reviewCounts(board: Board | undefined, layer: Layer | undefined, changes: BoardDiff | undefined): ReviewCounts {
@@ -95,5 +93,13 @@ export function reviewCounts(board: Board | undefined, layer: Layer | undefined,
   const relinking = groups.needsRelinking.length + groups.brokenLinks.length
   const outdated = groups.outdated.length
   const changed = changes ? changeCount(changes) : 0
-  return { answers, archive, relinking, outdated, changes: changed, decisions: open + relinking + outdated, total: answers + archive + relinking + outdated + changed }
+  return {
+    answers,
+    archive,
+    relinking,
+    outdated,
+    changes: changed,
+    decisions: open + relinking + outdated,
+    total: answers + archive + relinking + outdated + changed,
+  }
 }

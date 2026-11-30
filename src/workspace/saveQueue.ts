@@ -50,10 +50,7 @@ export function createSaveQueue<T>(save: (value: T) => Promise<void>, delayMs = 
             // Keep the value unless a newer one arrived while saving.
             latest ??= job
             emit({
-              error:
-                error instanceof StorageError
-                  ? error
-                  : new StorageError('failed', 'Could not save.', { cause: error }),
+              error: error instanceof StorageError ? error : new StorageError('failed', 'Could not save.', { cause: error }),
             })
             return
           }

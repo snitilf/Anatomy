@@ -10,7 +10,12 @@ test.describe('Save as SVG', () => {
 
   test('the command menu saves the map as a standalone SVG named after the board', async ({ page }, testInfo) => {
     await open(page, SHORTENER)
-    const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { title: string; components: { label: string }[]; groups: { label: string }[]; relationships: unknown[] }
+    const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as {
+      title: string
+      components: { label: string }[]
+      groups: { label: string }[]
+      relationships: unknown[]
+    }
     await page.keyboard.press('ControlOrMeta+k')
     const menu = page.getByRole('dialog', { name: 'Command menu' })
     const download = page.waitForEvent('download')

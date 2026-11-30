@@ -88,7 +88,14 @@ describe('export files', () => {
   })
 
   it('never throws on bad input', () => {
-    for (const text of ['', 'nope', '[]', 'null', '{"format":"anatomy-export"}', '{"format":"anatomy-export","schemaVersion":1,"exportedAt":"2026-01-01T00:00:00.000Z","board":5,"overlay":null}']) {
+    for (const text of [
+      '',
+      'nope',
+      '[]',
+      'null',
+      '{"format":"anatomy-export"}',
+      '{"format":"anatomy-export","schemaVersion":1,"exportedAt":"2026-01-01T00:00:00.000Z","board":5,"overlay":null}',
+    ]) {
       expect(parseOpenedFile(text).ok).toBe(false)
     }
   })
@@ -103,7 +110,14 @@ describe('export files', () => {
 describe('problems of an export file', () => {
   it('keeps the count of problems the board check left out', () => {
     const board = clone(anatomyBoard()) as unknown as LooseJson
-    board.relationships = Array.from({ length: 40 }, (_, i) => ({ id: `r-${i}`, from: 'nowhere', to: 'nothing', kind: 'calls', label: 'x', source: { kind: 'agent-proposal' } }))
+    board.relationships = Array.from({ length: 40 }, (_, i) => ({
+      id: `r-${i}`,
+      from: 'nowhere',
+      to: 'nothing',
+      kind: 'calls',
+      label: 'x',
+      source: { kind: 'agent-proposal' },
+    }))
     const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: '2026-01-01T00:00:00.000Z', board, layer: {} }
     const opened = parseOpenedFile(JSON.stringify(file))
     if (opened.ok) throw new Error('expected the file to be rejected')

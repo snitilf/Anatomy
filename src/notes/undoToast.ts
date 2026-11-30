@@ -9,20 +9,24 @@ export function deletedToast(message: string, dispatch: Dispatch, store?: AppSto
   const history = store?.getState().history
   let unsubscribe = () => {}
   const id = toast(message, {
-    action: { label: 'Undo', onClick: () => {
-      if (!store || store.getState().history === history) {
-        onUndo?.()
-        dispatch({ type: 'undo' })
-      }
-      unsubscribe()
-    } },
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        if (!store || store.getState().history === history) {
+          onUndo?.()
+          dispatch({ type: 'undo' })
+        }
+        unsubscribe()
+      },
+    },
     onDismiss: () => unsubscribe(),
     onAutoClose: () => unsubscribe(),
   })
-  if (store) unsubscribe = store.subscribe((state) => {
-    if (state.history !== history) {
-      toast.dismiss(id)
-      unsubscribe()
-    }
-  })
+  if (store)
+    unsubscribe = store.subscribe((state) => {
+      if (state.history !== history) {
+        toast.dismiss(id)
+        unsubscribe()
+      }
+    })
 }

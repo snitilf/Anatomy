@@ -379,7 +379,12 @@ export function* geometrySteps(
       fresh.push(i)
       return
     }
-    const route: Route = { d: stays.path, points: stays.points as Point[], ...(stays.runs ? { runs: stays.runs as [Point, Point][] } : {}), ...(stays.crowded ? { crowded: true as const } : {}) }
+    const route: Route = {
+      d: stays.path,
+      points: stays.points as Point[],
+      ...(stays.runs ? { runs: stays.runs as [Point, Point][] } : {}),
+      ...(stays.crowded ? { crowded: true as const } : {}),
+    }
     stayed[i] = { id: end.id, from: end.from, to: end.to, text: texts.get(end.id) ?? '', route, stays }
   })
   const reach = (i: number) => {
@@ -426,7 +431,15 @@ export function* geometrySteps(
     roomy.push(pillBox(shape, LABEL_ROOM))
   }
   const edges = new Map<string, EdgeShape>()
-  const context: LabelContext = { cards: boxes, bands: groups.map(groupBand), taken, roomy, lines, own: -1, ...(boxes.length > 0 ? { frame: frameOf([...boxes, ...groups]) } : {}) }
+  const context: LabelContext = {
+    cards: boxes,
+    bands: groups.map(groupBand),
+    taken,
+    roomy,
+    lines,
+    own: -1,
+    ...(boxes.length > 0 ? { frame: frameOf([...boxes, ...groups]) } : {}),
+  }
   const shapeOf = (r: (typeof routes)[number], label: { x: number; y: number; width: number; lines: number; hidden?: true }): EdgeShape => ({
     id: r.id,
     from: r.from,
@@ -659,8 +672,15 @@ export function assembleGraph(
   const startsByPart = walkthroughStartsOf(board)
   const counts = new Map<string, { out: number; in: number }>()
   // A link with an end off the map has no line drawn, so the count on a card leaves it out too.
-  for (const r of linesOf(board, links.filter((l) => l.from in rects && l.to in rects), user.reconnects)) {
-    for (const [id, way] of [[r.from, 'out'], [r.to, 'in']] as const) {
+  for (const r of linesOf(
+    board,
+    links.filter((l) => l.from in rects && l.to in rects),
+    user.reconnects,
+  )) {
+    for (const [id, way] of [
+      [r.from, 'out'],
+      [r.to, 'in'],
+    ] as const) {
       const count = counts.get(id) ?? { out: 0, in: 0 }
       count[way]++
       counts.set(id, count)
@@ -722,7 +742,9 @@ export function assembleGraph(
       ariaLabel: groupLabel.get(c.group ?? '') ? `${c.label}, in ${groupLabel.get(c.group ?? '')}` : c.label,
       // After the summary, a part that a walkthrough starts at says so, since the marker on its corner is a picture.
       // A revision marker comes first, so it is heard before the summary it may be about.
-      domAttributes: { 'aria-description': `${marked ? `${marked.words} ` : ''}${c.summary}${starts.length > 0 ? ` ${startsLabel(starts)}.` : ''}${connectionsLabel(counts.get(c.id))}` } as NonNullable<Node['domAttributes']>,
+      domAttributes: {
+        'aria-description': `${marked ? `${marked.words} ` : ''}${c.summary}${starts.length > 0 ? ` ${startsLabel(starts)}.` : ''}${connectionsLabel(counts.get(c.id))}`,
+      } as NonNullable<Node['domAttributes']>,
     } satisfies Node<CardData>)
   })
 
@@ -759,7 +781,18 @@ export function assembleGraph(
         width: rect.width,
         height: rect.height,
         measured: { width: rect.width, height: rect.height },
-        data: { proposalId: p.id, width: rect.width, height: rect.height, far, label: p.label, summary: p.summary, summaryLines: summaryLinesFor({ label: p.label }, rect, noteCounts.get(p.id) ?? 0), noteCount: noteCounts.get(p.id) ?? 0, noteState: noteStates.get(p.id)?.state ?? 'unsent', noteStateCount: noteStates.get(p.id)?.count ?? noteCounts.get(p.id) ?? 0 },
+        data: {
+          proposalId: p.id,
+          width: rect.width,
+          height: rect.height,
+          far,
+          label: p.label,
+          summary: p.summary,
+          summaryLines: summaryLinesFor({ label: p.label }, rect, noteCounts.get(p.id) ?? 0),
+          noteCount: noteCounts.get(p.id) ?? 0,
+          noteState: noteStates.get(p.id)?.state ?? 'unsent',
+          noteStateCount: noteStates.get(p.id)?.count ?? noteCounts.get(p.id) ?? 0,
+        },
         selected: p.id === selectedProposal,
         ...(p.id === user.editing ? { className: 'editing' } : p.id === held ? { className: 'held' } : pushed?.has(p.id) ? { className: 'pushed' } : {}),
         connectable: true,
@@ -845,7 +878,11 @@ export function assembleGraph(
           edited: moved !== undefined,
           ...(moved ? { ghost: original.path } : {}),
           ...(marked
-            ? { revision: marked.kind, revisionAt: tabSide(shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, marked.kind, tabObstacles()), arriving: arriving.has(r.id) }
+            ? {
+                revision: marked.kind,
+                revisionAt: tabSide(shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, marked.kind, tabObstacles()),
+                arriving: arriving.has(r.id),
+              }
             : {}),
         },
       } satisfies Edge<EdgeData>),

@@ -158,7 +158,8 @@ function oversize(value: unknown): 'deep' | 'large' | undefined {
     const [current, depth] = next
     if (++nodes > PATCH_LIMITS.nodes) return 'large'
     if (depth > PATCH_LIMITS.depth) return 'deep'
-    if (current !== null && typeof current === 'object') for (const child of Array.isArray(current) ? current : Object.values(current)) stack.push([child, depth + 1])
+    if (current !== null && typeof current === 'object')
+      for (const child of Array.isArray(current) ? current : Object.values(current)) stack.push([child, depth + 1])
   }
   return undefined
 }
@@ -229,16 +230,34 @@ function readOp(raw: unknown): Op {
   if (typeof name !== 'string') return fail('missing-field', 'The "op" field is missing.', 'Use test, add, remove, replace, or respond.')
   if (!Object.hasOwn(OP_KEYS, name)) {
     const near = nearest(name, Object.keys(OP_KEYS))
-    return fail('bad-op', `Unknown operation ${show(name.slice(0, 40))}.`, near === undefined ? 'Use test, add, remove, replace, or respond.' : `Did you mean "${near}"?`)
+    return fail(
+      'bad-op',
+      `Unknown operation ${show(name.slice(0, 40))}.`,
+      near === undefined ? 'Use test, add, remove, replace, or respond.' : `Did you mean "${near}"?`,
+    )
   }
   const allowed = must(OP_KEYS[name])
   const extra = Object.keys(raw).filter((k) => !allowed.includes(k))
   if (extra.length > 0) {
     const near = nearest(must(extra[0]), allowed)
-    return fail('unknown-key', `A ${name} operation has no ${extra.map((k) => show(k.slice(0, 40))).join(', ')} field.`, near === undefined ? `It takes ${allowed.join(', ')}.` : `Did you mean "${near}"?`)
+    return fail(
+      'unknown-key',
+      `A ${name} operation has no ${extra.map((k) => show(k.slice(0, 40))).join(', ')} field.`,
+      near === undefined ? `It takes ${allowed.join(', ')}.` : `Did you mean "${near}"?`,
+    )
   }
   const kind = name as Op['op']
-  const op: Op = { op: kind, path: '', segments: [], has: { value: Object.hasOwn(raw, 'value') }, value: raw.value, for: undefined, before: undefined, status: undefined, text: undefined }
+  const op: Op = {
+    op: kind,
+    path: '',
+    segments: [],
+    has: { value: Object.hasOwn(raw, 'value') },
+    value: raw.value,
+    for: undefined,
+    before: undefined,
+    status: undefined,
+    text: undefined,
+  }
   if (kind !== 'respond') {
     op.path = text(raw, 'path', true) ?? ''
     op.segments = segmentsOf(op.path)
@@ -272,13 +291,18 @@ function locate(doc: Obj, segments: readonly string[]): Located {
     if (Array.isArray(current)) {
       const first = must(segments[0])
       if (i !== 1 || !isList(first)) {
-        return fail('not-addressable', `${show(must(segments[i - 1]))} is a list without IDs, so ${pathOf(segments, i + 1)} points at a position.`, `Replace the whole list at ${pathOf(segments, i)}.`)
+        return fail(
+          'not-addressable',
+          `${show(must(segments[i - 1]))} is a list without IDs, so ${pathOf(segments, i + 1)} points at a position.`,
+          `Replace the whole list at ${pathOf(segments, i)}.`,
+        )
       }
       const matches: number[] = []
       current.forEach((entry, index) => {
         if (idOf(entry) === segment) matches.push(index)
       })
-      if (matches.length > 1) return fail('ambiguous-id', `${show(segment)} is the ID of ${matches.length} items in ${first}.`, 'Run validate and make the IDs unique first.')
+      if (matches.length > 1)
+        return fail('ambiguous-id', `${show(segment)} is the ID of ${matches.length} items in ${first}.`, 'Run validate and make the IDs unique first.')
       const index = matches[0] ?? -1
       if (last) return { kind: 'item', listName: first, list: current, index, id: segment }
       if (index < 0) return notFoundItem(first, current, segment)
@@ -288,7 +312,8 @@ function locate(doc: Obj, segments: readonly string[]): Located {
     }
     if (isObj(current)) {
       const has = Object.hasOwn(current, segment)
-      if (last) return { kind: 'key', parent: current, key: segment, exists: has, idList: i === 0 && isList(segment) && (!has || Array.isArray(current[segment])) }
+      if (last)
+        return { kind: 'key', parent: current, key: segment, exists: has, idList: i === 0 && isList(segment) && (!has || Array.isArray(current[segment])) }
       if (!has) return notFoundKey(current, segment, trail, pathOf(segments, i))
       current = current[segment]
       trail.push(segment)
@@ -376,7 +401,8 @@ function dropReferences(doc: Obj, list: ListName, id: string, notes: Cascaded): 
   }
   const responses = doc.responses
   if (isObj(responses) && Array.isArray(responses.items)) {
-    for (const answer of responses.items) if (isObj(answer) && Array.isArray(answer.changed)) answer.changed = answer.changed.filter((changed) => changed !== id)
+    for (const answer of responses.items)
+      if (isObj(answer) && Array.isArray(answer.changed)) answer.changed = answer.changed.filter((changed) => changed !== id)
   }
 }
 
@@ -394,7 +420,8 @@ function referencesTo(doc: Obj, id: string): string[] {
   })
   each('items', (item, iid) => item.about === id && found.push(`items/${iid} (about)`))
   each('scenarios', (scenario, sid) => {
-    if (Array.isArray(scenario.steps) && scenario.steps.some((step) => isObj(step) && Array.isArray(step.highlight) && step.highlight.includes(id))) found.push(`scenarios/${sid} (highlight)`)
+    if (Array.isArray(scenario.steps) && scenario.steps.some((step) => isObj(step) && Array.isArray(step.highlight) && step.highlight.includes(id)))
+      found.push(`scenarios/${sid} (highlight)`)
   })
   return found
 }
@@ -426,7 +453,9 @@ export function diffBoards(before: Obj, after: Obj): string[] {
         const previous = old.get(name(entry))
         if (previous === undefined) lines.push(`+ ${key}/${name(entry)}`)
         else if (!deepEqual(previous, entry)) {
-          const fields = [...new Set([...Object.keys(previous), ...Object.keys(entry)])].filter((f) => !deepEqual(Object.hasOwn(previous, f) ? previous[f] : undefined, Object.hasOwn(entry, f) ? entry[f] : undefined))
+          const fields = [...new Set([...Object.keys(previous), ...Object.keys(entry)])].filter(
+            (f) => !deepEqual(Object.hasOwn(previous, f) ? previous[f] : undefined, Object.hasOwn(entry, f) ? entry[f] : undefined),
+          )
           for (const f of fields) lines.push(`~ ${key}/${name(entry)}.${f}`)
         }
       }
@@ -448,20 +477,31 @@ function revisionOf(doc: Obj): number | undefined {
 
 export function applyPatch(input: ApplyInput): ApplyResult {
   const stop = (...problems: OpProblem[]): ApplyResult => ({ ok: false, opErrors: problems, omittedOpErrors: 0, errors: [], omittedErrors: 0 })
-  const problem = (code: OpCode, message: string, hint?: string, path = ''): OpProblem => ({ op: undefined, path, code, message, ...(hint === undefined ? {} : { hint }) })
+  const problem = (code: OpCode, message: string, hint?: string, path = ''): OpProblem => ({
+    op: undefined,
+    path,
+    code,
+    message,
+    ...(hint === undefined ? {} : { hint }),
+  })
 
   // The patch
   const patchText = input.patchText.replace(/^﻿/, '')
-  if (new TextEncoder().encode(patchText).length > PATCH_LIMITS.bytes) return stop(problem('too-big', `The patch is larger than ${PATCH_LIMITS.bytes.toLocaleString('en-US')} bytes.`, 'Split it, or rewrite the board and run validate.'))
+  if (new TextEncoder().encode(patchText).length > PATCH_LIMITS.bytes)
+    return stop(
+      problem('too-big', `The patch is larger than ${PATCH_LIMITS.bytes.toLocaleString('en-US')} bytes.`, 'Split it, or rewrite the board and run validate.'),
+    )
   let rawOps: unknown
   try {
     rawOps = JSON.parse(patchText)
   } catch (error) {
     return stop(problem('patch-not-json', `The patch is not valid JSON: ${error instanceof Error ? error.message : String(error)}`))
   }
-  if (!Array.isArray(rawOps)) return stop(problem('patch-not-array', 'A patch is a JSON array of operations.', 'For example [{"op": "replace", "path": "/title", "value": "..."}].'))
+  if (!Array.isArray(rawOps))
+    return stop(problem('patch-not-array', 'A patch is a JSON array of operations.', 'For example [{"op": "replace", "path": "/title", "value": "..."}].'))
   if (rawOps.length === 0) return stop(problem('empty-patch', 'The patch has no operations.'))
-  if (rawOps.length > PATCH_LIMITS.ops) return stop(problem('too-many-ops', `The patch has ${rawOps.length} operations. The limit is ${PATCH_LIMITS.ops}.`, 'Rewrite the board and run validate.'))
+  if (rawOps.length > PATCH_LIMITS.ops)
+    return stop(problem('too-many-ops', `The patch has ${rawOps.length} operations. The limit is ${PATCH_LIMITS.ops}.`, 'Rewrite the board and run validate.'))
   const size = oversize(rawOps)
   if (size !== undefined) return stop(problem(size === 'deep' ? 'too-deep' : 'too-big', `The patch is nested too ${size === 'deep' ? 'deeply' : 'widely'}.`))
 
@@ -470,12 +510,22 @@ export function applyPatch(input: ApplyInput): ApplyResult {
   try {
     original = JSON.parse(input.boardText.replace(/^﻿/, ''))
   } catch (error) {
-    return stop(problem('board-not-json', `The board is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, 'Rewrite it, then run validate.'))
+    return stop(
+      problem('board-not-json', `The board is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, 'Rewrite it, then run validate.'),
+    )
   }
   if (!isObj(original)) return stop(problem('board-not-object', 'The board file must contain one JSON object.'))
   if (oversize(original) !== undefined) return stop(problem('board-too-deep', 'The board is nested too deeply to patch.', 'Rewrite it, then run validate.'))
   const from = revisionOf(original)
-  if (from === undefined) return stop(problem('no-revision', 'The board has no valid "revision", so there is nothing to raise.', 'Set "revision" to a whole number of 1 or more, or rewrite the board.', '/revision'))
+  if (from === undefined)
+    return stop(
+      problem(
+        'no-revision',
+        'The board has no valid "revision", so there is nothing to raise.',
+        'Set "revision" to a whole number of 1 or more, or rewrite the board.',
+        '/revision',
+      ),
+    )
   if (input.base !== undefined && input.base !== from) return stop(staleRevision(from, input.base, '--base'))
 
   const doc = structuredClone(original)
@@ -503,7 +553,11 @@ export function applyPatch(input: ApplyInput): ApplyResult {
     if (feedback.withdrawn.includes(id)) return fail('withdrawn-item', `The user withdrew ${show(id)}. Leave it out.`)
     if (!feedback.items.includes(id)) {
       const near = nearest(id, feedback.items)
-      return fail('unknown-feedback-item', `${show(id.slice(0, 80))} is not an item in feedback.json.`, near === undefined ? undefined : `Did you mean "${near}"?`)
+      return fail(
+        'unknown-feedback-item',
+        `${show(id.slice(0, 80))} is not an item in feedback.json.`,
+        near === undefined ? undefined : `Did you mean "${near}"?`,
+      )
     }
   }
 
@@ -517,8 +571,10 @@ export function applyPatch(input: ApplyInput): ApplyResult {
 
   const guardKey = (located: Extract<Located, { kind: 'key' }>, op: Op): void => {
     const [first] = op.segments
-    if (op.segments.length === 1 && first !== undefined && Object.hasOwn(RESERVED, first)) fail('reserved-path', `${pathOf(op.segments)} cannot be edited. ${RESERVED[first]}`)
-    if (located.key === 'id' && op.segments.length === 3 && isList(must(op.segments[0]))) fail('id-immutable', 'An ID never changes, because the notes of the user stay attached by it.', 'Remove the item and add a new one.')
+    if (op.segments.length === 1 && first !== undefined && Object.hasOwn(RESERVED, first))
+      fail('reserved-path', `${pathOf(op.segments)} cannot be edited. ${RESERVED[first]}`)
+    if (located.key === 'id' && op.segments.length === 3 && isList(must(op.segments[0])))
+      fail('id-immutable', 'An ID never changes, because the notes of the user stay attached by it.', 'Remove the item and add a new one.')
   }
 
   rawOps.forEach((raw, index) => {
@@ -534,14 +590,27 @@ export function applyPatch(input: ApplyInput): ApplyResult {
       }
       if (op.for !== undefined) checkFeedbackItem(op.for)
       const [first] = op.segments
-      if (op.op !== 'test' && first !== undefined && Object.hasOwn(RESERVED, first)) fail('reserved-path', `${pathOf(op.segments)} cannot be edited. ${RESERVED[first]}`)
+      if (op.op !== 'test' && first !== undefined && Object.hasOwn(RESERVED, first))
+        fail('reserved-path', `${pathOf(op.segments)} cannot be edited. ${RESERVED[first]}`)
       const located = locate(doc, op.segments)
       const partId = op.segments[1]
 
       if (op.op === 'test') {
-        const actual = located.kind === 'item' ? (located.index < 0 ? fail('not-found', `There is no ${SINGULAR[located.listName]} with the ID ${show(located.id)}.`) : located.list[located.index]) : located.exists ? located.parent[located.key] : fail('not-found', `${op.path} does not exist.`)
+        const actual =
+          located.kind === 'item'
+            ? located.index < 0
+              ? fail('not-found', `There is no ${SINGULAR[located.listName]} with the ID ${show(located.id)}.`)
+              : located.list[located.index]
+            : located.exists
+              ? located.parent[located.key]
+              : fail('not-found', `${op.path} does not exist.`)
         if (!deepEqual(actual, op.value)) {
-          if (op.path === '/revision') fail('stale-revision', `The board is at revision ${String(actual)}, but the patch expects ${JSON.stringify(op.value)}.`, 'Read the board again and make the patch from it.')
+          if (op.path === '/revision')
+            fail(
+              'stale-revision',
+              `The board is at revision ${String(actual)}, but the patch expects ${JSON.stringify(op.value)}.`,
+              'Read the board again and make the patch from it.',
+            )
           fail('test-failed', `The value at ${op.path} is not the one the patch expects.`, 'Read the board again and make the patch from it.')
         }
         return
@@ -552,7 +621,12 @@ export function applyPatch(input: ApplyInput): ApplyResult {
         if (op.op === 'add') fail('bad-target', `${op.path} names an item. To add one, use the list: ${pathOf(op.segments, 1)}.`)
         if (at < 0) return notFoundItem(listName, list, id)
         if (op.op === 'replace') {
-          if (!isObj(op.value) || op.value.id !== id) fail('id-mismatch', `The new value of ${op.path} must be an object with "id": ${show(id)}.`, 'An ID never changes. To rename, remove the item and add a new one.')
+          if (!isObj(op.value) || op.value.id !== id)
+            fail(
+              'id-mismatch',
+              `The new value of ${op.path} must be an object with "id": ${show(id)}.`,
+              'An ID never changes. To rename, remove the item and add a new one.',
+            )
           list[at] = structuredClone(op.value)
           touch(op, index, id)
           return
@@ -587,12 +661,21 @@ export function applyPatch(input: ApplyInput): ApplyResult {
           if (id === undefined) {
             const example = `"id": "${listName === 'components' ? 'payment' : 'new-item'}"`
             if (source === undefined) return fail('missing-id', 'A new item needs an "id" or a label to make one from.', `Add one, for example ${example}.`)
-            return fail('missing-id', `The ${NAME_FIELD[listName]} ${show(source.slice(0, 80))} has no letters or digits to make an ID from.`, `Add an "id", for example ${example}.`)
+            return fail(
+              'missing-id',
+              `The ${NAME_FIELD[listName]} ${show(source.slice(0, 80))} has no letters or digits to make an ID from.`,
+              `Add an "id", for example ${example}.`,
+            )
           }
           value = { ...value, id }
           assigned.push({ op: index, id })
         }
-        if (id !== undefined && taken.has(id)) return fail('duplicate-id', `The ID ${show(id.slice(0, 80))} is already used on the board. IDs are unique across the whole board.`, `Use a new ID, for example "${freeId(id, taken, LIMITS.id)}".`)
+        if (id !== undefined && taken.has(id))
+          return fail(
+            'duplicate-id',
+            `The ID ${show(id.slice(0, 80))} is already used on the board. IDs are unique across the whole board.`,
+            `Use a new ID, for example "${freeId(id, taken, LIMITS.id)}".`,
+          )
         let position = list.length
         if (op.before !== undefined) {
           position = list.findIndex((entry) => idOf(entry) === op.before)
@@ -625,12 +708,24 @@ export function applyPatch(input: ApplyInput): ApplyResult {
   const responsesBefore = isObj(doc.responses) ? doc.responses : undefined
   const sameFeedback = feedback !== undefined && feedback !== 'unreadable' && responsesBefore?.respondsTo === feedback.id
   const earlier = new Map<string, Obj>()
-  if (sameFeedback && Array.isArray(responsesBefore?.items)) for (const entry of responsesBefore.items) if (isObj(entry) && typeof entry.feedbackId === 'string') earlier.set(entry.feedbackId, entry)
+  if (sameFeedback && Array.isArray(responsesBefore?.items))
+    for (const entry of responsesBefore.items) if (isObj(entry) && typeof entry.feedbackId === 'string') earlier.set(entry.feedbackId, entry)
   for (const [id, entry] of touches) {
-    if (!answers.has(id) && !earlier.has(id)) opErrors.push({ op: entry.first, path: id, code: 'for-unanswered', message: `An edit says it is for ${show(id)}, but no operation answers it.`, hint: `Add {"op": "respond", "for": "${id}", "status": "adopted", "text": "..."}.` })
+    if (!answers.has(id) && !earlier.has(id))
+      opErrors.push({
+        op: entry.first,
+        path: id,
+        code: 'for-unanswered',
+        message: `An edit says it is for ${show(id)}, but no operation answers it.`,
+        hint: `Add {"op": "respond", "for": "${id}", "status": "adopted", "text": "..."}.`,
+      })
   }
   if ((answers.size > 0 || touches.size > 0) && opErrors.length === 0 && feedback !== undefined && feedback !== 'unreadable') {
-    const onBoard = new Set([...(Array.isArray(doc.components) ? doc.components : []), ...(Array.isArray(doc.relationships) ? doc.relationships : [])].flatMap((entry) => idOf(entry) ?? []))
+    const onBoard = new Set(
+      [...(Array.isArray(doc.components) ? doc.components : []), ...(Array.isArray(doc.relationships) ? doc.relationships : [])].flatMap(
+        (entry) => idOf(entry) ?? [],
+      ),
+    )
     const items: Obj[] = [...earlier.values()].map((entry) => structuredClone(entry))
     for (const id of new Set([...answers.keys(), ...touches.keys()])) {
       let item = items.find((entry) => entry.feedbackId === id)
@@ -653,7 +748,8 @@ export function applyPatch(input: ApplyInput): ApplyResult {
   // The result
   setOwn(doc, 'revision', from + 1)
   const diff = diffBoards(original, doc)
-  if (diff.length === 0 && opErrors.length === 0) opErrors.push({ op: undefined, path: '', code: 'no-change', message: 'The patch changes nothing on the board.', hint: 'It may have been applied before.' })
+  if (diff.length === 0 && opErrors.length === 0)
+    opErrors.push({ op: undefined, path: '', code: 'no-change', message: 'The patch changes nothing on the board.', hint: 'It may have been applied before.' })
 
   const text = `${JSON.stringify(inSchemaOrder(doc), null, 2)}\n`
   const parsed = parseBoard(text, { knownLessons: LESSON_IDS })
@@ -691,5 +787,11 @@ export function applyPatch(input: ApplyInput): ApplyResult {
 }
 
 function staleRevision(actual: number, expected: number, path: string): OpProblem {
-  return { op: undefined, path, code: 'stale-revision', message: `The board is at revision ${actual}, but the patch expects ${expected}.`, hint: 'Read the board again and make the patch from it.' }
+  return {
+    op: undefined,
+    path,
+    code: 'stale-revision',
+    message: `The board is at revision ${actual}, but the patch expects ${expected}.`,
+    hint: 'Read the board again and make the patch from it.',
+  }
 }

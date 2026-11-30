@@ -33,7 +33,9 @@ describe('fieldChanges', () => {
     // The refund board puts its first part in "Team screens". The group is named in words, not by its ID.
     const regrouped = clone(board)
     regrouped.components[0]!.group = 'refund-logic'
-    expect(fieldChanges(board, regrouped, { type: 'component', id: regrouped.components[0]!.id })).toEqual([{ field: 'group', before: 'Team screens', after: 'Refund logic' }])
+    expect(fieldChanges(board, regrouped, { type: 'component', id: regrouped.components[0]!.id })).toEqual([
+      { field: 'group', before: 'Team screens', after: 'Refund logic' },
+    ])
   })
 
   it('compares the title, goal, and scope of the board', () => {
@@ -60,6 +62,8 @@ describe('fieldChanges', () => {
     const next = clone(board)
     next.components[0]!.explanation = 'Now it explains itself.'
     delete (board.components[0] as { explanation?: string }).explanation
-    expect(fieldChanges(board, next, { type: 'component', id: next.components[0]!.id })).toEqual([{ field: 'explanation', before: '', after: 'Now it explains itself.' }])
+    expect(fieldChanges(board, next, { type: 'component', id: next.components[0]!.id })).toEqual([
+      { field: 'explanation', before: '', after: 'Now it explains itself.' },
+    ])
   })
 })

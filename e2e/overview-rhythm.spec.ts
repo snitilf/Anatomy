@@ -150,9 +150,11 @@ for (const board of BOARDS) {
       await test.step('the space the eye reads between sections varies by at most 6 across the page', async () => {
         const gaps = await inkGaps(page)
         const values = gaps.map((g) => g.gap)
-        expect(Math.max(...values) - Math.min(...values), `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(3)
+        expect(
+          Math.max(...values) - Math.min(...values),
+          `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`,
+        ).toBeLessThanOrEqual(3)
       })
-
     })
 
     test(`${where}: every text, glyph, and figure sits on one of two left edges and two right edges per column`, async ({ page }) => {
@@ -304,7 +306,9 @@ function edges(page: Page) {
         ...all('[data-row^="between:"]:not([data-row="between:more"]) [class*="pairEnds"] > span:first-child'),
       ].map((el) => tag(el, own(el).left)),
       glyphs: [
-        ...all('[data-head] > svg:first-child, [data-row^="between:"] > svg:first-child, [data-row^="walk:"] > svg:first-child, [data-row^="lesson:"] > svg:first-child').map((el) => tag(el, center(el))),
+        ...all(
+          '[data-head] > svg:first-child, [data-row^="between:"] > svg:first-child, [data-row^="walk:"] > svg:first-child, [data-row^="lesson:"] > svg:first-child',
+        ).map((el) => tag(el, center(el))),
         ...all('section li:not([class])')
           .filter((li) => li.closest('ul')?.querySelector(':scope > li > button') === null)
           .map((li) => ({ ...tag(li, dot(li)), what: `bullet of "${(li.textContent ?? '').slice(0, 24)}"` })),
@@ -375,9 +379,9 @@ test('the focused filter draws one ring, and / leaves its heading row 28 tall', 
   await page.keyboard.press('/')
   const input = overview.getByRole('searchbox', { name: 'Filter parts' })
   await expect(input).toBeFocused()
-  const rings = await overview.locator('[data-section="parts"] label').evaluate((label) =>
-    [label, ...label.querySelectorAll('*')].filter((el) => getComputedStyle(el).boxShadow !== 'none').map((el) => el.tagName),
-  )
+  const rings = await overview
+    .locator('[data-section="parts"] label')
+    .evaluate((label) => [label, ...label.querySelectorAll('*')].filter((el) => getComputedStyle(el).boxShadow !== 'none').map((el) => el.tagName))
   expect(rings, 'elements that draw a ring inside the filter').toEqual(['LABEL'])
   const after = await row.boundingBox()
   expectNear(after!.height, 28, 'the Parts heading row with the filter focused')
@@ -397,9 +401,10 @@ test.describe('on a phone', () => {
         expectNear(s.heading.bottom - s.heading.top, 36, `${where}: ${s.id} heading height`)
         expectNear(s.block!.bottom - s.block!.top, 36, `${where}: ${s.id} heading row height`)
       }
-      const rows = await page.getByTestId('overview').locator('[data-section="details"] dl > div').evaluateAll((ds) =>
-        ds.map((d) => ({ height: d.getBoundingClientRect().height, button: d.querySelector('button')?.getBoundingClientRect().height })),
-      )
+      const rows = await page
+        .getByTestId('overview')
+        .locator('[data-section="details"] dl > div')
+        .evaluateAll((ds) => ds.map((d) => ({ height: d.getBoundingClientRect().height, button: d.querySelector('button')?.getBoundingClientRect().height })))
       for (const r of rows) {
         if (r.button === undefined) expectNear(r.height, 28, `${where}: a Details row of text`)
         else expectNear(r.height, Math.max(28, r.button), `${where}: a Details row with a link`)
@@ -411,7 +416,10 @@ test.describe('on a phone', () => {
       // by that much more than on a desktop.
       const gaps = await inkGaps(page)
       const values = gaps.map((g) => g.gap)
-      expect(Math.max(...values) - Math.min(...values), `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`).toBeLessThanOrEqual(6.5)
+      expect(
+        Math.max(...values) - Math.min(...values),
+        `${where}: ${gaps.map((g) => `${g.from} to ${g.to} ${g.gap.toFixed(1)}`).join(', ')}`,
+      ).toBeLessThanOrEqual(6.5)
     })
   }
 })
@@ -472,7 +480,12 @@ function ringFrame(page: Page) {
   return page.getByTestId('overview').evaluate((el) => {
     const row = document.activeElement!.closest('[data-row]')!
     const r = row.getBoundingClientRect()
-    return { top: r.top, bottom: r.bottom, under: row.closest('ul')!.previousElementSibling!.getBoundingClientRect().bottom, end: el.getBoundingClientRect().top + el.clientHeight }
+    return {
+      top: r.top,
+      bottom: r.bottom,
+      under: row.closest('ul')!.previousElementSibling!.getBoundingClientRect().bottom,
+      end: el.getBoundingClientRect().top + el.clientHeight,
+    }
   })
 }
 
@@ -506,7 +519,9 @@ test.describe('the Parts table', () => {
       const overview = await openBoard(page, { name: 'example', file }, { width: 1440, height: 900 })
       for (const width of [1440, 1280]) {
         await page.setViewportSize({ width, height: 900 })
-        const cut = await overview.locator('[data-part-title]').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))
+        const cut = await overview
+          .locator('[data-part-title]')
+          .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))
         expect(cut, `${file} at ${width}: names cut short`).toEqual([])
       }
     })
@@ -593,7 +608,8 @@ test.describe('the Parts table', () => {
       expectNear(m.cover.right, m.row.right, `the ${under}'s right edge against the row's`)
       const y = Math.round((m.cover.top + m.cover.bottom) / 2)
       const page_ = await pixel(page, Math.round(m.row.left) - 8, y)
-      for (const x of [Math.floor(m.row.left) - 1, Math.ceil(m.row.right)]) expect(await pixel(page, x, y), `the ring beside the ${under} at x ${x}`).toEqual(page_)
+      for (const x of [Math.floor(m.row.left) - 1, Math.ceil(m.row.right)])
+        expect(await pixel(page, x, y), `the ring beside the ${under} at x ${x}`).toEqual(page_)
     }
   })
 
@@ -603,7 +619,9 @@ test.describe('the Parts table', () => {
     ['j', 1],
     ['ArrowDown', 1],
   ] as const) {
-    test(`${key} onto a row under the sticky heads or past the page bottom lands it in view with its whole ring, at once under reduced motion`, async ({ page }) => {
+    test(`${key} onto a row under the sticky heads or past the page bottom lands it in view with its whole ring, at once under reduced motion`, async ({
+      page,
+    }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       const overview = await openBoard(page, SIXTY, { width: 1440, height: 900 })
       const rows = overview.locator('[data-row^="part:"]')
@@ -655,7 +673,9 @@ test.describe('the Parts table', () => {
       await page.keyboard.press(key)
       await expect(target, `${key} from ${from}`).toBeFocused()
       const m = await ringFrame(page)
-      expect(m.top, `${key} from ${from}: the row top against the bottom of the group head above it, one ring clear`).toBeGreaterThanOrEqual(m.under + RING - 0.5)
+      expect(m.top, `${key} from ${from}: the row top against the bottom of the group head above it, one ring clear`).toBeGreaterThanOrEqual(
+        m.under + RING - 0.5,
+      )
     }
   })
 
@@ -731,9 +751,17 @@ test.describe('the Parts table', () => {
       const slots = [...row.querySelectorAll('[data-slot]')].map((slot) => {
         const box = slot.getBoundingClientRect()
         const seen = [...slot.children].filter((c) => !c.classList.contains('sr-only')).map((c) => c.getBoundingClientRect())
-        return { slot: slot.getAttribute('data-slot')!, text: slot.textContent, left: box.left, right: box.right, inkLeft: Math.min(...seen.map((r) => r.left), box.right) }
+        return {
+          slot: slot.getAttribute('data-slot')!,
+          text: slot.textContent,
+          left: box.left,
+          right: box.right,
+          inkLeft: Math.min(...seen.map((r) => r.left), box.right),
+        }
       })
-      const words = [...root.querySelector('[data-parts-header]')!.children].slice(2, 5).map((c) => ({ word: c.textContent, width: c.getBoundingClientRect().width, text: ink(c).width }))
+      const words = [...root.querySelector('[data-parts-header]')!.children]
+        .slice(2, 5)
+        .map((c) => ({ word: c.textContent, width: c.getBoundingClientRect().width, text: ink(c).width }))
       return { slots, words }
     })
     expect(m.slots.find((s) => s.slot === 'open')!.text, 'the open figure').toContain('100')
@@ -744,7 +772,9 @@ test.describe('the Parts table', () => {
 
   test('a right-to-left name or summary keeps its start in view and cuts at its end', async ({ page }) => {
     const overview = await openBoard(page, BOARDS[1]!, { width: 1440, height: 900 })
-    const dirs = await overview.locator('[data-part-title], [data-part-summary], [data-section="parts"] [class*="groupLabel"]').evaluateAll((els) => [...new Set(els.map((el) => el.getAttribute('dir')))])
+    const dirs = await overview
+      .locator('[data-part-title], [data-part-summary], [data-section="parts"] [class*="groupLabel"]')
+      .evaluateAll((els) => [...new Set(els.map((el) => el.getAttribute('dir')))])
     expect(dirs, 'the direction of names, summaries, and group labels').toEqual(['auto'])
     const m = await overview.locator('[data-row="part:ar-2"]').evaluate((row) =>
       ['[data-part-title]', '[data-part-summary]'].map((sel) => {
@@ -793,7 +823,11 @@ test.describe('the Parts table on a phone', () => {
       const head = el.querySelectorAll('[data-section="parts"] h3')[1]!
       el.scrollTop += head.getBoundingClientRect().top - el.getBoundingClientRect().top + 120
       const r = head.getBoundingClientRect()
-      return { page: el.getBoundingClientRect().top, top: r.top, onTop: document.elementFromPoint(r.left + r.width / 2, (r.top + r.bottom) / 2)?.closest('h3') === head }
+      return {
+        page: el.getBoundingClientRect().top,
+        top: r.top,
+        onTop: document.elementFromPoint(r.left + r.width / 2, (r.top + r.bottom) / 2)?.closest('h3') === head,
+      }
     })
     expectNear(m.top, m.page, 'the group head against the top of the page')
     expect(m.onTop, 'the group head paints over the rows').toBe(true)

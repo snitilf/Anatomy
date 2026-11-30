@@ -446,7 +446,10 @@ function compress(run: Run, restart: boolean): Run {
   const tracks: Track[] = []
   // The restart ends where it began, so it has no end pose to jump to. It keeps the dim, as a fade that holds for a moment.
   if (restart) {
-    tracks.push({ channel: 'dim', from: run.from.dim, to: DIM, start: 0, duration: 120, ease: OUT }, { channel: 'dim', from: DIM, to: 0, start: 520, duration: 120, ease: OUT })
+    tracks.push(
+      { channel: 'dim', from: run.from.dim, to: DIM, start: 0, duration: 120, ease: OUT },
+      { channel: 'dim', from: DIM, to: 0, start: 520, duration: 120, ease: OUT },
+    )
   }
   for (const channel of Object.keys(run.end) as Channel[]) {
     const from = run.from[channel]

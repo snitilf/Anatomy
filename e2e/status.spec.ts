@@ -24,7 +24,10 @@ test('an item shows the same glyph on the map, in the sidebar, in Send, and on t
   const badge = page.locator('.react-flow__node-card[data-id="visitor-browser"]').getByRole('img', { name: /from you/ })
   await expect(glyphOf(badge)).toHaveAttribute('data-state', 'sent')
   await expect(glyphOf(sidebar.getByRole('button', { name: /Note that was sent/ }))).toHaveAttribute('data-state', 'sent')
-  await page.getByRole('banner').getByRole('button', { name: /^Send to agent/ }).click()
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Send to agent/ })
+    .click()
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
   await expect(glyphOf(popover.getByText(/sent before that has no answer yet/))).toHaveAttribute('data-state', 'sent')
   await page.keyboard.press('Escape')

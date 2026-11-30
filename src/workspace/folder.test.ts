@@ -68,8 +68,35 @@ async function browserFolder(): Promise<{ folder: Folder; root: FakeDir }> {
 
 // Names inside .anatomy that are still not Anatomy's: the guide folder itself, unknown files, names an object already
 // has, and topic names that are not lowercase words.
-const unknown = ['guide', 'notes.txt', 'CON', 'toString', 'constructor', '__proto__', 'foo.exe', 'Board.json', 'guide/ASK.md', 'guide/a.b.md', 'guide/ask.txt', 'guide/ask-.md']
-const outside = [...unknown, '../escape.md', 'guide/../../escape.md', 'guide/../README.md', '/etc/escape.md', 'other/escape.md', 'guide/sub/escape.md', 'guide/', '.', '..', '', 'guide/.hidden.md', 'guide\\escape.md']
+const unknown = [
+  'guide',
+  'notes.txt',
+  'CON',
+  'toString',
+  'constructor',
+  '__proto__',
+  'foo.exe',
+  'Board.json',
+  'guide/ASK.md',
+  'guide/a.b.md',
+  'guide/ask.txt',
+  'guide/ask-.md',
+]
+const outside = [
+  ...unknown,
+  '../escape.md',
+  'guide/../../escape.md',
+  'guide/../README.md',
+  '/etc/escape.md',
+  'other/escape.md',
+  'guide/sub/escape.md',
+  'guide/',
+  '.',
+  '..',
+  '',
+  'guide/.hidden.md',
+  'guide\\escape.md',
+]
 
 describe('the browser folder', () => {
   it('writes a topic into .anatomy/guide and reads it back', async () => {
@@ -144,7 +171,7 @@ describe('filePath', () => {
   })
 })
 
-describe('reading a name that is not Anatomy\'s', () => {
+describe("reading a name that is not Anatomy's", () => {
   it.each(['toString', '../escape.md', 'guide', 'guide/ASK.md'])('throws for "%s" in every folder', async (name) => {
     localStorage.setItem(TEST_FOLDER_KEY, JSON.stringify({ name: 'shop', files: {}, remembered: false }))
     const folders = [(await browserFolder()).folder, createMemoryFolder('shop'), (await testFolderAccess()!.pick())!]

@@ -34,7 +34,13 @@ function revise(board: Board) {
   const { position: _p, lesson: _l, ...base } = anchor
   next.components.push({ ...base, id: ADDED, label: 'Added in revision', summary: 'A part the next revision adds.' })
   const line = next.relationships[0] ?? board.relationships[0]
-  next.relationships.push({ ...(line ?? { kind: 'sends-data-to', source: { kind: 'agent-explanation' } }), id: 'added-line', from: anchor.id, to: ADDED, label: 'hands over to' } as Board['relationships'][number])
+  next.relationships.push({
+    ...(line ?? { kind: 'sends-data-to', source: { kind: 'agent-explanation' } }),
+    id: 'added-line',
+    from: anchor.id,
+    to: ADDED,
+    label: 'hands over to',
+  } as Board['relationships'][number])
   return { next, anchor: anchor.id, removed: removed.id, changed: changed?.id }
 }
 
@@ -219,7 +225,8 @@ function spills(board: Board, rects: Record<string, Rect>): string[] {
     for (const [g, area] of Object.entries(areas)) if (g !== c.group && overlaps(area, r)) found.push(`${c.id} under ${g}`)
   }
   const ids = Object.keys(areas)
-  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (overlaps(areas[ids[i]!]!, areas[ids[j]!]!)) found.push(`${ids[i]} over ${ids[j]}`)
+  for (let i = 0; i < ids.length; i++)
+    for (let j = i + 1; j < ids.length; j++) if (overlaps(areas[ids[i]!]!, areas[ids[j]!]!)) found.push(`${ids[i]} over ${ids[j]}`)
   return found
 }
 
@@ -231,7 +238,13 @@ function addTo(board: Board, from: string, count: number): Board {
   const { position: _p, lesson: _l, ...base } = anchor
   for (let i = 0; i < count; i++) {
     next.components.push({ ...base, id: `extra-${i}`, label: `Extra part ${i}`, summary: 'A part the next revision adds.' })
-    next.relationships.push({ ...(next.relationships[0] ?? { kind: 'sends-data-to', source: { kind: 'agent-explanation' } }), id: `extra-line-${i}`, from, to: `extra-${i}`, label: 'hands over to' } as Board['relationships'][number])
+    next.relationships.push({
+      ...(next.relationships[0] ?? { kind: 'sends-data-to', source: { kind: 'agent-explanation' } }),
+      id: `extra-line-${i}`,
+      from,
+      to: `extra-${i}`,
+      label: 'hands over to',
+    } as Board['relationships'][number])
   }
   return next
 }
@@ -279,8 +292,16 @@ describe('where a new part goes', () => {
       for (const kind of ['sticky', 'text', 'proposal'] as const) {
         let state = open(board)
         const box = { x: best.x, y: best.y, width: 200, height: 96 }
-        if (kind === 'proposal') state = reducer(state, { type: 'proposalAdded', proposal: { id: 'part-onthespot', label: 'My idea', summary: '', ...box, createdAt: AT } })
-        else state = reducer(state, { type: 'markAdded', mark: kind === 'sticky' ? { id: 'mark-onthespot', kind, createdAt: AT, ...box, text: 'Here' } : { id: 'mark-onthespot', kind, createdAt: AT, ...box, text: 'Here' } })
+        if (kind === 'proposal')
+          state = reducer(state, { type: 'proposalAdded', proposal: { id: 'part-onthespot', label: 'My idea', summary: '', ...box, createdAt: AT } })
+        else
+          state = reducer(state, {
+            type: 'markAdded',
+            mark:
+              kind === 'sticky'
+                ? { id: 'mark-onthespot', kind, createdAt: AT, ...box, text: 'Here' }
+                : { id: 'mark-onthespot', kind, createdAt: AT, ...box, text: 'Here' },
+          })
         state = open(next, state)
         expect(overlaps(rectsOf(state)[ADDED]!, box), `${kind} on ${name}`).toBe(false)
       }
@@ -294,7 +315,14 @@ describe('where a new part goes', () => {
  * the flow would move cards that were there: sixteen-parts, sixty-parts, sixty-parts-walkthrough, and worst-text.
  */
 describe('along the flow', () => {
-  for (const file of ['refund-approval.board.json', 'url-shortener.board.json', 'forty-parts.board.json', 'anatomy.board.json', 'claude-code-harness.board.json', 'how-an-llm-works.board.json']) {
+  for (const file of [
+    'refund-approval.board.json',
+    'url-shortener.board.json',
+    'forty-parts.board.json',
+    'anatomy.board.json',
+    'claude-code-harness.board.json',
+    'how-an-llm-works.board.json',
+  ]) {
     it(`never goes above the part it comes from on ${file}`, () => {
       const { after, added, anchor } = checkRevision(boards.find((b) => b.name === file)!.board)
       expect(added.y + added.height, `${ADDED} above ${anchor}`).toBeGreaterThan(after[anchor]!.y)
@@ -306,10 +334,16 @@ describe('along the flow', () => {
 function workedOn(board: Board): AppState {
   let state = open(board)
   const rects = rectsOf(state)
-  state = reducer(state, { type: 'cardsMoved', positions: Object.fromEntries(board.components.map((c) => [c.id, { x: rects[c.id]!.x + 8, y: rects[c.id]!.y + 8 }])) })
+  state = reducer(state, {
+    type: 'cardsMoved',
+    positions: Object.fromEntries(board.components.map((c) => [c.id, { x: rects[c.id]!.x + 8, y: rects[c.id]!.y + 8 }])),
+  })
   board.components.forEach((c, i) => {
     const r = rects[c.id]!
-    state = reducer(state, { type: 'markAdded', mark: { id: `mark-onacard${String(i).padStart(3, '0')}`, kind: 'sticky', createdAt: AT, x: r.x + 28, y: r.y + 24, width: 120, height: 64, text: c.label } })
+    state = reducer(state, {
+      type: 'markAdded',
+      mark: { id: `mark-onacard${String(i).padStart(3, '0')}`, kind: 'sticky', createdAt: AT, x: r.x + 28, y: r.y + 24, width: 120, height: 64, text: c.label },
+    })
   })
   return state
 }
@@ -326,7 +360,8 @@ const stickiesOff = (state: AppState, board: Board) => {
 function overlapping(rects: Record<string, Rect>): string[] {
   const ids = Object.keys(rects)
   const found: string[] = []
-  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (overlaps(rects[ids[i]!]!, rects[ids[j]!]!)) found.push(`${ids[i]} on ${ids[j]}`)
+  for (let i = 0; i < ids.length; i++)
+    for (let j = i + 1; j < ids.length; j++) if (overlaps(rects[ids[i]!]!, rects[ids[j]!]!)) found.push(`${ids[i]} on ${ids[j]}`)
   return found
 }
 

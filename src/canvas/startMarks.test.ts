@@ -3,7 +3,8 @@ import type { Rect } from '../layout/geometry'
 import { cardCorners, farMark, freeCorner, markBox, MARK_INSET, MARK_PX } from './startMarks'
 
 const card: Rect = { x: 100, y: 200, width: 240, height: 112 }
-const inside = (box: Rect, outer: Rect) => box.x >= outer.x && box.y >= outer.y && box.x + box.width <= outer.x + outer.width && box.y + box.height <= outer.y + outer.height
+const inside = (box: Rect, outer: Rect) =>
+  box.x >= outer.x && box.y >= outer.y && box.x + box.width <= outer.x + outer.width && box.y + box.height <= outer.y + outer.height
 
 describe('markBox', () => {
   it.each(['tr', 'tl', 'br', 'bl'] as const)('keeps the mark inside the card at the %s corner, at every scale', (corner) => {

@@ -29,7 +29,8 @@ const EDITED = 'edit:'
 const edgeIds = (edges: readonly string[]) => edges.flatMap((id) => (id.startsWith(EDITED) || id.startsWith('manual:') ? [id] : [id, `${EDITED}${id}`]))
 
 /** One selector for every edge of a row, with `scope` before each and `after` behind each. */
-const each = (ids: readonly string[], scope: string, tag: string, after = '') => ids.map((id) => `${scope} ${tag}[data-edge="${CSS.escape(id)}"]${after}`).join(',\n')
+const each = (ids: readonly string[], scope: string, tag: string, after = '') =>
+  ids.map((id) => `${scope} ${tag}[data-edge="${CSS.escape(id)}"]${after}`).join(',\n')
 
 /** The look of selection, lighter: an accent edge and a thin ring, where selection has a thicker one. A selected card keeps its own. */
 export function partRules(parts: readonly string[]): string {
@@ -74,5 +75,7 @@ export function spotlight(spot: Spot | undefined) {
   const parts = spot?.parts ?? []
   const edges = spot?.edges ?? []
   const groups = spot?.groups ?? []
-  sheet.textContent = [parts.length > 0 ? partRules(parts) : '', groups.length > 0 ? groupRules(groups) : '', edges.length > 0 ? edgeRules(edges) : ''].filter(Boolean).join('\n')
+  sheet.textContent = [parts.length > 0 ? partRules(parts) : '', groups.length > 0 ? groupRules(groups) : '', edges.length > 0 ? edgeRules(edges) : '']
+    .filter(Boolean)
+    .join('\n')
 }

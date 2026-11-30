@@ -45,10 +45,7 @@ describe('save queue', () => {
   })
 
   it('writes a newer value scheduled after a failure', async () => {
-    const save = vi
-      .fn<(v: string) => Promise<void>>()
-      .mockRejectedValueOnce(new StorageError('failed', 'x'))
-      .mockResolvedValue(undefined)
+    const save = vi.fn<(v: string) => Promise<void>>().mockRejectedValueOnce(new StorageError('failed', 'x')).mockResolvedValue(undefined)
     const queue = createSaveQueue(save, 100)
     queue.schedule('a')
     await vi.advanceTimersByTimeAsync(100)

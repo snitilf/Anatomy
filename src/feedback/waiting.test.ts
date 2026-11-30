@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { waitingForAgent } from './waiting'
 
-const sent = (baseRevision: number) => ({ feedbackId: 'feedback-aaaaaa', baseRevision, at: '2026-11-28T10:00:00.000Z', items: [{ id: 'note-aaaaaa', fingerprint: 'f' }] })
+const sent = (baseRevision: number) => ({
+  feedbackId: 'feedback-aaaaaa',
+  baseRevision,
+  at: '2026-11-28T10:00:00.000Z',
+  items: [{ id: 'note-aaaaaa', fingerprint: 'f' }],
+})
 
 describe('waitingForAgent', () => {
   it('waits while the revision is the one that was sent and the items have no answer', () => {

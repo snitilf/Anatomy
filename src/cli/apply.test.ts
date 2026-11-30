@@ -28,7 +28,11 @@ const FEEDBACK = JSON.stringify({
 
 /** Runs `apply` on the base board in memory, with the patch as the patch file. */
 function apply(patch: unknown, args: string[] = [], files: Record<string, string> = {}) {
-  const map = new Map<string, string>([[BOARD, pretty(baseBoard())], ['.anatomy/patch.json', typeof patch === 'string' ? patch : JSON.stringify(patch)], ...Object.entries(files)])
+  const map = new Map<string, string>([
+    [BOARD, pretty(baseBoard())],
+    ['.anatomy/patch.json', typeof patch === 'string' ? patch : JSON.stringify(patch)],
+    ...Object.entries(files),
+  ])
   const io = memoryIo(map)
   const result = runAnatomy(['apply', ...args], io)
   const board = () => JSON.parse(map.get(BOARD)!) as LooseJson
@@ -87,7 +91,9 @@ describe('paths', () => {
   })
 
   it('treats a "__proto__" key in a value as data that the schema rejects', () => {
-    const r = apply(`[{"op":"add","path":"/components","value":{"id":"evil","label":"Evil","summary":"x","source":{"kind":"agent-explanation"},"__proto__":{"polluted":true}}}]`)
+    const r = apply(
+      `[{"op":"add","path":"/components","value":{"id":"evil","label":"Evil","summary":"x","source":{"kind":"agent-explanation"},"__proto__":{"polluted":true}}}]`,
+    )
     expect(r.code).toBe(1)
     expect(r.stdout).toContain('Unrecognized key')
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
@@ -125,7 +131,12 @@ describe('the operations', () => {
   it('add appends an item to a list, and before puts it in front of another', () => {
     const part = { id: 'queue', label: 'Queue', summary: 'Holds jobs.', source: { kind: 'agent-explanation' } }
     const end = apply([{ op: 'add', path: '/components', value: part }])
-    expect(end.board().components.map((c: { id: string }) => c.id).at(-1)).toBe('queue')
+    expect(
+      end
+        .board()
+        .components.map((c: { id: string }) => c.id)
+        .at(-1),
+    ).toBe('queue')
     const front = apply([{ op: 'add', path: '/components', value: part, before: 'payment' }])
     expect(front.board().components.map((c: { id: string }) => c.id)).toEqual(['cart', 'checkout', 'api', 'queue', 'payment', 'database', 'warehouse'])
     expect(front.stdout).toContain('+ components/queue')
@@ -185,7 +196,10 @@ describe('the operations', () => {
   })
 
   it('remove takes an item out by ID, and a field out by name', () => {
-    const r = apply([{ op: 'remove', path: '/relationships/api-to-database' }, { op: 'remove', path: '/items/q-timeout/about' }])
+    const r = apply([
+      { op: 'remove', path: '/relationships/api-to-database' },
+      { op: 'remove', path: '/items/q-timeout/about' },
+    ])
     expect(r.code).toBe(0)
     expect(r.board().relationships.map((x: { id: string }) => x.id)).not.toContain('api-to-database')
     expect(r.board().items[0]).not.toHaveProperty('about')
@@ -196,7 +210,13 @@ describe('the operations', () => {
     expect(apply([{ op: 'remove', path: '/relationships' }]).stdout).toContain('Name the item by ID')
   })
 
-  it.each([['/revision', 'revision'], ['/responses', 'answers'], ['/id', 'ID'], ['/format', 'fixed'], ['/schemaVersion', 'fixed']])('keeps %s out of reach', (path, word) => {
+  it.each([
+    ['/revision', 'revision'],
+    ['/responses', 'answers'],
+    ['/id', 'ID'],
+    ['/format', 'fixed'],
+    ['/schemaVersion', 'fixed'],
+  ])('keeps %s out of reach', (path, word) => {
     for (const op of ['replace', 'add', 'remove']) {
       const r = apply([op === 'remove' ? { op, path } : { op, path, value: 4 }])
       expect(r.stdout, op).toContain('reserved-path')
@@ -213,7 +233,14 @@ describe('the operations', () => {
   })
 
   it('rejects an operation that is wrong in itself', () => {
-    const r = apply([{ op: 'replce', path: '/title', value: 'x' }, { op: 'replace', path: '/title', value: 'x', extra: 1 }, { op: 'replace', path: '/title' }, 'text', { op: 'respond', for: 'x', status: 'maybe', text: 'y' }, { op: 'add', path: 7, value: 1 }])
+    const r = apply([
+      { op: 'replce', path: '/title', value: 'x' },
+      { op: 'replace', path: '/title', value: 'x', extra: 1 },
+      { op: 'replace', path: '/title' },
+      'text',
+      { op: 'respond', for: 'x', status: 'maybe', text: 'y' },
+      { op: 'add', path: 7, value: 1 },
+    ])
     expect(r.stdout).toContain('ops[0] bad-op')
     expect(r.stdout).toContain('Did you mean "replace"?')
     expect(r.stdout).toContain('ops[1] unknown-key')
@@ -224,7 +251,11 @@ describe('the operations', () => {
   })
 
   it('runs the operations in order on the result of the earlier ones', () => {
-    const r = apply([replaceSummary, { op: 'test', path: '/components/payment/summary', value: 'Charges the card and retries twice.' }, { op: 'remove', path: '/components/payment/summary' }])
+    const r = apply([
+      replaceSummary,
+      { op: 'test', path: '/components/payment/summary', value: 'Charges the card and retries twice.' },
+      { op: 'remove', path: '/components/payment/summary' },
+    ])
     expect(r.code).toBe(1)
     expect(r.stdout).toContain('summary')
   })
@@ -242,7 +273,9 @@ describe('the revision', () => {
   it('stops the patch when a test on /revision fails, and writes nothing', () => {
     const r = apply([{ op: 'test', path: '/revision', value: 2 }, replaceSummary, { op: 'replace', path: '/nothing', value: 1 }])
     expect(r.code).toBe(1)
-    expect(r.stdout).toBe('.anatomy/board.json: not changed, 1 patch error\nops[0] stale-revision /revision: The board is at revision 3, but the patch expects 2. Read the board again and make the patch from it.\n')
+    expect(r.stdout).toBe(
+      '.anatomy/board.json: not changed, 1 patch error\nops[0] stale-revision /revision: The board is at revision 3, but the patch expects 2. Read the board again and make the patch from it.\n',
+    )
     expect(r.io.written).toEqual([])
   })
 
@@ -265,7 +298,20 @@ describe('feedback', () => {
   const files = { '.anatomy/feedback.json': FEEDBACK }
   const patch = [
     { op: 'replace', path: '/components/payment/summary', value: 'Charges the card and retries twice.', for: 'note-a1b2c3d4e5f6' },
-    { op: 'add', path: '/relationships', value: { id: 'api-to-queue', from: 'api', to: 'warehouse', kind: 'sends-data-to', label: 'charge jobs', explanation: 'Charges wait in a queue.', source: { kind: 'agent-explanation' } }, for: 'edit-0p9o8i7u6y5t' },
+    {
+      op: 'add',
+      path: '/relationships',
+      value: {
+        id: 'api-to-queue',
+        from: 'api',
+        to: 'warehouse',
+        kind: 'sends-data-to',
+        label: 'charge jobs',
+        explanation: 'Charges wait in a queue.',
+        source: { kind: 'agent-explanation' },
+      },
+      for: 'edit-0p9o8i7u6y5t',
+    },
     { op: 'add', path: '/items', value: { id: 'q-retry', kind: 'question', text: 'How often should it retry?' }, for: 'edit-0p9o8i7u6y5t' },
     { op: 'respond', for: 'note-a1b2c3d4e5f6', status: 'answered', text: 'It retries twice.' },
     { op: 'respond', for: 'edit-0p9o8i7u6y5t', status: 'adopted', text: 'The API now hands charges to the queue.' },
@@ -301,18 +347,26 @@ describe('feedback', () => {
   })
 
   it('refuses an edit "for" an item that nothing answers', () => {
-    const r = apply(patch.filter((op) => !(op.op === 'respond' && op.for === 'edit-0p9o8i7u6y5t')), [], files)
+    const r = apply(
+      patch.filter((op) => !(op.op === 'respond' && op.for === 'edit-0p9o8i7u6y5t')),
+      [],
+      files,
+    )
     expect(r.code).toBe(1)
     expect(r.stdout).toContain('ops[1] for-unanswered edit-0p9o8i7u6y5t')
   })
 
   it('refuses an unknown, a withdrawn, and a doubled answer, and says what to do', () => {
-    const r = apply([
-      { op: 'respond', for: 'note-a1b2c3d4e5f7', status: 'answered', text: 'x' },
-      { op: 'respond', for: 'note-old000000001', status: 'answered', text: 'x' },
-      { op: 'respond', for: 'note-a1b2c3d4e5f6', status: 'answered', text: 'x' },
-      { op: 'respond', for: 'note-a1b2c3d4e5f6', status: 'answered', text: 'y' },
-    ], [], files)
+    const r = apply(
+      [
+        { op: 'respond', for: 'note-a1b2c3d4e5f7', status: 'answered', text: 'x' },
+        { op: 'respond', for: 'note-old000000001', status: 'answered', text: 'x' },
+        { op: 'respond', for: 'note-a1b2c3d4e5f6', status: 'answered', text: 'x' },
+        { op: 'respond', for: 'note-a1b2c3d4e5f6', status: 'answered', text: 'y' },
+      ],
+      [],
+      files,
+    )
     expect(r.stdout).toContain('ops[0] unknown-feedback-item')
     expect(r.stdout).toContain('Did you mean "note-a1b2c3d4e5f6"?')
     expect(r.stdout).toContain('ops[1] withdrawn-item')
@@ -338,18 +392,30 @@ describe('feedback', () => {
   })
 
   it('drops the answers of older feedback when new feedback is answered', () => {
-    const board = { ...baseBoard(), responses: { respondsTo: 'feedback-older0000001', items: [{ feedbackId: 'note-x1', status: 'answered', text: 'Old.', changed: [] }] } }
+    const board = {
+      ...baseBoard(),
+      responses: { respondsTo: 'feedback-older0000001', items: [{ feedbackId: 'note-x1', status: 'answered', text: 'Old.', changed: [] }] },
+    }
     const r = apply([{ op: 'respond', for: 'note-a1b2c3d4e5f6', status: 'answered', text: 'New.' }], [], { ...files, [BOARD]: pretty(board) })
     expect(r.board().responses.items.map((x: { feedbackId: string }) => x.feedbackId)).toEqual(['note-a1b2c3d4e5f6'])
   })
 
   it('leaves out of changed what is not a part or a connection on the board', () => {
-    const r = apply([
-      { op: 'add', path: '/components', value: { id: 'queue', label: 'Queue', summary: 'Holds jobs.', source: { kind: 'agent-explanation' } }, for: 'edit-0p9o8i7u6y5t' },
-      { op: 'remove', path: '/components/queue', for: 'edit-0p9o8i7u6y5t' },
-      { op: 'replace', path: '/items/q-timeout/text', value: 'Does it retry?', for: 'edit-0p9o8i7u6y5t' },
-      { op: 'respond', for: 'edit-0p9o8i7u6y5t', status: 'adopted', text: 'Done.' },
-    ], [], files)
+    const r = apply(
+      [
+        {
+          op: 'add',
+          path: '/components',
+          value: { id: 'queue', label: 'Queue', summary: 'Holds jobs.', source: { kind: 'agent-explanation' } },
+          for: 'edit-0p9o8i7u6y5t',
+        },
+        { op: 'remove', path: '/components/queue', for: 'edit-0p9o8i7u6y5t' },
+        { op: 'replace', path: '/items/q-timeout/text', value: 'Does it retry?', for: 'edit-0p9o8i7u6y5t' },
+        { op: 'respond', for: 'edit-0p9o8i7u6y5t', status: 'adopted', text: 'Done.' },
+      ],
+      [],
+      files,
+    )
     expect(r.board().responses.items[0].changed).toEqual([])
   })
 })
@@ -360,7 +426,9 @@ describe('--cascade', () => {
   it('reports a part that something still refers to, and writes nothing', () => {
     const r = apply(removePayment)
     expect(r.code).toBe(1)
-    expect(r.stdout).toContain('ops[0] dangling-reference /components/payment: components/payment is removed, but relationships/api-to-payment (to), items/q-timeout (about), scenarios/place-order (highlight) still refer to it.')
+    expect(r.stdout).toContain(
+      'ops[0] dangling-reference /components/payment: components/payment is removed, but relationships/api-to-payment (to), items/q-timeout (about), scenarios/place-order (highlight) still refer to it.',
+    )
     expect(r.stdout).toContain('add --cascade')
     expect(r.stdout).toContain('relationships[2].to')
     expect(r.io.written).toEqual([])
@@ -419,9 +487,36 @@ describe('--cascade', () => {
 
 describe('--dry-run', () => {
   it('prints the changes by ID and writes nothing', () => {
-    const r = apply([replaceSummary, { op: 'add', path: '/relationships', value: { id: 'api-to-queue', from: 'api', to: 'warehouse', kind: 'calls', label: 'jobs', explanation: 'Jobs wait in a queue.', source: { kind: 'agent-explanation' } } }, { op: 'remove', path: '/relationships/api-to-database' }, { op: 'replace', path: '/title', value: 'Orders' }], ['--dry-run'])
+    const r = apply(
+      [
+        replaceSummary,
+        {
+          op: 'add',
+          path: '/relationships',
+          value: {
+            id: 'api-to-queue',
+            from: 'api',
+            to: 'warehouse',
+            kind: 'calls',
+            label: 'jobs',
+            explanation: 'Jobs wait in a queue.',
+            source: { kind: 'agent-explanation' },
+          },
+        },
+        { op: 'remove', path: '/relationships/api-to-database' },
+        { op: 'replace', path: '/title', value: 'Orders' },
+      ],
+      ['--dry-run'],
+    )
     expect(r.code).toBe(0)
-    expect(r.stdout.split('\n').slice(0, 6)).toEqual(['.anatomy/board.json: dry run, nothing written, would raise revision 3 to 4, 1 warning', '~ title', '~ components/payment.summary', '+ relationships/api-to-queue', '- relationships/api-to-database', 'components[4]: Component "database" has no connection.'])
+    expect(r.stdout.split('\n').slice(0, 6)).toEqual([
+      '.anatomy/board.json: dry run, nothing written, would raise revision 3 to 4, 1 warning',
+      '~ title',
+      '~ components/payment.summary',
+      '+ relationships/api-to-queue',
+      '- relationships/api-to-database',
+      'components[4]: Component "database" has no connection.',
+    ])
     expect(r.io.written).toEqual([])
     expect(r.files.get(BOARD)).toBe(pretty(baseBoard()))
   })
@@ -439,7 +534,14 @@ describe('--dry-run', () => {
 
   it('lists at most 50 changes and counts the rest', () => {
     const board = baseBoard()
-    board.relationships = Array.from({ length: 80 }, (_, i) => ({ id: `r-${i}`, from: 'cart', to: 'api', kind: 'calls', label: 'x', source: { kind: 'agent-explanation' } }))
+    board.relationships = Array.from({ length: 80 }, (_, i) => ({
+      id: `r-${i}`,
+      from: 'cart',
+      to: 'api',
+      kind: 'calls',
+      label: 'x',
+      source: { kind: 'agent-explanation' },
+    }))
     board.items = []
     board.scenarios = []
     const r = apply([{ op: 'replace', path: '/relationships', value: [] }], ['--dry-run'], { [BOARD]: pretty(board) })
@@ -462,9 +564,21 @@ describe('the result is checked first', () => {
   })
 
   it('prints both kinds of problem, and counts them in --json', () => {
-    const r = apply([{ op: 'replace', path: '/components/paymnt/summary', value: 'x' }, { op: 'replace', path: '/relationships/api-to-payment/to', value: 'gone' }], ['--json'])
+    const r = apply(
+      [
+        { op: 'replace', path: '/components/paymnt/summary', value: 'x' },
+        { op: 'replace', path: '/relationships/api-to-payment/to', value: 'gone' },
+      ],
+      ['--json'],
+    )
     const report = JSON.parse(r.stdout)
-    expect(report).toMatchObject({ applied: false, opErrors: [{ op: 0, code: 'not-found', path: '/components/paymnt/summary' }], errors: [{ path: 'relationships[2].to', code: 'unknown-component' }], omittedOpErrors: 0, omittedErrors: 0 })
+    expect(report).toMatchObject({
+      applied: false,
+      opErrors: [{ op: 0, code: 'not-found', path: '/components/paymnt/summary' }],
+      errors: [{ path: 'relationships[2].to', code: 'unknown-component' }],
+      omittedOpErrors: 0,
+      omittedErrors: 0,
+    })
   })
 
   it('caps the lists and counts the rest', () => {
@@ -540,13 +654,19 @@ describe('the output file', () => {
   })
 
   it('names the old board after the board file', () => {
-    const files = new Map([['work/draft.json', pretty(baseBoard())], ['work/patch.json', JSON.stringify([replaceSummary])]])
+    const files = new Map([
+      ['work/draft.json', pretty(baseBoard())],
+      ['work/patch.json', JSON.stringify([replaceSummary])],
+    ])
     expect(runAnatomy(['apply', '--board', 'work/draft.json'], memoryIo(files)).code).toBe(0)
     expect([...files.keys()].sort()).toEqual(['work/draft.json', 'work/draft.prev.json', 'work/patch.json'])
   })
 
   it('stays as it was when the write fails, and says so', () => {
-    const map = new Map([[BOARD, pretty(baseBoard())], ['.anatomy/patch.json', JSON.stringify([replaceSummary])]])
+    const map = new Map([
+      [BOARD, pretty(baseBoard())],
+      ['.anatomy/patch.json', JSON.stringify([replaceSummary])],
+    ])
     const io = memoryIo(map)
     const write = io.write
     io.write = (path, text, options) => {
@@ -558,16 +678,26 @@ describe('the output file', () => {
   })
 
   it('writes nothing when the old board cannot be kept', () => {
-    const map = new Map([[BOARD, pretty(baseBoard())], ['.anatomy/patch.json', JSON.stringify([replaceSummary])]])
+    const map = new Map([
+      [BOARD, pretty(baseBoard())],
+      ['.anatomy/patch.json', JSON.stringify([replaceSummary])],
+    ])
     const io = memoryIo(map)
     io.write = () => {
       throw new Error('it is read-only')
     }
-    expect(runAnatomy(['apply'], io)).toEqual({ code: 2, stdout: '', stderr: 'Cannot write .anatomy/board.prev.json: it is read-only. .anatomy/board.json is unchanged.\n' })
+    expect(runAnatomy(['apply'], io)).toEqual({
+      code: 2,
+      stdout: '',
+      stderr: 'Cannot write .anatomy/board.prev.json: it is read-only. .anatomy/board.json is unchanged.\n',
+    })
   })
 
   it('does not overwrite a board that changed while the patch was applied', () => {
-    const map = new Map([[BOARD, pretty(baseBoard())], ['.anatomy/patch.json', JSON.stringify([replaceSummary])]])
+    const map = new Map([
+      [BOARD, pretty(baseBoard())],
+      ['.anatomy/patch.json', JSON.stringify([replaceSummary])],
+    ])
     const io = memoryIo(map)
     const read = io.read
     let boardReads = 0
@@ -585,7 +715,10 @@ describe('the output file', () => {
 describe('reading the patch', () => {
   it('reads patch.json next to the board by default, a named file, or stdin', () => {
     expect(apply([replaceSummary]).code).toBe(0)
-    const named = new Map([[BOARD, pretty(baseBoard())], ['fix.json', JSON.stringify([replaceSummary])]])
+    const named = new Map([
+      [BOARD, pretty(baseBoard())],
+      ['fix.json', JSON.stringify([replaceSummary])],
+    ])
     expect(runAnatomy(['apply', 'fix.json'], memoryIo(named)).code).toBe(0)
     const piped = new Map([[BOARD, pretty(baseBoard())]])
     expect(runAnatomy(['apply', '-'], memoryIo(piped, undefined, JSON.stringify([replaceSummary]))).code).toBe(0)
@@ -598,7 +731,15 @@ describe('reading the patch', () => {
   })
 
   it('exits 2 on wrong usage', () => {
-    for (const args of [['apply', 'a.json', 'b.json'], ['apply', '--base'], ['apply', '--base', 'x'], ['apply', '--base', '0'], ['apply', '--strict'], ['apply', '--nope'], ['fmt', '--dry-run']]) {
+    for (const args of [
+      ['apply', 'a.json', 'b.json'],
+      ['apply', '--base'],
+      ['apply', '--base', 'x'],
+      ['apply', '--base', '0'],
+      ['apply', '--strict'],
+      ['apply', '--nope'],
+      ['fmt', '--dry-run'],
+    ]) {
       expect(runAnatomy(args, memoryIo(new Map())).code, args.join(' ')).toBe(2)
     }
   })
@@ -610,7 +751,11 @@ describe('reading the patch', () => {
 })
 
 describe('round trips on real boards', () => {
-  const sources = import.meta.glob(['../examples/*.board.json', '../../e2e/fixtures/*.board.json', '../../eval/tasks/*/board.json'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+  const sources = import.meta.glob(['../examples/*.board.json', '../../e2e/fixtures/*.board.json', '../../eval/tasks/*/board.json'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }) as Record<string, string>
   const boards = Object.entries(sources).filter(([, text]) => parseBoard(text).ok)
 
   function applyOps(text: string, ops: unknown[], args: string[] = []) {

@@ -11,9 +11,7 @@ export function Dialogs() {
     <>
       {deleting && (
         <Modal title={`Delete ${deleting.title}?`} onCancel={() => askDelete(undefined)}>
-          <p className={styles.text}>
-            Removes the board and your notes from this browser.
-          </p>
+          <p className={styles.text}>Removes the board and your notes from this browser.</p>
           <div className={styles.actions}>
             <button type="button" className={buttons.button} onClick={() => askDelete(undefined)}>
               Cancel
@@ -26,9 +24,7 @@ export function Dialogs() {
       )}
       {choice && (
         <Modal title={`Notes and layout for ${choice.title}`} onCancel={() => resolveChoice(undefined)}>
-          <p className={styles.text}>
-            The file and this browser have different notes and layout. Which should the board use?
-          </p>
+          <p className={styles.text}>The file and this browser have different notes and layout. Which should the board use?</p>
           <div className={styles.actions}>
             <button type="button" className={buttons.button} onClick={() => resolveChoice(undefined)}>
               Cancel

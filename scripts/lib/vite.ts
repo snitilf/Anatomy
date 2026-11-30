@@ -6,10 +6,7 @@ import { createServer } from 'vite'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
 /** Loads the given modules (paths from the repository root), runs the callback, and closes the loader. */
-export async function withAppModules<T>(
-  paths: readonly string[],
-  run: (modules: Record<string, unknown>[]) => T | Promise<T>,
-): Promise<T> {
+export async function withAppModules<T>(paths: readonly string[], run: (modules: Record<string, unknown>[]) => T | Promise<T>): Promise<T> {
   const server = await createServer({
     root,
     configFile: false,

@@ -61,7 +61,11 @@ function Connections({ board, layer, bundle, actions }: { board: Board; layer: L
             data-yours={c.mine || undefined}
             onClick={() => actions.openOnMap(c.selection, c.key)}
           >
-            {c.mine ? <Link2 className={clsx(rowStyles.icon, styles.yoursIcon)} size={14} strokeWidth={1.5} aria-hidden="true" /> : <MoveRight className={rowStyles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />}
+            {c.mine ? (
+              <Link2 className={clsx(rowStyles.icon, styles.yoursIcon)} size={14} strokeWidth={1.5} aria-hidden="true" />
+            ) : (
+              <MoveRight className={rowStyles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+            )}
             <span className={styles.grow}>{c.label}</span>
             <span className={styles.connMeta}>
               {name(c.from)} to {name(c.to)}

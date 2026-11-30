@@ -64,9 +64,7 @@ describe('the app store', () => {
     const id = board.components[0]!.id
     const commits = counted(<NotesSection target={{ type: 'component', id }} />, api)
     const before = commits.notes
-    act(() =>
-      api.dispatch({ type: 'noteAdded', kind: 'note', text: 'Hello', target: { type: 'component', id }, id: 'note-aaaaaa', now: new Date() }),
-    )
+    act(() => api.dispatch({ type: 'noteAdded', kind: 'note', text: 'Hello', target: { type: 'component', id }, id: 'note-aaaaaa', now: new Date() }))
     expect(commits.notes).toBeGreaterThan(before)
   })
 

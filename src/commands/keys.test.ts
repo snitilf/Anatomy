@@ -100,7 +100,10 @@ describe('sequences', () => {
 })
 
 describe('stepSequence', () => {
-  const sequences = [['G', 'O'], ['G', 'M']] as const
+  const sequences = [
+    ['G', 'O'],
+    ['G', 'M'],
+  ] as const
   it('arms on G and passes every other key by itself', () => {
     expect(stepSequence(undefined, 'g', sequences)).toEqual({ action: 'arm', key: 'g' })
     expect(stepSequence(undefined, 'r', sequences)).toEqual({ action: 'pass' })

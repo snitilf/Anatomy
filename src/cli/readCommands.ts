@@ -94,7 +94,12 @@ function was(x: unknown): string | undefined {
   const s = rec(x)
   if (s === undefined) return undefined
   const text = (k: string) => (str(s[k]) === undefined ? '' : shown(must(str(s[k])), TEXT, true))
-  const parts = s.type === 'board' ? [text('title'), text('goal')] : s.type === 'component' ? [text('label'), text('summary')] : [text('label'), shown(str(s.kind) ?? '?', 20), `${shown(str(s.from) ?? '?', NAME)} > ${shown(str(s.to) ?? '?', NAME)}`]
+  const parts =
+    s.type === 'board'
+      ? [text('title'), text('goal')]
+      : s.type === 'component'
+        ? [text('label'), text('summary')]
+        : [text('label'), shown(str(s.kind) ?? '?', 20), `${shown(str(s.from) ?? '?', NAME)} > ${shown(str(s.to) ?? '?', NAME)}`]
   return `was ${parts.filter((p) => p !== '').join(' ')}`
 }
 
@@ -107,7 +112,12 @@ function details(item: Rec, type: string): (string | undefined)[] {
     case 'note':
     case 'question': {
       const status = str(item.status)
-      return [`on ${where(item.about)}`, quoted(item.text), status === undefined ? undefined : shown(status, 30), status === undefined ? undefined : was(item.snapshot)]
+      return [
+        `on ${where(item.about)}`,
+        quoted(item.text),
+        status === undefined ? undefined : shown(status, 30),
+        status === undefined ? undefined : was(item.snapshot),
+      ]
     }
     case 'link':
       return [`${end(item.from)} > ${end(item.to)}`, quoted(item.label)]
@@ -115,14 +125,33 @@ function details(item: Rec, type: string): (string | undefined)[] {
       const c = rec(item.connection)
       const was = rec(item.was)
       const now = rec(item.now)
-      return [c === undefined ? undefined : `${named(c)} ${shown(str(c.kind) ?? '?', 20)}`, `was ${end(was?.from)} > ${end(was?.to)}`, `now ${end(now?.from)} > ${end(now?.to)}`]
+      return [
+        c === undefined ? undefined : `${named(c)} ${shown(str(c.kind) ?? '?', 20)}`,
+        `was ${end(was?.from)} > ${end(was?.to)}`,
+        `now ${end(now?.from)} > ${end(now?.to)}`,
+      ]
     }
     case 'new-part': {
       const links = Array.isArray(item.links) ? item.links.map((l) => str(rec(l)?.id)).filter((id): id is string => id !== undefined) : []
-      return [quoted(item.label), quoted(item.summary), list(item.near, 'near'), links.length === 0 ? undefined : `links ${links.slice(0, MAX_REFS).map((id) => shown(id, NAME)).join(', ')}${links.length > MAX_REFS ? `, ${links.length - MAX_REFS} more` : ''}`]
+      return [
+        quoted(item.label),
+        quoted(item.summary),
+        list(item.near, 'near'),
+        links.length === 0
+          ? undefined
+          : `links ${links
+              .slice(0, MAX_REFS)
+              .map((id) => shown(id, NAME))
+              .join(', ')}${links.length > MAX_REFS ? `, ${links.length - MAX_REFS} more` : ''}`,
+      ]
     }
     case 'shape':
-      return [str(item.shape) === undefined ? undefined : shown(must(str(item.shape)), 20), note, list(item.encloses, 'encloses'), list(item.touches, 'touches')]
+      return [
+        str(item.shape) === undefined ? undefined : shown(must(str(item.shape)), 20),
+        note,
+        list(item.encloses, 'encloses'),
+        list(item.touches, 'touches'),
+      ]
     case 'drawing':
       return [note, list(item.encloses, 'encloses'), list(item.touches, 'touches')]
     case 'arrow':
@@ -141,7 +170,11 @@ function cleaned(x: unknown, depth = 0): unknown {
   if (typeof x !== 'object' || x === null) return x
   if (depth >= 6) return null
   if (Array.isArray(x)) return x.slice(0, 50).map((v) => cleaned(v, depth + 1))
-  return Object.fromEntries(Object.entries(x).slice(0, 50).map(([k, v]) => [cutText(k, NAME), cleaned(v, depth + 1)]))
+  return Object.fromEntries(
+    Object.entries(x)
+      .slice(0, 50)
+      .map(([k, v]) => [cutText(k, NAME), cleaned(v, depth + 1)]),
+  )
 }
 
 interface FeedbackFile {
@@ -160,8 +193,22 @@ function readFeedbackFile(text: string): FeedbackFile | undefined {
     return undefined
   }
   const r = rec(data)
-  if (r === undefined || r.format !== 'anatomy-feedback' || typeof r.id !== 'string' || typeof r.boardId !== 'string' || typeof r.baseRevision !== 'number' || !Array.isArray(r.items)) return undefined
-  return { id: r.id, boardId: r.boardId, baseRevision: r.baseRevision, items: r.items, withdrawn: new Set(Array.isArray(r.withdrawn) ? r.withdrawn.filter((id): id is string => typeof id === 'string') : []) }
+  if (
+    r === undefined ||
+    r.format !== 'anatomy-feedback' ||
+    typeof r.id !== 'string' ||
+    typeof r.boardId !== 'string' ||
+    typeof r.baseRevision !== 'number' ||
+    !Array.isArray(r.items)
+  )
+    return undefined
+  return {
+    id: r.id,
+    boardId: r.boardId,
+    baseRevision: r.baseRevision,
+    items: r.items,
+    withdrawn: new Set(Array.isArray(r.withdrawn) ? r.withdrawn.filter((id): id is string => typeof id === 'string') : []),
+  }
 }
 
 /** The ID, revision, and answers of the board, read loosely: `feedback` still works when the board is broken or missing. */
@@ -225,7 +272,14 @@ function runFeedback(boardFile: string, json: boolean, io: CliIo): CliResult {
     return { code: 0, stdout: `${jsonLine(report)}\n`, stderr: '' }
   }
 
-  const state = board === undefined ? '' : !sameBoard ? ` (board is ${shown(board.id, NAME, true)})` : board.revision === feedback.baseRevision ? '' : ` (board now rev ${board.revision})`
+  const state =
+    board === undefined
+      ? ''
+      : !sameBoard
+        ? ` (board is ${shown(board.id, NAME, true)})`
+        : board.revision === feedback.baseRevision
+          ? ''
+          : ` (board now rev ${board.revision})`
   const total = readable.length === 0 ? 'no open items' : count(readable.length, 'item')
   const left = `${answered === 0 ? '' : `, ${answered} already answered`}${feedback.withdrawn.size === 0 ? '' : `, ${feedback.withdrawn.size} withdrawn not shown`}`
   const lines = [`${shown(feedback.id, NAME)}  board ${shown(feedback.boardId, NAME)}  base rev ${feedback.baseRevision}${state}  ${total}${left}`]
@@ -235,7 +289,8 @@ function runFeedback(boardFile: string, json: boolean, io: CliIo): CliResult {
   }
   if (omitted > 0) lines.push(`${omitted} more items are not shown.`)
   if (unreadable > 0) lines.push(`${count(unreadable, 'item')} not readable.`)
-  if (listed.length > 0) lines.push('Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.')
+  if (listed.length > 0)
+    lines.push('Answer each item with an apply operation: {"op": "respond", "for": "<id>", "status": "adopted|declined|answered", "text": "..."}.')
   return { code: 0, stdout: `${lines.join('\n')}\n`, stderr: '' }
 }
 
@@ -264,22 +319,46 @@ function runOutline(boardFile: string, json: boolean, io: CliIo): CliResult {
   }
 
   const q = (text: string) => shown(text, NAME, true)
-  const part = (rows: string[], more: string): string[] => [...rows.slice(0, MAX_OUTLINE), ...(rows.length > MAX_OUTLINE ? [`${rows.length - MAX_OUTLINE} more ${more} are not shown.`] : [])]
+  const part = (rows: string[], more: string): string[] => [
+    ...rows.slice(0, MAX_OUTLINE),
+    ...(rows.length > MAX_OUTLINE ? [`${rows.length - MAX_OUTLINE} more ${more} are not shown.`] : []),
+  ]
   const lines = [`${shown(board.id, NAME)}  rev ${board.revision}  ${shown(board.title, 120, true)}`]
   if (board.groups.length > 0) lines.push(`groups  ${board.groups.map((g) => `${shown(g.id, NAME)} ${q(g.label)}`).join('  ')}`)
   lines.push(`components ${board.components.length}`)
-  lines.push(...part(board.components.map((c) => `${shown(c.id, NAME)}  ${q(c.label)}${c.group === undefined ? '' : `  ${shown(c.group, NAME)}`}`), 'components'))
+  lines.push(
+    ...part(
+      board.components.map((c) => `${shown(c.id, NAME)}  ${q(c.label)}${c.group === undefined ? '' : `  ${shown(c.group, NAME)}`}`),
+      'components',
+    ),
+  )
   if (board.relationships.length > 0) {
     lines.push(`connections ${board.relationships.length}`)
-    lines.push(...part(board.relationships.map((r) => `${shown(r.id, NAME)}  ${shown(r.from, NAME)} > ${shown(r.to, NAME)}  ${r.kind}  ${q(r.label)}`), 'connections'))
+    lines.push(
+      ...part(
+        board.relationships.map((r) => `${shown(r.id, NAME)}  ${shown(r.from, NAME)} > ${shown(r.to, NAME)}  ${r.kind}  ${q(r.label)}`),
+        'connections',
+      ),
+    )
   }
   if (board.items.length > 0) {
     lines.push(`items ${board.items.length}`)
-    for (const [kind, ids] of kinds) lines.push(`${kind} ${ids.length}: ${ids.slice(0, MAX_ITEM_IDS).map((id) => shown(id, NAME)).join(', ')}${ids.length > MAX_ITEM_IDS ? `, ${ids.length - MAX_ITEM_IDS} more` : ''}`)
+    for (const [kind, ids] of kinds)
+      lines.push(
+        `${kind} ${ids.length}: ${ids
+          .slice(0, MAX_ITEM_IDS)
+          .map((id) => shown(id, NAME))
+          .join(', ')}${ids.length > MAX_ITEM_IDS ? `, ${ids.length - MAX_ITEM_IDS} more` : ''}`,
+      )
   }
   if (board.scenarios.length > 0) {
     lines.push(`scenarios ${board.scenarios.length}`)
-    lines.push(...part(board.scenarios.map((s) => `${shown(s.id, NAME)}  ${shown(s.title, 120, true)}  ${count(s.steps.length, 'step')}`), 'scenarios'))
+    lines.push(
+      ...part(
+        board.scenarios.map((s) => `${shown(s.id, NAME)}  ${shown(s.title, 120, true)}  ${count(s.steps.length, 'step')}`),
+        'scenarios',
+      ),
+    )
   }
   return { code: 0, stdout: `${lines.join('\n')}\n`, stderr: '' }
 }

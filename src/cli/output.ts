@@ -77,7 +77,10 @@ const NAMED: Record<string, string> = { '\n': '\\n', '\r': '\\r', '\t': '\\t' }
 
 /** `text` with each unsafe character written as an escape: `\n`, `\x1b`, or `\u202e`. */
 export function safe(text: string): string {
-  return text.replace(UNSAFE, (c) => NAMED[c] ?? (c.charCodeAt(0) < 256 ? `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}` : `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`))
+  return text.replace(
+    UNSAFE,
+    (c) => NAMED[c] ?? (c.charCodeAt(0) < 256 ? `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}` : `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`),
+  )
 }
 
 /** One line of JSON for `--json`. JSON escapes the C0 controls itself, and this escapes the rest of what `safe` covers. */
@@ -130,4 +133,3 @@ export function plain(problem: BoardProblem) {
   const message = clip(problem.message)
   return problem.hint === undefined ? { path, code, message } : { path, code, message, hint: clip(problem.hint) }
 }
-

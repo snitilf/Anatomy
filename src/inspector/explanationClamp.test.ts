@@ -41,7 +41,12 @@ describe('the explanation clamp rule', () => {
     // 349 - 310 = 39 px hidden, which is under 40 px.
     expect(explanationCut(349, blocks)).toBeNull()
     // Exactly 40 px hidden is enough to cut.
-    expect(explanationCut(350, [{ top: 0, bottom: 310, splittable: true }, { top: 318, bottom: 350, splittable: true }])).toBe(310)
+    expect(
+      explanationCut(350, [
+        { top: 0, bottom: 310, splittable: true },
+        { top: 318, bottom: 350, splittable: true },
+      ]),
+    ).toBe(310)
   })
 
   it('cuts a single tall paragraph on a whole line boundary, never inside a line', () => {

@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "tabWidth": 2,
+  "printWidth": 160,
+  "ignorePatterns": [
+    "**/*.md",
+    "**/*.json",
+    "**/*.html",
+    "**/*.golden.txt",
+    "**/*.generated.ts",
+    "package-lock.json",
+    "schema/**",
+    "src/lessons/kit/**",
+    "eval/tasks/*/fixture/**",
+    "public/**"
+  ]
+}

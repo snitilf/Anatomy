@@ -6,7 +6,15 @@ const all = { 0: 736, 1: 400, 2: 0 } as const
 
 /** A finger that travels `dy` px over the last `ms` ms before the release at t = 1000. */
 function drag(dy: number, ms: number, from = 400): { samples: Sample[]; now: number; y: number; at: number } {
-  return { samples: [{ y: 500, t: 1000 - ms }, { y: 500 + dy, t: 1000 }], now: 1000, y: 500 + dy, at: from + dy }
+  return {
+    samples: [
+      { y: 500, t: 1000 - ms },
+      { y: 500 + dy, t: 1000 },
+    ],
+    now: 1000,
+    y: 500 + dy,
+    at: from + dy,
+  }
 }
 
 describe('release velocity', () => {
@@ -16,7 +24,11 @@ describe('release velocity', () => {
   })
 
   it('ignores samples older than 100 ms, so a finger that stopped does not fling', () => {
-    const samples: Sample[] = [{ y: 0, t: 800 }, { y: 300, t: 850 }, { y: 301, t: 1000 }]
+    const samples: Sample[] = [
+      { y: 0, t: 800 },
+      { y: 300, t: 850 },
+      { y: 301, t: 1000 },
+    ]
     expect(releaseVelocity(samples, 1000, 301)).toBe(0)
   })
 
@@ -26,7 +38,16 @@ describe('release velocity', () => {
   })
 
   it('drops a sample 101 ms old', () => {
-    expect(releaseVelocity([{ y: 0, t: 899 }, { y: 300, t: 900 }], 1000, 300)).toBe(0)
+    expect(
+      releaseVelocity(
+        [
+          { y: 0, t: 899 },
+          { y: 300, t: 900 },
+        ],
+        1000,
+        300,
+      ),
+    ).toBe(0)
   })
 
   it('is zero with no samples or no elapsed time', () => {
@@ -51,11 +72,17 @@ describe('settling on a stop', () => {
 
   it('goes to the nearest stop on a slow but moving finger inside the window', () => {
     // 0.1 px/ms over the last 100 ms is below the flick speed, so the sheet at 650 settles on the peek, not past it.
-    const samples: Sample[] = [{ y: 500, t: 900 }, { y: 510, t: 1000 }]
+    const samples: Sample[] = [
+      { y: 500, t: 900 },
+      { y: 510, t: 1000 },
+    ]
     expect(releaseVelocity(samples, 1000, 510)).toBeCloseTo(0.1, 10)
     expect(settleStop(samples, 1000, 510, 650, all)).toBe(0)
     // The same speed upward from 500 settles on half.
-    const up: Sample[] = [{ y: 510, t: 900 }, { y: 500, t: 1000 }]
+    const up: Sample[] = [
+      { y: 510, t: 900 },
+      { y: 500, t: 1000 },
+    ]
     expect(settleStop(up, 1000, 500, 500, all)).toBe(1)
   })
 
@@ -97,7 +124,12 @@ describe('settling on a stop', () => {
 
   it('follows the last 100 ms on a reversal, not the whole drag', () => {
     // The finger went far down, then flicked back up before lifting.
-    const samples: Sample[] = [{ y: 500, t: 700 }, { y: 700, t: 850 }, { y: 690, t: 900 }, { y: 670, t: 1000 }]
+    const samples: Sample[] = [
+      { y: 500, t: 700 },
+      { y: 700, t: 850 },
+      { y: 690, t: 900 },
+      { y: 670, t: 1000 },
+    ]
     // Moved 170 px down from the start, so the sheet is at 570, but the last 100 ms went up at 0.2 px/ms.
     expect(settleStop(samples, 1000, 670, 570, all)).toBe(1)
   })

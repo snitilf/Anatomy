@@ -34,7 +34,15 @@ export function diffBoards(prev: Board, next: Board): BoardDiff {
   }
 }
 
-const COMPONENT_FIELDS = { label: 'name', summary: 'summary', explanation: 'explanation', group: 'group', inputs: 'inputs', outputs: 'outputs', source: 'source' } as const
+const COMPONENT_FIELDS = {
+  label: 'name',
+  summary: 'summary',
+  explanation: 'explanation',
+  group: 'group',
+  inputs: 'inputs',
+  outputs: 'outputs',
+  source: 'source',
+} as const
 const RELATIONSHIP_FIELDS = { from: 'start', to: 'end', kind: 'kind', label: 'label', explanation: 'explanation', source: 'source' } as const
 const BOARD_FIELDS = { title: 'title', goal: 'goal', scope: 'scope' } as const
 

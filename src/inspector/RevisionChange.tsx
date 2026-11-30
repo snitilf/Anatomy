@@ -17,7 +17,11 @@ export function RevisionChange({ target }: { target: Target }) {
   const board = useAppStore((s) => s.board)
   const previous = useAppStore((s) => s.previousBoard)
   const changes = useAppStore((s) => s.changes)
-  const changed = !!changes && (target.type === 'board' ? changes.boardChanged : (target.type === 'component' ? changes.changed.components : changes.changed.relationships).includes(target.id))
+  const changed =
+    !!changes &&
+    (target.type === 'board'
+      ? changes.boardChanged
+      : (target.type === 'component' ? changes.changed.components : changes.changed.relationships).includes(target.id))
   const fields = changed && board && previous ? fieldChanges(previous, board, target) : []
   if (!board || fields.length === 0) return null
   return (

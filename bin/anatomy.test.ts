@@ -90,7 +90,9 @@ describe('the bundled tool', () => {
     // Import statements only: the guide text inside the bundle has JSON such as "from": "api", which is data.
     const imports = [...script.matchAll(/\bimport\s*(?:[\w$*{},\s]+?\bfrom\s*)?["']([^"']+)["']/g)].map((m) => m[1]).sort()
     expect(imports).toEqual(['node:fs', 'node:path', 'node:url'])
-    expect(script).not.toMatch(/\bimport\s*\(|\brequire\s*\(|child_process|node:(?:http|https|net|dgram|tls|dns|worker_threads|vm)|\bfetch\s*\(|XMLHttpRequest|WebSocket|\beval\s*\(/)
+    expect(script).not.toMatch(
+      /\bimport\s*\(|\brequire\s*\(|child_process|node:(?:http|https|net|dgram|tls|dns|worker_threads|vm)|\bfetch\s*\(|XMLHttpRequest|WebSocket|\beval\s*\(/,
+    )
   })
 
   it('stays small, with the topics and the field sheet inside it', () => {
@@ -127,7 +129,13 @@ describe('the bundled tool', () => {
     for (const { c, text, json } of results) {
       expect(text.bundled, c.name).toEqual(text.local)
       expect(json.bundled, c.name).toEqual(json.local)
-      const report = JSON.parse(json.bundled.stdout) as { valid: boolean; errors: { path: string; message: string }[]; omittedErrors: number; warnings: { path: string; message: string }[]; omittedWarnings: number }
+      const report = JSON.parse(json.bundled.stdout) as {
+        valid: boolean
+        errors: { path: string; message: string }[]
+        omittedErrors: number
+        warnings: { path: string; message: string }[]
+        omittedWarnings: number
+      }
       const app = parseBoard(c.text, { knownLessons: LESSON_IDS })
       // The tool cuts long quoted values, so the app side is cut the same way before the comparison.
       const pick = (list: { path: string; message: string; code?: string }[]) =>
@@ -155,9 +163,17 @@ describe('the bundled tool', () => {
           const feedback = c.feedback ?? '{ "format": "anatomy-feedback" }'
           writeFileSync(join(dir, 'board.json'), c.text)
           writeFileSync(join(dir, 'feedback.json'), feedback)
-          const files = new Map([['board.json', c.text], ['feedback.json', feedback]])
+          const files = new Map([
+            ['board.json', c.text],
+            ['feedback.json', feedback],
+          ])
           const out: { name: string; bundled: unknown; local: unknown }[] = []
-          for (const args of [['outline', '--board', 'board.json'], ['show', 'cart', 'payment', 'nope', '--board', 'board.json'], ['feedback', '--board', 'board.json'], ['outline', '--json', '--board', 'board.json']]) {
+          for (const args of [
+            ['outline', '--board', 'board.json'],
+            ['show', 'cart', 'payment', 'nope', '--board', 'board.json'],
+            ['feedback', '--board', 'board.json'],
+            ['outline', '--json', '--board', 'board.json'],
+          ]) {
             out.push({ name: `${c.name}: ${args[0]}`, bundled: await node(args, dir), local: runAnatomy(args, memoryIo(new Map(files))) })
           }
           return out
@@ -312,7 +328,11 @@ describe('fmt in the bundled tool', () => {
     mkdirSync(join(dir, 'project'), { recursive: true })
     writeFileSync(join(dir, 'elsewhere.json'), compact)
     symlinkSync(join('..', 'elsewhere.json'), join(dir, 'project', 'board.json'))
-    expect(await node(['fmt', 'board.json'], join(dir, 'project'))).toEqual({ code: 2, stdout: '', stderr: 'Cannot write board.json: it is a link to a file outside its folder.\n' })
+    expect(await node(['fmt', 'board.json'], join(dir, 'project'))).toEqual({
+      code: 2,
+      stdout: '',
+      stderr: 'Cannot write board.json: it is a link to a file outside its folder.\n',
+    })
     expect(readFileSync(join(dir, 'elsewhere.json'), 'utf8')).toBe(compact)
   })
 
@@ -333,7 +353,14 @@ describe('fmt in the bundled tool', () => {
     mkdirSync(dir)
     const broken = baseBoard()
     broken.components.push({ id: 'Fraud Check', label: 'Fraud check', summary: 'Checks the order.', source: { kind: 'agent-explanation' } })
-    broken.relationships.push({ from: 'api', to: 'Fraud Check', kind: 'calls', label: 'check', explanation: 'The API asks for a check.', source: { kind: 'agent-explanation' } })
+    broken.relationships.push({
+      from: 'api',
+      to: 'Fraud Check',
+      kind: 'calls',
+      label: 'check',
+      explanation: 'The API asks for a check.',
+      source: { kind: 'agent-explanation' },
+    })
     const text = JSON.stringify(broken)
     writeFileSync(join(dir, 'board.json'), text)
     const files = new Map([['board.json', text]])
@@ -349,7 +376,10 @@ describe('fmt in the bundled tool', () => {
 describe('apply in the bundled tool', () => {
   const board = baseBoard()
   const pretty = `${JSON.stringify(board, null, 2)}\n`
-  const patch = JSON.stringify([{ op: 'test', path: '/revision', value: 3 }, { op: 'replace', path: '/components/payment/summary', value: 'Charges the card and retries twice.' }])
+  const patch = JSON.stringify([
+    { op: 'test', path: '/revision', value: 3 },
+    { op: 'replace', path: '/components/payment/summary', value: 'Charges the card and retries twice.' },
+  ])
 
   /** Runs the bundled tool with `input` on stdin. */
   function piped(args: string[], cwd: string, input: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
@@ -386,7 +416,10 @@ describe('apply in the bundled tool', () => {
   it('reads patch.json next to the board by default and gives the same output as the source', async () => {
     const dir = folder('apply-file')
     writeFileSync(join(dir, 'patch.json'), patch)
-    const files = new Map([['board.json', pretty], ['patch.json', patch]])
+    const files = new Map([
+      ['board.json', pretty],
+      ['patch.json', patch],
+    ])
     const local = runAnatomy(['apply', '--board', 'board.json'], memoryIo(files))
     expect(await node(['apply', '--board', 'board.json'], dir)).toEqual({ code: local.code, stdout: local.stdout, stderr: local.stderr })
     expect(readFileSync(join(dir, 'board.json'), 'utf8')).toBe(files.get('board.json'))

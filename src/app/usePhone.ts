@@ -11,7 +11,11 @@ function subscribePhone(listener: () => void) {
 
 /** True at phone width, where the sidebar is a bottom sheet. */
 export function usePhone(): boolean {
-  return useSyncExternalStore(subscribePhone, () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches, () => false)
+  return useSyncExternalStore(
+    subscribePhone,
+    () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches,
+    () => false,
+  )
 }
 
 /** The same answer outside a component, for a command that asks when it runs. */

@@ -175,8 +175,12 @@ describe('the revision banner', () => {
     store.dispatch({ type: 'boardOpened', board: { ...refundBoard(), revision: 4 }, warnings: [], now })
     mount(store)
     act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', found: 4 } }))
-    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('board.json changed but is still revision 4. A new revision needs a higher number.')
+    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent(
+      'board.json changed but is still revision 4. A new revision needs a higher number.',
+    )
     act(() => store.dispatch({ type: 'boardProblem', problem: { kind: 'not-rising', found: 2 } }))
-    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent('board.json is at revision 2, lower than the open revision 4, so revision 4 stays open.')
+    expect(screen.getByRole('status', { name: 'Board file problem' })).toHaveTextContent(
+      'board.json is at revision 2, lower than the open revision 4, so revision 4 stays open.',
+    )
   })
 })

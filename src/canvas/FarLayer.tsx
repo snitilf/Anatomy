@@ -228,7 +228,8 @@ export const FarLayer = memo(function FarLayer({
     if ((event.nativeEvent as globalThis.PointerEvent).pointerType === 'touch' && !(event.target instanceof Element && event.target.closest('button'))) {
       const origin = layer.current?.getBoundingClientRect()
       const zoom = flow.getState().transform[2]
-      if (origin && zoom > 0) id = nearestBundle(bundles, { x: (event.clientX - origin.left) / zoom, y: (event.clientY - origin.top) / zoom }, TOUCH_REACH / zoom) ?? id
+      if (origin && zoom > 0)
+        id = nearestBundle(bundles, { x: (event.clientX - origin.left) / zoom, y: (event.clientY - origin.top) / zoom }, TOUCH_REACH / zoom) ?? id
     }
     // A click on a bundle is not a click on the map behind it, which would clear the selection.
     event.stopPropagation()
@@ -242,12 +243,32 @@ export const FarLayer = memo(function FarLayer({
 
   return (
     <ViewportPortal>
-      <div ref={layer} className={styles.layer} onPointerOver={onOver} onPointerOut={onOut} onPointerDown={onPress} onFocus={onFocus} onBlur={onBlur} onClick={onClick}>
+      <div
+        ref={layer}
+        className={styles.layer}
+        onPointerOver={onOver}
+        onPointerOut={onOut}
+        onPointerDown={onPress}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onClick={onClick}
+      >
         {groups.map((g) => {
           const name = names.get(g.id) as FarName
           return (
             <div key={g.id} className={styles.anchor} style={{ left: name.rect.x, top: name.rect.y }}>
-              <button type="button" className={styles.name} style={{ maxWidth: name.room, '--edge': `${name.edge}px` } as CSSProperties} data-inside={name.inside || undefined} data-hidden={name.hidden || undefined} data-far-label="" data-quiet={selectedEnds && !selectedEnds.includes(`group:${g.id}`) ? '' : undefined} title={g.label} aria-label={`${g.label}, ${g.count} ${g.count === 1 ? 'part' : 'parts'}. Zoom to this group.`} onClick={() => onPick(g.id)}>
+              <button
+                type="button"
+                className={styles.name}
+                style={{ maxWidth: name.room, '--edge': `${name.edge}px` } as CSSProperties}
+                data-inside={name.inside || undefined}
+                data-hidden={name.hidden || undefined}
+                data-far-label=""
+                data-quiet={selectedEnds && !selectedEnds.includes(`group:${g.id}`) ? '' : undefined}
+                title={g.label}
+                aria-label={`${g.label}, ${g.count} ${g.count === 1 ? 'part' : 'parts'}. Zoom to this group.`}
+                onClick={() => onPick(g.id)}
+              >
                 <span className={styles.text}>{g.label}</span>
                 <span className={styles.number}>{g.count}</span>
               </button>
@@ -255,7 +276,16 @@ export const FarLayer = memo(function FarLayer({
           )
         })}
         {marks.map((m) => (
-          <span key={m.id} className={styles.start} data-flow-start="" data-for={m.id} data-lit={m.lit || undefined} title={startsLabel(m.titles)} aria-hidden="true" style={{ left: m.box.x, top: m.box.y, width: m.box.width, height: m.box.height, borderWidth: scale }}>
+          <span
+            key={m.id}
+            className={styles.start}
+            data-flow-start=""
+            data-for={m.id}
+            data-lit={m.lit || undefined}
+            title={startsLabel(m.titles)}
+            aria-hidden="true"
+            style={{ left: m.box.x, top: m.box.y, width: m.box.width, height: m.box.height, borderWidth: scale }}
+          >
             <svg viewBox="0 0 16 16" width="100%" height="100%">
               <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
             </svg>
@@ -272,7 +302,14 @@ export const FarLayer = memo(function FarLayer({
           return (
             <div key={b.id} className={styles.unit} data-unit={b.id} data-mine={mine} data-on={on}>
               <svg className={styles.lines} width="1" height="1" aria-hidden="true">
-                <path d={b.d} className={styles.bundle} data-bundle="" data-mine={mine} data-on={on} style={{ '--w': b.width, ...(mine ? { '--far-dash': YOURS_FAR_DASH } : {}) } as CSSProperties} />
+                <path
+                  d={b.d}
+                  className={styles.bundle}
+                  data-bundle=""
+                  data-mine={mine}
+                  data-on={on}
+                  style={{ '--w': b.width, ...(mine ? { '--far-dash': YOURS_FAR_DASH } : {}) } as CSSProperties}
+                />
                 <path d={b.d} className={styles.hit} data-hit="" />
               </svg>
               {head && (
@@ -291,7 +328,15 @@ export const FarLayer = memo(function FarLayer({
                 </div>
               )}
               {at ? (
-                <button type="button" className={styles.count} data-bundle="" data-mine={mine} data-on={on} aria-label={label} style={{ left: at.x, top: at.y }}>
+                <button
+                  type="button"
+                  className={styles.count}
+                  data-bundle=""
+                  data-mine={mine}
+                  data-on={on}
+                  aria-label={label}
+                  style={{ left: at.x, top: at.y }}
+                >
                   {b.count}
                   {/* A bundle that holds a link of the user's among the agent's lines: one dash and dot of theirs under the count. */}
                   {isMixed(b) && (

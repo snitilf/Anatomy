@@ -6,11 +6,7 @@ import type { FileName, GuideFile } from '../workspace/folder'
 import type { Action } from './state'
 
 /** What the toolbar says about saving. It says "saved" only after the write was confirmed. */
-export type SaveState =
-  | { kind: 'none' }
-  | { kind: 'saving' }
-  | { kind: 'saved'; where: 'folder' | 'browser' }
-  | { kind: 'error'; error: StorageError }
+export type SaveState = { kind: 'none' } | { kind: 'saving' } | { kind: 'saved'; where: 'folder' | 'browser' } | { kind: 'error'; error: StorageError }
 
 /** A file that carries its own notes, opened while this browser already has notes for the board. */
 export interface FileChoice {

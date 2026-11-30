@@ -16,7 +16,8 @@ export interface WatchState {
   pending?: FileStamp
 }
 
-const same = (a: FileStamp | undefined, b: FileStamp | undefined) => a !== undefined && b !== undefined && a.lastModified === b.lastModified && a.size === b.size
+const same = (a: FileStamp | undefined, b: FileStamp | undefined) =>
+  a !== undefined && b !== undefined && a.lastModified === b.lastModified && a.size === b.size
 
 /** One check. `read` is true when the file changed and then stayed the same since the last check. */
 export function observe(state: WatchState, stamp: FileStamp | undefined): { state: WatchState; read: boolean } {

@@ -40,7 +40,7 @@ export interface CardPlacement {
   avoid?: readonly Rect[] | undefined
 }
 
-const own = <T,>(record: Readonly<Record<string, T>>, id: string): T | undefined => (Object.hasOwn(record, id) ? record[id] : undefined)
+const own = <T>(record: Readonly<Record<string, T>>, id: string): T | undefined => (Object.hasOwn(record, id) ? record[id] : undefined)
 
 /**
  * The lines a text wraps to in a width, at an average character width: words fill a line, and a word wider than a line
@@ -205,7 +205,12 @@ export function placeCards(board: Board, placement: CardPlacement): Record<strin
  * with no place yet, which a revision added, go beside a neighbor, clear of every card and of the places the removed parts
  * had (their ghosts).
  */
-function placeHeld(board: Board, placement: CardPlacement, held: Readonly<Record<string, Rect>>, sizeOf: (id: string) => Size): { rects: Record<string, Rect>; crowded: string[] } {
+function placeHeld(
+  board: Board,
+  placement: CardPlacement,
+  held: Readonly<Record<string, Rect>>,
+  sizeOf: (id: string) => Size,
+): { rects: Record<string, Rect>; crowded: string[] } {
   const out: Record<string, Rect> = {}
   const pending: string[] = []
   const free = new Set<string>()

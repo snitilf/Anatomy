@@ -6,7 +6,9 @@ import { formatScores, scoreBoard, type FeedbackFile, type Gold, type Parse, typ
 import { withAppModules } from '../scripts/lib/vite.ts'
 
 const tasksUrl = new URL('tasks/', import.meta.url)
-const taskIds = readdirSync(tasksUrl).filter((name) => existsSync(new URL(`${name}/gold.json`, tasksUrl))).sort()
+const taskIds = readdirSync(tasksUrl)
+  .filter((name) => existsSync(new URL(`${name}/gold.json`, tasksUrl)))
+  .sort()
 const readTask = (id: string, file: string) => readFileSync(new URL(`${id}/${file}`, tasksUrl), 'utf8')
 
 const HELP = `Usage:
@@ -30,7 +32,12 @@ function fail(message: string): never {
   process.exit(2)
 }
 
-let args: ReturnType<typeof parseArgs<{ allowPositionals: true; options: { board: { type: 'string' }; first: { type: 'string' }; feedback: { type: 'string' }; usage: { type: 'string' }; help: { type: 'boolean' } } }>>
+let args: ReturnType<
+  typeof parseArgs<{
+    allowPositionals: true
+    options: { board: { type: 'string' }; first: { type: 'string' }; feedback: { type: 'string' }; usage: { type: 'string' }; help: { type: 'boolean' } }
+  }>
+>
 try {
   args = parseArgs({
     allowPositionals: true,

@@ -98,7 +98,8 @@ export function fixIds(input: Obj): FixResult {
   const refs = copyReferences(doc)
   const fixes: IdFix[] = []
   const notes = new Map<string, string>()
-  const indexed = (list: List) => (Array.isArray(doc[list]) ? (doc[list] as unknown[]) : []).flatMap((entry, i) => (isObj(entry) ? [{ entry, path: `${list}[${i}].id` }] : []))
+  const indexed = (list: List) =>
+    (Array.isArray(doc[list]) ? (doc[list] as unknown[]) : []).flatMap((entry, i) => (isObj(entry) ? [{ entry, path: `${list}[${i}].id` }] : []))
 
   // How many items of the whole board use each ID. IDs are shared by every list.
   const uses = new Map<string, number>()
@@ -128,7 +129,8 @@ export function fixIds(input: Obj): FixResult {
   }
   const sharing = new Map<string, number>()
   for (const r of renames) sharing.set(r.slug, (sharing.get(r.slug) ?? 0) + 1)
-  for (const r of renames) if (must(sharing.get(r.slug)) > 1) notes.set(r.path, `${shown(must(r.was), 80, true)} and another ID would both become "${r.slug}". Change them by hand.`)
+  for (const r of renames)
+    if (must(sharing.get(r.slug)) > 1) notes.set(r.path, `${shown(must(r.was), 80, true)} and another ID would both become "${r.slug}". Change them by hand.`)
 
   // 2. Missing IDs, made from the name: the label of a part, the ends of a connection, as they are once corrected.
   const corrected = new Map(renames.filter((r) => !notes.has(r.path)).map((r) => [must(r.was), r.slug]))
@@ -154,7 +156,9 @@ export function fixIds(input: Obj): FixResult {
   // 3. When two repairs could give the ID a reference names, which one it means is unclear, so neither is made.
   const claims = [...renames, ...adds].filter((c) => !notes.has(c.path))
   for (const [id, claimants] of contested(claims, dangling, before)) {
-    for (const c of claimants) if (!notes.has(c.path)) notes.set(c.path, `A reference names "${id}", and ${claimants.length} items without a valid ID could get it. Set their IDs by hand.`)
+    for (const c of claimants)
+      if (!notes.has(c.path))
+        notes.set(c.path, `A reference names "${id}", and ${claimants.length} items without a valid ID could get it. Set their IDs by hand.`)
   }
 
   const taken = new Set(before)

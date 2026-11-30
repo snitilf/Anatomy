@@ -9,7 +9,8 @@ const tokens = read('src/styles/tokens.css')
 
 /** The value of a custom property inside the block of one theme in `tokens.css`. */
 function token(name: string, theme: 'light' | 'dark'): string {
-  const block = theme === 'light' ? /:root,\s*:root\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/.exec(tokens) : /:root\[data-theme='dark'\]\s*\{([\s\S]*?)\n\}/.exec(tokens)
+  const block =
+    theme === 'light' ? /:root,\s*:root\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/.exec(tokens) : /:root\[data-theme='dark'\]\s*\{([\s\S]*?)\n\}/.exec(tokens)
   const value = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(block?.[1] ?? '')
   if (!value) throw new Error(`no ${name} in the ${theme} theme`)
   return value[1]!.toLowerCase()

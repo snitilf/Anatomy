@@ -28,13 +28,24 @@ const AT = '2026-11-14T00:00:00.000Z'
 function busyLayer(board: Board): Layer {
   const [a, b, c] = board.components
   const layer = emptyLayer(board.id)
-  layer.proposals = [{ id: 'part-rate1234', label: 'Rate limiter', summary: 'Caps how many links one visitor can make.', x: 1400, y: 0, width: 240, height: 112, createdAt: AT }]
+  layer.proposals = [
+    { id: 'part-rate1234', label: 'Rate limiter', summary: 'Caps how many links one visitor can make.', x: 1400, y: 0, width: 240, height: 112, createdAt: AT },
+  ]
   layer.links = [
     { id: 'link-mine00001', from: a!.id, to: b!.id, label: 'warms', createdAt: AT },
     { id: 'link-mine00002', from: c!.id, to: 'part-rate1234', label: '', createdAt: AT },
   ]
   layer.marks = [
-    { id: 'mark-stroke001', kind: 'stroke', createdAt: AT, points: [{ x: 0, y: -80 }, { x: 40, y: -60 }, { x: 90, y: -90 }] },
+    {
+      id: 'mark-stroke001',
+      kind: 'stroke',
+      createdAt: AT,
+      points: [
+        { x: 0, y: -80 },
+        { x: 40, y: -60 },
+        { x: 90, y: -90 },
+      ],
+    },
     { id: 'mark-rect00001', kind: 'rect', createdAt: AT, x: -60, y: -140, width: 120, height: 60 },
     { id: 'mark-ellipse01', kind: 'ellipse', createdAt: AT, x: 200, y: -140, width: 100, height: 60 },
     { id: 'mark-arrow0001', kind: 'arrow', createdAt: AT, from: { type: 'part', id: a!.id }, to: { type: 'point', x: -300, y: -200 } },
@@ -46,8 +57,14 @@ function busyLayer(board: Board): Layer {
 }
 
 const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml')
-const box = (r: Element) => ({ x: Number(r.getAttribute('x')), y: Number(r.getAttribute('y')), width: Number(r.getAttribute('width')), height: Number(r.getAttribute('height')) })
-const inside = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.x >= b.x - 1e-6 && a.y >= b.y - 1e-6 && a.x + a.width <= b.x + b.width + 1e-6 && a.y + a.height <= b.y + b.height + 1e-6
+const box = (r: Element) => ({
+  x: Number(r.getAttribute('x')),
+  y: Number(r.getAttribute('y')),
+  width: Number(r.getAttribute('width')),
+  height: Number(r.getAttribute('height')),
+})
+const inside = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) =>
+  a.x >= b.x - 1e-6 && a.y >= b.y - 1e-6 && a.x + a.width <= b.x + b.width + 1e-6 && a.y + a.height <= b.y + b.height + 1e-6
 const count = (doc: Document, selector: string) => doc.querySelectorAll(selector).length
 
 describe('boardToSvg', () => {

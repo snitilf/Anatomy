@@ -50,7 +50,12 @@ describe('nearest', () => {
     expect(suggestStats.rows).toBeLessThanOrEqual(25 * 500 * 22)
     // Over the caps nothing is compared at all.
     resetSuggestStats()
-    expect(nearest('note-1', Array.from({ length: 501 }, (_, i) => `note-${i + 2}`))).toBeUndefined()
+    expect(
+      nearest(
+        'note-1',
+        Array.from({ length: 501 }, (_, i) => `note-${i + 2}`),
+      ),
+    ).toBeUndefined()
     expect(nearest('note-1', new Set(Array.from({ length: 501 }, (_, i) => `note-${i + 2}`)))).toBeUndefined()
     expect(nearest('x'.repeat(201), ['x'.repeat(200)])).toBeUndefined()
     expect(suggestStats.editDistanceCalls).toBe(0)

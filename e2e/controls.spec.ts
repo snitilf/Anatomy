@@ -245,7 +245,10 @@ test.describe('with a fine pointer', () => {
 
   test('the Open menu: its rows are 32 high, and a saved board has small buttons', async ({ page }) => {
     await open(page, REFUND)
-    await page.getByRole('banner').getByRole('button', { name: /Local file/ }).click()
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: /Local file/ })
+      .click()
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
     await settled(menu)
@@ -528,7 +531,8 @@ test.describe('with reduced motion', () => {
     await open(page, REFUND)
     const bar = await startWalkthrough(page)
     await expect(bar).toHaveCSS('opacity', '1')
-    for (let i = 0; i < 8 && (await bar.getByRole('button', { name: 'Next', exact: true }).count()); i++) await bar.getByRole('button', { name: 'Next', exact: true }).click()
+    for (let i = 0; i < 8 && (await bar.getByRole('button', { name: 'Next', exact: true }).count()); i++)
+      await bar.getByRole('button', { name: 'Next', exact: true }).click()
     await bar.getByRole('button', { name: 'Done' }).click()
     await expect(bar).toBeHidden()
   })

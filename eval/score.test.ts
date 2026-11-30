@@ -88,9 +88,7 @@ describe('scoring a board', () => {
 
   it('counts guarantee words in text and ignores IDs', () => {
     const text = board({
-      components: [
-        { id: 'always-on', label: 'API', summary: 'It is secure and always up.', source: { kind: 'agent-explanation' } },
-      ],
+      components: [{ id: 'always-on', label: 'API', summary: 'It is secure and always up.', source: { kind: 'agent-explanation' } }],
       relationships: [],
     })
     const scores = scoreBoard({ gold: small, parse: parseBoard, boardText: text })

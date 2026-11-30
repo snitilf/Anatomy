@@ -31,10 +31,16 @@ export const NO_MARKS: RevisionMarkers = { parts: new Map(), lines: new Map(), g
  * places the layer kept for them. Nothing once the changes are marked seen, or when the board opened without a
  * revision before it.
  */
-export function revisionMarkers(board: Board, previous: Board | undefined, changes: BoardDiff | undefined, layer: Pick<Layer, 'placed'> | undefined): RevisionMarkers {
+export function revisionMarkers(
+  board: Board,
+  previous: Board | undefined,
+  changes: BoardDiff | undefined,
+  layer: Pick<Layer, 'placed'> | undefined,
+): RevisionMarkers {
   if (!changes || !previous) return NO_MARKS
   const { added, changed, removed } = changes
-  if (added.components.length + added.relationships.length + changed.components.length + changed.relationships.length + removed.components.length === 0) return NO_MARKS
+  if (added.components.length + added.relationships.length + changed.components.length + changed.relationships.length + removed.components.length === 0)
+    return NO_MARKS
   const at = `in revision ${board.revision}`
   const mark = (kind: RevisionKind, type: 'component' | 'relationship', id: string): RevisionMark => {
     if (kind === 'new') return { kind, words: `New ${at}.` }

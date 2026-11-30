@@ -87,7 +87,10 @@ export function freeId(id: string, taken: ReadonlySet<string>, maxLength = Infin
 /** `id-n`, cut to fit in `maxLength`. A number at the end of `id` is replaced: `payment-2` gives `payment-3`. */
 export function numbered(id: string, n: number, maxLength = Infinity): string {
   const suffix = `-${n}`
-  return `${id.replace(/-\d+$/, '').slice(0, maxLength - suffix.length).replace(/-+$/, '')}${suffix}`
+  return `${id
+    .replace(/-\d+$/, '')
+    .slice(0, maxLength - suffix.length)
+    .replace(/-+$/, '')}${suffix}`
 }
 
 /**

@@ -23,4 +23,4 @@ export const urlShortenerBoard = (): Board => load(urlShortenerText)
 /** Every example board and e2e fixture, for checks that must hold on any board. */
 export const allBoards = (): Board[] => [anatomyText, claudeCodeText, llmText, refundText, urlShortenerText, sixteenText, fortyText].map(load)
 
-export const clone = <T,>(v: T): T => structuredClone(v)
+export const clone = <T>(v: T): T => structuredClone(v)

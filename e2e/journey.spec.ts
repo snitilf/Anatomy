@@ -35,7 +35,10 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
   await expect(inspector.getByText(/Policy check triggers Payout preview/)).toBeVisible()
 
   // Play a walkthrough.
-  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: /Refund approval/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('button', { name: /Refund approval/ })
+    .click()
   await inspector.getByRole('button', { name: 'Play Approve and pay' }).click()
   const player = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(player.getByText('Step 1 of 5')).toBeVisible()
@@ -77,17 +80,23 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
   // Download a copy from the command menu.
   const download = page.waitForEvent('download')
   await page.keyboard.press('ControlOrMeta+k')
-  await page.getByRole('dialog', { name: 'Command menu' }).getByRole('option', { name: /Download a copy/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Command menu' })
+    .getByRole('option', { name: /Download a copy/ })
+    .click()
   const exportPath = testInfo.outputPath('anatomy-export.json')
   await (await download).saveAs(exportPath)
   const exported = JSON.parse(await readFile(exportPath, 'utf8')) as { format: string }
   expect(exported.format).toBe('anatomy-export')
 
   // A fresh browser has nothing saved. Opening the export there brings the note back.
-  await page.evaluate(() => new Promise<void>((resolve) => {
-    const request = indexedDB.deleteDatabase('anatomy')
-    request.onsuccess = request.onerror = request.onblocked = () => resolve()
-  }))
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.deleteDatabase('anatomy')
+        request.onsuccess = request.onerror = request.onblocked = () => resolve()
+      }),
+  )
   await page.goto('/')
   await expect(page.getByText('Open a repository to see its anatomy.')).toBeVisible()
   await expect(page.getByRole('heading', { name: BOARD_TITLE })).toHaveCount(0)

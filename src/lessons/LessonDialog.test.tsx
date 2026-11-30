@@ -37,7 +37,7 @@ describe('LessonDialog', () => {
   it('closes from the Close button and from Escape', () => {
     const onClose = vi.fn()
     const { container } = render(<LessonDialog lessonId="nope" onClose={onClose} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }, ))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalledTimes(1)
     const dialog = container.querySelector('dialog')
     if (!dialog) throw new Error('no dialog')

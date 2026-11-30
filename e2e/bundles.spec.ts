@@ -22,7 +22,10 @@ async function bundlesRested(page: Page) {
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        const look = () => [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')].map((p) => `${p.getAttribute('d')}|${p.closest('[data-unit]')?.getBoundingClientRect().x}|${getComputedStyle(p.closest('[data-unit]')!).opacity}`).join(';')
+        const look = () =>
+          [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')]
+            .map((p) => `${p.getAttribute('d')}|${p.closest('[data-unit]')?.getBoundingClientRect().x}|${getComputedStyle(p.closest('[data-unit]')!).opacity}`)
+            .join(';')
         const start = performance.now()
         let last = look()
         let since = start
@@ -149,7 +152,9 @@ test.describe('bundles in the far view', () => {
     const hit = await unit.locator('path[data-hit]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
     expect(hit * zoom).toBeGreaterThan(11)
     await page.mouse.click(at.x, at.y)
-    const widths = await page.locator('g[data-active] .react-flow__edge-path').evaluateAll((all) => all.map((p) => Number.parseFloat(getComputedStyle(p).strokeWidth)))
+    const widths = await page
+      .locator('g[data-active] .react-flow__edge-path')
+      .evaluateAll((all) => all.map((p) => Number.parseFloat(getComputedStyle(p).strokeWidth)))
     expect(widths.length).toBeGreaterThan(0)
     for (const w of widths) expect(w * zoom).toBeGreaterThan(1.8)
     const bundle = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
@@ -263,7 +268,10 @@ test.describe('bundles in the far view', () => {
   })
 
   test('a bundle made of links is cleared when undo takes its last link away', async ({ page }, testInfo) => {
-    const board = JSON.parse(await readFile(SIXTY, 'utf8')) as { components: { id: string; label: string; group?: string }[]; relationships: { from: string; to: string }[] }
+    const board = JSON.parse(await readFile(SIXTY, 'utf8')) as {
+      components: { id: string; label: string; group?: string }[]
+      relationships: { from: string; to: string }[]
+    }
     const [x, y] = board.components.filter((c) => c.group === undefined)
     if (!x || !y) throw new Error('the fixture has no two parts without a group')
     // Two parts with no connection, so the only thing between them is what the test draws.
@@ -274,7 +282,10 @@ test.describe('bundles in the far view', () => {
     const link = async (from: typeof x, to: typeof x, label: string) => {
       await pickPart(page, from.id)
       await page.keyboard.press('l')
-      await page.getByRole('combobox', { name: /Search parts/ }).or(page.getByPlaceholder('Search parts')).fill(to.label)
+      await page
+        .getByRole('combobox', { name: /Search parts/ })
+        .or(page.getByPlaceholder('Search parts'))
+        .fill(to.label)
       await page.keyboard.press('Enter')
       await page.getByLabel('Label', { exact: true }).fill(label)
       await page.keyboard.press('Enter')
@@ -367,58 +378,59 @@ test.describe('on a phone', () => {
   test('a tap on a crowded line picks the line the finger is nearest to', async ({ page }) => {
     test.setTimeout(120_000)
     const crowded = async (): Promise<{ x: number; y: number; id: string }[]> => {
-    await open(page, SIXTY)
-    await expect(farOn(page)).toBeAttached()
-    await bundlesRested(page)
-    // Points on lines that lie within 8px of another line, and the line that is nearest each, found by distance on screen.
-    return page.evaluate(() => {
-      const paths = [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')]
-      const sample = (path: SVGPathElement, step: number) => {
-        const m = path.getScreenCTM()!
-        const total = path.getTotalLength()
-        const out: { x: number; y: number }[] = []
-        const scale = Math.abs(m.a) || 1
-        for (let l = 0; l <= total; l += Math.max(0.5, step / scale)) {
-          const p = path.getPointAtLength(l)
-          out.push({ x: p.x * m.a + m.e, y: p.y * m.d + m.f })
+      await open(page, SIXTY)
+      await expect(farOn(page)).toBeAttached()
+      await bundlesRested(page)
+      // Points on lines that lie within 8px of another line, and the line that is nearest each, found by distance on screen.
+      return page.evaluate(() => {
+        const paths = [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')]
+        const sample = (path: SVGPathElement, step: number) => {
+          const m = path.getScreenCTM()!
+          const total = path.getTotalLength()
+          const out: { x: number; y: number }[] = []
+          const scale = Math.abs(m.a) || 1
+          for (let l = 0; l <= total; l += Math.max(0.5, step / scale)) {
+            const p = path.getPointAtLength(l)
+            out.push({ x: p.x * m.a + m.e, y: p.y * m.d + m.f })
+          }
+          return out
         }
-        return out
-      }
-      const lines = paths.map((path) => ({ id: path.closest('[data-unit]')!.getAttribute('data-unit')!, points: sample(path, 2) }))
-      // Points of every line in cells of 10px, so the nearest other line is found without comparing every pair.
-      const cells = new Map<string, { id: string; x: number; y: number }[]>()
-      for (const l of lines)
-        for (const q of l.points) {
-          const key = `${Math.floor(q.x / 10)},${Math.floor(q.y / 10)}`
-          const list = cells.get(key) ?? []
-          list.push({ id: l.id, ...q })
-          cells.set(key, list)
+        const lines = paths.map((path) => ({ id: path.closest('[data-unit]')!.getAttribute('data-unit')!, points: sample(path, 2) }))
+        // Points of every line in cells of 10px, so the nearest other line is found without comparing every pair.
+        const cells = new Map<string, { id: string; x: number; y: number }[]>()
+        for (const l of lines)
+          for (const q of l.points) {
+            const key = `${Math.floor(q.x / 10)},${Math.floor(q.y / 10)}`
+            const list = cells.get(key) ?? []
+            list.push({ id: l.id, ...q })
+            cells.set(key, list)
+          }
+        const nearest = (at: { x: number; y: number }, skip: string) => {
+          let best = Infinity
+          for (let i = -1; i <= 1; i++)
+            for (let j = -1; j <= 1; j++)
+              for (const q of cells.get(`${Math.floor(at.x / 10) + i},${Math.floor(at.y / 10) + j}`) ?? [])
+                if (q.id !== skip) best = Math.min(best, Math.hypot(q.x - at.x, q.y - at.y))
+          return best
         }
-      const nearest = (at: { x: number; y: number }, skip: string) => {
-        let best = Infinity
-        for (let i = -1; i <= 1; i++)
-          for (let j = -1; j <= 1; j++)
-            for (const q of cells.get(`${Math.floor(at.x / 10) + i},${Math.floor(at.y / 10) + j}`) ?? []) if (q.id !== skip) best = Math.min(best, Math.hypot(q.x - at.x, q.y - at.y))
-        return best
-      }
-      const found: { x: number; y: number; id: string }[] = []
-      for (const l of lines) {
-        // A bundle that holds one connection opens that connection, which this check cannot read back.
-        if (!document.querySelector(`[data-unit="${l.id}"] button[aria-label$="Show them."]`)) continue
-        // The map is 390px wide, and a point under the sheet or the controls is not reachable.
-        for (const at of l.points) {
-          if (at.x < 8 || at.x > 382 || at.y < 60 || at.y > 520) continue
-          const d = nearest(at, l.id)
-          if (d < 1 || d > 8) continue
-          // A count is a button of its own, and a tap on it stays with its bundle.
-          const top = document.elementFromPoint(at.x, at.y)
-          if (!top?.closest('[data-unit]') || top.closest('button')) continue
-          found.push({ ...at, id: l.id })
-          break
+        const found: { x: number; y: number; id: string }[] = []
+        for (const l of lines) {
+          // A bundle that holds one connection opens that connection, which this check cannot read back.
+          if (!document.querySelector(`[data-unit="${l.id}"] button[aria-label$="Show them."]`)) continue
+          // The map is 390px wide, and a point under the sheet or the controls is not reachable.
+          for (const at of l.points) {
+            if (at.x < 8 || at.x > 382 || at.y < 60 || at.y > 520) continue
+            const d = nearest(at, l.id)
+            if (d < 1 || d > 8) continue
+            // A count is a button of its own, and a tap on it stays with its bundle.
+            const top = document.elementFromPoint(at.x, at.y)
+            if (!top?.closest('[data-unit]') || top.closest('button')) continue
+            found.push({ ...at, id: l.id })
+            break
+          }
         }
-      }
-      return found
-    })
+        return found
+      })
     }
     const spots = await crowded()
     expect(spots.length).toBeGreaterThan(2)
@@ -457,7 +469,6 @@ test.describe('on a phone', () => {
     await expect(tag(page)).toHaveText(/(→|←)/)
     await expect(dropped.locator('div[data-dropped]')).toHaveCSS('opacity', '1')
   })
-
 
   test('a tap on a bundle raises the sheet to half, with the pair as its title', async ({ page }) => {
     await open(page, FORTY)

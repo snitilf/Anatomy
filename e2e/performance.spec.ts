@@ -35,7 +35,12 @@ for (const board of BOARDS) {
     // The same length of drag, toward whichever corner has room to land: a tightly packed board may have none down and right.
     let move = { dx: 90, dy: 60 }
     let first: Awaited<ReturnType<typeof grabbable>> | undefined
-    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+    for (const [sx, sy] of [
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+      [-1, -1],
+    ] as const) {
       move = { dx: 90 * sx, dy: 60 * sy }
       first = await grabbable(page, move).catch(() => undefined)
       if (first) break
@@ -121,7 +126,12 @@ test('dragging a card along a row of forty parts, with the guides snapping, stay
     for (let i = 1; i <= 60; i++) {
       await page.mouse.move(spot.x + i * 6, spot.y + Math.sin(i / 6) * 8)
       await nextFrame(page)
-      if (await page.evaluate(() => [...document.querySelectorAll<SVGLineElement>('.react-flow__viewport-portal line')].some((l) => l.style.visibility === 'visible'))) guided++
+      if (
+        await page.evaluate(() =>
+          [...document.querySelectorAll<SVGLineElement>('.react-flow__viewport-portal line')].some((l) => l.style.visibility === 'visible'),
+        )
+      )
+        guided++
     }
     await page.mouse.up()
   })
@@ -143,7 +153,9 @@ test('resizing a card on forty parts stays smooth', async ({ page }) => {
     }
     await page.mouse.up()
   })
-  expect(Number.parseFloat(await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).evaluate((n) => (n as HTMLElement).style.width))).toBeGreaterThan(box.width / 2)
+  expect(Number.parseFloat(await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).evaluate((n) => (n as HTMLElement).style.width))).toBeGreaterThan(
+    box.width / 2,
+  )
 })
 
 // The release is where the lines of the resized card and of the cards it pushes aside are solved again.
@@ -187,8 +199,29 @@ test('dragging a card on a board with 150 strokes and 20 sticky notes stays smoo
     kind: 'stroke',
     points: Array.from({ length: 40 }, (_, k) => ({ x: (i % 15) * 120 + k * 3, y: Math.floor(i / 15) * 90 + Math.sin(k / 4) * 20 })),
   }))
-  const stickies = Array.from({ length: 20 }, (_, i) => ({ id: `mark-sticky${String(i).padStart(3, '0')}`, createdAt: now, kind: 'sticky', x: i * 160, y: 1400, width: 160, height: 120, text: `Sticky ${i}` }))
-  const layer = { format: 'anatomy-layer', schemaVersion: 2, boardId: id, positions: {}, sizes: {}, notes: [], links: [], marks: [...strokes, ...stickies], proposals: [], reconnects: [], archive: [] }
+  const stickies = Array.from({ length: 20 }, (_, i) => ({
+    id: `mark-sticky${String(i).padStart(3, '0')}`,
+    createdAt: now,
+    kind: 'sticky',
+    x: i * 160,
+    y: 1400,
+    width: 160,
+    height: 120,
+    text: `Sticky ${i}`,
+  }))
+  const layer = {
+    format: 'anatomy-layer',
+    schemaVersion: 2,
+    boardId: id,
+    positions: {},
+    sizes: {},
+    notes: [],
+    links: [],
+    marks: [...strokes, ...stickies],
+    proposals: [],
+    reconnects: [],
+    archive: [],
+  }
   await page.addInitScript(
     ([key, files]) => {
       if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'marks', files, remembered: false }))
@@ -233,7 +266,11 @@ test('three walkthrough steps that glide across forty parts stay smooth', async 
   // Every click must find an enabled button and move the view, and the detail level must not change, so the reference is the camera and nothing more.
   const cameraOnly = await measure(page, () =>
     page.evaluate(async () => {
-      const frames = (n: number) => new Promise<void>((resolve) => { const tick = (k: number) => (k === 0 ? resolve() : requestAnimationFrame(() => tick(k - 1))); tick(n) })
+      const frames = (n: number) =>
+        new Promise<void>((resolve) => {
+          const tick = (k: number) => (k === 0 ? resolve() : requestAnimationFrame(() => tick(k - 1)))
+          tick(n)
+        })
       const view = () => document.querySelector('.react-flow__viewport')!.getAttribute('style')
       const detail = document.querySelector('[data-detail]')!
       const level = detail.getAttribute('data-detail')
@@ -281,11 +318,15 @@ test('three walkthrough steps that glide across forty parts stay smooth', async 
   const stall = Math.max(SLOW_MS, limit)
   const slow = frames.filter((f) => f > stall).length
   console.log(`[camera only reference] frames=${cameraOnly.length} p50=${reference.p50.toFixed(1)}ms p95=${reference.p95}ms top=${reference.max}ms`)
-  console.log(`[walkthrough, three gliding steps, forty parts] frames=${frames.length} p50=${glide.p50.toFixed(1)}ms p95=${glide.p95}ms max=${glide.max}ms slow=${slow} limit=${limit}ms`)
+  console.log(
+    `[walkthrough, three gliding steps, forty parts] frames=${frames.length} p50=${glide.p50.toFixed(1)}ms p95=${glide.p95}ms max=${glide.max}ms slow=${slow} limit=${limit}ms`,
+  )
   expect(reference.p50, 'median frame of the camera alone').toBeLessThanOrEqual(ONE_FRAME_MS)
   expect(glide.p50, 'median frame: walkthrough, three gliding steps, forty parts').toBeLessThanOrEqual(reference.p50 + 1)
   expect(glide.p95, 'p95 frame: walkthrough, three gliding steps, forty parts').toBeLessThanOrEqual(limit)
-  expect(slow, `frames over ${stall.toFixed(0)} ms: walkthrough, three gliding steps, forty parts (max ${glide.max.toFixed(1)} ms)`).toBeLessThanOrEqual(SLOW_FRAMES_ALLOWED)
+  expect(slow, `frames over ${stall.toFixed(0)} ms: walkthrough, three gliding steps, forty parts (max ${glide.max.toFixed(1)} ms)`).toBeLessThanOrEqual(
+    SLOW_FRAMES_ALLOWED,
+  )
   // Each of the three steps glided: its line was far out of view of the one before.
   const camera = await page.evaluate(() => (window as unknown as { __camera: string[] }).__camera)
   expect(camera).toEqual(['gliding', 'settled', 'gliding', 'settled', 'gliding', 'settled'])
@@ -296,7 +337,8 @@ test('hovering the rows of a part on forty parts stays smooth, and the map rende
   await open(page, BOARDS[3]!.file)
   const id = await page.evaluate(() => {
     const counts = new Map<string, number>()
-    for (const g of document.querySelectorAll('g[data-ends]')) for (const end of (g.getAttribute('data-ends') ?? '').split(' ')) counts.set(end, (counts.get(end) ?? 0) + 1)
+    for (const g of document.querySelectorAll('g[data-ends]'))
+      for (const end of (g.getAttribute('data-ends') ?? '').split(' ')) counts.set(end, (counts.get(end) ?? 0) + 1)
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
   })
   await page.getByRole('tab', { name: 'Overview' }).click()

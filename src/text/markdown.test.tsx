@@ -46,9 +46,7 @@ describe('blocks', () => {
 
 describe('inline', () => {
   it('renders bold, italic, underscore italic and code', () => {
-    expect(html('**b** *i* _u_ `c`')).toBe(
-      '<p><strong>b</strong> <em>i</em> <em>u</em> <code>c</code></p>',
-    )
+    expect(html('**b** *i* _u_ `c`')).toBe('<p><strong>b</strong> <em>i</em> <em>u</em> <code>c</code></p>')
   })
 
   it('keeps code spans literal', () => {

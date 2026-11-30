@@ -82,7 +82,9 @@ export function TopBar() {
             >
               <Search size={16} strokeWidth={1.5} aria-hidden="true" />
               <span className={styles.searchWord}>Search</span>
-              <kbd className={styles.keys} aria-hidden="true">{menu.shortcut}</kbd>
+              <kbd className={styles.keys} aria-hidden="true">
+                {menu.shortcut}
+              </kbd>
             </button>
           </Tip>
         </div>

@@ -9,8 +9,14 @@ async function openLesson(page: Page): Promise<Locator> {
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill('Permission check')
-  await menu.getByRole('option', { name: /^Permission check/ }).first().click()
-  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: /^Approval gate/ }).click()
+  await menu
+    .getByRole('option', { name: /^Permission check/ })
+    .first()
+    .click()
+  await page
+    .getByRole('complementary', { name: 'Sidebar' })
+    .getByRole('button', { name: /^Approval gate/ })
+    .click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
   return lesson
@@ -148,7 +154,10 @@ test('opening the lesson a second time never shows the loading text', async ({ p
       if (document.body.textContent?.includes('Loading lesson')) seen.push('Loading lesson')
     }).observe(document.body, { childList: true, subtree: true, characterData: true })
   })
-  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: /^Approval gate/ }).click()
+  await page
+    .getByRole('complementary', { name: 'Sidebar' })
+    .getByRole('button', { name: /^Approval gate/ })
+    .click()
   await expect(page.getByRole('dialog', { name: 'Approval gate' }).getByRole('group', { name: 'Controls' })).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __loading: string[] }).__loading)).toEqual([])
 })

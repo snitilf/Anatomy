@@ -32,7 +32,12 @@ interface ExpectedOutline {
 const root = process.cwd()
 const outlineOf = (example: { fileName: string }) => unpackOutline(EXAMPLE_OUTLINES[example.fileName]) as ExpectedOutline | undefined
 const boards = import.meta.glob('../examples/*.board.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const byFile = new Map(Object.entries(boards).map(([path, text]) => [path.split('/').pop()!, JSON.parse(text) as { components: unknown[]; relationships: unknown[]; groups?: unknown[]; scenarios?: unknown[] }]))
+const byFile = new Map(
+  Object.entries(boards).map(([path, text]) => [
+    path.split('/').pop()!,
+    JSON.parse(text) as { components: unknown[]; relationships: unknown[]; groups?: unknown[]; scenarios?: unknown[] },
+  ]),
+)
 
 describe('example outlines', () => {
   it('ships a generator script and a generated outline module that stays in sync with the example boards', () => {
@@ -225,7 +230,12 @@ describe('How to make a board matches the start screen', () => {
     press(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     const dialog = await screen.findByRole('dialog', { name: 'How to make a board', hidden: true })
-    return { dialog, steps: within(dialog).getAllByRole('listitem', { hidden: true }).map((li) => li.textContent?.trim() ?? '') }
+    return {
+      dialog,
+      steps: within(dialog)
+        .getAllByRole('listitem', { hidden: true })
+        .map((li) => li.textContent?.trim() ?? ''),
+    }
   }
 
   it('with folder access, ends where the start screen ends: the project folder opens here', async () => {

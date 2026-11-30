@@ -100,7 +100,10 @@ test('a part picked by name in the command menu takes focus to its sidebar headi
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill('Permission check')
-  await menu.getByRole('option', { name: /^Permission check/ }).first().click()
+  await menu
+    .getByRole('option', { name: /^Permission check/ })
+    .first()
+    .click()
   const heading = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: 'Permission check' })
   await expect(heading).toBeFocused()
   // The part's lesson is a few presses away, not a walk through the whole page.
@@ -119,7 +122,10 @@ test('on a phone, a part picked by name in the command menu takes focus to the h
   await page.getByRole('button', { name: 'Search' }).click()
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill('Permission check')
-  await menu.getByRole('option', { name: /^Permission check/ }).first().click()
+  await menu
+    .getByRole('option', { name: /^Permission check/ })
+    .first()
+    .click()
   const sheet = page.getByRole('region', { name: 'Sidebar' })
   await expect(sheet.getByRole('heading', { level: 2, name: 'Permission check' })).toBeFocused()
 })
@@ -133,8 +139,7 @@ test('the map hint can be closed with its button', async ({ page }) => {
 test('selecting a part softens the other lines, and a selected connection is drawn at 1.75px', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
-  const opacities = () =>
-    page.evaluate(() => [...document.querySelectorAll<SVGElement>('.react-flow__edge g[data-faded]')].length)
+  const opacities = () => page.evaluate(() => [...document.querySelectorAll<SVGElement>('.react-flow__edge g[data-faded]')].length)
   expect(await opacities()).toBe(0)
 
   await pickPart(page, 'manager-approval')

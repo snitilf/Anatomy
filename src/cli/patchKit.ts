@@ -41,7 +41,9 @@ export function diffOps(a: Json, b: Json): PatchOp[] {
     for (const entry of (b[list] ?? []) as Json[]) {
       const old = before.get(entry.id)
       if (old === undefined || same(old, entry)) continue
-      for (const field of Object.keys(entry)) if (!same(old[field], entry[field])) ops.push({ op: Object.hasOwn(old, field) ? 'replace' : 'add', path: `/${list}/${entry.id}/${field}`, value: entry[field] })
+      for (const field of Object.keys(entry))
+        if (!same(old[field], entry[field]))
+          ops.push({ op: Object.hasOwn(old, field) ? 'replace' : 'add', path: `/${list}/${entry.id}/${field}`, value: entry[field] })
       for (const field of Object.keys(old)) if (!Object.hasOwn(entry, field)) ops.push({ op: 'remove', path: `/${list}/${entry.id}/${field}` })
     }
     // Adding from the end means the part that comes next is already on the board when `before` names it.
@@ -86,8 +88,22 @@ export function changedCopy(board: Json, seed: number, changes = 3): Json {
     if (kind === 0 && component) component.summary = `${String(component.summary).slice(0, 200)} (changed ${i})`
     else if (kind === 1 && component && copy.components.length < 55 && (copy.relationships?.length ?? 0) < 195) {
       const id = fresh('added')
-      list('components').splice(Math.floor(next() * (copy.components.length + 1)), 0, { id, label: `Added ${id}`, summary: 'A part added in a later revision.', source: { kind: 'agent-proposal', references: [] }, inputs: [], outputs: [] })
-      list('relationships').push({ id: fresh('link'), from: component.id, to: id, kind: 'calls', label: 'new call', source: { kind: 'agent-proposal', references: [] } })
+      list('components').splice(Math.floor(next() * (copy.components.length + 1)), 0, {
+        id,
+        label: `Added ${id}`,
+        summary: 'A part added in a later revision.',
+        source: { kind: 'agent-proposal', references: [] },
+        inputs: [],
+        outputs: [],
+      })
+      list('relationships').push({
+        id: fresh('link'),
+        from: component.id,
+        to: id,
+        kind: 'calls',
+        label: 'new call',
+        source: { kind: 'agent-proposal', references: [] },
+      })
     } else if (kind === 2 && component && copy.components.length > 3) {
       const gone = new Set<string>([component.id])
       copy.components = copy.components.filter((c: Json) => c.id !== component.id)
@@ -104,7 +120,12 @@ export function changedCopy(board: Json, seed: number, changes = 3): Json {
       const b = (a + 1) % copy.components.length
       ;[copy.components[a], copy.components[b]] = [copy.components[b], copy.components[a]]
     } else if (kind === 5 && (copy.items?.length ?? 0) < 99) {
-      list('items').push({ id: fresh('open-question'), kind: 'question', text: 'What happens when this fails?', ...(component && next() < 0.5 ? { about: component.id } : {}) })
+      list('items').push({
+        id: fresh('open-question'),
+        kind: 'question',
+        text: 'What happens when this fails?',
+        ...(component && next() < 0.5 ? { about: component.id } : {}),
+      })
     } else if (kind === 6) {
       const scenario = pick<Json>(copy.scenarios ?? [])
       const step = scenario ? pick<Json>(scenario.steps) : undefined

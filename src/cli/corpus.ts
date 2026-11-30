@@ -46,11 +46,43 @@ export function baseBoard(): Json {
       },
     ],
     relationships: [
-      { id: 'cart-to-checkout', from: 'cart', to: 'checkout', kind: 'sends-data-to', label: 'items', explanation: 'The cart hands its items to the checkout page.', source },
-      { id: 'checkout-to-api', from: 'checkout', to: 'api', kind: 'calls', label: 'place order', explanation: 'Checkout sends the finished order to the API.', source },
-      { id: 'api-to-payment', from: 'api', to: 'payment', kind: 'calls', label: 'charge', explanation: 'The API asks the payment provider to charge the card.', source },
+      {
+        id: 'cart-to-checkout',
+        from: 'cart',
+        to: 'checkout',
+        kind: 'sends-data-to',
+        label: 'items',
+        explanation: 'The cart hands its items to the checkout page.',
+        source,
+      },
+      {
+        id: 'checkout-to-api',
+        from: 'checkout',
+        to: 'api',
+        kind: 'calls',
+        label: 'place order',
+        explanation: 'Checkout sends the finished order to the API.',
+        source,
+      },
+      {
+        id: 'api-to-payment',
+        from: 'api',
+        to: 'payment',
+        kind: 'calls',
+        label: 'charge',
+        explanation: 'The API asks the payment provider to charge the card.',
+        source,
+      },
       { id: 'api-to-database', from: 'api', to: 'database', kind: 'stores-in', label: 'order', explanation: 'The API saves the order and its state.', source },
-      { id: 'api-to-warehouse', from: 'api', to: 'warehouse', kind: 'triggers', label: 'paid order', explanation: 'A paid order is queued for the warehouse.', source },
+      {
+        id: 'api-to-warehouse',
+        from: 'api',
+        to: 'warehouse',
+        kind: 'triggers',
+        label: 'paid order',
+        explanation: 'A paid order is queued for the warehouse.',
+        source,
+      },
     ],
     items: [{ id: 'q-timeout', kind: 'question', text: 'What happens when the payment provider times out?', about: 'payment' }],
     scenarios: [
@@ -101,36 +133,58 @@ export const VALID_CASES: readonly CorpusCase[] = [
   mutate('base board', () => {}),
   { name: 'compact JSON with a byte order mark', text: `﻿${JSON.stringify(baseBoard())}` },
   mutate('unknown lesson', (b) => (b.components[0].lesson = 'flux-capacitor')),
-  mutate('part with no connection', (b) => b.components.push({ id: 'mailer', label: 'Mailer', summary: 'Sends receipts.', source: { kind: 'agent-proposal' } })),
+  mutate('part with no connection', (b) =>
+    b.components.push({ id: 'mailer', label: 'Mailer', summary: 'Sends receipts.', source: { kind: 'agent-proposal' } }),
+  ),
   mutate('guarantee words', (b) => {
     b.components[3].summary = 'Charges the card and never fails.'
     b.relationships[1].explanation = 'Delivery is **bulletproof**.'
   }),
   mutate('changed ID not on the board', (b) => (b.responses = answers([answer('note-x1', 'adopted', ['api-to-paymnt'])], 'feedback-older0000001'))),
   mutate('adopted with no changed IDs', (b) => (b.responses = answers([answer('note-x1', 'adopted')], 'feedback-older0000001'))),
-  mutate('feedback answered in full', (b) => {
-    b.revision = 4
-    b.responses = allAnswered()
-  }, feedbackFile()),
+  mutate(
+    'feedback answered in full',
+    (b) => {
+      b.revision = 4
+      b.responses = allAnswered()
+    },
+    feedbackFile(),
+  ),
   mutate('feedback not answered yet', () => {}, feedbackFile()),
   mutate('feedback forgotten in the next revision', (b) => (b.revision = 4), feedbackFile()),
-  mutate('feedback with old respondsTo', (b) => {
-    b.revision = 4
-    b.responses = answers([answer('note-a1b2c3d4e5f6')], 'feedback-older0000001')
-  }, feedbackFile()),
-  mutate('feedback partly answered, revision not raised', (b) => {
-    b.responses = answers([answer('note-a1b2c3d4e5f6'), answer('note-old000000001'), answer('edit-0p9o8i7u6y5u', 'adopted', ['api-to-payment'])])
-  }, feedbackFile()),
+  mutate(
+    'feedback with old respondsTo',
+    (b) => {
+      b.revision = 4
+      b.responses = answers([answer('note-a1b2c3d4e5f6')], 'feedback-older0000001')
+    },
+    feedbackFile(),
+  ),
+  mutate(
+    'feedback partly answered, revision not raised',
+    (b) => {
+      b.responses = answers([answer('note-a1b2c3d4e5f6'), answer('note-old000000001'), answer('edit-0p9o8i7u6y5u', 'adopted', ['api-to-payment'])])
+    },
+    feedbackFile(),
+  ),
   mutate('connections with no explanation', (b) => b.relationships.forEach((r: Json) => delete r.explanation)),
   mutate('revision not above the last version', () => {}, undefined, `${JSON.stringify(baseBoard(), null, 2)}\n`),
-  mutate('more warnings than the report shows', (b) => {
-    b.revision = 4
-    b.responses = answers(Array.from({ length: 30 }, (_, i) => answer(`zz-${i}`)))
-  }, feedbackFile()),
-  mutate('huge feedback item IDs', (b) => {
-    b.revision = 4
-    b.responses = answers([answer('note-a1b2c3d4e5f6')])
-  }, feedbackFile({ items: [{ id: 'x'.repeat(300_000), type: 'note' }] })),
+  mutate(
+    'more warnings than the report shows',
+    (b) => {
+      b.revision = 4
+      b.responses = answers(Array.from({ length: 30 }, (_, i) => answer(`zz-${i}`)))
+    },
+    feedbackFile(),
+  ),
+  mutate(
+    'huge feedback item IDs',
+    (b) => {
+      b.revision = 4
+      b.responses = answers([answer('note-a1b2c3d4e5f6')])
+    },
+    feedbackFile({ items: [{ id: 'x'.repeat(300_000), type: 'note' }] }),
+  ),
   mutate('feedback for another board', (b) => (b.revision = 4), feedbackFile({ boardId: 'other-board' })),
   mutate('feedback file that is not feedback', (b) => (b.revision = 4), '{ "format": "something-else" }'),
 ]
@@ -191,7 +245,8 @@ export const INVALID_CASES: readonly CorpusCase[] = [
     b.components.forEach((c: Json) => (c.group = 'core'))
   }),
   mutate('more problems than the report shows', (b) => {
-    for (let i = 0; i < 40; i++) b.relationships.push({ id: `extra-${i}`, from: 'api', to: `service-${i}`, kind: 'calls', label: 'call', source: { kind: 'agent-proposal' } })
+    for (let i = 0; i < 40; i++)
+      b.relationships.push({ id: `extra-${i}`, from: 'api', to: `service-${i}`, kind: 'calls', label: 'call', source: { kind: 'agent-proposal' } })
   }),
 ]
 

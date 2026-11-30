@@ -58,14 +58,22 @@ function mapItem<K extends UserItemType>(layer: Layer, type: K, id: string, chan
   const before = items[at] as Collection<K>[number]
   const after = change(before)
   if (after === before) return layer
-  return withList(layer, type, items.map((x, i) => (i === at ? after : x)))
+  return withList(
+    layer,
+    type,
+    items.map((x, i) => (i === at ? after : x)),
+  )
 }
 
 /** Removes one item, and the agent's answer to it, and the mark that the answer was kept. */
 function removeItem(layer: Layer, type: UserItemType, id: string): Layer {
   const items: readonly Entry[] = list(layer, type)
   if (!items.some((x) => x.id === id)) return layer
-  const removed = withList(layer, type, items.filter((x) => x.id !== id))
+  const removed = withList(
+    layer,
+    type,
+    items.filter((x) => x.id !== id),
+  )
   if (!layer.answers.some((a) => a.id === id) && !layer.kept.includes(id)) return removed
   return { ...removed, answers: layer.answers.filter((a) => a.id !== id), kept: layer.kept.filter((k) => k !== id) }
 }
@@ -293,7 +301,9 @@ export function deleteProposal(layer: Layer, id: string): Layer {
     proposals: layer.proposals.filter((p) => p.id !== id),
     links: layer.links.filter((l) => l.from !== id && l.to !== id),
     reconnects,
-    marks: layer.marks.map((m) => (m.kind === 'arrow' && (m.from !== unpin(m.from) || m.to !== unpin(m.to)) ? { ...m, from: unpin(m.from), to: unpin(m.to) } : m)),
+    marks: layer.marks.map((m) =>
+      m.kind === 'arrow' && (m.from !== unpin(m.from) || m.to !== unpin(m.to)) ? { ...m, from: unpin(m.from), to: unpin(m.to) } : m,
+    ),
   }
 }
 
@@ -377,9 +387,10 @@ export function receiveAnswers(layer: Layer, board: Board, now: Date): Layer {
   answers = answers.slice(-LAYER_LIMITS.answers)
   held = held.filter((id) => answers.some((a) => a.id === id))
   const sameKept = held.length === layer.kept.length && held.every((k, i) => k === layer.kept[i])
-  const heldLayer = answers.length === layer.answers.length && answers.every((a, i) => a === layer.answers[i]) && sameKept
-    ? layer
-    : { ...layer, answers, ...(sameKept ? {} : { kept: held }) }
+  const heldLayer =
+    answers.length === layer.answers.length && answers.every((a, i) => a === layer.answers[i]) && sameKept
+      ? layer
+      : { ...layer, answers, ...(sameKept ? {} : { kept: held }) }
   return toArchive.length === 0 ? heldLayer : archiveItems(heldLayer, toArchive, now)
 }
 

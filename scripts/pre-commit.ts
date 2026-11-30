@@ -1,5 +1,5 @@
 // The pre-commit hook: the fast checks only. CI stays the gate and runs every test.
-// It runs the type check, the linter, and the unit tests that sit next to a staged file (`a.ts` -> `a.test.ts`).
+// It runs the type check, the format check on the staged files, the linter, and the unit tests that sit next to a staged file (`a.ts` -> `a.test.ts`).
 // It does not follow imports: a file that half the app imports would pull in nearly the whole suite, which takes a minute.
 // Set SKIP_SIMPLE_GIT_HOOKS=1 to skip it for one commit.
 import { execFileSync } from 'node:child_process'
@@ -7,6 +7,13 @@ import { existsSync } from 'node:fs'
 
 const TEST = /\.test\.tsx?$/
 const SOURCE = /\.tsx?$/
+// What oxfmt can format. `.oxfmtrc.json` ignores the generated and data files among them.
+const FORMATTED = /\.(tsx?|css|mjs|cjs|js)$/
+
+/** The staged paths that the formatter checks. */
+export function formatTargets(staged: readonly string[]): string[] {
+  return staged.filter((path) => FORMATTED.test(path))
+}
 
 /** The unit test files for the staged paths: each staged test, and the test next to each staged source file. */
 export function testsFor(staged: readonly string[], exists: (path: string) => boolean): string[] {
@@ -29,10 +36,13 @@ function run(command: string, args: readonly string[]) {
 
 if (import.meta.main) {
   try {
-    run('npm', ['run', '--silent', 'typecheck'])
-    run('npm', ['run', '--silent', 'lint'])
     const output = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], { encoding: 'utf8' })
-    const tests = testsFor(output.split('\0').filter(Boolean), existsSync)
+    const staged = output.split('\0').filter(Boolean)
+    run('npm', ['run', '--silent', 'typecheck'])
+    const toFormat = formatTargets(staged)
+    if (toFormat.length > 0) run('npx', ['oxfmt', '--check', '--no-error-on-unmatched-pattern', ...toFormat])
+    run('npm', ['run', '--silent', 'lint'])
+    const tests = testsFor(staged, existsSync)
     if (tests.length > 0) run('npx', ['vitest', 'run', ...tests])
   } catch {
     process.exit(1)

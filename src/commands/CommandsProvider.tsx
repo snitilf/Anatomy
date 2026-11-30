@@ -14,10 +14,12 @@ import type { Command, CommandContext, ShellActions } from './types'
 const SEQUENCE_MS = 1200
 
 /** Every sequence the commands answer to. */
-const SEQUENCES: readonly (readonly [Keys, Keys])[] = COMMANDS.flatMap((c) => (c.keys ?? []).flatMap((k) => {
-  const pair = sequenceOf(k)
-  return pair ? [pair] : []
-}))
+const SEQUENCES: readonly (readonly [Keys, Keys])[] = COMMANDS.flatMap((c) =>
+  (c.keys ?? []).flatMap((k) => {
+    const pair = sequenceOf(k)
+    return pair ? [pair] : []
+  }),
+)
 
 const OWN_KEYS = 'dialog, [role="dialog"], [role="menu"], [role="listbox"], [data-dismissible], [aria-expanded="true"][aria-haspopup]'
 
@@ -115,4 +117,3 @@ export function CommandsProvider({ shell, children }: { shell: ShellActions; chi
   const api = useMemo(() => ({ context, run }), [context, run])
   return <CommandsContext.Provider value={api}>{children}</CommandsContext.Provider>
 }
-
