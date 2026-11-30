@@ -15,7 +15,11 @@ const zoomOf = async (page: Page) => {
   return match ? Number(match[1]) : 0
 }
 /** Waits until the camera is at rest: the map says `data-camera="settled"` once a glide has landed. */
-const glided = (page: Page) => expect(page.locator('.react-flow')).not.toHaveAttribute('data-camera', 'gliding')
+/** Waits for a camera glide to end. Right after a click the glide may not have started yet, so it also waits for the map to stop moving. */
+const glided = async (page: Page) => {
+  await expect(page.locator('.react-flow')).not.toHaveAttribute('data-camera', 'gliding')
+  await settleMap(page)
+}
 const level = (page: Page) => page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: /^Zoom \d+%/ })
 
 interface Box {
