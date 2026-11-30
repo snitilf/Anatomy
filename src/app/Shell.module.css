@@ -8,6 +8,19 @@
   background: var(--frame);
 }
 
+/* The first stop in the tab order. It waits above the window until it has focus. */
+.shell .skip {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 60;
+  transform: translateY(calc(-100% - var(--space-2)));
+}
+
+.shell .skip:focus-visible {
+  transform: none;
+}
+
 /* The frame: the top bar and an 8px margin sit on it, and the panel inside holds the map and the sidebar. */
 .main {
   flex: 1;

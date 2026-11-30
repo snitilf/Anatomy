@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FocusEvent } from 'react'
+import clsx from 'clsx'
 import { toast } from 'sonner'
 import { CameraSlotContext, createCameraSlot } from '../canvas/cameraContext'
 import { CommandMenu } from '../commands/CommandMenu'
@@ -8,6 +9,7 @@ import { Sidebar } from '../inspector/Sidebar'
 import { WalkthroughBar } from '../scenarios/WalkthroughBar'
 import { writeAgentFiles } from './agentFiles'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
+import buttons from './buttons.module.css'
 import { copyText } from './clipboard'
 import { leaveDrawer } from './drawerFocus'
 import { Dialogs } from './Dialogs'
@@ -287,6 +289,11 @@ function ShellBody() {
     <CommandsProvider shell={shell}>
       <div className={styles.shell}>
         <TopBar />
+        {hasBoard && !overview && (
+          <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, styles.skip)} onClick={() => main.current?.querySelector<HTMLElement>(MAP_FOCUS)?.focus()}>
+            Skip to map
+          </button>
+        )}
         <main
           ref={main}
           className={styles.main}
