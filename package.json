@@ -31,7 +31,9 @@
     "eval": "node eval/run.ts",
     "agent-files": "node scripts/agent-files.ts",
     "anatomy": "node bin/anatomy.ts",
-    "readme-images": "node scripts/readme-images.ts"
+    "readme-images": "node scripts/readme-images.ts",
+    "prepare": "simple-git-hooks",
+    "shots": "node scripts/shots.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -64,8 +66,12 @@
     "fake-indexeddb": "6.2.8",
     "jsdom": "31.0.1",
     "oxlint": "1.93.0",
+    "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.0"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "sh scripts/pre-commit.sh"
   }
 }
