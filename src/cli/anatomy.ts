@@ -1,7 +1,7 @@
 import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, readFeedback, revisionAdvice } from '../board/advice.ts'
-import { LIMITS } from '../board/schema.ts'
+import { board as boardSchema, LIMITS } from '../board/schema.ts'
 import { inSchemaOrder } from '../board/shape.ts'
-import { checkBoard, parseBoard, type BoardProblem, type ParseResult, type ProblemCode } from '../board/validate.ts'
+import { checkBoard, formatPath, parseBoard, type BoardProblem, type ParseResult, type ProblemCode } from '../board/validate.ts'
 import { editDistance } from '../board/suggest.ts'
 import { LESSON_IDS } from '../lessons/ids.ts'
 import { runApply, type ApplyOptions } from './applyCommand.ts'
@@ -188,22 +188,16 @@ function runId(label: string, boardFile: string | undefined, json: boolean, io: 
 /** Problems of the file or its header: such a file may not be a board, so --fix leaves it alone. */
 const NOT_REPAIRED = new Set<ProblemCode>(['file-too-large', 'not-json', 'not-object', 'not-board', 'schema-version'])
 
-/** Problems about references can be new after a repair: they could not be checked while an ID was wrong. */
-const REFERENCE_CODES = new Set<ProblemCode>(['unknown-group', 'unknown-component', 'unknown-target'])
-const ownProblems = (result: ParseResult) =>
-  result.ok ? [] : result.errors.filter((e) => e.code !== 'more-problems' && (e.code === undefined || !REFERENCE_CODES.has(e.code)))
-const omittedIn = (result: ParseResult) => (result.ok ? 0 : (result.omitted ?? 0))
-
-/**
- * Whether a repaired board may be written although errors remain: it has fewer problems than the board it replaces,
- * apart from references, and none that the board did not already have.
- */
-function saferThan(before: ParseResult, after: ParseResult): boolean {
-  const key = (e: BoardProblem) => `${e.code}\0${e.path}`
-  const had = new Set(ownProblems(before).map(key))
-  const now = ownProblems(after)
-  return now.every((e) => had.has(key(e))) && now.length + omittedIn(after) < had.size + omittedIn(before)
+/** The problems the schema finds in a board, each by its place and kind. */
+const shapeProblems = (doc: unknown) => {
+  const parsed = boardSchema.safeParse(doc)
+  return new Set(parsed.success ? [] : parsed.error.issues.map((issue) => `${formatPath(issue.path)}\0${issue.code}`))
 }
+/** Whether JSON writes every number of a value back as it is. */
+const exact = (value: unknown): boolean =>
+  typeof value === 'number'
+    ? Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value))
+    : typeof value !== 'object' || value === null || Object.values(value).every(exact)
 
 function fixLine(fix: IdFix): string {
   if (fix.was === undefined) return `${fix.path}: added "${fix.id}"`
@@ -265,7 +259,6 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   let bumped: { from: number; to: number } | undefined
   const parseOptions = { knownLessons: LESSON_IDS }
   let result: ParseResult = parseBoard(text, parseOptions)
-  const original = result
   // With --fix, the ID repairs: the document they made, the repairs, and why an ID was left alone.
   let fixes: IdFix[] | undefined
   let notes = new Map<string, string>()
@@ -276,7 +269,8 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     fixes = []
     // Only a board whose file and header pass is repaired: anything else may not be a board at all.
     if (!result.ok && result.errors.every((e) => e.code === undefined || !NOT_REPAIRED.has(e.code))) {
-      const repair = fixIds(JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>)
+      const data = JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>
+      const repair = fixIds(data)
       ;({ fixes, notes } = repair)
       if (fixes.length > 0) {
         const fixed = checkBoard(repair.doc, parseOptions)
@@ -284,11 +278,20 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
           result = fixed
           repaired = repair.doc
         } else {
-          // Other errors remain. The ID repairs are still written when they leave the board better and nothing worse.
+          // Other errors remain. The repairs are still written when they take away shape problems and add none, and when
+          // the file keeps every number and stays under the size limit.
           try {
+            const before = shapeProblems(data)
+            const now = shapeProblems(repair.doc)
             const next = `${JSON.stringify(inSchemaOrder(repair.doc), null, 2)}\n`
             const after = parseBoard(next, parseOptions)
-            if (saferThan(original, after)) {
+            if (
+              !after.ok &&
+              after.errors[0]?.code !== 'file-too-large' &&
+              exact(repair.doc) &&
+              now.size < before.size &&
+              [...now].every((key) => before.has(key))
+            ) {
               partial = next
               result = after
             }

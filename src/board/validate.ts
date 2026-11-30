@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { BOARD_FORMAT, LIMITS, SCHEMA_VERSION, board as boardSchema, type Board } from './schema.ts'
+import { BOARD_FORMAT, ITEM_KINDS, LIMITS, SCHEMA_VERSION, board as boardSchema, type Board } from './schema.ts'
 import { keysOf, schemaAt } from './shape.ts'
 import { freeId, nearest, slugify } from './suggest.ts'
 
@@ -117,13 +117,14 @@ export function checkBoard(data: unknown, options: ParseOptions = {}): ParseResu
     const shape = issues.slice(0, MAX_REPORTED_ERRORS).map((issue) => fromIssue(issue, data, ids))
     // The parts of the board that do read still get their cross-checks, so one pass lists both kinds of problem.
     const { parts, unread } = readableParts(data)
-    const references = checkReferences(parts, { taken: ids(), hints: MAX_REPORTED_ERRORS - shape.length, unread })
+    const skipped = new Set<PartName>()
+    const references = checkReferences(parts, { taken: ids(), hints: MAX_REPORTED_ERRORS - shape.length, unread, skipped })
     const total = issues.length + references.length
     const result = limit([...shape, ...references].slice(0, MAX_REPORTED_ERRORS), total)
-    if (unread.length === 0 || result.ok) return result
+    if (skipped.size === 0 || result.ok) return result
     return {
       ...result,
-      skipped: `Some reference checks were skipped, because the IDs in ${unread.join(', ')} could not be read. Fix the errors above and run it again.`,
+      skipped: `Some reference checks were skipped, because the IDs in ${[...skipped].join(', ')} could not be read. Fix the errors and check again.`,
     }
   }
 
@@ -171,27 +172,29 @@ interface ReferenceParts {
 }
 /** The lists whose IDs the other lists refer to. */
 type PartName = 'groups' | 'components' | 'relationships'
+const TARGET_LISTS: readonly PartName[] = ['components', 'relationships']
 
 const validId = boardSchema.shape.id
 
 /** Reads the values of a board that failed the schema, one by one. Needs `data` to be an object, which `checkHeader` ensures. */
 function readableParts(data: unknown): { parts: ReferenceParts; unread: PartName[] } {
   const unread = new Set<PartName>()
-  const own = (owner: unknown, key: string): unknown =>
-    owner !== null && typeof owner === 'object' && Object.hasOwn(owner, key) ? (owner as Record<string, unknown>)[key] : undefined
+  // The keys read here are not keys of any prototype, so a plain lookup finds only what the file has.
+  const own = (owner: unknown, key: string): unknown => (owner as Record<string, unknown> | null | undefined)?.[key]
   const valid = (value: unknown): string | undefined => (validId.safeParse(value).success ? (value as string) : undefined)
   const read = (owner: unknown, key: string) => valid(own(owner, key))
   const list = <T extends { id?: string | undefined }>(name: PartName | 'items' | 'scenarios', each: (entry: unknown) => T): T[] => {
     const value = own(data, name)
     // A list that is left out of the file is empty, except the components, which every board needs.
     if (value === undefined && name !== 'components') return []
+    const sets = name !== 'items' && name !== 'scenarios'
     if (!Array.isArray(value)) {
-      if (name === 'groups' || name === 'components' || name === 'relationships') unread.add(name)
+      if (sets) unread.add(name)
       return []
     }
     return value.map((entry) => {
       const made = each(entry)
-      if (made.id === undefined && (name === 'groups' || name === 'components' || name === 'relationships')) unread.add(name)
+      if (sets && made.id === undefined) unread.add(name)
       return made
     })
   }
@@ -205,23 +208,14 @@ function readableParts(data: unknown): { parts: ReferenceParts; unread: PartName
     components: list('components', (c) => ({ id: read(c, 'id'), group: read(c, 'group') })),
     relationships: list('relationships', (r) => ({ id: read(r, 'id'), from: read(r, 'from'), to: read(r, 'to') })),
     items: list('items', (it) => {
-      const kind = own(it, 'kind')
-      return { id: read(it, 'id'), kind: typeof kind === 'string' ? kind : undefined, about: read(it, 'about') }
+      const kind = own(it, 'kind') as string
+      return { id: read(it, 'id'), kind: ITEM_KINDS.includes(kind as never) ? kind : undefined, about: read(it, 'about') }
     }),
     scenarios: list('scenarios', (s) => {
       return { id: read(s, 'id'), steps: array(s, 'steps').map((step) => ({ highlight: array(step, 'highlight').map(valid) })) }
     }),
   }
-  // Only a list that a check needs is worth a line.
-  const wanted =
-    (parts.items ?? []).some((it) => it.about !== undefined) ||
-    (parts.scenarios ?? []).some((s) => s.steps.some((step) => step.highlight.some((h) => h !== undefined)))
-  const needed: Record<PartName, boolean> = {
-    groups: (parts.components ?? []).some((c) => c.group !== undefined),
-    components: wanted || (parts.relationships ?? []).some((r) => r.from !== undefined || r.to !== undefined),
-    relationships: wanted,
-  }
-  return { parts, unread: [...unread].filter((name) => needed[name]) }
+  return { parts, unread: [...unread] }
 }
 
 interface ReferenceOptions {
@@ -231,9 +225,14 @@ interface ReferenceOptions {
   hints?: number
   /** The lists that have a value that did not read. A check that needs one of their IDs does not run. */
   unread?: readonly PartName[]
+  /** Gets the lists whose IDs a check needed and did not have. */
+  skipped?: Set<PartName>
 }
 
-function checkReferences(board: ReferenceParts, { taken = new Set(), hints = MAX_REPORTED_ERRORS, unread = [] }: ReferenceOptions = {}): BoardProblem[] {
+function checkReferences(
+  board: ReferenceParts,
+  { taken = new Set(), hints = MAX_REPORTED_ERRORS, unread = [], skipped }: ReferenceOptions = {},
+): BoardProblem[] {
   const errors: BoardProblem[] = []
 
   // A part that has no valid ID is named by its kind alone.
@@ -275,15 +274,21 @@ function checkReferences(board: ReferenceParts, { taken = new Set(), hints = MAX
   const relationships = idsOf('relationships')
   // A target is a component or a relationship, so it is known only when both lists read.
   const targets = components && relationships && new Set([...components, ...relationships])
+  // The IDs a value is looked up in, when it names nothing. When those IDs did not read, it is not checked, and the lists are noted.
+  const dangling = (value: string | undefined, ids: ReadonlySet<string> | undefined, lists: readonly PartName[]) => {
+    if (value !== undefined && ids === undefined) for (const name of lists) if (unread.includes(name)) skipped?.add(name)
+    return value !== undefined && ids?.has(value) === false ? ids : undefined
+  }
   // Only problems that will be reported get a hint.
   const didYouMean = (value: string, candidates: ReadonlySet<string>) => (errors.length < hints ? hintFor(value, candidates) : {})
 
   board.components?.forEach((c, i) => {
-    if (groups && c.group !== undefined && !groups.has(c.group)) {
+    const near = dangling(c.group, groups, ['groups'])
+    if (near && c.group !== undefined) {
       errors.push({
         path: `components[${i}].group`,
         code: 'unknown-group',
-        ...didYouMean(c.group, groups),
+        ...didYouMean(c.group, near),
         message: `${sentence(named('component', c.id))} is in group "${c.group}", which is not a group on this board.`,
       })
     }
@@ -292,11 +297,12 @@ function checkReferences(board: ReferenceParts, { taken = new Set(), hints = MAX
   board.relationships?.forEach((r, i) => {
     for (const end of ['from', 'to'] as const) {
       const value = r[end]
-      if (components && value !== undefined && !components.has(value)) {
+      const near = dangling(value, components, ['components'])
+      if (near && value !== undefined) {
         errors.push({
           path: `relationships[${i}].${end}`,
           code: 'unknown-component',
-          ...didYouMean(value, components),
+          ...didYouMean(value, near),
           message: `${sentence(named('relationship', r.id))} points ${end} "${value}", which is not a component on this board.`,
         })
       }
@@ -304,11 +310,12 @@ function checkReferences(board: ReferenceParts, { taken = new Set(), hints = MAX
   })
 
   board.items?.forEach((it, i) => {
-    if (targets && it.about !== undefined && !targets.has(it.about)) {
+    const near = dangling(it.about, targets, TARGET_LISTS)
+    if (near && it.about !== undefined) {
       errors.push({
         path: `items[${i}].about`,
         code: 'unknown-target',
-        ...didYouMean(it.about, targets),
+        ...didYouMean(it.about, near),
         message: `${it.id === undefined ? 'This ' : 'The '}${it.kind ?? 'item'}${it.id === undefined ? '' : ` "${it.id}"`} is about "${it.about}", which is not a component or relationship on this board.`,
       })
     }
@@ -317,11 +324,12 @@ function checkReferences(board: ReferenceParts, { taken = new Set(), hints = MAX
   board.scenarios?.forEach((s, si) => {
     s.steps.forEach((step, ti) => {
       step.highlight.forEach((target, hi) => {
-        if (targets && target !== undefined && !targets.has(target)) {
+        const near = dangling(target, targets, TARGET_LISTS)
+        if (near && target !== undefined) {
           errors.push({
             path: `scenarios[${si}].steps[${ti}].highlight[${hi}]`,
             code: 'unknown-target',
-            ...didYouMean(target, targets),
+            ...didYouMean(target, near),
             message: `Step ${ti + 1} of ${named('scenario', s.id)} highlights "${target}", which is not a component or relationship on this board.`,
           })
         }

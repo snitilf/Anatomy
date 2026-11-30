@@ -435,6 +435,15 @@ describe('one pass reports the shape and the references', () => {
     expect(result.ok ? undefined : result.skipped).toBeUndefined()
   })
 
+  it('names an item of a kind that does not read as an item', () => {
+    const data = minimalBoard()
+    data.items[0].kind = 'x'.repeat(2000)
+    data.items[0].about = 'ghost'
+    expect(errorsOf(parse(data)).map((e) => e.message)).toContain(
+      'The item "q-backup" is about "ghost", which is not a component or relationship on this board.',
+    )
+  })
+
   it('skips only the checks that need an ID that did not read, and says so in one line', () => {
     const data = minimalBoard()
     data.relationships[0].id = 'Not An ID'
@@ -443,7 +452,7 @@ describe('one pass reports the shape and the references', () => {
     const result = parse(data)
     expect(errorsOf(result).map((e) => e.path)).toEqual(['relationships[0].id', 'components[1].group'])
     expect(result.ok ? undefined : result.skipped).toBe(
-      'Some reference checks were skipped, because the IDs in relationships could not be read. Fix the errors above and run it again.',
+      'Some reference checks were skipped, because the IDs in relationships could not be read. Fix the errors and check again.',
     )
   })
 

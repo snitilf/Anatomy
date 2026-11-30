@@ -445,6 +445,46 @@ describe('fmt --fix on a board that has other errors', () => {
     expect(after.components.slice(0, 6)).toEqual(before.components.slice(0, 6))
   })
 
+  it('writes the repairs when more than 25 errors are reported', () => {
+    const s = setup((b) => {
+      for (let i = 0; i < 30; i++) b.components.push(part(`Extra ${i}`))
+      delete b.components[0].summary
+      b.scenarios[0].title = ''
+    })
+    const result = s.run('fmt', '--fix')
+    expect(result.stdout.split('\n')[0]).toBe('.anatomy/board.json: fixed 30 IDs, invalid, 2 errors')
+    expect(s.io.written).toEqual([BOARD])
+    expect(s.board().components[35].id).toBe('extra-29')
+  })
+
+  it.each([
+    ['a number that is not finite', '1e999'],
+    ['an integer too large to keep', '12345678901234567890'],
+  ])('leaves a board alone when it holds %s', (_name, number) => {
+    const s = setup(
+      missingIds,
+      pretty(Object.assign(baseBoard(), { components: [...baseBoard().components, part('Fraud check')] })).replace('"revision": 3', `"revision": ${number}`),
+    )
+    const before = s.map.get(BOARD)
+    expect(s.run('fmt', '--fix').stdout).toMatch(/^\.anatomy\/board\.json: not changed, invalid, /)
+    expect(s.map.get(BOARD)).toBe(before)
+    expect(s.io.written).toEqual([])
+  })
+
+  it('leaves a board alone when the repaired file would be over the size limit', () => {
+    const s = setup(
+      () => {},
+      oneLine(995_000, (b) => {
+        b.components.push(part('Fraud check'))
+        delete b.components[0].summary
+      }),
+    )
+    const result = s.run('fmt', '--fix')
+    expect(result.stdout).toMatch(/^\.anatomy\/board\.json: not changed, invalid, 2 errors\n/)
+    expect(result.stdout).toContain('fmt --fix can fix 1 ID once these errors are gone.')
+    expect(s.io.written).toEqual([])
+  })
+
   it('leaves a board alone when the repairs would not leave it better', () => {
     // 200,000 levels deep is data that cannot be written again.
     const text = JSON.stringify({ ...baseBoard(), components: [part('A')] }).replace(

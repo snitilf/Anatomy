@@ -97,9 +97,9 @@ describe('the bundled tool', () => {
 
   it('stays small, with the topics and the field sheet inside it', () => {
     // The file holds Zod, the validator, the guide, and the commands. The three read commands added about 9 KB, and fmt --fix
-    // about 6 KB, with its checks for references that two repairs could take. stale added about 1 KB of code and docs. Checking references on the parts that read, and writing the ID repairs when other errors remain, added about 2 KB. The limit keeps the file the app writes small, and it is not a product rule: raise it on purpose, with
+    // about 6 KB, with its checks for references that two repairs could take. stale added about 1 KB of code and docs. Checking references on the parts that read, and writing the ID repairs when other errors remain, added about 1.6 KB. The limit keeps the file the app writes small, and it is not a product rule: raise it on purpose, with
     // the reason, when a command needs it.
-    expect(Buffer.byteLength(script)).toBeLessThan(176_000)
+    expect(Buffer.byteLength(script)).toBeLessThan(175_500)
     expect(script).toContain('The decision tree')
     expect(script).toContain('anatomy-board')
   })

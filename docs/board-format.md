@@ -297,6 +297,7 @@ The full list is the `ProblemCode` type in `src/board/validate.ts`.
 
 The tool lists at most 25 errors and 25 warnings.
 The text output ends with a line that counts the rest, and `--json` gives the counts as `omittedErrors` and `omittedWarnings`.
+When a reference check was skipped because an ID did not read, the text output ends with one line that says so, and `--json` has the same text as `skipped`.
 The feedback warnings come first, so the limit never hides them.
 Hints are worked out only for the problems that are listed, so a huge file stays fast.
 
@@ -332,7 +333,9 @@ A reference that names the new ID, such as `"to": "fraud-check"`, then points to
 When two repairs could give the ID that a reference names, it makes neither, because which one the reference means is unclear.
 It also leaves an ID alone when the new ID is already in use, when two IDs would become the same one, or when two items share the ID of the wrong form.
 It says why next to the error.
-It writes the repairs even when other errors remain, if the board then has fewer problems and none that it did not have before.
+It writes the repairs even when other errors remain, but only when they leave the board with fewer shape errors and no new one.
+Reference errors that a missing ID hid can then show, so the count of errors can go up.
+It writes nothing when the file would go over the size limit or hold a number that JSON cannot write back as it is, such as `1e999`.
 It lists the repairs and the errors that are left, and exits with 1.
 It does not raise `revision` while the board is invalid.
 Groups, items, and scenarios with no ID are reported, not repaired.
