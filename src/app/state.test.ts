@@ -142,7 +142,7 @@ describe('reducer: undo and redo', () => {
 
   it('records nothing for a change that changes nothing, or for selection and walkthroughs', () => {
     const state = run(opened(), move(10))
-    const same = run(state, move(10), { type: 'select', selection: { type: 'component', id } }, { type: 'scenarioStarted', id: 'approve-and-pay' })
+    const same = run(state, move(10), { type: 'select', selection: { type: 'component', id } }, { type: 'walkthroughStarted', id: 'approve-and-pay' })
     expect(same.history.past).toHaveLength(1)
   })
 
@@ -218,7 +218,7 @@ describe('reducer: undo and redo', () => {
 })
 
 describe('reducer: scenarios', () => {
-  const playing = (): AppState => reducer(opened(), { type: 'scenarioStarted', id: 'approve-and-pay' })
+  const playing = (): AppState => reducer(opened(), { type: 'walkthroughStarted', id: 'approve-and-pay' })
   const total = refundBoard().scenarios.find((s) => s.id === 'approve-and-pay')!.steps.length
 
   it('starts a scenario at its first step', () => {
@@ -227,34 +227,34 @@ describe('reducer: scenarios', () => {
 
   it('ignores a scenario the board does not have', () => {
     const state = opened()
-    expect(reducer(state, { type: 'scenarioStarted', id: 'nope' })).toBe(state)
-    expect(reducer(initialState, { type: 'scenarioStarted', id: 'approve-and-pay' }).scenario).toBeUndefined()
+    expect(reducer(state, { type: 'walkthroughStarted', id: 'nope' })).toBe(state)
+    expect(reducer(initialState, { type: 'walkthroughStarted', id: 'approve-and-pay' }).scenario).toBeUndefined()
   })
 
   it('moves to the next and previous step and stops at both ends', () => {
     let state = playing()
-    expect(reducer(state, { type: 'scenarioPrevious' })).toBe(state)
-    for (let i = 1; i < total; i++) state = reducer(state, { type: 'scenarioNext' })
+    expect(reducer(state, { type: 'walkthroughPrevious' })).toBe(state)
+    for (let i = 1; i < total; i++) state = reducer(state, { type: 'walkthroughNext' })
     expect(state.scenario?.step).toBe(total - 1)
-    expect(reducer(state, { type: 'scenarioNext' })).toBe(state)
-    expect(reducer(state, { type: 'scenarioPrevious' }).scenario?.step).toBe(total - 2)
+    expect(reducer(state, { type: 'walkthroughNext' })).toBe(state)
+    expect(reducer(state, { type: 'walkthroughPrevious' }).scenario?.step).toBe(total - 2)
   })
 
   it('jumps to a step and clamps the index', () => {
     const state = playing()
-    expect(reducer(state, { type: 'scenarioMoved', index: 2 }).scenario?.step).toBe(2)
-    expect(reducer(state, { type: 'scenarioMoved', index: 99 }).scenario?.step).toBe(total - 1)
-    expect(reducer(state, { type: 'scenarioMoved', index: -4 })).toBe(state)
+    expect(reducer(state, { type: 'walkthroughMoved', index: 2 }).scenario?.step).toBe(2)
+    expect(reducer(state, { type: 'walkthroughMoved', index: 99 }).scenario?.step).toBe(total - 1)
+    expect(reducer(state, { type: 'walkthroughMoved', index: -4 })).toBe(state)
   })
 
   it('does nothing to move when no scenario plays', () => {
     const state = opened()
-    expect(reducer(state, { type: 'scenarioNext' })).toBe(state)
-    expect(reducer(state, { type: 'scenarioMoved', index: 1 })).toBe(state)
+    expect(reducer(state, { type: 'walkthroughNext' })).toBe(state)
+    expect(reducer(state, { type: 'walkthroughMoved', index: 1 })).toBe(state)
   })
 
   it('stops the scenario', () => {
-    expect(reducer(playing(), { type: 'scenarioStopped' }).scenario).toBeUndefined()
+    expect(reducer(playing(), { type: 'walkthroughStopped' }).scenario).toBeUndefined()
   })
 
   it('stops the scenario when another board opens', () => {

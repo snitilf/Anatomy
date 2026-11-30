@@ -12,7 +12,7 @@ const ID = refundBoard().components[0]!.id
 
 function setup(walkthrough = false) {
   let state = reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [] })
-  if (walkthrough) state = reducer(state, { type: 'scenarioStarted', id: refundBoard().scenarios[0]!.id })
+  if (walkthrough) state = reducer(state, { type: 'walkthroughStarted', id: refundBoard().scenarios[0]!.id })
   const dispatch = vi.fn<(action: Action) => void>()
   const view = render(
     <AppStoreContext.Provider value={{ store: createStore(() => state), dispatch }}>

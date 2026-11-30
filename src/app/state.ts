@@ -132,11 +132,11 @@ export type Action =
   | { type: 'dismissErrors' }
   | { type: 'dismissWarnings' }
   | { type: 'select'; selection: Selection | undefined }
-  | { type: 'scenarioStarted'; id: string }
-  | { type: 'scenarioMoved'; index: number }
-  | { type: 'scenarioNext' }
-  | { type: 'scenarioPrevious' }
-  | { type: 'scenarioStopped' }
+  | { type: 'walkthroughStarted'; id: string }
+  | { type: 'walkthroughMoved'; index: number }
+  | { type: 'walkthroughNext' }
+  | { type: 'walkthroughPrevious' }
+  | { type: 'walkthroughStopped' }
 
 export const initialState: AppState = { warnings: [], history: emptyHistory }
 
@@ -310,17 +310,17 @@ export function reducer(state: AppState, action: Action): AppState {
       const { selection: _dropped, ...rest } = state
       return action.selection ? { ...rest, selection: action.selection } : rest
     }
-    case 'scenarioStarted': {
+    case 'walkthroughStarted': {
       if (!state.board?.scenarios.some((s) => s.id === action.id)) return state
       return { ...state, scenario: { id: action.id, step: 0 } }
     }
-    case 'scenarioMoved':
+    case 'walkthroughMoved':
       return withStep(state, action.index)
-    case 'scenarioNext':
+    case 'walkthroughNext':
       return state.scenario ? withStep(state, state.scenario.step + 1) : state
-    case 'scenarioPrevious':
+    case 'walkthroughPrevious':
       return state.scenario ? withStep(state, state.scenario.step - 1) : state
-    case 'scenarioStopped': {
+    case 'walkthroughStopped': {
       if (!state.scenario) return state
       const { scenario: _dropped, ...rest } = state
       return rest

@@ -443,7 +443,7 @@ export const COMMANDS: readonly Command[] = [
     icon: ChevronRight,
     keys: ['ArrowRight'],
     visible: playing,
-    run: (c) => c.dispatch({ type: 'scenarioNext' }),
+    run: (c) => c.dispatch({ type: 'walkthroughNext' }),
   },
   {
     id: 'walkthrough.previous',
@@ -452,7 +452,7 @@ export const COMMANDS: readonly Command[] = [
     icon: ChevronLeft,
     keys: ['ArrowLeft'],
     visible: playing,
-    run: (c) => c.dispatch({ type: 'scenarioPrevious' }),
+    run: (c) => c.dispatch({ type: 'walkthroughPrevious' }),
   },
   {
     id: 'walkthrough.close',

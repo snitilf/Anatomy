@@ -183,7 +183,7 @@ function ShellBody() {
     const first = store.getState().board?.scenarios[0]
     if (!first) return
     showView(uiApi, boardId, 'map')
-    dispatch({ type: 'scenarioStarted', id: first.id })
+    dispatch({ type: 'walkthroughStarted', id: first.id })
   }, [boardId, store, uiApi, dispatch])
 
   // After the player closes, focus goes back to the Play button, or to the panel heading if that button is gone.
@@ -220,7 +220,7 @@ function ShellBody() {
       },
       closeWalkthrough: () => {
         wasPlaying.current = true
-        dispatch({ type: 'scenarioStopped' })
+        dispatch({ type: 'walkthroughStopped' })
       },
       playWalkthrough: (id, { next = false } = {}) => {
         // The next walkthrough, played from the bar of the last one, gives focus back where the first one started.
@@ -228,7 +228,7 @@ function ShellBody() {
           const active = document.activeElement
           playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null
         }
-        dispatch({ type: 'scenarioStarted', id })
+        dispatch({ type: 'walkthroughStarted', id })
       },
       playFirstWalkthroughOf: (id) => {
         pendingPlay.current = id

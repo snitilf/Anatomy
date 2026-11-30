@@ -126,7 +126,7 @@ describe('a notice that comes after the first fit', () => {
   })
 
   it('moves a walkthrough step clear of a notice that covers its lit parts', async () => {
-    const map = mount((state) => reducer(state, { type: 'scenarioStarted', id: refundBoard().scenarios[0]!.id }))
+    const map = mount((state) => reducer(state, { type: 'walkthroughStarted', id: refundBoard().scenarios[0]!.id }))
     try {
       act(() => {
         window.dispatchEvent(new Event('keydown'))
@@ -141,7 +141,7 @@ describe('a notice that comes after the first fit', () => {
   })
 
   it('leaves a view the reader moved alone when a notice comes over a step', () => {
-    const map = mount((state) => reducer(state, { type: 'scenarioStarted', id: refundBoard().scenarios[0]!.id }))
+    const map = mount((state) => reducer(state, { type: 'walkthroughStarted', id: refundBoard().scenarios[0]!.id }))
     try {
       // The reader zooms in on a corner, so the lit parts are out of view before the notice comes.
       map.pan({ x: -1500, y: -1200, zoom: 1.6 })
@@ -155,7 +155,7 @@ describe('a notice that comes after the first fit', () => {
   })
 
   it('leaves the view alone when a notice comes while a card is held', () => {
-    const map = mount((state) => reducer(state, { type: 'scenarioStarted', id: refundBoard().scenarios[0]!.id }))
+    const map = mount((state) => reducer(state, { type: 'walkthroughStarted', id: refundBoard().scenarios[0]!.id }))
     try {
       map.hold()
       const held = map.viewport()
