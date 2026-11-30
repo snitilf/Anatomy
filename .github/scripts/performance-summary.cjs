@@ -8,7 +8,7 @@ const RELEASE_MS = 50
 
 /**
  * Reads the frame numbers a performance test printed. Two shapes exist:
- * `frames=N p50=Xms p95=Xms max=Xms slow=N` for gestures, and `frames=N max=Xms` for a resize release.
+ * `frames=N p50=Xms p95=Xms max=Xms slow=N` for gestures (a glide adds `limit=Xms`, the p95 it was judged by, which follows the camera alone on the same machine), and `frames=N max=Xms` for a resize release.
  */
 function parseMeasure(text) {
   for (const line of text.split('\n')) {
@@ -17,11 +17,13 @@ function parseMeasure(text) {
     const frames = line.match(/\bframes=(\d+)/)
     const p95 = line.match(/\bp95=([\d.]+)ms/)
     const slow = line.match(/\bslow=(\d+)/)
+    const limit = line.match(/\blimit=([\d.]+)ms/)
     return {
       ...(frames ? { frames: Number(frames[1]) } : {}),
       ...(p95 ? { p95: Number(p95[1]) } : {}),
       max: Number(max[1]),
       ...(slow ? { slow: Number(slow[1]) } : {}),
+      ...(limit ? { limit: Number(limit[1]) } : {}),
     }
   }
   return undefined
@@ -30,7 +32,9 @@ function parseMeasure(text) {
 function judge(title, m) {
   if (m.p95 === undefined) return m.max < RELEASE_MS ? 'Pass' : 'Fail'
   const dragOk = !title.includes('dragging a card stays smooth') || m.max <= DRAG_MAX_MS
-  return m.p95 <= P95_MS && (m.slow ?? 0) <= SLOW_ALLOWED && dragOk ? 'Pass' : 'Fail'
+  const ok = m.p95 <= (m.limit ?? P95_MS) && (m.slow ?? 0) <= SLOW_ALLOWED && dragOk
+  // A glide is judged by the camera alone on the same machine, so its row says which p95 it had to hold.
+  return ok ? (m.limit === undefined ? 'Pass' : `Pass (p95 limit ${m.limit.toFixed(1)})`) : 'Fail'
 }
 
 function tableRow(title, text) {
