@@ -54,6 +54,10 @@ describe('tableRow', () => {
     expect(summary.tableRow('chrome: a glide', GLIDE)).toBe('| chrome: a glide | 50.00 | 66.70 | Pass (p95 limit 83.5) |')
   })
 
+  it('compares a glide with its limit unrounded', () => {
+    expect(summary.tableRow('chrome: a glide', 'p95=50.04ms max=66ms slow=0 limit=50.03ms')).toContain('| Fail |')
+  })
+
   it('fails a glide over its limit', () => {
     expect(summary.tableRow('chrome: a glide', 'p95=90ms max=120ms slow=0 limit=83.5ms')).toContain('| Fail |')
   })

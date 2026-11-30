@@ -25,8 +25,8 @@ function percentile(values: number[], p: number): number {
 // A drag may have at most one frame over the hard limit. A real slowdown stalls many frames.
 const SLOW_MS = 50
 const SLOW_FRAMES_ALLOWED = 1
-/** A frame that missed one deadline of a 60 Hz screen. */
-const ONE_DROP_MS = 34
+/** One frame of a 60 Hz screen, with a little room. */
+const ONE_FRAME_MS = 17
 
 for (const board of BOARDS) {
   test(`dragging a card stays smooth and lands under the pointer: ${board.name}`, async ({ page }) => {
@@ -228,16 +228,27 @@ test('three walkthrough steps that glide across forty parts stay smooth', async 
   await writeFile(file, JSON.stringify({ ...board, scenarios: [{ id: 'across', title: 'Across the board', steps }] }))
   await open(page, file)
   // The reference: the same map moved by the camera alone, six glides of the zoom bar, nothing else changing.
-  // The clicks and the waits for frames run inside the page, so the log holds the glides and no idle time.
+  // The clicks and the waits for frames run inside the page, so the log holds the glides and a few frames of rest.
+  // Every click must find an enabled button and move the view, and the detail level must not change, so the reference is the camera and nothing more.
   const cameraOnly = await measure(page, () =>
     page.evaluate(async () => {
       const frames = (n: number) => new Promise<void>((resolve) => { const tick = (k: number) => (k === 0 ? resolve() : requestAnimationFrame(() => tick(k - 1))); tick(n) })
+      const view = () => document.querySelector('.react-flow__viewport')!.getAttribute('style')
+      const detail = document.querySelector('[data-detail]')!
+      const level = detail.getAttribute('data-detail')
+      let changed = 0
+      new MutationObserver(() => changed++).observe(detail, { attributes: true, attributeFilter: ['data-detail'] })
       for (let i = 0; i < 3; i++) {
         for (const zoom of ['in', 'out']) {
-          document.querySelector<HTMLButtonElement>(`[data-zoom="${zoom}"]`)?.click()
+          const button = document.querySelector<HTMLButtonElement>(`[data-zoom="${zoom}"]`)
+          if (!button || button.disabled) throw new Error(`the zoom ${zoom} button is missing or disabled`)
+          const before = view()
+          button.click()
           await frames(12)
+          if (view() === before) throw new Error(`the zoom ${zoom} button did not move the view`)
         }
       }
+      if (changed > 0 || detail.getAttribute('data-detail') !== level) throw new Error('the detail level changed during the camera-only glides')
     }),
   )
   await page.keyboard.press('ControlOrMeta+k')
@@ -263,13 +274,15 @@ test('three walkthrough steps that glide across forty parts stay smooth', async 
   const glide = describeFrames(frames)
   const reference = describeFrames(cameraOnly)
   // The limits follow the camera alone on the same machine, so a hosted runner that draws the whole map in software is
-  // judged by what it can do. Each step also renders the graph once as its glide starts, which is three late frames in
-  // about sixty before the camera moves at all, so the glide may drop one frame at the usual limit.
-  const limit = Math.max(ONE_DROP_MS, 2.5 * reference.p95)
-  const stall = Math.max(SLOW_MS, 3 * reference.p95)
+  // judged by what it can do. The camera alone must hold 60 fps at the median, the glide may not be slower at the median,
+  // and its p95 may be one frame above the worst frame of the camera alone. A stall is a frame past that, and one is allowed.
+  const limit = reference.max + ONE_FRAME_MS
+  const stall = Math.max(SLOW_MS, limit)
   const slow = frames.filter((f) => f > stall).length
   console.log(`[camera only reference] frames=${cameraOnly.length} p50=${reference.p50.toFixed(1)}ms p95=${reference.p95}ms top=${reference.max}ms`)
-  console.log(`[walkthrough, three gliding steps, forty parts] frames=${frames.length} p50=${glide.p50.toFixed(1)}ms p95=${glide.p95}ms max=${glide.max}ms slow=${slow} limit=${limit.toFixed(1)}ms`)
+  console.log(`[walkthrough, three gliding steps, forty parts] frames=${frames.length} p50=${glide.p50.toFixed(1)}ms p95=${glide.p95}ms max=${glide.max}ms slow=${slow} limit=${limit}ms`)
+  expect(reference.p50, 'median frame of the camera alone').toBeLessThanOrEqual(ONE_FRAME_MS)
+  expect(glide.p50, 'median frame: walkthrough, three gliding steps, forty parts').toBeLessThanOrEqual(reference.p50 + 1)
   expect(glide.p95, 'p95 frame: walkthrough, three gliding steps, forty parts').toBeLessThanOrEqual(limit)
   expect(slow, `frames over ${stall.toFixed(0)} ms: walkthrough, three gliding steps, forty parts (max ${glide.max.toFixed(1)} ms)`).toBeLessThanOrEqual(SLOW_FRAMES_ALLOWED)
   // Each of the three steps glided: its line was far out of view of the one before.
