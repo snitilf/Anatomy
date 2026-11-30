@@ -1,5 +1,7 @@
 # Architecture
 
+The words this page uses for the parts of Anatomy are defined in the [glossary](GLOSSARY.md).
+
 Anatomy is a static browser app.
 It has no server code and no accounts.
 It makes no network calls after the page loads.
@@ -115,7 +117,7 @@ A part where a walkthrough starts carries a small play mark inside its card.
 A walkthrough starts at the first thing its first step is about: that part, or the part a connection runs from.
 A first step about nothing is about the whole board, so that walkthrough marks no part.
 When several walkthroughs start at one part, the part carries one mark.
-`flowStarts` in `src/scenarios/starts.ts` works it out, and the description of the part for a screen reader says "Starts the walkthrough" and its title after the summary.
+`walkthroughStarts` in `src/scenarios/starts.ts` works it out, and the description of the part for a screen reader says "Starts the walkthrough" and its title after the summary.
 
 The mark is quiet and in the family of the lesson icon: an outlined circle, 14 px on screen, with a play shape, in `--fg-3`.
 It is a shape and a border and has no fill, so it reads without color, and under forced colors it takes the text color of the system.
@@ -221,7 +223,7 @@ The Review tab opens with the same sentence.
 The map's markers and the Review list use `changes` from the same `diffBoards`, so nothing is compared twice.
 
 When a revision opens over the same board, the reducer keeps the summary as `revisionNotice`.
-`RevisionBanner` (`src/app/RevisionBanner.tsx`) shows it in the notices at the top of the map, until the user acts: **Review** opens the Review tab and the sidebar, **Dismiss** only closes the banner, and **Mark reviewed** closes it with the markers.
+`RevisionBanner` (`src/app/RevisionBanner.tsx`) shows it in the notices at the top of the map, until the user acts: **Review** opens the Review tab and the sidebar, and **Dismiss** closes the banner.
 The banner stays away from the Overview, which says the same in Needs you.
 It replaces the old toast, so the only toast that can come with a revision is the one that offers Undo for a tidied layout.
 `useTabTitle` puts the count in front of the title of the tab, as "(4) Anatomy" and "(99+) Anatomy", for as long as the banner is there, so a revision that arrives in another tab shows in the tab strip.

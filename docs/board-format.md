@@ -163,7 +163,7 @@ An item describes what the user meant in board terms and never in pixels.
 | `type` | Fields |
 | --- | --- |
 | `note`, `question` | `text`, `about` (the board, a part, or a connection), `snapshot` (the target as the user saw it), and `status` when the target changed or left after the user wrote the note. |
-| `link` | `from`, `to`, `label`: a connection the user drew. |
+| `link` | `from`, `to`, `label`: a line the user drew. |
 | `reconnect` | `connection`, and its `was` and `now` ends: the user moved one or both ends. |
 | `new-part` | `label`, `summary`, its `links`, and the parts it sits `near`. |
 | `drawing`, `shape` | `note`, what it `encloses`, and what it `touches`. |

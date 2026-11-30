@@ -131,6 +131,7 @@ See [the hosted copy](docs/architecture.md#the-hosted-copy) for what it does.
 - [Architecture](docs/architecture.md): how the app lays out the map, stores your work, and keeps your files safe.
 - [Decision records](docs/adr/README.md): the decisions that are costly to reverse, and why they were made.
 - [Contributing](CONTRIBUTING.md): the coding standards that a reviewer checks.
+- [Glossary](docs/GLOSSARY.md): the one word for each thing in Anatomy, and the words to avoid.
 
 ## Working on Anatomy
 
