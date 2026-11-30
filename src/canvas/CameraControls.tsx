@@ -145,7 +145,7 @@ export function KeepSelectionInView({ takePicked, rectOf, held }: { takePicked: 
  * While the camera glides, the map carries `data-camera="gliding"`, and `data-camera="settled"` once it rests, so a
  * test waits on that state and never on a clock.
  */
-export function Camera({ stepKey, top, right, focus, dragging, rectOf }: { stepKey: string | undefined; top: number; right: number; focus: readonly string[]; dragging: boolean; rectOf: (id: string) => Rect | undefined }) {
+export function Camera({ stepKey, top, focus, dragging, rectOf }: { stepKey: string | undefined; top: number; focus: readonly string[]; dragging: boolean; rectOf: (id: string) => Rect | undefined }) {
   const camera = useCamera()
   const flow = useReactFlow()
   const ui = useUiApi()
@@ -255,20 +255,20 @@ export function Camera({ stepKey, top, right, focus, dragging, rectOf }: { stepK
     fit(true, true)
   }, [stepKey, fit])
 
-  // A notice that comes, or grows, while a step shows can cover its parts, and so can the drawer that opens beside it. A view
-  // that showed them, or the whole board for a step that names none, before the cover grew is framed again the way the step is,
-  // and moves nothing when they still clear it. A view the reader moved, or a card in hand, is left alone.
-  const covered = useRef({ top, right })
+  // A notice that comes, or grows, while a step shows can cover its parts. A view that showed them, or the whole board for a
+  // step that names none, before the notice is framed again the way the step is, and moves nothing when they still clear
+  // it. A view the reader moved, or a card in hand, is left alone.
+  const covered = useRef(top)
   useEffect(() => {
     const before = covered.current
-    covered.current = { top, right }
-    if (!started.current || stepKey === undefined || (top <= before.top && right <= before.right) || busy.current) return
+    covered.current = top
+    if (!started.current || stepKey === undefined || top <= before || busy.current) return
     const rects = latest.current.focus.map(rectOf).filter((r): r is Rect => r !== undefined)
     const targets = box(rects) ?? camera.limits().bounds
-    const room = { ...camera.size(), top: before.top, right: before.right }
+    const room = { ...camera.size(), top: before }
     if (!boxInView(camera.heading() ?? flow.getViewport(), room, targets)) return
     fit(true, true)
-  }, [top, right, stepKey, fit, camera, flow, rectOf])
+  }, [top, stepKey, fit, camera, flow, rectOf])
 
   // A new size of the map, such as the sidebar opening, closing, or changing width, keeps what is in the middle of the
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.
