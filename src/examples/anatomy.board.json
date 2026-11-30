@@ -21,48 +21,48 @@
   "groups": [
     {
       "id": "project",
-      "label": "In your project folder",
-      "description": "The board, your marks, and the kit your agent works with."
+      "label": "Project files",
+      "description": "What your agent and Anatomy share in .anatomy/."
     },
     {
       "id": "opening",
-      "label": "Opens a board",
+      "label": "Opening a board",
       "description": "Reads the folder and checks the board."
     },
     {
       "id": "reading",
-      "label": "Shows the map",
-      "description": "What the app holds, the map, the Overview, and the sidebar."
+      "label": "Reading the map",
+      "description": "The map and the Overview."
     },
     {
       "id": "marking",
-      "label": "Marks and answers",
-      "description": "Your work on top of the board, and the trip to the agent and back."
+      "label": "Marking and answering",
+      "description": "Your layer, what goes to the agent, and the sidebar where you write notes and review answers."
     }
   ],
   "components": [
     {
-      "id": "board-file",
-      "label": "Board file",
-      "summary": "The agent's explanation in .anatomy/board.json: parts, connections, open items, walkthroughs, and answers to your notes.",
-      "explanation": "Each part and connection says where its claim comes from, and can cite the files behind it. A new revision has a higher `revision` number and keeps the IDs of what stayed, so your notes stay attached. Commit it with the code it explains.\n\nA board is data only. Anatomy never runs a script, opens a link, or shows HTML from it.",
+      "id": "feedback-file",
+      "label": "Feedback file",
+      "summary": "What you sent, in .anatomy/feedback.json. Every item says what you meant on the board, never a pixel position.",
+      "explanation": "A drawing becomes the parts it encloses and the lines it touches. A moved connection becomes its old and new ends. Each item has an ID, and the agent answers each one by that ID. Items you deleted after you sent them are listed as withdrawn. Keep this file out of version control.",
       "group": "project",
       "inputs": [
-        "A first board, or a patch from the agent"
+        "Your items, from Send to agent"
       ],
       "outputs": [
-        "The board that the app shows"
+        "Items for the agent to answer"
       ],
       "source": {
         "kind": "agent-explanation",
         "references": [
           {
-            "label": "The board schema",
-            "path": "src/board/schema.ts"
+            "label": "Turns your layer into feedback",
+            "path": "src/feedback/build.ts"
           },
           {
-            "label": "Every field of a board",
-            "path": "docs/board-format.md"
+            "label": "The feedback format",
+            "path": "src/feedback/types.ts"
           }
         ]
       }
@@ -70,8 +70,8 @@
     {
       "id": "agent",
       "label": "Your agent",
-      "summary": "The coding agent you already use. It writes the board, runs the script of the agent kit, and answers your notes.",
-      "explanation": "Anatomy has no AI inside and makes no network calls after the page loads. Your agent works in your project as it always does. It learns the rules from the agent kit that Anatomy writes into `.anatomy/`.\n\nTo give your agent the same steps as a skill, copy the `skills/anatomy` folder into its skills folder.",
+      "summary": "The coding agent you already use. It writes the board, runs the agent kit's script, and answers your notes.",
+      "explanation": "Anatomy has no AI inside and sends nothing out. Your agent works in your project as it always does. It learns the rules from the agent kit that Anatomy writes into `.anatomy/`.\n\nTo give your agent the same steps as a skill, copy the `skills/anatomy` folder into its skills folder.",
       "inputs": [
         "What you ask it to explain",
         "The prompt from Copy prompt or Send to agent"
@@ -95,10 +95,152 @@
       }
     },
     {
+      "id": "human-overlay",
+      "label": "Your layer",
+      "summary": "Everything you add on top of the board: moved cards, notes, questions, links, drawings, new parts, and moved connections.",
+      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied to `.anatomy/layer.backup.json` before a new one starts. Keep it out of version control.\n\nEverything you make is drawn in your color, apart from the agent's content. A moved connection shows your new line, with the original line dimmed until the agent answers.\n\nEach item has a state: not sent, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking. Items the agent adopted move to an archive once the board shows the change. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore anything from the archive.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
+      "group": "marking",
+      "inputs": [
+        "Your marks and notes",
+        "Answers from a revision"
+      ],
+      "outputs": [
+        "Items to send",
+        "Your layer, saved"
+      ],
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The layer format",
+            "path": "src/layer/model.ts"
+          },
+          {
+            "label": "Every edit of the layer",
+            "path": "src/layer/edits.ts"
+          },
+          {
+            "label": "The state of a note",
+            "path": "src/layer/status.ts"
+          },
+          {
+            "label": "Reads and writes the folder",
+            "path": "src/workspace/folder.ts"
+          },
+          {
+            "label": "The browser store",
+            "path": "src/workspace/db.ts"
+          },
+          {
+            "label": "The undo history",
+            "path": "src/app/history.ts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "board-file",
+      "label": "Board file",
+      "summary": "The agent's explanation in .anatomy/board.json: parts, connections, open items, walkthroughs, and answers to your notes.",
+      "explanation": "Each part and connection says where its claim comes from: `user-stated` (you said it), `agent-explanation`, `documented-intent` (a written plan says it), or `agent-proposal` (the agent suggests it, and nobody has decided yet). It can also cite the files behind it. The map shows a proposal with a dashed edge.\n\nA new revision has a higher `revision` number and keeps the IDs of what stayed, so your notes stay attached. Commit it with the code it explains.\n\nA board is data only. Anatomy never runs a script, opens a link, or shows HTML from it.",
+      "group": "project",
+      "inputs": [
+        "A first board, or a patch from the agent"
+      ],
+      "outputs": [
+        "The board that the app shows"
+      ],
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The board schema",
+            "path": "src/board/schema.ts"
+          },
+          {
+            "label": "Every field of a board",
+            "path": "docs/board-format.md"
+          },
+          {
+            "label": "The labels of the four sources",
+            "path": "src/app/labels.ts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "send-to-agent",
+      "label": "Send to agent",
+      "summary": "Shows what will go, writes your new and changed items to the feedback file, and copies a short prompt for your agent.",
+      "explanation": "Press **Cmd+Enter** or **Ctrl+Enter**. Items with no answer yet go again with the next send, so a second send never drops them. Until the agent writes back, the button reads **Waiting for the agent**. If you opened a file or an example, Anatomy downloads `feedback.json` instead of writing it into a folder.",
+      "group": "marking",
+      "inputs": [
+        "Your items"
+      ],
+      "outputs": [
+        "The feedback file",
+        "A prompt to paste"
+      ],
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The send menu",
+            "path": "src/app/SendMenu.tsx"
+          },
+          {
+            "label": "Builds the feedback",
+            "path": "src/feedback/build.ts"
+          },
+          {
+            "label": "Waiting for the agent",
+            "path": "src/feedback/waiting.ts"
+          },
+          {
+            "label": "The prompts",
+            "path": "src/app/agentPrompts.ts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "workspace",
+      "label": "Folder access",
+      "summary": "Opens your project with Open folder in Chrome or Edge, or one board file in other browsers. With a folder open, it watches the board file and opens each new revision.",
+      "explanation": "The browser remembers the folder, so the next visit asks only for permission again. While the tab is visible, Anatomy looks at the board file every 2 seconds, and every 10 seconds while the tab is hidden. It reads the file once the file has stayed the same for two looks. A single file that you open is read once and is not watched.\n\nAnatomy writes only inside `.anatomy/` and its `guide/` folder, and refuses any other file name.",
+      "group": "opening",
+      "inputs": [
+        "Your choice of folder or file",
+        "Changes to the board file"
+      ],
+      "outputs": [
+        "File text to check",
+        "Your layer, saved",
+        "The agent kit"
+      ],
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The folder and its safe paths",
+            "path": "src/workspace/folder.ts"
+          },
+          {
+            "label": "The board watcher",
+            "path": "src/workspace/watch.ts"
+          },
+          {
+            "label": "Opening one file",
+            "path": "src/app/openFile.ts"
+          }
+        ]
+      }
+    },
+    {
       "id": "agent-kit",
       "label": "Agent kit",
       "summary": "What Anatomy writes into .anatomy/ for your agent: the rules, a list of every field a board may have, and a script that checks and changes the board.",
-      "explanation": "The rules are in README.md and in the topics in guide/. The README is short. It holds the rules the agent must keep and an index of the topics. The agent reads a topic only when it needs it. `board.schema.json` lists every field.\n\nThe script, `anatomy.mjs`, runs the same checks as the app. It needs Node.js 24 and nothing else. The main commands:\n\n- `validate` prints one line for each problem, with its place in the file.\n- `fmt --fix` repairs missing or wrong IDs of parts and connections.\n- `apply` edits the board with a short patch, raises `revision`, and writes only a valid board.\n- `id` makes a new ID from a label that nothing uses yet.\n- `feedback`, `outline`, and `show` read your feedback and the board in small pieces.\n- `stale` lists the parts that cite files you changed.\n\nThe script reads a board as data, runs nothing from it, and uses no network. Before `apply` writes a new revision, it saves the board as it was in `.anatomy/board.prev.json`.\n\nAnatomy writes the kit when you click **Copy prompt**, when you send, and when you open a folder that has a board. If you remove the first line of a file, the Anatomy marker, Anatomy leaves that file alone from then on.",
+      "explanation": "The rules are in README.md and in the topics in guide/. The README is short. It holds the rules the agent must keep and an index of the topics. The agent reads a topic only when it needs it. `board.schema.json` lists every field.\n\nThe script, `anatomy.mjs`, runs the same checks as the app. It needs Node.js 24 and nothing else. The main commands:\n\n- `validate` prints one line for each problem, with its place in the file.\n- `fmt --fix` repairs missing or wrong IDs of parts and connections.\n- `apply` edits the board with a short patch, raises `revision`, and writes only a valid board.\n- `id` makes a new ID from a label that nothing uses yet.\n- `feedback`, `outline`, and `show` read your feedback and the board in small pieces.\n- `stale` takes the paths of the files you changed and lists the parts that cite them.\n\nThe script reads a board as data, runs nothing from it, and uses no network. Before `apply` writes a new revision, it saves the board as it was in `.anatomy/board.prev.json`.\n\nAnatomy writes the kit when you click **Copy prompt**, when you send, and when you open a folder that has a board. If you remove the first line of a file, the Anatomy marker (in the schema, the `$comment` key), Anatomy leaves that file alone from then on.",
       "group": "project",
       "inputs": [
         "Copy prompt, a send, or a folder that has a board",
@@ -144,158 +286,37 @@
       }
     },
     {
-      "id": "feedback-file",
-      "label": "Feedback file",
-      "summary": "What you sent, in .anatomy/feedback.json. Every item says what you meant on the board, never a pixel position.",
-      "explanation": "A drawing becomes the parts it encloses and the lines it touches. A moved connection becomes its old and new ends. Each item has an ID, and the agent answers each one by that ID. Items you deleted after you sent them are listed as withdrawn. Keep this file out of version control.",
+      "id": "update-review",
+      "label": "Review",
+      "summary": "Compares a new revision with the one you had. It shows the agent's answers next to your items and marks what changed.",
+      "explanation": "A banner names what came, for example \"Revision 2: 5 answers, 1 new part, 1 changed part.\" On the map, new and changed parts and connections carry a tab, and a removed part stays as a faint ghost. The marks stay until you click **Mark changes seen**, even after a reload. In the Review tab, each answer has **Keep**, **Dismiss**, and **Reply**, and **J** and **K** step through them.\n\nEach part and connection has a fingerprint, a short code made from what it says. A note whose part changed is marked possibly outdated. A note whose part left the board asks to be attached again.",
       "group": "marking",
       "inputs": [
-        "Your items, from Send to agent"
+        "The old and new revision",
+        "The record of what you sent"
       ],
       "outputs": [
-        "Items for the agent to answer"
+        "Answers",
+        "What changed"
       ],
       "source": {
         "kind": "agent-explanation",
         "references": [
           {
-            "label": "Turns your layer into feedback",
-            "path": "src/feedback/build.ts"
+            "label": "Compares two boards",
+            "path": "src/layer/diff.ts"
           },
           {
-            "label": "The feedback format",
-            "path": "src/feedback/types.ts"
-          }
-        ]
-      }
-    },
-    {
-      "id": "layer-file",
-      "label": "Layer file",
-      "summary": "Your layer, saved in .anatomy/layer.json a moment after each change. With no folder open, it stays in this browser instead.",
-      "explanation": "It is kept apart from the board, so a new revision never overwrites your work. It holds what you moved and resized, wrote and drew, and what the agent answered. A layer file that Anatomy cannot read is copied to `.anatomy/layer.backup.json` before a new one starts. Keep it out of version control.",
-      "group": "project",
-      "inputs": [
-        "Your layer"
-      ],
-      "outputs": [
-        "Your layer when you open the folder again"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "The layer format",
-            "path": "src/layer/model.ts"
+            "label": "The banner counts",
+            "path": "src/layer/revisionSummary.ts"
           },
           {
-            "label": "Reads and writes the folder",
-            "path": "src/workspace/folder.ts"
+            "label": "The marks on the map",
+            "path": "src/canvas/revisionMarkers.ts"
           },
           {
-            "label": "The browser store",
-            "path": "src/workspace/db.ts"
-          }
-        ]
-      }
-    },
-    {
-      "id": "workspace",
-      "label": "Folder access",
-      "summary": "Opens your project with Open folder in Chrome or Edge, or one board file in other browsers. It watches the board file and opens each new revision.",
-      "explanation": "The browser remembers the folder, so the next visit asks only for permission again. While the tab is visible, Anatomy looks at the board file every 2 seconds, and every 10 seconds while the tab is hidden. It reads the file once the file has stayed the same for two looks.\n\nAnatomy writes only inside `.anatomy/` and its `guide/` folder, and refuses any other file name.",
-      "group": "opening",
-      "inputs": [
-        "Your choice of folder or file",
-        "Changes to the board file"
-      ],
-      "outputs": [
-        "File text to check",
-        "Your layer, saved",
-        "The agent kit"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "The folder and its safe paths",
-            "path": "src/workspace/folder.ts"
-          },
-          {
-            "label": "The board watcher",
-            "path": "src/workspace/watch.ts"
-          },
-          {
-            "label": "Opening one file",
-            "path": "src/app/openFile.ts"
-          }
-        ]
-      }
-    },
-    {
-      "id": "validator",
-      "label": "Validator",
-      "summary": "Checks the size, format, fields, and IDs of a board, and that every connection points at a real part.",
-      "explanation": "A broken file is rejected with a list of problems. Each one has its place in the file, and often a hint such as \"Did you mean ...\". The board that was open stays on screen. The notice has a button, **Copy problems for your agent**. A valid file whose `revision` is not higher is not opened either.\n\nBoard text is shown as text, never as HTML. The built app also tells the browser to block every network request.",
-      "group": "opening",
-      "inputs": [
-        "File text"
-      ],
-      "outputs": [
-        "A checked board",
-        "A list of problems"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "The checks",
-            "path": "src/board/validate.ts"
-          },
-          {
-            "label": "The schema",
-            "path": "src/board/schema.ts"
-          },
-          {
-            "label": "The notice and Copy problems",
-            "path": "src/app/Notices.tsx"
-          },
-          {
-            "label": "The Content Security Policy",
-            "path": "scripts/lib/csp.ts"
-          }
-        ]
-      }
-    },
-    {
-      "id": "app-state",
-      "label": "App state",
-      "summary": "One store that holds the open board, your layer, the selection, and the history for undo and redo.",
-      "explanation": "Every change to your layer is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross. The selection, the camera, and walkthroughs are not part of the history.",
-      "group": "reading",
-      "inputs": [
-        "A checked board",
-        "Your changes",
-        "Commands"
-      ],
-      "outputs": [
-        "What each screen shows",
-        "Changes to save"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "The store",
-            "path": "src/app/store.ts"
-          },
-          {
-            "label": "The state and its changes",
-            "path": "src/app/state.ts"
-          },
-          {
-            "label": "The undo history",
-            "path": "src/app/history.ts"
+            "label": "The Review groups",
+            "path": "src/notes/review.ts"
           }
         ]
       }
@@ -303,15 +324,17 @@
     {
       "id": "canvas",
       "label": "Map",
-      "summary": "Draws each part as a card and each connection as a line that routes around the cards. You can pan, zoom, drag, and resize.",
-      "explanation": "Cards flow from left to right along the connections. A card you move keeps its place, and a drop pushes the cards it covers aside. The map shows less as you zoom out: full cards at 75% and up, titles only down to 45%, and below that the far view, where groups are named blocks. You can reach every card with the keyboard, and a screen reader hears its summary and how many connections it has.\n\n**Save as SVG** in the command menu saves the map as a picture file.\n\nA walkthrough plays on the map, one step at a time. Each step lights its parts and lines and dims the rest. When a step names parts that are off screen, the camera glides to them and keeps them clear of notices and controls. When they are on screen, the camera stays still. Press **Esc** to stop, and the camera glides back to the whole board.",
+      "summary": "Draws each part as a card and each connection as a line that routes around the cards. You can pan, zoom, drag, resize, and draw on it.",
+      "explanation": "Cards flow from left to right along the connections. A card you move keeps its place, and a drop pushes the cards it covers aside. You can reach every card with the keyboard, and a screen reader hears its summary and how many connections it has.\n\nHow a line is drawn says what it carries. Solid lines call, trigger, or send data. Dashed lines store or read data. Dotted lines depend on something or are not known. The **Line key** button next to the zoom bar lists them.\n\nThe map shows less as you zoom out: full cards at 75% and up, titles only down to 45%, and below that the far view. There the groups are named blocks, and the lines bundle into one line for each pair of groups.\n\nA whiteboard sits on top of the map: pen, rectangle, ellipse, arrow, text, sticky note, and new part. You can also drag the end of a connection to another part. The tool bar is not shown while a walkthrough plays. **Save as SVG** in the command menu saves the map as a picture file.\n\nA walkthrough plays on the map, one step at a time. Each step lights its parts and lines and dims the rest. When a step names parts that are off screen, the camera glides to them and keeps them clear of notices and controls. When they are on screen, the camera stays still. Press **Esc** to stop, and the camera glides back to the whole board.",
       "group": "reading",
       "inputs": [
         "Cards and lines",
-        "A walkthrough step"
+        "A walkthrough step",
+        "Your drawing"
       ],
       "outputs": [
-        "Clicks, drags, and drops"
+        "Clicks, drags, and drops",
+        "Marks, new parts, and moved ends"
       ],
       "source": {
         "kind": "agent-explanation",
@@ -329,8 +352,20 @@
             "path": "src/canvas/routing.ts"
           },
           {
+            "label": "The line key",
+            "path": "src/canvas/Legend.tsx"
+          },
+          {
             "label": "The detail levels",
             "path": "src/canvas/far.ts"
+          },
+          {
+            "label": "The whiteboard tools",
+            "path": "src/whiteboard/tools.ts"
+          },
+          {
+            "label": "Moving the end of a line",
+            "path": "src/whiteboard/endDrop.ts"
           },
           {
             "label": "The SVG picture",
@@ -339,10 +374,6 @@
           {
             "label": "The walkthrough bar",
             "path": "src/scenarios/WalkthroughBar.tsx"
-          },
-          {
-            "label": "What a step lights",
-            "path": "src/scenarios/step.ts"
           },
           {
             "label": "The camera glide",
@@ -384,11 +415,46 @@
       }
     },
     {
+      "id": "validator",
+      "label": "Validator",
+      "summary": "Checks the size, format, fields, and IDs of a board, and that every connection points at a real part.",
+      "explanation": "A broken file is rejected with a list of problems. Each one has its place in the file, and often a hint such as \"Did you mean ...\". The board that was open stays on screen. The notice has a button, **Copy problems for your agent**. A valid file whose `revision` is not higher is not opened either.\n\nBoard text is shown as text, never as HTML. The built app tells the browser to load only its own files and to send nothing out.",
+      "group": "opening",
+      "inputs": [
+        "File text"
+      ],
+      "outputs": [
+        "A checked board",
+        "A list of problems"
+      ],
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "The checks",
+            "path": "src/board/validate.ts"
+          },
+          {
+            "label": "The schema",
+            "path": "src/board/schema.ts"
+          },
+          {
+            "label": "The notice and Copy problems",
+            "path": "src/app/Notices.tsx"
+          },
+          {
+            "label": "The Content Security Policy",
+            "path": "scripts/lib/csp.ts"
+          }
+        ]
+      }
+    },
+    {
       "id": "inspector",
       "label": "Sidebar",
       "summary": "Shows the board or your selection: what goes in and out of a part, its explanation, open items, notes, and the agent's answers.",
       "explanation": "It has two tabs, Details and Review. On a window 1100 px wide or more, it sits beside the map. Between 760 and 1100 px, it is a drawer over the right edge of the map. The drawer starts closed, opens when you select something, and closes with **Esc** or **]**.",
-      "group": "reading",
+      "group": "marking",
       "inputs": [
         "The selection"
       ],
@@ -409,139 +475,6 @@
           {
             "label": "The Review tab",
             "path": "src/inspector/Review.tsx"
-          }
-        ]
-      }
-    },
-    {
-      "id": "whiteboard",
-      "label": "Whiteboard",
-      "summary": "Tools to mark up the map: pen, rectangle, ellipse, arrow, text, sticky note, and new part. You can also drag the end of a connection to another part.",
-      "explanation": "Everything you make is drawn in your color, apart from the agent's content. A moved connection shows your new line, with the original line dimmed until the agent answers. The tool bar is not shown while a walkthrough plays.",
-      "group": "marking",
-      "inputs": [
-        "Your drawing"
-      ],
-      "outputs": [
-        "Marks, new parts, and moved ends"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "The tools",
-            "path": "src/whiteboard/tools.ts"
-          },
-          {
-            "label": "The tool bar",
-            "path": "src/whiteboard/Toolbar.tsx"
-          },
-          {
-            "label": "Moving the end of a line",
-            "path": "src/whiteboard/endDrop.ts"
-          }
-        ]
-      }
-    },
-    {
-      "id": "human-overlay",
-      "label": "Your layer",
-      "summary": "Everything you add on top of the board: moved cards, notes, questions, links, drawings, new parts, and moved connections.",
-      "explanation": "Each item has a state: not sent, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking. Items the agent adopted move to an archive once the board shows the change. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore anything from the archive.",
-      "group": "marking",
-      "inputs": [
-        "Your marks",
-        "Answers from a revision"
-      ],
-      "outputs": [
-        "Items to send",
-        "Changes to save"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "The layer format",
-            "path": "src/layer/model.ts"
-          },
-          {
-            "label": "Every edit of the layer",
-            "path": "src/layer/edits.ts"
-          },
-          {
-            "label": "The state of a note",
-            "path": "src/layer/status.ts"
-          }
-        ]
-      }
-    },
-    {
-      "id": "send-to-agent",
-      "label": "Send to agent",
-      "summary": "Shows what will go, writes your new and changed items to the feedback file, and copies a short prompt for your agent.",
-      "explanation": "Press **Cmd+Enter** or **Ctrl+Enter**. Items with no answer yet go again with the next send, so a second send never drops them. Until the agent writes back, the button reads **Waiting for the agent**. If you opened a file or an example, Anatomy downloads `feedback.json` instead of writing it into a folder.",
-      "group": "marking",
-      "inputs": [
-        "Your items"
-      ],
-      "outputs": [
-        "The feedback file",
-        "A prompt to paste"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "The send menu",
-            "path": "src/app/SendMenu.tsx"
-          },
-          {
-            "label": "Builds the feedback",
-            "path": "src/feedback/build.ts"
-          },
-          {
-            "label": "Waiting for the agent",
-            "path": "src/feedback/waiting.ts"
-          },
-          {
-            "label": "The prompts",
-            "path": "src/app/agentPrompts.ts"
-          }
-        ]
-      }
-    },
-    {
-      "id": "update-review",
-      "label": "Review",
-      "summary": "Compares a new revision with the one you had. It shows the agent's answers next to your items and marks what changed.",
-      "explanation": "A banner names what came, for example \"Revision 2: 5 answers, 1 new part, 1 changed part.\" On the map, new and changed parts and connections carry a tab, and a removed part stays as a faint ghost. The marks stay until you click **Mark changes seen**, even after a reload. In the Review tab, each answer has **Keep**, **Dismiss**, and **Reply**, and **J** and **K** step through them.\n\nEach part and connection has a fingerprint, a short code made from what it says. A note whose part changed is marked possibly outdated. A note whose part left the board asks to be attached again.",
-      "group": "marking",
-      "inputs": [
-        "The old and new revision",
-        "The record of what you sent"
-      ],
-      "outputs": [
-        "Answers",
-        "What changed"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "Compares two boards",
-            "path": "src/layer/diff.ts"
-          },
-          {
-            "label": "The banner counts",
-            "path": "src/layer/revisionSummary.ts"
-          },
-          {
-            "label": "The marks on the map",
-            "path": "src/canvas/revisionMarkers.ts"
-          },
-          {
-            "label": "The Review groups",
-            "path": "src/notes/review.ts"
           }
         ]
       }
@@ -615,55 +548,44 @@
       }
     },
     {
-      "id": "validator-to-state",
+      "id": "validator-to-canvas",
       "from": "validator",
-      "to": "app-state",
-      "kind": "sends-data-to",
-      "label": "checked board",
-      "explanation": "Only a board that passed the check is stored. The map and the sidebar then read from this one copy and cannot show a broken board.",
-      "source": {
-        "kind": "agent-explanation"
-      }
-    },
-    {
-      "id": "state-to-canvas",
-      "from": "app-state",
       "to": "canvas",
       "kind": "sends-data-to",
-      "label": "cards",
-      "explanation": "The map receives the board and your layer and turns them into cards and lines. When you click, drag, or drop, the map tells the store what you did. The store keeps the selection and the undo history, and the map redraws when the store changes.",
+      "label": "checked board",
+      "explanation": "Only a board that passed the check is opened. The map receives the board and your layer and turns them into cards and lines, so it cannot show a broken board.",
       "source": {
         "kind": "agent-explanation"
       }
     },
     {
-      "id": "state-to-inspector",
-      "from": "app-state",
+      "id": "validator-to-overview",
+      "from": "validator",
+      "to": "overview",
+      "kind": "sends-data-to",
+      "label": "checked board",
+      "explanation": "The Overview is the second view of the same checked board. It lists the board and your layer.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "canvas-to-inspector",
+      "from": "canvas",
       "to": "inspector",
       "kind": "sends-data-to",
       "label": "selection",
-      "explanation": "The sidebar shows whatever you have selected, so it reads the selection from the store. Pick a part and its details appear.",
+      "explanation": "The sidebar shows whatever you select on the map. Pick a part and its details appear.",
       "source": {
         "kind": "agent-explanation"
       }
     },
     {
-      "id": "state-to-overview",
-      "from": "app-state",
-      "to": "overview",
-      "kind": "sends-data-to",
-      "label": "board and layer",
-      "explanation": "The Overview is the second view of the same board. It reads the board and your layer from the store and lists them.",
-      "source": {
-        "kind": "agent-explanation"
-      }
-    },
-    {
-      "id": "whiteboard-marks",
-      "from": "whiteboard",
+      "id": "canvas-marks-layer",
+      "from": "canvas",
       "to": "human-overlay",
       "kind": "sends-data-to",
-      "label": "marks and moved ends",
+      "label": "marks",
       "explanation": "Every drawing, sticky note, new part, and moved connection end is saved in your layer. Your marks stay apart from the agent's board.",
       "source": {
         "kind": "agent-explanation"
@@ -681,23 +603,12 @@
       }
     },
     {
-      "id": "overlay-to-file",
-      "from": "human-overlay",
-      "to": "layer-file",
-      "kind": "stores-in",
-      "label": "saves",
-      "explanation": "A moment after each change, your layer is written to its file. That keeps your positions and notes when you close the tab.",
-      "source": {
-        "kind": "agent-explanation"
-      }
-    },
-    {
       "id": "send-reads-layer",
       "from": "send-to-agent",
       "to": "human-overlay",
       "kind": "reads-from",
       "label": "your items",
-      "explanation": "Send to agent collects the items you added or changed from your layer. It leaves out anything you have not touched.",
+      "explanation": "Send to agent collects what is new or changed in your layer, and anything still waiting for an answer.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -725,12 +636,12 @@
       }
     },
     {
-      "id": "state-to-review",
-      "from": "app-state",
+      "id": "validator-to-review",
+      "from": "validator",
       "to": "update-review",
       "kind": "triggers",
       "label": "new revision",
-      "explanation": "When a new revision arrives, the store starts the Review. It compares the new board with the one you had.",
+      "explanation": "When a new revision passes the check, the Review starts. It compares the new board with the one you had.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -742,6 +653,17 @@
       "kind": "sends-data-to",
       "label": "answers and archive",
       "explanation": "The agent's answers are placed next to the items they answer. Items that are settled move to an archive, so your layer stays short.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "overview-opens-canvas",
+      "from": "overview",
+      "to": "canvas",
+      "kind": "triggers",
+      "label": "opens and plays",
+      "explanation": "A row of the Overview opens its part on the map, and a walkthrough you start from Start here plays on the map.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -757,13 +679,13 @@
     {
       "id": "a-folder-access",
       "kind": "assumption",
-      "text": "Opening a folder needs Chrome or Edge. Other browsers open a board file and download the feedback file instead.",
+      "text": "Opening a folder needs Chrome or Edge. Other browsers open a board file, read it once without watching it, and download the feedback file.",
       "about": "workspace"
     },
     {
       "id": "a-cited-files",
       "kind": "assumption",
-      "text": "The files that a part cites are shown as cited, not checked. After code changes, a part can be out of date. The stale command lists the parts that cite changed files.",
+      "text": "The files that a part cites are shown as cited, not checked. After code changes, a part can be out of date. The stale command takes the paths of changed files and lists the parts that cite them.",
       "about": "board-file"
     },
     {
@@ -775,76 +697,49 @@
   ],
   "scenarios": [
     {
-      "id": "set-up-a-project",
-      "title": "Set up a project",
-      "summary": "From a plain folder to an agent that knows the rules.",
-      "steps": [
-        {
-          "caption": "You open Anatomy in Chrome or Edge, click Open folder, and pick your project.",
-          "highlight": [
-            "workspace"
-          ]
-        },
-        {
-          "caption": "You click Copy prompt. Anatomy writes the agent kit into .anatomy/ and copies a prompt.",
-          "highlight": [
-            "workspace-writes-kit",
-            "agent-kit"
-          ]
-        },
-        {
-          "caption": "You paste the prompt into your agent and say what to explain. The agent reads the rules and checks its work with the tool.",
-          "highlight": [
-            "agent",
-            "agent-uses-kit"
-          ]
-        }
-      ]
-    },
-    {
       "id": "open-a-board",
       "title": "Open a board",
+      "summary": "From a plain folder to a map on screen.",
       "steps": [
         {
-          "caption": "Your agent writes .anatomy/board.json in the project.",
+          "caption": "When you click Copy prompt, Anatomy writes the agent kit into .anatomy/. Your agent reads its rules, then writes .anatomy/board.json.",
           "highlight": [
             "agent",
+            "agent-uses-kit",
+            "agent-kit",
             "agent-writes-file",
             "board-file"
           ]
         },
         {
-          "caption": "Folder access notices the file and reads it once it stops changing.",
+          "caption": "With your folder open, Folder access notices the file and reads it once it stops changing.",
           "highlight": [
-            "workspace",
-            "board-to-workspace"
+            "board-to-workspace",
+            "workspace"
           ]
         },
         {
-          "caption": "The validator checks every field and ID before anything is shown.",
+          "caption": "The validator checks every field and ID. A broken file is rejected with a list of problems, and the board that was already open stays on screen.",
           "highlight": [
             "file-to-validator",
             "validator"
           ]
         },
         {
-          "caption": "The app state holds the checked board. The map, the Overview, and the sidebar all read from it.",
+          "caption": "The validator hands the checked board to the map and to the Overview.",
           "highlight": [
-            "app-state",
-            "state-to-canvas",
-            "state-to-overview",
-            "state-to-inspector",
+            "validator",
+            "validator-to-canvas",
+            "validator-to-overview",
             "canvas",
-            "overview",
-            "inspector"
+            "overview"
           ]
         },
         {
-          "caption": "You click a card, and the sidebar explains it.",
+          "caption": "You click a card, and the sidebar shows what it is.",
           "highlight": [
             "canvas",
-            "app-state",
-            "state-to-inspector",
+            "canvas-to-inspector",
             "inspector"
           ]
         }
@@ -853,24 +748,29 @@
     {
       "id": "read-the-map",
       "title": "Read the map",
-      "summary": "Three ways into a board: the Overview, a walkthrough, and the map itself.",
+      "summary": "Ways into a board: the Overview, a walkthrough, the lines, and the sidebar.",
       "steps": [
         {
           "caption": "The Overview lists the goal, where to start, every part, and the open questions. What waits for you comes first, under Needs you.",
           "highlight": [
-            "state-to-overview",
             "overview"
           ]
         },
         {
-          "caption": "You play a walkthrough from Start here. The bar lights one step at a time. When a step names parts that are off screen, the camera glides to them. When you press Esc, it glides back to the whole board.",
+          "caption": "You play a walkthrough from Start here. When a step names parts that are off screen, the camera glides to them. When you press Esc, it glides back to the whole board.",
           "highlight": [
             "overview",
             "canvas"
           ]
         },
         {
-          "caption": "You zoom the map yourself. Cards show less as you zoom out, and below 45% the map shows groups as named blocks.",
+          "caption": "Zoom in on a card to see more of it. Zoom out, and below 45% the map shows named groups, with one line for each pair of groups.",
+          "highlight": [
+            "canvas"
+          ]
+        },
+        {
+          "caption": "A solid line calls, triggers, or sends data. A dashed line stores or reads data. The Line key button explains them all, and a dashed card edge marks a proposal.",
           "highlight": [
             "canvas"
           ]
@@ -879,8 +779,7 @@
           "caption": "You select a part. The sidebar shows its summary, its explanation, its open items, and the files it cites.",
           "highlight": [
             "canvas",
-            "app-state",
-            "state-to-inspector",
+            "canvas-to-inspector",
             "inspector"
           ]
         }
@@ -891,19 +790,12 @@
       "title": "Mark it up and send it to the agent",
       "steps": [
         {
-          "caption": "You circle two parts, ask a question, and drag a connection to another part. Each change is one step of undo.",
+          "caption": "You circle two parts, ask a question, and drag a connection to another part. Anatomy saves your layer to .anatomy/layer.json.",
           "highlight": [
-            "whiteboard",
-            "whiteboard-marks",
+            "canvas",
+            "canvas-marks-layer",
             "inspector-writes-notes",
             "human-overlay"
-          ]
-        },
-        {
-          "caption": "Your layer is saved to .anatomy/layer.json a moment later.",
-          "highlight": [
-            "overlay-to-file",
-            "layer-file"
           ]
         },
         {
@@ -929,108 +821,44 @@
       "title": "The agent answers in a new revision",
       "steps": [
         {
-          "caption": "The agent writes a short patch that answers every item and moves the connection you dragged. The tool applies it and saves the next revision.",
+          "caption": "The agent runs the tool. The validate command checks the board the way the app does. The apply command edits it with a short patch. The fmt --fix command repairs IDs, and stale lists the parts that cite files you changed.",
           "highlight": [
             "agent",
             "agent-uses-kit",
+            "agent-kit"
+          ]
+        },
+        {
+          "caption": "The patch answers every item and moves the connection you dragged. The tool raises the revision, writes only a valid board, and keeps the old one as board.prev.json.",
+          "highlight": [
             "agent-kit",
             "kit-writes-board",
             "board-file"
           ]
         },
         {
-          "caption": "Folder access notices the new file and opens it once it stops changing.",
+          "caption": "Folder access notices the new file, and the validator checks it. A passing board starts the Review.",
           "highlight": [
             "board-to-workspace",
             "workspace",
-            "validator"
-          ]
-        },
-        {
-          "caption": "The Review compares the new revision with the old one. A banner says what came, and the map marks what changed.",
-          "highlight": [
-            "state-to-review",
+            "validator",
+            "validator-to-review",
             "update-review"
           ]
         },
         {
-          "caption": "The answers go next to your items. The agent adopted your moved connection, so your line moves to the archive and the agent's line shows.",
+          "caption": "A banner says what came, and the map marks what changed. The answers go next to your items.",
           "highlight": [
+            "update-review",
             "review-answers",
             "human-overlay"
           ]
         },
         {
-          "caption": "In the Review tab, you keep, dismiss, or reply to each answer. You can restore anything from the archive.",
+          "caption": "The agent adopted your moved connection, so your line moves to the archive and the agent's line shows. In the Review tab, you keep, dismiss, or reply to each answer.",
           "highlight": [
             "update-review",
             "inspector"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "reject-a-broken-file",
-      "title": "A broken file is rejected",
-      "steps": [
-        {
-          "caption": "The agent writes a board with a connection that points at a part that does not exist.",
-          "highlight": [
-            "board-file",
-            "board-to-workspace"
-          ]
-        },
-        {
-          "caption": "The validator lists each problem with its place in the file, and the board that was already open stays on screen.",
-          "highlight": [
-            "validator",
-            "canvas"
-          ]
-        },
-        {
-          "caption": "You copy the problems for your agent. The agent runs validate, fixes each line, and saves a higher revision.",
-          "highlight": [
-            "agent",
-            "agent-uses-kit",
-            "agent-kit"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "check-with-the-tool",
-      "title": "The agent checks a board with the tool",
-      "summary": "The commands an agent uses while it writes and changes a board.",
-      "steps": [
-        {
-          "caption": "The validate command checks the board the way the app does. It prints one line for each problem, and it warns about an item with no answer.",
-          "highlight": [
-            "agent",
-            "agent-uses-kit",
-            "agent-kit"
-          ]
-        },
-        {
-          "caption": "If an ID is missing or wrong, the fmt --fix command repairs it and every reference to it, even when other errors remain. The id command makes a new one.",
-          "highlight": [
-            "agent-kit",
-            "kit-writes-board",
-            "board-file"
-          ]
-        },
-        {
-          "caption": "The apply command edits the board with a short patch. It raises the revision, writes only a valid board, and keeps the old one as board.prev.json.",
-          "highlight": [
-            "agent-kit",
-            "kit-writes-board",
-            "board-file"
-          ]
-        },
-        {
-          "caption": "The stale command reads the files you changed and lists the parts that cite them. Those parts may be out of date.",
-          "highlight": [
-            "agent-kit",
-            "board-file"
           ]
         }
       ]

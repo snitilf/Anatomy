@@ -710,53 +710,46 @@ No part cites those files (1 path read).
 ## example board: outline
 (exit 0)
 anatomy-app  rev 4  "Anatomy: how a board becomes a map"
-groups  project "In your project folder"  opening "Opens a board"  reading "Shows the map"  marking "Marks and answers"
-components 15
-board-file  "Board file"  project
+groups  project "Project files"  opening "Opening a board"  reading "Reading the map"  marking "Marking and answering"
+components 12
+feedback-file  "Feedback file"  project
 agent  "Your agent"
-agent-kit  "Agent kit"  project
-feedback-file  "Feedback file"  marking
-layer-file  "Layer file"  project
+human-overlay  "Your layer"  marking
+board-file  "Board file"  project
+send-to-agent  "Send to agent"  marking
 workspace  "Folder access"  opening
-validator  "Validator"  opening
-app-state  "App state"  reading
+agent-kit  "Agent kit"  project
+update-review  "Review"  marking
 canvas  "Map"  reading
 overview  "Overview"  reading
-inspector  "Sidebar"  reading
-whiteboard  "Whiteboard"  marking
-human-overlay  "Your layer"  marking
-send-to-agent  "Send to agent"  marking
-update-review  "Review"  marking
-connections 18
+validator  "Validator"  opening
+inspector  "Sidebar"  marking
+connections 17
 agent-writes-file  agent > board-file  sends-data-to  "writes a revision"
 agent-uses-kit  agent > agent-kit  calls  "reads and runs"
 kit-writes-board  agent-kit > board-file  stores-in  "writes"
 workspace-writes-kit  workspace > agent-kit  stores-in  "writes the kit"
 board-to-workspace  board-file > workspace  sends-data-to  "each revision"
 file-to-validator  workspace > validator  sends-data-to  "file text"
-validator-to-state  validator > app-state  sends-data-to  "checked board"
-state-to-canvas  app-state > canvas  sends-data-to  "cards"
-state-to-inspector  app-state > inspector  sends-data-to  "selection"
-state-to-overview  app-state > overview  sends-data-to  "board and layer"
-whiteboard-marks  whiteboard > human-overlay  sends-data-to  "marks and moved ends"
+validator-to-canvas  validator > canvas  sends-data-to  "checked board"
+validator-to-overview  validator > overview  sends-data-to  "checked board"
+canvas-to-inspector  canvas > inspector  sends-data-to  "selection"
+canvas-marks-layer  canvas > human-overlay  sends-data-to  "marks"
 inspector-writes-notes  inspector > human-overlay  sends-data-to  "notes and links"
-overlay-to-file  human-overlay > layer-file  stores-in  "saves"
 send-reads-layer  send-to-agent > human-overlay  reads-from  "your items"
 send-writes-feedback  send-to-agent > feedback-file  sends-data-to  "writes"
 agent-reads-feedback  agent > feedback-file  reads-from  "reads"
-state-to-review  app-state > update-review  triggers  "new revision"
+validator-to-review  validator > update-review  triggers  "new revision"
 review-answers  update-review > human-overlay  sends-data-to  "answers and archive"
+overview-opens-canvas  overview > canvas  triggers  "opens and plays"
 items 4
 assumption 3: a-validator-shape, a-folder-access, a-cited-files
 unknown 1: u-agent-answers
-scenarios 7
-set-up-a-project  "Set up a project"  3 steps
+scenarios 4
 open-a-board  "Open a board"  5 steps
-read-the-map  "Read the map"  4 steps
-mark-up-and-send  "Mark it up and send it to the agent"  4 steps
+read-the-map  "Read the map"  5 steps
+mark-up-and-send  "Mark it up and send it to the agent"  3 steps
 agent-answers  "The agent answers in a new revision"  5 steps
-reject-a-broken-file  "A broken file is rejected"  3 steps
-check-with-the-tool  "The agent checks a board with the tool"  4 steps
 
 ## example board: feedback
 (exit 0)
@@ -785,7 +778,7 @@ components/validator
   "id": "validator",
   "label": "Validator",
   "summary": "Checks the size, format, fields, and IDs of a board, and that every connection points at a real part.",
-  "explanation": "A broken file is rejected with a list of problems. Each one has its place in the file, and often a hint such as \"Did you mean ...\". The board that was open stays on screen. The notice has a button, **Copy problems for your agent**. A valid file whose `revision` is not higher is not opened either.\n\nBoard text is shown as text, never as HTML. The built app also tells the browser to block every network request.",
+  "explanation": "A broken file is rejected with a list of problems. Each one has its place in the file, and often a hint such as \"Did you mean ...\". The board that was open stays on screen. The notice has a button, **Copy problems for your agent**. A valid file whose `revision` is not higher is not opened either.\n\nBoard text is shown as text, never as HTML. The built app tells the browser to load only its own files and to send nothing out.",
   "group": "opening",
   "inputs": [
     "File text"
@@ -834,47 +827,47 @@ scenarios/open-a-board
 {
   "id": "open-a-board",
   "title": "Open a board",
+  "summary": "From a plain folder to a map on screen.",
   "steps": [
     {
-      "caption": "Your agent writes .anatomy/board.json in the project.",
+      "caption": "When you click Copy prompt, Anatomy writes the agent kit into .anatomy/. Your agent reads its rules, then writes .anatomy/board.json.",
       "highlight": [
         "agent",
+        "agent-uses-kit",
+        "agent-kit",
         "agent-writes-file",
         "board-file"
       ]
     },
     {
-      "caption": "Folder access notices the file and reads it once it stops changing.",
+      "caption": "With your folder open, Folder access notices the file and reads it once it stops changing.",
       "highlight": [
-        "workspace",
-        "board-to-workspace"
+        "board-to-workspace",
+        "workspace"
       ]
     },
     {
-      "caption": "The validator checks every field and ID before anything is shown.",
+      "caption": "The validator checks every field and ID. A broken file is rejected with a list of problems, and the board that was already open stays on screen.",
       "highlight": [
         "file-to-validator",
         "validator"
       ]
     },
     {
-      "caption": "The app state holds the checked board. The map, the Overview, and the sidebar all read from it.",
+      "caption": "The validator hands the checked board to the map and to the Overview.",
       "highlight": [
-        "app-state",
-        "state-to-canvas",
-        "state-to-overview",
-        "state-to-inspector",
+        "validator",
+        "validator-to-canvas",
+        "validator-to-overview",
         "canvas",
-        "overview",
-        "inspector"
+        "overview"
       ]
     },
     {
-      "caption": "You click a card, and the sidebar explains it.",
+      "caption": "You click a card, and the sidebar shows what it is.",
       "highlight": [
         "canvas",
-        "app-state",
-        "state-to-inspector",
+        "canvas-to-inspector",
         "inspector"
       ]
     }
