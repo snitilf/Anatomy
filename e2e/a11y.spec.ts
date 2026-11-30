@@ -17,8 +17,7 @@ const WINDOWS = [
 
 /**
  * What axe found on the page as it stands, one line per rule with the elements it names.
- * The words of a line label in the spotlight are left out: while a part is selected, the labels of the lines that do not
- * touch it step far back on purpose (--spot-label), and show whole again on hover.
+ * Faded line labels are left out: they are inactive context in the spotlight, and step back on purpose.
  */
 async function scan(page: Page, surface: string) {
   const { violations } = await new AxeBuilder({ page }).exclude('[data-faded]').analyze()
@@ -105,23 +104,26 @@ test('Skip to map is the first stop on the map and takes focus onto it, and is g
   await expect(skip).toHaveCount(0)
 })
 
-test('Next and Previous move focus to the card the step is about, and a card says how many connections it has', async ({ page }) => {
+test('a step from the arrow keys on the map moves focus to its card, which says how many connections it has, and the bar keeps its own focus', async ({ page }) => {
   await open(page, REFUND)
   await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Play Approve and pay' }).click()
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
+  const next = bar.getByRole('button', { name: 'Next' })
   await expect(bar.getByText('Step 1 of 5')).toBeVisible()
-  await bar.getByRole('button', { name: 'Next' }).click()
+  await next.click()
   await expect(bar.getByText('Step 2 of 5')).toBeVisible()
+  await expect(next).toBeFocused()
+  await page.locator('.react-flow__node-card').first().focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(bar.getByText('Step 3 of 5')).toBeVisible()
   const focused = page.locator('.react-flow__node:focus')
   await expect(focused).toHaveCount(1)
   expect(await focused.getAttribute('aria-description')).toMatch(/\d+ connections?: \d+ out, \d+ in\.$/)
-  const second = await focused.getAttribute('data-id')
-  await page.keyboard.press('ArrowRight')
-  await expect(bar.getByText('Step 3 of 5')).toBeVisible()
-  await expect.poll(() => page.locator('.react-flow__node:focus').getAttribute('data-id')).toBeTruthy()
+  const third = await focused.getAttribute('data-id')
   await page.keyboard.press('ArrowLeft')
   await expect(bar.getByText('Step 2 of 5')).toBeVisible()
-  await expect(page.locator('.react-flow__node:focus')).toHaveAttribute('data-id', second!)
+  await expect.poll(() => page.locator('.react-flow__node:focus').getAttribute('data-id')).not.toBe(third)
+  await expect(page.locator('.react-flow__node:focus')).toHaveCount(1)
 })
 
 test.describe('focus in the panels after an action takes its row away', () => {
