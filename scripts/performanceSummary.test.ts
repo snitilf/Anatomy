@@ -6,6 +6,7 @@ interface Measure {
   p95?: number
   max: number
   slow?: number
+  limit?: number
 }
 const summary = createRequire(import.meta.url)('../.github/scripts/performance-summary.cjs') as {
   parseMeasure: (text: string) => Measure | undefined
@@ -14,6 +15,7 @@ const summary = createRequire(import.meta.url)('../.github/scripts/performance-s
 
 const DRAG = '[drag] forty parts: frames=64 p50=8.3ms p95=16.7ms max=33.3ms slow=0\n'
 const BUDGET = '[resize, forty parts] frames=62 p50=8.4ms p95=17.1ms max=41.6ms slow=0\n'
+const GLIDE = '[walkthrough, three gliding steps, forty parts] frames=41 p50=33.3ms p95=50ms max=66.7ms slow=0 limit=83.5ms\n'
 const RELEASE = '[resize release] sixteen parts: frames=36 max=33.4ms\n'
 
 describe('parseMeasure', () => {
@@ -23,6 +25,10 @@ describe('parseMeasure', () => {
 
   it('reads the line of a budget check', () => {
     expect(summary.parseMeasure(BUDGET)).toMatchObject({ p95: 17.1, max: 41.6, slow: 0 })
+  })
+
+  it('reads the p95 limit of a glide', () => {
+    expect(summary.parseMeasure(GLIDE)).toEqual({ frames: 41, p95: 50, max: 66.7, slow: 0, limit: 83.5 })
   })
 
   it('reads a resize release line that has frames and max only', () => {
@@ -42,6 +48,14 @@ describe('parseMeasure', () => {
 describe('tableRow', () => {
   it('shows a drag line as a pass', () => {
     expect(summary.tableRow('chromium: dragging a card stays smooth: forty parts', DRAG)).toBe('| chromium: dragging a card stays smooth: forty parts | 16.70 | 33.30 | Pass |')
+  })
+
+  it('passes a glide inside its limit and says what the limit was', () => {
+    expect(summary.tableRow('chrome: a glide', GLIDE)).toBe('| chrome: a glide | 50.00 | 66.70 | Pass (p95 limit 83.5) |')
+  })
+
+  it('fails a glide over its limit', () => {
+    expect(summary.tableRow('chrome: a glide', 'p95=90ms max=120ms slow=0 limit=83.5ms')).toContain('| Fail |')
   })
 
   it('fails a drag with two slow frames', () => {
