@@ -14,6 +14,9 @@ const EXAMPLES = [
   { name: /How a large language model like Opus 5.5 works/, title: 'How a large language model like Opus 5.5 works' },
 ]
 
+// The tests share one build and one server from `beforeAll`, so they stay in one worker.
+test.describe.configure({ mode: 'default' })
+
 let server: Served
 let origin: string
 
