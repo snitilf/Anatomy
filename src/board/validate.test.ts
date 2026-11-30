@@ -417,13 +417,34 @@ describe('one pass reports the shape and the references', () => {
     ])
   })
 
-  it('skips the checks that need a list that did not read, and keeps the others', () => {
+  it('checks references against the IDs of a list that has a shape error', () => {
     const data = minimalBoard()
     data.relationships[0].label = ''
     data.components[1].group = 'nowhere'
     data.items[0].about = 'api-to-db'
-    const errors = errorsOf(parse(data))
-    expect(errors.map((e) => e.path)).toEqual(['relationships[0].label', 'components[1].group'])
+    data.scenarios[0].steps[0].highlight = ['api-to-db', 'ghost']
+    data.relationships.push({ id: 'cache-link', from: 'api', to: 'ghost-part', kind: 'stores-in', label: '', source: { kind: 'agent-proposal' } })
+    const result = parse(data)
+    expect(errorsOf(result).map((e) => e.path)).toEqual([
+      'relationships[0].label',
+      'relationships[1].label',
+      'components[1].group',
+      'relationships[1].to',
+      'scenarios[0].steps[0].highlight[1]',
+    ])
+    expect(result.ok ? undefined : result.skipped).toBeUndefined()
+  })
+
+  it('skips only the checks that need an ID that did not read, and says so in one line', () => {
+    const data = minimalBoard()
+    data.relationships[0].id = 'Not An ID'
+    data.items[0].about = 'ghost'
+    data.components[1].group = 'nowhere'
+    const result = parse(data)
+    expect(errorsOf(result).map((e) => e.path)).toEqual(['relationships[0].id', 'components[1].group'])
+    expect(result.ok ? undefined : result.skipped).toBe(
+      'Some reference checks were skipped, because the IDs in relationships could not be read. Fix the errors above and run it again.',
+    )
   })
 
   it('counts both kinds toward the limit of 25 and the count of problems left out', () => {

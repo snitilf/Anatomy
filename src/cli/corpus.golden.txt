@@ -189,6 +189,7 @@ components[0]: Unrecognized key: "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
 $ validate (exit 1)
 .anatomy/board.json: invalid, 1 error
 groups[0].id: must use lowercase letters, digits, and single hyphens, for example "rule-check". Try "front-end".
+Some reference checks were skipped, because the IDs in groups could not be read. Fix the errors above and run it again.
 
 ## duplicate component ID
 $ validate (exit 1)

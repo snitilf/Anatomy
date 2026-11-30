@@ -39,7 +39,7 @@ Commands:
 Options:
   --json         Print the result as one JSON object (validate, fmt, apply, id, feedback, outline, show, stale).
   --bump         Raise revision by one, after you edit the file by hand (fmt).
-  --fix          Add missing part and connection IDs, made from their names, and correct IDs of the wrong form (fmt).
+  --fix          Add missing part and connection IDs, made from their names, and correct IDs of the wrong form, even when other errors remain (fmt).
   --strict       Exit with 1 when there are warnings (validate, fmt).
   --base N       Stop unless the board is at revision N (apply).
   --cascade      Drop what refers to a removed part (apply).
@@ -188,6 +188,23 @@ function runId(label: string, boardFile: string | undefined, json: boolean, io: 
 /** Problems of the file or its header: such a file may not be a board, so --fix leaves it alone. */
 const NOT_REPAIRED = new Set<ProblemCode>(['file-too-large', 'not-json', 'not-object', 'not-board', 'schema-version'])
 
+/** Problems about references can be new after a repair: they could not be checked while an ID was wrong. */
+const REFERENCE_CODES = new Set<ProblemCode>(['unknown-group', 'unknown-component', 'unknown-target'])
+const ownProblems = (result: ParseResult) =>
+  result.ok ? [] : result.errors.filter((e) => e.code !== 'more-problems' && (e.code === undefined || !REFERENCE_CODES.has(e.code)))
+const omittedIn = (result: ParseResult) => (result.ok ? 0 : (result.omitted ?? 0))
+
+/**
+ * Whether a repaired board may be written although errors remain: it has fewer problems than the board it replaces,
+ * apart from references, and none that the board did not already have.
+ */
+function saferThan(before: ParseResult, after: ParseResult): boolean {
+  const key = (e: BoardProblem) => `${e.code}\0${e.path}`
+  const had = new Set(ownProblems(before).map(key))
+  const now = ownProblems(after)
+  return now.every((e) => had.has(key(e))) && now.length + omittedIn(after) < had.size + omittedIn(before)
+}
+
 function fixLine(fix: IdFix): string {
   if (fix.was === undefined) return `${fix.path}: added "${fix.id}"`
   const references = fix.references ? `, and ${count(fix.references, 'reference')} to it` : ''
@@ -235,15 +252,26 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   const read = io.read(file)
   if (!read.ok) return { code: 2, stdout: '', stderr: `Cannot read ${shown}: ${read.reason}.\n` }
 
+  const save = (next: string): CliResult | undefined => {
+    try {
+      io.write(file, next)
+    } catch (error) {
+      return { code: 2, stdout: '', stderr: `Cannot write ${shown}: ${error instanceof Error ? error.message : String(error)}.\n` }
+    }
+    return undefined
+  }
   let text = read.text
   let formatted: boolean | undefined
   let bumped: { from: number; to: number } | undefined
   const parseOptions = { knownLessons: LESSON_IDS }
   let result: ParseResult = parseBoard(text, parseOptions)
+  const original = result
   // With --fix, the ID repairs: the document they made, the repairs, and why an ID was left alone.
   let fixes: IdFix[] | undefined
   let notes = new Map<string, string>()
   let repaired: Record<string, unknown> | undefined
+  // The text of a repaired board that still has errors, when it is safe to write.
+  let partial: string | undefined
   if (options.fix) {
     fixes = []
     // Only a board whose file and header pass is repaired: anything else may not be a board at all.
@@ -251,9 +279,23 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       const repair = fixIds(JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>)
       ;({ fixes, notes } = repair)
       if (fixes.length > 0) {
-        // Errors left after the repairs name an item only as the file does.
-        result = checkBoard(repair.doc, { ...parseOptions, newIds: new Map(fixes.map((f) => [f.id, f.was])) })
-        if (result.ok) repaired = repair.doc
+        const fixed = checkBoard(repair.doc, parseOptions)
+        if (fixed.ok) {
+          result = fixed
+          repaired = repair.doc
+        } else {
+          // Other errors remain. The ID repairs are still written when they leave the board better and nothing worse.
+          try {
+            const next = `${JSON.stringify(inSchemaOrder(repair.doc), null, 2)}\n`
+            const after = parseBoard(next, parseOptions)
+            if (saferThan(original, after)) {
+              partial = next
+              result = after
+            }
+          } catch {
+            // A board too deep to write again is left as it is.
+          }
+        }
       }
     }
   }
@@ -287,13 +329,18 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     } else {
       formatted = next !== text
       if (formatted && !options.dryRun) {
-        try {
-          io.write(file, next)
-        } catch (error) {
-          return { code: 2, stdout: '', stderr: `Cannot write ${shown}: ${error instanceof Error ? error.message : String(error)}.\n` }
-        }
+        const failed = save(next)
+        if (failed) return failed
         text = next
       }
+    }
+  }
+  // Repairs that leave errors behind are written as they are, with no change of revision.
+  if (partial !== undefined) {
+    formatted = partial !== text
+    if (formatted && !options.dryRun) {
+      const failed = save(partial)
+      if (failed) return failed
     }
   }
 
@@ -301,6 +348,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   let errors: BoardProblem[] = []
   let omittedErrors = 0
   let warnings: BoardProblem[] = []
+  const skipped = result.ok ? undefined : result.skipped
   if (result.ok) {
     const feedbackPath = io.sibling(file, 'feedback.json')
     const feedbackFile = feedbackPath === file ? undefined : io.read(feedbackPath)
@@ -342,11 +390,12 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       // The fixes made, or in a dry run the ones it would make. When it writes nothing, only how many it could make.
       ...(fixes === undefined
         ? {}
-        : result.ok
+        : result.ok || partial !== undefined
           ? { fixes: fixes.map((f) => (f.was === undefined ? f : { ...f, was: cutText(f.was, 80) })) }
           : { fixable: fixes.length }),
       errors: errors.map(plain),
       omittedErrors,
+      ...(skipped === undefined ? {} : { skipped }),
       warnings: warnings.map(plain),
       omittedWarnings,
     }
@@ -355,7 +404,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
 
   const status: string[] = []
   const fixCount = fixes?.length ?? 0
-  const fixed = result.ok && fixCount > 0
+  const fixed = (result.ok || partial !== undefined) && fixCount > 0
   if (formatted === true && options.dryRun) status.push('dry run, nothing written', fixed ? `would fix ${count(fixCount, 'ID')}` : 'would format')
   else if (formatted !== undefined)
     status.push(fixed ? `fixed ${count(fixCount, 'ID')}` : formatted ? 'formatted' : options.fix ? 'nothing to fix' : 'already formatted')
@@ -375,7 +424,8 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     ...(fixed ? (fixes ?? []).map(fixLine) : []),
     ...[...errors, ...warnings].map(line),
     ...more,
-    ...(!result.ok && fixCount > 0 ? [`fmt --fix can fix ${count(fixCount, 'ID')} once these errors are gone.`] : []),
+    ...(skipped === undefined ? [] : [skipped]),
+    ...(!result.ok && fixCount > 0 && partial === undefined ? [`fmt --fix can fix ${count(fixCount, 'ID')} once these errors are gone.`] : []),
   ]
   return { code, stdout: `${lines.join('\n')}\n`, stderr: '' }
 }
