@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder } from './helpers.ts'
+import { open, openStandInFolder, showSidebar } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -417,6 +417,7 @@ test.describe('the watched folder', () => {
     test(`at ${size.width} wide a long folder name keeps the line to one line, cut in the name, never the file`, async ({ page }) => {
       await page.setViewportSize(size)
       await openLongFolder(page, LONG, readFileSync(REFUND, 'utf8'))
+      await showSidebar(page)
       await expectOneLine(page.locator('[data-watching]').first(), LONG)
     })
   }

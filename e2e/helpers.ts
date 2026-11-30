@@ -82,6 +82,23 @@ export async function open(page: Page, file: string) {
   }
 }
 
+/** At mid width the sidebar is a drawer that slides in. Wait until it is at rest, so a measurement does not catch it moving. */
+export async function drawerRested(page: Page) {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  await page.waitForFunction(() => {
+    const drawer = document.querySelector('aside[data-drawer]')
+    return !drawer || drawer.getAnimations().length === 0
+  })
+}
+
+/** Shows the sidebar when a window is narrow enough that it starts closed as a drawer. A docked sidebar is already shown. */
+export async function showSidebar(page: Page) {
+  const toggle = page.getByRole('button', { name: /^(Show|Hide) sidebar$/ })
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeVisible()
+  await drawerRested(page)
+}
+
 /**
  * A card whose middle is not covered by a label or another card, so a press there grabs it.
  * With `move`, also a card that has clear room at the place it is about to be dragged to, so the drop is not pushed aside.
@@ -171,6 +188,7 @@ export async function pickPart(page: Page, id: string) {
   if ((await overview.count()) === 0) await page.getByRole('tab', { name: 'Overview' }).click()
   await overview.locator(`[data-row="part:${id}"]`).click()
   await expect(overview).toHaveCount(0)
+  await drawerRested(page)
 }
 
 /** Opens a connection from the command menu, where its row is titled by the connection and the two parts it joins

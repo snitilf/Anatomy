@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { boxInView, clampViewport, contentBounds, coveredBottom, fitBounds, freeBottom, frameViewport, LEGIBLE_ZOOM, MAX_ZOOM, SELECT_ROOM, PAN_MARGIN, stepZoom, viewportFor, viewportShowing, zoomLimits } from './camera'
+import { boxInView, clampViewport, contentBounds, coveredBottom, fitBounds, freeBottom, frameViewport, freeWidth, LEGIBLE_ZOOM, MAX_ZOOM, SELECT_ROOM, PAN_MARGIN, stepZoom, viewportFor, viewportShowing, zoomLimits } from './camera'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }
@@ -348,5 +348,55 @@ describe('an overlay over the bottom of the map, such as the walkthrough bar', (
     expect(boxInView({ x: 0, y: 0, zoom: 1 }, area, card)).toBe(false)
     const framed = frameViewport(zoomLimits(card, area), area, { box: card, padding: 0.25, maxZoom: 1 })
     expect(boxInView(framed, area, card)).toBe(true)
+  })
+})
+
+describe('a drawer over the right of the map', () => {
+  const covered = { width: 1006, height: 718, top: 0, right: 360 }
+  const view = { x: 0, y: 0, zoom: 1 }
+
+  it('takes the covered width off the free width, and none without a drawer', () => {
+    expect(freeWidth(covered)).toBe(646)
+    expect(freeWidth({ width: 1006, height: 718 })).toBe(1006)
+  })
+
+  it('moves a card under the drawer to the left of it, and leaves a card in the free area', () => {
+    const under = viewportFor(view, covered, { x: 820, y: 300, width: 160, height: 80 })
+    expect(under?.x).toBe(646 - SELECT_ROOM - 980)
+    expect(viewportFor(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBeUndefined()
+  })
+
+  it('widens the pan extent at the right by the covered width, and leaves the zoom limits alone', () => {
+    const content = { x: 0, y: 0, width: 1500, height: 600 }
+    const open = zoomLimits(content, covered)
+    const shut = zoomLimits(content, { ...covered, right: 0 })
+    expect(open.minZoom).toBe(shut.minZoom)
+    expect(open.extent[0]).toEqual(shut.extent[0])
+    expect(open.extent[1][0] - shut.extent[1][0]).toBeCloseTo(360 / open.minZoom, 6)
+    expect(open.extent[1][1]).toBe(shut.extent[1][1])
+  })
+
+  it('reaches as far into the drawer as it is wide at the zoom of the view, so a zoomed in board cannot leave the map', () => {
+    const content = { x: 0, y: 0, width: 1500, height: 600 }
+    const low = zoomLimits(content, covered)
+    const zoomed = zoomLimits(content, { ...covered, zoom: low.minZoom * 3 })
+    expect(zoomed.extent[1][0] - zoomLimits(content, { ...covered, right: 0 }).extent[1][0]).toBeCloseTo(360 / (low.minZoom * 3), 6)
+    // Below the lowest zoom, the lowest zoom counts.
+    expect(zoomLimits(content, { ...covered, zoom: low.minZoom / 2 }).extent).toEqual(low.extent)
+  })
+
+  it('keeps a view whose right edge of the content stands clear of the drawer, with the same extent React Flow gets', () => {
+    const limits = zoomLimits({ x: 0, y: 0, width: 1500, height: 600 }, covered)
+    const zoom = limits.minZoom * 1.5
+    const clear = { x: 646 - 1500 * zoom, y: 40, zoom }
+    expect(clampViewport(clear, limits, covered)).toEqual(clear)
+    // The extent alone says how far the view may go: past it, the view is pulled back to it.
+    const past = { ...clear, x: clear.x - 3000 * zoom }
+    expect(clampViewport(past, limits, covered).x).toBeGreaterThan(past.x)
+  })
+
+  it('does not count a box under the drawer as in view', () => {
+    expect(boxInView(view, covered, { x: 820, y: 300, width: 160, height: 80 })).toBe(false)
+    expect(boxInView(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBe(true)
   })
 })

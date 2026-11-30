@@ -119,7 +119,7 @@ test('with forced colors the edge of the user part keeps its gaps, in system col
 
 test("in the far view the user's part, a bundle of their links, and their link on a selected part keep the dash and dot on screen", async ({ page }) => {
   // Narrow enough that the whole board fits only in the far view.
-  await page.setViewportSize({ width: 900, height: 640 })
+  await page.setViewportSize({ width: 900, height: 520 })
   await openWithMarks(page)
   await page.getByRole('button', { name: 'Fit board' }).click()
   await expect(page.locator('[data-far]').first()).toBeVisible()

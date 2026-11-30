@@ -407,13 +407,17 @@ test.describe('with motion', () => {
   })
 
   for (const [name, file, size, glides] of [
-    // The whole board already shows above the bar: the step that names nothing leaves it there.
-    ['large language model', LLM, { width: 1024, height: 768 }, ['settled']],
-    ['refund approval', REFUND, { width: 1024, height: 768 }, ['settled']],
-    // The bottom of the board lies where the bar comes: the step fits the whole board above it, in one glide.
+    // The whole board already shows above the bar: the step that names nothing leaves it there. The sidebar is docked at
+    // 1100 px, so the map is as narrow as it was beside the sidebar at 1024 px, and the board fits by its width.
+    ['large language model', LLM, { width: 1100, height: 768 }, ['settled']],
+    ['refund approval', REFUND, { width: 1100, height: 768 }, ['settled']],
+    // The bottom of the board lies where the bar comes: the step fits the whole board above it, in one glide. At mid width the
+    // map has the whole window, so the fit is bound by height and the board reaches the bar, as it does at 1440.
+    ['refund approval', REFUND, { width: 1024, height: 768 }, ['settled', 'gliding', 'settled']],
     ['refund approval', REFUND, { width: 1440, height: 900 }, ['settled', 'gliding', 'settled']],
   ] as const) {
     test(`a first step that names nothing moves only when the bar hides part of the board: ${name} at ${size.width}x${size.height}`, async ({ page }, info) => {
+      if (size.width === 1100) await page.addInitScript(() => window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 440 })))
       await page.setViewportSize(size)
       const board = JSON.parse(readFileSync(file, 'utf8')) as RawBoard & { scenarios: { steps: { caption: string; highlight: string[] }[] }[] }
       const [walk, ...rest] = board.scenarios
@@ -453,7 +457,8 @@ test.describe('with motion', () => {
 
   test('a line that draws while the camera zooms in is whole when the glide lands', async ({ page }) => {
     // The Anatomy example at 1024 opens in the far view, and its first step zooms in on the agent writing the board file.
-    await page.setViewportSize({ width: 1024, height: 768 })
+    // The window is short, because the map has the whole panel and a taller one would fit the board above the far view.
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/anatomy.board.json')
     await watchCamera(page)
     await watchDraw(page, 'agent-writes-file')
@@ -471,8 +476,8 @@ test.describe('with motion', () => {
   })
 
   test('in the far view a followed line still draws, and rests in the far view\'s solid ink', async ({ page }) => {
-    // The harness at 1024 opens in the far view, and its steps never move the camera.
-    await page.setViewportSize({ width: 1024, height: 768 })
+    // The harness at 1024 opens in the far view, and its steps never move the camera. The window is short, as above.
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, CLAUDE)
     await expect(page.locator('[data-far]')).toHaveCount(1)
     const bar = await play(page, 'Fix a failing test')
@@ -569,11 +574,13 @@ test.describe('with motion', () => {
     })
   }
 
-  for (const [name, width, height, namedBranch] of [
-    ['wide tiles name themselves', 1024, 768, true],
-    ['narrow tiles are framed until they read', 900, 700, false],
+  for (const [name, width, height, namedBranch, docked] of [
+    ['wide tiles name themselves', 1024, 576, true, undefined],
+    // 1100 px with the sidebar docked at its widest leaves a map of 562 px, about what a 900 px window gave when the sidebar sat beside it.
+    ['narrow tiles are framed until they read', 1100, 700, false, 520],
   ] as const) {
     test(`a lit tile never carries both its own name and a tag above it: ${name}`, async ({ page }) => {
+      if (docked) await page.addInitScript((w) => window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: w })), docked)
       await page.setViewportSize({ width, height })
       // The worst-text board: every card is wide, so just above the far view's small end its lit tiles name
       // themselves, and just below that size they are too narrow to. Both windows open in the far view.
@@ -607,7 +614,7 @@ test.describe('with motion', () => {
   }
 
   test('a lit tile that names itself still shows its full name on hover, like every other tile', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.setViewportSize({ width: 1024, height: 576 })
     const board = raw(WORST)
     await open(page, WORST)
     await play(page, board.scenarios[0]!.title)
@@ -685,7 +692,7 @@ test.describe('with motion', () => {
   test('a walkthrough that ends glides back to the whole board, even as the bar leaves the map', async ({ page }) => {
     // The Anatomy example at 1024: step 4 of "Open a board" frames in the far view near the edge of the limits, which
     // move when the walkthrough bar goes, so a pull back into the limits could cut the glide to the whole board short.
-    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/anatomy.board.json')
     const whole = await zoomNow(page)
     const bar = await play(page, 'Open a board')

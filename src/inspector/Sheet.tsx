@@ -155,7 +155,7 @@ export function Sheet({ body, inert = false }: { body: (header: ReactNode) => Re
   )
 
   return (
-    <section ref={sheet} className={styles.sheet} aria-label="Sidebar" data-testid="inspector" data-stop={stop} inert={inert}>
+    <section id="sidebar" ref={sheet} className={styles.sheet} aria-label="Sidebar" data-testid="inspector" data-stop={stop} inert={inert}>
       {body(header)}
     </section>
   )

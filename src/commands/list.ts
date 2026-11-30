@@ -61,7 +61,9 @@ import { stepBack, stepForward } from '../app/history'
 import { toast } from 'sonner'
 import { currentTrail, rememberStep, walkStep, type Walk } from './walk'
 import { deletedToast } from '../notes/undoToast'
-import { onPhone } from '../app/usePhone'
+import { enterDrawer, leaveDrawer } from '../app/drawerFocus'
+import { sidebarShown } from '../app/ui'
+import { onMid, onPhone } from '../app/usePhone'
 import type { Tool } from '../whiteboard/tools'
 import type { Command, CommandContext } from './types'
 
@@ -106,7 +108,7 @@ export const reviewRow = (id: string) => document.querySelector<HTMLElement>(`[d
 export function frontReviewCard(c: CommandContext, id: string) {
   // A closed sidebar opens for the step, and so do an Answers group the user closed and a lowered phone sheet, so the
   // card is shown and can take the focus.
-  if (!c.ui.sidebar.open) c.uiApi.setSidebarOpen(true)
+  if (!sidebarShown(c.ui, onMid())) c.uiApi.setSidebarOpen(true)
   if (c.ui.groups.answers === false) c.uiApi.setGroup('answers', true)
   if (!c.ui.sheet && onPhone()) c.uiApi.setSheet(1)
   requestAnimationFrame(() =>
@@ -349,6 +351,20 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   {
+    // At mid width Escape closes the drawer first, and clears the selection on the next press.
+    id: 'sidebar.close',
+    group: 'View',
+    label: 'Hide sidebar',
+    icon: PanelRight,
+    keys: ['Escape'],
+    unlisted: true,
+    enabled: (c) => onMap(c) && onMid() && c.ui.drawer && !playing(c),
+    run: (c) => {
+      leaveDrawer()
+      c.uiApi.setSidebarOpen(false)
+    },
+  },
+  {
     id: 'goto.overview',
     group: 'Go to',
     label: 'Go to Board',
@@ -550,7 +566,10 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['panel', 'details'],
     visible: (c) => hasBoard(c) && onMap(c),
     available: () => !onPhone(),
-    run: (c) => c.uiApi.toggleSidebar(),
+    run: (c) => {
+      if (onMid()) (c.ui.drawer ? leaveDrawer : enterDrawer)()
+      c.uiApi.toggleSidebar()
+    },
   },
   {
     id: 'zoom.fit',

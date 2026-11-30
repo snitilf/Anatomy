@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
-import { open, openStandInFolder, pickPart, writeStandInFile } from './helpers.ts'
+import { open, openStandInFolder, pickPart, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -196,6 +196,7 @@ test.describe('the sidebar edges', () => {
       for (const file of [EXAMPLE, WORST]) {
         await page.setViewportSize(size)
         await open(page, file)
+        await showSidebar(page)
         const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
         const edges = await contentEdges(sidebar)
         const field = await box(sidebar.getByRole('textbox', { name: /^Add a (note|question)$/ }))

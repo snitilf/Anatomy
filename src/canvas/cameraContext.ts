@@ -9,7 +9,7 @@ import type { Frame, Limits, Size } from './camera'
 export interface Camera {
   limits(): Limits
   /** The size of the map, and how much of its top and bottom overlays cover. */
-  size(): Size & { top: number; bottom?: number }
+  size(): Size & { top: number; bottom?: number; right?: number }
   /** Returns where the camera goes, after the limits. */
   move(viewport: Viewport, duration?: number): Viewport
   /** Frames the whole content, or a box of it. */

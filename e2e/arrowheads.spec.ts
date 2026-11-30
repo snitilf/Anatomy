@@ -78,13 +78,14 @@ test.describe('arrowheads', () => {
     await page.setViewportSize({ width: 1024, height: 768 })
     await open(page, REFUND)
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'title')
-    expectReadable(await heads(page), `title level (${(await zoomOf(page)).toFixed(2)})`)
+    const fit = await zoomOf(page)
+    expectReadable(await heads(page), `title level (${fit.toFixed(2)})`)
     // From 100 percent and back to the fit, by keyboard.
     await page.keyboard.press('Shift+Digit0')
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'full')
     await page.keyboard.press('Shift+1')
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'title')
-    await expect.poll(() => zoomOf(page)).toBeLessThan(0.55)
+    await expect.poll(() => zoomOf(page)).toBeCloseTo(fit, 2)
     expectReadable(await heads(page), `title level (${(await zoomOf(page)).toFixed(2)})`)
   })
 

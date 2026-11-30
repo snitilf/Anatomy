@@ -7,7 +7,7 @@ import { summaryLine } from '../layer/revisionSummary'
 import buttons from './buttons.module.css'
 import styles from './RevisionBanner.module.css'
 import { useAppDispatch, useAppStore } from './store'
-import { useUi, useUiApi } from './ui'
+import { useSidebarShown, useUi, useUiApi } from './ui'
 import { showView } from './viewActions'
 import type { BoardProblemNotice } from './state'
 
@@ -54,7 +54,8 @@ export function RevisionBanner() {
   const dispatch = useAppDispatch()
   const ui = useUiApi()
   const onMap = useUi((u) => u.view) === 'map'
-  const reviewing = useUi((u) => u.tab === 'review' && u.sidebar.open)
+  const shown = useSidebarShown()
+  const reviewing = useUi((u) => u.tab === 'review') && shown
   const { board, notice } = useAppStore(useShallow((s) => ({ board: s.board, notice: s.revisionNotice })))
   // The tab opens with the same sentence, so the banner would repeat it.
   const repeated = reviewing && notice !== undefined

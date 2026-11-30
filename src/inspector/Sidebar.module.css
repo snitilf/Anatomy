@@ -105,3 +105,59 @@
 .panel[inert] {
   visibility: hidden;
 }
+
+/* Mid width: the sidebar slides over the right of the map. It floats, so it has the float shadow and a stronger edge. */
+.drawer {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--drawer-width);
+  border-left-color: var(--border-strong);
+  box-shadow: var(--shadow-float);
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 200ms var(--ease-drawer),
+    visibility 0s linear 0s;
+}
+
+.drawer:not([data-open]) {
+  /* Past its own width and the reach of its shadow, so no edge shows while it is closed. */
+  transform: translate3d(calc(100% + 24px), 0, 0);
+  visibility: hidden;
+  transition:
+    transform 200ms var(--ease-drawer),
+    visibility 0s linear 200ms;
+}
+
+/* Moved with a key: no motion, since keys repeat. */
+.drawer[data-instant] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer:not([data-open]) {
+    transform: none;
+  }
+
+  .drawer {
+    opacity: 1;
+    transition:
+      opacity 200ms var(--ease-out),
+      visibility 0s linear 0s;
+  }
+
+  .drawer:not([data-open]) {
+    opacity: 0;
+    transition:
+      opacity 200ms var(--ease-out),
+      visibility 0s linear 200ms;
+  }
+
+  .drawer[data-instant],
+  .drawer[data-instant]:not([data-open]) {
+    transition: none;
+  }
+}

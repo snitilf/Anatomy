@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { pixel } from './geometry.ts'
-import { open, viewport } from './helpers.ts'
+import { open, showSidebar, viewport } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
@@ -178,8 +178,10 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
   }
 
   test('during a walkthrough at 1024 px, no name covers a tile, a count, or a bundle, and no tag of a lit tile covers a name', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 })
+    // Short, so the board fits in the far view on a map that has the whole panel.
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/claude-code-harness.board.json')
+    await showSidebar(page)
     await page.getByRole('button', { name: /Fix a failing test/ }).first().click()
     const map = page.locator('[data-detail]')
     let checked = 0

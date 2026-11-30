@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FocusEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FocusEvent } from 'react'
 import { toast } from 'sonner'
 import { CameraSlotContext, createCameraSlot } from '../canvas/cameraContext'
 import { CommandMenu } from '../commands/CommandMenu'
@@ -9,6 +9,7 @@ import { WalkthroughBar } from '../scenarios/WalkthroughBar'
 import { writeAgentFiles } from './agentFiles'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import { copyText } from './clipboard'
+import { leaveDrawer } from './drawerFocus'
 import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { LessonHost } from './LessonHost'
@@ -23,6 +24,7 @@ import { useTabTitle } from './tabTitle'
 import { TipProvider } from './Tip'
 import { TopBar } from './TopBar'
 import { createUi, UiContext, useUi, useUiApi } from './ui'
+import { useMid } from './usePhone'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { showView } from './viewActions'
 import { useWorkspace } from './workspaceContext'
@@ -112,6 +114,8 @@ function ShellBody() {
   const dispatch = useAppDispatch()
   const uiApi = useUiApi()
   const sidebar = useUi((u) => u.sidebar)
+  const drawer = useUi((u) => u.drawer)
+  const mid = useMid()
   const howTo = useUi((u) => u.howToOpen)
   const [howToSeen, setHowToSeen] = useState(false)
   if (howTo && !howToSeen) setHowToSeen(true)
@@ -127,7 +131,21 @@ function ShellBody() {
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
 
-  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside h2') ?? null
+  // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room. It closes before the first
+  // paint and at once, so the drawer that was open at wide never shows or slides out.
+  useLayoutEffect(() => {
+    if (!mid) return
+    leaveDrawer()
+    uiApi.store.setState({ drawer: false, drawerInstant: true })
+  }, [mid, uiApi])
+
+  // A walkthrough frames its steps in the whole map, so the drawer is out of the way while one starts.
+  useEffect(() => {
+    if (scenario && mid) uiApi.setSidebarOpen(false)
+  }, [scenario, mid, uiApi])
+
+  // Where focus goes when the place it was in has gone: the panel heading, or the map when the drawer is closed and out of reach.
+  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ?? main.current?.querySelector<HTMLElement>(MAP_FOCUS) ?? null
   const focusIfLost = (target: HTMLElement | null) => {
     const active = document.activeElement
     if (active && active !== document.body) return
@@ -164,7 +182,8 @@ function ShellBody() {
     if (scenario || !wasPlaying.current) return
     wasPlaying.current = false
     const origin = playOrigin.current
-    if (origin?.isConnected) origin.focus()
+    // A Play button in the drawer is out of reach once the drawer has closed.
+    if (origin?.isConnected && !origin.closest('[inert]')) origin.focus()
     else sidebarHeading()?.focus()
   }, [scenario])
 
@@ -272,7 +291,8 @@ function ShellBody() {
           ref={main}
           className={styles.main}
           data-empty={hasBoard ? undefined : ''}
-          data-sidebar={hasBoard && sidebar.open ? '' : undefined}
+          data-sidebar={hasBoard && !mid && sidebar.open ? '' : undefined}
+          data-drawer-open={hasBoard && mid && drawer && !overview ? '' : undefined}
           data-playing={scenario ? '' : undefined}
           data-view={hasBoard ? (overview ? 'overview' : 'map') : undefined}
           style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}

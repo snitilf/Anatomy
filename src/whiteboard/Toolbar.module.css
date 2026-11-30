@@ -4,7 +4,7 @@
   display: flex;
   position: absolute;
   z-index: 6;
-  left: 50%;
+  left: calc((100% - var(--cover-right, 0px)) / 2);
   bottom: 12px;
   transform: translateX(-50%);
 }
@@ -67,6 +67,11 @@
   }
 }
 
+/* An open drawer takes the right of the map: the bar centers on what is left and sits above the zoom bar, as on a narrow map. */
+:global([data-drawer-open]) .bar {
+  bottom: 56px;
+}
+
 /* Phones only view the map. */
 @media (max-width: 760px) {
   .bar {
@@ -91,8 +96,12 @@
     inset: 0;
   }
 
-  /* The zoom bar is 52px high here, so a narrow map's tool bar clears it. */
-  @container map (max-width: 860px) {
+  :global([data-drawer-open]) .bar {
+    bottom: 70px;
+  }
+
+  /* The zoom bar is 52px high and 44px buttons make it wide, so the tool bar goes above it on any map up to 1180px. */
+  @container map (max-width: 1180px) {
     .bar {
       bottom: 70px;
     }
