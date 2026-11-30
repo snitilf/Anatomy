@@ -148,31 +148,8 @@ Anatomy sends an item with no answer again with the next feedback of the user.
 
 Anatomy writes `.anatomy/feedback.json` when the user sends.
 Its format is `anatomy-feedback`, version 1.
-The file has these fields:
-
-- `id`
-- `boardId`
-- `baseRevision`, which is the revision that the user marked
-- `createdAt`
-- `items`
-- `withdrawn`, which lists items that the user deleted after an earlier send
-
-Every item has an `id` and a `type`.
 An item describes what the user meant in board terms and never in pixels.
-
-| `type` | Fields |
-| --- | --- |
-| `note`, `question` | `text`, `about` (the board, a part, or a connection), `snapshot` (the target as the user saw it), and `status` when the target changed or left after the user wrote the note. |
-| `link` | `from`, `to`, `label`: a line the user drew. |
-| `reconnect` | `connection`, and its `was` and `now` ends: the user moved one or both ends. |
-| `new-part` | `label`, `summary`, its `links`, and the parts it sits `near`. |
-| `drawing`, `shape` | `note`, what it `encloses`, and what it `touches`. |
-| `arrow` | `note`, `from`, `to`. An end on a connection has `at`: where along it, from 0 at its start to 1 at its end. |
-| `text`, `sticky` | `text`, `note`, and the parts it is `on`. |
-
-A part is `{ "type": "component" }` for one of the components of the board.
-A part is `{ "type": "new-part" }` for one that the user proposed.
-The word `missing` names something that is no longer on the board.
+[The authoring guide](authoring-guide.md#9-the-feedback-file) lists every field and item type.
 
 ## Text
 
@@ -301,19 +278,15 @@ When a reference check was skipped because an ID did not read, the text output e
 The feedback warnings come first, so the limit never hides them.
 Hints are worked out only for the problems that are listed, so a huge file stays fast.
 
-In the text output and in `--json`, a quoted value longer than 80 characters is cut and ends with its length, for example `"xxxx…" (900,000 characters)`.
-A message or line longer than 1,000 characters is cut too.
-So a huge key or ID cannot flood the output.
-Characters here are Unicode code points, so a cut never splits an emoji.
+A quoted value longer than 80 characters is cut and ends with its length, and a message or line longer than 1,000 characters is cut too, so a huge key or ID cannot flood the output.
 
 The tool reads only the board, the `feedback.json` and `board.prev.json` next to it, and, for `apply`, the patch, and only when each is a regular file of at most 16,000,000 bytes.
 It writes only the board, for `fmt` and `apply`, and for `apply` also `board.prev.json` next to it.
 `fmt` and `apply` write a new file next to the board and rename it over the board, so the board keeps its permissions and is never half written.
-It leaves a read-only board alone.
-When the board file itself is a link, they write the file the link points to, if that file is in the board's folder or below it, and keeps the link.
-It refuses a link to a file anywhere else.
-Links among the folders of the path you name are followed, as for any path you name: the board's folder is the folder that path leads to.
-It never runs anything from the board and makes no network calls.
+They leave a read-only board alone.
+When the board file is a link, they write the file the link points to, if that file is in the board's folder or below it.
+They refuse a link to a file anywhere else.
+The tool never runs anything from the board and makes no network calls.
 
 ## Fix IDs
 
@@ -330,8 +303,8 @@ relationships[5].id: added "api-to-fraud-check"
 ```
 
 A reference that names the new ID, such as `"to": "fraud-check"`, then points to that part.
-When two repairs could give the ID that a reference names, it makes neither, because which one the reference means is unclear.
-It also leaves an ID alone when the new ID is already in use, when two IDs would become the same one, or when two items share the ID of the wrong form.
+The tool makes no repair that could mean two things.
+It leaves an ID alone when the new ID is already in use, when two IDs would become the same one, when two items share the ID of the wrong form, or when two repairs could give the ID that a reference names.
 It says why next to the error.
 It writes the repairs even when other errors remain, but only when they leave the board with fewer shape errors and no new one.
 Reference errors that a missing ID hid can then show, so the count of errors can go up.
@@ -339,11 +312,10 @@ It writes nothing when the file would go over the size limit or hold a number th
 It lists the repairs and the errors that are left, and exits with 1.
 It does not raise `revision` while the board is invalid.
 Groups, items, and scenarios with no ID are reported, not repaired.
-With nothing to fix, it prints one line, `.anatomy/board.json: nothing to fix, valid, revision 3`, and a second run of `fmt --fix` never changes anything.
+With nothing to fix, it prints one line, `.anatomy/board.json: nothing to fix, valid, revision 3`, and a second run changes nothing.
 `--json` lists the repairs as `fixes`, each with `path` and `id`, and `was` and `references` for a changed ID.
 When it writes nothing because the repairs would not leave the board better, `fixable` counts the IDs it could fix, in place of `fixes`.
-`dryRun` says whether it was a dry run.
-In a dry run, `formatted` is `false`, since nothing is written, and `fixes` lists the repairs it would make.
+In a dry run, `formatted` is `false` and `fixes` lists the repairs it would make.
 
 ## Find parts that cite changed files
 
