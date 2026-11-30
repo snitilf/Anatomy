@@ -7,6 +7,7 @@ import { contentSecurityPolicy } from './scripts/lib/csp.ts'
 // A new `.test.ts` file that needs a DOM fails in Node with a ReferenceError. Add its path here then.
 const domTests: string[] = [
   'scripts/lib/violations.test.ts',
+  'src/app/drawerFocus.test.ts',
   'src/app/idle.test.ts',
   'src/app/ui.test.ts',
   'src/canvas/camera.test.ts',
