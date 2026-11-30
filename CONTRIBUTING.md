@@ -5,6 +5,7 @@ Run `npm run check` before you push.
 It runs the type check, the format check, lint, and the unit tests.
 Run `npm run format` to fix formatting ([oxfmt](https://oxc.rs/docs/guide/usage/formatter), configured in `.oxfmtrc.json`).
 Markdown, JSON, HTML, and generated files are not formatted.
+Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so that `git blame` skips the commits that only reformat code.
 Decisions that are costly to reverse are in [docs/adr](docs/adr/README.md).
 Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
 
