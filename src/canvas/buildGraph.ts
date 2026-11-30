@@ -1,5 +1,5 @@
 import { MarkerType, Position, type Edge, type EdgeMarker, type Node } from '@xyflow/react'
-import type { Board, BoardRelationship, SourceKind } from '../board/schema'
+import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
 import { groupAreas, GROUP_PADDING, summaryLinesFor } from '../layout/cards'
@@ -114,7 +114,7 @@ export interface GroupData extends Record<string, unknown> {
 export interface EdgeData extends Record<string, unknown> {
   relationshipId: string
   label: string
-  kind: BoardRelationship['kind']
+  kind: BoardConnection['kind']
   active: boolean
   highlighted: boolean
   dimmed: boolean

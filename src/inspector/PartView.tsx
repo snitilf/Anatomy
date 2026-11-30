@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { GraduationCap } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
-import type { Board, BoardComponent } from '../board/schema'
+import type { Board, BoardPart } from '../board/schema'
 import { frameGroup } from '../canvas/groupFrame'
 import { useCommands } from '../commands/context'
 import { findLesson } from '../lessons/catalog'
@@ -65,7 +65,7 @@ function Takes({ plain }: { plain: ReturnType<typeof usePlainFlow> }) {
   )
 }
 
-export function PartView({ board, component }: { board: Board; component: BoardComponent }) {
+export function PartView({ board, component }: { board: Board; component: BoardPart }) {
   const { context } = useCommands()
   const items = board.items.filter((i) => i.about === component.id)
   const group = board.groups.find((g) => g.id === component.group)

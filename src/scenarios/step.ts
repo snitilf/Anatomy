@@ -1,8 +1,8 @@
-import type { Board, BoardScenario } from '../board/schema'
+import type { Board, BoardWalkthrough } from '../board/schema'
 import type { AppState } from '../app/state'
 
 export interface PlayingStep {
-  scenario: BoardScenario
+  scenario: BoardWalkthrough
   index: number
   caption: string
   /** Parts and connections the step is about. Empty means the whole board. */
