@@ -195,6 +195,7 @@ All versions are exact.
 | `ajv` | 8.20.0 | Tests the exported JSON Schema with an independent validator |
 | `fake-indexeddb` | 6.2.8 | IndexedDB in unit tests |
 | `@playwright/test` | 1.65.0 | Browser journey test |
+| `@axe-core/playwright` | 4.14.1 | Accessibility checks of the map, the sidebar, and the Overview in the browser tests |
 
 Versions recorded on November 13, 2026.
 
