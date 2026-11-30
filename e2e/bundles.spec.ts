@@ -2,7 +2,7 @@
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
-import { open, pickPart, viewport } from './helpers.ts'
+import { open, pickPart, settleMap, viewport } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
@@ -11,6 +11,34 @@ const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(
 const farOn = (page: Page) => page.locator('[data-hover-scope][data-far]')
 const units = (page: Page) => page.locator('[data-unit]')
 const tag = (page: Page) => page.locator('[data-bundle-tip][data-show]')
+
+/**
+ * Waits until the far view's bundles stand still: there are some, and the lines they hit-test on keep the same shape and
+ * place for a quiet window of frames. The map itself is settled first, so a measurement or a tap does not catch a line
+ * that is still being routed or faded in.
+ */
+async function bundlesRested(page: Page) {
+  await settleMap(page)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const look = () => [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')].map((p) => `${p.getAttribute('d')}|${p.closest('[data-unit]')?.getBoundingClientRect().x}|${getComputedStyle(p.closest('[data-unit]')!).opacity}`).join(';')
+        const start = performance.now()
+        let last = look()
+        let since = start
+        const tick = (now: number) => {
+          const seen = look()
+          if (seen !== last || seen === '') {
+            last = seen
+            since = now
+          }
+          if (now - since >= 150 || now - start >= 3000) resolve()
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+}
 
 /** A point on the line of a bundle where the pointer reaches that bundle and nothing else. */
 async function onLine(unit: Locator): Promise<{ x: number; y: number }> {
@@ -173,8 +201,7 @@ test.describe('bundles in the far view', () => {
     await page.mouse.down()
     await page.mouse.move(at.x - 60, at.y + 30, { steps: 6 })
     await page.mouse.up()
-    await page.waitForTimeout(200)
-    expect(await viewport(page)).not.toBe(before)
+    await expect.poll(() => viewport(page)).not.toBe(before)
     await expect(page.locator('[data-unit][data-on]')).toHaveCount(0)
   })
 
@@ -342,7 +369,7 @@ test.describe('on a phone', () => {
     const crowded = async (): Promise<{ x: number; y: number; id: string }[]> => {
     await open(page, SIXTY)
     await expect(farOn(page)).toBeAttached()
-    await page.waitForTimeout(600)
+    await bundlesRested(page)
     // Points on lines that lie within 8px of another line, and the line that is nearest each, found by distance on screen.
     return page.evaluate(() => {
       const paths = [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')]
@@ -400,7 +427,7 @@ test.describe('on a phone', () => {
       // The map opens the same every time, so the spots hold on a fresh page.
       await open(page, SIXTY)
       await expect(farOn(page)).toBeAttached()
-      await page.waitForTimeout(600)
+      await bundlesRested(page)
       await page.touchscreen.tap(spot.x, spot.y)
       await expect(page.getByTestId('inspector')).toHaveAttribute('data-stop', '1')
       if ((await page.evaluate(() => document.querySelector('[data-unit][data-on]')?.getAttribute('data-unit') ?? null)) !== spot.id) wrong++
@@ -436,7 +463,7 @@ test.describe('on a phone', () => {
     await open(page, FORTY)
     const sheet = page.getByTestId('inspector')
     await expect(sheet).toHaveAttribute('data-stop', '0')
-    await page.waitForTimeout(600)
+    await bundlesRested(page)
     // A finger reaches 12px either side of a line, so the first bundle with a stretch 25px clear of its neighbours is the one that must turn on.
     let unit = many(page).first()
     let at: { x: number; y: number } | undefined

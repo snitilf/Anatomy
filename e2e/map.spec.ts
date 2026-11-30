@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { cardTransform, grabbable, nextFrame, open, viewport } from './helpers.ts'
+import { cardTransform, grabbable, nextFrame, open, settleMap, viewport } from './helpers.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 /** An example too large to read whole on a laptop window, so it opens at the start of its flow. */
@@ -13,6 +13,12 @@ const FORTY = 'e2e/fixtures/forty-parts.board.json'
 const zoomOf = async (page: Page) => {
   const match = /scale\(([\d.]+)\)/.exec(await viewport(page))
   return match ? Number(match[1]) : 0
+}
+/** Waits until the camera is at rest: the map says `data-camera="settled"` once a glide has landed. */
+/** Waits for a camera glide to end. Right after a click the glide may not have started yet, so it also waits for the map to stop moving. */
+const glided = async (page: Page) => {
+  await expect(page.locator('.react-flow')).not.toHaveAttribute('data-camera', 'gliding')
+  await settleMap(page)
 }
 const level = (page: Page) => page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: /^Zoom \d+%/ })
 
@@ -78,13 +84,13 @@ test.describe('zoom bar', () => {
     // The board opens fitted whole, and zooming out as far as it goes stops at that same fit zoom.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('ControlOrMeta+Minus')
-      await page.waitForTimeout(250)
+      await glided(page)
     }
     const whole = await zoomOf(page)
     expect(start).toBeCloseTo(whole, 2)
     expect(whole).toBeGreaterThan(0.45)
     await page.keyboard.press('ControlOrMeta+Equal')
-    await page.waitForTimeout(250)
+    await glided(page)
     await page.keyboard.press('Shift+Digit1')
     await expect.poll(() => zoomOf(page)).toBeCloseTo(whole, 3)
   })
@@ -111,14 +117,14 @@ test.describe('zoom bar', () => {
       }
       await expect(out).toBeDisabled()
       // The last step glides for 160 ms. A wheel past the limit, once it lands, changes nothing.
-      await page.waitForTimeout(300)
+      await glided(page)
       const min = await zoomOf(page)
       const pane = (await page.locator('.react-flow__pane').boundingBox())!
       await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2)
       await page.keyboard.down('Control')
       await page.mouse.wheel(0, 600)
       await page.keyboard.up('Control')
-      await page.waitForTimeout(300)
+      await settleMap(page, 200)
       expect(await zoomOf(page)).toBeCloseTo(min, 4)
       // Every card is on screen, and the board fills most of one side of the map.
       const boxes = await cardBoxes(page)
@@ -157,7 +163,7 @@ test.describe('moving and resizing cards', () => {
     expect(overlapping(before)).toEqual([])
     await slowDrag(page, spot, { x: other.left + 30 + (spot.x - (before.find((b) => b.id === spot.id)!.left)), y: other.top + 20 + (spot.y - before.find((b) => b.id === spot.id)!.top) })
     await page.mouse.up()
-    await page.waitForTimeout(400)
+    await settleMap(page)
     const after = await cardBoxes(page)
     expect(overlapping(after)).toEqual([])
     const moved = after.filter((b) => {
@@ -167,7 +173,7 @@ test.describe('moving and resizing cards', () => {
     expect(moved.length).toBeGreaterThanOrEqual(2)
 
     await page.keyboard.press('ControlOrMeta+z')
-    await page.waitForTimeout(400)
+    await settleMap(page)
     const undone = await cardBoxes(page)
     for (const b of before) {
       const now = undone.find((x) => x.id === b.id)!
@@ -183,7 +189,8 @@ test.describe('moving and resizing cards', () => {
       const dismiss = page.getByRole('button', { name: 'Dismiss' })
       if (await dismiss.count()) await dismiss.first().click()
       await page.keyboard.press('Shift+Digit1')
-      await page.waitForTimeout(500)
+      await glided(page)
+      await settleMap(page)
       const board = JSON.parse(await readFile(file, 'utf8')) as { components: { id: string; group?: string }[] }
       const areas = () =>
         page.evaluate(() =>
@@ -216,19 +223,21 @@ test.describe('moving and resizing cards', () => {
       expect(hit).toBe(mover.id)
       await slowDrag(page, from, { x: (target.left + target.right) / 2, y: (target.top + target.bottom) / 2 }, 30)
       await page.mouse.up()
-      await page.waitForTimeout(600)
+      await settleMap(page)
       expect(clear(await areas(), z)).toEqual([])
       expect(overlapping(await cardBoxes(page))).toEqual([])
       // One undo puts every card back.
       const before = groups
       await page.keyboard.press('ControlOrMeta+z')
-      await page.waitForTimeout(600)
-      const undone = await areas()
-      for (const b of before) {
-        const now = undone.find((x) => x.id === b.id)!
-        expect(Math.abs(now.left - b.left)).toBeLessThan(2)
-        expect(Math.abs(now.top - b.top)).toBeLessThan(2)
+      // The group areas glide back after the cards, so wait for them to arrive.
+      const drift = async () => {
+        const undone = await areas()
+        return Math.max(...before.map((b) => {
+          const now = undone.find((x) => x.id === b.id)
+          return now ? Math.max(Math.abs(now.left - b.left), Math.abs(now.top - b.top)) : Infinity
+        }))
       }
+      await expect.poll(drift, { message: 'one undo puts every group area back' }).toBeLessThan(2)
     })
   }
 
@@ -236,7 +245,7 @@ test.describe('moving and resizing cards', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page, SHORTENER)
     await level(page).click()
-    await page.waitForTimeout(300)
+    await glided(page)
     const pane = (await page.locator('.react-flow__pane').boundingBox())!
     const at = { x: pane.x + pane.width * 0.3, y: pane.y + pane.height * 0.4 }
     const view = async () => {
@@ -281,12 +290,12 @@ test.describe('moving and resizing cards', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page, SHORTENER)
     await level(page).click()
-    await page.waitForTimeout(300)
+    await glided(page)
     const pane = (await page.locator('.react-flow__pane').boundingBox())!
     await page.mouse.move(pane.x + pane.width * 0.5, pane.y + pane.height * 0.5)
     // Zoom in with mouse notches so there is room to pan on both axes.
     for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100)
-    await page.waitForTimeout(300)
+    await settleMap(page)
     const view = async () => {
       const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\) scale\(([\d.]+)\)/.exec(await viewport(page))!
       return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) }
@@ -357,7 +366,7 @@ test.describe('moving and resizing cards', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, SHORTENER)
     await level(page).click()
-    await page.waitForTimeout(300)
+    await settleMap(page)
     const spot = await grabbable(page)
     const card = page.locator(`.react-flow__node-card[data-id="${spot.id}"]`)
     const box = (await card.boundingBox())!
@@ -367,7 +376,7 @@ test.describe('moving and resizing cards', () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await slowDrag(page, { x: box.x + box.width - 5, y: box.y + box.height - 5 }, { x: box.x + box.width + 77, y: box.y + box.height + 51 })
     await page.mouse.up()
-    await page.waitForTimeout(300)
+    await settleMap(page)
     const after = [await width(), await height()]
     expect(after).not.toEqual(before)
     const [w, h] = after.map((v) => Number.parseFloat(v ?? '0'))
@@ -396,7 +405,7 @@ test.describe('moving and resizing cards', () => {
     await nextFrame(page)
     expect(await size()).toBe(before)
     await page.mouse.up()
-    await page.waitForTimeout(300)
+    await settleMap(page)
     expect(await size()).toBe(before)
     expect(await cardTransform(page, spot.id)).toBe(transform)
   })
@@ -407,7 +416,10 @@ test('the card under the pointer keeps its lines and the rest step back', async 
   await open(page, SHORTENER)
   const spot = await grabbable(page)
   await page.mouse.move(spot.x, spot.y)
-  await page.waitForTimeout(250)
+  await page.waitForFunction((id) => {
+    const rest = [...document.querySelectorAll<SVGGElement>('.react-flow__edge g[data-ends]')].filter((g) => !(g.dataset.ends ?? '').split(' ').includes(id))
+    return rest.length > 0 && document.getAnimations().length === 0 && rest.every((g) => Number(getComputedStyle(g).opacity) <= 0.72)
+  }, spot.id)
   const opacities = await page.evaluate((id) => {
     const lines = [...document.querySelectorAll<SVGGElement>('.react-flow__edge g[data-ends]')]
     const own = lines.filter((g) => (g.dataset.ends ?? '').split(' ').includes(id))

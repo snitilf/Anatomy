@@ -20,7 +20,7 @@ const job = (name: string) => jobs.get(name) ?? `MISSING JOB ${name}`
  * The number of fixed waits left in the browser tests. A fixed wait makes every run slower and still fails on a slow machine,
  * so a new test waits for a condition instead. When you remove fixed waits, lower this number to the new count.
  */
-const FIXED_WAITS = 87
+const FIXED_WAITS = 12
 
 describe('the CI workflow', () => {
   it('has the jobs that the required checks and the shards need', () => {
@@ -63,7 +63,7 @@ describe('the browser tests', () => {
   it(`hold no more than ${FIXED_WAITS} fixed waits`, () => {
     const files = readdirSync(join(root, 'e2e'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts'))
     const count = files.reduce((sum, file) => sum + (readFileSync(join(root, 'e2e', file), 'utf8').match(/\bwaitForTimeout\(/g)?.length ?? 0), 0)
-    expect(count, 'wait for a condition instead: expect(...).toHaveAttribute, expect.poll, or settleMap() in e2e/helpers.ts').toBeLessThanOrEqual(FIXED_WAITS)
+    expect(count, 'wait for a condition instead: expect(...).toHaveAttribute, expect.poll, settleMap() or quiet() in e2e/helpers.ts').toBeLessThanOrEqual(FIXED_WAITS)
     expect(count, `there are fewer fixed waits now: lower FIXED_WAITS in scripts/ci.test.ts to ${count}`).toBe(FIXED_WAITS)
   })
 })

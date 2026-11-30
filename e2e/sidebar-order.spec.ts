@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, showSidebar } from './helpers.ts'
+import { open, pickConnection, pickPart, quiet, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
@@ -353,7 +353,7 @@ test.describe('phone sheet half stop and worst-text', () => {
     await pickPart(page, 'permission-check')
     const sheet = page.getByRole('region', { name: 'Sidebar' })
     await expect(sheet).toHaveAttribute('data-stop', '1')
-    await page.waitForTimeout(300)
+    await quiet(sheet)
 
     const scroller = sheet.locator('[data-scroll]')
     const scrollBox = (await scroller.boundingBox())!

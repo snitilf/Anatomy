@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open } from './helpers.ts'
+import { nextFrame, open } from './helpers.ts'
 
 /*
  * The Overview page loads on its own script. Whatever the timing of that script, no frame may show the map hidden
@@ -43,7 +43,8 @@ const resetFrames = (page: Page) => page.evaluate(() => void ((window as unknown
 /** Waits for the page and a few frames after it, then fails on any frame with the map hidden and no page. */
 async function expectNoEmptyFrame(page: Page, where: string) {
   await expect(page.getByTestId('overview').getByRole('heading', { level: 1 })).toBeVisible()
-  await page.waitForTimeout(200)
+  // A few frames after the page, counted by the logger itself.
+  await expect.poll(async () => (await frames(page)).filter((f) => f.page).length).toBeGreaterThanOrEqual(10)
   const log = await frames(page)
   expect(log.some((f) => f.page), `${where}: a frame with the page`).toBe(true)
   const empty = log.filter((f) => f.mapHidden && !f.page)
@@ -64,16 +65,20 @@ test('the switch from the map to the Overview shows the page in the frame the ma
 
 test('while the page script is still on its way, the map stays in front until the page is ready', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
+  let requested = () => {}
+  const asked = new Promise<void>((resolve) => (requested = resolve))
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
   await page.route(PAGE_SCRIPT, async (route) => {
+    requested()
     await held
     await route.continue()
   })
   await open(page, EXAMPLE)
   await resetFrames(page)
   await page.getByRole('tab', { name: 'Overview' }).click()
-  await page.waitForTimeout(400)
+  await asked
+  for (let i = 0; i < 20; i++) await nextFrame(page)
   await expect(page.locator('.react-flow__node-card').first(), 'the map while the page loads').toBeVisible()
   release()
   await expectNoEmptyFrame(page, 'held script')

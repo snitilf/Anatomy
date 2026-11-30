@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
-import { open, openStandInFolder, pickPart, showSidebar, writeStandInFile } from './helpers.ts'
+import { open, openStandInFolder, pickPart, quiet, settleMap, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -253,8 +253,7 @@ test.describe('the panel scroll across revisions', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-    // The folder watcher takes its first look before the agent writes.
-    await page.waitForTimeout(400)
+    await settleMap(page)
     return board
   }
 
@@ -302,7 +301,7 @@ test.describe('the panel scroll across revisions', () => {
     expect(before).toBeGreaterThan(0)
 
     await nextRevision(page, board)
-    await page.waitForTimeout(300)
+    await quiet(scroller)
     expect(await scroller.evaluate((el) => el.scrollTop), 'the panel stays where the user is writing').toBe(before)
     await expect(field).toBeFocused()
   })
@@ -319,7 +318,7 @@ test.describe('the panel scroll across revisions', () => {
 
     await stillTrue.click()
     await expect(sidebar.getByRole('button', { name: 'Still true' })).toHaveCount(0)
-    await page.waitForTimeout(300)
+    await quiet(scroller)
     // The panel stays where it was, or as near as its shorter content lets it.
     const stay = (from: number) => scroller.evaluate((el, top) => [el.scrollTop, Math.min(top, el.scrollHeight - el.clientHeight)], from)
     const [afterStill, nearStill] = await stay(before)
@@ -333,7 +332,7 @@ test.describe('the panel scroll across revisions', () => {
     const editing = await scroller.evaluate((el) => el.scrollTop)
     await sidebar.getByRole('button', { name: 'Save' }).click()
     await expect(sidebar.getByText('Note on a part that changed, said again', { exact: true })).toBeVisible()
-    await page.waitForTimeout(300)
+    await quiet(scroller)
     const [afterSave, nearSave] = await stay(editing)
     expect(afterSave, 'after Save').toBe(nearSave)
     expect(afterSave, 'after Save').toBeGreaterThan(0)

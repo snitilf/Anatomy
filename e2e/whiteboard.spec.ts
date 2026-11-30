@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
+import { settleMap } from './helpers.ts'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
 const KEY = 'anatomy:test-folder'
@@ -44,7 +45,7 @@ async function openFolder(page: Page, file: string) {
     .toBe(true)
   if (!(await mapInFront())) await mapTab.click()
   await expect(card).toBeVisible()
-  await page.waitForTimeout(400)
+  await settleMap(page)
 }
 
 const boxOf = async (page: Page, selector: string) => {

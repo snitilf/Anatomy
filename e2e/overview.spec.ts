@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { open, viewport } from './helpers.ts'
+import { nextFrame, open, openedView, settleMap, viewport } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -325,7 +325,7 @@ test('the revision banner shows on the map, stays away from the Overview, and co
   await expect(banner).toBeHidden()
   await expect(page.getByTestId('overview').getByRole('button', { name: /changed in revision 2/ })).toBeVisible()
   await revise(3)
-  await page.waitForTimeout(500)
+  await expect(page.getByTestId('overview').getByRole('button', { name: /changed in revision 3/ })).toBeVisible()
   await expect(banner).toHaveCount(0)
   await tab(page, 'Map').click()
   await expect(banner).toContainText('Revision 3: 1 changed part.')
@@ -346,7 +346,7 @@ test('a walkthrough step in the far view names the tiles it highlights', async (
   await expect(tip).toBeVisible()
   await expect(page.locator(`.react-flow__node[data-id="${board.components[10]!.id}"] [class*="tip"]`)).toBeHidden()
   // Every name stays inside the map, including the tile at its left edge.
-  await page.waitForTimeout(900)
+  await settleMap(page, 250, 3000)
   const map = (await page.locator('.react-flow').boundingBox())!
   for (const id of ids) {
     const box = (await page.locator(`.react-flow__node[data-id="${id}"] [class*="tip"]`).boundingBox())!
@@ -373,7 +373,8 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
     await menu.getByRole('option', { name: /^Play/ }).first().click()
     const bar = page.getByRole('region', { name: /^Walkthrough: / })
     await expect(bar).toBeVisible()
-    await page.waitForTimeout(400)
+    await nextFrame(page)
+    await page.waitForFunction(() => document.getAnimations().length === 0)
     const box = async (locator: import('@playwright/test').Locator) => ((await locator.count()) > 0 && (await locator.first().isVisible()) ? await locator.first().boundingBox() : null)
     const mine = (await bar.boundingBox())!
     const others = [await box(page.getByRole('toolbar', { name: 'Zoom' })), await box(page.getByRole('toolbar', { name: 'Whiteboard tools' }))]
@@ -503,7 +504,7 @@ test.describe('the Overview page order', () => {
       for (const ex of EXAMPLES) {
         await page.getByLabel('Board file', { exact: true }).setInputFiles(ex.file)
         await expect(tab(page, 'Overview')).toBeVisible()
-        await page.waitForTimeout(200)
+        await openedView(page)
         if ((await page.getByTestId('overview').count()) === 0) await tab(page, 'Overview').click()
         const overview = page.getByTestId('overview')
         const firstPlay = overview.getByRole('button', { name: /^Play / }).first()

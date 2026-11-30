@@ -1,6 +1,6 @@
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { grabbable, open, pickConnection, pickPart, viewport } from './helpers.ts'
+import { grabbable, open, pickConnection, pickPart, settleMap, viewport } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -82,7 +82,7 @@ test('a card dropped under the inspector is brought back into view', async ({ pa
   // Out past the right edge of the map, over the inspector.
   await page.mouse.move(map.x + map.width + 120, spot.y, { steps: 12 })
   await page.mouse.up()
-  await page.waitForTimeout(400)
+  await settleMap(page)
   const card = (await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).boundingBox())!
   expect(card.x).toBeGreaterThanOrEqual(map.x)
   expect(card.x + card.width).toBeLessThanOrEqual(map.x + map.width + 1)

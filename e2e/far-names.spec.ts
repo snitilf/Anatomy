@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { pixel } from './geometry.ts'
-import { open, showSidebar, viewport } from './helpers.ts'
+import { nextFrame, open, settleMap, showSidebar, viewport } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
@@ -115,17 +115,11 @@ async function toFar(page: Page): Promise<boolean> {
   for (let i = 0; i < 10 && (await map.getAttribute('data-detail')) !== 'far'; i++) {
     if (!(await out.isVisible()) || !(await out.isEnabled())) break
     await out.click()
-    await page.waitForTimeout(250)
+    await settleMap(page)
   }
   if ((await map.getAttribute('data-detail')) !== 'far') return false
   // Let the zoom settle and the names find their places at its scale.
-  let last = ''
-  for (let i = 0, same = 0; i < 40 && same < 3; i++) {
-    await page.waitForTimeout(50)
-    const now = await viewport(page)
-    same = now === last ? same + 1 : 0
-    last = now
-  }
+  await settleMap(page)
   return true
 }
 
@@ -187,7 +181,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     let checked = 0
     for (let step = 1; step <= 6; step++) {
       await expect(page.getByText(new RegExp(`^Step ${step} of 6$`))).toBeVisible()
-      await page.waitForTimeout(900)
+      await settleMap(page, 250, 3000)
       if ((await map.getAttribute('data-detail')) === 'far') {
         await expectClearNames(page, `step ${step}`)
         checked++
@@ -232,7 +226,8 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     await page.locator('button[data-far-label]').first().click()
     await expect(map).not.toHaveAttribute('data-detail', 'far')
     const after = await viewport(page)
-    await page.waitForTimeout(80)
+    // A few frames on, the view has not moved: it settled at once rather than gliding.
+    for (let i = 0; i < 5; i++) await nextFrame(page)
     expect(await viewport(page)).toBe(after)
   })
 })

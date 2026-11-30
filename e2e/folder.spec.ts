@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { cardTransform, drag, grabbable } from './helpers.ts'
+import { cardTransform, drag, grabbable, settleMap } from './helpers.ts'
 
 // The key src/workspace/testFolder.ts reads. The e2e build stands in a folder kept in localStorage for the folder picker.
 const KEY = 'anatomy:test-folder'
@@ -43,7 +43,7 @@ test('folder mode: open the repository, move a card, reload, the place is kept, 
   expect(await cardTransform(page, spot.id)).toBe(moved)
 
   // Undo after the reload starts with the next change.
-  await page.waitForTimeout(400)
+  await settleMap(page)
   const next = await grabbable(page)
   const before = await cardTransform(page, next.id)
   await drag(page, next, -80, 40)

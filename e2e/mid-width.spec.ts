@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, viewport } from './helpers.ts'
+import { drawerRested, open, viewport } from './helpers.ts'
 
 const HARNESS = 'src/examples/claude-code-harness.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
@@ -22,7 +22,7 @@ const mapBox = (page: Page) => page.locator('.react-flow').evaluate((el) => {
   return { left: r.left, right: r.right, width: r.width, height: r.height }
 })
 /** The drawer is at rest: a pointer open takes 200 ms to slide in. */
-const rested = (page: Page) => page.waitForTimeout(300)
+const rested = (page: Page) => drawerRested(page)
 /** A point on the empty map, left of the drawer. Scanning from the right gives a point with room to drag to the left. */
 const emptyPoint = (page: Page, from: 'left' | 'right' = 'left') =>
   page.evaluate((from) => {

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
-import { cardTransform, grabbable, linkPair, nextFrame, open } from './helpers.ts'
+import { cardTransform, grabbable, linkPair, nextFrame, open, settleMap } from './helpers.ts'
 
 const BOARD_FILE = 'e2e/fixtures/refund-approval.board.json'
 
@@ -42,7 +42,7 @@ test('dragging a card during a walkthrough keeps the panel and never dims the he
   await inspector.getByRole('button', { name: 'Play Approve and pay' }).click()
   const player = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(player.getByText('Step 1 of 5')).toBeVisible()
-  await page.waitForTimeout(400)
+  await settleMap(page)
 
   const dimmedCard = page.locator('.react-flow__node-card:has([data-dimmed="true"])').first()
   await expect(dimmedCard).toBeVisible()
@@ -102,7 +102,7 @@ for (const board of EDGE_BOARDS) {
     }
     await expect(ownLabels).toHaveCount(0)
     await page.mouse.up()
-    await page.waitForTimeout(500)
+    await settleMap(page)
     await expect(edges).toHaveCount(total)
     await expect(ownEdges).toHaveCount(own)
     await expect(ownLabels).toHaveCount(labels)
@@ -129,7 +129,7 @@ test('Escape during a drag brings the hidden lines back where they were', async 
   await nextFrame(page)
   await expect(edges).toHaveCount(total)
   await page.mouse.up()
-  await page.waitForTimeout(400)
+  await settleMap(page)
   await expect(edges).toHaveCount(total)
   const pathsAfter = await page.evaluate(() => [...document.querySelectorAll('.react-flow__edge-path')].map((p) => p.getAttribute('d')).sort())
   expect(pathsAfter).toEqual(pathsBefore)

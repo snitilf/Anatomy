@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textLeft } from './geometry.ts'
-import { showSidebar, writeStandInFile } from './helpers.ts'
+import { openedView, quiet, settleMap, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, RELINK_TEXT, seedFolder } from './states.ts'
 
 const DECLINED = 'Note the agent declined'
@@ -40,7 +40,7 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
     // A phone may open on the Overview page; the sheet is on the map.
     const mapTab = page.getByRole('tab', { name: 'Map' })
     await expect(mapTab).toBeVisible()
-    await page.waitForTimeout(300)
+    await openedView(page)
     if ((await mapTab.getAttribute('aria-selected')) !== 'true') await mapTab.click()
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await sidebar.getByRole('button', { name: /Show details$/ }).press('Enter')
@@ -238,7 +238,7 @@ test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Sa
 
 test('on a phone, Edit in a card opens the field in view, and the sheet stays at its stop', async ({ page }) => {
   const sidebar = await openReview(page, { width: 390, height: 844 })
-  await page.waitForTimeout(400)
+  await quiet(sidebar)
   const sheet = await box(sidebar)
   // The user scrolls the card's Edit into view in the sheet, and taps it.
   const edit = itemOf(sidebar, DECLINED).getByRole('button', { name: 'Edit', exact: true })
@@ -250,7 +250,7 @@ test('on a phone, Edit in a card opens the field in view, and the sheet stays at
   await page.mouse.click(at.left + at.width / 2, at.top + at.height / 2)
   const field = sidebar.getByRole('textbox', { name: 'Edit note' })
   await expect(field).toBeFocused()
-  await page.waitForTimeout(300)
+  await quiet(sidebar)
   expect((await box(sidebar)).top, 'the sheet stays at half').toBeCloseTo(sheet.top, 0)
   const edges = await box(field)
   expect(edges.top, 'the field is below the top of the sheet').toBeGreaterThan(sheet.top)
@@ -291,8 +291,7 @@ async function openRevisedReview(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  // The folder watcher takes its first look before the agent writes.
-  await page.waitForTimeout(400)
+  await settleMap(page)
 
   type Steps = { highlight: string[] }[]
   const next = structuredClone(board) as typeof board & {

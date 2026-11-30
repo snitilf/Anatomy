@@ -1,5 +1,5 @@
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart } from './helpers.ts'
+import { open, pickConnection, pickPart, settleMap } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
@@ -53,7 +53,7 @@ test('Zoom to frames the selection', async ({ page }) => {
   await open(page, SIXTY)
   await pickPart(page, 'c-2')
   await page.keyboard.press('Shift+1')
-  await page.waitForTimeout(400)
+  await settleMap(page)
   const before = await page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform)
   await page.keyboard.press('ControlOrMeta+k')
   await menu(page).getByRole('option', { name: /^Zoom to/ }).first().click()
