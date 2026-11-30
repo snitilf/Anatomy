@@ -60,8 +60,10 @@ Check the board before you hand it over.
 Run `node .anatomy/anatomy.mjs validate` in the user's project, or `npm run anatomy -- validate <path to board.json>` in this repository.
 It runs the same checks as the app and prints one line per problem with its location, for example `relationships[2].to`.
 Exit code 0 means valid, 1 means problems, and 2 means the file could not be read.
-Fix the errors and run it again, because some checks run only once the earlier ones pass.
-When a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it.
+It lists shape errors and reference errors together.
+If an ID did not read, it skips the checks that need it and says so in one line.
+Fix the errors and run it again.
+When a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it, even when other errors remain.
 The JSON Schema checks only shapes and limits, so Anatomy can reject a file that passes it.
 
 ## Answer feedback

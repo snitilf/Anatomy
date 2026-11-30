@@ -235,7 +235,7 @@ To use an item in a later operation of the same patch, give it an `id` yourself.
 
 `--base N` (the revision you read) stops a stale patch, `--dry-run` writes nothing, and `--cascade` drops what refers to a removed part.
 A first board has nothing to patch, so you write it as a file, then run `validate`.
-If a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it.
+If a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it, even when other errors remain.
 `validate` warns when `revision` is not above the one in `board.prev.json`, and when connections have no `explanation`.
 It cannot warn about the revision when there is no `board.prev.json`, so run `fmt --bump` after every edit by hand.
 
