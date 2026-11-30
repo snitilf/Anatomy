@@ -3,7 +3,7 @@ import { computeGeometry, editedId, type Geometry } from '../canvas/buildGraph'
 import { placeCards } from '../layout/cards'
 import { center, contains, inflate, overlaps, type Point, type Rect } from '../layout/geometry'
 import { fingerprintValue } from '../layer/fingerprint'
-import { itemsOf, type Item, type Layer, type Mark, type MarkEnd, type Note, type Sent } from '../layer/model'
+import { userItemsOf, type UserItem, type Layer, type Mark, type MarkEnd, type Note, type Sent } from '../layer/model'
 import { noteStatus } from '../layer/status'
 import { nearestOnLine, pointAlong, type Scene as MapScene } from '../whiteboard/geometry'
 import type { ConnectionRef, Feedback, FeedbackItem, MissingRef, PartRef, Pointed, Ref, SkipReason, Snapshot } from './types'
@@ -206,7 +206,7 @@ function describeMark(scene: Scene, board: Board, mark: Mark): FeedbackItem | un
   }
 }
 
-function describe(scene: Scene, board: Board, layer: Layer, entry: Item): FeedbackItem | undefined {
+function describe(scene: Scene, board: Board, layer: Layer, entry: UserItem): FeedbackItem | undefined {
   switch (entry.type) {
     case 'note': {
       const n = entry.item
@@ -267,7 +267,7 @@ export function buildFeedback(board: Board, layer: Layer, options: { id: string;
   const again: string[] = []
   const record: Sent['items'] = []
 
-  for (const entry of itemsOf(layer)) {
+  for (const entry of userItemsOf(layer)) {
     const id = entry.item.id
     live.add(id)
     const fingerprint = fingerprintValue(entry.item)

@@ -12,7 +12,7 @@ import { frontReviewCard, reviewRow } from '../commands/list'
 import type { Board } from '../board/schema'
 import type { Spot } from '../canvas/emphasis'
 import type { BoardDiff } from '../layer/diff'
-import { type ArchiveEntry, type Item, type Layer, type Link, type Note, type Reconnect } from '../layer/model'
+import { type ArchiveEntry, type UserItem, type Layer, type Link, type Note, type Reconnect } from '../layer/model'
 import { revisionSummary, summaryLine } from '../layer/revisionSummary'
 import { linkStatus, noteStatus } from '../layer/status'
 import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, reviewGroups, sameSelection, selectionOf } from '../notes/review'
@@ -32,7 +32,7 @@ import { spotOf, spotProps } from './spotlight'
 import styles from './view.module.css'
 
 /** The words of the user's item. A part that left the board in this revision is named as the revision before named it. */
-function itemWords(board: Board, previous: Board | undefined, layer: Layer, entry: Item): string {
+function itemWords(board: Board, previous: Board | undefined, layer: Layer, entry: UserItem): string {
   const name = (id: string) => partName(board, id, layer.proposals) ?? (previous && partName(previous, id)) ?? id
   switch (entry.type) {
     case 'note':
@@ -73,7 +73,7 @@ function ItemRow({
   board: Board
   previous: Board | undefined
   layer: Layer
-  entry: Item
+  entry: UserItem
   live?: boolean
   reviewId?: string
   titleId?: string
@@ -145,7 +145,7 @@ const textAction = clsx(buttons.button, buttons.link, buttons.small, notes.textA
 function ArchivedItem({ board, previous, layer, entry, deletable = false }: { board: Board; previous: Board | undefined; layer: Layer; entry: ArchiveEntry; deletable?: boolean }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
-  const item = { type: entry.type, item: entry.item } as Item
+  const item = { type: entry.type, item: entry.item } as UserItem
   return (
     <li className={notes.feedItem}>
       <ItemRow board={board} previous={previous} layer={layer} entry={item} live={false} />
@@ -235,7 +235,7 @@ function TargetState({
   editing,
   onSettled,
   onRemove,
-}: { board: Board; previous: Board | undefined; layer: Layer; entry: Item; onEdit: () => void; editing: boolean } & Settling) {
+}: { board: Board; previous: Board | undefined; layer: Layer; entry: UserItem; onEdit: () => void; editing: boolean } & Settling) {
   if (entry.type === 'note') {
     const status = noteStatus(board, entry.item)
     return status === 'current' ? null : <StatusLine note={entry.item} status={status} board={board} onEdit={onEdit} editing={editing} onSettled={onSettled} onRemove={onRemove} />
@@ -249,7 +249,7 @@ function TargetState({
  * One answer that waits for a decision: the user's words, the agent's answer, and the three ways to settle it.
  * Keep leaves both on the map, Dismiss archives them, and Reply writes a follow-up where the item lives.
  */
-function PendingItem({ board, previous, layer, entry }: { board: Board; previous: Board | undefined; layer: Layer; entry: Item }) {
+function PendingItem({ board, previous, layer, entry }: { board: Board; previous: Board | undefined; layer: Layer; entry: UserItem }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const ui = useUiApi()

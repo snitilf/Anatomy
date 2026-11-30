@@ -234,8 +234,8 @@ export type Sent = z.infer<typeof sent>
 export type NoteStatus = 'current' | 'possibly-outdated' | 'needs-relinking'
 
 /** The user's own items, by kind. Positions and sizes are layout, not items. */
-export type ItemType = ArchiveEntry['type']
-export type Item = { [K in ItemType]: { type: K; item: Extract<ArchiveEntry, { type: K }>['item'] } }[ItemType]
+export type UserItemType = ArchiveEntry['type']
+export type UserItem = { [K in UserItemType]: { type: K; item: Extract<ArchiveEntry, { type: K }>['item'] } }[UserItemType]
 
 export function emptyLayer(boardId: string): Layer {
   return {
@@ -256,7 +256,7 @@ export function emptyLayer(boardId: string): Layer {
 }
 
 /** Every item in the layer, in a fixed order. */
-export function itemsOf(layer: Layer): Item[] {
+export function userItemsOf(layer: Layer): UserItem[] {
   return [
     ...layer.notes.map((item) => ({ type: 'note' as const, item })),
     ...layer.links.map((item) => ({ type: 'link' as const, item })),
@@ -268,7 +268,7 @@ export function itemsOf(layer: Layer): Item[] {
 
 /** True when the user has made anything at all in this layer. */
 export function hasUserWork(layer: Layer): boolean {
-  return itemsOf(layer).length > 0 || Object.keys(layer.positions).length > 0 || Object.keys(layer.sizes).length > 0 || layer.archive.length > 0
+  return userItemsOf(layer).length > 0 || Object.keys(layer.positions).length > 0 || Object.keys(layer.sizes).length > 0 || layer.archive.length > 0
 }
 
 /** The layer as it is written to `.anatomy/layer.json`. */

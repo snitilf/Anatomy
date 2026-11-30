@@ -8,7 +8,7 @@ import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { describeMarkFor } from '../feedback/build'
 import type { MissingRef, Pointed, Ref } from '../feedback/types'
-import { LAYER_LIMITS, type Item, type Link, type Mark, type Proposal } from '../layer/model'
+import { LAYER_LIMITS, type UserItem, type Link, type Mark, type Proposal } from '../layer/model'
 import { linkStatus } from '../layer/status'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
@@ -112,7 +112,7 @@ function Answer({ board, id }: { board: Board; id: string }) {
 }
 
 /** Whether the item went to the agent. */
-function Status({ board, entry }: { board: Board; entry: Item }) {
+function Status({ board, entry }: { board: Board; entry: UserItem }) {
   const state = useAppStore((s) => (s.layer ? itemState(board, s.layer, entry) : 'unsent'))
   return (
     <Prop label="Status">
