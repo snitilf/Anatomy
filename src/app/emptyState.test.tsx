@@ -133,16 +133,9 @@ describe('the start steps and folder support', () => {
     expect(steps[0]).toMatch(/open the project folder/i)
     expect(steps[1]).toMatch(/copy the prompt/i)
     expect(steps[1]).toMatch(/click copy prompt/i)
+    expect(steps[1]).toContain('.anatomy/')
     expect(steps[2]).toMatch(/give it to your agent/i)
     expect(steps[2]).toContain('.anatomy/board.json')
-  })
-
-  it('with folder access, keeps the manual download in Settings after the one-click path', () => {
-    vi.stubGlobal('showDirectoryPicker', async () => ({}))
-    const step = stepTexts()[1]
-    expect(step).toContain('Settings')
-    expect(step).toContain(commandById('howto').label)
-    expect(step!.indexOf('Click Copy prompt')).toBeLessThan(step!.indexOf('Settings'))
   })
 
   it('without folder access, says where the prompt comes from', () => {

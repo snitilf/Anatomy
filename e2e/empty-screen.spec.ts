@@ -39,13 +39,13 @@ test.describe('the empty screen', () => {
     }
   })
 
-  test('the steps teach Open folder, then Copy prompt, and keep the manual download after them', async ({ page }) => {
+  test('the steps teach Open folder, then Copy prompt, and Settings still has the how-to', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
     const steps = page.getByTestId('start-steps').getByRole('listitem')
     await expect(steps.nth(0)).toContainText('Open the project folder')
-    await expect(steps.nth(1)).toContainText(/Click Copy prompt.*How to make a board/)
+    await expect(steps.nth(1)).toContainText('Click Copy prompt')
     await expect(steps.nth(2)).toContainText('.anatomy/board.json')
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()

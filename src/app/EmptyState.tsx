@@ -84,10 +84,14 @@ function Steps() {
   const howTo = useCommand('howto')
   const steps: readonly Step[] = canOpenFolder
     ? [
-        { title: 'Open the project folder', body: 'Pick the project you want to understand.' },
+        { title: 'Open the project folder', body: 'If it already has a board, the map opens right away.' },
         {
           title: 'Copy the prompt',
-          body: `Click Copy prompt. Or by hand: open Settings, then ${howTo.label}.`,
+          body: (
+            <>
+              Click Copy prompt. It also adds the agent files to <code className={styles.path}>.anatomy/</code>.
+            </>
+          ),
         },
         {
           title: 'Give it to your agent',
