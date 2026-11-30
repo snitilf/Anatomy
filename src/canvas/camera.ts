@@ -1,7 +1,7 @@
 import type { CoordinateExtent, ReactFlowInstance, Viewport } from '@xyflow/react'
 import type { Rect } from '../layout/geometry'
 import type { Mark, Proposal } from '../layer/model'
-import { FAR_ENTER, FAR_EXIT } from './far'
+import { FAR_ENTER } from './far'
 
 /** The closest the map can zoom in. */
 export const MAX_ZOOM = 2
@@ -93,16 +93,15 @@ export function contentBounds(
 }
 
 /**
- * The box a fit frames. When the cards alone fit near the far view, the lines of the far view count too, because they
- * route around the outside of the cards. They join the box only when that puts the fit in the far view, where they are
- * drawn. `routes` is asked only then, so a map that fits well in the near view never solves them.
+ * The box a fit frames. When the cards alone fit in the far view, the lines of the far view count too, because they route
+ * around the outside of the cards. A board whose cards fit the near view is drawn there, with its own lines, so the far-view
+ * routes never join its box: they would tip a board that fits just above the threshold into the far view.
+ * `routes` is asked only then, so a map that fits well in the near view never solves them.
  */
 export function fitBounds(base: Rect | undefined, routes: () => Rect | undefined, map: MapArea): Rect | undefined {
   if (!base || !mayReachFar(base, map)) return base
-  const area = fitArea(map)
   const lines = routes()
-  const all = lines ? union([base, lines]) : undefined
-  return all && fitZoomFor(all, area) < FAR_ENTER ? all : base
+  return lines ? union([base, lines]) : base
 }
 
 /** The least height the camera frames in, however much of the map the notices and the bottom controls cover. */
@@ -114,9 +113,9 @@ function fitArea(map: MapArea): Size {
   return { width: map.width, height: Math.max(LEAST_ROOM, map.height - top - bottom) }
 }
 
-/** Whether a fit of the cards alone lands near enough to the far view that its lines could matter. */
+/** Whether a fit of the cards alone lands in the far view, where the routes of its lines matter. */
 export function mayReachFar(base: Rect | undefined, map: MapArea): boolean {
-  return base !== undefined && map.width > 0 && map.height > 0 && fitZoomFor(base, fitArea(map)) < FAR_EXIT
+  return base !== undefined && map.width > 0 && map.height > 0 && fitZoomFor(base, fitArea(map)) < FAR_ENTER
 }
 
 /** The zoom that shows the whole box in an area, with some room around it. */

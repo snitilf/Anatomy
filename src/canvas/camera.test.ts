@@ -81,6 +81,14 @@ describe('far-view routes in the fit', () => {
     expect(asked).toBe(false)
   })
 
+  it('leaves the box alone when the cards alone fit the near view, even if the routes would not', () => {
+    // The cards fit at 0.466, just above the far-view threshold, so the board is drawn in the near view and its routes are never drawn.
+    const map = { width: 437, height: 900 }
+    let asked = false
+    expect(fitBounds(cards[0], () => ((asked = true), route), map)).toEqual(cards[0])
+    expect(asked).toBe(false)
+  })
+
   it('leaves the box alone when the routes do not push the fit into the far view', () => {
     const map = { width: 800, height: 600 }
     const tall = { x: 0, y: 0, width: 800, height: 678 }
