@@ -340,6 +340,17 @@ test.describe('the map says which view its first frame chose', () => {
     await expect(page.locator('.react-flow')).toHaveAttribute('data-opened', 'overview')
   })
 
+  test('a board the reader left on the Overview opens on it, marked before the map is ever in front', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, SIXTY)
+    await page.getByRole('tab', { name: 'Overview' }).click()
+    await expect(page.getByTestId('overview')).toBeVisible()
+    await page.goto('/')
+    await page.getByLabel('Board file').setInputFiles(SIXTY)
+    await expect(page.getByTestId('overview')).toBeVisible()
+    await expect(page.locator('.react-flow')).toHaveAttribute('data-opened', 'overview')
+  })
+
   test('a desktop window chooses the map', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, SIXTY)
