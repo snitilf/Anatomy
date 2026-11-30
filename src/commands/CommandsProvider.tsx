@@ -96,6 +96,8 @@ export function CommandsProvider({ shell, children }: { shell: ShellActions; chi
         if (!keys) continue
         if (inField && !command.inFields) continue
         if (inOwn && !command.inFields && (isSingleKey(keys) || target?.closest('dialog, [role="dialog"]'))) continue
+        // Tabs and radio buttons move with the arrow keys. The letter shortcuts still work from them.
+        if (event.key.startsWith('Arrow') && target?.closest('[role="tablist"], [role="radiogroup"]')) continue
         if (!isEnabled(command, ctx)) continue
         event.preventDefault()
         // The map must not also act on the key, such as an arrow key that would move the focused card.

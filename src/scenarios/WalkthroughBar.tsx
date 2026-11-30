@@ -42,7 +42,6 @@ export function WalkthroughBar() {
   const close = useCommand('walkthrough.close')
   const { context } = useCommands()
   const nextButton = useRef<HTMLButtonElement>(null)
-  const bar = useRef<HTMLElement>(null)
   const [instant] = useState(lastInputWasKeyboard)
   const startedFocus = useRef(false)
   const step = currentStep({ board, scenario })
@@ -61,14 +60,15 @@ export function WalkthroughBar() {
     return () => cancelAnimationFrame(settled)
     // A new walkthrough played from the last step of another starts with focus on Next too.
   }, [running, step?.scenario.id])
-  // A step that does not come from the bar's own buttons moves focus to the card it is about. The buttons keep theirs, so Enter walks on.
+  // A step taken with focus on the map or on nothing moves focus to the card it is about. Anything else, the bar's buttons included, keeps its focus.
   const stepped = useRef<{ scenario: string; index: number }>(undefined)
   const walkedTo = step?.focusParts[0]
   useEffect(() => {
     const was = stepped.current
     stepped.current = step ? { scenario: step.scenario.id, index: step.index } : undefined
     if (!step || !walkedTo || !was || was.scenario !== step.scenario.id || was.index === step.index) return
-    if (bar.current?.contains(document.activeElement)) return
+    const at = document.activeElement
+    if (at && at !== document.body && !at.closest('.react-flow')) return
     document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(walkedTo)}"]`)?.focus({ preventScroll: true })
     // The step is the only trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,6 +80,7 @@ export function WalkthroughBar() {
   }, [])
 
   // Toasts sit above the bar while it plays: it tells the toaster how much of the bottom it holds.
+  const bar = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = bar.current
     if (!running || !el) return
