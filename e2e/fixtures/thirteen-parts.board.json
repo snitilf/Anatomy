@@ -1,0 +1,313 @@
+{
+  "format": "anatomy-board",
+  "schemaVersion": 1,
+  "id": "support-desk",
+  "revision": 1,
+  "title": "Support desk: from a customer message to a closed ticket",
+  "goal": "Understand how a customer message becomes a ticket, who works on it, and what the team sees about it.",
+  "scope": {
+    "includes": [
+      "Ticket intake and routing",
+      "Team reports"
+    ],
+    "excludes": [
+      "Billing disputes"
+    ]
+  },
+  "groups": [
+    {
+      "id": "intake",
+      "label": "Intake",
+      "description": "Where a request becomes a ticket."
+    },
+    {
+      "id": "routing",
+      "label": "Routing",
+      "description": "Who works on a ticket, and when."
+    },
+    {
+      "id": "reporting",
+      "label": "Reporting",
+      "description": "What the team sees about its work."
+    }
+  ],
+  "components": [
+    {
+      "id": "ticket-form",
+      "label": "Ticket form",
+      "summary": "The web form that opens a ticket.",
+      "group": "intake",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "triage-rules",
+      "label": "Triage rules",
+      "summary": "Sets the topic and urgency of a new ticket.",
+      "group": "intake",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "ticket-store",
+      "label": "Ticket store",
+      "summary": "The database table of all tickets.",
+      "group": "intake",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "queue-manager",
+      "label": "Queue manager",
+      "summary": "Keeps tickets in order until an agent is free.",
+      "group": "routing",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "agent-desk",
+      "label": "Agent desk",
+      "summary": "The screen where an agent reads and answers a ticket.",
+      "group": "routing",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "escalation",
+      "label": "Escalation",
+      "summary": "Sends a stuck ticket to a team lead.",
+      "group": "routing",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "assignment",
+      "label": "Assignment",
+      "summary": "Picks the agent who gets the next ticket.",
+      "group": "routing",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "daily-digest",
+      "label": "Daily digest",
+      "summary": "Emails the team the day's ticket counts.",
+      "group": "reporting",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "dashboard",
+      "label": "Dashboard",
+      "summary": "Shows open tickets and waiting times.",
+      "group": "reporting",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "customer",
+      "label": "Customer",
+      "summary": "The person who asks for help.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "email-inbox",
+      "label": "Email inbox",
+      "summary": "The shared mailbox that customers write to.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "billing",
+      "label": "Billing system",
+      "summary": "The outside system that holds invoices and plans.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "chat-widget",
+      "label": "Chat widget",
+      "summary": "The chat box on the website.",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "billing-to-email-inbox",
+      "from": "billing",
+      "to": "email-inbox",
+      "kind": "sends-data-to",
+      "label": "invoice",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "customer-to-dashboard",
+      "from": "customer",
+      "to": "dashboard",
+      "kind": "sends-data-to",
+      "label": "ticket",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "daily-digest-to-email-inbox",
+      "from": "daily-digest",
+      "to": "email-inbox",
+      "kind": "sends-data-to",
+      "label": "copy",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "triage-rules-to-dashboard",
+      "from": "triage-rules",
+      "to": "dashboard",
+      "kind": "sends-data-to",
+      "label": "message",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "chat-widget-to-assignment",
+      "from": "chat-widget",
+      "to": "assignment",
+      "kind": "sends-data-to",
+      "label": "topic",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "dashboard-to-billing",
+      "from": "dashboard",
+      "to": "billing",
+      "kind": "sends-data-to",
+      "label": "stuck",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "triage-rules-to-escalation",
+      "from": "triage-rules",
+      "to": "escalation",
+      "kind": "sends-data-to",
+      "label": "read",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "chat-widget-to-ticket-form",
+      "from": "chat-widget",
+      "to": "ticket-form",
+      "kind": "sends-data-to",
+      "label": "assign",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "ticket-form-to-ticket-store",
+      "from": "ticket-form",
+      "to": "ticket-store",
+      "kind": "sends-data-to",
+      "label": "flag",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "customer-to-ticket-store",
+      "from": "customer",
+      "to": "ticket-store",
+      "kind": "sends-data-to",
+      "label": "counts",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "billing-to-email-inbox-again",
+      "from": "billing",
+      "to": "email-inbox",
+      "kind": "sends-data-to",
+      "label": "bill",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "escalation-to-ticket-store",
+      "from": "escalation",
+      "to": "ticket-store",
+      "kind": "sends-data-to",
+      "label": "reply",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "triage-rules-to-agent-desk",
+      "from": "triage-rules",
+      "to": "agent-desk",
+      "kind": "sends-data-to",
+      "label": "asks",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "assignment-to-billing",
+      "from": "assignment",
+      "to": "billing",
+      "kind": "sends-data-to",
+      "label": "closed",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "triage-rules-to-daily-digest",
+      "from": "triage-rules",
+      "to": "daily-digest",
+      "kind": "sends-data-to",
+      "label": "report",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    },
+    {
+      "id": "ticket-store-to-queue-manager",
+      "from": "ticket-store",
+      "to": "queue-manager",
+      "kind": "sends-data-to",
+      "label": "new tickets",
+      "source": {
+        "kind": "agent-explanation"
+      }
+    }
+  ],
+  "items": [],
+  "scenarios": []
+}
