@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  fitZoomFor,
   boxInView,
   clampViewport,
   contentBounds,
@@ -101,23 +100,6 @@ describe('far-view routes in the fit', () => {
     const map = { width: 300, height: 844 }
     const inside = { x: 10, y: 10, width: 100, height: 100 }
     expect(fitBounds(cards[0], () => inside, map)).toEqual(cards[0])
-  })
-})
-
-describe('a fit that misses the near view only for its margin', () => {
-  const box = { x: 0, y: 0, width: 1000, height: 1000 }
-
-  it('closes the margin and lands on the threshold', () => {
-    // With 32 px of room the box fits at 0.436, with 12 px at 0.476.
-    expect(fitZoomFor(box, { width: 500, height: 500 })).toBeCloseTo(0.45, 6)
-  })
-
-  it('keeps the padded fit when even the tight margin misses the near view', () => {
-    expect(fitZoomFor(box, { width: 400, height: 400 })).toBeCloseTo(336 / 1000, 6)
-  })
-
-  it('leaves a fit that already reaches the near view alone', () => {
-    expect(fitZoomFor(box, { width: 600, height: 600 })).toBeCloseTo(536 / 1000, 6)
   })
 })
 
