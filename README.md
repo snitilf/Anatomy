@@ -35,7 +35,7 @@ Your agent does the thinking, and Anatomy shows it.
    - `board.schema.json`: the JSON Schema of a board.
    - `anatomy.mjs`: a script that checks a board and revises it with a short patch (see [The anatomy tool](#the-anatomy-tool)).
 
-   Each time you open a folder, Anatomy writes the files that are missing and refreshes the ones it wrote before.
+   Each time you open a folder that has a board, Anatomy writes the files that are missing and refreshes the ones it wrote before.
    It leaves a file alone when you removed its first line, the Anatomy marker (for the schema, the `$comment` key).
 4. Paste the prompt into your coding agent and finish the sentence:
 
@@ -52,21 +52,17 @@ Your agent does the thinking, and Anatomy shows it.
    ```
 
    Until the agent writes back, the button reads **Waiting for the agent**.
-   When a new revision arrives, a banner says what came, for example "Revision 2: 5 answers, 1 new part, 1 changed part.", with a **Review** button.
-   The title of the browser tab shows the count while you are in another tab.
-   In the **Review** tab, each answer sits next to your words with **Keep**, **Dismiss**, and **Reply**.
-   Press **J** and **K** to step through the answers while the map follows.
-   The map holds still.
-   It marks what the agent added, changed, or removed until you click **Mark changes seen**.
-   A changed part shows its words before and after in its details.
-   If a file is not a valid board, or its revision is not higher, Anatomy does not open it and shows a quiet warning.
+   When a new revision arrives, a banner says what came, with a **Review** button.
 
 Commit `.anatomy/board.json` with the code it explains.
-Add `.anatomy/layer.json` and `.anatomy/feedback.json` to `.gitignore`, because they hold your own working state.
-`layer.json` also keeps a copy of the board you last reviewed.
-Add `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` as well.
-Anatomy writes the script again each time you open the folder, so a teammate who clones the repository gets it too.
-The other two are the last patch and the board before it.
+Add the other `.anatomy` files to `.gitignore`, because they hold your working state or Anatomy writes them again:
+```gitignore
+.anatomy/layer.json
+.anatomy/feedback.json
+.anatomy/anatomy.mjs
+.anatomy/patch.json
+.anatomy/board.prev.json
+```
 
 To give your agent the same steps as a skill, copy the [`skills/anatomy`](skills/anatomy) folder into the skills folder of your agent.
 
@@ -81,6 +77,8 @@ If you have no agent at hand, open a built-in example: How the Claude Code harne
 - An Overview page that opens on the goal, the scope, and where to start, then lists every part, connection, and open question.
 - A whiteboard on top: pen, shapes, arrows, text, sticky notes, and parts you propose.
 - Undo and redo for your last 100 steps.
+- A banner that names what a new revision brought, for example "Revision 2: 5 answers, 1 new part, 1 changed part."
+- A tab title that counts the answers that wait while you are in another tab, and **J** and **K** to step through them in the **Review** tab while the map follows.
 - **Save as SVG** in the command menu: a standalone vector file with every part, group, line, and mark you drew.
 - Light and dark themes, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
 
@@ -138,7 +136,6 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 | `schema` | Prints every field of a board with its limits. |
 
 [Board format](docs/board-format.md#check-a-board-outside-the-app) has the details.
-Saving an SVG is a feature of the app, not of this tool.
 
 ## Under the hood
 

@@ -53,7 +53,7 @@ The rules that matter most:
 - Write each ID with lowercase letters, digits, and single hyphens.
   Every ID must be unique on the board.
   Keep IDs stable across revisions, because the notes of the user stay attached by ID.
-- Write 1 to 4 scenarios of 3 to 6 steps.
+- Aim for 1 to 4 scenarios of 3 to 6 steps.
   A `highlight` list holds component IDs and relationship IDs only.
 
 Check the board before you hand it over.
@@ -62,6 +62,7 @@ It runs the same checks as the app and prints one line per problem with its loca
 Exit code 0 means valid, 1 means problems, and 2 means the file could not be read.
 Fix the errors and run it again.
 If a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it, even when other errors remain.
+The JSON Schema checks only shapes and limits, so Anatomy can reject a file that passes it.
 
 ## Answer feedback
 

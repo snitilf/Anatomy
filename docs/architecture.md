@@ -47,14 +47,13 @@ React components read from the app state and dispatch actions.
 | `src/overview/` | The Overview page. | `src/app/`, `src/commands/` |
 | `src/scenarios/` | The walkthrough bar: step state, highlights, and captions. | `src/app/`, `src/commands/` |
 | `src/notes/` | Note targets in words, the review counts after an update, and the undo toast. | `src/layer/`, `src/app/` |
-| `src/theme/` | Theme choice (system, light, dark), stored in `localStorage` and applied as `data-theme` on `<html>`. | `react` |
+| `src/theme/` | Theme choice (system, light, dark), stored in `localStorage` and applied as `data-theme` on `<html>`. The script that sets the theme before the first paint is the file `public/theme.js`, because the Content Security Policy blocks inline scripts. | `react` |
 | `src/styles/` | Design tokens: colors for both themes, type scale, spacing, radii, and control sizes. | none |
 
 Each kind of control (buttons, list rows, the segmented control) has one owner file, and every other style sheet reaches it through a shared class.
 `src/styles/controls.test.ts` counts hand-written control styles outside the owner files against `src/styles/controls.baseline.json`.
 
 The app is made for computers.
-Below 760 px wide, the sidebar becomes a bottom sheet.
 
 ## Cards and the map
 
@@ -200,8 +199,13 @@ interface Layer {
   answers: Answer[] // { id, response }: the agent's latest answer to an item still on the map
   kept: string[] // answers the user kept, by item ID
   sent?: Sent // what was sent to the agent so far, with a fingerprint per item
-  reviewed?: Board // the board the reader last saw with nothing left to review
-  laidOut?: string // the stamp of the board that `placed` was made for
+  // The board the reader last saw with nothing left to review.
+  // It must pass `checkBoard`, or the app drops it.
+  // A new board `schemaVersion` needs an upgrade of this field.
+  reviewed?: Board
+  // The stamp of the board that `placed` was made for: the revision plus a hash of the parts, their groups, and the ends of the connections (`layoutStamp` in `src/layer/fingerprint.ts`).
+  // A board with the same stamp opens without being placed again.
+  laidOut?: string
 }
 ```
 
@@ -360,7 +364,8 @@ Otherwise, it stays with its answer.
 Declined and answered items keep their answer until the user settles them.
 Each one shows in the Review tab with **Keep**, **Dismiss**, and **Reply**:
 
-- **Keep** records the answer in `layer.kept`. The item and its answer stay on the map, and the answer no longer waits for a decision.
+- **Keep** records the answer in `layer.kept`.
+  The item and its answer stay on the map, and the answer no longer waits for a decision.
   A later revision that answers the same item again clears the mark.
 - **Dismiss** archives the item and its answer as one step of undo.
 - **Reply** opens an empty note input on the item's target, so the user can follow up.
@@ -586,8 +591,8 @@ The app has these safety rules:
   No script can run unless it is a file from the same origin, and no code can send a request.
   `style-src` keeps `'unsafe-inline'` because the toast library and the map write style rules at run time.
   A style cannot reach the network under this policy.
-  `src/main.tsx` imports `src/cli/jitless.ts` first, which turns off the code generation of Zod, because the policy blocks `new Function`.
-  Keep that import first.
+  Both `src/main.tsx` and `src/board/schema.ts` import `src/cli/jitless.ts` first, which turns off the code generation of Zod, because the policy blocks `new Function` and Zod loads in a shared script that runs before the body of `main.tsx`.
+  Keep both imports first.
   The browser tests record every `securitypolicyviolation` event and fail on any (`e2e/test.ts`).
 - The `anatomy` tool imports only `node:fs`, `node:path`, and `node:url`.
   It reads the board, the `feedback.json` next to it, and a patch, only as regular files and with a size cap.
