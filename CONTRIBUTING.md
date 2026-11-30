@@ -10,7 +10,8 @@ Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
 
 - TypeScript runs in strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
   Do not weaken `tsconfig.app.json`.
-- No `any`, no `@ts-ignore`, and no `@ts-expect-error`.
+- No `any` and no `@ts-ignore`.
+  A `@ts-expect-error` belongs only in test setup, with the reason on the same line.
 - Cast only after the value is validated, or at a boundary that a schema already guards.
   Do not cast to quiet the compiler.
 - Use `erasableSyntaxOnly` forms: no enums and no parameter properties.
@@ -28,7 +29,8 @@ Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
   CI fails when the generated files differ.
 - A change to the board format needs a new `schemaVersion` or must keep every old file valid.
 - Stored data is untrusted.
-  Read it through `readLayer` or `parseBoard`, never with a bare `JSON.parse` and a cast.
+  Read a board through `parseBoard` and a layer through `readLayer`.
+  Parse any other stored value as `unknown` and check it before use, never with a bare `JSON.parse` and a cast.
 
 ## Board files are data
 
@@ -59,8 +61,9 @@ Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
 
 ## Styles and UI
 
-- Every color, size, space, radius, shadow, and type value comes from `src/styles/tokens.css`.
-  No literal color in a component or a style sheet ([ADR 0007](docs/adr/0007-design-tokens-and-no-color-only-meaning.md)).
+- Every color comes from `src/styles/tokens.css`.
+  No literal color in a component or a style sheet.
+  Use the type, spacing, radius, and shadow tokens before a literal size ([ADR 0007](docs/adr/0007-design-tokens-and-no-color-only-meaning.md)).
 - Never carry meaning by color alone.
   Add a shape, a glyph, a dash, or a word.
 - Use the shared control classes in `src/app/buttons.module.css`, `rows.module.css`, and `Segmented.tsx`.

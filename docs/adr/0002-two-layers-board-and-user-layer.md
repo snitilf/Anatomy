@@ -27,6 +27,13 @@ The agent answers it through `anatomy apply`, which writes `responses` in the bo
 - Every change to a layer is a pure function in `src/layer/edits.ts` that returns a new layer.
   The feedback is built from the board and the layer by `buildFeedback` in `src/feedback/build.ts`.
 
+## Alternatives
+
+- One file that both write, with a merge on each revision.
+  A merge can fail or pick the wrong side, and the user's work is the side at risk.
+- Keep the user's work only in the browser.
+  The agent could then never read the feedback.
+
 ## Consequences
 
 - A new revision never loses the user's notes, marks, or places.

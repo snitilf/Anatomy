@@ -24,10 +24,18 @@ The folder handle is kept in IndexedDB, and the user is asked again when the bro
 Saving is queued and never blocks editing.
 If a save fails, the work stays in memory and the app offers an export.
 
+## Alternatives
+
+- A local server that reads and writes the folder for every browser.
+  It is one more process to install and to keep safe.
+- Store everything in the browser.
+  The agent could not reach the board or the feedback.
+
 ## Consequences
 
 - The board lives next to the code it explains, so it can be committed.
-- The layer and feedback are personal and are listed in the project's `.gitignore`.
+- The layer and feedback are personal and belong in the project's `.gitignore`.
+  The app does not edit `.gitignore`: the agent adds them after it tells the user.
 - Nothing leaves the machine, and there is no sync between machines.
 - Outside Chrome and Edge, an agent cannot write the board for the user, so the user opens a file instead.
 - A file that cannot be read is kept as `layer.backup.json` before a new one starts.

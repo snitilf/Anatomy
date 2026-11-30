@@ -23,6 +23,13 @@ Each file format names itself and carries a version.
 - The board schema is strict: an unknown field is a problem.
   The layer is read with tolerance: a field from a later version is left out, the whole file is kept once as `layer.backup.json`, and a notice says so.
 
+## Alternatives
+
+- A hand-written JSON Schema beside the code.
+  It drifts from what the app accepts.
+- Read unknown board fields with tolerance, like the layer.
+  An agent's typo in a field name would then be dropped without a word.
+
 ## Consequences
 
 - A board and its JSON Schema cannot disagree.

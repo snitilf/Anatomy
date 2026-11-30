@@ -23,6 +23,13 @@ Anatomy never runs, imports, or loads anything that a board holds.
   It never runs anything it reads.
 - The built app sets a Content Security Policy that allows only scripts from its own origin and no network requests (see ADR 0005).
 
+## Alternatives
+
+- Render board text as HTML with a sanitizer.
+  A sanitizer is a large surface to keep correct, and one miss runs code from a file nobody reviewed.
+- Allow links and images that the user confirms.
+  Each one is a request out of the machine, which ADR 0005 rules out.
+
 ## Consequences
 
 - A board can hold no links, images, or formatting beyond the subset, even when an author would like them.

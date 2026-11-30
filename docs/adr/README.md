@@ -14,4 +14,4 @@ A new record replaces it, and the old one gets the status `superseded`.
 | [0006](0006-stable-ids-and-patch-revisions.md) | IDs never change, and revisions are made by patch. |
 | [0007](0007-design-tokens-and-no-color-only-meaning.md) | Design tokens, and no meaning by color alone. |
 
-The shape of a record: Status, Context, Decision, Consequences.
+The shape of a record: Status, Context, Decision, Alternatives, Consequences.

@@ -20,6 +20,13 @@ Anatomy is a static browser app with no server code.
 - Fonts are bundled with the app.
 - The `anatomy` tool imports only `node:fs`, `node:path`, and `node:url`.
 
+## Alternatives
+
+- A built-in model call to answer questions on the map.
+  It needs an API key, sends project text out, and duplicates the agent the user already has.
+- Opt-in usage data.
+  Even opt-in, it is a network path that a private project must trust.
+
 ## Consequences
 
 - A user can open a private project without a review of where its data goes.
