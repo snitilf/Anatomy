@@ -489,7 +489,7 @@ test.describe('with motion', () => {
   test('a line that draws while the camera zooms in is whole when the glide lands', async ({ page }) => {
     // The Anatomy example at 1024 opens in the far view, and its first step zooms in on the agent writing the board file.
     // The window is short, because the map has the whole panel and a taller one would fit the board above the far view.
-    await page.setViewportSize({ width: 1024, height: 576 })
+    await page.setViewportSize({ width: 1024, height: 520 })
     await open(page, 'src/examples/anatomy.board.json')
     await watchCamera(page)
     await watchDraw(page, 'agent-writes-file')
