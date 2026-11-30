@@ -72,7 +72,9 @@ async function reviewWithAnswers(page: Page, file: string, pending: Pending[]) {
     }),
   }
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
-  await expect(banner(page)).toHaveText(new RegExp(`Revision ${next.revision}: ${pending.length} answer${pending.length === 1 ? '' : 's'}\\.`), { timeout: 15_000 })
+  await expect(banner(page)).toHaveText(new RegExp(`Revision ${next.revision}: ${pending.length} answer${pending.length === 1 ? '' : 's'}\\.`), {
+    timeout: 15_000,
+  })
 
   await banner(page).getByRole('button', { name: 'Review' }).click()
   await expect(banner(page)).toHaveCount(0)
@@ -163,7 +165,9 @@ for (const file of BOARDS) {
     await field.click()
     await page.keyboard.type('jk')
     await expect(field).toHaveValue(/jk/)
-    await review(page).getByRole('tab', { name: /^Review/ }).click()
+    await review(page)
+      .getByRole('tab', { name: /^Review/ })
+      .click()
     await page.keyboard.press('j')
     await stepIs(page, first)
   })
@@ -190,7 +194,9 @@ test('Keep leaves the item on the map with its answer, out of the review', async
   // One undo brings the card back to the answers that wait.
   await page.keyboard.press('ControlOrMeta+z')
   await expect(review(page).getByRole('tab', { name: /^Review/ })).toHaveAccessibleName(/Review 2/)
-  await review(page).getByRole('tab', { name: /^Review/ }).click()
+  await review(page)
+    .getByRole('tab', { name: /^Review/ })
+    .click()
   await expect(group.locator('li')).toHaveCount(2)
   await expect(group.getByText(second.text)).toBeVisible()
 })
@@ -210,7 +216,9 @@ test('Dismiss takes the item and its answer off the map, into the archive, and b
   await expect(review(page).getByRole('region', { name: 'Notes' })).toHaveCount(0)
 
   // It waits in the archive, and Restore brings it back with its answer.
-  await review(page).getByRole('tab', { name: /^Review/ }).click()
+  await review(page)
+    .getByRole('tab', { name: /^Review/ })
+    .click()
   const archive = review(page).getByRole('region', { name: 'Archive' })
   await archive.getByRole('button', { name: /Archive 1/ }).click()
   await expect(archive).toContainText(first.text)
@@ -275,7 +283,9 @@ async function openAnswered(page: Page, items: Record<string, unknown[]>, replie
   // A crowded window opens on the Overview. The steps are on the map.
   if ((await openedView(page)) === 'overview') await page.getByRole('tab', { name: 'Map' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await review(page).getByRole('tab', { name: /^Review/ }).click()
+  await review(page)
+    .getByRole('tab', { name: /^Review/ })
+    .click()
   await expect(answers(page).locator('li')).toHaveCount(replies.length)
   return board
 }
@@ -323,13 +333,27 @@ async function panOff(page: Page, selectors: string[]) {
 
 test('J frames every kind of item with a place on the map: a connection, a link, a drawing, a new part, a moved connection', async ({ page }) => {
   const items = {
-    notes: [{ id: 'note-step00001', kind: 'question', text: 'Is this lookup cached?', target: { type: 'relationship', id: 'r-redirect-to-store' }, targetFingerprint: 'x', createdAt: AT, updatedAt: AT }],
+    notes: [
+      {
+        id: 'note-step00001',
+        kind: 'question',
+        text: 'Is this lookup cached?',
+        target: { type: 'relationship', id: 'r-redirect-to-store' },
+        targetFingerprint: 'x',
+        createdAt: AT,
+        updatedAt: AT,
+      },
+    ],
     links: [{ id: 'link-step00001', from: 'web-form', to: 'link-cache', label: 'Shares the cache', createdAt: AT }],
     marks: [{ id: 'mark-step00001', kind: 'rect', x: 0, y: -240, width: 240, height: 120, note: 'Group these two', createdAt: AT }],
     proposals: [{ id: 'part-step00001', label: 'Rate limiter', summary: '', x: -480, y: 0, width: 200, height: 90, createdAt: AT }],
     reconnects: [{ id: 'edit-step00001', relationshipId: 'r-visitor-to-domain', to: 'redirect-handler', createdAt: AT }],
   }
-  await openAnswered(page, items, ['note-step00001', 'link-step00001', 'mark-step00001', 'part-step00001', 'edit-step00001'].map((id) => ({ id, text: 'Noted.' })))
+  await openAnswered(
+    page,
+    items,
+    ['note-step00001', 'link-step00001', 'mark-step00001', 'part-step00001', 'edit-step00001'].map((id) => ({ id, text: 'Noted.' })),
+  )
 
   const steps = [
     { row: /^Is this lookup cached\?/, show: [node('redirect-handler'), node('link-store')] },
@@ -354,10 +378,21 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
   const text = await readFile(SHORTENER, 'utf8')
   const board = JSON.parse(text) as FolderFile
   const long = 'Which database holds the links, how is each one keyed, and when does an old link leave the table for good?'
-  const notes = [questionOn(board, 'note-keep00001', 'web-form', 'Who owns the form?'), questionOn(board, 'note-keep00002', 'link-store', long), questionOn(board, 'note-keep00003', 'edge-dns', 'When does DNS change?')]
-  await openAnswered(page, { notes }, notes.map((n) => ({ id: n.id, text: `About ${n.text}` })))
+  const notes = [
+    questionOn(board, 'note-keep00001', 'web-form', 'Who owns the form?'),
+    questionOn(board, 'note-keep00002', 'link-store', long),
+    questionOn(board, 'note-keep00003', 'edge-dns', 'When does DNS change?'),
+  ]
+  await openAnswered(
+    page,
+    { notes },
+    notes.map((n) => ({ id: n.id, text: `About ${n.text}` })),
+  )
   const row = (text: string) => answers(page).getByRole('button', { name: text })
-  const cardOf = (text: string) => answers(page).locator('li').filter({ has: page.getByRole('button', { name: text }) })
+  const cardOf = (text: string) =>
+    answers(page)
+      .locator('li')
+      .filter({ has: page.getByRole('button', { name: text }) })
 
   await page.keyboard.press('j')
   await expect(row('Who owns the form?')).toBeFocused()
@@ -416,7 +451,11 @@ test('on a phone, J raises the sheet and puts the card in front at once', async 
   const text = await readFile(SHORTENER, 'utf8')
   const board = JSON.parse(text) as FolderFile
   const notes = [questionOn(board, 'note-phone0001', 'web-form', 'Who owns the form?'), questionOn(board, 'note-phone0002', 'link-store', 'Which database?')]
-  await openAnswered(page, { notes }, notes.map((n) => ({ id: n.id, text: 'Noted.' })))
+  await openAnswered(
+    page,
+    { notes },
+    notes.map((n) => ({ id: n.id, text: 'Noted.' })),
+  )
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.locator('[data-stop="0"]')).toBeVisible()
 

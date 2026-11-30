@@ -150,7 +150,12 @@ test.describe('the title level', () => {
         words.selectNodeContents(title)
         // The painted lines of the title, and the badges under it when the card has any, are centred as one block.
         const parts = [...words.getClientRects()]
-          .map((r) => ({ left: Math.max(r.left, t.left), right: Math.min(r.right, t.right), top: Math.max(r.top, t.top), bottom: Math.min(r.bottom, t.bottom) }))
+          .map((r) => ({
+            left: Math.max(r.left, t.left),
+            right: Math.min(r.right, t.right),
+            top: Math.max(r.top, t.top),
+            bottom: Math.min(r.bottom, t.bottom),
+          }))
           .filter((r) => r.right - r.left > 0.5 && r.bottom - r.top > 0.5)
         const lines = { left: Math.min(...parts.map((r) => r.left)), right: Math.max(...parts.map((r) => r.right)) }
         const foot = node.querySelector('[data-card] > [class*="foot"]')?.getBoundingClientRect()
@@ -192,9 +197,15 @@ test.describe('a title-only card with badges', () => {
         const words = document.createRange()
         words.selectNodeContents(title)
         const lines = [...words.getClientRects()]
-          .map((r) => ({ left: Math.max(r.left, t.left), right: Math.min(r.right, t.right), top: Math.max(r.top, t.top), bottom: Math.min(r.bottom, t.bottom) }))
+          .map((r) => ({
+            left: Math.max(r.left, t.left),
+            right: Math.min(r.right, t.right),
+            top: Math.max(r.top, t.top),
+            bottom: Math.min(r.bottom, t.bottom),
+          }))
           .filter((r) => r.right - r.left > 0.5 && r.bottom - r.top > 0.5)
-        if (lines.some((l) => Math.min(l.right, f.right) - Math.max(l.left, f.left) > 0.5 && Math.min(l.bottom, f.bottom) - Math.max(l.top, f.top) > 0.5)) out.push(`${node.dataset.id}: badges over the title`)
+        if (lines.some((l) => Math.min(l.right, f.right) - Math.max(l.left, f.left) > 0.5 && Math.min(l.bottom, f.bottom) - Math.max(l.top, f.top) > 0.5))
+          out.push(`${node.dataset.id}: badges over the title`)
         if (f.left < c.left || f.right > c.right || f.top < c.top || f.bottom > c.bottom) out.push(`${node.dataset.id}: badges out of the card`)
         for (const l of lines) if (l.top < c.top - 0.5 || l.bottom > c.bottom + 0.5) out.push(`${node.dataset.id}: title out of the card`)
       }
@@ -262,7 +273,11 @@ test.describe('labels at the opening view', () => {
           const out: string[] = []
           for (let i = 0; i < labels.length; i++) {
             for (let j = i + 1; j < labels.length; j++) {
-              const clash = labels[i]!.lines.some((a) => labels[j]!.lines.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2))
+              const clash = labels[i]!.lines.some((a) =>
+                labels[j]!.lines.some(
+                  (b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2,
+                ),
+              )
               if (clash) out.push(`${labels[i]!.id} and ${labels[j]!.id}`)
             }
           }

@@ -45,7 +45,12 @@ describe('the open lesson', () => {
 describe('the sidebar drawer at mid width', () => {
   const real = window.matchMedia
   const mid = (on: boolean) => {
-    window.matchMedia = ((query: string) => ({ matches: on && query === MID, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: on && query === MID,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia
   }
   beforeEach(() => window.localStorage.clear())
   afterEach(() => {

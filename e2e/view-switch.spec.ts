@@ -46,7 +46,10 @@ async function expectNoEmptyFrame(page: Page, where: string) {
   // A few frames after the page, counted by the logger itself.
   await expect.poll(async () => (await frames(page)).filter((f) => f.page).length).toBeGreaterThanOrEqual(10)
   const log = await frames(page)
-  expect(log.some((f) => f.page), `${where}: a frame with the page`).toBe(true)
+  expect(
+    log.some((f) => f.page),
+    `${where}: a frame with the page`,
+  ).toBe(true)
   const empty = log.filter((f) => f.mapHidden && !f.page)
   expect(empty, `${where}: frames with the map hidden and no page (${empty.length} of ${log.length})`).toEqual([])
 }

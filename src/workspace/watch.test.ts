@@ -169,7 +169,10 @@ describe('watchBoard', () => {
     expect(onProblem).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(2000)
     expect(onProblem).toHaveBeenCalledTimes(1)
-    expect(onProblem.mock.calls[0]![0]).toMatchObject({ kind: 'invalid', errors: expect.arrayContaining([expect.objectContaining({ message: expect.any(String) })]) })
+    expect(onProblem.mock.calls[0]![0]).toMatchObject({
+      kind: 'invalid',
+      errors: expect.arrayContaining([expect.objectContaining({ message: expect.any(String) })]),
+    })
     // It is not reported again until the file changes.
     await vi.advanceTimersByTimeAsync(10_000)
     expect(onProblem).toHaveBeenCalledTimes(1)

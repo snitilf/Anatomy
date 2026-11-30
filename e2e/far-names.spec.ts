@@ -53,7 +53,10 @@ function inspectFarNames(page: Page): Promise<FarNameCheck> {
     const tags = [...document.querySelectorAll<HTMLElement>('.react-flow__node [class*="tip"]')]
       .filter((el) => getComputedStyle(el).display !== 'none')
       .map((el) => ({ label: el.textContent ?? '', box: el.getBoundingClientRect() }))
-    const counts = [...document.querySelectorAll<HTMLElement>('button[data-bundle]')].map((el) => ({ label: el.getAttribute('aria-label') ?? '', box: el.getBoundingClientRect() }))
+    const counts = [...document.querySelectorAll<HTMLElement>('button[data-bundle]')].map((el) => ({
+      label: el.getAttribute('aria-label') ?? '',
+      box: el.getBoundingClientRect(),
+    }))
     const bundles = [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-bundle]')].map((path) => {
       const unit = path.closest<HTMLElement>('[data-unit]')?.dataset.unit ?? ''
       const m = path.getScreenCTM()
@@ -95,13 +98,22 @@ function inspectFarNames(page: Page): Promise<FarNameCheck> {
       return [d[0]!, d[1]!, d[2]!]
     }
     const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
-    const areas = [...document.querySelectorAll<HTMLElement>('.react-flow__node-group-area > div')].map((el) => ({ box: el.getBoundingClientRect(), wash: rgb(getComputedStyle(el).backgroundColor, ground) }))
+    const areas = [...document.querySelectorAll<HTMLElement>('.react-flow__node-group-area > div')].map((el) => ({
+      box: el.getBoundingClientRect(),
+      wash: rgb(getComputedStyle(el).backgroundColor, ground),
+    }))
     // The foot of a name: its bottom row of pixels, in the leading under its letters, where it lies over a block.
     const feet: FarNameCheck['feet'] = []
     for (const name of names) {
       const y = Math.floor(name.box.bottom) - 1
       const area = areas.find((a) => y > a.box.top + 1 && y < a.box.bottom - 1 && name.box.left < a.box.right - 4 && name.box.right > a.box.left + 4)
-      if (area) feet.push({ label: name.label, x: Math.round((Math.max(name.box.left, area.box.left) + Math.min(name.box.right, area.box.right)) / 2), y, wash: area.wash })
+      if (area)
+        feet.push({
+          label: name.label,
+          x: Math.round((Math.max(name.box.left, area.box.left) + Math.min(name.box.right, area.box.right)) / 2),
+          y,
+          wash: area.wash,
+        })
     }
 
     return { detail, shown: names.length, hidden: all.filter((n) => n.hidden).map((n) => n.label), overlaps, feet }
@@ -176,7 +188,10 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/claude-code-harness.board.json')
     await showSidebar(page)
-    await page.getByRole('button', { name: /Fix a failing test/ }).first().click()
+    await page
+      .getByRole('button', { name: /Fix a failing test/ })
+      .first()
+      .click()
     const map = page.locator('[data-detail]')
     let checked = 0
     for (let step = 1; step <= 6; step++) {
@@ -197,7 +212,10 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
     const name = page.locator('button[data-far-label]').filter({ has: page.getByText('Infrastructure', { exact: true }) })
     await expect(name).toHaveCSS('opacity', '1')
-    const cut = await name.locator('span').first().evaluate((el) => el.scrollWidth > el.clientWidth)
+    const cut = await name
+      .locator('span')
+      .first()
+      .evaluate((el) => el.scrollWidth > el.clientWidth)
     expect(cut, 'Infrastructure is cut short').toBe(false)
   })
 
@@ -248,7 +266,8 @@ function inspectTags(page: Page) {
     for (const [i, tag] of tags.entries()) {
       for (const other of tags.slice(i + 1)) if (hit(tag.box, other.box)) problems.push(`tag ${tag.label} covers tag ${other.label}`)
       for (const name of names) if (hit(tag.box, name.box)) problems.push(`tag ${tag.label} covers name ${name.label}`)
-      if (tag.box.left < map.left - 0.5 || tag.box.right > map.right + 0.5 || tag.box.top < map.top - 0.5 || tag.box.bottom > map.bottom + 0.5) problems.push(`tag ${tag.label} runs past the map edge`)
+      if (tag.box.left < map.left - 0.5 || tag.box.right > map.right + 0.5 || tag.box.top < map.top - 0.5 || tag.box.bottom > map.bottom + 0.5)
+        problems.push(`tag ${tag.label} runs past the map edge`)
     }
     return { shown: tags.length, labels: tags.map((t) => t.label).sort(), problems }
   })
@@ -278,7 +297,10 @@ async function openLitStep(page: Page, step = 2) {
   await open(page, 'e2e/fixtures/sixty-parts-walkthrough.board.json')
   await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
   await page.getByRole('tab', { name: 'Overview' }).click()
-  await page.getByRole('button', { name: /Whole board walk/ }).first().click()
+  await page
+    .getByRole('button', { name: /Whole board walk/ })
+    .first()
+    .click()
   await expect(page.getByText(/^Step 1 of 4$/)).toBeVisible()
   for (let at = 2; at <= step; at++) {
     await page.keyboard.press('ArrowRight')
@@ -291,7 +313,12 @@ async function openLitStep(page: Page, step = 2) {
 const crowdedTiles = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('.react-flow__node')]
-      .filter((node) => node.querySelector('[data-highlighted]') && node.querySelector<HTMLElement>('[data-name-tag]') && 'crowded' in node.querySelector<HTMLElement>('[data-name-tag]')!.dataset)
+      .filter(
+        (node) =>
+          node.querySelector('[data-highlighted]') &&
+          node.querySelector<HTMLElement>('[data-name-tag]') &&
+          'crowded' in node.querySelector<HTMLElement>('[data-name-tag]')!.dataset,
+      )
       .map((node) => {
         const r = (node.querySelector('[data-card]') ?? node).getBoundingClientRect()
         return { id: node.dataset.id ?? '', x: r.left + r.width / 2, y: r.top + r.height / 2 }

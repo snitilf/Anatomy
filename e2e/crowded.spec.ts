@@ -7,7 +7,11 @@ const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 
 const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? '0')
-const opacityOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity))
+const opacityOf = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity))
 const farOn = (page: Page) => page.locator('[data-hover-scope][data-far]')
 
 test.describe('the far view of a crowded board', () => {
@@ -108,7 +112,12 @@ test.describe('the far view of a crowded board', () => {
     await expect.poll(() => opacityOf(page, 'path[data-bundle]')).toBeLessThan(0.3)
     const dashes = await page.locator('g[data-active] .react-flow__edge-path').evaluateAll((all) => all.map((p) => getComputedStyle(p).strokeDasharray))
     expect(dashes.every((d) => d === 'none')).toBe(true)
-    await expect(page.locator('.react-flow__node.selected').getByText(/^Component number \d+ label$/).first()).toBeVisible()
+    await expect(
+      page
+        .locator('.react-flow__node.selected')
+        .getByText(/^Component number \d+ label$/)
+        .first(),
+    ).toBeVisible()
   })
 
   test('the pointer on a tile shows its name and its own lines, solid, and nothing else', async ({ page }) => {
@@ -117,12 +126,24 @@ test.describe('the far view of a crowded board', () => {
     await card.hover({ force: true })
     await expect(card.locator('div').last()).toBeVisible()
     const id = await card.getAttribute('data-id')
-    const readOwn = () => page.locator(`g[data-ends~="${id}"]`).evaluateAll((all) => all.map((g) => ({ o: getComputedStyle(g).opacity, d: getComputedStyle(g.querySelector('.react-flow__edge-path')!).strokeDasharray })))
-    await expect.poll(async () => {
-      const own = await readOwn()
-      return own.length > 0 && own.every((l) => l.o === '1' && l.d === 'none')
-    }).toBe(true)
-    const others = await page.locator('g[data-ends]').evaluateAll((all, key) => all.filter((g) => !(g.getAttribute('data-ends') ?? '').split(' ').includes(key as string) && getComputedStyle(g).opacity !== '0').length, id)
+    const readOwn = () =>
+      page
+        .locator(`g[data-ends~="${id}"]`)
+        .evaluateAll((all) =>
+          all.map((g) => ({ o: getComputedStyle(g).opacity, d: getComputedStyle(g.querySelector('.react-flow__edge-path')!).strokeDasharray })),
+        )
+    await expect
+      .poll(async () => {
+        const own = await readOwn()
+        return own.length > 0 && own.every((l) => l.o === '1' && l.d === 'none')
+      })
+      .toBe(true)
+    const others = await page
+      .locator('g[data-ends]')
+      .evaluateAll(
+        (all, key) => all.filter((g) => !(g.getAttribute('data-ends') ?? '').split(' ').includes(key as string) && getComputedStyle(g).opacity !== '0').length,
+        id,
+      )
     expect(others).toBe(0)
     await page.mouse.move(2, 400)
     await expect.poll(() => page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => getComputedStyle(g).opacity !== '0').length)).toBe(0)
@@ -153,7 +174,12 @@ test.describe('the far view of a crowded board', () => {
         const card = el.closest('.react-flow__node-card')!.getBoundingClientRect()
         const r = el.getBoundingClientRect()
         const scale = r.height / (el as HTMLElement).offsetHeight
-        return { inside: r.left >= card.left && r.right <= card.right && r.top >= card.top && r.bottom <= card.bottom, px: Number.parseFloat(getComputedStyle(el).fontSize) * scale, lines: Math.round(r.height / (Number.parseFloat(getComputedStyle(el).lineHeight) * scale)), width: card.width }
+        return {
+          inside: r.left >= card.left && r.right <= card.right && r.top >= card.top && r.bottom <= card.bottom,
+          px: Number.parseFloat(getComputedStyle(el).fontSize) * scale,
+          lines: Math.round(r.height / (Number.parseFloat(getComputedStyle(el).lineHeight) * scale)),
+          width: card.width,
+        }
       }),
     )
     for (const n of found) {
@@ -196,7 +222,12 @@ test.describe('the far view of a crowded board', () => {
     await page.locator('.react-flow__node-card').nth(20).hover({ force: true })
     await page.keyboard.press('Shift+Digit0')
     await expect(farOn(page)).toHaveCount(0)
-    expect(await page.locator('[data-hover-scope] style').first().evaluate((el) => el.textContent)).not.toContain('data-far')
+    expect(
+      await page
+        .locator('[data-hover-scope] style')
+        .first()
+        .evaluate((el) => el.textContent),
+    ).not.toContain('data-far')
   })
 })
 
@@ -213,7 +244,8 @@ async function farBoxes(page: Page) {
   })
 }
 
-const over = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+const over = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
 
 for (const size of [
   { width: 1440, height: 900 },
@@ -232,7 +264,8 @@ for (const size of [
         const found = await farBoxes(page)
         expect(found.labels.length, `${what}: labels`).toBeGreaterThan(2)
         for (let i = 0; i < found.labels.length; i++) {
-          for (let j = i + 1; j < found.labels.length; j++) expect(over(found.labels[i]!.box, found.labels[j]!.box), `${what}: "${found.labels[i]!.text}" covers "${found.labels[j]!.text}"`).toBe(false)
+          for (let j = i + 1; j < found.labels.length; j++)
+            expect(over(found.labels[i]!.box, found.labels[j]!.box), `${what}: "${found.labels[i]!.text}" covers "${found.labels[j]!.text}"`).toBe(false)
         }
         for (const label of found.labels) {
           // A name sits off every tile. A count sits on a line, in a gap between tiles.
@@ -259,10 +292,20 @@ test.describe('the spotlight on a selection', () => {
     const card = page.locator('.react-flow__node-card', { hasText: 'Component number 1 label' })
     await card.click()
     await expect(page.locator('g[data-ends][data-faded]').first()).toBeAttached()
-    await expect.poll(() => page.locator('g[data-ends]:not([data-faded])').evaluateAll((all) => all.every((g) => getComputedStyle(g).opacity === '1') && all.length > 0)).toBe(true)
-    await expect.poll(() => page.locator('g[data-ends][data-faded]').evaluateAll((all) => all.every((g) => Number.parseFloat(getComputedStyle(g).opacity) <= 0.25))).toBe(true)
-    await expect.poll(() => page.locator('.react-flow__node-card > div').evaluateAll((all) => all.filter((c) => Number.parseFloat(getComputedStyle(c).opacity) < 0.6).length)).toBeGreaterThan(30)
-    const fade = await page.locator('g[data-ends]').evaluateAll((all) => all.map((g) => ({ faded: g.hasAttribute('data-faded'), opacity: Number.parseFloat(getComputedStyle(g).opacity) })))
+    await expect
+      .poll(() => page.locator('g[data-ends]:not([data-faded])').evaluateAll((all) => all.every((g) => getComputedStyle(g).opacity === '1') && all.length > 0))
+      .toBe(true)
+    await expect
+      .poll(() => page.locator('g[data-ends][data-faded]').evaluateAll((all) => all.every((g) => Number.parseFloat(getComputedStyle(g).opacity) <= 0.25)))
+      .toBe(true)
+    await expect
+      .poll(() =>
+        page.locator('.react-flow__node-card > div').evaluateAll((all) => all.filter((c) => Number.parseFloat(getComputedStyle(c).opacity) < 0.6).length),
+      )
+      .toBeGreaterThan(30)
+    const fade = await page
+      .locator('g[data-ends]')
+      .evaluateAll((all) => all.map((g) => ({ faded: g.hasAttribute('data-faded'), opacity: Number.parseFloat(getComputedStyle(g).opacity) })))
     const strong = fade.filter((l) => !l.faded)
     const back = fade.filter((l) => l.faded)
     expect(strong.length).toBeGreaterThan(0)
@@ -277,14 +320,22 @@ test.describe('the spotlight on a selection', () => {
   test('a selected line keeps its ends and steps the rest back', async ({ page }) => {
     await open(page, 'e2e/fixtures/refund-approval.board.json')
     await page.locator('.react-flow__edge').first().click({ force: true })
-    await expect.poll(() => page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => Number.parseFloat(getComputedStyle(g).opacity) <= 0.25).length)).toBe(await page.locator('g[data-ends]').count() - 1)
+    await expect
+      .poll(() => page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => Number.parseFloat(getComputedStyle(g).opacity) <= 0.25).length))
+      .toBe((await page.locator('g[data-ends]').count()) - 1)
     const fade = await page.locator('g[data-ends]').evaluateAll((all) => all.map((g) => Number.parseFloat(getComputedStyle(g).opacity)))
     expect(fade.filter((o) => o === 1).length).toBe(1)
     expect(fade.filter((o) => o <= 0.25).length).toBe(fade.length - 1)
   })
 
   test('the examples open fitted, and never in the far view', async ({ page }) => {
-    for (const file of ['src/examples/claude-code-harness.board.json', 'src/examples/how-an-llm-works.board.json', 'e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'src/examples/anatomy.board.json']) {
+    for (const file of [
+      'src/examples/claude-code-harness.board.json',
+      'src/examples/how-an-llm-works.board.json',
+      'e2e/fixtures/refund-approval.board.json',
+      'e2e/fixtures/url-shortener.board.json',
+      'src/examples/anatomy.board.json',
+    ]) {
       await open(page, file)
       await expect(farOn(page)).toHaveCount(0)
       expect(await zoomOf(page)).toBeGreaterThanOrEqual(0.45)
@@ -307,13 +358,16 @@ for (const size of [
     await page.setViewportSize(size)
     await open(page, WALK)
     const inside = () =>
-      page.evaluate((ids) => {
-        const map = document.querySelector('.react-flow')!.getBoundingClientRect()
-        return ids.map((id) => {
-          const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect()
-          return { id, ok: r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= map.top - 1 && r.bottom <= map.bottom + 1 }
-        })
-      }, STEPS.flatMap((s) => s.parts))
+      page.evaluate(
+        (ids) => {
+          const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+          return ids.map((id) => {
+            const r = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect()
+            return { id, ok: r.left >= map.left - 1 && r.right <= map.right + 1 && r.top >= map.top - 1 && r.bottom <= map.bottom + 1 }
+          })
+        },
+        STEPS.flatMap((s) => s.parts),
+      )
     const play = page.getByRole('button', { name: 'Play Whole board walk' })
     // On a phone the list is in the sheet, which a tap on its header raises.
     if (size.width < 500) await page.getByRole('region', { name: 'Sidebar' }).getByRole('button').first().click()

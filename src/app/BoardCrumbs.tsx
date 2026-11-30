@@ -52,7 +52,9 @@ function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?
     back.run()
     if (!selected || selected.type === 'board') return
     requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(selected.id)}"], .react-flow__edge[data-id="${CSS.escape(selected.id)}"]`)
+      const target = document.querySelector<HTMLElement>(
+        `.react-flow__node[data-id="${CSS.escape(selected.id)}"], .react-flow__edge[data-id="${CSS.escape(selected.id)}"]`,
+      )
       target?.focus({ preventScroll: true })
     })
   }
@@ -102,7 +104,13 @@ function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?
           </Menu.Portal>
         </Menu.Root>
         <Slash />
-        <button type="button" className={clsx(buttons.button, buttons.quiet, styles.segment, styles.last)} title={last.label} aria-current="location" onClick={zoom.run}>
+        <button
+          type="button"
+          className={clsx(buttons.button, buttons.quiet, styles.segment, styles.last)}
+          title={last.label}
+          aria-current="location"
+          onClick={zoom.run}
+        >
           {last.label}
         </button>
       </>
@@ -120,13 +128,25 @@ function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?
       {group && (
         <>
           <Slash />
-          <button ref={groupEl} type="button" className={clsx(buttons.button, buttons.quiet, styles.segment, styles.middle, styles.groupCrumb)} title={group.label} onClick={frame}>
+          <button
+            ref={groupEl}
+            type="button"
+            className={clsx(buttons.button, buttons.quiet, styles.segment, styles.middle, styles.groupCrumb)}
+            title={group.label}
+            onClick={frame}
+          >
             {group.label}
           </button>
         </>
       )}
       <Slash />
-      <button type="button" className={clsx(buttons.button, buttons.quiet, styles.segment, styles.last)} title={last.label} aria-current="location" onClick={zoom.run}>
+      <button
+        type="button"
+        className={clsx(buttons.button, buttons.quiet, styles.segment, styles.last)}
+        title={last.label}
+        aria-current="location"
+        onClick={zoom.run}
+      >
         {last.label}
       </button>
     </>

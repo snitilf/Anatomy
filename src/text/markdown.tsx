@@ -7,9 +7,7 @@ export type Inline =
   | { type: 'em'; children: Inline[] }
   | { type: 'code'; text: string }
 
-export type Block =
-  | { type: 'paragraph'; children: Inline[] }
-  | { type: 'list'; ordered: boolean; start: number; items: Inline[][] }
+export type Block = { type: 'paragraph'; children: Inline[] } | { type: 'list'; ordered: boolean; start: number; items: Inline[][] }
 
 interface Allow {
   strong: boolean
@@ -221,9 +219,7 @@ export function Markdown({ source, className }: { source: string; className?: st
 }
 
 function inlineText(nodes: Inline[]): string {
-  return nodes
-    .map((n) => (n.type === 'text' || n.type === 'code' ? n.text : inlineText(n.children)))
-    .join('')
+  return nodes.map((n) => (n.type === 'text' || n.type === 'code' ? n.text : inlineText(n.children))).join('')
 }
 
 export function plainText(source: string): string {

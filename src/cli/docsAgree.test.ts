@@ -72,7 +72,15 @@ describe('the commands and flags in the docs and prompts', () => {
 
 describe('changing a board', () => {
   // The first board is written as a file, because `apply` needs a board to change. Every later change is a patch.
-  const rewrite = [/\b(?:re)?writ(?:e|ing) the (?:whole|entire|full) (?:file|board)\b/i, /\bfull rewrite\b/i, /\brewrite of the whole file\b/i, /\brewrite the (?:file|board)\b/i, /\bafter you rewrite\b/i, /\bwhole board as one file\b/i, /\bbig restructure\b/i]
+  const rewrite = [
+    /\b(?:re)?writ(?:e|ing) the (?:whole|entire|full) (?:file|board)\b/i,
+    /\bfull rewrite\b/i,
+    /\brewrite of the whole file\b/i,
+    /\brewrite the (?:file|board)\b/i,
+    /\bafter you rewrite\b/i,
+    /\bwhole board as one file\b/i,
+    /\bbig restructure\b/i,
+  ]
 
   it.each(Object.entries(docs))('%s does not recommend writing the whole file again', (_name, text) => {
     expect(rewrite.filter((pattern) => pattern.test(text)).map(String)).toEqual([])
@@ -89,12 +97,15 @@ describe('changing a board', () => {
     for (const path of ['README.md', 'CLAUDE.md', 'docs/authoring-guide.md']) expect(docs[path], path).toContain(SEND_PROMPT)
   })
 
-  it.each(['the .anatomy/README.md that the app writes', 'CLAUDE.md', 'docs/authoring-guide.md', 'docs/board-format.md', 'skills/anatomy/SKILL.md'])('%s tells the agent to use apply, validate, and fmt --fix', (name) => {
-    const text = docs[name]!
-    // The README core names the commands in a table, as `apply [patch]`, and the others as `node .anatomy/anatomy.mjs apply`.
-    for (const command of ['apply', 'validate']) expect(text, `${name} ${command}`).toMatch(new RegExp(`anatomy\\.mjs ${command}\\b|\`${command}[ \`]`))
-    expect(text, name).toMatch(/fmt --fix/)
-  })
+  it.each(['the .anatomy/README.md that the app writes', 'CLAUDE.md', 'docs/authoring-guide.md', 'docs/board-format.md', 'skills/anatomy/SKILL.md'])(
+    '%s tells the agent to use apply, validate, and fmt --fix',
+    (name) => {
+      const text = docs[name]!
+      // The README core names the commands in a table, as `apply [patch]`, and the others as `node .anatomy/anatomy.mjs apply`.
+      for (const command of ['apply', 'validate']) expect(text, `${name} ${command}`).toMatch(new RegExp(`anatomy\\.mjs ${command}\\b|\`${command}[ \`]`))
+      expect(text, name).toMatch(/fmt --fix/)
+    },
+  )
 
   it('has an AGENTS.md that is a link to CLAUDE.md', () => {
     expect(lstatSync(join(root, 'AGENTS.md')).isSymbolicLink()).toBe(true)
@@ -105,9 +116,12 @@ describe('changing a board', () => {
 describe('the .gitignore lines', () => {
   const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
 
-  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes', 'skills/anatomy/SKILL.md'])('%s lists every file of .anatomy that stays out of git', (name) => {
-    const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
-    expect(paragraph, name).toBeDefined()
-    expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
-  })
+  it.each(['README.md', 'CLAUDE.md', 'the .anatomy/README.md that the app writes', 'skills/anatomy/SKILL.md'])(
+    '%s lists every file of .anatomy that stays out of git',
+    (name) => {
+      const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))
+      expect(paragraph, name).toBeDefined()
+      expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
+    },
+  )
 })

@@ -74,11 +74,7 @@ export function sequenceOf(keys: Keys): readonly [Keys, Keys] | undefined {
   return parts.length === 2 && parts[0] !== '' && parts[1] !== '' ? [parts[0] as Keys, parts[1] as Keys] : undefined
 }
 
-export type SequenceStep =
-  | { action: 'pass' }
-  | { action: 'arm'; key: string }
-  | { action: 'swallow' }
-  | { action: 'run'; sequence: readonly [Keys, Keys] }
+export type SequenceStep = { action: 'pass' } | { action: 'arm'; key: string } | { action: 'swallow' } | { action: 'run'; sequence: readonly [Keys, Keys] }
 
 /**
  * What a plain key does about key sequences. After the first key of one, the next key is always taken:

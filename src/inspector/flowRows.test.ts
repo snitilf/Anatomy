@@ -29,8 +29,13 @@ describe('the flow block', () => {
   it('drops an input already named by a user link', () => {
     const board = refundBoard()
     board.components.find((c) => c.id === 'manager-approval')!.inputs = ['  CUSTOM FLOW  ']
-    const layer = { ...emptyLayer(board.id), links: [{ id: 'link-aaaaaa', from: 'payout-preview', to: 'manager-approval', label: 'custom link', createdAt: '2026-11-13T00:00:00.000Z' }] }
-    expect(flowRows(board, layer, 'manager-approval').in.filter((row) => row.what.trim().toLowerCase() === 'custom link')).toMatchObject([{ select: { type: 'link', id: 'link-aaaaaa' } }])
+    const layer = {
+      ...emptyLayer(board.id),
+      links: [{ id: 'link-aaaaaa', from: 'payout-preview', to: 'manager-approval', label: 'custom link', createdAt: '2026-11-13T00:00:00.000Z' }],
+    }
+    expect(flowRows(board, layer, 'manager-approval').in.filter((row) => row.what.trim().toLowerCase() === 'custom link')).toMatchObject([
+      { select: { type: 'link', id: 'link-aaaaaa' } },
+    ])
   })
 
   it('shows the user links as theirs, and a moved end with the part it left', () => {

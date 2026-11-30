@@ -298,7 +298,14 @@ export function resetLayoutStats(): void {
 let dagreMemo: Map<string, Spot[]> | undefined
 
 /** A layered left-to-right layout of one connected piece. Dagre returns centers; this returns top-left corners from zero. */
-function flow(boxes: readonly Box[], edges: readonly Edge[], spacing: { nodesep: number; ranksep: number; row: number; sharedFrom: number }, aspect: number, slack: number, stackOnly: boolean): Placed {
+function flow(
+  boxes: readonly Box[],
+  edges: readonly Edge[],
+  spacing: { nodesep: number; ranksep: number; row: number; sharedFrom: number },
+  aspect: number,
+  slack: number,
+  stackOnly: boolean,
+): Placed {
   if (boxes.length === 1) {
     const only = boxes[0] as Box
     return { at: new Map([[only.id, { x: 0, y: 0 }]]), width: only.width, height: only.height }
@@ -430,7 +437,13 @@ function flowAndPack(
  * it let it, so a card that sat between two others stays between them and its lines stay straight. The order down the
  * map and every place across stay as they were. Kept only when the whole gets shorter.
  */
-export function settle(placed: Placed, sizes: ReadonlyMap<string, Size>, edges: readonly Edge[], gap: number, rows: ReadonlyMap<string, string> = new Map()): Placed {
+export function settle(
+  placed: Placed,
+  sizes: ReadonlyMap<string, Size>,
+  edges: readonly Edge[],
+  gap: number,
+  rows: ReadonlyMap<string, string> = new Map(),
+): Placed {
   const boxes = [...placed.at].map(([id, p]) => ({ id, x: p.x, y: p.y, ...(sizes.get(id) as Size) }))
   boxes.sort((a, b) => a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : 1))
   /**
@@ -676,7 +689,9 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
       if (backward === undefined) return
       const size = Math.log(Math.max(laid.width / WANTED_ASPECT, laid.height))
       // A board read in the far view aims at the shape of the map, with a little held against its area.
-      const score = careful ? size + BACKWARD_COST * backward : Math.abs(Math.log(laid.width / laid.height / FAR_ASPECT)) + Math.log((laid.width * laid.height) / 1e6) * 0.05
+      const score = careful
+        ? size + BACKWARD_COST * backward
+        : Math.abs(Math.log(laid.width / laid.height / FAR_ASPECT)) + Math.log((laid.width * laid.height) / 1e6) * 0.05
       const key = JSON.stringify(laid.out)
       if ((found.get(key)?.score ?? Infinity) > score) found.set(key, { out: laid.out, size, score, level: detailAt(laid) })
     }
@@ -731,7 +746,14 @@ const ROOM_STEP = 32
  * moves down. Nothing else moves, so no two cards get closer. Repeats while labels still find no place. `known` is the
  * labels with no place in the start layout, when the caller has already drawn it.
  */
-function makeRoom(board: Board, start: Record<string, Point>, sizeOf: (id: string) => Size, skip: ReadonlySet<string>, step: number, known?: readonly string[]): Record<string, Point> {
+function makeRoom(
+  board: Board,
+  start: Record<string, Point>,
+  sizeOf: (id: string) => Size,
+  skip: ReadonlySet<string>,
+  step: number,
+  known?: readonly string[],
+): Record<string, Point> {
   let out = start
   for (let pass = 0; pass < ROOM_PASSES; pass++) {
     const rects = Object.fromEntries(Object.entries(out).map(([id, p]) => [id, { ...p, ...sizeOf(id) }]))
@@ -822,7 +844,18 @@ function prepare(board: Board, sizeOf: (id: string) => Size, cards: readonly Boa
   )
   // Lines need tracks between the cards: the busier the board, the wider its gaps.
   const load = Math.ceil(Math.sqrt(relations.length) / 2)
-  return { cards, sizeOf, blockOf, groups, outerEdges, load, inner: new Map(), lift, gaps: { ...(lift ? tightGaps(load) : roomyGaps(load)), ...(cards.length > ROUTED_PARTS ? { sharedFrom: SHARED_FROM } : {}) }, pad: groupPadding(board) }
+  return {
+    cards,
+    sizeOf,
+    blockOf,
+    groups,
+    outerEdges,
+    load,
+    inner: new Map(),
+    lift,
+    gaps: { ...(lift ? tightGaps(load) : roomyGaps(load)), ...(cards.length > ROUTED_PARTS ? { sharedFrom: SHARED_FROM } : {}) },
+    pad: groupPadding(board),
+  }
 }
 
 function layoutOnce(prep: Prepared, groupAspect: number, mapAspect: number): { out: Record<string, Point>; width: number; height: number } {
@@ -836,7 +869,17 @@ function layoutOnce(prep: Prepared, groupAspect: number, mapAspect: number): { o
     const key = `${block}|${aspect}|${wrapped}`
     let placed = prep.inner.get(key)
     if (!placed) {
-      placed = flowAndPack(boxes, edges, { ...prep.gaps.inner, row: prep.gaps.row, sharedFrom: prep.gaps.sharedFrom }, aspect, prep.gaps.member, false, { aspect, slack: wrapped ? 2.2 : Infinity }, prep.lift, true)
+      placed = flowAndPack(
+        boxes,
+        edges,
+        { ...prep.gaps.inner, row: prep.gaps.row, sharedFrom: prep.gaps.sharedFrom },
+        aspect,
+        prep.gaps.member,
+        false,
+        { aspect, slack: wrapped ? 2.2 : Infinity },
+        prep.lift,
+        true,
+      )
       prep.inner.set(key, placed)
     }
     inner.set(block, placed)
@@ -851,12 +894,20 @@ function layoutOnce(prep: Prepared, groupAspect: number, mapAspect: number): { o
     seen.add(block)
     const placed = inner.get(block)
     blocks.push(
-      placed
-        ? { id: block, width: placed.width + prep.pad.side * 2, height: placed.height + prep.pad.top + prep.pad.bottom }
-        : { id: block, ...sizeOf(c.id) },
+      placed ? { id: block, width: placed.width + prep.pad.side * 2, height: placed.height + prep.pad.top + prep.pad.bottom } : { id: block, ...sizeOf(c.id) },
     )
   }
-  const outer = flowAndPack(blocks, prep.outerEdges, { ...prep.gaps.outer, row: prep.gaps.row, sharedFrom: prep.gaps.sharedFrom }, wrapped ? mapAspect : PACK_ASPECT, prep.gaps.piece, true, { aspect: mapAspect, slack: wrapped ? FLOW_SLACK : Infinity }, prep.lift, false)
+  const outer = flowAndPack(
+    blocks,
+    prep.outerEdges,
+    { ...prep.gaps.outer, row: prep.gaps.row, sharedFrom: prep.gaps.sharedFrom },
+    wrapped ? mapAspect : PACK_ASPECT,
+    prep.gaps.piece,
+    true,
+    { aspect: mapAspect, slack: wrapped ? FLOW_SLACK : Infinity },
+    prep.lift,
+    false,
+  )
 
   const out: Record<string, Point> = {}
   for (const c of cards) {

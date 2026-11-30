@@ -30,7 +30,17 @@ import { Picker } from './Picker'
  * The agent's answer to one of the user's items. The agent wrote it, so it is neutral: never the color of the user's own work.
  * `onDismiss` puts the item and its answer in the archive. `bare` leaves out the status line, for a row that shows the status itself.
  */
-export function AgentAnswer({ board, answer, onDismiss, bare = false }: { board: Board; answer: Response; onDismiss?: (() => void) | undefined; bare?: boolean }) {
+export function AgentAnswer({
+  board,
+  answer,
+  onDismiss,
+  bare = false,
+}: {
+  board: Board
+  answer: Response
+  onDismiss?: (() => void) | undefined
+  bare?: boolean
+}) {
   return (
     <div className={styles.answer}>
       {!bare && (
@@ -66,7 +76,14 @@ export function ItemAnswer({ board, id, bare = false }: { board: Board; id: stri
   const dispatch = useAppDispatch()
   const answer = useAppStore((s) => answerFor(s.layer, id))
   if (!answer) return null
-  return <AgentAnswer board={board} answer={answer} bare={bare} onDismiss={() => dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })} />
+  return (
+    <AgentAnswer
+      board={board}
+      answer={answer}
+      bare={bare}
+      onDismiss={() => dispatch({ type: 'itemsArchived', answers: [{ id, response: answer }], now: new Date() })}
+    />
+  )
 }
 
 function decode(value: string): Target {

@@ -135,9 +135,16 @@ describe('marks', () => {
 
   it('simplifies a stroke: a straight run keeps its ends, a corner stays', () => {
     const line = Array.from({ length: 50 }, (_, i) => ({ x: i, y: i * 0.01 }))
-    expect(simplifyStroke(line)).toEqual([{ x: 0, y: 0 }, { x: 49, y: 0.5 }])
+    expect(simplifyStroke(line)).toEqual([
+      { x: 0, y: 0 },
+      { x: 49, y: 0.5 },
+    ])
     const corner = [...Array.from({ length: 20 }, (_, i) => ({ x: i, y: 0 })), ...Array.from({ length: 20 }, (_, i) => ({ x: 19, y: i + 1 }))]
-    expect(simplifyStroke(corner)).toEqual([{ x: 0, y: 0 }, { x: 19, y: 0 }, { x: 19, y: 20 }])
+    expect(simplifyStroke(corner)).toEqual([
+      { x: 0, y: 0 },
+      { x: 19, y: 0 },
+      { x: 19, y: 20 },
+    ])
   })
 
   it('adds a simplified stroke, and caps its points', () => {
@@ -200,7 +207,14 @@ describe('archive', () => {
 
   it('moves resolved items into the archive and restores them', () => {
     const l = addNote(emptyLayer(board.id), board, { kind: 'question', text: 'Why?', target: { type: 'board' } }, t0, 'note-aaaaaa')
-    const archived = archiveItems(l, [{ id: 'note-aaaaaa', response }, { id: 'note-ghost1', response }], t1)
+    const archived = archiveItems(
+      l,
+      [
+        { id: 'note-aaaaaa', response },
+        { id: 'note-ghost1', response },
+      ],
+      t1,
+    )
     expect(archived.notes).toEqual([])
     expect(archived.archive).toEqual([{ type: 'note', item: l.notes[0], response, archivedAt: t1.toISOString() }])
     expect(findItem(archived, 'note-aaaaaa')).toBeUndefined()
@@ -214,7 +228,10 @@ describe('archive', () => {
 
 describe('answers from a revision', () => {
   /** The next revision of a board, answering the user's items. */
-  function answering(board: ReturnType<typeof refundBoard>, items: { feedbackId: string; status: 'adopted' | 'declined' | 'answered'; text: string; changed: string[] }[]) {
+  function answering(
+    board: ReturnType<typeof refundBoard>,
+    items: { feedbackId: string; status: 'adopted' | 'declined' | 'answered'; text: string; changed: string[] }[],
+  ) {
     const next = clone(board)
     next.revision = board.revision + 1
     next.responses = { respondsTo: 'feedback-aaaaaa', items }
@@ -355,7 +372,15 @@ describe('keeping an answer', () => {
     const id = (n: number) => `note-${String(n).padStart(6, '0')}`
     const mark = (n: number): Mark => ({ id: `mark-${String(n).padStart(6, '0')}`, kind: 'rect', x: 0, y: 0, width: 10, height: 10, createdAt: at })
     // More items than the layer keeps answers for: every note and drawing answered and kept, and one link left to answer.
-    const notes = Array.from({ length: LAYER_LIMITS.notes }, (_, n) => ({ id: id(n), kind: 'question' as const, text: 'Why?', target: { type: 'board' as const }, targetFingerprint: 'x', createdAt: at, updatedAt: at }))
+    const notes = Array.from({ length: LAYER_LIMITS.notes }, (_, n) => ({
+      id: id(n),
+      kind: 'question' as const,
+      text: 'Why?',
+      target: { type: 'board' as const },
+      targetFingerprint: 'x',
+      createdAt: at,
+      updatedAt: at,
+    }))
     const marks = Array.from({ length: LAYER_LIMITS.answers - LAYER_LIMITS.notes }, (_, n) => mark(n))
     const link = { id: 'link-aaaaaa', from: board.components[0]!.id, to: board.components[1]!.id, label: '', createdAt: at }
     const answered = [...notes.map((n) => n.id), ...marks.map((m) => m.id)]

@@ -27,7 +27,12 @@ describe('the topics', () => {
     expect(split.map((t) => t.name)).toEqual(TOPICS.map((t) => t.name))
     for (const topic of TOPICS) {
       const expected = topic.sections
-        .map((title) => sections.find((s) => s.title === title)!.text.replace(/^## \d+\.\s+/, '## ').trimEnd())
+        .map((title) =>
+          sections
+            .find((s) => s.title === title)!
+            .text.replace(/^## \d+\.\s+/, '## ')
+            .trimEnd(),
+        )
         .join('\n\n')
       expect(split.find((t) => t.name === topic.name)!.text, topic.name).toBe(`${expected}\n`)
     }

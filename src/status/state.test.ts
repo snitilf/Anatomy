@@ -9,7 +9,16 @@ const part = board.components[0]!
 const at = '2026-05-01T00:00:00.000Z'
 
 function note(id: string, over: Partial<Note> = {}): Note {
-  return { id, kind: 'note', text: 'Why?', target: { type: 'component', id: part.id }, targetFingerprint: fingerprintTarget(board, { type: 'component', id: part.id })!, createdAt: at, updatedAt: at, ...over }
+  return {
+    id,
+    kind: 'note',
+    text: 'Why?',
+    target: { type: 'component', id: part.id },
+    targetFingerprint: fingerprintTarget(board, { type: 'component', id: part.id })!,
+    createdAt: at,
+    updatedAt: at,
+    ...over,
+  }
 }
 
 function layerWith(notes: Note[], extra: Partial<Layer> = {}): Layer {

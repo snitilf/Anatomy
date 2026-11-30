@@ -40,7 +40,12 @@ describe('the golden output', () => {
     }
     const base = CORPUS.find((c) => c.name === 'base board')!
     const filesOfBase = { [BOARD]: base.text }
-    parts.push(section('base board: show a part, a connection, an item, a group, a scenario', run(['show', 'payment', 'api-to-payment', 'q-timeout', 'backend', 'place-order'], filesOfBase)))
+    parts.push(
+      section(
+        'base board: show a part, a connection, an item, a group, a scenario',
+        run(['show', 'payment', 'api-to-payment', 'q-timeout', 'backend', 'place-order'], filesOfBase),
+      ),
+    )
     parts.push(section('base board: show with unknown IDs', run(['show', 'paymnt', 'cart', 'zzzzzz', 'cart'], filesOfBase)))
     parts.push(section('base board: show --json', run(['show', 'payment', 'nope', '--json'], filesOfBase)))
     parts.push(section('base board: outline --json', run(['outline', '--json'], filesOfBase)))
@@ -111,7 +116,8 @@ describe('feedback', () => {
   it('describes every item type and shows the snapshot only when the target changed', () => {
     const result = run(['feedback'], { [BOARD]: exampleBoard, [FEEDBACK]: exampleFeedback })
     const out = result.stdout
-    for (const type of ['question', 'note', 'link', 'reconnect', 'new-part', 'drawing', 'shape', 'arrow', 'sticky']) expect(out, type).toMatch(new RegExp(`  ${type}  `))
+    for (const type of ['question', 'note', 'link', 'reconnect', 'new-part', 'drawing', 'shape', 'arrow', 'sticky'])
+      expect(out, type).toMatch(new RegExp(`  ${type}  `))
     expect(out).toContain('possibly-outdated')
     expect(out).toContain('needs-relinking')
     // The question has no status, so its snapshot is left out.
@@ -122,7 +128,15 @@ describe('feedback', () => {
   })
 
   it('prints every item of an arbitrary feedback file, even with fields missing or of the wrong type', () => {
-    const items = [{ id: 'a', type: 'question' }, { id: 'b', type: 'reconnect', connection: 7 }, { id: 'c', type: 'mystery', x: 1 }, { type: 'note' }, 'text', null, { id: 'd', type: 'arrow', from: [] }]
+    const items = [
+      { id: 'a', type: 'question' },
+      { id: 'b', type: 'reconnect', connection: 7 },
+      { id: 'c', type: 'mystery', x: 1 },
+      { type: 'note' },
+      'text',
+      null,
+      { id: 'd', type: 'arrow', from: [] },
+    ]
     const result = run(['feedback'], { [FEEDBACK]: feedbackOf({ items }) })
     expect(result.code).toBe(0)
     for (const id of ['a', 'b', 'c', 'd']) expect(result.stdout).toMatch(new RegExp(`^${id}  `, 'm'))
@@ -154,7 +168,15 @@ describe('feedback', () => {
     expect(result.stdout.endsWith('\n')).toBe(true)
     expect(result.stdout.trimEnd().includes('\n')).toBe(false)
     const report = JSON.parse(result.stdout) as LooseJson
-    expect(report).toMatchObject({ id: 'feedback-k2m9x0q4z7ab', boardId: 'shop', baseRevision: 3, boardRevision: 3, withdrawn: 1, omittedItems: 0, unreadableItems: 0 })
+    expect(report).toMatchObject({
+      id: 'feedback-k2m9x0q4z7ab',
+      boardId: 'shop',
+      baseRevision: 3,
+      boardRevision: 3,
+      withdrawn: 1,
+      omittedItems: 0,
+      unreadableItems: 0,
+    })
     expect(report.items[0]).toMatchObject({ id: 'note-a1b2c3d4e5f6', type: 'question', text: 'What happens when the payment call times out?' })
   })
 
@@ -200,7 +222,8 @@ describe('outline', () => {
 
   it('counts what it leaves out when a section is long', () => {
     const board = baseBoard()
-    for (let i = 0; i < 130; i++) board.relationships.push({ id: `extra-${i}`, from: 'api', to: 'cart', kind: 'calls', label: 'call', source: { kind: 'agent-proposal' } })
+    for (let i = 0; i < 130; i++)
+      board.relationships.push({ id: `extra-${i}`, from: 'api', to: 'cart', kind: 'calls', label: 'call', source: { kind: 'agent-proposal' } })
     const result = run(['outline'], { [BOARD]: JSON.stringify(board) })
     expect(result.stdout).toContain('35 more connections are not shown.')
     expect(result.stdout.trimEnd().split('\n').length).toBeLessThan(140)
@@ -300,7 +323,12 @@ describe('show', () => {
   })
 
   it('exits 1 for an invalid board and 2 for a missing one', () => {
-    expect(runCase(INVALID_CASES.find((c) => c.name === 'missing title')!, ['show', 'cart']).code).toBe(1)
+    expect(
+      runCase(
+        INVALID_CASES.find((c) => c.name === 'missing title')!,
+        ['show', 'cart'],
+      ).code,
+    ).toBe(1)
     expect(run(['show', 'cart'], {}).code).toBe(2)
   })
 
@@ -309,13 +337,18 @@ describe('show', () => {
     board.components[0].explanation = 'x\u001b[31m\u0085\u202e\u200e\ufeff'
     board.components[0].label = 'Cart\u0007'
     const files = { [BOARD]: JSON.stringify(board) }
-    for (const args of [['show', 'cart'], ['show', 'cart', '--json']]) {
+    for (const args of [
+      ['show', 'cart'],
+      ['show', 'cart', '--json'],
+    ]) {
       const result = run(args, files)
       expect(result.code, args.join(' ')).toBe(0)
       expect(result.stdout, args.join(' ')).not.toMatch(CONTROL)
       expect(result.stdout, args.join(' ')).toContain('\\u001b[31m')
       expect(result.stdout, args.join(' ')).toContain('\\u0085')
-      expect(JSON.parse(args.includes('--json') ? result.stdout : result.stdout.slice(result.stdout.indexOf('{'))).items?.[0]?.value?.explanation ?? 'x').toBeDefined()
+      expect(
+        JSON.parse(args.includes('--json') ? result.stdout : result.stdout.slice(result.stdout.indexOf('{'))).items?.[0]?.value?.explanation ?? 'x',
+      ).toBeDefined()
     }
     const unknown = run(['show', 'ca\u001brt'], files)
     expect(unknown.code).toBe(1)
@@ -346,7 +379,10 @@ describe('the other commands', () => {
 
 describe('every output path is safe', () => {
   const evilPath = 'bad\u001b[2J\u009b2J\u202e.json'
-  const evilIo = (files: Record<string, string>, stdin?: string) => ({ ...memoryIo(new Map(Object.entries(files)), 'node x', stdin), display: (p: string) => p.replace('board.json', evilPath) })
+  const evilIo = (files: Record<string, string>, stdin?: string) => ({
+    ...memoryIo(new Map(Object.entries(files)), 'node x', stdin),
+    display: (p: string) => p.replace('board.json', evilPath),
+  })
 
   it('escapes validate, fmt, and apply --json, and their file names', () => {
     const files = { '.anatomy/board.json': base() }
@@ -383,7 +419,10 @@ describe('every output path is safe', () => {
 describe('--json on an invalid board', () => {
   it('prints one JSON object for outline and show, with the same exit code as the text', () => {
     const broken = INVALID_CASES.find((c) => c.name === 'missing title')!
-    for (const args of [['outline', '--json'], ['show', 'cart', '--json']]) {
+    for (const args of [
+      ['outline', '--json'],
+      ['show', 'cart', '--json'],
+    ]) {
       const result = runCase(broken, args)
       expect(result.code, args.join(' ')).toBe(1)
       expect(JSON.parse(result.stdout), args.join(' ')).toEqual({ file: '.anatomy/board.json', valid: false, errors: 1 })
@@ -402,13 +441,18 @@ describe('feedback --json round trip', () => {
 
 describe('feedback and what is already settled', () => {
   const board = (extra: object = {}) => JSON.stringify({ ...baseBoard(), revision: 4, ...extra })
-  const answered = (...ids: string[]) => ({ responses: { respondsTo: 'feedback-k2m9x0q4z7ab', items: ids.map((feedbackId) => ({ feedbackId, status: 'answered', text: 'Done.', changed: [] })) } })
+  const answered = (...ids: string[]) => ({
+    responses: { respondsTo: 'feedback-k2m9x0q4z7ab', items: ids.map((feedbackId) => ({ feedbackId, status: 'answered', text: 'Done.', changed: [] })) },
+  })
 
   it('leaves out an item that is in both items and withdrawn', () => {
     const result = run(['feedback'], { [BOARD]: base(), [FEEDBACK]: feedbackOf({ withdrawn: ['note-a1b2c3d4e5f6', 7, 'note-a1b2c3d4e5f6'] }) })
     expect(result.stdout).not.toContain('note-a1b2c3d4e5f6')
     expect(result.stdout.split('\n')[0]).toBe('feedback-k2m9x0q4z7ab  board shop  base rev 3  2 items, 1 withdrawn not shown')
-    const json = JSON.parse(run(['feedback', '--json'], { [BOARD]: base(), [FEEDBACK]: feedbackOf({ withdrawn: ['note-a1b2c3d4e5f6'] }) }).stdout) as { items: { id: string }[]; withdrawn: number }
+    const json = JSON.parse(run(['feedback', '--json'], { [BOARD]: base(), [FEEDBACK]: feedbackOf({ withdrawn: ['note-a1b2c3d4e5f6'] }) }).stdout) as {
+      items: { id: string }[]
+      withdrawn: number
+    }
     expect(json.items.map((i) => i.id)).not.toContain('note-a1b2c3d4e5f6')
     expect(json.withdrawn).toBe(1)
   })
@@ -430,17 +474,31 @@ describe('feedback and what is already settled', () => {
   })
 
   it('ignores answers to another feedback file', () => {
-    const other = { responses: { respondsTo: 'feedback-older0000001', items: [{ feedbackId: 'note-a1b2c3d4e5f6', status: 'answered', text: 'Done.', changed: [] }] } }
+    const other = {
+      responses: { respondsTo: 'feedback-older0000001', items: [{ feedbackId: 'note-a1b2c3d4e5f6', status: 'answered', text: 'Done.', changed: [] }] },
+    }
     expect(run(['feedback'], { [BOARD]: board(other), [FEEDBACK]: feedbackOf() }).stdout).toContain('note-a1b2c3d4e5f6')
   })
 })
 
 describe('feedback line length', () => {
   it('caps the links of a new part and keeps the goal of a board snapshot', () => {
-    const links = Array.from({ length: 500 }, (_, i) => ({ id: `link-${i}`, direction: 'to', part: { type: 'component', id: 'api', label: 'API' }, label: 'x' }))
+    const links = Array.from({ length: 500 }, (_, i) => ({
+      id: `link-${i}`,
+      direction: 'to',
+      part: { type: 'component', id: 'api', label: 'API' },
+      label: 'x',
+    }))
     const items = [
       { id: 'part-1', type: 'new-part', label: 'Big', summary: 's', links, near: [] },
-      { id: 'n-1', type: 'note', text: 't', about: { type: 'board' }, snapshot: { type: 'board', title: 'Shop', goal: 'Understand the old goal.' }, status: 'possibly-outdated' },
+      {
+        id: 'n-1',
+        type: 'note',
+        text: 't',
+        about: { type: 'board' },
+        snapshot: { type: 'board', title: 'Shop', goal: 'Understand the old goal.' },
+        status: 'possibly-outdated',
+      },
     ]
     const lines = run(['feedback'], { [FEEDBACK]: feedbackOf({ items }) }).stdout.split('\n')
     expect(lines[1]!.length).toBeLessThan(300)

@@ -50,7 +50,15 @@ const helps = (now: Viewport, framed: Viewport, rects: readonly Rect[]) => legib
  * Keeps the selected part in view. On a narrow screen the whole map is tiny, so it zooms in on the part.
  * A part picked on the map itself (a click, or the start of a drag) is under the pointer already, so the view stays put.
  */
-export function KeepSelectionInView({ takePicked, rectOf, held }: { takePicked: () => string | undefined; rectOf: (id: string) => Rect | undefined; held: boolean }) {
+export function KeepSelectionInView({
+  takePicked,
+  rectOf,
+  held,
+}: {
+  takePicked: () => string | undefined
+  rectOf: (id: string) => Rect | undefined
+  held: boolean
+}) {
   const { selection, board, playing } = useAppStore(useShallow((s) => ({ selection: s.selection, board: s.board, playing: s.walkthrough !== undefined })))
   const flow = useReactFlow()
   const camera = useCamera()
@@ -147,7 +155,19 @@ export function KeepSelectionInView({ takePicked, rectOf, held }: { takePicked: 
  * While the camera glides, the map carries `data-camera="gliding"`, and `data-camera="settled"` once it rests, so a
  * test waits on that state and never on a clock.
  */
-export function Camera({ stepKey, top, focus, dragging, rectOf }: { stepKey: string | undefined; top: number; focus: readonly string[]; dragging: boolean; rectOf: (id: string) => Rect | undefined }) {
+export function Camera({
+  stepKey,
+  top,
+  focus,
+  dragging,
+  rectOf,
+}: {
+  stepKey: string | undefined
+  top: number
+  focus: readonly string[]
+  dragging: boolean
+  rectOf: (id: string) => Rect | undefined
+}) {
   const camera = useCamera()
   const flow = useReactFlow()
   const ui = useUiApi()
@@ -174,7 +194,8 @@ export function Camera({ stepKey, top, focus, dragging, rectOf }: { stepKey: str
   // A board with a view on record opens on it and nothing can change that, but a map behind the Overview is never given a
   // size, so its first frame waits for the reader to come to it. The opening is decided now.
   useEffect(() => {
-    if (map && boardId !== undefined && hasRememberedView(boardId) && !map.hasAttribute('data-opened')) map.setAttribute('data-opened', ui.store.getState().view)
+    if (map && boardId !== undefined && hasRememberedView(boardId) && !map.hasAttribute('data-opened'))
+      map.setAttribute('data-opened', ui.store.getState().view)
   }, [map, boardId, ui])
 
   // The map says when its camera is at rest. A glide's backstop timer never outlives the map.
@@ -338,7 +359,11 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
     // under the pointer, and when the hint goes from under a fitted view, the view is not zoomed in. Only an empty margin
     // is past the new limits, or the zoom is a little under the lowest, and the reader's next move takes it in.
     const b = limits.bounds
-    const shows = b.x * now.zoom + now.x >= 0 && b.y * now.zoom + now.y >= 0 && (b.x + b.width) * now.zoom + now.x <= size.width && (b.y + b.height) * now.zoom + now.y <= size.height
+    const shows =
+      b.x * now.zoom + now.x >= 0 &&
+      b.y * now.zoom + now.y >= 0 &&
+      (b.x + b.width) * now.zoom + now.x <= size.width &&
+      (b.y + b.height) * now.zoom + now.y <= size.height
     if (shows && now.zoom <= next.zoom) return
     camera.move(next, prefersStillness() ? 0 : GLIDE_MS)
   }, [limits, flow, camera, opening])

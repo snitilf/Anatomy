@@ -74,7 +74,13 @@ async function main() {
     const port = typeof address === 'object' && address ? address.port : 0
     for (const colorScheme of SCHEMES) {
       for (const { width, height } of SIZES) {
-        const context = await browser.newContext({ baseURL: `http://127.0.0.1:${port}`, viewport: { width, height }, deviceScaleFactor: 1, colorScheme, reducedMotion: 'reduce' })
+        const context = await browser.newContext({
+          baseURL: `http://127.0.0.1:${port}`,
+          viewport: { width, height },
+          deviceScaleFactor: 1,
+          colorScheme,
+          reducedMotion: 'reduce',
+        })
         await context.addInitScript((key) => window.localStorage.setItem(key, '1'), HINT_KEY)
         const page = await context.newPage()
         await visit(page, async (screen) => {

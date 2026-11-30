@@ -53,7 +53,13 @@ interface Anchor {
  * A card with no free spot near goes to the right of everything. Returns the top-left corner of each card placed, and the
  * parts of a group among them that found no free spot near the group, which a revision answers by tidying the layout.
  */
-export function placeBeside(board: Board, placed: Readonly<Record<string, Rect>>, pending: readonly string[], sizeOf: (id: string) => Size, keepOut: readonly Rect[] = []): Beside {
+export function placeBeside(
+  board: Board,
+  placed: Readonly<Record<string, Rect>>,
+  pending: readonly string[],
+  sizeOf: (id: string) => Size,
+  keepOut: readonly Rect[] = [],
+): Beside {
   return measuringByTable(() => place(board, placed, pending, sizeOf, keepOut))
 }
 
@@ -63,7 +69,13 @@ export interface Beside {
   crowded: string[]
 }
 
-function place(board: Board, placed: Readonly<Record<string, Rect>>, pending: readonly string[], sizeOf: (id: string) => Size, keepOut: readonly Rect[]): Beside {
+function place(
+  board: Board,
+  placed: Readonly<Record<string, Rect>>,
+  pending: readonly string[],
+  sizeOf: (id: string) => Size,
+  keepOut: readonly Rect[],
+): Beside {
   const rects: Record<string, Rect> = { ...placed }
   const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
   const pad = groupPadding(board)
@@ -164,7 +176,10 @@ function place(board: Board, placed: Readonly<Record<string, Rect>>, pending: re
   const left = [...pending]
   while (left.length > 0) {
     // A card with a neighbor on the map goes first, so a chain of new cards grows out from the cards that were there.
-    const next = Math.max(0, left.findIndex((id) => anchorsOf(id).length > 0))
+    const next = Math.max(
+      0,
+      left.findIndex((id) => anchorsOf(id).length > 0),
+    )
     const id = left.splice(next, 1)[0] as string
     const size = sizeOf(id)
     const anchors = anchorsOf(id)

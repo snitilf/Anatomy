@@ -22,9 +22,7 @@ function minimalBoard(): LooseJson {
       { id: 'api', label: 'API', summary: 'Answers requests.', group: 'backend', source: { kind: 'agent-explanation' } },
       { id: 'db', label: 'Database', summary: 'Keeps records.', source: { kind: 'agent-proposal' } },
     ],
-    relationships: [
-      { id: 'api-to-db', from: 'api', to: 'db', kind: 'stores-in', label: 'records', source: { kind: 'agent-explanation' } },
-    ],
+    relationships: [{ id: 'api-to-db', from: 'api', to: 'db', kind: 'stores-in', label: 'records', source: { kind: 'agent-explanation' } }],
     items: [{ id: 'q-backup', kind: 'question', text: 'Who backs up the database?', about: 'db' }],
     scenarios: [{ id: 'save', title: 'Save a record', steps: [{ caption: 'The API stores a record.', highlight: ['api', 'api-to-db'] }] }],
   }
@@ -436,7 +434,8 @@ describe('one pass reports the shape and the references', () => {
 
     const many = minimalBoard()
     delete many.goal
-    for (let i = 0; i < 40; i++) many.relationships.push({ id: `r-${i}`, from: 'api', to: `ghost-${i}`, kind: 'stores-in', label: 'x', source: { kind: 'agent-proposal' } })
+    for (let i = 0; i < 40; i++)
+      many.relationships.push({ id: `r-${i}`, from: 'api', to: `ghost-${i}`, kind: 'stores-in', label: 'x', source: { kind: 'agent-proposal' } })
     const result = parse(many)
     if (result.ok) throw new Error('expected the board to be rejected')
     expect(result.errors).toHaveLength(26)
@@ -450,7 +449,10 @@ describe('one pass reports the shape and the references', () => {
     data.components.push({ id: 'again-2', label: '', summary: 'P.', source: { kind: 'agent-proposal' } })
     data.items[0].id = 'again'
     data.scenarios[0].id = 'again'
-    expect(errorsOf(parse(data)).find((e) => e.code === 'duplicate-id')).toMatchObject({ path: 'scenarios[0].id', hint: 'Use a new ID, for example "again-3".' })
+    expect(errorsOf(parse(data)).find((e) => e.code === 'duplicate-id')).toMatchObject({
+      path: 'scenarios[0].id',
+      hint: 'Use a new ID, for example "again-3".',
+    })
   })
 
   it('keeps reporting only the shape problem for a file that has no readable lists', () => {

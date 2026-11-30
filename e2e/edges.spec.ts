@@ -48,7 +48,9 @@ async function expectBorderlessLinks(root: Locator, where: string) {
 // Opening the sixty-part board alone takes about 15 seconds, and up to 27 with four workers, so each gets a minute.
 for (const size of WIDTHS) {
   for (const board of BOARDS) {
-    test(`the Overview keeps its edges on ${board.name} at ${size.name}: links on the title edge, row text one lead in, figures one trail in`, async ({ page }) => {
+    test(`the Overview keeps its edges on ${board.name} at ${size.name}: links on the title edge, row text one lead in, figures one trail in`, async ({
+      page,
+    }) => {
       test.setTimeout(60_000)
       const overview = await openOverview(page, size, board.file)
       const where = `${board.name} at ${size.name}`
@@ -182,7 +184,12 @@ test('under reduced motion the hint and a focused row sit at their end states at
   expect(focused, 'Tab reached the first Start here walk row').toBe(true)
   // Less motion keeps fades, capped at 120ms (src/index.css), so the end state arrives shortly after the key.
   await expect
-    .poll(() => row.locator('svg').last().evaluate((el) => getComputedStyle(el).opacity))
+    .poll(() =>
+      row
+        .locator('svg')
+        .last()
+        .evaluate((el) => getComputedStyle(el).opacity),
+    )
     .toBe('1')
   expectEdge(await textLeft(row.locator('span').first()), before, 'the row text after focus')
 })
@@ -227,40 +234,43 @@ const WORST = 'e2e/fixtures/worst-text.board.json'
 /** For every Start here row under `scope` whose title wraps: its lines, the glyph, figure, and arrow offsets from the first
  * line's middle, and the air above and below the text against a one-line row's. */
 function wrappedStartRows(page: Page, scope: string) {
-  return page.locator(scope).first().evaluate((root) => {
-    const middle = (el: Element) => {
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      const first = [...range.getClientRects()].find((r) => r.width > 0)!
-      const lh = Number.parseFloat(getComputedStyle(el).lineHeight)
-      const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size
-      return { mid: (first.top + first.bottom) / 2, top: first.top + first.height / 2 - lh / 2, lines, lh }
-    }
-    return [...root.querySelectorAll('[data-row^="walk:"], [data-row^="lesson:"]')]
-      .filter((row) => row.getClientRects().length > 0)
-      .map((row) => {
-        const box = row.getBoundingClientRect()
-        const title = middle(row.querySelector('span')!)
-        const glyph = row.querySelector('svg')!.getBoundingClientRect()
-        const meta = middle(row.querySelector('[class*="meta"]')!)
-        // The arrow, on a row that has one: the last of its icons, after the glyph.
-        const icons = row.querySelectorAll('svg')
-        const go = icons.length > 1 ? icons[icons.length - 1]!.getBoundingClientRect() : undefined
-        const text = row.querySelector('span')!.getBoundingClientRect()
-        const size = Number.parseFloat(getComputedStyle(row).minHeight)
-        return {
-          id: row.getAttribute('data-row')!,
-          lines: title.lines,
-          glyph: (glyph.top + glyph.bottom) / 2 - title.mid,
-          meta: meta.mid - title.mid,
-          go: go ? (go.top + go.bottom) / 2 - title.mid : undefined,
-          above: text.top - box.top,
-          below: box.bottom - text.bottom,
-          air: (size - title.lh) / 2,
-        }
-      })
-      .filter((r) => r.lines > 1)
-  })
+  return page
+    .locator(scope)
+    .first()
+    .evaluate((root) => {
+      const middle = (el: Element) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const first = [...range.getClientRects()].find((r) => r.width > 0)!
+        const lh = Number.parseFloat(getComputedStyle(el).lineHeight)
+        const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size
+        return { mid: (first.top + first.bottom) / 2, top: first.top + first.height / 2 - lh / 2, lines, lh }
+      }
+      return [...root.querySelectorAll('[data-row^="walk:"], [data-row^="lesson:"]')]
+        .filter((row) => row.getClientRects().length > 0)
+        .map((row) => {
+          const box = row.getBoundingClientRect()
+          const title = middle(row.querySelector('span')!)
+          const glyph = row.querySelector('svg')!.getBoundingClientRect()
+          const meta = middle(row.querySelector('[class*="meta"]')!)
+          // The arrow, on a row that has one: the last of its icons, after the glyph.
+          const icons = row.querySelectorAll('svg')
+          const go = icons.length > 1 ? icons[icons.length - 1]!.getBoundingClientRect() : undefined
+          const text = row.querySelector('span')!.getBoundingClientRect()
+          const size = Number.parseFloat(getComputedStyle(row).minHeight)
+          return {
+            id: row.getAttribute('data-row')!,
+            lines: title.lines,
+            glyph: (glyph.top + glyph.bottom) / 2 - title.mid,
+            meta: meta.mid - title.mid,
+            go: go ? (go.top + go.bottom) / 2 - title.mid : undefined,
+            above: text.top - box.top,
+            below: box.bottom - text.bottom,
+            air: (size - title.lh) / 2,
+          }
+        })
+        .filter((r) => r.lines > 1)
+    })
 }
 
 function expectFirstLine(rows: Awaited<ReturnType<typeof wrappedStartRows>>, where: string) {
@@ -293,7 +303,10 @@ test.describe('Start here on a phone', () => {
     if (!(await overview.isVisible())) await page.getByRole('tab', { name: 'Overview' }).click()
     await fontsReady(page)
     const rows = await wrappedStartRows(page, '[data-testid="overview"] [data-section="start"]')
-    expect(rows.some((r) => r.lines >= 3), 'a title on three lines').toBe(true)
+    expect(
+      rows.some((r) => r.lines >= 3),
+      'a title on three lines',
+    ).toBe(true)
     expectFirstLine(rows, 'worst-text Overview on a phone')
   })
 })

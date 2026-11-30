@@ -51,11 +51,13 @@ export function declutterTags(map: HTMLElement) {
     if ((selected || node.querySelector('[data-highlighted]')) && getComputedStyle(el).display !== 'none') shown.push({ el, selected })
     else delete el.dataset.crowded
   }
-  const names = [...map.querySelectorAll<HTMLElement>('button[data-far-label]')].filter((el) => getComputedStyle(el).opacity !== '0').map((el) => el.getBoundingClientRect())
+  const names = [...map.querySelectorAll<HTMLElement>('button[data-far-label]')]
+    .filter((el) => getComputedStyle(el).opacity !== '0')
+    .map((el) => el.getBoundingClientRect())
   const tags = shown.map(({ el, selected }) => ({ box: el.getBoundingClientRect(), keep: selected }))
   const crowded = crowdedTags(tags, names, map.getBoundingClientRect())
   for (const [i, { el }] of shown.entries()) {
-    if (crowded.has(i) === ('crowded' in el.dataset)) continue
+    if (crowded.has(i) === 'crowded' in el.dataset) continue
     if (crowded.has(i)) el.dataset.crowded = ''
     else delete el.dataset.crowded
   }

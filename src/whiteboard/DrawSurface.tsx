@@ -96,7 +96,15 @@ export function DrawSurface({ tool, scene, onDrawn }: { tool: Tool; scene: () =>
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     const start = toBoard(event)
-    const g: Gesture = { pointer: event.pointerId, start, startScreen: { x: event.clientX, y: event.clientY }, last: start, shift: event.shiftKey, points: [start], frame: 0 }
+    const g: Gesture = {
+      pointer: event.pointerId,
+      start,
+      startScreen: { x: event.clientX, y: event.clientY },
+      last: start,
+      shift: event.shiftKey,
+      points: [start],
+      frame: 0,
+    }
     if (tool === 'arrow') g.from = attachAt(start, scene(), reach(), partUnder(event.clientX, event.clientY))
     gesture.current = g
     schedule()

@@ -8,7 +8,16 @@ import { emptyLayer, hasUserWork, serializeLayer, type Layer } from '../layer/mo
 import { diffBoards } from '../layer/diff'
 import { readLayer } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
-import { browserFolderAccess, canPickFolders, FILES, FileTooLargeError, type FileName, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
+import {
+  browserFolderAccess,
+  canPickFolders,
+  FILES,
+  FileTooLargeError,
+  type FileName,
+  type FileStamp,
+  type Folder,
+  type FolderAccess,
+} from '../workspace/folder'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
 import { watchBoard } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
@@ -249,7 +258,9 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         return
       }
       if (stored.layerProblem) {
-        notice(`The notes saved in this browser for "${stored.board.title}" could not be read, so the board was not opened. Open its file again to replace them.`)
+        notice(
+          `The notes saved in this browser for "${stored.board.title}" could not be read, so the board was not opened. Open its file again to replace them.`,
+        )
         return
       }
       const layer = stored.layer ?? emptyLayer(stored.board.id)
@@ -307,14 +318,23 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
             if (!open) return
             if (problem.kind === 'invalid') {
               const first = problem.errors[0]
-              dispatch({ type: 'boardProblem', problem: { kind: 'invalid', count: problem.errors.length, first: first ? (first.path ? `${first.path}: ${first.message}` : first.message) : '' } })
+              dispatch({
+                type: 'boardProblem',
+                problem: {
+                  kind: 'invalid',
+                  count: problem.errors.length,
+                  first: first ? (first.path ? `${first.path}: ${first.message}` : first.message) : '',
+                },
+              })
               return
             }
             // A file that is the board that is open, written again, is no problem. One with other words and the same number is.
-            const differs = problem.board.id === open.id && (() => {
-              const d = diffBoards(open, problem.board)
-              return d.boardChanged || [d.added, d.removed, d.changed].some((c) => c.components.length + c.relationships.length > 0)
-            })()
+            const differs =
+              problem.board.id === open.id &&
+              (() => {
+                const d = diffBoards(open, problem.board)
+                return d.boardChanged || [d.added, d.removed, d.changed].some((c) => c.components.length + c.relationships.length > 0)
+              })()
             dispatch({ type: 'boardProblem', problem: differs ? { kind: 'not-rising', found: problem.board.revision } : undefined })
           },
         })
@@ -342,7 +362,12 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         settle()
         setFolder({ folder: target, state: 'open' })
         dispatch({ type: 'closed' })
-        dispatch({ type: 'openFailed', fileName: `${target.name}/.anatomy/${FILES.board}`, errors: parsed.errors, ...(parsed.omitted === undefined ? {} : { omitted: parsed.omitted }) })
+        dispatch({
+          type: 'openFailed',
+          fileName: `${target.name}/.anatomy/${FILES.board}`,
+          errors: parsed.errors,
+          ...(parsed.omitted === undefined ? {} : { omitted: parsed.omitted }),
+        })
         watch(file.stamp)
         refreshAgentFiles(target)
         return
@@ -622,28 +647,49 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
 
   const api = useMemo<WorkspaceApi>(
     () => ({
-    folder: folder ? { name: folder.folder.name, state: folder.state } : undefined,
-    origin: board ? origin : undefined,
-    canOpenFolder: access !== undefined,
-    starting: phase === 'starting',
-    unavailable,
-    save,
-    saved,
-    deleting,
-    choice,
-    openFolder,
-    reopenFolder,
-    writeFolderFile,
-    openText,
-    openSaved,
-    askDelete: setDeleting,
-    confirmDelete,
-    resolveChoice,
-    exportNow,
-    exportSvg,
-    retrySave,
-  }),
-    [folder, board, origin, access, phase, unavailable, save, saved, deleting, choice, openFolder, reopenFolder, writeFolderFile, openText, openSaved, confirmDelete, resolveChoice, exportNow, exportSvg, retrySave],
+      folder: folder ? { name: folder.folder.name, state: folder.state } : undefined,
+      origin: board ? origin : undefined,
+      canOpenFolder: access !== undefined,
+      starting: phase === 'starting',
+      unavailable,
+      save,
+      saved,
+      deleting,
+      choice,
+      openFolder,
+      reopenFolder,
+      writeFolderFile,
+      openText,
+      openSaved,
+      askDelete: setDeleting,
+      confirmDelete,
+      resolveChoice,
+      exportNow,
+      exportSvg,
+      retrySave,
+    }),
+    [
+      folder,
+      board,
+      origin,
+      access,
+      phase,
+      unavailable,
+      save,
+      saved,
+      deleting,
+      choice,
+      openFolder,
+      reopenFolder,
+      writeFolderFile,
+      openText,
+      openSaved,
+      confirmDelete,
+      resolveChoice,
+      exportNow,
+      exportSvg,
+      retrySave,
+    ],
   )
   return <WorkspaceContext.Provider value={api}>{children}</WorkspaceContext.Provider>
 }

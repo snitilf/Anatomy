@@ -162,7 +162,14 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
       </div>
       <Props>
         <Prop label="Label">
-          <SavedField label="Label" bare inline value={link.label} max={LAYER_LIMITS.linkLabel} onSave={(label) => dispatch({ type: 'linkEdited', id: link.id, change: { label } })} />
+          <SavedField
+            label="Label"
+            bare
+            inline
+            value={link.label}
+            max={LAYER_LIMITS.linkLabel}
+            onSave={(label) => dispatch({ type: 'linkEdited', id: link.id, change: { label } })}
+          />
         </Prop>
         {end('from')}
         {end('to')}
@@ -249,7 +256,14 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
       </Props>
       {(mark.kind === 'text' || mark.kind === 'sticky') && (
         <Group name="mark-text" title="Text">
-          <SavedField label="Text" bare value={mark.text} max={LAYER_LIMITS.markText} multiline onSave={(text) => (text || mark.kind === 'sticky' ? change({ text }) : undefined)} />
+          <SavedField
+            label="Text"
+            bare
+            value={mark.text}
+            max={LAYER_LIMITS.markText}
+            multiline
+            onSave={(text) => (text || mark.kind === 'sticky' ? change({ text }) : undefined)}
+          />
         </Group>
       )}
       <Group name="note" title="Note">
@@ -288,12 +302,26 @@ export function ProposalView({ board, proposal }: { board: Board; proposal: Prop
       </div>
       <Props>
         <Prop label="Name">
-          <SavedField label="Name" bare inline value={proposal.label} max={LAYER_LIMITS.partLabel} onSave={(label) => label && dispatch({ type: 'proposalChanged', id: proposal.id, change: { label } })} />
+          <SavedField
+            label="Name"
+            bare
+            inline
+            value={proposal.label}
+            max={LAYER_LIMITS.partLabel}
+            onSave={(label) => label && dispatch({ type: 'proposalChanged', id: proposal.id, change: { label } })}
+          />
         </Prop>
         <Status board={board} entry={{ type: 'proposal', item: proposal }} />
       </Props>
       <Group name="summary" title="Summary">
-        <SavedField label="Summary" bare value={proposal.summary} max={LAYER_LIMITS.partSummary} multiline onSave={(summary) => dispatch({ type: 'proposalChanged', id: proposal.id, change: { summary } })} />
+        <SavedField
+          label="Summary"
+          bare
+          value={proposal.summary}
+          max={LAYER_LIMITS.partSummary}
+          multiline
+          onSave={(summary) => dispatch({ type: 'proposalChanged', id: proposal.id, change: { summary } })}
+        />
       </Group>
       <ConnectionsBlock partId={proposal.id} />
       <Answer board={board} id={proposal.id} />

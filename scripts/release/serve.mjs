@@ -70,7 +70,9 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 }
 
 server.once('error', (error) => {
-  console.error(error.code === 'EADDRINUSE' ? `Port ${port} is in use. Try another one, for example: node serve.mjs ${port === 65535 ? 4200 : port + 1}` : error.message)
+  console.error(
+    error.code === 'EADDRINUSE' ? `Port ${port} is in use. Try another one, for example: node serve.mjs ${port === 65535 ? 4200 : port + 1}` : error.message,
+  )
   process.exit(1)
 })
 server.listen(port, HOST, () => {

@@ -178,7 +178,15 @@ export const CardTab = memo(function CardTab({ lit }: { lit: boolean }) {
 })
 
 /** The card in the outbox: the last one delivered. The lesson shows it, slides its tab to the right slot, and sinks it when the next one comes. */
-export const Outbox = memo(function Outbox({ groupRef, tabRef, stampRef }: { groupRef: Ref<SVGGElement>; tabRef: Ref<SVGGElement>; stampRef: (version: number, node: SVGGElement | null) => void }) {
+export const Outbox = memo(function Outbox({
+  groupRef,
+  tabRef,
+  stampRef,
+}: {
+  groupRef: Ref<SVGGElement>
+  tabRef: Ref<SVGGElement>
+  stampRef: (version: number, node: SVGGElement | null) => void
+}) {
   return (
     <g ref={groupRef} data-part="outbox" data-version="0" display="none">
       <CardBody stampRef={stampRef} />

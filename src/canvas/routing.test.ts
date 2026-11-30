@@ -3,7 +3,22 @@ import { allBoards } from '../layer/testBoards'
 import { CARD_SIZE, placeCards } from '../layout/cards'
 import { computeGeometry } from './buildGraph'
 import { pillHeight, placeLabel, RunIndex, wrap, type LabelContext } from './labelPlacement'
-import { Drawn, hitsAnyCard, lineHitsCards, Obstacles, pickSides, planEdges, resetRouteStats, rounded, routeConnection, routeConnectionSteps, routeStats, SEARCH_SLICE, TRACK, type Rect } from './routing'
+import {
+  Drawn,
+  hitsAnyCard,
+  lineHitsCards,
+  Obstacles,
+  pickSides,
+  planEdges,
+  resetRouteStats,
+  rounded,
+  routeConnection,
+  routeConnectionSteps,
+  routeStats,
+  SEARCH_SLICE,
+  TRACK,
+  type Rect,
+} from './routing'
 import { groupTitle } from './bands'
 import { minParallel } from '../test/lineMetrics'
 import type { EdgeShape } from './buildGraph'
@@ -260,7 +275,12 @@ describe('connections between the same two cards', () => {
 describe('spacing', () => {
   it('tells a run alongside another from one that crosses or only touches it', () => {
     const drawn = new Drawn()
-    drawn.add([[{ x: 0, y: 100 }, { x: 200, y: 100 }]])
+    drawn.add([
+      [
+        { x: 0, y: 100 },
+        { x: 200, y: 100 },
+      ],
+    ])
     expect(drawn.tight({ x: 50, y: 110 }, { x: 150, y: 110 })).toBe(true)
     expect(drawn.tight({ x: 50, y: 100 }, { x: 150, y: 100 })).toBe(true)
     expect(drawn.tight({ x: 50, y: 100 + TRACK }, { x: 150, y: 100 + TRACK })).toBe(false)
@@ -349,7 +369,11 @@ describe('group names', () => {
     const route = routeConnection(plan!, [a, b, inside], new Drawn(), obstacles)
     const title = groupTitle(area)
     for (const [p, q] of route.runs!) {
-      const hit = Math.max(p.x, q.x) > title.x && Math.min(p.x, q.x) < title.x + title.width && Math.max(p.y, q.y) > title.y && Math.min(p.y, q.y) < title.y + title.height
+      const hit =
+        Math.max(p.x, q.x) > title.x &&
+        Math.min(p.x, q.x) < title.x + title.width &&
+        Math.max(p.y, q.y) > title.y &&
+        Math.min(p.y, q.y) < title.y + title.height
       expect(hit).toBe(false)
     }
     expect(obstacles.blocksBand({ x: title.x - 10, y: title.y + 8 }, { x: title.x + 50, y: title.y + 8 })).toBe(true)
@@ -391,7 +415,13 @@ describe('the lanes of a search', () => {
 
   it('gives the same lanes as sorting and thinning them for every search', () => {
     const obstacles = new Obstacles(cards, groups)
-    for (const [x, y] of [[341, 17], [0, 0], [1203.5, 233], [700, 500], [701, 502]] as const) {
+    for (const [x, y] of [
+      [341, 17],
+      [0, 0],
+      [1203.5, 233],
+      [700, 500],
+      [701, 502],
+    ] as const) {
       const [xs, ys] = obstacles.lanes([x, x + 40], [y, y])
       expect(xs).toEqual(reference(obstacles, [x, x + 40], 'rawX'))
       expect(ys).toEqual(reference(obstacles, [y, y], 'rawY'))
@@ -412,7 +442,12 @@ describe('a search that is given in steps', () => {
   for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) grid.push(at(i * 330, j * 200))
   const from = grid[0] as Rect
   const to = grid[grid.length - 1] as Rect
-  const cage = [at(to.x - 100, to.y - 30, 100, 200), at(to.x + to.width, to.y - 30, 100, 200), at(to.x - 20, to.y - 60, to.width + 40, 60), at(to.x - 20, to.y + to.height, to.width + 40, 60)]
+  const cage = [
+    at(to.x - 100, to.y - 30, 100, 200),
+    at(to.x + to.width, to.y - 30, 100, 200),
+    at(to.x - 20, to.y - 60, to.width + 40, 60),
+    at(to.x - 20, to.y + to.height, to.width + 40, 60),
+  ]
   const cards = [...grid, ...cage]
   const [plan] = [...planEdges({ a: from, b: to }, [{ id: 'e', from: 'a', to: 'b' }]).values()]
 

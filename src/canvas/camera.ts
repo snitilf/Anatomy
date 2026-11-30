@@ -276,7 +276,12 @@ export function frameViewport(limits: Limits, map: Size & { top: number; bottom?
   const bottom = map.bottom ?? CORNER_ROOM
   const room = Math.max(LEAST_ROOM, map.height - map.top - bottom)
   const area = { width: map.width, height: room }
-  const inflated = { x: box.x - box.width * padding, y: box.y - box.height * padding, width: box.width * (1 + padding * 2), height: box.height * (1 + padding * 2) }
+  const inflated = {
+    x: box.x - box.width * padding,
+    y: box.y - box.height * padding,
+    width: box.width * (1 + padding * 2),
+    height: box.height * (1 + padding * 2),
+  }
   let zoom = Math.min(maxZoom, fitZoomFor(inflated, area))
   zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, zoom))
   if (floorZoom !== undefined && zoom < floorZoom) {
@@ -290,7 +295,9 @@ export function frameViewport(limits: Limits, map: Size & { top: number; bottom?
 
 /** The next zoom step up or down from the current zoom, within the limits. */
 export function stepZoom(zoom: number, direction: 1 | -1, limits: Pick<Limits, 'minZoom' | 'maxZoom'>): number {
-  const steps = [...new Set([...ZOOM_STEPS, limits.minZoom, limits.maxZoom])].filter((z) => z >= limits.minZoom - 1e-6 && z <= limits.maxZoom + 1e-6).sort((a, b) => a - b)
+  const steps = [...new Set([...ZOOM_STEPS, limits.minZoom, limits.maxZoom])]
+    .filter((z) => z >= limits.minZoom - 1e-6 && z <= limits.maxZoom + 1e-6)
+    .sort((a, b) => a - b)
   const next = direction > 0 ? steps.find((z) => z > zoom * 1.01) : [...steps].reverse().find((z) => z < zoom / 1.01)
   return next ?? (direction > 0 ? limits.maxZoom : limits.minZoom)
 }
@@ -367,7 +374,12 @@ export const LEGIBLE_ZOOM = 0.8
  * step looks for it, so a step moves the camera once. When it is smaller than `LEGIBLE_WIDTH` on screen, or the screen is
  * narrow, the zoom is raised to `LEGIBLE_ZOOM` and the part is centered. Returns undefined when nothing needs to move.
  */
-export function viewportFor(viewport: Viewport, map: Size & { top: number; bottom?: number; right?: number }, card: Rect, narrow = false): Viewport | undefined {
+export function viewportFor(
+  viewport: Viewport,
+  map: Size & { top: number; bottom?: number; right?: number },
+  card: Rect,
+  narrow = false,
+): Viewport | undefined {
   const { x, y } = viewport
   const small = card.width * viewport.zoom < LEGIBLE_WIDTH
   const zoom = narrow || small ? Math.max(viewport.zoom, LEGIBLE_ZOOM) : viewport.zoom

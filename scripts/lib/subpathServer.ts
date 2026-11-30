@@ -42,6 +42,10 @@ export async function serveUnderSubpath(folder: string, base: string): Promise<S
   })
   return {
     address: server.address() as AddressInfo,
-    close: () => new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections() }),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve())
+        server.closeAllConnections()
+      }),
   }
 }

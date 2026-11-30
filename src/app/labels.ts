@@ -27,14 +27,6 @@ export const KIND_WORDS: Record<RelationshipKind, string> = {
   unknown: 'Meaning unknown',
 }
 
-export const KIND_ORDER: readonly RelationshipKind[] = [
-  'calls',
-  'triggers',
-  'sends-data-to',
-  'stores-in',
-  'reads-from',
-  'depends-on',
-  'unknown',
-]
+export const KIND_ORDER: readonly RelationshipKind[] = ['calls', 'triggers', 'sends-data-to', 'stores-in', 'reads-from', 'depends-on', 'unknown']
 
 export const ITEM_LABEL = { assumption: 'Assumption', unknown: 'Unknown', question: 'Question' } as const

@@ -135,7 +135,9 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+  transition:
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out);
 }
 
 .lessonCard:focus-visible {

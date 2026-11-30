@@ -39,10 +39,7 @@ export const LIMITS = {
 
 const id = z
   .string()
-  .regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-    'must use lowercase letters, digits, and single hyphens, for example "rule-check"',
-  )
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must use lowercase letters, digits, and single hyphens, for example "rule-check"')
   .max(LIMITS.id)
 
 const text = (max: number) => z.string().trim().min(1, 'must not be empty').max(max)
@@ -59,12 +56,7 @@ const markdown = text(LIMITS.markdown)
  *
  * Code-derived and observed evidence are not supported in version 1.
  */
-export const SOURCE_KINDS = [
-  'agent-explanation',
-  'agent-proposal',
-  'documented-intent',
-  'user-stated',
-] as const
+export const SOURCE_KINDS = ['agent-explanation', 'agent-proposal', 'documented-intent', 'user-stated'] as const
 
 export const reference = z.strictObject({
   label: text(LIMITS.label),
@@ -82,15 +74,7 @@ export const source = z
     path: ['references'],
   })
 
-export const RELATIONSHIP_KINDS = [
-  'calls',
-  'sends-data-to',
-  'stores-in',
-  'reads-from',
-  'depends-on',
-  'triggers',
-  'unknown',
-] as const
+export const RELATIONSHIP_KINDS = ['calls', 'sends-data-to', 'stores-in', 'reads-from', 'depends-on', 'triggers', 'unknown'] as const
 
 const position = z.strictObject({
   x: z.number().finite().min(-LIMITS.coordinate).max(LIMITS.coordinate),

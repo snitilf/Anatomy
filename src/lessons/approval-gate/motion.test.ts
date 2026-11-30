@@ -186,13 +186,21 @@ describe('no teleport while visible', () => {
 })
 
 describe('commit timing', () => {
-  const to = (events: LessonEvent[]) => events.reduce<{ state: LessonState; pose: Pose }>((acc, e) => {
-    const played = play(e, acc.state, acc.pose)
-    return played ? { state: played.next, pose: end(played.run) } : acc
-  }, { state: initialState, pose: rest0() })
+  const to = (events: LessonEvent[]) =>
+    events.reduce<{ state: LessonState; pose: Pose }>(
+      (acc, e) => {
+        const played = play(e, acc.state, acc.pose)
+        return played ? { state: played.next, pose: end(played.run) } : acc
+      },
+      { state: initialState, pose: rest0() },
+    )
 
   it('commits a blocked send when the tab is at the blocker face', () => {
-    for (const [events, reach] of [[[], REACH_GATE], [['reject'], REACH_LOCK], [['approve', 'trySend'], REACH_LEDGER]] as const) {
+    for (const [events, reach] of [
+      [[], REACH_GATE],
+      [['reject'], REACH_LOCK],
+      [['approve', 'trySend'], REACH_LEDGER],
+    ] as const) {
       const { state, pose } = to([...events])
       const played = play('trySend', state, pose)
       if (!played) throw new Error('no run')

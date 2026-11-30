@@ -21,12 +21,7 @@ function Lesson({ id, part }: { id: string; part: string }) {
   return (
     <section className={styles.lessonSection} aria-label="Lesson">
       <h3 className="sr-only">Lesson</h3>
-      <button
-        type="button"
-        className={styles.lessonCard}
-        data-lesson-opener={part}
-        onClick={() => ui.openLesson(lesson.id, part)}
-      >
+      <button type="button" className={styles.lessonCard} data-lesson-opener={part} onClick={() => ui.openLesson(lesson.id, part)}>
         <GraduationCap className={styles.lessonIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
         <span className={styles.rowMain}>
           <span className={styles.rowTitle}>{lesson.title}</span>

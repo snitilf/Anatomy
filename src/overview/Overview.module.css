@@ -387,7 +387,9 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-3);
-  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+  transition:
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out);
 }
 
 .filter:focus-within {

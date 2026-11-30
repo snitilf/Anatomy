@@ -11,7 +11,19 @@ import styles from './CommandMenu.module.css'
 import { SELECTION_COMMANDS, selectionName } from './selectionSection'
 import { GROUP_ORDER, type Command, type CommandContext } from './types'
 
-function Row({ command, ctx, onRun, phone, inContext = false }: { command: Command; ctx: CommandContext; onRun: (c: Command) => void; phone: boolean; inContext?: boolean }) {
+function Row({
+  command,
+  ctx,
+  onRun,
+  phone,
+  inContext = false,
+}: {
+  command: Command
+  ctx: CommandContext
+  onRun: (c: Command) => void
+  phone: boolean
+  inContext?: boolean
+}) {
   const Icon = command.icon
   // A phone has no keys to press.
   const keys = phone ? undefined : command.keys?.[0]
@@ -68,7 +80,10 @@ function focusChosen(id: string | undefined, since = performance.now()) {
   const shown = box !== undefined && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight
   const late = performance.now() - since > FOCUS_WAIT_MS
   if (shown) heading?.focus({ preventScroll: true })
-  else if (late && id !== undefined) document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"], .react-flow__edge[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+  else if (late && id !== undefined)
+    document
+      .querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"], .react-flow__edge[data-id="${CSS.escape(id)}"]`)
+      ?.focus({ preventScroll: true })
   // Checked again on the next frame: the heading can be replaced as the panel renders, which drops focus to the page.
   if (performance.now() - since < FOCUS_WAIT_MS * 2) requestAnimationFrame(() => focusChosen(id, since))
 }
@@ -87,7 +102,9 @@ function MenuBody({ onClose }: { onClose: () => void }) {
   const name = selectionName(ctx)
   // What can be done with the selection comes first, once. The rest of the menu leaves those commands out.
   const here = name === undefined ? [] : SELECTION_COMMANDS.flatMap((id) => all.filter((c) => c.id === id && isEnabled(c, ctx) && isListed(c, ctx)))
-  const shown = all.filter((c) => isListed(c, ctx) && (typing || !c.searchOnly) && !(name !== undefined && (SELECTION_COMMANDS as readonly string[]).includes(c.id)))
+  const shown = all.filter(
+    (c) => isListed(c, ctx) && (typing || !c.searchOnly) && !(name !== undefined && (SELECTION_COMMANDS as readonly string[]).includes(c.id)),
+  )
   const go = (command: Command) => {
     onClose()
     // After the dialog has given focus back, so a command that moves focus keeps it.

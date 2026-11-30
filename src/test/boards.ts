@@ -29,7 +29,15 @@ export function generatedBoard(seed: number): Board {
   const looseCount = pick(5)
   const components = [
     ...Array.from({ length: looseCount }, (_, i) => ({ id: `l${i}`, label: `Loose ${i}`, summary: 'A part.', source: { kind: 'agent-explanation' as const } })),
-    ...Array.from({ length: groupCount }, (_, g) => Array.from({ length: 1 + pick(4) }, (_, i) => ({ id: `g${g}p${i}`, label: `Part ${g} ${i}`, summary: 'A part.', source: { kind: 'agent-explanation' as const }, group: `g${g}` }))).flat(),
+    ...Array.from({ length: groupCount }, (_, g) =>
+      Array.from({ length: 1 + pick(4) }, (_, i) => ({
+        id: `g${g}p${i}`,
+        label: `Part ${g} ${i}`,
+        summary: 'A part.',
+        source: { kind: 'agent-explanation' as const },
+        group: `g${g}`,
+      })),
+    ).flat(),
   ]
   const relationships = Array.from({ length: components.length + pick(components.length + 1) }, (_, i) => ({
     id: `r${i}`,

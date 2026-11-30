@@ -85,7 +85,10 @@ describe('README.md', () => {
       }
       expect(attr(source, 'srcset')).not.toBe(attr(img, 'src'))
       // A dark copy that is the light picture again would pass every check above.
-      expect(readFileSync(join(root, attr(source, 'srcset'))).equals(readFileSync(join(root, attr(img, 'src')))), 'the dark and light pictures are the same file').toBe(false)
+      expect(
+        readFileSync(join(root, attr(source, 'srcset'))).equals(readFileSync(join(root, attr(img, 'src')))),
+        'the dark and light pictures are the same file',
+      ).toBe(false)
     })
 
     it('has a width, and alt text of one plain sentence', () => {

@@ -104,9 +104,7 @@ function openDatabase(name: string, factory: IDBFactory): Promise<IDBDatabase> {
       }
     }
     request.onblocked = () => {
-      reject(
-        new StorageError('blocked', 'Local storage is in use by another tab. Close other Anatomy tabs and try again.'),
-      )
+      reject(new StorageError('blocked', 'Local storage is in use by another tab. Close other Anatomy tabs and try again.'))
     }
     request.onerror = () => {
       reject(toStorageError(request.error, 'Could not open local storage.'))
@@ -169,11 +167,23 @@ function transact<T>(
 }
 
 function createStore(db: IDBDatabase): BoardStore {
-  const getMeta = (key: string) => transact(db, [META], 'readonly', (tx) => tx.objectStore(META).get(key), ([request]): unknown => request?.result)
+  const getMeta = (key: string) =>
+    transact(
+      db,
+      [META],
+      'readonly',
+      (tx) => tx.objectStore(META).get(key),
+      ([request]): unknown => request?.result,
+    )
   const setMeta = (key: string, value: unknown) =>
-    transact(db, [META], 'readwrite', (tx) => (value === undefined ? tx.objectStore(META).delete(key) : tx.objectStore(META).put(value, key)), () => undefined)
+    transact(
+      db,
+      [META],
+      'readwrite',
+      (tx) => (value === undefined ? tx.objectStore(META).delete(key) : tx.objectStore(META).put(value, key)),
+      () => undefined,
+    )
   return {
-
     listBoards() {
       return transact(
         db,
@@ -214,11 +224,23 @@ function createStore(db: IDBDatabase): BoardStore {
 
     saveBoard(board) {
       const row: SavedBoard = { board, savedAt: new Date().toISOString() }
-      return transact(db, [BOARDS], 'readwrite', (tx) => tx.objectStore(BOARDS).put(row, board.id), () => undefined)
+      return transact(
+        db,
+        [BOARDS],
+        'readwrite',
+        (tx) => tx.objectStore(BOARDS).put(row, board.id),
+        () => undefined,
+      )
     },
 
     saveLayer(layer) {
-      return transact(db, [LAYERS], 'readwrite', (tx) => tx.objectStore(LAYERS).put(layer, layer.boardId), () => undefined)
+      return transact(
+        db,
+        [LAYERS],
+        'readwrite',
+        (tx) => tx.objectStore(LAYERS).put(layer, layer.boardId),
+        () => undefined,
+      )
     },
 
     deleteBoard(id) {

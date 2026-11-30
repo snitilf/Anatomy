@@ -20,7 +20,10 @@ describe('the notice for a new revision', () => {
   it('holds what the revision did, from the board that was open and what the user sent', () => {
     const board = refundBoard()
     let state = run(open(board), { type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'board' }, id: 'note-aaaaaa', now })
-    state = run(state, { type: 'feedbackSent', sent: { feedbackId: 'feedback-aaaaaa', baseRevision: 1, at: now.toISOString(), items: [{ id: 'note-aaaaaa', fingerprint: 'f' }] } })
+    state = run(state, {
+      type: 'feedbackSent',
+      sent: { feedbackId: 'feedback-aaaaaa', baseRevision: 1, at: now.toISOString(), items: [{ id: 'note-aaaaaa', fingerprint: 'f' }] },
+    })
     const revised = next(board, (b) => {
       b.components[0]!.summary = 'A new summary.'
       b.responses = { respondsTo: 'feedback-aaaaaa', items: [{ feedbackId: 'note-aaaaaa', status: 'answered', text: 'Because.', changed: [] }] }

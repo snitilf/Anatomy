@@ -167,7 +167,14 @@ function readableParts(data: unknown): ReferenceParts {
     const read = boardSchema.shape[key].safeParse(Object.hasOwn(record, key) ? record[key] : undefined)
     return read.success ? (read.data as Board[K]) : undefined
   }
-  return { id: field('id'), groups: field('groups'), components: field('components'), relationships: field('relationships'), items: field('items'), scenarios: field('scenarios') }
+  return {
+    id: field('id'),
+    groups: field('groups'),
+    components: field('components'),
+    relationships: field('relationships'),
+    items: field('items'),
+    scenarios: field('scenarios'),
+  }
 }
 
 interface ReferenceOptions {
@@ -388,9 +395,7 @@ function fromIssue(issue: z.core.$ZodIssue, data: unknown, ids: () => Set<string
 }
 
 export function formatPath(path: readonly PropertyKey[]): string {
-  return path
-    .map((key, i) => (typeof key === 'number' ? `[${key}]` : i === 0 ? String(key) : `.${String(key)}`))
-    .join('')
+  return path.map((key, i) => (typeof key === 'number' ? `[${key}]` : i === 0 ? String(key) : `.${String(key)}`)).join('')
 }
 
 function fail(path: string, code: ProblemCode, message: string): ParseResult {

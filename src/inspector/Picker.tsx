@@ -6,7 +6,6 @@ import buttons from '../app/buttons.module.css'
 import styles from './Picker.module.css'
 import type { PickerItem } from './pickerItems'
 
-
 /**
  * A button that opens a searchable list in a popover. Picking a row calls `onPick` and closes it.
  * `open` and `onOpenChange` let a command open it from the keyboard.
@@ -80,4 +79,3 @@ export function Picker({
     </Popover.Root>
   )
 }
-

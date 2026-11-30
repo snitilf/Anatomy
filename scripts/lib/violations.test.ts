@@ -13,7 +13,8 @@ type Browser = Window & { __anatomyViolation: (v: unknown) => Promise<void>; __a
 const browser = () => window as unknown as Browser
 
 /** What the browser does when the policy blocks something: it queues a `securitypolicyviolation` event. */
-const block = () => document.dispatchEvent(Object.assign(new Event('securitypolicyviolation'), { violatedDirective: 'connect-src', blockedURI: 'x', sample: '', sourceFile: '' }))
+const block = () =>
+  document.dispatchEvent(Object.assign(new Event('securitypolicyviolation'), { violatedDirective: 'connect-src', blockedURI: 'x', sample: '', sourceFile: '' }))
 
 describe('the page side of the recorder', () => {
   const calls: unknown[] = []
@@ -49,7 +50,9 @@ describe('the page side of the recorder', () => {
     answer = () => slow.promise
     block()
     let done = false
-    const flush = browser().__anatomyFlush().then(() => (done = true))
+    const flush = browser()
+      .__anatomyFlush()
+      .then(() => (done = true))
     await vi.advanceTimersByTimeAsync(1000)
     expect(done).toBe(false)
     slow.resolve()
@@ -63,7 +66,9 @@ describe('the page side of the recorder', () => {
     const slow = deferred()
     answer = () => slow.promise
     let done = false
-    const flush = browser().__anatomyFlush().then(() => (done = true))
+    const flush = browser()
+      .__anatomyFlush()
+      .then(() => (done = true))
     await vi.advanceTimersByTimeAsync(0)
     expect(calls).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(10)
@@ -79,7 +84,9 @@ describe('the page side of the recorder', () => {
     answer = () => answers.shift()!
     block()
     let done = false
-    const flush = browser().__anatomyFlush().then(() => (done = true))
+    const flush = browser()
+      .__anatomyFlush()
+      .then(() => (done = true))
     await vi.advanceTimersByTimeAsync(0)
     block()
     first.resolve()

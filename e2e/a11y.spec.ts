@@ -25,7 +25,9 @@ async function scan(page: Page, surface: string) {
   await settleMap(page)
   const everything = await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze()
   const contrast = await new AxeBuilder({ page }).withRules(['color-contrast']).exclude('[data-faded]').analyze()
-  return [...everything.violations, ...contrast.violations].map((v) => `${surface}: ${v.id} (${v.impact}) ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 110)}`).join(' | ')}`)
+  return [...everything.violations, ...contrast.violations].map(
+    (v) => `${surface}: ${v.id} (${v.impact}) ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 110)}`).join(' | ')}`,
+  )
 }
 
 /** The every-state board open on the map, in the color scheme and at the window size the test runs in. */
@@ -139,7 +141,9 @@ test('Skip to map takes focus onto a group in the far view, where the cards cann
   await expect(page.locator('[data-unit] button:focus, button[data-far-label]:focus')).toHaveCount(1)
 })
 
-test('a step from the arrow keys on the map moves focus to its card, which says how many connections it has, and the bar keeps its own focus', async ({ page }) => {
+test('a step from the arrow keys on the map moves focus to its card, which says how many connections it has, and the bar keeps its own focus', async ({
+  page,
+}) => {
   await open(page, REFUND)
   await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Play Approve and pay' }).click()
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
@@ -194,7 +198,7 @@ test.describe('focus in the panels after an action takes its row away', () => {
     await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
   })
 
-  test('Escape in a note field in Details puts focus back on the note\'s Edit button', async ({ page }) => {
+  test("Escape in a note field in Details puts focus back on the note's Edit button", async ({ page }) => {
     const sidebar = await openStates(page)
     await sidebar.getByRole('tab', { name: /^Details/ }).click()
     await pickPart(page, 'web-form')

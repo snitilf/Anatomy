@@ -58,12 +58,7 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
   const whatRef = useCutTitle(what)
   const select = row.select
   return (
-    <li
-      className={styles.row}
-      data-yours={row.yours}
-      data-side={row.side}
-      {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}
-    >
+    <li className={styles.row} data-yours={row.yours} data-side={row.side} {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}>
       {name === undefined ? (
         <span className={clsx(rowsCss.row, rowsCss.sm, styles.part, styles.gone)}>
           <Glyph className={styles.arrow} size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -102,17 +97,7 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
 }
 
 /** Inline label step after picking the target part for a new link. */
-function LabelForm({
-  partId,
-  to,
-  board,
-  onDone,
-}: {
-  partId: string
-  to: string
-  board: Board
-  onDone: () => void
-}) {
+function LabelForm({ partId, to, board, onDone }: { partId: string; to: string; board: Board; onDone: () => void }) {
   const dispatch = useAppDispatch()
   const proposals = useAppStore((s) => s.layer?.proposals ?? [])
   const [label, setLabel] = useState('')

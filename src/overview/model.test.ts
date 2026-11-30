@@ -3,7 +3,19 @@ import { emptyLayer } from '../layer/model'
 import { allBoards, urlShortenerBoard } from '../layer/testBoards'
 import { bundleGroups } from '../canvas/bundles'
 import { innerConnections } from './innerConnections'
-import { boardMeta, changeCounts, changeLine, filterGroups, isGoalClamped, partGroups, responseLine, rowSlots, scopeSlice, showRowSource, type PartRow } from './model'
+import {
+  boardMeta,
+  changeCounts,
+  changeLine,
+  filterGroups,
+  isGoalClamped,
+  partGroups,
+  responseLine,
+  rowSlots,
+  scopeSlice,
+  showRowSource,
+  type PartRow,
+} from './model'
 
 const none: ReadonlySet<string> = new Set()
 
@@ -11,7 +23,12 @@ describe('partGroups', () => {
   it('lists every part once, on every board, in the order of the board groups', () => {
     for (const board of allBoards()) {
       const groups = partGroups(board, emptyLayer(board.id), none)
-      expect(groups.flatMap((g) => g.rows).map((r) => r.id).sort()).toEqual(board.components.map((c) => c.id).sort())
+      expect(
+        groups
+          .flatMap((g) => g.rows)
+          .map((r) => r.id)
+          .sort(),
+      ).toEqual(board.components.map((c) => c.id).sort())
       const order = board.groups.map((g) => g.id).filter((id) => groups.some((g) => g.key === id))
       expect(groups.filter((g) => board.groups.some((x) => x.id === g.key)).map((g) => g.key)).toEqual(order)
     }
@@ -29,7 +46,10 @@ describe('partGroups', () => {
 
   it('puts the parts the user proposed last, under their own group', () => {
     const board = urlShortenerBoard()
-    const layer = { ...emptyLayer(board.id), proposals: [{ id: 'part-abc123', label: 'Rate limiter', summary: '', x: 0, y: 0, width: 100, height: 60, createdAt: '2026-11-01T00:00:00.000Z' }] }
+    const layer = {
+      ...emptyLayer(board.id),
+      proposals: [{ id: 'part-abc123', label: 'Rate limiter', summary: '', x: 0, y: 0, width: 100, height: 60, createdAt: '2026-11-01T00:00:00.000Z' }],
+    }
     const groups = partGroups(board, layer, none)
     expect(groups.at(-1)).toMatchObject({ key: 'yours', yours: true })
     expect(groups.at(-1)!.rows[0]).toMatchObject({ type: 'proposal', label: 'Rate limiter' })
@@ -103,7 +123,9 @@ describe('innerConnections', () => {
   it('names the group and lists the connection IDs', () => {
     const board = urlShortenerBoard()
     const group = board.groups[1]!.id
-    const inside = board.relationships.filter((r) => board.components.find((c) => c.id === r.from)?.group === group && board.components.find((c) => c.id === r.to)?.group === group)
+    const inside = board.relationships.filter(
+      (r) => board.components.find((c) => c.id === r.from)?.group === group && board.components.find((c) => c.id === r.to)?.group === group,
+    )
     const found = innerConnections(board, [], []).find((b) => b.a === `group:${group}`)
     expect(found?.connectionIds.sort()).toEqual(inside.map((r) => r.id).sort())
   })

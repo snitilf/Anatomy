@@ -20,7 +20,8 @@ export async function openStandInFolder(page: Page, file: string): Promise<Folde
   const text = await readFile(file, 'utf8')
   await page.addInitScript(
     ([key, body]) => {
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'project', files: { 'board.json': { text: body, lastModified: 1 } }, remembered: false }))
+      if (localStorage.getItem(key) === null)
+        localStorage.setItem(key, JSON.stringify({ name: 'project', files: { 'board.json': { text: body, lastModified: 1 } }, remembered: false }))
     },
     [FOLDER_KEY, text] as const,
   )
@@ -33,7 +34,10 @@ export async function openStandInFolder(page: Page, file: string): Promise<Folde
 
 /** The text of a file in the stand-in folder, as the agent left it. */
 export const standInFileText = (page: Page, name: string) =>
-  page.evaluate(([key, file]) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files[file]?.text, [FOLDER_KEY, name] as const)
+  page.evaluate(([key, file]) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files[file]?.text, [
+    FOLDER_KEY,
+    name,
+  ] as const)
 
 /** The layer the app has saved in the stand-in folder, or undefined before the first save. */
 export const storedLayer = (page: Page) =>
@@ -218,7 +222,7 @@ export const cardCenter = (page: Page, id: string) =>
   }, id)
 
 export const cardTransform = (page: Page, id: string) =>
-  page.evaluate((cardId) => (document.querySelector<HTMLElement>(`.react-flow__node-card[data-id="${cardId}"]`)?.style.transform ?? ''), id)
+  page.evaluate((cardId) => document.querySelector<HTMLElement>(`.react-flow__node-card[data-id="${cardId}"]`)?.style.transform ?? '', id)
 
 export const viewport = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
 
@@ -240,7 +244,10 @@ export async function pickConnection(page: Page, label: string) {
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await menu.getByRole('combobox').fill(label)
-  await menu.getByRole('option', { name: new RegExp(`^${label}`) }).first().click()
+  await menu
+    .getByRole('option', { name: new RegExp(`^${label}`) })
+    .first()
+    .click()
   await expect(menu).toBeHidden()
 }
 

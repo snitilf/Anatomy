@@ -46,7 +46,29 @@ import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLi
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, editedId, GraphCache, MANUAL_PREFIX, MARK_PREFIX, moveCard, type Geometry, type UserParts } from './buildGraph'
 import { MANUAL_LINE } from './kinds'
-import { boxInView, clampViewport, contentBounds, controlsBottom, coveredBottom, coveredRight, coveredTop, overlayBottom, fitBounds, mayReachFar, easeOutCubic, frameViewport, MAX_ZOOM, type Frame, moveCamera, stepZoom, toastPlace, viewportShowing, zoomAround, zoomLimits, type Limits } from './camera'
+import {
+  boxInView,
+  clampViewport,
+  contentBounds,
+  controlsBottom,
+  coveredBottom,
+  coveredRight,
+  coveredTop,
+  overlayBottom,
+  fitBounds,
+  mayReachFar,
+  easeOutCubic,
+  frameViewport,
+  MAX_ZOOM,
+  type Frame,
+  moveCamera,
+  stepZoom,
+  toastPlace,
+  viewportShowing,
+  zoomAround,
+  zoomLimits,
+  type Limits,
+} from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
 import { hiddenDetailText, type DetailLevel } from './far'
@@ -73,13 +95,19 @@ import { partRules, stepBackRules } from './emphasis'
 import { ZoomBar } from './ZoomBar'
 import { partStates, type ItemState } from '../status/state'
 
-const nodeTypes: NodeTypes = { card: CardNode, ghost: GhostNode, 'group-area': GroupNode, proposal: ProposalNode, 'mark-text': TextNode, 'mark-sticky': StickyNode }
+const nodeTypes: NodeTypes = {
+  card: CardNode,
+  ghost: GhostNode,
+  'group-area': GroupNode,
+  proposal: ProposalNode,
+  'mark-text': TextNode,
+  'mark-sticky': StickyNode,
+}
 const edgeTypes: EdgeTypes = { relationship: RelationshipEdge, 'manual-link': ManualEdge }
 const ARIA_LABELS = {
   'node.a11yDescription.keyboardDisabled': 'Press Enter to select this part. Then use the arrow keys to move it. Press Escape to go back to the overview.',
   'node.a11yDescription.default': 'Press Enter to select this part. Press Escape to go back to the overview.',
-  'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }: { direction: string; x: number; y: number }) =>
-    `Moved ${direction}. Position ${x}, ${y}.`,
+  'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }: { direction: string; x: number; y: number }) => `Moved ${direction}. Position ${x}, ${y}.`,
   'edge.a11yDescription.default': 'Press Enter to select this connection. Press Escape to go back to the overview.',
 }
 
@@ -116,7 +144,14 @@ interface UserLines {
 const rebuildFromRects = (v: View): View => fullView(v.board, v.base, v, v.rects, undefined, next(v.interaction, { type: 'rebuilt' }))
 
 /** `previous` is the map of the same board and links. Lines that nothing has moved into keep their place. */
-function fullView(board: Board, base: CardPlacement | undefined, user: UserLines, rects = placeAll(board, base, user.proposals), previous?: Geometry, interaction: Interaction = IDLE): View {
+function fullView(
+  board: Board,
+  base: CardPlacement | undefined,
+  user: UserLines,
+  rects = placeAll(board, base, user.proposals),
+  previous?: Geometry,
+  interaction: Interaction = IDLE,
+): View {
   const { links, proposals, reconnects } = user
   return { board, links, proposals, reconnects, base, rects, geometry: solve(board, rects, links, previous, reconnects), interaction }
 }
@@ -160,7 +195,15 @@ const SLICE_MS = 8
  * slices, so the commit that ends the build finds them kept.
  */
 function solveInSlices(view: View, reuse: boolean, bundles: boolean, done: (geometry: Geometry) => void): () => void {
-  const steps = buildSteps({ board: view.board, rects: view.rects, previous: reuse ? view.geometry : undefined, links: view.links, reconnects: view.reconnects, proposals: view.proposals, bundles })
+  const steps = buildSteps({
+    board: view.board,
+    rects: view.rects,
+    previous: reuse ? view.geometry : undefined,
+    links: view.links,
+    reconnects: view.reconnects,
+    proposals: view.proposals,
+    bundles,
+  })
   let frame = 0
   const run = () => {
     const start = performance.now()
@@ -229,26 +272,27 @@ const CROWDED_LINES = 20
 const CROWDED_RATIO = 1.5
 
 export function Canvas() {
-  const { board, positions, sizes, placed, links, notes, answers, kept, sent, marks, proposals, reconnects, selection, walkthrough, changes, previousBoard } = useAppStore(
-    useShallow((s) => ({
-      board: s.board,
-      positions: s.layer?.positions,
-      sizes: s.layer?.sizes,
-      placed: s.layer?.placed,
-      changes: s.changes,
-      previousBoard: s.previousBoard,
-      links: s.layer?.links,
-      notes: s.layer?.notes,
-      answers: s.layer?.answers,
-      kept: s.layer?.kept,
-      sent: s.layer?.sent,
-      marks: s.layer?.marks,
-      proposals: s.layer?.proposals,
-      reconnects: s.layer?.reconnects,
-      selection: s.selection,
-      walkthrough: s.walkthrough,
-    })),
-  )
+  const { board, positions, sizes, placed, links, notes, answers, kept, sent, marks, proposals, reconnects, selection, walkthrough, changes, previousBoard } =
+    useAppStore(
+      useShallow((s) => ({
+        board: s.board,
+        positions: s.layer?.positions,
+        sizes: s.layer?.sizes,
+        placed: s.layer?.placed,
+        changes: s.changes,
+        previousBoard: s.previousBoard,
+        links: s.layer?.links,
+        notes: s.layer?.notes,
+        answers: s.layer?.answers,
+        kept: s.layer?.kept,
+        sent: s.layer?.sent,
+        marks: s.layer?.marks,
+        proposals: s.layer?.proposals,
+        reconnects: s.layer?.reconnects,
+        selection: s.selection,
+        walkthrough: s.walkthrough,
+      })),
+    )
   const stored = useMemo(() => (positions && sizes ? { positions, sizes, placed } : undefined), [positions, sizes, placed])
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
@@ -279,7 +323,9 @@ export function Canvas() {
   const interaction = shown?.interaction
   useEffect(
     () =>
-      onTextMeasured(() => setView((v) => (v ? (isBusy(v.interaction) ? { ...v, interaction: next(v.interaction, { type: 'fontsLoaded' }) } : rebuildFromRects(v)) : v))),
+      onTextMeasured(() =>
+        setView((v) => (v ? (isBusy(v.interaction) ? { ...v, interaction: next(v.interaction, { type: 'fontsLoaded' }) } : rebuildFromRects(v)) : v)),
+      ),
     [],
   )
   useEffect(() => {
@@ -368,7 +414,10 @@ export function Canvas() {
   }, [])
 
   // The size of the map and its bottom overlay room, for the zoom limits. Read before the first paint and on every change.
-  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number; right?: number; zoom?: number | undefined }>({ width: 0, height: 0 })
+  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number; right?: number; zoom?: number | undefined }>({
+    width: 0,
+    height: 0,
+  })
   // When the hint goes from under a fitted view, the zoom limits keep the room it took, so the reader's view stays a
   // view they can zoom out to. The floor holds until Fit frames the board again, the zoom goes up to where Fit would
   // put it now, or the map changes size. From then on the lowest zoom is Fit's.
@@ -418,7 +467,11 @@ export function Canvas() {
     // While it is open the pan extent follows the zoom, in steps of a fiftieth so that a zoom does not rebuild it at every frame.
     const right = coveredRight()
     const zoom = right > 0 ? Math.round((flowRef.current?.getViewport().zoom ?? 1) * 50) / 50 : undefined
-    setMapSize((s) => (s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.zoom === zoom ? s : { width: r.width, height: r.height, top, bottom, right, zoom }))
+    setMapSize((s) =>
+      s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.zoom === zoom
+        ? s
+        : { width: r.width, height: r.height, top, bottom, right, zoom },
+    )
   }, [publishToast])
   useLayoutEffect(() => {
     const el = mapBox.current
@@ -470,7 +523,8 @@ export function Canvas() {
   // The lines of the far view run around the outside of the cards, so a fit that lands in the far view frames them too.
   // They are solved once for each layout and shared with the far layer below.
   const bundlesFor = useCallback(
-    (rects: Readonly<Record<string, Rect>>): Bundle[] => (board ? sharedBundles(board, rects, bundleGroups(board, links ?? [], reconnects ?? [], proposals ?? [])) : []),
+    (rects: Readonly<Record<string, Rect>>): Bundle[] =>
+      board ? sharedBundles(board, rects, bundleGroups(board, links ?? [], reconnects ?? [], proposals ?? [])) : [],
     [board, links, reconnects, proposals],
   )
   const routesBox = useCallback(
@@ -484,7 +538,9 @@ export function Canvas() {
             bundlesFor(solved).flatMap((b) => {
               const xs = b.points.map((p) => p.x)
               const ys = b.points.map((p) => p.y)
-              return xs.length === 0 ? [] : [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }]
+              return xs.length === 0
+                ? []
+                : [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }]
             }),
           )
         : undefined,
@@ -525,12 +581,16 @@ export function Canvas() {
     if (event) heading.current = undefined
   }, [])
   // A glide that lands is over: the camera is where it was going.
-  const onMoveEnd = useCallback((_event: MouseEvent | TouchEvent | null, at: Viewport) => {
-    // The drawer is open: the pan extent follows the zoom the view settled at.
-    if (coveredRight() > 0) measureMap()
-    const going = heading.current
-    if (going && Math.abs(at.x - going.viewport.x) <= 1 && Math.abs(at.y - going.viewport.y) <= 1 && Math.abs(at.zoom - going.viewport.zoom) <= 1e-3) heading.current = undefined
-  }, [measureMap])
+  const onMoveEnd = useCallback(
+    (_event: MouseEvent | TouchEvent | null, at: Viewport) => {
+      // The drawer is open: the pan extent follows the zoom the view settled at.
+      if (coveredRight() > 0) measureMap()
+      const going = heading.current
+      if (going && Math.abs(at.x - going.viewport.x) <= 1 && Math.abs(at.y - going.viewport.y) <= 1 && Math.abs(at.zoom - going.viewport.zoom) <= 1e-3)
+        heading.current = undefined
+    },
+    [measureMap],
+  )
   const camera = useMemo<CameraApi>(() => {
     const size = () => {
       const el = mapBox.current
@@ -585,7 +645,8 @@ export function Canvas() {
     const framing = (options: Frame) => {
       const room = size()
       const free = { ...room, bottom: room.bottom ?? 0 }
-      const limits = options.box && !options.readable ? zoomLimits(boundsRef.current, free) : zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, free), free)
+      const limits =
+        options.box && !options.readable ? zoomLimits(boundsRef.current, free) : zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, free), free)
       let framed: Frame = options
       if (options.readable) {
         const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room)
@@ -740,7 +801,11 @@ export function Canvas() {
     const { x, y, zoom } = flow.getViewport()
     const room = camera.size()
     const b = basePartsBounds
-    const out = b.x * zoom + x < -1 || b.y * zoom + y < room.top - 1 || (b.x + b.width) * zoom + x > room.width + 1 || (b.y + b.height) * zoom + y > room.height - (room.bottom ?? 0) + 1
+    const out =
+      b.x * zoom + x < -1 ||
+      b.y * zoom + y < room.top - 1 ||
+      (b.x + b.width) * zoom + x > room.width + 1 ||
+      (b.y + b.height) * zoom + y > room.height - (room.bottom ?? 0) + 1
     if (out) camera.zoom('fit')
   }, [board, solved, basePartsBounds, stillOpening, camera])
   const slot = useContext(CameraSlotContext)
@@ -764,7 +829,13 @@ export function Canvas() {
     }
     return counts
   }, [notes])
-  const noteStates = useMemo(() => (board && notes && answers ? partStates(board, { notes, answers, kept: kept ?? [], sent, proposals: proposals ?? [] }) : new Map<string, { state: ItemState; count: number }>()), [board, notes, answers, kept, sent, proposals])
+  const noteStates = useMemo(
+    () =>
+      board && notes && answers
+        ? partStates(board, { notes, answers, kept: kept ?? [], sent, proposals: proposals ?? [] })
+        : new Map<string, { state: ItemState; count: number }>(),
+    [board, notes, answers, kept, sent, proposals],
+  )
   /** A text or sticky note being dragged or resized, until it is dropped. */
   const [moving, setMoving] = useState<UserParts['moving']>(undefined)
   const movingRef = useRef(moving)
@@ -793,7 +864,23 @@ export function Canvas() {
   const graph = useMemo(
     () =>
       board && rectsNow && geometryNow
-        ? assembleGraph(board, rectsNow, geometryNow, selection, step?.lit, links ?? [], noteCounts, cache, held, pushed, user, far, noteStates, revision, arriving)
+        ? assembleGraph(
+            board,
+            rectsNow,
+            geometryNow,
+            selection,
+            step?.lit,
+            links ?? [],
+            noteCounts,
+            cache,
+            held,
+            pushed,
+            user,
+            far,
+            noteStates,
+            revision,
+            arriving,
+          )
         : undefined,
     [board, rectsNow, geometryNow, held, selection, step, links, noteCounts, noteStates, cache, pushed, user, far, revision, arriving],
   )
@@ -819,8 +906,7 @@ export function Canvas() {
       if (geometryNow.edges.get(r.id)?.cheap || geometryNow.edges.get(editedId(r.id))?.cheap) hiddenLines.add(r.id)
     }
     if (held === undefined && hiddenLines.size === 0) return out
-    const attached = (end: MarkEnd) =>
-      (end.type === 'part' && end.id === held) || (end.type === 'relationship' && hiddenLines.has(end.id))
+    const attached = (end: MarkEnd) => (end.type === 'part' && end.id === held) || (end.type === 'relationship' && hiddenLines.has(end.id))
     for (const m of marks ?? []) if (m.kind === 'arrow' && (attached(m.from) || attached(m.to))) out.add(m.id)
     return out
   }, [geometryNow, held, board, marks])
@@ -828,10 +914,7 @@ export function Canvas() {
   // The bundled lines are solved once for each layout of the cards, and only while the far view shows. A card in hand
   // leaves the last ones where they are until the build that follows the drop.
   const solvedRects = geometryNow?.solved
-  const bundles = useMemo(
-    () => (far && solvedRects ? bundlesFor(solvedRects) : []),
-    [far, solvedRects, bundlesFor],
-  )
+  const bundles = useMemo(() => (far && solvedRects ? bundlesFor(solvedRects) : []), [far, solvedRects, bundlesFor])
   const farGroups = useMemo<FarGroup[]>(
     () =>
       far && board && geometryNow
@@ -869,7 +952,10 @@ export function Canvas() {
         : [],
     [far, board, rectsNow, proposals, selectedPart, selectedProposal, stepParts],
   )
-  const spotlit = !step && held === undefined && (selection?.type === 'component' || selection?.type === 'relationship' || selection?.type === 'link' || selection?.type === 'bundle')
+  const spotlit =
+    !step &&
+    held === undefined &&
+    (selection?.type === 'component' || selection?.type === 'relationship' || selection?.type === 'link' || selection?.type === 'bundle')
   /** Frames a group, at a zoom where its cards show their text. */
   const pickGroup = useCallback(
     (id: string) => {
@@ -965,7 +1051,11 @@ export function Canvas() {
       if (held.cancelled) return
       held.cancelled = true
       guides.current?.hide()
-      setView((v) => (v && isHolding(v.interaction) ? { ...v, rects: held.before.rects, geometry: held.before.geometry, interaction: next(v.interaction, { type: 'escape' }) } : v))
+      setView((v) =>
+        v && isHolding(v.interaction)
+          ? { ...v, rects: held.before.rects, geometry: held.before.geometry, interaction: next(v.interaction, { type: 'escape' }) }
+          : v,
+      )
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -988,17 +1078,20 @@ export function Canvas() {
   const stepKey = step ? `${step.scenario.id}:${step.index}` : undefined
 
   /** Picks a card up: remembers the map for Escape, and the other cards in view for the guides. */
-  const pickUp = useCallback((id: string, kind: Hold['kind']) => {
-    const before = viewRef.current
-    if (!before) return
-    const flow = flowRef.current
-    const viewport = flow?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
-    const size = camera.size()
-    const others = Object.entries(before.rects).flatMap(([other, r]) => (other === id ? [] : [r]))
-    hold.current = { id, kind, before, cancelled: false, targets: new SnapTargets(inView(others, viewport, size)), reach: SNAP_PX / viewport.zoom }
-    if (hoverStyle.current) hoverStyle.current.textContent = ''
-    setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', id, kind }) } : v))
-  }, [camera])
+  const pickUp = useCallback(
+    (id: string, kind: Hold['kind']) => {
+      const before = viewRef.current
+      if (!before) return
+      const flow = flowRef.current
+      const viewport = flow?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
+      const size = camera.size()
+      const others = Object.entries(before.rects).flatMap(([other, r]) => (other === id ? [] : [r]))
+      hold.current = { id, kind, before, cancelled: false, targets: new SnapTargets(inView(others, viewport, size)), reach: SNAP_PX / viewport.zoom }
+      if (hoverStyle.current) hoverStyle.current.textContent = ''
+      setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', id, kind }) } : v))
+    },
+    [camera],
+  )
 
   /** Lets go of the card in hand. Returns the hold, unless Escape cancelled it. */
   const letGo = useCallback((): Hold | undefined => {
@@ -1109,9 +1202,12 @@ export function Canvas() {
     [dispatch, pickUp, letGo, showPushed, store, markNodeChange],
   )
 
-  const onDragStart = useCallback((_: unknown, node: { id: string }) => {
-    if (!node.id.startsWith(MARK_PREFIX)) pickUp(node.id, 'drag')
-  }, [pickUp])
+  const onDragStart = useCallback(
+    (_: unknown, node: { id: string }) => {
+      if (!node.id.startsWith(MARK_PREFIX)) pickUp(node.id, 'drag')
+    },
+    [pickUp],
+  )
 
   /**
    * A press that moved a little is a click to the reader, but React Flow already took it for a drag and drops the click.
@@ -1136,7 +1232,16 @@ export function Canvas() {
         setMoving(undefined)
         const id = node.id.slice(MARK_PREFIX.length)
         const mark = store.getState().layer?.marks.find((m) => m.id === id)
-        if (done?.id === id && mark) dispatch({ type: 'markChanged', id, mark: translateMark(mark, done.x - (mark.kind === 'stroke' || mark.kind === 'arrow' ? 0 : mark.x), done.y - (mark.kind === 'stroke' || mark.kind === 'arrow' ? 0 : mark.y)) })
+        if (done?.id === id && mark)
+          dispatch({
+            type: 'markChanged',
+            id,
+            mark: translateMark(
+              mark,
+              done.x - (mark.kind === 'stroke' || mark.kind === 'arrow' ? 0 : mark.x),
+              done.y - (mark.kind === 'stroke' || mark.kind === 'arrow' ? 0 : mark.y),
+            ),
+          })
         return
       }
       const held = letGo()
@@ -1316,7 +1421,8 @@ export function Canvas() {
       const existing = at.id ? layer.marks.find((m) => m.id === at.id) : undefined
       if (existing && (existing.kind === 'text' || existing.kind === 'sticky')) {
         if (existing.kind === 'text' && !text) dispatch({ type: 'markDeleted', id: existing.id })
-        else if (text !== existing.text) dispatch({ type: 'markChanged', id: existing.id, mark: { ...existing, text, ...(existing.kind === 'text' && typed.size ? typed.size : {}) } })
+        else if (text !== existing.text)
+          dispatch({ type: 'markChanged', id: existing.id, mark: { ...existing, text, ...(existing.kind === 'text' && typed.size ? typed.size : {}) } })
         return
       }
       if (!text) return
@@ -1370,7 +1476,12 @@ export function Canvas() {
           ]
         : []
     if (selection.type === 'relationship' || selection.type === 'link') {
-      const key = selection.type === 'link' ? `${MANUAL_PREFIX}${selection.id}` : geometryNow.edges.has(editedId(selection.id)) && reconnects?.some((r) => r.relationshipId === selection.id) ? editedId(selection.id) : selection.id
+      const key =
+        selection.type === 'link'
+          ? `${MANUAL_PREFIX}${selection.id}`
+          : geometryNow.edges.has(editedId(selection.id)) && reconnects?.some((r) => r.relationshipId === selection.id)
+            ? editedId(selection.id)
+            : selection.id
       const points = geometryNow.edges.get(key)?.points
       return points && points.length > 1 ? pair(selection.type, selection.id, points[0], points[points.length - 1]) : []
     }
@@ -1385,7 +1496,8 @@ export function Canvas() {
   const editingItem = useMemo(() => {
     if (!editing?.id) return undefined
     const mark = marks?.find((m) => m.id === editing.id)
-    if (mark && (mark.kind === 'text' || mark.kind === 'sticky')) return { initial: { text: mark.text }, size: mark.kind === 'sticky' ? { width: mark.width, height: mark.height } : undefined }
+    if (mark && (mark.kind === 'text' || mark.kind === 'sticky'))
+      return { initial: { text: mark.text }, size: mark.kind === 'sticky' ? { width: mark.width, height: mark.height } : undefined }
     const proposal = proposals?.find((p) => p.id === editing.id)
     return proposal ? { initial: { label: proposal.label, summary: proposal.summary }, size: { width: proposal.width, height: proposal.height } } : undefined
   }, [editing, marks, proposals])
@@ -1464,14 +1576,41 @@ export function Canvas() {
           <KeepInLimits limits={limits} opening={stillOpening} />
           <LabelMode crowded={crowded} onChange={setQuiet} />
           <DetailMode onChange={setDetail} />
-          {far && <FarLayer groups={farGroups} bundles={bundles} tiles={farTiles} starts={farStarts} lit={farLit} selected={selection?.type === 'bundle' ? selection.id : undefined} selectedEnds={selectedEnds} words={describeBundle} onPick={pickGroup} onOpen={openBundle} />}
+          {far && (
+            <FarLayer
+              groups={farGroups}
+              bundles={bundles}
+              tiles={farTiles}
+              starts={farStarts}
+              lit={farLit}
+              selected={selection?.type === 'bundle' ? selection.id : undefined}
+              selectedEnds={selectedEnds}
+              words={describeBundle}
+              onPick={pickGroup}
+              onOpen={openBundle}
+            />
+          )}
           <SnapGuides ref={guides} />
-          <InkLayer marks={marks ?? []} scene={scene} selected={selection?.type === 'mark' ? selection.id : undefined} interactive={activeTool === 'select'} onSelect={onInkSelect} onMoved={onInkMoved} hidden={hiddenArrows}>
+          <InkLayer
+            marks={marks ?? []}
+            scene={scene}
+            selected={selection?.type === 'mark' ? selection.id : undefined}
+            interactive={activeTool === 'select'}
+            onSelect={onInkSelect}
+            onMoved={onInkMoved}
+            hidden={hiddenArrows}
+          >
             {handles.length > 0 && <EndHandles handles={handles} onDrop={onEndDrop} tip={endTip} />}
           </InkLayer>
           {isDrawing(activeTool) && <DrawSurface tool={activeTool} scene={getScene} onDrawn={onDrawn} />}
           {editing && (!editing.id || editingItem) && (
-            <Editor key={`${editing.kind}:${editing.id ?? `${editing.x},${editing.y}`}`} editing={editing} initial={editingItem?.initial ?? {}} size={editingItem?.size} onDone={onTyped} />
+            <Editor
+              key={`${editing.kind}:${editing.id ?? `${editing.x},${editing.y}`}`}
+              editing={editing}
+              initial={editingItem?.initial ?? {}}
+              size={editingItem?.size}
+              onDone={onTyped}
+            />
           )}
           {!step && !phone && <Toolbar />}
           <SpaceHand />

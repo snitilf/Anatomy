@@ -82,7 +82,14 @@ describe('useRouteBox', () => {
 
   it('gives no box for a new board that the fit cannot reach the far view on', () => {
     const { hook } = setup(false)
-    hook.rerender({ ...props(vi.fn(() => box(9)), false, 'b'), wanted: false })
+    hook.rerender({
+      ...props(
+        vi.fn(() => box(9)),
+        false,
+        'b',
+      ),
+      wanted: false,
+    })
     expect(hook.result.current.box).toBeUndefined()
   })
 

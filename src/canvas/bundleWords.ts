@@ -48,7 +48,11 @@ export interface BundleWords {
  * How a bundle reads: its ends in the order of the board's groups, with an arrow for the way its connections run
  * (→ from the first to the second, ← the other way, ↔ both ways).
  */
-export function bundleWords(board: Board, proposals: Proposals, pair: Pick<Pair, 'a' | 'b' | 'ab' | 'ba' | 'count'> & Partial<Pick<Pair, 'yours'>>): BundleWords {
+export function bundleWords(
+  board: Board,
+  proposals: Proposals,
+  pair: Pick<Pair, 'a' | 'b' | 'ab' | 'ba' | 'count'> & Partial<Pick<Pair, 'yours'>>,
+): BundleWords {
   const swap = endRank(board, pair.a) > endRank(board, pair.b)
   const [one, two] = swap ? [pair.b, pair.a] : [pair.a, pair.b]
   const way = wayOf(swap ? pair.ba : pair.ab, swap ? pair.ab : pair.ba)

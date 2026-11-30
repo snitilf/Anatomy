@@ -56,7 +56,15 @@ describe('Segmented as tabs', () => {
   })
 
   it('names the panel a tab controls', () => {
-    render(<Harness kind="tabs" options={[{ value: 'map', label: 'Map', controls: 'map-panel' }, { value: 'overview', label: 'Overview' }]} />)
+    render(
+      <Harness
+        kind="tabs"
+        options={[
+          { value: 'map', label: 'Map', controls: 'map-panel' },
+          { value: 'overview', label: 'Overview' },
+        ]}
+      />,
+    )
     expect(screen.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-controls', 'map-panel')
   })
 })

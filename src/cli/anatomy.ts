@@ -81,7 +81,19 @@ function parseText(command: 'topic' | 'schema', rest: readonly string[]): { comm
 
 function parseArgs(args: readonly string[]): Options | string {
   const [first, ...rest] = args
-  const options: Options = { command: 'help', file: undefined, ids: [], json: false, strict: false, board: undefined, base: undefined, cascade: false, dryRun: false, bump: false, fix: false }
+  const options: Options = {
+    command: 'help',
+    file: undefined,
+    ids: [],
+    json: false,
+    strict: false,
+    board: undefined,
+    base: undefined,
+    cascade: false,
+    dryRun: false,
+    bump: false,
+    fix: false,
+  }
   if (first === undefined || first === 'help' || first === '--help' || first === '-h') return options
   if (!COMMANDS.includes(first)) return `Unknown command "${first}".`
   options.command = first as Options['command']
@@ -102,12 +114,10 @@ function parseArgs(args: readonly string[]): Options | string {
     } else if (arg === '--fix') {
       if (first !== 'fmt') return '"--fix" works only with fmt.'
       options.fix = true
-    }
-    else if (arg === '--bump') {
+    } else if (arg === '--bump') {
       if (first !== 'fmt') return '"--bump" works only with fmt.'
       options.bump = true
-    }
-    else if (name === '--board' || name === '--base') {
+    } else if (name === '--board' || name === '--base') {
       const value = inline ?? rest[++i]
       if (value === undefined) return `"${name}" needs a value.`
       if (name === '--board') options.board = value
@@ -132,12 +142,21 @@ function runTopic(name: string | undefined, io: CliIo): CliResult {
   const guide = io.guide?.()
   if (guide === undefined) return { code: 2, stdout: '', stderr: 'This copy of the tool has no topics. Read the files in .anatomy/guide/ instead.\n' }
   if (name === undefined) {
-    return { code: 0, stdout: `Print a topic with: ${io.invocation} topic <name>\nEach topic is also the file .anatomy/guide/<name>.md.\n\n${topicIndex()}\n`, stderr: '' }
+    return {
+      code: 0,
+      stdout: `Print a topic with: ${io.invocation} topic <name>\nEach topic is also the file .anatomy/guide/<name>.md.\n\n${topicIndex()}\n`,
+      stderr: '',
+    }
   }
   const topic = splitGuide(guide).find((t) => t.name === name)
   if (topic !== undefined) return { code: 0, stdout: topic.text, stderr: '' }
   // The names are few and short, so a typo of two letters, such as "aks", still finds its topic.
-  const near = name.length > 2 && name.length <= 40 ? TOPICS.map((t) => ({ name: t.name, d: editDistance(name, t.name, 2) })).filter((t) => t.d <= 2).sort((a, b) => a.d - b.d)[0]?.name : undefined
+  const near =
+    name.length > 2 && name.length <= 40
+      ? TOPICS.map((t) => ({ name: t.name, d: editDistance(name, t.name, 2) }))
+          .filter((t) => t.d <= 2)
+          .sort((a, b) => a.d - b.d)[0]?.name
+      : undefined
   const names = TOPICS.map((t) => t.name).join(', ')
   return { code: 2, stdout: '', stderr: `${clip(`Unknown topic "${name}".`)}${near === undefined ? '' : ` Did you mean "${near}"?`} Topics: ${names}.\n` }
 }
@@ -157,7 +176,12 @@ function runId(label: string, boardFile: string | undefined, json: boolean, io: 
     }
   }
   const id = makeId(label, taken)
-  if (id === undefined) return { code: 2, stdout: '', stderr: `${clip(`${safe(JSON.stringify(label.slice(0, 80)))} has no letters or digits to make an ID from.`)} Use a-z and 0-9.\n` }
+  if (id === undefined)
+    return {
+      code: 2,
+      stdout: '',
+      stderr: `${clip(`${safe(JSON.stringify(label.slice(0, 80)))} has no letters or digits to make an ID from.`)} Use a-z and 0-9.\n`,
+    }
   return { code: 0, stdout: json ? `${jsonLine({ id })}\n` : `${id}\n`, stderr: '' }
 }
 
@@ -195,7 +219,14 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   if (options.command === 'stale') return runStale({ board: options.board, json: options.json }, io)
   if (options.command === 'id') return runId(options.file ?? '', options.board, options.json, io)
   if (options.command === 'apply') {
-    const apply: ApplyOptions = { patch: options.file, board: options.board, base: options.base, cascade: options.cascade, dryRun: options.dryRun, json: options.json }
+    const apply: ApplyOptions = {
+      patch: options.file,
+      board: options.board,
+      base: options.base,
+      cascade: options.cascade,
+      dryRun: options.dryRun,
+      json: options.json,
+    }
     return runApply(apply, io)
   }
 
@@ -248,7 +279,8 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     if (!final.ok) {
       const bytes = new TextEncoder().encode(next).length.toLocaleString('en-US')
       const limit = LIMITS.fileBytes.toLocaleString('en-US')
-      const formattedSize = (e: BoardProblem) => (e.code === 'file-too-large' ? { ...e, message: `Formatted, the board would be ${bytes} bytes. The limit is ${limit} bytes.` } : e)
+      const formattedSize = (e: BoardProblem) =>
+        e.code === 'file-too-large' ? { ...e, message: `Formatted, the board would be ${bytes} bytes. The limit is ${limit} bytes.` } : e
       result = { ...final, errors: final.errors.map(formattedSize) }
       board = undefined
       bumped = undefined
@@ -272,10 +304,22 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   if (result.ok) {
     const feedbackPath = io.sibling(file, 'feedback.json')
     const feedbackFile = feedbackPath === file ? undefined : io.read(feedbackPath)
-    const feedback = feedbackFile === undefined || (!feedbackFile.ok && feedbackFile.missing) ? undefined : feedbackFile.ok ? (readFeedback(feedbackFile.text) ?? 'unreadable') : 'unreadable'
+    const feedback =
+      feedbackFile === undefined || (!feedbackFile.ok && feedbackFile.missing)
+        ? undefined
+        : feedbackFile.ok
+          ? (readFeedback(feedbackFile.text) ?? 'unreadable')
+          : 'unreadable'
     // Feedback warnings come first, so the cap below never hides them.
     const current = board ?? result.board
-    warnings = [...feedbackAdvice(current, feedback), ...revisionAdvice(current, lastRevision === undefined ? undefined : { revision: lastRevision, file: lastFile }), ...result.warnings, ...boardAdvice(current), ...explanationAdvice(current), ...firstBoardAdvice(current)]
+    warnings = [
+      ...feedbackAdvice(current, feedback),
+      ...revisionAdvice(current, lastRevision === undefined ? undefined : { revision: lastRevision, file: lastFile }),
+      ...result.warnings,
+      ...boardAdvice(current),
+      ...explanationAdvice(current),
+      ...firstBoardAdvice(current),
+    ]
   } else {
     // A note on an ID that --fix left alone says why, in place of the usual hint.
     errors = result.errors.filter((e) => e.code !== 'more-problems').map((e) => (notes.has(e.path) ? { ...e, hint: must(notes.get(e.path)) } : e))
@@ -296,7 +340,11 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       ...(bumped === undefined ? {} : { bumped }),
       ...(options.command === 'fmt' ? { dryRun: options.dryRun } : {}),
       // The fixes made, or in a dry run the ones it would make. When it writes nothing, only how many it could make.
-      ...(fixes === undefined ? {} : result.ok ? { fixes: fixes.map((f) => (f.was === undefined ? f : { ...f, was: cutText(f.was, 80) })) } : { fixable: fixes.length }),
+      ...(fixes === undefined
+        ? {}
+        : result.ok
+          ? { fixes: fixes.map((f) => (f.was === undefined ? f : { ...f, was: cutText(f.was, 80) })) }
+          : { fixable: fixes.length }),
       errors: errors.map(plain),
       omittedErrors,
       warnings: warnings.map(plain),
@@ -309,7 +357,8 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   const fixCount = fixes?.length ?? 0
   const fixed = result.ok && fixCount > 0
   if (formatted === true && options.dryRun) status.push('dry run, nothing written', fixed ? `would fix ${count(fixCount, 'ID')}` : 'would format')
-  else if (formatted !== undefined) status.push(fixed ? `fixed ${count(fixCount, 'ID')}` : formatted ? 'formatted' : options.fix ? 'nothing to fix' : 'already formatted')
+  else if (formatted !== undefined)
+    status.push(fixed ? `fixed ${count(fixCount, 'ID')}` : formatted ? 'formatted' : options.fix ? 'nothing to fix' : 'already formatted')
   else if (options.fix) status.push('not changed')
   if (result.ok) {
     status.push(bumped === undefined ? `valid, revision ${result.board.revision}` : `valid, revision ${bumped.from} to ${bumped.to}`)

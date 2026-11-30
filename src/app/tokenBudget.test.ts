@@ -59,12 +59,15 @@ describe('the agent README size', () => {
 })
 
 const examples = Object.fromEntries(
-  Object.entries(import.meta.glob('../examples/*.board.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([path, text]) => [
-    path.slice(path.lastIndexOf('/') + 1),
-    text,
-  ]),
+  Object.entries(import.meta.glob('../examples/*.board.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(
+    ([path, text]) => [path.slice(path.lastIndexOf('/') + 1), text],
+  ),
 )
-const outputs = cliOutputs(examples, { guide: guideText, fields: fieldsText }).map((o) => ({ name: o.name, characters: o.text.length, tokens: estimateTokens(o.text, o.kind) }))
+const outputs = cliOutputs(examples, { guide: guideText, fields: fieldsText }).map((o) => ({
+  name: o.name,
+  characters: o.text.length,
+  tokens: estimateTokens(o.text, o.kind),
+}))
 
 describe('the anatomy tool output size', () => {
   it('has a baseline for every measured output, and no stale ones', () => {
@@ -73,8 +76,12 @@ describe('the anatomy tool output size', () => {
 
   it.each(outputs.map((o) => [o.name, o] as const))('keeps "%s" within 5 percent of its baseline and under the hard cap', (name, output) => {
     const base = baseline.cli[name]!
-    expect(output.characters, 'output grew; edit tokens.baseline.json if the growth is intended').toBeLessThanOrEqual(Math.floor(base.characters * (1 + baseline.allowedGrowth)))
-    expect(output.characters, 'output shrank; lower the baseline in tokens.baseline.json').toBeGreaterThanOrEqual(Math.ceil(base.characters * (1 - baseline.allowedGrowth)))
+    expect(output.characters, 'output grew; edit tokens.baseline.json if the growth is intended').toBeLessThanOrEqual(
+      Math.floor(base.characters * (1 + baseline.allowedGrowth)),
+    )
+    expect(output.characters, 'output shrank; lower the baseline in tokens.baseline.json').toBeGreaterThanOrEqual(
+      Math.ceil(base.characters * (1 - baseline.allowedGrowth)),
+    )
     expect(output.characters).toBeLessThanOrEqual(baseline.cliHardCap.characters)
     expect(output.tokens).toBeLessThanOrEqual(baseline.cliHardCap.tokens)
   })

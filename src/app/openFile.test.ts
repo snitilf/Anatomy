@@ -18,16 +18,19 @@ const tooBig = (bytes: number) => {
 }
 
 describe('readFileText', () => {
-  it.each([LIMITS.fileBytes * 2 + 1, 300_000_000])('does not read a %i byte file, and gives the message the app gives for a file that is too large', async (size) => {
-    const { file, text } = fakeFile(size)
-    const result = await readFileText(file)
-    expect(text).not.toHaveBeenCalled()
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    // Only the boundary size is built as text to compare. A huge file is never built in a test.
-    if (size === LIMITS.fileBytes * 2 + 1) expect(result.message).toBe(tooBig(size))
-    else expect(result.message).toBe('This file is 300 MB. Anatomy opens files up to 2 MB.')
-  })
+  it.each([LIMITS.fileBytes * 2 + 1, 300_000_000])(
+    'does not read a %i byte file, and gives the message the app gives for a file that is too large',
+    async (size) => {
+      const { file, text } = fakeFile(size)
+      const result = await readFileText(file)
+      expect(text).not.toHaveBeenCalled()
+      expect(result.ok).toBe(false)
+      if (result.ok) return
+      // Only the boundary size is built as text to compare. A huge file is never built in a test.
+      if (size === LIMITS.fileBytes * 2 + 1) expect(result.message).toBe(tooBig(size))
+      else expect(result.message).toBe('This file is 300 MB. Anatomy opens files up to 2 MB.')
+    },
+  )
 
   it('reads a file at the limit as before', async () => {
     const file = new File(['{"a":1}'], 'ok.json')

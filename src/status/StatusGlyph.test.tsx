@@ -20,7 +20,10 @@ describe('StatusGlyph', () => {
   it('draws every state differently', () => {
     const shapes = ITEM_STATES.map((state) => {
       const { container, unmount } = render(<StatusGlyph state={state} />)
-      const html = container.querySelector('svg')!.innerHTML.replace(/id="[^"]*"/g, '').replace(/url\(#[^)]*\)/g, '')
+      const html = container
+        .querySelector('svg')!
+        .innerHTML.replace(/id="[^"]*"/g, '')
+        .replace(/url\(#[^)]*\)/g, '')
       unmount()
       return html
     })

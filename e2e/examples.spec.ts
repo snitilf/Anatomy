@@ -26,7 +26,12 @@ test.describe('the examples load when the user opens one', () => {
         .poll(() =>
           page.evaluate(() => {
             const done = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((e) => e.responseEnd > 0).map((e) => e.name)
-            return [/\/Canvas-[^/]*\.js$/, /\/anatomy\.board-[^/]*\.js$/, /\/claude-code-harness\.board-[^/]*\.js$/, /\/how-an-llm-works\.board-[^/]*\.js$/].every((re) => done.some((n) => re.test(n)))
+            return [
+              /\/Canvas-[^/]*\.js$/,
+              /\/anatomy\.board-[^/]*\.js$/,
+              /\/claude-code-harness\.board-[^/]*\.js$/,
+              /\/how-an-llm-works\.board-[^/]*\.js$/,
+            ].every((re) => done.some((n) => re.test(n)))
           }),
         )
         .toBe(true)

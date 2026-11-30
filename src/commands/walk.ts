@@ -64,7 +64,9 @@ export function walkStep(board: Board, layer: Parts, selection: Selection | unde
     if (move === 'next' || move === 'previous') return undefined
     const here = endOf(board, layer, selection, move === 'target' ? 'to' : 'from')
     const other = endOf(board, layer, selection, move === 'target' ? 'from' : 'to')
-    return here && other && isPart(board, layer, here) ? { selection: partSelection(board, here), trail: { at: here, from: other, via: move === 'target' ? 'out' : 'in' } } : undefined
+    return here && other && isPart(board, layer, here)
+      ? { selection: partSelection(board, here), trail: { at: here, from: other, via: move === 'target' ? 'out' : 'in' } }
+      : undefined
   }
   const at = selection.id
   if (!isPart(board, layer, at)) return undefined

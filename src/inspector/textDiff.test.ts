@@ -9,7 +9,10 @@ const wellFormed = (text: string) => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\
 describe('diffText', () => {
   it('has nothing to mark in two empty texts or two identical ones', () => {
     expect(diffText('', '')).toEqual({ before: [], after: [] })
-    expect(diffText('Same words.', 'Same words.')).toEqual({ before: [{ text: 'Same words.', changed: false }], after: [{ text: 'Same words.', changed: false }] })
+    expect(diffText('Same words.', 'Same words.')).toEqual({
+      before: [{ text: 'Same words.', changed: false }],
+      after: [{ text: 'Same words.', changed: false }],
+    })
   })
 
   it('marks everything of a text that was added or removed whole', () => {
@@ -48,7 +51,13 @@ describe('diffText', () => {
   })
 
   it('keeps every character of both texts', () => {
-    for (const [a, b] of [['a b c', 'a x c'], ['', 'x'], ['x', ''], ['one two', 'one two three'], ['  lead', 'lead']] as const) {
+    for (const [a, b] of [
+      ['a b c', 'a x c'],
+      ['', 'x'],
+      ['x', ''],
+      ['one two', 'one two three'],
+      ['  lead', 'lead'],
+    ] as const) {
       const d = diffText(a, b)
       expect(join(d.before)).toBe(a)
       expect(join(d.after)).toBe(b)

@@ -107,7 +107,16 @@ function outlineOf(mark: Extract<Mark, { kind: 'stroke' | 'rect' | 'ellipse' }>)
     return { path: mark.points, closed }
   }
   const { x, y, width, height } = mark
-  if (mark.kind === 'rect') return { path: [{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }], closed: true }
+  if (mark.kind === 'rect')
+    return {
+      path: [
+        { x, y },
+        { x: x + width, y },
+        { x: x + width, y: y + height },
+        { x, y: y + height },
+      ],
+      closed: true,
+    }
   const path: Point[] = []
   for (let i = 0; i < 48; i++) {
     const t = (i / 48) * Math.PI * 2
@@ -241,7 +250,12 @@ function describe(scene: Scene, board: Board, layer: Layer, entry: UserItem): Fe
       const p = entry.item
       const links = layer.links
         .filter((l) => l.from === p.id || l.to === p.id)
-        .map((l) => ({ id: l.id, direction: l.from === p.id ? ('to' as const) : ('from' as const), part: scene.part(l.from === p.id ? l.to : l.from), label: l.label }))
+        .map((l) => ({
+          id: l.id,
+          direction: l.from === p.id ? ('to' as const) : ('from' as const),
+          part: scene.part(l.from === p.id ? l.to : l.from),
+          label: l.label,
+        }))
       const area = inflate(p, 60)
       const near = scene.parts.filter(({ ref, rect }) => ref.id !== p.id && overlaps(area, rect)).map((x) => x.ref)
       return { id: p.id, type: 'new-part', label: p.label, summary: p.summary, links, near }

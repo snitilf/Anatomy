@@ -73,7 +73,7 @@ function appWithPicker(access: ReturnType<typeof memoryFolderAccess>) {
   )
 }
 
-const otherBoard = (JSON.stringify({ ...JSON.parse(refundRaw), id: 'other-board', title: 'Another board' }))
+const otherBoard = JSON.stringify({ ...JSON.parse(refundRaw), id: 'other-board', title: 'Another board' })
 
 describe('folder mode with a file that is too large', () => {
   it('reports a board over the limit without reading it, and opens the board when a valid one is written', async () => {
@@ -445,8 +445,28 @@ describe('folder mode', () => {
   it('opens a layer from a later version without the fields it does not know, and keeps the whole file as a backup once', async () => {
     const at = '2026-01-01T00:00:00.000Z'
     const later = {
-      format: 'anatomy-layer', schemaVersion: 2, boardId: JSON.parse(refundRaw).id, positions: {}, sizes: {}, links: [], marks: [], proposals: [], reconnects: [], archive: [], answers: [],
-      notes: [{ id: 'note-later01', kind: 'note', text: 'Written by a later version', target: { type: 'board' }, targetFingerprint: 'x', createdAt: at, updatedAt: at }],
+      format: 'anatomy-layer',
+      schemaVersion: 2,
+      boardId: JSON.parse(refundRaw).id,
+      positions: {},
+      sizes: {},
+      links: [],
+      marks: [],
+      proposals: [],
+      reconnects: [],
+      archive: [],
+      answers: [],
+      notes: [
+        {
+          id: 'note-later01',
+          kind: 'note',
+          text: 'Written by a later version',
+          target: { type: 'board' },
+          targetFingerprint: 'x',
+          createdAt: at,
+          updatedAt: at,
+        },
+      ],
       somethingNew: { kept: true },
     }
     const text = JSON.stringify(later)

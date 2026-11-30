@@ -47,7 +47,10 @@ describe('openExample', () => {
     const error = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
     const { openExample } = await import('./examples')
     const open = vi.fn()
-    await openExample(entry('broken', () => Promise.reject(new Error('offline'))), open)
+    await openExample(
+      entry('broken', () => Promise.reject(new Error('offline'))),
+      open,
+    )
     expect(open).not.toHaveBeenCalled()
     expect(error).toHaveBeenCalledWith('Could not load that example.')
   })

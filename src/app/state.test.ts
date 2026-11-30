@@ -115,7 +115,6 @@ describe('reducer', () => {
     expect(state.selection).toEqual({ type: 'component', id: 'x' })
     expect(reducer(state, { type: 'select', selection: undefined }).selection).toBeUndefined()
   })
-
 })
 
 describe('reducer: undo and redo', () => {
@@ -171,7 +170,11 @@ describe('reducer: undo and redo', () => {
       { type: 'proposalAdded', proposal },
       { type: 'proposalChanged', id: proposal.id, change: { label: 'Queue' } },
       { type: 'reconnected', relationshipId: rel.id, end: 'to', part: other.id, id: 'edit-aaaaaa', now },
-      { type: 'itemsArchived', answers: [{ id: 'note-aaaaaa', response: { respondsTo: 'feedback-aaaaaa', status: 'answered', text: 'Yes.', changed: [] } }], now },
+      {
+        type: 'itemsArchived',
+        answers: [{ id: 'note-aaaaaa', response: { respondsTo: 'feedback-aaaaaa', status: 'answered', text: 'Yes.', changed: [] } }],
+        now,
+      },
       { type: 'archiveRestored', id: 'note-aaaaaa' },
       { type: 'markDeleted', id: box.id },
       { type: 'proposalDeleted', id: proposal.id },
@@ -194,7 +197,11 @@ describe('reducer: undo and redo', () => {
 
   it('selects an item that undo brings back, and drops a selection whose item went away', () => {
     const [a, b] = refundBoard().components
-    let state = run(opened(), { type: 'linkAdded', from: a!.id, to: b!.id, label: '', id: 'link-aaaaaa', now }, { type: 'select', selection: { type: 'link', id: 'link-aaaaaa' } })
+    let state = run(
+      opened(),
+      { type: 'linkAdded', from: a!.id, to: b!.id, label: '', id: 'link-aaaaaa', now },
+      { type: 'select', selection: { type: 'link', id: 'link-aaaaaa' } },
+    )
     state = reducer(state, { type: 'undo' })
     expect(state.selection).toBeUndefined()
     state = reducer(state, { type: 'redo' })
@@ -291,7 +298,10 @@ describe('reducer: scenarios', () => {
 
     it('is cleared when the last link between its ends is deleted, and kept while one is left', () => {
       const board = { ...clone(refundBoard()), relationships: [] }
-      const [a, b] = [board.components.find((c) => c.group !== undefined)!, board.components.find((c) => c.group !== undefined && c.group !== board.components[0]?.group)!]
+      const [a, b] = [
+        board.components.find((c) => c.group !== undefined)!,
+        board.components.find((c) => c.group !== undefined && c.group !== board.components[0]?.group)!,
+      ]
       let state = reducer(initialState, { type: 'boardOpened', board, warnings: [] })
       state = run(
         state,

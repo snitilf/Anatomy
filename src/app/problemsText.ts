@@ -33,9 +33,17 @@ export function problemsForAgent({ fileName, errors, folder, omitted }: Input): 
         ? `Here are the first ${real.length} problems:`
         : `It has ${real.length + omitted} problems. Here are the first ${real.length}:`
   const lines = [
-    inFolder ? `Anatomy did not open ${BOARD_IN_FOLDER} in the watched folder "${oneLine(folder)}". ${count}` : `Anatomy did not open ${oneLine(fileName)}. ${count}`,
+    inFolder
+      ? `Anatomy did not open ${BOARD_IN_FOLDER} in the watched folder "${oneLine(folder)}". ${count}`
+      : `Anatomy did not open ${oneLine(fileName)}. ${count}`,
     '',
-    ...real.map((e, i) => `${i + 1}. ${[e.path === '' ? '' : `${e.path}:`, e.message, e.hint].filter((part) => part !== undefined && part !== '').map((part) => oneLine(must(part))).join(' ')}`),
+    ...real.map(
+      (e, i) =>
+        `${i + 1}. ${[e.path === '' ? '' : `${e.path}:`, e.message, e.hint]
+          .filter((part) => part !== undefined && part !== '')
+          .map((part) => oneLine(must(part)))
+          .join(' ')}`,
+    ),
     ...left.map((e) => oneLine(e.message)),
     '',
     inFolder ? 'Fix them in that file and save it. Anatomy opens the board again by itself.' : 'Fix them in the file, then open it again.',

@@ -58,7 +58,9 @@ test('the server serves the subpath only, so a path that assumes the site root i
 test('the built page points at its own files under the subpath', async ({ page }) => {
   await page.goto(`${origin}${SUBPATH}`)
   // The resolved addresses: the page may add links of its own (for the map and the boards) after it loads.
-  const urls = await page.evaluate(() => [...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[href]')].map((el) => ('src' in el ? el.src : el.href)))
+  const urls = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[href]')].map((el) => ('src' in el ? el.src : el.href)),
+  )
   const own = urls.filter((u) => !u.startsWith('data:'))
   expect(own.length).toBeGreaterThan(2)
   expect(own.filter((u) => !u.startsWith(`${origin}${SUBPATH}`))).toEqual([])

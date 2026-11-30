@@ -16,7 +16,16 @@ const still = params.get('still') === '1'
 if (scheme === 'light' || scheme === 'dark' || still) {
   const real = window.matchMedia.bind(window)
   const fake = (query: string, matches: boolean) =>
-    ({ matches, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }) as MediaQueryList
+    ({
+      matches,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+      onchange: null,
+    }) as MediaQueryList
   window.matchMedia = (query: string) => {
     if (scheme && query.includes('prefers-color-scheme: dark')) return fake(query, scheme === 'dark')
     if (still && query.includes('prefers-reduced-motion')) return fake(query, true)

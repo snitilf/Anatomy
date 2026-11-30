@@ -67,7 +67,8 @@ export function separateGroups(board: Board, rects: Readonly<Record<string, Rect
         for (const way of ways) {
           const spot = { ...u, x: u.x + way.dx, y: u.y + way.dy }
           let cost = Math.abs(way.dx) + Math.abs(way.dy)
-          for (const [otherKey, other] of units) if (otherKey !== key && otherKey !== anchorKey && clashes(other, unit, spot)) cost += settled.has(otherKey) ? LANDING_COST : LANDING_COST / 4
+          for (const [otherKey, other] of units)
+            if (otherKey !== key && otherKey !== anchorKey && clashes(other, unit, spot)) cost += settled.has(otherKey) ? LANDING_COST : LANDING_COST / 4
           if (!best || cost < best.cost) best = { ...way, cost }
         }
         if (!best) continue

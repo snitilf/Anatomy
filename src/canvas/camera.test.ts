@@ -1,5 +1,22 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { boxInView, clampViewport, contentBounds, coveredBottom, fitBounds, freeBottom, frameViewport, freeWidth, LEGIBLE_ZOOM, MAX_ZOOM, SELECT_ROOM, PAN_MARGIN, stepZoom, viewportFor, viewportShowing, zoomLimits } from './camera'
+import {
+  boxInView,
+  clampViewport,
+  contentBounds,
+  coveredBottom,
+  fitBounds,
+  freeBottom,
+  frameViewport,
+  freeWidth,
+  LEGIBLE_ZOOM,
+  MAX_ZOOM,
+  SELECT_ROOM,
+  PAN_MARGIN,
+  stepZoom,
+  viewportFor,
+  viewportShowing,
+  zoomLimits,
+} from './camera'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }
@@ -26,7 +43,17 @@ describe('zoom limits', () => {
     const bounds = contentBounds(
       [{ x: 0, y: 0, width: 100, height: 100 }],
       [{ x: -20, y: -40, width: 140, height: 160 }],
-      [{ id: 'mark-aaaaaa', createdAt: '2026-11-14T00:00:00Z', kind: 'stroke', points: [{ x: 500, y: 50 }, { x: 520, y: 400 }] }],
+      [
+        {
+          id: 'mark-aaaaaa',
+          createdAt: '2026-11-14T00:00:00Z',
+          kind: 'stroke',
+          points: [
+            { x: 500, y: 50 },
+            { x: 520, y: 400 },
+          ],
+        },
+      ],
       [{ id: 'part-aaaaaa', label: 'New', summary: '', x: -300, y: 0, width: 200, height: 100, createdAt: '2026-11-14T00:00:00Z' }],
     )
     expect(bounds).toEqual({ x: -300, y: -40, width: 820, height: 440 })
@@ -215,7 +242,12 @@ describe('viewportFor', () => {
   })
 
   it('never leaves a part flush against an edge', () => {
-    for (const at of [{ x: 4, y: 300 }, { x: 300, y: 44 }, { x: 740, y: 300 }, { x: 300, y: 580 }]) {
+    for (const at of [
+      { x: 4, y: 300 },
+      { x: 300, y: 44 },
+      { x: 740, y: 300 },
+      { x: 300, y: 580 },
+    ]) {
       const v = viewportFor({ x: 0, y: 0, zoom: 1 }, area, { ...at, ...card })
       expect(v).toBeDefined()
       const left = at.x + v!.x

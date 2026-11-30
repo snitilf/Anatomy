@@ -25,12 +25,15 @@ test('] hides the sidebar, the map takes the room and keeps its middle, and ] br
   // A view that reads the same twice in a row has finished gliding.
   let viewBefore = ''
   await expect
-    .poll(async () => {
-      const now = await viewport(page)
-      const same = now === viewBefore
-      viewBefore = now
-      return same
-    }, { intervals: [100] })
+    .poll(
+      async () => {
+        const now = await viewport(page)
+        const same = now === viewBefore
+        viewBefore = now
+        return same
+      },
+      { intervals: [100] },
+    )
     .toBe(true)
   const before = (await page.locator('.react-flow').boundingBox())!
   await page.locator('.react-flow__pane').click({ position: { x: 20, y: 20 } })
@@ -49,14 +52,28 @@ test('] hides the sidebar, the map takes the room and keeps its middle, and ] br
     expect((box.width / 2 - view.x) / view.zoom).toBeCloseTo((before.width / 2 - initial.x) / initial.zoom, 0)
     expect((box.height / 2 - view.y) / view.zoom).toBeCloseTo((before.height / 2 - initial.y) / initial.zoom, 0)
   }
-  await expect.poll(async () => {
-    try { await checkView(); return true } catch { return false }
-  }).toBe(true)
+  await expect
+    .poll(async () => {
+      try {
+        await checkView()
+        return true
+      } catch {
+        return false
+      }
+    })
+    .toBe(true)
   await page.keyboard.press(']')
   await expect(sidebar).toBeVisible()
-  await expect.poll(async () => {
-    try { await checkView(); return true } catch { return false }
-  }).toBe(true)
+  await expect
+    .poll(async () => {
+      try {
+        await checkView()
+        return true
+      } catch {
+        return false
+      }
+    })
+    .toBe(true)
 })
 
 test('widening the map clamps zoom to its new fit minimum', async ({ page }) => {
@@ -69,12 +86,15 @@ test('widening the map clamps zoom to its new fit minimum', async ({ page }) => 
     let last = Number.NaN
     let value = Number.NaN
     await expect
-      .poll(async () => {
-        value = await zoom()
-        const same = value === last
-        last = value
-        return same
-      }, { intervals: [100] })
+      .poll(
+        async () => {
+          value = await zoom()
+          const same = value === last
+          last = value
+          return same
+        },
+        { intervals: [100] },
+      )
       .toBe(true)
     return value
   }
@@ -369,7 +389,15 @@ test.describe('on a phone', () => {
     const cdp = await page.context().newCDPSession(page)
     const at = Date.now() / 1000
     const send = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', step: number) =>
-      cdp.send('Input.dispatchMouseEvent', { type, x, y: top.y + top.height / 2 - Math.min(step, 3) * 20, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: type === 'mouseMoved' ? 0 : 1, timestamp: at + step * 0.016 })
+      cdp.send('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y: top.y + top.height / 2 - Math.min(step, 3) * 20,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: type === 'mouseMoved' ? 0 : 1,
+        timestamp: at + step * 0.016,
+      })
     await send('mousePressed', 0)
     for (let i = 1; i <= 3; i++) await send('mouseMoved', i)
     await send('mouseReleased', 4)
@@ -395,14 +423,17 @@ test.describe('on a phone', () => {
     let last = ''
     let settled = { bottom: 0, top: 0 }
     await expect
-      .poll(async () => {
-        const card = (await page.locator('.react-flow__node-card.selected').first().boundingBox())!
-        const now = { bottom: card.y + card.height, top: (await sheet.boundingBox())!.y }
-        const same = JSON.stringify(now) === last
-        last = JSON.stringify(now)
-        settled = now
-        return same
-      }, { intervals: [150] })
+      .poll(
+        async () => {
+          const card = (await page.locator('.react-flow__node-card.selected').first().boundingBox())!
+          const now = { bottom: card.y + card.height, top: (await sheet.boundingBox())!.y }
+          const same = JSON.stringify(now) === last
+          last = JSON.stringify(now)
+          settled = now
+          return same
+        },
+        { intervals: [150] },
+      )
       .toBe(true)
     expect(settled.bottom).toBeLessThanOrEqual(settled.top + 1)
   })

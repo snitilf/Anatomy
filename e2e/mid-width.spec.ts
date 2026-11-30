@@ -17,10 +17,11 @@ const WINDOWS = [
 const drawer = (page: Page) => page.locator('aside[data-drawer]')
 const toggle = (page: Page) => page.getByRole('button', { name: /^(Show|Hide) sidebar$/ })
 const card = (page: Page, id: string) => page.locator(`.react-flow__node-card[data-id="${id}"]`)
-const mapBox = (page: Page) => page.locator('.react-flow').evaluate((el) => {
-  const r = el.getBoundingClientRect()
-  return { left: r.left, right: r.right, width: r.width, height: r.height }
-})
+const mapBox = (page: Page) =>
+  page.locator('.react-flow').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return { left: r.left, right: r.right, width: r.width, height: r.height }
+  })
 /** The drawer is at rest: a pointer open takes 200 ms to slide in. */
 const rested = (page: Page) => drawerRested(page)
 /** A point on the empty map, left of the drawer. Scanning from the right gives a point with room to drag to the left. */
@@ -66,11 +67,13 @@ for (const win of WINDOWS) {
       await card(page, 'context-window').click()
       await expect(drawer(page)).toBeVisible()
       await expect(drawer(page).locator('h2').first()).toHaveText('Context and memory files')
-      await expect.poll(async () => {
-        const c = await card(page, 'context-window').boundingBox()
-        const d = await drawer(page).boundingBox()
-        return c && d ? Math.round(d.x - (c.x + c.width)) >= 0 : false
-      }).toBe(true)
+      await expect
+        .poll(async () => {
+          const c = await card(page, 'context-window').boundingBox()
+          const d = await drawer(page).boundingBox()
+          return c && d ? Math.round(d.x - (c.x + c.width)) >= 0 : false
+        })
+        .toBe(true)
 
       // Another card switches the drawer to it and leaves it open.
       await card(page, 'tools').click()
@@ -131,7 +134,10 @@ for (const win of WINDOWS) {
       await open(page, HARNESS)
       await toggle(page).click()
       await expect(drawer(page)).toBeVisible()
-      await drawer(page).getByRole('button', { name: /Fix a failing test/ }).first().click()
+      await drawer(page)
+        .getByRole('button', { name: /Fix a failing test/ })
+        .first()
+        .click()
       await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
       await expect(drawer(page)).toBeHidden()
       // Ending the walkthrough does not leave focus on the page: the Play button is out of reach, so focus goes to the map.
@@ -179,14 +185,18 @@ for (const win of WINDOWS) {
       await expect(drawer(page)).toBeHidden()
     })
 
-    for (const [name, file] of [['harness', HARNESS], ['sixty parts', SIXTY]] as const) {
+    for (const [name, file] of [
+      ['harness', HARNESS],
+      ['sixty parts', SIXTY],
+    ] as const) {
       test(`with the drawer open, no control sits under it (${name})`, async ({ page }) => {
         await open(page, file)
         await toggle(page).click()
         await rested(page)
         const clashes = await page.evaluate(() => {
           const rect = (el: Element) => el.getBoundingClientRect()
-          const hit = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+          const hit = (a: DOMRect, b: DOMRect) =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
           const side = rect(document.querySelector('aside[data-drawer]')!)
           const shown = (el: Element) => !el.closest('.react-flow__viewport') && rect(el).width > 0 && getComputedStyle(el).visibility !== 'hidden'
           const floating = [...document.querySelectorAll('[role="toolbar"], [data-testid="hidden-detail"], [role="note"], [data-notices] > *')].filter(shown)
@@ -195,7 +205,8 @@ for (const win of WINDOWS) {
             const name = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.getAttribute('role') ?? el.tagName
             if (hit(rect(el), side)) out.push(`${name} is under the drawer`)
             floating.slice(i + 1).forEach((other) => {
-              if (!el.contains(other) && !other.contains(el) && hit(rect(el), rect(other))) out.push(`${name} overlaps ${other.getAttribute('data-testid') ?? other.getAttribute('role')}`)
+              if (!el.contains(other) && !other.contains(el) && hit(rect(el), rect(other)))
+                out.push(`${name} overlaps ${other.getAttribute('data-testid') ?? other.getAttribute('role')}`)
             })
           })
           return out

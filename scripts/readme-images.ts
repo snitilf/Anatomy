@@ -87,7 +87,8 @@ export async function takeShots(options: { shot: Shot; outDir: string; schemes?:
 if (import.meta.main) {
   try {
     const { shot, out } = readShot(process.argv.slice(2))
-    for (const { file, bytes } of await takeShots({ shot, outDir: resolve(root, out ?? 'docs/images') })) console.log(`${file}  ${(bytes / 1024).toFixed(0)} KB`)
+    for (const { file, bytes } of await takeShots({ shot, outDir: resolve(root, out ?? 'docs/images') }))
+      console.log(`${file}  ${(bytes / 1024).toFixed(0)} KB`)
   } catch (error) {
     console.error(error instanceof Error ? error.message : error)
     process.exitCode = 1

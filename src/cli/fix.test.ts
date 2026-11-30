@@ -19,7 +19,11 @@ type Json = LooseJson
 
 /** Every board in the repository: the bundled examples, the eval tasks, and the browser test fixtures. */
 const allBoards = Object.entries(
-  import.meta.glob(['../examples/*.board.json', '../../eval/tasks/*/board.json', '../../e2e/fixtures/*.board.json'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  import.meta.glob(['../examples/*.board.json', '../../eval/tasks/*/board.json', '../../e2e/fixtures/*.board.json'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }) as Record<string, string>,
 ).sort(([a], [b]) => a.localeCompare(b))
 /** The valid ones. A fixture made to be broken has its own tests. */
 const boards = allBoards.filter(([, text]) => parseBoard(text).ok)
@@ -35,7 +39,15 @@ function setup(change: (board: Json) => void = () => {}, text?: string) {
 
 const source = { kind: 'agent-explanation' }
 const part = (label: string, extra: Json = {}) => ({ label, summary: 'Checks the order for fraud.', source, ...extra })
-const link = (from: string, to: string, extra: Json = {}) => ({ from, to, kind: 'calls', label: 'check', explanation: 'The API asks for a check.', source, ...extra })
+const link = (from: string, to: string, extra: Json = {}) => ({
+  from,
+  to,
+  kind: 'calls',
+  label: 'check',
+  explanation: 'The API asks for a check.',
+  source,
+  ...extra,
+})
 
 /**
  * The text of a valid board of `bytes` bytes on one line, changed by `change`. Written with two spaces, as fmt writes
@@ -132,20 +144,35 @@ describe('fmt --fix adds a missing ID', () => {
     })
     const result = s.run('fmt', '--fix')
     expect(result.code, result.stdout).toBe(0)
-    expect(s.board().components.slice(6).map((c: Json) => c.id)).toEqual(['payment-2', 'shop-2', 'q-timeout-2'])
+    expect(
+      s
+        .board()
+        .components.slice(6)
+        .map((c: Json) => c.id),
+    ).toEqual(['payment-2', 'shop-2', 'q-timeout-2'])
     expect(s.board().relationships[5].id).toBe('api-to-payment-2')
   })
 
   it('numbers parts with the same name in the order of the file when nothing names either', () => {
     const s = setup((b) => b.components.push(part('Worker'), part('Worker')))
     expect(s.run('fmt', '--fix').code).toBe(0)
-    expect(s.board().components.slice(6).map((c: Json) => c.id)).toEqual(['worker', 'worker-2'])
+    expect(
+      s
+        .board()
+        .components.slice(6)
+        .map((c: Json) => c.id),
+    ).toEqual(['worker', 'worker-2'])
   })
 
   it('gives a part the ID of its own name before it numbers another one', () => {
     const s = setup((b) => b.components.push(part('Worker', { id: 'worker' }), part('Worker'), part('Worker 2')))
     expect(s.run('fmt', '--fix').code).toBe(0)
-    expect(s.board().components.slice(6).map((c: Json) => c.id)).toEqual(['worker', 'worker-3', 'worker-2'])
+    expect(
+      s
+        .board()
+        .components.slice(6)
+        .map((c: Json) => c.id),
+    ).toEqual(['worker', 'worker-3', 'worker-2'])
   })
 
   it('numbers a part to the ID a reference names when no other part could take it', () => {
@@ -158,7 +185,11 @@ describe('fmt --fix adds a missing ID', () => {
   })
 
   it('makes a connection ID from its label when its ends have no letters or digits', () => {
-    for (const [from, to] of [['', ''], [' ', ' '], ['支付', 'api']] as const) {
+    for (const [from, to] of [
+      ['', ''],
+      [' ', ' '],
+      ['支付', 'api'],
+    ] as const) {
       const doc = baseBoard()
       doc.relationships.push(link(from, to))
       expect(fixIds(doc).fixes).toEqual([{ path: 'relationships[5].id', id: 'check' }])
@@ -168,13 +199,21 @@ describe('fmt --fix adds a missing ID', () => {
   it('numbers connections between the same two parts', () => {
     const s = setup((b) => b.relationships.push(link('api', 'payment', { kind: 'reads-from' }), link('api', 'payment', { kind: 'depends-on' })))
     expect(s.run('fmt', '--fix').code).toBe(0)
-    expect(s.board().relationships.slice(5).map((r: Json) => r.id)).toEqual(['api-to-payment-2', 'api-to-payment-3'])
+    expect(
+      s
+        .board()
+        .relationships.slice(5)
+        .map((r: Json) => r.id),
+    ).toEqual(['api-to-payment-2', 'api-to-payment-3'])
   })
 
   it('makes a valid ID from accents, capitals, and symbols, within 64 characters', () => {
     const s = setup((b) => b.components.push(part('Café & Ünïcode: checks'), part('Long name '.repeat(6))))
     expect(s.run('fmt', '--fix').code).toBe(0)
-    const [accents, long] = s.board().components.slice(6).map((c: Json) => c.id as string)
+    const [accents, long] = s
+      .board()
+      .components.slice(6)
+      .map((c: Json) => c.id as string)
     expect(accents).toBe('cafe-unicode-checks')
     expect(long!.length).toBeLessThanOrEqual(64)
     expect(long).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -183,7 +222,12 @@ describe('fmt --fix adds a missing ID', () => {
   it('gives a name such as __proto__ an ID like any other, as data', () => {
     const s = setup((b) => b.components.push(part('__proto__'), part('constructor')))
     expect(s.run('fmt', '--fix').code).toBe(0)
-    expect(s.board().components.slice(6).map((c: Json) => c.id)).toEqual(['proto', 'constructor'])
+    expect(
+      s
+        .board()
+        .components.slice(6)
+        .map((c: Json) => c.id),
+    ).toEqual(['proto', 'constructor'])
     expect(({} as Json).id).toBeUndefined()
   })
 
@@ -231,7 +275,8 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
       b.components.push(part('Worker'), part('Worker'), part('Worker'))
       b.relationships.push(link('api', 'worker', { id: 'api-to-worker' }))
     })
-    for (const i of [6, 7, 8]) expect(out).toMatch(new RegExp(`components\\[${i}\\]\\.id: .*A reference names "worker", and 3 items without a valid ID could get it`))
+    for (const i of [6, 7, 8])
+      expect(out).toMatch(new RegExp(`components\\[${i}\\]\\.id: .*A reference names "worker", and 3 items without a valid ID could get it`))
   })
 
   it('a part and a connection whose names would give the ID a reference names', () => {
@@ -295,7 +340,9 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
   })
 
   it('an ID of the wrong form that would take an ID already in use', () => {
-    expect(refused((b) => b.components.push(part('Payment twin', { id: 'Payment' })))).toMatch(/components\[6\]\.id: .*"Payment" would become "payment", which is already an ID/)
+    expect(refused((b) => b.components.push(part('Payment twin', { id: 'Payment' })))).toMatch(
+      /components\[6\]\.id: .*"Payment" would become "payment", which is already an ID/,
+    )
   })
 
   it('two IDs of the wrong form that would become the same ID', () => {
@@ -337,7 +384,10 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
     ['text that is not JSON', '{ "format": '],
     ['a JSON file that is not a board', '{"version":"1.0.0","name":"shop","components":[{"label":"A"}]}'],
     ['a board of another schema version', JSON.stringify({ ...baseBoard(), schemaVersion: 2, components: [part('A')] })],
-    ['a board nested 200,000 levels deep', JSON.stringify({ ...baseBoard(), components: [part('A')] }).replace('"revision":3', `"revision":3,"deep":${'['.repeat(200_000)}${']'.repeat(200_000)}`)],
+    [
+      'a board nested 200,000 levels deep',
+      JSON.stringify({ ...baseBoard(), components: [part('A')] }).replace('"revision":3', `"revision":3,"deep":${'['.repeat(200_000)}${']'.repeat(200_000)}`),
+    ],
     ['a board over the size limit', JSON.stringify({ ...baseBoard(), components: [part('A')], goal: 'x'.repeat(1_000_001) })],
   ])('%s', (_name, text) => {
     const s = setup(() => {}, text)
@@ -357,13 +407,18 @@ describe('fmt and fmt --fix on a board that formatting makes too large', () => {
   it.each(['fmt', 'fmt --fix', 'fmt --dry-run'])('%s writes nothing and gives the size it would have', (command) => {
     const s = setup(() => {}, near)
     const result = s.run(...command.split(' '))
-    expect(result.stdout).toBe(`.anatomy/board.json: ${command.includes('--fix') ? 'not changed, ' : ''}invalid, 1 error\n(file): Formatted, the board would be ${size} bytes. The limit is 1,000,000 bytes.\n`)
+    expect(result.stdout).toBe(
+      `.anatomy/board.json: ${command.includes('--fix') ? 'not changed, ' : ''}invalid, 1 error\n(file): Formatted, the board would be ${size} bytes. The limit is 1,000,000 bytes.\n`,
+    )
     expect(result.code).toBe(1)
     expect(s.io.written).toEqual([])
   })
 
   it('fmt --fix says the same when it would also add an ID', () => {
-    const s = setup(() => {}, oneLine(995_000, (b) => b.components.push(part('Fraud check'))))
+    const s = setup(
+      () => {},
+      oneLine(995_000, (b) => b.components.push(part('Fraud check'))),
+    )
     const result = s.run('fmt', '--fix')
     expect(result.code).toBe(1)
     expect(result.stdout).toMatch(/^\(file\): Formatted, the board would be [\d,]+ bytes\. The limit is 1,000,000 bytes\.$/m)
@@ -382,7 +437,9 @@ describe('fmt --fix corrects an ID of the wrong form', () => {
       b.responses = { respondsTo: 'feedback-1', items: [{ feedbackId: 'note-1', status: 'adopted', text: 'Added.', changed: ['Fraud Check'] }] }
     })
     const result = s.run('fmt', '--fix')
-    expect(result.stdout).toBe('.anatomy/board.json: fixed 1 ID, valid, revision 3\ncomponents[6].id: changed "Fraud Check" to "fraud-check", and 4 references to it\n')
+    expect(result.stdout).toBe(
+      '.anatomy/board.json: fixed 1 ID, valid, revision 3\ncomponents[6].id: changed "Fraud Check" to "fraud-check", and 4 references to it\n',
+    )
     expect(result.code).toBe(0)
     const b = s.board()
     expect(b.components[6].id).toBe('fraud-check')
@@ -468,7 +525,8 @@ describe('fmt --fix --dry-run', () => {
     const result = s.run('fmt', '--fix', '--dry-run')
     expect(result).toEqual({
       code: 0,
-      stdout: '.anatomy/board.json: dry run, nothing written, would fix 2 IDs, valid, revision 3\ncomponents[6].id: added "fraud-check"\nrelationships[5].id: added "api-to-fraud-check"\n',
+      stdout:
+        '.anatomy/board.json: dry run, nothing written, would fix 2 IDs, valid, revision 3\ncomponents[6].id: added "fraud-check"\nrelationships[5].id: added "api-to-fraud-check"\n',
       stderr: '',
     })
     expect(s.map.get(BOARD)).toBe(before)

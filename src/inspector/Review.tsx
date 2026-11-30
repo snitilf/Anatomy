@@ -44,7 +44,10 @@ function itemWords(board: Board, previous: Board | undefined, layer: Layer, entr
     case 'mark':
       return entry.item.note ?? (entry.item.kind === 'text' || entry.item.kind === 'sticky' ? entry.item.text : 'Drawing')
     case 'reconnect':
-      return (board.relationships.find((r) => r.id === entry.item.relationshipId) ?? previous?.relationships.find((r) => r.id === entry.item.relationshipId))?.label ?? entry.item.relationshipId
+      return (
+        (board.relationships.find((r) => r.id === entry.item.relationshipId) ?? previous?.relationships.find((r) => r.id === entry.item.relationshipId))
+          ?.label ?? entry.item.relationshipId
+      )
   }
 }
 
@@ -82,7 +85,8 @@ function ItemRow({
 }) {
   const { choose } = usePanel()
   // A link with an end gone is not drawn, so the map has no line to light: point at the end that is still on the board, or at nothing.
-  const spot = entry.type === 'link' && linkStatus(board, layer, entry.item) === 'needs-relinking' ? keptEnd(board, layer, entry.item) : spotOf(selectionOf(entry))
+  const spot =
+    entry.type === 'link' && linkStatus(board, layer, entry.item) === 'needs-relinking' ? keptEnd(board, layer, entry.item) : spotOf(selectionOf(entry))
   const glyph = createElement(itemIcon(entry), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })
   const content = (
     <>
@@ -142,7 +146,19 @@ function ReconnectOutcome({ board, previous, layer, reconnect }: { board: Board;
 const textAction = clsx(buttons.button, buttons.link, buttons.small, notes.textAction)
 
 /** An item that left the map, with the answer it left with, and the way back. */
-function ArchivedItem({ board, previous, layer, entry, deletable = false }: { board: Board; previous: Board | undefined; layer: Layer; entry: ArchiveEntry; deletable?: boolean }) {
+function ArchivedItem({
+  board,
+  previous,
+  layer,
+  entry,
+  deletable = false,
+}: {
+  board: Board
+  previous: Board | undefined
+  layer: Layer
+  entry: ArchiveEntry
+  deletable?: boolean
+}) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const item = { type: entry.type, item: entry.item } as UserItem
@@ -152,11 +168,7 @@ function ArchivedItem({ board, previous, layer, entry, deletable = false }: { bo
       {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} layer={layer} reconnect={entry.item} />}
       <AgentAnswer board={board} answer={entry.response} />
       <div className={notes.feedActions}>
-        <button
-          type="button"
-          className={textAction}
-          onClick={() => dispatch({ type: 'archiveRestored', id: entry.item.id })}
-        >
+        <button type="button" className={textAction} onClick={() => dispatch({ type: 'archiveRestored', id: entry.item.id })}>
           Restore
         </button>
         {deletable && (
@@ -187,7 +199,14 @@ interface Settling {
  * What became of a broken link's missing part, and the ways to mend it: attach the end to another part, or delete the link.
  * Inside an Answers card, Attach to calls `onSettled`, and Delete calls `onRemove` before and what it returns after.
  */
-function BrokenLinkState({ board, previous, layer, link, onSettled, onRemove }: { board: Board; previous: Board | undefined; layer: Layer; link: Link } & Settling) {
+function BrokenLinkState({
+  board,
+  previous,
+  layer,
+  link,
+  onSettled,
+  onRemove,
+}: { board: Board; previous: Board | undefined; layer: Layer; link: Link } & Settling) {
   const dispatch = useAppDispatch()
   const was = previous ?? board
   const ids = new Set([...board.components.map((c) => c.id), ...layer.proposals.map((p) => p.id)])
@@ -238,7 +257,9 @@ function TargetState({
 }: { board: Board; previous: Board | undefined; layer: Layer; entry: UserItem; onEdit: () => void; editing: boolean } & Settling) {
   if (entry.type === 'note') {
     const status = noteStatus(board, entry.item)
-    return status === 'current' ? null : <StatusLine note={entry.item} status={status} board={board} onEdit={onEdit} editing={editing} onSettled={onSettled} onRemove={onRemove} />
+    return status === 'current' ? null : (
+      <StatusLine note={entry.item} status={status} board={board} onEdit={onEdit} editing={editing} onSettled={onSettled} onRemove={onRemove} />
+    )
   }
   if (entry.type === 'link' && linkStatus(board, layer, entry.item) === 'needs-relinking')
     return <BrokenLinkState board={board} previous={previous} layer={layer} link={entry.item} onSettled={onSettled} onRemove={onRemove} />
@@ -312,7 +333,8 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
     ui.setTab('details')
     // The view of the item comes up first; then the note field on it opens empty, as a question when it follows one up.
     // The Composer is not mounted while Review is in front, so no words of an earlier draft are in it to keep.
-    if (entry.type === 'note' || entry.type === 'reconnect') requestAnimationFrame(() => ui.askComposer(entry.type === 'note' ? { kind: entry.item.kind } : undefined))
+    if (entry.type === 'note' || entry.type === 'reconnect')
+      requestAnimationFrame(() => ui.askComposer(entry.type === 'note' ? { kind: entry.item.kind } : undefined))
   }
 
   return (
@@ -324,9 +346,24 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
       )}
       {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} layer={layer} reconnect={entry.item} />}
       <AgentAnswer board={board} answer={answer} />
-      <TargetState board={board} previous={previous} layer={layer} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
+      <TargetState
+        board={board}
+        previous={previous}
+        layer={layer}
+        entry={entry}
+        onEdit={() => setEditing(true)}
+        editing={editingNote}
+        onSettled={stay}
+        onRemove={handOff}
+      />
       <div className={notes.feedActions}>
-        <button type="button" ref={keepRef} className={textAction} aria-describedby={describedBy} onClick={() => settle({ type: 'answerKept', id: entry.item.id })}>
+        <button
+          type="button"
+          ref={keepRef}
+          className={textAction}
+          aria-describedby={describedBy}
+          onClick={() => settle({ type: 'answerKept', id: entry.item.id })}
+        >
           Keep
         </button>
         <button
@@ -391,7 +428,19 @@ function BrokenLinkItem({ board, previous, layer, link }: { board: Board; previo
   )
 }
 
-function NeedsRelinking({ board, layer, previous, needsRelinking, brokenLinks }: { board: Board; layer: Layer; previous: Board | undefined; needsRelinking: Note[]; brokenLinks: Link[] }) {
+function NeedsRelinking({
+  board,
+  layer,
+  previous,
+  needsRelinking,
+  brokenLinks,
+}: {
+  board: Board
+  layer: Layer
+  previous: Board | undefined
+  needsRelinking: Note[]
+  brokenLinks: Link[]
+}) {
   const count = needsRelinking.length + brokenLinks.length
   if (count === 0) return null
   return (
@@ -441,7 +490,12 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
                   {g.removed ? (
                     <span className={clsx(rowsCss.row, rowsCss.sm, styles.staticRow, styles.gone)}>{names(was, id)}</span>
                   ) : (
-                    <button type="button" className={clsx(rowsCss.row, rowsCss.sm)} onClick={() => choose({ type: 'component', id })} {...spotProps({ parts: [id] })}>
+                    <button
+                      type="button"
+                      className={clsx(rowsCss.row, rowsCss.sm)}
+                      onClick={() => choose({ type: 'component', id })}
+                      {...spotProps({ parts: [id] })}
+                    >
                       <span className={styles.rowTitle}>{names(board, id)}</span>
                     </button>
                   )}
@@ -496,7 +550,9 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
 
 /** Everything that needs a look after a new revision: answers, broken notes and links, and what changed. */
 export function Review() {
-  const { board, layer, previous, changes } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })))
+  const { board, layer, previous, changes } = useAppStore(
+    useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })),
+  )
   if (!board || !layer) return null
   const { outdated, needsRelinking, brokenLinks } = reviewGroups(board, layer)
   // The same sentence as the banner. Once the changes are marked seen, only the answers are left to count.
@@ -530,7 +586,11 @@ export function ReviewFooter() {
   return (
     <div className={notes.footer}>
       {decisions > 0 && <span className={notes.footerText}>{decisions} to review</span>}
-      <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, notes.footerAction)} onClick={() => dispatch({ type: 'changesDismissed' })}>
+      <button
+        type="button"
+        className={clsx(buttons.button, buttons.primary, buttons.small, notes.footerAction)}
+        onClick={() => dispatch({ type: 'changesDismissed' })}
+      >
         Mark changes seen
       </button>
     </div>

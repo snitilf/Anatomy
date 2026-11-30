@@ -32,7 +32,12 @@ function setPhone(phone: boolean) {
 }
 
 function setMid(on: boolean) {
-  window.matchMedia = ((query: string) => ({ matches: on && query === '(760px < width < 1100px)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+  window.matchMedia = ((query: string) => ({
+    matches: on && query === '(760px < width < 1100px)',
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia
 }
 
 function makeContext(overrides: { hasBoard?: boolean; view?: 'map' | 'overview'; selectedPart?: string; layer?: Layer; tab?: 'details' | 'review' } = {}): {
@@ -139,10 +144,23 @@ describe('review step commands', () => {
   /** A layer with one answered question and one kept answer. */
   function layer(): Layer {
     const source = refundBoard()
-    const answered = addNote(emptyLayer(source.id), source, { kind: 'question', text: 'Why?', target: { type: 'board' } }, new Date('2026-01-01T00:00:00.000Z'), 'note-aaaaaa')
+    const answered = addNote(
+      emptyLayer(source.id),
+      source,
+      { kind: 'question', text: 'Why?', target: { type: 'board' } },
+      new Date('2026-01-01T00:00:00.000Z'),
+      'note-aaaaaa',
+    )
     const kept = addNote(answered, source, { kind: 'question', text: 'Again?', target: { type: 'board' } }, new Date('2026-01-01T00:00:00.000Z'), 'note-bbbbbb')
     const response = { respondsTo: 'feedback-aaaaaa', status: 'answered' as const, text: 'Because.', changed: [] }
-    return { ...kept, answers: [{ id: 'note-aaaaaa', response }, { id: 'note-bbbbbb', response }], kept: ['note-bbbbbb'] }
+    return {
+      ...kept,
+      answers: [
+        { id: 'note-aaaaaa', response },
+        { id: 'note-bbbbbb', response },
+      ],
+      kept: ['note-bbbbbb'],
+    }
   }
 
   it('step with J and K only while the Review tab is in front and an answer waits', () => {

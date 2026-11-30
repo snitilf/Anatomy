@@ -43,9 +43,15 @@ export function Tip({
     >
       <Tooltip.Trigger
         render={<Bare control={children} />}
-        onBlur={() => { consumeReturnFocus?.() }}
-        onPointerDown={() => { consumeReturnFocus?.() }}
-        onKeyDown={() => { consumeReturnFocus?.() }}
+        onBlur={() => {
+          consumeReturnFocus?.()
+        }}
+        onPointerDown={() => {
+          consumeReturnFocus?.()
+        }}
+        onKeyDown={() => {
+          consumeReturnFocus?.()
+        }}
       />
       <Tooltip.Portal>
         <Tooltip.Positioner className={styles.positioner} side={side} sideOffset={6} collisionPadding={8}>
@@ -64,7 +70,12 @@ export function Tip({
  * make its control look held down: only a menu or popover the control opens may, and that one sets its own. The props
  * and refs merge the way Base UI merges them for a `render` element.
  */
-function Bare({ control, ref, 'data-popup-open': _shown, ...props }: { control: ReactElement; ref?: Ref<Element>; 'data-popup-open'?: string } & Record<string, unknown>) {
+function Bare({
+  control,
+  ref,
+  'data-popup-open': _shown,
+  ...props
+}: { control: ReactElement; ref?: Ref<Element>; 'data-popup-open'?: string } & Record<string, unknown>) {
   return useRender({ render: control, props, ref })
 }
 

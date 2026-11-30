@@ -161,10 +161,18 @@ function readFirstView(page: Page, raw: RawBoard): Promise<FirstView> {
 
       // What can be drawn over the map: the sidebar, the top bar, every toolbar, the hint, notices, toasts, and the line
       // that says what is hidden.
-      const covers = [...document.querySelectorAll<HTMLElement>('[data-testid="inspector"], [role="banner"], header, [role="toolbar"], [role="note"], [data-notices] > *, [data-sonner-toast], [data-testid="hidden-detail"]')]
+      const covers = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid="inspector"], [role="banner"], header, [role="toolbar"], [role="note"], [data-notices] > *, [data-sonner-toast], [data-testid="hidden-detail"]',
+        ),
+      ]
         .filter((el) => !el.closest('.react-flow__viewport') && !el.contains(flow) && shown(el) > 0)
-        .map((el) => ({ what: el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? el.getAttribute('role') ?? el.tagName, r: box(el.getBoundingClientRect()) }))
-      const overlap = (a: Box, b: Box) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+        .map((el) => ({
+          what: el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? el.getAttribute('role') ?? el.tagName,
+          r: box(el.getBoundingClientRect()),
+        }))
+      const overlap = (a: Box, b: Box) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
 
       const covered: string[] = []
       const titles: Record<string, number | null> = {}
@@ -177,7 +185,8 @@ function readFirstView(page: Page, raw: RawBoard): Promise<FirstView> {
         }
         const r = box(card.getBoundingClientRect())
         if (shown(card) === 0) covered.push(`${part.id}: hidden`)
-        if (r.left < map.left - 0.5 || r.top < map.top - 0.5 || r.right > map.right + 0.5 || r.bottom > map.bottom + 0.5) covered.push(`${part.id}: outside the map`)
+        if (r.left < map.left - 0.5 || r.top < map.top - 0.5 || r.right > map.right + 0.5 || r.bottom > map.bottom + 0.5)
+          covered.push(`${part.id}: outside the map`)
         for (const c of covers) if (overlap(r, c.r)) covered.push(`${part.id}: under ${c.what}`)
         // The title is the element in the card whose text is the part's name.
         const named = [...card.querySelectorAll('*')].filter((el) => (el.textContent ?? '').trim() === part.label.trim() && shown(el) > 0)
@@ -243,7 +252,8 @@ for (const board of BOARDS) {
         const view = await readFirstView(page, board.raw)
         expect(view.zoom, 'the zoom is read from the viewport transform').toBeGreaterThan(0)
         // The map keeps its chrome: a view that wins room by dropping the sidebar or the tool bars does not count.
-        if (DOCKED.has(window.name)) expect(view.sidebar, `the sidebar is open beside the map, at least ${SIDEBAR_MIN} px wide`).toBeGreaterThanOrEqual(SIDEBAR_MIN)
+        if (DOCKED.has(window.name))
+          expect(view.sidebar, `the sidebar is open beside the map, at least ${SIDEBAR_MIN} px wide`).toBeGreaterThanOrEqual(SIDEBAR_MIN)
         if (DRAWER.has(window.name)) {
           expect(view.sidebar, 'the drawer is closed on first view, so the map has the whole panel').toBe(0)
           await expect(page.getByRole('button', { name: 'Show sidebar' }), 'the toggle is still there').toBeVisible()
@@ -257,11 +267,15 @@ for (const board of BOARDS) {
 
         // Soft checks, so a failing cell lists every reason at once.
         if (check === 'readable') {
-          const smallTitles = Object.entries(view.titles).filter(([, f]) => f === null || f * view.zoom < MIN_TEXT).map(([id, f]) => `${id}: ${f === null ? 'no title' : (f * view.zoom).toFixed(1)}`)
+          const smallTitles = Object.entries(view.titles)
+            .filter(([, f]) => f === null || f * view.zoom < MIN_TEXT)
+            .map(([id, f]) => `${id}: ${f === null ? 'no title' : (f * view.zoom).toFixed(1)}`)
           expect.soft(smallTitles, `card titles under ${MIN_TEXT} px on screen`).toEqual([])
           expect.soft(view.hiddenLines, 'lines not drawn').toEqual([])
           expect.soft(view.hiddenLabels, 'line labels not shown').toEqual([])
-          const smallLabels = Object.entries(view.labelFonts).filter(([, f]) => f * view.zoom < MIN_TEXT).map(([id, f]) => `${id}: ${(f * view.zoom).toFixed(1)}`)
+          const smallLabels = Object.entries(view.labelFonts)
+            .filter(([, f]) => f * view.zoom < MIN_TEXT)
+            .map(([id, f]) => `${id}: ${(f * view.zoom).toFixed(1)}`)
           expect.soft(smallLabels, `line labels under ${MIN_TEXT} px on screen`).toEqual([])
           expect.soft(['full', 'title'], 'the map says its level of detail, and a board of up to 12 parts is not in the far view').toContain(view.detail)
           return
@@ -269,7 +283,9 @@ for (const board of BOARDS) {
 
         const hides = view.detail === 'far' || view.hiddenLines.length > 0 || view.hiddenLabels.length > 0
         if (hides) {
-          expect.soft(view.hiddenDetail.visible, `the view hides ${view.hiddenLines.length} lines and ${view.hiddenLabels.length} labels, and says so`).toBe(true)
+          expect
+            .soft(view.hiddenDetail.visible, `the view hides ${view.hiddenLines.length} lines and ${view.hiddenLabels.length} labels, and says so`)
+            .toBe(true)
           expect.soft(view.hiddenDetail.text, 'what the view hides, in words').not.toBe('')
         } else if (view.detail === 'full') {
           expect.soft(view.hiddenDetail.visible, 'nothing is hidden, so nothing says it is').toBe(false)

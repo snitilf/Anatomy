@@ -5,7 +5,10 @@ import { LESSON_IDS } from '../lessons/ids'
 import { clip, runAnatomy } from './anatomy'
 import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase, VALID_CASES } from './corpus'
 
-const examples = import.meta.glob(['../examples/*.board.json', '../../eval/tasks/*/board.json'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const examples = import.meta.glob(['../examples/*.board.json', '../../eval/tasks/*/board.json'], { query: '?raw', import: 'default', eager: true }) as Record<
+  string,
+  string
+>
 
 /** The JSON parser's own words differ between Node versions, so the golden file leaves them out. */
 const stable = (text: string) => text.replace(/(is not valid JSON: ).*/g, '$1<parser message>')
@@ -17,7 +20,10 @@ describe('the golden output', () => {
       return `## ${c.name}\n$ validate (exit ${result.code})\n${stable(result.stdout + result.stderr)}`
     })
     const json = ['base board', 'guarantee words', 'relationship to a misspelled component'].map((name) => {
-      const result = runCase(CORPUS.find((c) => c.name === name)!, ['validate', '--json'])
+      const result = runCase(
+        CORPUS.find((c) => c.name === name)!,
+        ['validate', '--json'],
+      )
       return `## ${name}\n$ validate --json (exit ${result.code})\n${result.stdout}`
     })
     await expect([...sections, ...json].join('\n')).toMatchFileSnapshot('./corpus.golden.txt')
@@ -85,12 +91,20 @@ describe('validate', () => {
   it('reads the named file and the feedback next to it', () => {
     const board = { ...baseBoard(), revision: 4 }
     const feedback = JSON.stringify({ format: 'anatomy-feedback', id: 'f-1', boardId: 'shop', baseRevision: 3, items: [{ id: 'n-1' }], withdrawn: [] })
-    const io = memoryIo(new Map([['work/draft.json', JSON.stringify(board)], ['work/feedback.json', feedback]]))
+    const io = memoryIo(
+      new Map([
+        ['work/draft.json', JSON.stringify(board)],
+        ['work/feedback.json', feedback],
+      ]),
+    )
     expect(runAnatomy(['validate', 'work/draft.json'], io).stdout).toContain('does not answer feedback.json ("f-1", 1 item)')
   })
 
   it('prints one JSON object with --json', () => {
-    const result = runCase(INVALID_CASES.find((c) => c.name === 'relationship to a misspelled component')!, ['validate', '--json'])
+    const result = runCase(
+      INVALID_CASES.find((c) => c.name === 'relationship to a misspelled component')!,
+      ['validate', '--json'],
+    )
     expect(JSON.parse(result.stdout)).toEqual({
       file: '.anatomy/board.json',
       valid: false,
@@ -140,7 +154,12 @@ describe('long output', () => {
     expect(lines[0]).toBe('.anatomy/board.json: valid, revision 4, 33 warnings')
     expect(lines).toHaveLength(27)
     expect(lines.at(-1)).toBe('8 more warnings are not shown.')
-    const report = JSON.parse(runCase(CORPUS.find((c) => c.name === 'more warnings than the report shows')!, ['validate', '--json']).stdout) as { warnings: unknown[]; omittedWarnings: number }
+    const report = JSON.parse(
+      runCase(
+        CORPUS.find((c) => c.name === 'more warnings than the report shows')!,
+        ['validate', '--json'],
+      ).stdout,
+    ) as { warnings: unknown[]; omittedWarnings: number }
     expect(report.warnings).toHaveLength(25)
     expect(report.omittedWarnings).toBe(8)
   })
@@ -161,9 +180,24 @@ describe('speed', () => {
   }
 
   it('checks 300 unknown answers against 5,000 feedback items quickly', () => {
-    const board = { ...baseBoard(), revision: 4, responses: { respondsTo: 'feedback-big', items: ids(300, 1).map((feedbackId) => ({ feedbackId, status: 'answered', text: 'Yes.' })) } }
-    const feedback = { format: 'anatomy-feedback', schemaVersion: 1, id: 'feedback-big', boardId: 'shop', baseRevision: 3, items: ids(5000, 2).map((id) => ({ id, type: 'note' })), withdrawn: [] }
-    const files = new Map([['.anatomy/board.json', JSON.stringify(board)], ['.anatomy/feedback.json', JSON.stringify(feedback)]])
+    const board = {
+      ...baseBoard(),
+      revision: 4,
+      responses: { respondsTo: 'feedback-big', items: ids(300, 1).map((feedbackId) => ({ feedbackId, status: 'answered', text: 'Yes.' })) },
+    }
+    const feedback = {
+      format: 'anatomy-feedback',
+      schemaVersion: 1,
+      id: 'feedback-big',
+      boardId: 'shop',
+      baseRevision: 3,
+      items: ids(5000, 2).map((id) => ({ id, type: 'note' })),
+      withdrawn: [],
+    }
+    const files = new Map([
+      ['.anatomy/board.json', JSON.stringify(board)],
+      ['.anatomy/feedback.json', JSON.stringify(feedback)],
+    ])
     resetSuggestStats()
     const result = runAnatomy(['validate', '--json'], memoryIo(files))
     // At most 25 warnings carry a hint, and 5,000 candidates are over the cap, so nothing is compared.
@@ -210,7 +244,9 @@ describe('the first board notice', () => {
     const result = runAnatomy(['validate', 'board.json'], memoryIo(new Map([['board.json', first([])]])))
     expect(result.code).toBe(0)
     expect(result.stdout).toMatch(/^board\.json: valid, revision 1, 1 warning\nitems: .*\bask\b.*\n$/)
-    const json = JSON.parse(runAnatomy(['validate', 'board.json', '--json'], memoryIo(new Map([['board.json', first([])]]))).stdout) as { warnings: { code: string }[] }
+    const json = JSON.parse(runAnatomy(['validate', 'board.json', '--json'], memoryIo(new Map([['board.json', first([])]]))).stdout) as {
+      warnings: { code: string }[]
+    }
     expect(json.warnings.map((w) => w.code)).toEqual(['no-assumptions'])
   })
 

@@ -23,9 +23,7 @@ async function measure(): Promise<Row[]> {
   const schemaText = read('schema/board.v1.schema.json')
   const guide = read('docs/authoring-guide.md')
   const fields = read('schema/board.v1.fields.txt')
-  const [{ agentReadme }] = (await withAppModules(['/src/app/agentReadme.ts'], (modules) => modules)) as [
-    { agentReadme: () => string },
-  ]
+  const [{ agentReadme }] = (await withAppModules(['/src/app/agentReadme.ts'], (modules) => modules)) as [{ agentReadme: () => string }]
   const readme = agentReadme()
 
   const rows: Row[] = [
@@ -39,7 +37,9 @@ async function measure(): Promise<Row[]> {
 
   const exampleDir = new URL('src/examples/', rootUrl)
   const examples: Record<string, string> = {}
-  for (const name of readdirSync(exampleDir).filter((file) => file.endsWith('.board.json')).sort()) {
+  for (const name of readdirSync(exampleDir)
+    .filter((file) => file.endsWith('.board.json'))
+    .sort()) {
     const text = readFileSync(new URL(name, exampleDir), 'utf8')
     examples[name] = text
     rows.push(row(`example board ${name}`, text, 'json'))

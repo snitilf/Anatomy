@@ -52,7 +52,9 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
  * and open questions, with Scope and Details in a sticky rail when the container has room.
  */
 export function OverviewPage() {
-  const { board, layer, changes, previous } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, changes: s.changes, previous: s.previousBoard })))
+  const { board, layer, changes, previous } = useAppStore(
+    useShallow((s) => ({ board: s.board, layer: s.layer, changes: s.changes, previous: s.previousBoard })),
+  )
   const page = useRef<HTMLDivElement>(null)
   const ui = useUiApi()
   const watched = useWatched()
@@ -143,7 +145,9 @@ export function OverviewPage() {
   const response = responseLine(board, layer)
   const wanted: (Need | undefined)[] = [
     counts.answers > 0 ? { key: 'answers', state: 'answered', text: plural(counts.answers, 'answer', 'answers') + ' to read', group: 'Answers' } : undefined,
-    counts.relinking > 0 ? { key: 'relinking', state: 'relinking', text: `${counts.relinking} ${counts.relinking === 1 ? 'needs' : 'need'} relinking`, group: 'Needs relinking' } : undefined,
+    counts.relinking > 0
+      ? { key: 'relinking', state: 'relinking', text: `${counts.relinking} ${counts.relinking === 1 ? 'needs' : 'need'} relinking`, group: 'Needs relinking' }
+      : undefined,
     counts.outdated > 0 ? { key: 'outdated', state: 'outdated', text: `${counts.outdated} possibly outdated`, group: 'Possibly outdated' } : undefined,
     changed && line ? { key: 'changes', text: line, group: `Changed in revision ${board.revision}` } : undefined,
   ]
@@ -173,7 +177,12 @@ export function OverviewPage() {
         {board.goal}
       </p>
       {(goalLong || goalOpen) && (
-        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={goalOpen} onClick={() => setGoalOpen(!goalOpen)}>
+        <button
+          type="button"
+          className={clsx(buttons.button, buttons.link, buttons.small, styles.more)}
+          aria-expanded={goalOpen}
+          onClick={() => setGoalOpen(!goalOpen)}
+        >
           {goalOpen ? 'Show less' : 'Show more'}
         </button>
       )}
@@ -333,7 +342,12 @@ export function OverviewPage() {
         </div>
       )}
       {partItems > 0 && (
-        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} data-row="questions:parts" onClick={() => filterParts('questions')}>
+        <button
+          type="button"
+          className={clsx(buttons.button, buttons.link, buttons.small, styles.more)}
+          data-row="questions:parts"
+          onClick={() => filterParts('questions')}
+        >
           {boardItems.length > 0 ? `${partItems} more on parts` : `${partItems} on parts`}
         </button>
       )}

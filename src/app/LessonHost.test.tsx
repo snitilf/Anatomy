@@ -88,7 +88,13 @@ describe('what keeps a lesson open', () => {
     const { api, ui, board, wrap } = setup()
     render(wrap(<LessonHost />))
     act(() => ui.openLesson('approval-gate', PART))
-    act(() => api.dispatch({ type: 'boardOpened', board: { ...board, revision: board.revision + 1, components: board.components.filter((c) => c.id !== PART) }, warnings: [] }))
+    act(() =>
+      api.dispatch({
+        type: 'boardOpened',
+        board: { ...board, revision: board.revision + 1, components: board.components.filter((c) => c.id !== PART) },
+        warnings: [],
+      }),
+    )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(ui.store.getState().lesson).toBeUndefined()
   })
@@ -114,7 +120,14 @@ describe('what keeps a lesson open', () => {
 describe('where focus goes when the lesson closes', () => {
   /** Opens the lesson, closes it through its Close button, and waits for focus to settle. */
   async function closeAndLand(wrap: ReturnType<typeof setup>['wrap'], ui: ReturnType<typeof setup>['ui'], fixture: ReactNode) {
-    render(wrap(<>{fixture}<LessonHost /></>))
+    render(
+      wrap(
+        <>
+          {fixture}
+          <LessonHost />
+        </>,
+      ),
+    )
     act(() => ui.openLesson('approval-gate', PART))
     fireEvent.click(screen.getByRole('button', { name: 'Close lesson' }))
     await waitFor(() => expect(document.activeElement).not.toBe(document.body))

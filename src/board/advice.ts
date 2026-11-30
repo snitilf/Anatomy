@@ -29,7 +29,9 @@ export function readFeedback(text: string): FeedbackSummary | undefined {
   if (data === null || typeof data !== 'object') return undefined
   const record = data as Record<string, unknown>
   const strings = (value: unknown) => (Array.isArray(value) && value.every((x) => typeof x === 'string') ? (value as string[]) : undefined)
-  const items = Array.isArray(record.items) ? record.items.map((item: unknown) => (item !== null && typeof item === 'object' ? (item as Record<string, unknown>).id : undefined)) : undefined
+  const items = Array.isArray(record.items)
+    ? record.items.map((item: unknown) => (item !== null && typeof item === 'object' ? (item as Record<string, unknown>).id : undefined))
+    : undefined
   const itemIds = strings(items)
   const withdrawn = record.withdrawn === undefined ? [] : strings(record.withdrawn)
   if (record.format !== 'anatomy-feedback' || typeof record.id !== 'string' || typeof record.boardId !== 'string') return undefined
@@ -41,7 +43,8 @@ export function readFeedback(text: string): FeedbackSummary | undefined {
  * Phrases that promise more than an explanation can know. Words that honest text uses often are left out:
  * "always", "secure", and "guarantees" ("TCP guarantees ordering" is a fact, not a promise).
  */
-const GUARANTEE = /(?<![\w-])(never fails?|cannot fail|can't fail|can never fail|foolproof|bulletproof|unbreakable|100% (?:secure|safe|reliable|uptime))(?![\w-])/i
+const GUARANTEE =
+  /(?<![\w-])(never fails?|cannot fail|can't fail|can never fail|foolproof|bulletproof|unbreakable|100% (?:secure|safe|reliable|uptime))(?![\w-])/i
 
 /** The text fields that make claims. Items and answers are left out, because a question may name a guarantee to ask about it. */
 function claims(board: Board): [path: string, text: string][] {

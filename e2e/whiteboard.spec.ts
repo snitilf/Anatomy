@@ -24,7 +24,8 @@ async function openFolder(page: Page, file: string) {
   const board = await readFile(file, 'utf8')
   await page.addInitScript(
     ([key, text]) => {
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'repo', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
+      if (localStorage.getItem(key) === null)
+        localStorage.setItem(key, JSON.stringify({ name: 'repo', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
     },
     [KEY, board] as const,
   )
@@ -39,9 +40,7 @@ async function openFolder(page: Page, file: string) {
   const fitted = () => page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
   const mapInFront = async () => (await mapTab.getAttribute('aria-selected')) === 'true'
   await expect
-    .poll(() =>
-      mapInFront().then((map) => (map ? fitted().then((t) => t !== '' && t !== 'translate(0px, 0px) scale(1)') : overview.isVisible())),
-    )
+    .poll(() => mapInFront().then((map) => (map ? fitted().then((t) => t !== '' && t !== 'translate(0px, 0px) scale(1)') : overview.isVisible())))
     .toBe(true)
   if (!(await mapInFront())) await mapTab.click()
   await expect(card).toBeVisible()
@@ -173,7 +172,17 @@ test('the whiteboard: draw, write, propose, re-point, undo, and everything comes
   await expect
     .poll(async () => {
       const layer = await storedLayer(page)
-      return layer && [layer.marks.map((m) => m.kind).sort().join(','), layer.proposals.length, layer.links.length, layer.reconnects.length]
+      return (
+        layer && [
+          layer.marks
+            .map((m) => m.kind)
+            .sort()
+            .join(','),
+          layer.proposals.length,
+          layer.links.length,
+          layer.reconnects.length,
+        ]
+      )
     })
     .toEqual(['arrow,rect,sticky,stroke', 1, 1, 1])
   const layer = await storedLayer(page)
@@ -225,7 +234,11 @@ test('Escape and V return to Select, Space pans with any tool, and the tool bar 
   await expect(toolbar.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('v')
   await expect(toolbar.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: /^Play / }).first().click()
+  await page
+    .getByRole('complementary', { name: 'Sidebar' })
+    .getByRole('button', { name: /^Play / })
+    .first()
+    .click()
   await expect(toolbar).toHaveCount(0)
 })
 
@@ -295,10 +308,12 @@ test.describe('coarse pointer', () => {
     const buttons = page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button')
     expect(await buttons.count()).toBeGreaterThan(1)
     for (const button of await buttons.all()) {
-      expect(await button.evaluate((el) => {
-        const r = el.getBoundingClientRect()
-        return [r.left + 1, r.right - 1].every((x) => el.contains(document.elementFromPoint(x, r.top + r.height / 2)))
-      })).toBe(true)
+      expect(
+        await button.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return [r.left + 1, r.right - 1].every((x) => el.contains(document.elementFromPoint(x, r.top + r.height / 2)))
+        }),
+      ).toBe(true)
     }
   })
 })
@@ -306,10 +321,43 @@ test.describe('coarse pointer', () => {
 test('a proposal uses its label as name and summary as description', async ({ page }) => {
   const board = await readFile('e2e/fixtures/refund-approval.board.json', 'utf8')
   const boardId = (JSON.parse(board) as { id: string }).id
-  const layer = { format: 'anatomy-layer', schemaVersion: 2, boardId, positions: {}, sizes: {}, notes: [], links: [], marks: [], proposals: [{ id: 'part-aaaaaa', label: 'Rate limiter', summary: 'Limits incoming requests', x: 0, y: 0, width: 240, height: 140, createdAt: '2026-11-13T00:00:00.000Z' }], reconnects: [], archive: [] }
-  await page.addInitScript(([key, text, layerText]) => {
-    localStorage.setItem(key, JSON.stringify({ name: 'repo', files: { 'board.json': { text, lastModified: 1 }, 'layer.json': { text: layerText, lastModified: 1 } }, remembered: false }))
-  }, [KEY, board, JSON.stringify(layer)] as const)
+  const layer = {
+    format: 'anatomy-layer',
+    schemaVersion: 2,
+    boardId,
+    positions: {},
+    sizes: {},
+    notes: [],
+    links: [],
+    marks: [],
+    proposals: [
+      {
+        id: 'part-aaaaaa',
+        label: 'Rate limiter',
+        summary: 'Limits incoming requests',
+        x: 0,
+        y: 0,
+        width: 240,
+        height: 140,
+        createdAt: '2026-11-13T00:00:00.000Z',
+      },
+    ],
+    reconnects: [],
+    archive: [],
+  }
+  await page.addInitScript(
+    ([key, text, layerText]) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          name: 'repo',
+          files: { 'board.json': { text, lastModified: 1 }, 'layer.json': { text: layerText, lastModified: 1 } },
+          remembered: false,
+        }),
+      )
+    },
+    [KEY, board, JSON.stringify(layer)] as const,
+  )
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
   const proposal = page.locator('.react-flow__node-proposal')

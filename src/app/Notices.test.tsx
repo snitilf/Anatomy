@@ -23,7 +23,10 @@ describe('the board error notice', () => {
   })
 
   it('counts the real problems and leaves out the line that counts the rest', () => {
-    const errors = [...Array.from({ length: 25 }, (_, i) => problem(i)), { path: '', code: 'more-problems', message: '16 more problems are not shown.' } as const]
+    const errors = [
+      ...Array.from({ length: 25 }, (_, i) => problem(i)),
+      { path: '', code: 'more-problems', message: '16 more problems are not shown.' } as const,
+    ]
     const panel = shown(errors, 16)
     expect(screen.getByText('41 problems')).toBeTruthy()
     expect(panel.textContent).not.toContain('26 problems')
@@ -31,7 +34,10 @@ describe('the board error notice', () => {
   })
 
   it('counts only the ones it lists when the total is not known', () => {
-    const errors = [...Array.from({ length: 25 }, (_, i) => problem(i)), { path: '', code: 'more-problems', message: '3 more problems are not shown.' } as const]
+    const errors = [
+      ...Array.from({ length: 25 }, (_, i) => problem(i)),
+      { path: '', code: 'more-problems', message: '3 more problems are not shown.' } as const,
+    ]
     shown(errors)
     expect(screen.getByText('25 problems')).toBeTruthy()
   })

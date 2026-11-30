@@ -6,8 +6,21 @@ const iso = '2026-01-01T00:00:00.000Z'
 const scene: Scene = {
   rects: { a: { x: 0, y: 0, width: 100, height: 50 }, b: { x: 300, y: 0, width: 100, height: 50 } },
   lines: new Map([
-    ['ab', [{ x: 100, y: 25 }, { x: 300, y: 25 }]],
-    ['bent', [{ x: 0, y: 200 }, { x: 100, y: 200 }, { x: 100, y: 300 }]],
+    [
+      'ab',
+      [
+        { x: 100, y: 25 },
+        { x: 300, y: 25 },
+      ],
+    ],
+    [
+      'bent',
+      [
+        { x: 0, y: 200 },
+        { x: 100, y: 200 },
+        { x: 100, y: 300 },
+      ],
+    ],
   ]),
 }
 const arrow = (from: Extract<Mark, { kind: 'arrow' }>['from'], to: Extract<Mark, { kind: 'arrow' }>['to']): Extract<Mark, { kind: 'arrow' }> => ({
@@ -83,7 +96,19 @@ describe('attaching an end', () => {
   })
 
   it('picks the nearest of two connections', () => {
-    const two: Scene = { ...scene, lines: new Map([...scene.lines, ['near', [{ x: 100, y: 28 }, { x: 300, y: 28 }]]]) }
+    const two: Scene = {
+      ...scene,
+      lines: new Map([
+        ...scene.lines,
+        [
+          'near',
+          [
+            { x: 100, y: 28 },
+            { x: 300, y: 28 },
+          ],
+        ],
+      ]),
+    }
     expect(attachAt({ x: 150, y: 30 }, two, 10)).toMatchObject({ id: 'near' })
   })
 
@@ -101,8 +126,21 @@ describe('attaching an end', () => {
 
 describe('moving marks', () => {
   it('moves every kind by the same distance', () => {
-    const stroke: Mark = { id: 'mark-abcdef', createdAt: iso, kind: 'stroke', points: [{ x: 0, y: 0 }, { x: 10, y: 5 }] }
-    expect(translateMark(stroke, 5, -5)).toMatchObject({ points: [{ x: 5, y: -5 }, { x: 15, y: 0 }] })
+    const stroke: Mark = {
+      id: 'mark-abcdef',
+      createdAt: iso,
+      kind: 'stroke',
+      points: [
+        { x: 0, y: 0 },
+        { x: 10, y: 5 },
+      ],
+    }
+    expect(translateMark(stroke, 5, -5)).toMatchObject({
+      points: [
+        { x: 5, y: -5 },
+        { x: 15, y: 0 },
+      ],
+    })
     const sticky: Mark = { id: 'mark-abcdef', createdAt: iso, kind: 'sticky', x: 10, y: 10, width: 160, height: 120, text: '' }
     expect(translateMark(sticky, 1.25, 2)).toMatchObject({ x: 11.3, y: 12 })
     expect(translateMark(sticky, 0, 0)).toBe(sticky)
@@ -114,7 +152,20 @@ describe('moving marks', () => {
   })
 
   it('measures the box of a mark as drawn', () => {
-    expect(markBounds({ id: 'mark-abcdef', createdAt: iso, kind: 'stroke', points: [{ x: 5, y: 1 }, { x: -5, y: 9 }] }, scene)).toEqual({ x: -5, y: 1, width: 10, height: 8 })
+    expect(
+      markBounds(
+        {
+          id: 'mark-abcdef',
+          createdAt: iso,
+          kind: 'stroke',
+          points: [
+            { x: 5, y: 1 },
+            { x: -5, y: 9 },
+          ],
+        },
+        scene,
+      ),
+    ).toEqual({ x: -5, y: 1, width: 10, height: 8 })
     expect(markBounds(arrow({ type: 'part', id: 'a' }, { type: 'part', id: 'b' }), scene)).toEqual({ x: 100, y: 25, width: 200, height: 0 })
   })
 })

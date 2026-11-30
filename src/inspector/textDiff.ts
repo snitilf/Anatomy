@@ -37,7 +37,8 @@ function alignMiddle(x: string[], y: string[]): Op[] {
   const table = new Uint32Array((x.length + 1) * width)
   for (let i = x.length - 1; i >= 0; i--) {
     for (let j = y.length - 1; j >= 0; j--) {
-      table[i * width + j] = x[i] === y[j] ? must(table[(i + 1) * width + j + 1]) + 1 : Math.max(must(table[(i + 1) * width + j]), must(table[i * width + j + 1]))
+      table[i * width + j] =
+        x[i] === y[j] ? must(table[(i + 1) * width + j + 1]) + 1 : Math.max(must(table[(i + 1) * width + j]), must(table[i * width + j + 1]))
     }
   }
   const ops: Op[] = []
@@ -81,7 +82,8 @@ function absorbSpaces(ops: Op[]): Op[] {
   const out: Op[] = []
   ops.forEach((op, i) => {
     const between = ops[i - 1] !== undefined && must(ops[i - 1]).type !== 'same' && ops[i + 1] !== undefined && must(ops[i + 1]).type !== 'same'
-    if (op.type === 'same' && between && op.tokens.every((t) => /^\s+$/.test(t))) out.push({ type: 'del', tokens: op.tokens }, { type: 'ins', tokens: op.tokens })
+    if (op.type === 'same' && between && op.tokens.every((t) => /^\s+$/.test(t)))
+      out.push({ type: 'del', tokens: op.tokens }, { type: 'ins', tokens: op.tokens })
     else out.push(op)
   })
   return out
@@ -154,7 +156,9 @@ function snap(text: string, index: number, direction: 1 | -1): number {
 /** Keeps `context` characters around every change, and puts an ellipsis where the rest of the text was. */
 function cut(runs: Run[], points: number[], context: number): Piece[] {
   const whole = runs.map((r) => r.text).join('')
-  const spans = [...runs.filter((r) => r.changed).map((r) => [r.at, r.at + r.text.length] as const), ...points.map((p) => [p, p] as const)].sort((a, b) => a[0] - b[0])
+  const spans = [...runs.filter((r) => r.changed).map((r) => [r.at, r.at + r.text.length] as const), ...points.map((p) => [p, p] as const)].sort(
+    (a, b) => a[0] - b[0],
+  )
   if (spans.length === 0 || whole.length <= context * 2 + 24) return runs.map(({ text, changed }) => ({ text, changed }))
   const keep: [number, number][] = []
   for (const [from, to] of spans) {
@@ -198,6 +202,7 @@ export function diffText(before: string, after: string, options: { context?: num
   const a = side(ops, 'del')
   const b = side(ops, 'ins')
   const context = options.context
-  const finish = (s: ReturnType<typeof side>) => (context === undefined ? s.runs.map(({ text, changed }) => ({ text, changed })) : cut(s.runs, s.points, context))
+  const finish = (s: ReturnType<typeof side>) =>
+    context === undefined ? s.runs.map(({ text, changed }) => ({ text, changed })) : cut(s.runs, s.points, context)
   return { before: finish(a), after: finish(b) }
 }

@@ -166,7 +166,6 @@
   color: var(--accent-line);
 }
 
-
 /* Where a connection ran before the user moved its end: the agent's line, dimmed, under the user's. */
 .ghost {
   fill: none;

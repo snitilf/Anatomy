@@ -31,7 +31,8 @@ function clashes(b: Board, rects: Record<string, Rect>): string[] {
       if (overlaps(inflate(areas[keys[i]!]!, GROUP_GAP / 2 - 0.5), inflate(areas[keys[j]!]!, GROUP_GAP / 2 - 0.5))) out.push(`${keys[i]} ${keys[j]}`)
     }
   }
-  for (const c of b.components) if (c.group === undefined) for (const [g, a] of Object.entries(areas)) if (overlaps(a, rects[c.id]!)) out.push(`${c.id} in ${g}`)
+  for (const c of b.components)
+    if (c.group === undefined) for (const [g, a] of Object.entries(areas)) if (overlaps(a, rects[c.id]!)) out.push(`${c.id} in ${g}`)
   return out
 }
 
@@ -97,7 +98,10 @@ describe('settleMoves on the example boards', () => {
         const into = target ? areas[target.id] : undefined
         if (!into) continue
         const size = start[mover.id]!
-        const rects = { ...start, [mover.id]: { ...size, x: Math.round(into.x + into.width / 2 - size.width / 2), y: Math.round(into.y + into.height / 2 - size.height / 2) } }
+        const rects = {
+          ...start,
+          [mover.id]: { ...size, x: Math.round(into.x + into.width / 2 - size.width / 2), y: Math.round(into.y + into.height / 2 - size.height / 2) },
+        }
         const moves = settleMoves(b, rects, [mover.id])
         const after = apply(rects, moves)
         // Only what the drop made worse counts: the layout may already hold two groups closer than the gap elsewhere.
@@ -105,9 +109,22 @@ describe('settleMoves on the example boards', () => {
         expect(worse, `${mover.id} into ${target!.id}`).toEqual([])
         expect(after[mover.id]).toEqual(rects[mover.id])
         const ids = Object.keys(after)
-        const cover = ids.flatMap((a, i) => ids.slice(i + 1).filter((c) => overlaps(after[a]!, after[c]!)).map((c) => `${a}+${c}`))
-        const coverBefore = ids.flatMap((a, i) => ids.slice(i + 1).filter((c) => overlaps(rects[a]!, rects[c]!)).map((c) => `${a}+${c}`))
-        expect(cover.filter((c) => !coverBefore.includes(c)), `${mover.id} into ${target!.id}`).toEqual([])
+        const cover = ids.flatMap((a, i) =>
+          ids
+            .slice(i + 1)
+            .filter((c) => overlaps(after[a]!, after[c]!))
+            .map((c) => `${a}+${c}`),
+        )
+        const coverBefore = ids.flatMap((a, i) =>
+          ids
+            .slice(i + 1)
+            .filter((c) => overlaps(rects[a]!, rects[c]!))
+            .map((c) => `${a}+${c}`),
+        )
+        expect(
+          cover.filter((c) => !coverBefore.includes(c)),
+          `${mover.id} into ${target!.id}`,
+        ).toEqual([])
         dropped++
         if (dropped > 12) break
       }

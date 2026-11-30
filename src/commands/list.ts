@@ -131,7 +131,11 @@ export function frontReviewCard(c: CommandContext, id: string) {
 
 /** Steps through the answers that wait in the Review tab, from the card that holds the keyboard focus. */
 function stepReview(c: CommandContext, move: 1 | -1) {
-  const entry = stepAnswer(pendingOf(c), document.activeElement?.closest('li')?.querySelector('[data-review-item]')?.getAttribute('data-review-item') ?? undefined, move)
+  const entry = stepAnswer(
+    pendingOf(c),
+    document.activeElement?.closest('li')?.querySelector('[data-review-item]')?.getAttribute('data-review-item') ?? undefined,
+    move,
+  )
   if (entry) frontReviewCard(c, entry.item.id)
 }
 
@@ -682,7 +686,13 @@ export function boardCommands(c: CommandContext): Command[] {
   }))
   if (!board) return out
   for (const scenario of board.scenarios) {
-    out.push({ id: `play.${scenario.id}`, group: 'Walkthrough', label: `Play: ${scenario.title}`, icon: Play, run: (ctx) => ctx.shell.playWalkthrough(scenario.id) })
+    out.push({
+      id: `play.${scenario.id}`,
+      group: 'Walkthrough',
+      label: `Play: ${scenario.title}`,
+      icon: Play,
+      run: (ctx) => ctx.shell.playWalkthrough(scenario.id),
+    })
   }
   const names = new Map(board.components.map((p) => [p.id, p.label]))
   for (const part of board.components) {

@@ -43,7 +43,12 @@ export function runApply(options: ApplyOptions, io: CliIo): CliResult {
 
   const feedbackPath = io.sibling(file, 'feedback.json')
   const feedbackFile = feedbackPath === file ? undefined : io.read(feedbackPath)
-  const feedback = feedbackFile === undefined || (!feedbackFile.ok && feedbackFile.missing) ? undefined : feedbackFile.ok ? (readFeedback(feedbackFile.text) ?? 'unreadable') : 'unreadable'
+  const feedback =
+    feedbackFile === undefined || (!feedbackFile.ok && feedbackFile.missing)
+      ? undefined
+      : feedbackFile.ok
+        ? (readFeedback(feedbackFile.text) ?? 'unreadable')
+        : 'unreadable'
 
   const result = applyPatch({ boardText: board.text, patchText: patch.text, feedback, base: options.base, cascade: options.cascade })
 
@@ -51,7 +56,15 @@ export function runApply(options: ApplyOptions, io: CliIo): CliResult {
     const errors: BoardProblem[] = result.errors
     const total = result.opErrors.length + result.omittedOpErrors + errors.length + result.omittedErrors
     if (options.json) {
-      const report = { file: shown, applied: false, dryRun: options.dryRun, opErrors: result.opErrors.map(plainOp), omittedOpErrors: result.omittedOpErrors, errors: errors.map(plain), omittedErrors: result.omittedErrors }
+      const report = {
+        file: shown,
+        applied: false,
+        dryRun: options.dryRun,
+        opErrors: result.opErrors.map(plainOp),
+        omittedOpErrors: result.omittedOpErrors,
+        errors: errors.map(plain),
+        omittedErrors: result.omittedErrors,
+      }
       return { code: 1, stdout: `${JSON.stringify(report)}\n`, stderr: '' }
     }
     const parts = [
@@ -110,7 +123,9 @@ export function runApply(options: ApplyOptions, io: CliIo): CliResult {
     }
     return { code: 0, stdout: `${JSON.stringify(report)}\n`, stderr: '' }
   }
-  const head = options.dryRun ? `${shown}: dry run, nothing written, would raise revision ${result.from} to ${result.to}` : `${shown}: applied, revision ${result.from} to ${result.to}`
+  const head = options.dryRun
+    ? `${shown}: dry run, nothing written, would raise revision ${result.from} to ${result.to}`
+    : `${shown}: applied, revision ${result.from} to ${result.to}`
   const lines = [
     `${head}${all.length > 0 ? `, ${count(all.length, 'warning')}` : ''}`,
     ...shownDiff.map(clip),

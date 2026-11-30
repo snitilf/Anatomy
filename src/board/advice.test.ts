@@ -7,11 +7,14 @@ import type { LooseJson } from '../util/json.ts'
 
 // Every realistic board in the repository. The two stress fixtures are left out: one is invalid on purpose, and one
 // has a lone card on purpose.
-const examples = import.meta.glob(['../examples/*.board.json', '../../eval/tasks/*/board.json', '../../e2e/fixtures/*.board.json', '!**/many-errors.board.json', '!**/worst-text.board.json'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>
+const examples = import.meta.glob(
+  ['../examples/*.board.json', '../../eval/tasks/*/board.json', '../../e2e/fixtures/*.board.json', '!**/many-errors.board.json', '!**/worst-text.board.json'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+) as Record<string, string>
 
 function board(change: (b: LooseJson) => void = () => {}): Board {
   const data = baseBoard()
@@ -99,11 +102,21 @@ describe('boardAdvice with a feedback file', () => {
   })
 
   it('flags the next revision when it does not answer the feedback', () => {
-    expect(codes(board((d) => (d.revision = 4)), feedback())).toEqual(['responds-to-other'])
+    expect(
+      codes(
+        board((d) => (d.revision = 4)),
+        feedback(),
+      ),
+    ).toEqual(['responds-to-other'])
   })
 
   it('stays quiet on a later revision without answers, because Anatomy keeps the answers it received', () => {
-    expect(codes(board((d) => (d.revision = 6)), feedback())).toEqual([])
+    expect(
+      codes(
+        board((d) => (d.revision = 6)),
+        feedback(),
+      ),
+    ).toEqual([])
   })
 
   it('flags answers to an older feedback file', () => {
@@ -111,7 +124,13 @@ describe('boardAdvice with a feedback file', () => {
       d.revision = 6
       d.responses = { respondsTo: 'feedback-old', items: [answer('note-1')] }
     })
-    expect(advice(b, feedback())).toEqual([expect.objectContaining({ path: 'responses.respondsTo', code: 'responds-to-other', hint: 'Set responses.respondsTo to "feedback-a" and answer every item.' })])
+    expect(advice(b, feedback())).toEqual([
+      expect.objectContaining({
+        path: 'responses.respondsTo',
+        code: 'responds-to-other',
+        hint: 'Set responses.respondsTo to "feedback-a" and answer every item.',
+      }),
+    ])
   })
 
   it('flags a missing answer, an unknown item, a withdrawn item, and a revision that did not rise', () => {
@@ -125,7 +144,12 @@ describe('boardAdvice with a feedback file', () => {
   })
 
   it('ignores feedback for another board', () => {
-    expect(codes(board((d) => (d.revision = 4)), feedback({ boardId: 'other' }))).toEqual([])
+    expect(
+      codes(
+        board((d) => (d.revision = 4)),
+        feedback({ boardId: 'other' }),
+      ),
+    ).toEqual([])
   })
 
   it('says when the feedback file cannot be read', () => {
@@ -135,7 +159,15 @@ describe('boardAdvice with a feedback file', () => {
 
 describe('readFeedback', () => {
   it('reads the IDs it needs', () => {
-    const text = JSON.stringify({ format: 'anatomy-feedback', schemaVersion: 1, id: 'f', boardId: 'b', baseRevision: 2, items: [{ id: 'a', type: 'note' }], withdrawn: ['z'] })
+    const text = JSON.stringify({
+      format: 'anatomy-feedback',
+      schemaVersion: 1,
+      id: 'f',
+      boardId: 'b',
+      baseRevision: 2,
+      items: [{ id: 'a', type: 'note' }],
+      withdrawn: ['z'],
+    })
     expect(readFeedback(`﻿${text}`)).toEqual({ id: 'f', boardId: 'b', baseRevision: 2, items: ['a'], withdrawn: ['z'] })
   })
 

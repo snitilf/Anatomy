@@ -76,7 +76,12 @@ export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<stri
     source: c.source.kind,
   })
   const known = new Set(board.groups.map((g) => g.id))
-  const groups: PartGroup[] = board.groups.map((g) => ({ key: g.id, label: g.label, rows: board.components.filter((c) => c.group === g.id).map(row), yours: false }))
+  const groups: PartGroup[] = board.groups.map((g) => ({
+    key: g.id,
+    label: g.label,
+    rows: board.components.filter((c) => c.group === g.id).map(row),
+    yours: false,
+  }))
   const other = board.components.filter((c) => c.group === undefined || !known.has(c.group)).map(row)
   if (other.length > 0) groups.push({ key: 'other', label: board.groups.length > 0 ? 'Other' : 'All parts', rows: other, yours: false })
   const proposed = layer.proposals.map<PartRow>((p) => ({
@@ -122,14 +127,21 @@ export interface ChangeCounts {
 export function changeCounts(diff: BoardDiff | undefined): ChangeCounts {
   if (!diff) return { parts: 0, connections: 0, boardChanged: false }
   const all = [diff.added, diff.removed, diff.changed]
-  return { parts: all.reduce((n, c) => n + c.components.length, 0), connections: all.reduce((n, c) => n + c.relationships.length, 0), boardChanged: diff.boardChanged }
+  return {
+    parts: all.reduce((n, c) => n + c.components.length, 0),
+    connections: all.reduce((n, c) => n + c.relationships.length, 0),
+    boardChanged: diff.boardChanged,
+  }
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** "6 parts and 3 connections changed in revision 4". */
 export function changeLine(counts: ChangeCounts, revision: number): string | undefined {
-  const bits = [counts.parts > 0 ? plural(counts.parts, 'part', 'parts') : '', counts.connections > 0 ? plural(counts.connections, 'connection', 'connections') : ''].filter(Boolean)
+  const bits = [
+    counts.parts > 0 ? plural(counts.parts, 'part', 'parts') : '',
+    counts.connections > 0 ? plural(counts.connections, 'connection', 'connections') : '',
+  ].filter(Boolean)
   if (bits.length > 0) return `${bits.join(' and ')} changed in revision ${revision}`
   return counts.boardChanged ? `Title, goal, or scope changed in revision ${revision}` : undefined
 }
@@ -153,7 +165,8 @@ export function boardMeta(counts: { parts: number; groups: number; connections: 
   const items: MetaItem[] = [
     {
       section: 'parts',
-      text: counts.groups > 0 ? `${plural(counts.parts, 'part', 'parts')} in ${plural(counts.groups, 'group', 'groups')}` : plural(counts.parts, 'part', 'parts'),
+      text:
+        counts.groups > 0 ? `${plural(counts.parts, 'part', 'parts')} in ${plural(counts.groups, 'group', 'groups')}` : plural(counts.parts, 'part', 'parts'),
     },
   ]
   if (counts.connections > 0) items.push({ section: 'between', text: plural(counts.connections, 'connection', 'connections') })

@@ -84,7 +84,9 @@ describe('the browser tests', () => {
   it(`hold no more than ${FIXED_WAITS} fixed waits`, () => {
     const files = readdirSync(join(root, 'e2e'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts'))
     const count = files.reduce((sum, file) => sum + (readFileSync(join(root, 'e2e', file), 'utf8').match(/\bwaitForTimeout\(/g)?.length ?? 0), 0)
-    expect(count, 'wait for a condition instead: expect(...).toHaveAttribute, expect.poll, settleMap() or quiet() in e2e/helpers.ts').toBeLessThanOrEqual(FIXED_WAITS)
+    expect(count, 'wait for a condition instead: expect(...).toHaveAttribute, expect.poll, settleMap() or quiet() in e2e/helpers.ts').toBeLessThanOrEqual(
+      FIXED_WAITS,
+    )
     expect(count, `there are fewer fixed waits now: lower FIXED_WAITS in scripts/ci.test.ts to ${count}`).toBe(FIXED_WAITS)
   })
 })
@@ -101,7 +103,17 @@ describe('the lint setup', () => {
   }
 
   it('keeps the rules that guard the data boundary and the types on, so none is dropped without a failing test', () => {
-    for (const rule of ['no-eval', 'no-new-func', 'no-implied-eval', 'react/no-danger', 'typescript/no-explicit-any', 'typescript/no-non-null-assertion', 'typescript/ban-ts-comment', 'typescript/no-floating-promises', 'eqeqeq']) {
+    for (const rule of [
+      'no-eval',
+      'no-new-func',
+      'no-implied-eval',
+      'react/no-danger',
+      'typescript/no-explicit-any',
+      'typescript/no-non-null-assertion',
+      'typescript/ban-ts-comment',
+      'typescript/no-floating-promises',
+      'eqeqeq',
+    ]) {
       expect(levelOf(rule), rule).toBe('error')
     }
   })
@@ -124,7 +136,9 @@ describe('the lint setup', () => {
     const directive = /(?:\/\/|\/\*)\s*(?:(?:oxlint|eslint)-disable\S*|@ts-(?:ignore|expect-error|nocheck))/
     const bare: string[] = []
     for (const dir of ['src', 'e2e', 'scripts', 'bin', 'eval', '.github/scripts']) {
-      const files = readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).filter((file) => /\.(?:[cm]?[jt]sx?)$/.test(file) && !file.includes('node_modules') && !file.includes('fixture'))
+      const files = readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).filter(
+        (file) => /\.(?:[cm]?[jt]sx?)$/.test(file) && !file.includes('node_modules') && !file.includes('fixture'),
+      )
       for (const file of files) {
         const path = `${dir}/${file}`
         if (skip.has(path)) continue

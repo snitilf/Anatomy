@@ -107,12 +107,15 @@ test.describe('zoom bar', () => {
         await out.click()
         let last = Number.NaN
         await expect
-          .poll(async () => {
-            const now = await zoomOf(page)
-            const settled = now === last
-            last = now
-            return settled
-          }, { intervals: [60] })
+          .poll(
+            async () => {
+              const now = await zoomOf(page)
+              const settled = now === last
+              last = now
+              return settled
+            },
+            { intervals: [60] },
+          )
           .toBe(true)
       }
       await expect(out).toBeDisabled()
@@ -146,7 +149,12 @@ test.describe('zoom bar', () => {
     const key = page.getByRole('dialog', { name: 'Line key' })
     await expect(key).toContainText('Stores or reads data')
     // One row for each way a line is drawn and the proposal's edge, then, apart, the user's own: their link and their part.
-    await expect(key.getByRole('list').first().getByRole('listitem')).toHaveText(['Calls, triggers, sends data', 'Stores or reads data', 'Depends on, not known', 'Proposal, not decided'])
+    await expect(key.getByRole('list').first().getByRole('listitem')).toHaveText([
+      'Calls, triggers, sends data',
+      'Stores or reads data',
+      'Depends on, not known',
+      'Proposal, not decided',
+    ])
     await expect(key.getByRole('list').nth(1).getByRole('listitem')).toHaveText(['Your link', 'Your new part'])
     await expect(key.getByRole('listitem').nth(1)).toHaveAttribute('title', 'stores data in; reads data from')
   })
@@ -161,7 +169,10 @@ test.describe('moving and resizing cards', () => {
     const other = (await cardBoxes(page)).find((b) => b.id !== spot.id && b.left > 40 && b.top > 80 && b.bottom < 760)!
     const before = await cardBoxes(page)
     expect(overlapping(before)).toEqual([])
-    await slowDrag(page, spot, { x: other.left + 30 + (spot.x - (before.find((b) => b.id === spot.id)!.left)), y: other.top + 20 + (spot.y - before.find((b) => b.id === spot.id)!.top) })
+    await slowDrag(page, spot, {
+      x: other.left + 30 + (spot.x - before.find((b) => b.id === spot.id)!.left),
+      y: other.top + 20 + (spot.y - before.find((b) => b.id === spot.id)!.top),
+    })
     await page.mouse.up()
     await settleMap(page)
     const after = await cardBoxes(page)
@@ -206,7 +217,8 @@ test.describe('moving and resizing cards', () => {
           for (let j = i + 1; j < boxes.length; j++) {
             const a = boxes[i]!
             const b = boxes[j]!
-            if (a.left - half < b.right + half && a.right + half > b.left - half && a.top - half < b.bottom + half && a.bottom + half > b.top - half) out.push(`${a.id}+${b.id}`)
+            if (a.left - half < b.right + half && a.right + half > b.left - half && a.top - half < b.bottom + half && a.bottom + half > b.top - half)
+              out.push(`${a.id}+${b.id}`)
           }
         }
         return out
@@ -232,10 +244,12 @@ test.describe('moving and resizing cards', () => {
       // The group areas glide back after the cards, so wait for them to arrive.
       const drift = async () => {
         const undone = await areas()
-        return Math.max(...before.map((b) => {
-          const now = undone.find((x) => x.id === b.id)
-          return now ? Math.max(Math.abs(now.left - b.left), Math.abs(now.top - b.top)) : Infinity
-        }))
+        return Math.max(
+          ...before.map((b) => {
+            const now = undone.find((x) => x.id === b.id)
+            return now ? Math.max(Math.abs(now.left - b.left), Math.abs(now.top - b.top)) : Infinity
+          }),
+        )
       }
       await expect.poll(drift, { message: 'one undo puts every group area back' }).toBeLessThan(2)
     })
@@ -330,14 +344,18 @@ test.describe('moving and resizing cards', () => {
     const trailing = (await cardBoxes(page)).find((b) => b.id === spot.id)!
     await page.mouse.move(spot.x + 40, spot.y + dy + (target.top + 3 - trailing.top), { steps: 4 })
     await nextFrame(page)
-    const shown = await page.evaluate(() => [...document.querySelectorAll<SVGLineElement>('.react-flow__viewport-portal line')].filter((l) => l.style.visibility === 'visible').length)
+    const shown = await page.evaluate(
+      () => [...document.querySelectorAll<SVGLineElement>('.react-flow__viewport-portal line')].filter((l) => l.style.visibility === 'visible').length,
+    )
     expect(shown).toBeGreaterThan(0)
     // The card snapped: its top is on the neighbor's top.
     const held = (await cardBoxes(page)).find((b) => b.id === spot.id)!
     expect(Math.abs(held.top - target.top)).toBeLessThan(1)
     await page.mouse.up()
     await nextFrame(page)
-    const after = await page.evaluate(() => [...document.querySelectorAll<SVGLineElement>('.react-flow__viewport-portal line')].filter((l) => l.style.visibility === 'visible').length)
+    const after = await page.evaluate(
+      () => [...document.querySelectorAll<SVGLineElement>('.react-flow__viewport-portal line')].filter((l) => l.style.visibility === 'visible').length,
+    )
     expect(after).toBe(0)
   })
 
@@ -349,7 +367,10 @@ test.describe('moving and resizing cards', () => {
     const self = boxes.find((b) => b.id === spot.id)!
     const target = boxes.find((b) => b.id !== spot.id && Math.abs(b.left - self.left) > 300)!
     const dy = target.top + 3 - self.top
-    const visible = () => page.evaluate(() => [...document.querySelectorAll<SVGLineElement>('.react-flow__viewport-portal line')].filter((l) => l.style.visibility === 'visible').length)
+    const visible = () =>
+      page.evaluate(
+        () => [...document.querySelectorAll<SVGLineElement>('.react-flow__viewport-portal line')].filter((l) => l.style.visibility === 'visible').length,
+      )
     await slowDrag(page, spot, { x: spot.x + 40, y: spot.y + dy })
     const trailing = (await cardBoxes(page)).find((b) => b.id === spot.id)!
     await page.mouse.move(spot.x + 40, spot.y + dy + (target.top + 3 - trailing.top), { steps: 4 })

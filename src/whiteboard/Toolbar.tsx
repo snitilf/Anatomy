@@ -107,7 +107,9 @@ export function Toolbar() {
       {GROUPS.map((group, i) => (
         <Fragment key={group[0]}>
           {i > 0 && <span className={styles.divider} aria-hidden="true" />}
-          {group.map((t) => (t === 'shape' ? <ShapeTool key={t} tool={active} active={isShape(active)} /> : <ToolButton key={t} tool={t} active={active === t} />))}
+          {group.map((t) =>
+            t === 'shape' ? <ShapeTool key={t} tool={active} active={isShape(active)} /> : <ToolButton key={t} tool={t} active={active === t} />,
+          )}
         </Fragment>
       ))}
     </div>

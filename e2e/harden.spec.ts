@@ -187,7 +187,9 @@ test('every form field has a name or an id', async ({ page }) => {
   await page.locator('.react-flow__node-card').first().click({ force: true })
   await page.keyboard.press('ControlOrMeta+k')
   await expect(page.getByRole('dialog', { name: 'Command menu' })).toBeVisible()
-  const unnamed = await page.evaluate(() => [...document.querySelectorAll('input, textarea, select')].filter((el) => !el.getAttribute('name') && !el.id).map((el) => el.outerHTML.slice(0, 80)))
+  const unnamed = await page.evaluate(() =>
+    [...document.querySelectorAll('input, textarea, select')].filter((el) => !el.getAttribute('name') && !el.id).map((el) => el.outerHTML.slice(0, 80)),
+  )
   expect(unnamed).toEqual([])
 })
 
@@ -251,6 +253,8 @@ test('a collapsed note remeasures when its available width shrinks', async ({ pa
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
   const text = panel.locator('p[data-clamped]')
   await expect(panel.getByRole('button', { name: 'Show more' })).toHaveCount(0)
-  await text.evaluate((el) => { el.style.width = '100px' })
+  await text.evaluate((el) => {
+    el.style.width = '100px'
+  })
   await expect(panel.getByRole('button', { name: 'Show more' })).toBeVisible()
 })

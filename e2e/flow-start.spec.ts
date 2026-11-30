@@ -70,10 +70,22 @@ function markers(page: Page): Promise<Marker[]> {
       const check = (what: string, boxes: Box[]) => {
         if (boxes.some((b) => hit(box, b))) overlaps.push(what)
       }
-      check('a line label', [...document.querySelectorAll('[data-label]:not([data-hidden])')].filter(seen).map((e) => e.getBoundingClientRect()))
-      check('a group name', [...document.querySelectorAll('[data-far-label]')].filter(seen).map((e) => e.getBoundingClientRect()))
-      check('a count', [...document.querySelectorAll('button[data-bundle]')].filter(seen).map((e) => e.getBoundingClientRect()))
-      check('the note dot', [...cardEl.querySelectorAll('[class*="_dot_"]')].filter(seen).map((e) => e.getBoundingClientRect()))
+      check(
+        'a line label',
+        [...document.querySelectorAll('[data-label]:not([data-hidden])')].filter(seen).map((e) => e.getBoundingClientRect()),
+      )
+      check(
+        'a group name',
+        [...document.querySelectorAll('[data-far-label]')].filter(seen).map((e) => e.getBoundingClientRect()),
+      )
+      check(
+        'a count',
+        [...document.querySelectorAll('button[data-bundle]')].filter(seen).map((e) => e.getBoundingClientRect()),
+      )
+      check(
+        'the note dot',
+        [...cardEl.querySelectorAll('[class*="_dot_"]')].filter(seen).map((e) => e.getBoundingClientRect()),
+      )
       check('the title', [...cardEl.querySelectorAll('[class*="_label_"], [class*="_tileName_"]')].filter(seen).flatMap(words))
       const style = getComputedStyle(el)
       return {
@@ -138,7 +150,10 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(named['payout-ledger']!.name).toContain('Starts the walkthrough A repeated payout is blocked.')
       for (const m of found) expectQuietMark(m, '100%')
       // The title is the name of the walkthrough, for the pointer.
-      await expect(page.locator('.react-flow__node[data-id="refund-request"] [data-flow-start]')).toHaveAttribute('title', 'Starts the walkthrough Approve and pay')
+      await expect(page.locator('.react-flow__node[data-id="refund-request"] [data-flow-start]')).toHaveAttribute(
+        'title',
+        'Starts the walkthrough Approve and pay',
+      )
       // A part that no walkthrough starts at carries none.
       await expect(page.locator('.react-flow__node[data-id="policy-check"] [data-flow-start]')).toHaveCount(0)
     })
@@ -166,7 +181,10 @@ for (const scheme of ['light', 'dark'] as const) {
     })
 
     // The 1024 window is short, because its map has the whole panel and a taller one would fit the board above the far view.
-    for (const [width, height] of [[390, 844], [1024, 576]] as const) {
+    for (const [width, height] of [
+      [390, 844],
+      [1024, 576],
+    ] as const) {
       test(`keeps clear of group names and bundle lines in the far view of the harness at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height })
         await open(page, CLAUDE)

@@ -2,11 +2,28 @@ import { describe, expect, it } from 'vitest'
 import type { Bundle } from './bundleRoutes'
 import { countHeight, countWidth, farNames, isMixed, nameRoom, placeCounts, tagRect, YOURS_TICK } from './farLabels'
 
-const bundle = (id: string, count: number, points: { x: number; y: number }[]): Bundle => ({ id, a: 'a', b: 'b', count, ab: count, ba: 0, connectionIds: [], mine: false, yours: 0, d: '', points, width: 2 })
-const hit = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+const bundle = (id: string, count: number, points: { x: number; y: number }[]): Bundle => ({
+  id,
+  a: 'a',
+  b: 'b',
+  count,
+  ab: count,
+  ba: 0,
+  connectionIds: [],
+  mine: false,
+  yours: 0,
+  d: '',
+  points,
+  width: 2,
+})
+const hit = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+  a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 
 describe('counts on bundled lines', () => {
-  const line = [{ x: 0, y: 0 }, { x: 1000, y: 0 }]
+  const line = [
+    { x: 0, y: 0 },
+    { x: 1000, y: 0 },
+  ]
 
   it('puts a count in the middle of the longest run', () => {
     expect(placeCounts([bundle('x', 5, line)], [], 4).get('x')).toEqual({ x: 500, y: 0 })
@@ -50,7 +67,14 @@ describe("the user's mark on a count", () => {
 describe('the room for a group name', () => {
   const area = (x: number, y: number) => ({ x, y, width: 280, height: 400 })
   it('stops short of the next group on the same line, and is the widest name anywhere else', () => {
-    const room = nameRoom([{ id: 'a', area: area(0, 0) }, { id: 'b', area: area(320, 0) }, { id: 'c', area: area(0, 600) }], 2)
+    const room = nameRoom(
+      [
+        { id: 'a', area: area(0, 0) },
+        { id: 'b', area: area(320, 0) },
+        { id: 'c', area: area(0, 600) },
+      ],
+      2,
+    )
     // 320 board pixels at a label scale of 2 is 160 at natural size, less the gap.
     expect(room.get('a')).toBe(152)
     expect(room.get('b')).toBe(260)
@@ -233,7 +257,11 @@ describe('where a group name goes in the far view', () => {
       for (const [i, n] of placed.entries()) {
         for (const t of tiles) expect(hit(n.rect, t)).toBe(false)
         for (const o of placed.slice(i + 1)) expect(hit(n.rect, o.rect)).toBe(false)
-        for (const l of lines) for (const [p, q] of l.points.slice(1).map((q, k) => [l.points[k]!, q] as const)) expect(hit(n.rect, { x: Math.min(p.x, q.x) - 1, y: Math.min(p.y, q.y) - 1, width: Math.abs(q.x - p.x) + 2, height: Math.abs(q.y - p.y) + 2 })).toBe(false)
+        for (const l of lines)
+          for (const [p, q] of l.points.slice(1).map((q, k) => [l.points[k]!, q] as const))
+            expect(hit(n.rect, { x: Math.min(p.x, q.x) - 1, y: Math.min(p.y, q.y) - 1, width: Math.abs(q.x - p.x) + 2, height: Math.abs(q.y - p.y) + 2 })).toBe(
+              false,
+            )
       }
     }
   })

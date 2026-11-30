@@ -107,9 +107,12 @@ function Body({ header }: { header?: ReactNode }) {
       flashTimer.current = undefined
     }, 600)
   }, [])
-  useEffect(() => () => {
-    if (flashTimer.current !== undefined) window.clearTimeout(flashTimer.current)
-  }, [])
+  useEffect(
+    () => () => {
+      if (flashTimer.current !== undefined) window.clearTimeout(flashTimer.current)
+    },
+    [],
+  )
 
   // A selection made anywhere else, such as on the map, shows its details.
   const lastKey = useRef(key)

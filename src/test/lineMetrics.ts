@@ -39,8 +39,10 @@ export function minParallel(edges: readonly EdgeShape[]): { distance: number; wh
       for (const [a, b] of runsOf(edges[i] as EdgeShape)) {
         for (const [c, d] of runsOf(edges[j] as EdgeShape)) {
           let dist: number | undefined
-          if (a.y === b.y && c.y === d.y && Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) > Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x))) dist = Math.abs(a.y - c.y)
-          if (a.x === b.x && c.x === d.x && Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) > Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y))) dist = Math.abs(a.x - c.x)
+          if (a.y === b.y && c.y === d.y && Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) > Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)))
+            dist = Math.abs(a.y - c.y)
+          if (a.x === b.x && c.x === d.x && Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) > Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)))
+            dist = Math.abs(a.x - c.x)
           if (dist !== undefined && dist < min) {
             min = dist
             where = `${(edges[i] as EdgeShape).id} / ${(edges[j] as EdgeShape).id}`

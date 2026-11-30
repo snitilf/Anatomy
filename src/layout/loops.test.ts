@@ -31,15 +31,45 @@ const chain = (...ids: string[]): Links => ids.slice(1).map((id, i) => [ids[i] a
 
 describe('a loop in the connections', () => {
   const cases: Record<string, [Parts, Links]> = {
-    'a loop of three': [[['a'], ['b'], ['c']], [...chain('a', 'b', 'c'), ['c', 'a']]],
-    'a loop with a lead-in': [[['x'], ['ctx'], ['a'], ['b'], ['c'], ['d']], [...chain('x', 'ctx', 'a', 'b', 'c', 'd'), ['d', 'ctx']]],
-    'a loop inside a group': [[['p', 'g'], ['q', 'g'], ['r', 'g'], ['s', 'g']], [...chain('p', 'q', 'r', 's'), ['s', 'p']]],
-    'a loop through a group and loose cards': [[['p', 'g'], ['q', 'g'], ['r', 'g'], ['s'], ['t']], [['s', 'p'], ...chain('p', 'q', 'r', 't'), ['t', 's']]],
-    'two groups with a loop between them': [[['a'], ['b', 'g1'], ['c', 'g2'], ['d']], [...chain('a', 'b', 'c', 'd'), ['d', 'a']]],
-    'a loop that returns to its second card': [[['a'], ['b'], ['c'], ['d'], ['e'], ['f']], [...chain('a', 'b', 'c', 'd', 'e', 'f'), ['f', 'b']]],
+    'a loop of three': [
+      [['a'], ['b'], ['c']],
+      [...chain('a', 'b', 'c'), ['c', 'a']],
+    ],
+    'a loop with a lead-in': [
+      [['x'], ['ctx'], ['a'], ['b'], ['c'], ['d']],
+      [...chain('x', 'ctx', 'a', 'b', 'c', 'd'), ['d', 'ctx']],
+    ],
+    'a loop inside a group': [
+      [
+        ['p', 'g'],
+        ['q', 'g'],
+        ['r', 'g'],
+        ['s', 'g'],
+      ],
+      [...chain('p', 'q', 'r', 's'), ['s', 'p']],
+    ],
+    'a loop through a group and loose cards': [
+      [['p', 'g'], ['q', 'g'], ['r', 'g'], ['s'], ['t']],
+      [['s', 'p'], ...chain('p', 'q', 'r', 't'), ['t', 's']],
+    ],
+    'two groups with a loop between them': [
+      [['a'], ['b', 'g1'], ['c', 'g2'], ['d']],
+      [...chain('a', 'b', 'c', 'd'), ['d', 'a']],
+    ],
+    'a loop that returns to its second card': [
+      [['a'], ['b'], ['c'], ['d'], ['e'], ['f']],
+      [...chain('a', 'b', 'c', 'd', 'e', 'f'), ['f', 'b']],
+    ],
     'a loop with a fork before it': [
       [['a'], ['b'], ['c'], ['d'], ['e']],
-      [['a', 'b'], ['a', 'c'], ['b', 'd'], ['c', 'd'], ['d', 'e'], ['e', 'b']],
+      [
+        ['a', 'b'],
+        ['a', 'c'],
+        ['b', 'd'],
+        ['c', 'd'],
+        ['d', 'e'],
+        ['e', 'b'],
+      ],
     ],
   }
   for (const [name, [parts, links]] of Object.entries(cases)) {
@@ -58,7 +88,16 @@ describe('a loop in the connections', () => {
   })
 
   it('keeps the groups and their cards in the order of the file when a loop closes through them', () => {
-    const b = make([['start'], ['a', 'g1'], ['b', 'g1'], ['c', 'g2'], ['d', 'g2']], [['start', 'a'], ['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'start']])
+    const b = make(
+      [['start'], ['a', 'g1'], ['b', 'g1'], ['c', 'g2'], ['d', 'g2']],
+      [
+        ['start', 'a'],
+        ['a', 'b'],
+        ['b', 'c'],
+        ['c', 'd'],
+        ['d', 'start'],
+      ],
+    )
     const at = autoLayout(b, size) as Record<string, { x: number; y: number }>
     expect(at.start).toEqual({ x: 0, y: 0 })
     expect(at.a!.x).toBeLessThan(at.b!.x)
@@ -74,8 +113,23 @@ describe('a loop in the connections', () => {
   })
 
   it('does not change the layout of a board without a loop', () => {
-    const diamond = make([['a'], ['b'], ['c'], ['d']], [['a', 'b'], ['a', 'c'], ['b', 'd'], ['c', 'd']])
-    const reply = make([['a'], ['b'], ['c']], [['a', 'b'], ['c', 'b'], ['c', 'a']])
+    const diamond = make(
+      [['a'], ['b'], ['c'], ['d']],
+      [
+        ['a', 'b'],
+        ['a', 'c'],
+        ['b', 'd'],
+        ['c', 'd'],
+      ],
+    )
+    const reply = make(
+      [['a'], ['b'], ['c']],
+      [
+        ['a', 'b'],
+        ['c', 'b'],
+        ['c', 'a'],
+      ],
+    )
     expect(autoLayout(diamond, size)).toEqual({ a: { x: 0, y: 0 }, b: { x: 0, y: 368 }, c: { x: 0, y: 192 }, d: { x: 352, y: 280 } })
     expect(autoLayout(reply, size)).toEqual({ a: { x: 0, y: 192 }, b: { x: 352, y: 192 }, c: { x: 0, y: 0 } })
   })

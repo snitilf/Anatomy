@@ -36,18 +36,19 @@ for (const size of [
 
 async function insideMap(page: Page) {
   return page.evaluate(() => {
-      const map = document.querySelector('.react-flow')!.getBoundingClientRect()
-      const far = document.querySelector('[data-hover-scope][data-far]') !== null
-      const paths = far
-        ? [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')]
-        : [...document.querySelectorAll<SVGPathElement>('.react-flow__edge-path')]
-      const cards = [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')]
-      const bad: string[] = []
-      for (const el of [...paths, ...cards]) {
-        const r = el.getBoundingClientRect()
-        if (r.left < map.left - 1 || r.right > map.right + 1 || r.top < map.top - 1 || r.bottom > map.bottom + 1) bad.push(el.closest('[data-unit]')?.getAttribute('data-unit') ?? el.getAttribute('data-id') ?? el.id)
-      }
-      return { far, drawn: paths.length + cards.length, bad }
+    const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+    const far = document.querySelector('[data-hover-scope][data-far]') !== null
+    const paths = far
+      ? [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')]
+      : [...document.querySelectorAll<SVGPathElement>('.react-flow__edge-path')]
+    const cards = [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')]
+    const bad: string[] = []
+    for (const el of [...paths, ...cards]) {
+      const r = el.getBoundingClientRect()
+      if (r.left < map.left - 1 || r.right > map.right + 1 || r.top < map.top - 1 || r.bottom > map.bottom + 1)
+        bad.push(el.closest('[data-unit]')?.getAttribute('data-unit') ?? el.getAttribute('data-id') ?? el.id)
+    }
+    return { far, drawn: paths.length + cards.length, bad }
   })
 }
 

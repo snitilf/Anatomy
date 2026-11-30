@@ -177,11 +177,7 @@ const MAX_JOG = 48
  * order among them, so the lines leaving that side still do not cross. The line is then one straight run, which reads
  * better and leaves its label a whole run to sit on.
  */
-function straighten(
-  rects: Readonly<Record<string, Rect>>,
-  plans: ReadonlyMap<string, Plan>,
-  uses: ReadonlyMap<string, readonly Anchor[]>,
-): void {
+function straighten(rects: Readonly<Record<string, Rect>>, plans: ReadonlyMap<string, Plan>, uses: ReadonlyMap<string, readonly Anchor[]>): void {
   const pointOf = (u: Anchor) => {
     const plan = plans.get(u.edge) as Plan
     return u.end === 'a' ? plan.a : plan.b
@@ -215,7 +211,11 @@ function straighten(
     }
   }
   for (const [edge, plan] of plans) {
-    const facing = (plan.out === 'right' && plan.in === 'left') || (plan.out === 'left' && plan.in === 'right') || (plan.out === 'bottom' && plan.in === 'top') || (plan.out === 'top' && plan.in === 'bottom')
+    const facing =
+      (plan.out === 'right' && plan.in === 'left') ||
+      (plan.out === 'left' && plan.in === 'right') ||
+      (plan.out === 'bottom' && plan.in === 'top') ||
+      (plan.out === 'top' && plan.in === 'bottom')
     if (!facing) continue
     const along = plan.out === 'left' || plan.out === 'right' ? 'y' : 'x'
     const jog = Math.abs(plan.a[along] - plan.b[along])
@@ -328,7 +328,8 @@ const onTrack = (v: number): number => Math.round(v / TRACK) * TRACK
 function laneValues(edges: { lo: number; hi: number }[]): number[] {
   const values: number[] = []
   for (const e of edges) {
-    for (let k = 0; k < SIDE_TRACKS; k++) values.push(Math.floor((e.lo - MARGIN) / TRACK) * TRACK - k * TRACK, Math.ceil((e.hi + MARGIN) / TRACK) * TRACK + k * TRACK)
+    for (let k = 0; k < SIDE_TRACKS; k++)
+      values.push(Math.floor((e.lo - MARGIN) / TRACK) * TRACK - k * TRACK, Math.ceil((e.hi + MARGIN) / TRACK) * TRACK + k * TRACK)
   }
   for (const p of edges) {
     for (const q of edges) {
@@ -494,12 +495,14 @@ export class Obstacles {
       if (lo.length === 0) return values
       const first = Math.min(...lo)
       const last = Math.max(...hi)
-      for (let k = 0; k < EDGE_TRACKS; k++) values.push(Math.floor((first - MARGIN) / TRACK) * TRACK - k * TRACK, Math.ceil((last + MARGIN) / TRACK) * TRACK + k * TRACK)
+      for (let k = 0; k < EDGE_TRACKS; k++)
+        values.push(Math.floor((first - MARGIN) / TRACK) * TRACK - k * TRACK, Math.ceil((last + MARGIN) / TRACK) * TRACK + k * TRACK)
       return values
     }
     const around = (lo: number, hi: number): number[] => {
       const values: number[] = []
-      for (let k = 0; k < GROUP_TRACKS; k++) values.push(Math.floor((lo - MARGIN) / TRACK) * TRACK - k * TRACK, Math.ceil((hi + MARGIN) / TRACK) * TRACK + k * TRACK)
+      for (let k = 0; k < GROUP_TRACKS; k++)
+        values.push(Math.floor((lo - MARGIN) / TRACK) * TRACK - k * TRACK, Math.ceil((hi + MARGIN) / TRACK) * TRACK + k * TRACK)
       return values
     }
     this.rawX = [
@@ -654,7 +657,7 @@ function* findPathSteps(
   for (let d = 0; d < 4; d++) {
     const state = (sj * width + si) * 4 + d
     best[state] = d === startDir ? 0 : TURN_COST
-    push([(best[state]) + guess(si, sj), state])
+    push([best[state] + guess(si, sj), state])
   }
   let goal = -1
   let goalCost = Infinity
@@ -874,7 +877,13 @@ function direction(n: Point): number {
  * line is drawn with the closest spacing it can have and marked `crowded`. Pass the `Obstacles` of the cards when
  * drawing many connections in one go, so the cards are indexed once, and the lines drawn so far in `drawn`.
  */
-function* routeOneSteps(plan: Plan, cards: readonly Rect[], drawn: Drawn, obstacles: Obstacles | undefined, ownGroups: readonly Rect[]): Generator<void, Route, void> {
+function* routeOneSteps(
+  plan: Plan,
+  cards: readonly Rect[],
+  drawn: Drawn,
+  obstacles: Obstacles | undefined,
+  ownGroups: readonly Rect[],
+): Generator<void, Route, void> {
   const grid = obstacles ?? new Obstacles(cards)
   const n1 = NORMAL[plan.out]
   const n2 = NORMAL[plan.in]
@@ -928,7 +937,13 @@ function* routeOneSteps(plan: Plan, cards: readonly Rect[], drawn: Drawn, obstac
  * `routeOne` in steps: it gives the way back to the caller every `SEARCH_SLICE` expansions of a path search, and returns the
  * line when it is done. One that works in slices of a frame stops between steps; `routeConnection` runs them all.
  */
-export function* routeConnectionSteps(plan: Plan, cards: readonly Rect[], drawn: Drawn = new Drawn(), obstacles?: Obstacles, ownGroups: readonly Rect[] = []): Generator<void, Route, void> {
+export function* routeConnectionSteps(
+  plan: Plan,
+  cards: readonly Rect[],
+  drawn: Drawn = new Drawn(),
+  obstacles?: Obstacles,
+  ownGroups: readonly Rect[] = [],
+): Generator<void, Route, void> {
   const route = yield* routeOneSteps(plan, cards, drawn, obstacles, ownGroups)
   return plan.crowded && !route.crowded ? { ...route, crowded: true } : route
 }

@@ -52,7 +52,10 @@ const settled = (panel: Locator) => expect(panel).toHaveCSS('transform', 'none')
  * board opens, and the Recent section lists it as soon as it does, with the menu open or not.
  */
 async function openMenuWith(page: Page, titles: readonly string[]): Promise<Locator> {
-  await page.getByRole('banner').getByRole('button', { name: /Local file/ }).click()
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /Local file/ })
+    .click()
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu).toBeVisible()
   for (const title of titles) await expect(menu.locator(RECENT).getByText(title, { exact: true })).toBeVisible()
@@ -133,8 +136,7 @@ test('the Open menu keeps the Settings menu row rhythm, and every title shares o
       const edge = await textLeft(iconRows.nth(0))
       for (const title of new Set(titles))
         expectNear(await textLeft(menu.locator(RECENT).getByText(title, { exact: true })), edge, `${where}: the recent title`)
-      for (let i = 0; i < (await exampleRows.count()); i++)
-        expectNear(await textLeft(exampleRows.nth(i).locator('span')), edge, `${where}: the example title`)
+      for (let i = 0; i < (await exampleRows.count()); i++) expectNear(await textLeft(exampleRows.nth(i).locator('span')), edge, `${where}: the example title`)
     }
   }
 })
@@ -295,7 +297,7 @@ test('long connection ends take the room a short title leaves, with no hole betw
   expectNear((await box(meta)).left - (await textBox(label)).right, 8, 'the gap between the title and its ends')
 })
 
-test("Tab walks the Open menu into Recent, Open before Delete", async ({ page }) => {
+test('Tab walks the Open menu into Recent, Open before Delete', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const menu = await openMenu(page, BOARDS[0].file)
   const inside = (el: Locator) => el.evaluate((node) => node === document.activeElement)
@@ -310,7 +312,7 @@ test("Tab walks the Open menu into Recent, Open before Delete", async ({ page })
     await page.keyboard.press('Tab')
     openFocused = await inside(recentOpen)
   }
-  expect(openFocused, 'Tab reached the recent board\'s Open').toBe(true)
+  expect(openFocused, "Tab reached the recent board's Open").toBe(true)
   expect(before, 'the row before it is the Open file row').toContain('Open file')
   await page.keyboard.press('Tab')
   expect(await inside(deleteBtn), 'and its Delete follows').toBe(true)

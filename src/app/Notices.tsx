@@ -23,7 +23,12 @@ export function Notices() {
   const copyProblems = () => {
     if (!openErrors) return
     // The copy runs first, inside the click, where the browser still allows it.
-    const text = problemsForAgent({ fileName: openErrors.fileName, errors: openErrors.errors, omitted: openErrors.omitted, folder: folder?.state === 'open' ? folder.name : undefined })
+    const text = problemsForAgent({
+      fileName: openErrors.fileName,
+      errors: openErrors.errors,
+      omitted: openErrors.omitted,
+      folder: folder?.state === 'open' ? folder.name : undefined,
+    })
     void copyText(text).then((ok) => (ok ? toast('Problems copied') : toast.error('Could not copy the problems')))
   }
   return (

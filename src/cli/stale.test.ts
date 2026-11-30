@@ -38,7 +38,8 @@ function stale(input: string | undefined, args: string[] = [], board: string = S
   return runAnatomy(['stale', ...args], memoryIo(files, undefined, input))
 }
 
-const json = (input: string, args: string[] = [], board: string = SHOP) => JSON.parse(stale(input, ['--json', ...args], board).stdout) as { file: string; changed: number; parts: (Part & { omittedPaths: number })[] }
+const json = (input: string, args: string[] = [], board: string = SHOP) =>
+  JSON.parse(stale(input, ['--json', ...args], board).stdout) as { file: string; changed: number; parts: (Part & { omittedPaths: number })[] }
 const ids = (input: string, board: string = SHOP) => json(input, [], board).parts.map((p) => p.id)
 
 describe('stale matching', () => {
@@ -116,7 +117,12 @@ describe('stale matching', () => {
       payment: ['src/payment/charge.ts:10:5', 'src/payment/retry.ts#L10-L30'],
       database: ['db/schema.sql#users'],
     })
-    expect(ids('src/cart/Cart.tsx\nsrc/api/order.ts\nsrc/payment/charge.ts\nsrc/payment/retry.ts\ndb/schema.sql\n', board)).toEqual(['cart', 'api', 'payment', 'database'])
+    expect(ids('src/cart/Cart.tsx\nsrc/api/order.ts\nsrc/payment/charge.ts\nsrc/payment/retry.ts\ndb/schema.sql\n', board)).toEqual([
+      'cart',
+      'api',
+      'payment',
+      'database',
+    ])
     // Only the end of a reference is read, and only a number: a changed path keeps its name as it is.
     expect(ids('src/cart/Cart.tsx:42\n', board)).toEqual([])
     expect(ids('src/api/order.ts:ten\n', boardWith({ api: ['src/api/order.ts:ten'] }))).toEqual(['api'])
@@ -164,7 +170,15 @@ describe('stale output', () => {
     const result = stale('src/payment/a.ts\nsrc/payment/b.ts\nsrc/cart/Cart.tsx\nREADME.md\n')
     expect(result).toEqual({
       code: 0,
-      stdout: ['.anatomy/board.json: 2 parts cite files that changed', 'cart  "Cart"', '  src/cart/Cart.tsx', 'payment  "Payment"', '  src/payment/a.ts', '  src/payment/b.ts', ''].join('\n'),
+      stdout: [
+        '.anatomy/board.json: 2 parts cite files that changed',
+        'cart  "Cart"',
+        '  src/cart/Cart.tsx',
+        'payment  "Payment"',
+        '  src/payment/a.ts',
+        '  src/payment/b.ts',
+        '',
+      ].join('\n'),
       stderr: '',
     })
   })
@@ -198,7 +212,8 @@ describe('stale output', () => {
 
   it('never says that the other parts are current', () => {
     const outputs = [stale('src/payment/a.ts\n'), stale('src/payment/a.ts\n', ['--json']), stale('README.md\n'), stale('README.md\n', ['--json']), stale('')]
-    for (const { stdout, stderr } of outputs) expect(stdout + stderr).not.toMatch(/up to date|up-to-date|current|fresh|unchanged|everything else|all other|still (?:true|valid)|not stale|\bsafe\b/i)
+    for (const { stdout, stderr } of outputs)
+      expect(stdout + stderr).not.toMatch(/up to date|up-to-date|current|fresh|unchanged|everything else|all other|still (?:true|valid)|not stale|\bsafe\b/i)
   })
 
   it('lists at most 25 paths of one part and counts the rest', () => {
@@ -276,7 +291,10 @@ describe('stale errors', () => {
 
 describe('stale reads nothing but the board', () => {
   it('reads only the board file, never a changed path, and writes nothing', () => {
-    const files = new Map([[BOARD, SHOP], ['src/cart/Cart.tsx', 'export {}\n']])
+    const files = new Map([
+      [BOARD, SHOP],
+      ['src/cart/Cart.tsx', 'export {}\n'],
+    ])
     const io = memoryIo(files, undefined, 'src/cart/Cart.tsx\nsrc/api/a.ts\n')
     const reads: string[] = []
     const read = io.read
@@ -300,7 +318,10 @@ describe('stale reads nothing but the board', () => {
       summary: 'A part.',
       source: {
         kind: 'documented-intent',
-        references: Array.from({ length: 10 }, (_, j) => ({ label: `Ref ${j}`, path: [`pkg/p${i}/m${j}/`, `pkg/p${i}/m${j}`, `pkg/p${i}/file-${j}.ts:7`][j % 3] })),
+        references: Array.from({ length: 10 }, (_, j) => ({
+          label: `Ref ${j}`,
+          path: [`pkg/p${i}/m${j}/`, `pkg/p${i}/m${j}`, `pkg/p${i}/file-${j}.ts:7`][j % 3],
+        })),
       },
     }))
     board.relationships = []

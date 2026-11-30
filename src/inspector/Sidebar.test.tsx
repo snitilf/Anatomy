@@ -9,7 +9,12 @@ import { Sidebar } from './Sidebar'
 
 const real = window.matchMedia
 const layout = (mid: boolean) => {
-  window.matchMedia = ((query: string) => ({ matches: mid && query === '(760px < width < 1100px)', media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+  window.matchMedia = ((query: string) => ({
+    matches: mid && query === '(760px < width < 1100px)',
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia
 }
 
 let ui: UiApi

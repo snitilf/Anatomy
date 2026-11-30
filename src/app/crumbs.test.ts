@@ -11,7 +11,10 @@ describe('trailOf', () => {
     const board = refundBoard()
     const part = board.components.find((c) => c.group !== undefined)!
     const group = board.groups.find((g) => g.id === part.group)!
-    expect(trailOf(board, undefined, { type: 'component', id: part.id })).toEqual({ group: { id: group.id, label: group.label }, last: { label: part.label, kind: 'part' } })
+    expect(trailOf(board, undefined, { type: 'component', id: part.id })).toEqual({
+      group: { id: group.id, label: group.label },
+      last: { label: part.label, kind: 'part' },
+    })
   })
 
   it('names only the line for a connection', () => {

@@ -45,7 +45,18 @@ function rowsOf(board: Board, layer: Layer | undefined, ids: readonly string[]):
     const l = layer?.links.find((x) => x.id === id)
     if (!l) return []
     const state = layer ? itemState(board, layer, { type: 'link', item: l }) : undefined
-    return [{ id, label: l.label || 'Link', from: l.from, to: l.to, mine: true, ...(state ? { state } : {}), select: { type: 'link', id }, edge: `${MANUAL_PREFIX}${id}` }]
+    return [
+      {
+        id,
+        label: l.label || 'Link',
+        from: l.from,
+        to: l.to,
+        mine: true,
+        ...(state ? { state } : {}),
+        select: { type: 'link', id },
+        edge: `${MANUAL_PREFIX}${id}`,
+      },
+    ]
   })
 }
 
@@ -59,7 +70,10 @@ export function BundleView({ board, a, b }: { board: Board; a: string; b: string
   const links = layer?.links
   const reconnects = layer?.reconnects
   const made = layer?.proposals
-  const pair = useMemo(() => bundleGroups(board, links ?? [], reconnects ?? [], made ?? []).find((p) => p.a === a && p.b === b), [board, links, reconnects, made, a, b])
+  const pair = useMemo(
+    () => bundleGroups(board, links ?? [], reconnects ?? [], made ?? []).find((p) => p.a === a && p.b === b),
+    [board, links, reconnects, made, a, b],
+  )
   if (!pair) return null
   const proposals = made ?? []
   const words = bundleWords(board, proposals, pair)
@@ -82,8 +96,17 @@ export function BundleView({ board, a, b }: { board: Board; a: string; b: string
       <ul className={styles.rows}>
         {rows.map((row) => (
           <li key={row.id} {...spotProps({ parts: [row.from, row.to], edges: [row.edge] })}>
-            <button type="button" className={clsx(rowsCss.row, rowsCss.sm, row.mine && rowsCss.yours, styles.multiRow)} data-row={`conn:${row.id}`} onClick={() => open(row)}>
-              {row.mine ? <Link2 className={styles.yoursIcon} size={14} strokeWidth={1.5} aria-hidden="true" /> : <MoveRight className={styles.rowIcon} size={14} strokeWidth={1.5} aria-hidden="true" />}
+            <button
+              type="button"
+              className={clsx(rowsCss.row, rowsCss.sm, row.mine && rowsCss.yours, styles.multiRow)}
+              data-row={`conn:${row.id}`}
+              onClick={() => open(row)}
+            >
+              {row.mine ? (
+                <Link2 className={styles.yoursIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <MoveRight className={styles.rowIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
+              )}
               <span className={styles.rowMain}>
                 <span className={styles.rowTitle}>{row.label}</span>
                 <span className={`${styles.rowMeta} ${styles.rowMetaWrap}`}>

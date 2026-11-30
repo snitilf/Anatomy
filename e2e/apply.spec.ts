@@ -50,7 +50,8 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
   const part = board.components[0]!
   await page.addInitScript(
     ([key, text]) => {
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'shortener', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
+      if (localStorage.getItem(key) === null)
+        localStorage.setItem(key, JSON.stringify({ name: 'shortener', files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
     },
     [KEY, boardText] as const,
   )
@@ -66,7 +67,10 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
   await panel.getByRole('textbox', { name: 'Add a question' }).fill('Why is this kept in memory?')
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(panel.getByText('Why is this kept in memory?').first()).toBeVisible()
-  await page.getByRole('banner').getByRole('button', { name: /^Send to agent/ }).click()
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Send to agent/ })
+    .click()
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
   await popover.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(popover.getByText('Sent 1 item')).toBeVisible()

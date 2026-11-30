@@ -3,7 +3,12 @@ import type { Board } from '../board/schema'
 import { revisionSummary, summaryLine, summaryTotal, type RevisionSummary } from './revisionSummary'
 import { allBoards, clone, urlShortenerBoard } from './testBoards'
 
-const sent = (...ids: string[]) => ({ feedbackId: 'feedback-aaaaaa', baseRevision: 1, at: '2026-11-28T10:00:00.000Z', items: ids.map((id) => ({ id, fingerprint: 'f' })) })
+const sent = (...ids: string[]) => ({
+  feedbackId: 'feedback-aaaaaa',
+  baseRevision: 1,
+  at: '2026-11-28T10:00:00.000Z',
+  items: ids.map((id) => ({ id, fingerprint: 'f' })),
+})
 
 /** The next revision: one part added, one changed, one removed, one connection changed, and `answers` answers. */
 function revise(board: Board, answers: string[] = []): Board {
@@ -15,7 +20,11 @@ function revise(board: Board, answers: string[] = []): Board {
   next.components[0]!.summary = `${next.components[0]!.summary} More.`
   next.components.push({ ...clone(next.components[1]!), id: 'brand-new', label: 'Brand new' })
   if (next.relationships[0]) next.relationships[0].label = `${next.relationships[0].label} again`
-  if (answers.length > 0) next.responses = { respondsTo: 'feedback-aaaaaa', items: answers.map((feedbackId) => ({ feedbackId, status: 'answered' as const, text: 'Done.', changed: [] })) }
+  if (answers.length > 0)
+    next.responses = {
+      respondsTo: 'feedback-aaaaaa',
+      items: answers.map((feedbackId) => ({ feedbackId, status: 'answered' as const, text: 'Done.', changed: [] })),
+    }
   return next
 }
 
@@ -86,7 +95,9 @@ describe('summaryLine', () => {
 
   it('names the fields of the board that changed', () => {
     expect(summaryLine(make({ boardFields: ['goal'] }))).toBe('Revision 2: goal changed.')
-    expect(summaryLine(make({ parts: { added: 1, changed: 0, removed: 0 }, boardFields: ['title', 'goal', 'scope'] }))).toBe('Revision 2: 1 new part, title, goal, and scope changed.')
+    expect(summaryLine(make({ parts: { added: 1, changed: 0, removed: 0 }, boardFields: ['title', 'goal', 'scope'] }))).toBe(
+      'Revision 2: 1 new part, title, goal, and scope changed.',
+    )
   })
 
   it('has no line for a revision that changed and answered nothing', () => {

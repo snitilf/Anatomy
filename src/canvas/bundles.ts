@@ -74,6 +74,11 @@ export function countPairs(clusters: ReadonlyMap<string, string>, connections: r
  * Which connections fall between which two groups, and how many. A part with no group is an end of its own. A
  * connection inside one group is left out. It uses no layout and no routing, so a list of the links between groups can share it.
  */
-export function bundleGroups(board: Board, links: readonly Link[] = [], reconnects: readonly Reconnect[] = [], proposals: readonly { id: string }[] = []): Pair[] {
+export function bundleGroups(
+  board: Board,
+  links: readonly Link[] = [],
+  reconnects: readonly Reconnect[] = [],
+  proposals: readonly { id: string }[] = [],
+): Pair[] {
   return countPairs(clusterOf(board, proposals), linesOf(board, links, reconnects))
 }

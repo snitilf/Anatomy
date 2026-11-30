@@ -13,11 +13,7 @@ const CONTEXT = 80
 function Side({ pieces, mark }: { pieces: readonly Piece[]; mark: 'del' | 'ins' }) {
   if (pieces.length === 0) return <span className={styles.none}>None</span>
   const Mark = mark
-  return (
-    <span className={styles.text}>
-      {pieces.map((p, i) => (p.changed ? <Mark key={i}>{p.text}</Mark> : <span key={i}>{p.text}</span>))}
-    </span>
-  )
+  return <span className={styles.text}>{pieces.map((p, i) => (p.changed ? <Mark key={i}>{p.text}</Mark> : <span key={i}>{p.text}</span>))}</span>
 }
 
 /** Each field that changed, with its words before and after and the words that differ marked. It loads on its own script. */
