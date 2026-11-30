@@ -25,11 +25,13 @@ export const MARK_PREFIX = 'mark:'
 
 export { GROUP_PADDING }
 
-/** The end of a card's description: how many connections it has, and how many leave and arrive. Nothing for a card with none. */
+/** The end of a card's description: how many connections it has, and which way they run. Nothing for a card with none. */
 function connectionsLabel(count: { out: number; in: number } | undefined): string {
   if (!count) return ''
   const all = count.out + count.in
-  return ` ${all} ${all === 1 ? 'connection' : 'connections'}: ${count.out} out, ${count.in} in.`
+  const noun = all === 1 ? 'connection' : 'connections'
+  if (count.out === 0 || count.in === 0) return ` ${all} ${noun} ${count.out === 0 ? 'in' : 'out'}.`
+  return ` ${all} ${noun}: ${count.out} out, ${count.in} in.`
 }
 
 /**
@@ -655,7 +657,7 @@ export function assembleGraph(
   const groupLabel = new Map(board.groups.map((g) => [g.id, g.label]))
   const flows = flowStartsOf(board)
   const counts = new Map<string, { out: number; in: number }>()
-  for (const r of board.relationships) {
+  for (const r of connectionsOf(board, links, user.reconnects)) {
     for (const [id, way] of [[r.from, 'out'], [r.to, 'in']] as const) {
       const count = counts.get(id) ?? { out: 0, in: 0 }
       count[way]++
@@ -762,7 +764,7 @@ export function assembleGraph(
         deletable: false,
         ariaRole: 'group',
         ariaLabel: p.label,
-        domAttributes: { 'aria-description': p.summary } as NonNullable<Node['domAttributes']>,
+        domAttributes: { 'aria-description': `${p.summary}${connectionsLabel(counts.get(p.id))}` } as NonNullable<Node['domAttributes']>,
       } satisfies Node<ProposalData>),
     ]
   })
