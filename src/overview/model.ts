@@ -1,6 +1,7 @@
-import type { Board, BoardPart } from '../board/schema'
+import type { Board, BoardItem, BoardPart } from '../board/schema'
 import type { BoardDiff } from '../layer/diff'
 import { endsOf } from '../inspector/flowRows'
+import { partName } from '../inspector/names'
 import type { Layer } from '../layer/model'
 import { findLesson, type LessonEntry } from '../lessons/catalog'
 import { partStates, type ItemState } from '../status/state'
@@ -100,7 +101,7 @@ export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<stri
   return groups.filter((g) => g.rows.length > 0)
 }
 
-export type PartFilter = { query: string; mode: 'all' | 'undecided' | 'questions' }
+export type PartFilter = { query: string; mode: 'all' | 'undecided' }
 
 /** The rows a filter keeps. A group with none left drops out. */
 export function filterGroups(groups: readonly PartGroup[], filter: PartFilter): PartGroup[] {
@@ -111,7 +112,6 @@ export function filterGroups(groups: readonly PartGroup[], filter: PartFilter): 
       ...g,
       rows: g.rows.filter((r) => {
         if (filter.mode === 'undecided' && r.source !== 'agent-proposal') return false
-        if (filter.mode === 'questions' && r.open === 0) return false
         return q === '' || r.label.toLowerCase().includes(q) || r.summary.toLowerCase().includes(q) || g.label.toLowerCase().includes(q)
       }),
     }))
@@ -201,17 +201,53 @@ export function partRowFlowText(row: Pick<PartRow, 'in' | 'out'>): string {
   return row.in + row.out > 0 ? `${row.in} in, ${row.out} out` : ''
 }
 
-export interface ScopeSlice {
-  items: readonly string[]
+export interface ScopeSlice<T = string> {
+  items: readonly T[]
   moreLabel: string | undefined
 }
 
-/** Caps a scope list to `limit` items unless expanded, with a "Show all N" or "Show less" label. */
-export function scopeSlice(items: readonly string[], limit: number, expanded: boolean): ScopeSlice {
+/** Caps a list (the scope, the open questions of one kind) to `limit` items unless expanded, with a "Show all N" or "Show less" label. */
+export function scopeSlice<T>(items: readonly T[], limit: number, expanded: boolean): ScopeSlice<T> {
   if (expanded || items.length <= limit) {
     return { items, moreLabel: items.length > limit ? 'Show less' : undefined }
   }
   return { items: items.slice(0, limit), moreLabel: `Show all ${items.length}` }
+}
+
+export interface QuestionRow {
+  id: string
+  text: string
+  /** The part or connection the item is about, as the map can open it. Absent when it is about the whole board. */
+  about?: { label: string; selection: { type: 'component' | 'relationship'; id: string } }
+}
+
+export interface QuestionGroup {
+  kind: BoardItem['kind']
+  rows: QuestionRow[]
+}
+
+const QUESTION_ORDER = ['question', 'unknown', 'assumption'] as const
+
+/** Every open item of the board by kind, each with what it is about. A connection is named by its two ends. */
+export function questionGroups(board: Board, layer: Layer): QuestionGroup[] {
+  const about = (id: string): QuestionRow['about'] => {
+    const part = board.components.find((c) => c.id === id)
+    if (part) return { label: part.label, selection: { type: 'component', id } }
+    const r = board.relationships.find((x) => x.id === id)
+    if (!r) return undefined
+    const now = endsOf(layer, r)
+    const name = (end: string) => partName(board, end, layer.proposals) ?? end
+    return { label: `${name(now.from)} to ${name(now.to)}`, selection: { type: 'relationship', id } }
+  }
+  return QUESTION_ORDER.map((kind) => ({
+    kind,
+    rows: board.items
+      .filter((i) => i.kind === kind)
+      .map((i): QuestionRow => {
+        const target = i.about === undefined ? undefined : about(i.about)
+        return { id: i.id, text: i.text, ...(target ? { about: target } : {}) }
+      }),
+  })).filter((g) => g.rows.length > 0)
 }
 
 /** Show "Show more" on the goal only when at least one full line is hidden. */

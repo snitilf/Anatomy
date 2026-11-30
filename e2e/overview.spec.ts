@@ -94,6 +94,73 @@ test('a part row opens the map with that part selected and the sidebar on it', a
   expect(box!.x + box!.width).toBeLessThan(map.x + map.width)
 })
 
+test('a summary takes two lines before it is cut, and the row tooltip adds its full text only once cut', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, WORST)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  const m = await overview.locator('[data-part-summary]').evaluateAll((els) =>
+    els.map((el) => ({
+      id: el.closest('[data-row]')!.getAttribute('data-row')!,
+      cut: el.scrollHeight > el.clientHeight,
+      height: el.clientHeight,
+      line: Number.parseFloat(getComputedStyle(el).lineHeight),
+    })),
+  )
+  const cut = m.find((s) => s.cut)
+  const whole = m.find((s) => !s.cut)
+  expect(cut, 'a board with long summaries cuts one').toBeDefined()
+  expect(whole, 'a short summary shows whole').toBeDefined()
+  for (const s of m) expect(s.height, `${s.id} is at most two lines`).toBeLessThanOrEqual(s.line * 2 + 0.5)
+  const tooltip = async (id: string) => {
+    const row = overview.locator(`[data-row="${id}"]`)
+    await row.hover()
+    const [title, label, summary] = await Promise.all([
+      row.getAttribute('title'),
+      row.locator('[data-part-title]').textContent(),
+      row.locator('[data-part-summary]').textContent(),
+    ])
+    return { title: title ?? '', label: label!, summary: summary! }
+  }
+  // The row's own tooltip is the name with its counts; a cut summary adds its whole text under it.
+  const long = await tooltip('part:long-nospace')
+  expect(long.title).toBe(`${long.label} (0 in, 1 out)\n${long.summary}`)
+  const short = await tooltip('part:minimal')
+  expect(short.title).toBe(`${short.label} (0 in, 1 out)`)
+})
+
+test('a summary that wraps keeps the name and the Open figure on its first line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const rows = await page
+    .getByTestId('overview')
+    .locator('[data-row^="part:"]')
+    .evaluateAll((els) =>
+      els.map((row) => {
+        const mid = (el: Element) => {
+          const r = el.getBoundingClientRect()
+          return (r.top + r.bottom) / 2
+        }
+        const summary = row.querySelector('[data-part-summary]')!
+        const line = Number.parseFloat(getComputedStyle(summary).lineHeight)
+        const first = summary.getBoundingClientRect().top + line / 2
+        const figure = row.querySelector('[data-slot="open"] svg')
+        return {
+          id: row.getAttribute('data-row')!,
+          lines: Math.round(summary.clientHeight / line),
+          name: mid(row.querySelector('[data-part-title]')!) - first,
+          figure: figure ? mid(figure) - first : 0,
+        }
+      }),
+    )
+  expect(rows.filter((r) => r.lines === 2).length, 'rows whose summary wraps').toBeGreaterThan(0)
+  for (const r of rows) {
+    expect(Math.abs(r.name), `${r.id}: name against the first summary line`).toBeLessThanOrEqual(1)
+    expect(Math.abs(r.figure), `${r.id}: Open figure against the first summary line`).toBeLessThanOrEqual(1)
+  }
+})
+
 test('back at the Overview, the scroll position returns and the row you left from has focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 600 })
   await open(page, SHORTENER)
@@ -178,6 +245,99 @@ test('Between groups lists each pair, opens to its connections, and a connection
   await connection.click()
   await expect(overview).toHaveCount(0)
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: label, level: 2 })).toBeVisible()
+})
+
+test.describe('Open questions', () => {
+  type Item = { id: string; kind: string; text: string; about?: string }
+  const itemsOf = async (file: string) => (JSON.parse(await readFile(file, 'utf8')) as { items: Item[] }).items
+
+  test('each open item shows its text, and the part it is about opens on the map', async ({ page }) => {
+    const items = await itemsOf(SHORTENER)
+    await open(page, SHORTENER)
+    await tab(page, 'Overview').click()
+    const section = page.getByTestId('overview').locator('[data-section="questions"]')
+    for (const item of items) await expect(section.getByText(item.text, { exact: true })).toBeVisible()
+    await expect(section.locator('[data-row^="question:"]')).toHaveCount(items.filter((i) => i.about).length)
+    await expect(section.getByRole('button', { name: /on parts/ })).toHaveCount(0)
+    const link = section.getByRole('listitem').filter({ hasText: 'How are short codes made' }).getByRole('button')
+    await expect(link).toHaveText('Short code generator')
+    await expect(link).toHaveAccessibleName('Show Short code generator on the map')
+    await link.click()
+    await expect(page.getByTestId('overview')).toHaveCount(0)
+    await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Short code generator', level: 2 })).toBeVisible()
+    await expect(page.locator('.react-flow__node-card[data-id="code-generator"]')).toHaveClass(/selected/)
+  })
+
+  test('an item about a connection names its two ends and opens that connection, and a board-wide item has no link', async ({ page }) => {
+    await open(page, EXAMPLES[0].file)
+    await tab(page, 'Overview').click()
+    const section = page.getByTestId('overview').locator('[data-section="questions"]')
+    const wide = section.getByRole('listitem').filter({ hasText: 'Claude Code changes often.' })
+    await expect(wide).toBeVisible()
+    await expect(wide.getByRole('button')).toHaveCount(0)
+    const line = section.getByRole('button', { name: 'Show the connection from Context and memory files to Agent loop on the map' })
+    await line.click()
+    await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'compaction when nearly full', level: 2 })).toBeVisible()
+  })
+
+  test('a kind with more than five items folds the rest behind Show all, and Show less folds them again', async ({ page }, testInfo) => {
+    const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { items: Item[] }
+    board.items = Array.from({ length: 8 }, (_, i) => ({
+      id: `q-fold-${i}`,
+      kind: 'question',
+      text: `Folded question ${i + 1}.`,
+      ...(i % 2 ? { about: 'web-form' } : {}),
+    }))
+    const file = testInfo.outputPath('fold.board.json')
+    await writeFile(file, JSON.stringify(board))
+    await open(page, file)
+    await tab(page, 'Overview').click()
+    const section = page.getByTestId('overview').locator('[data-section="questions"]')
+    await expect(section.getByRole('listitem')).toHaveCount(5)
+    await section.getByRole('button', { name: 'Show all 8' }).click()
+    await expect(section.getByRole('listitem')).toHaveCount(8)
+    await section.getByRole('button', { name: 'Show less' }).click()
+    await expect(section.getByRole('listitem')).toHaveCount(5)
+  })
+
+  test('a list left open stays open when the page comes back, with focus on the link you left from', async ({ page }, testInfo) => {
+    const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { items: Item[] }
+    board.items = Array.from({ length: 8 }, (_, i) => ({ id: `q-back-${i}`, kind: 'question', text: `Returning question ${i + 1}.`, about: 'web-form' }))
+    const file = testInfo.outputPath('back.board.json')
+    await writeFile(file, JSON.stringify(board))
+    await open(page, file)
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    const section = overview.locator('[data-section="questions"]')
+    await section.getByRole('button', { name: 'Show all 8' }).click()
+    const sixth = section.locator('[data-row="question:q-back-5"]')
+    await sixth.click()
+    await expect(overview).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('g')
+    await page.keyboard.press('o')
+    await expect(overview).toBeVisible()
+    await expect(section.getByRole('listitem')).toHaveCount(8)
+    await expect(section.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+    await expect(sixth).toBeFocused()
+  })
+
+  test('a board with no open items has no Open questions section and no count link', async ({ page }) => {
+    await open(page, 'e2e/fixtures/sixteen-parts.board.json')
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(overview.locator('[data-section="questions"]')).toHaveCount(0)
+    await expect(overview.getByRole('button', { name: /open question/ })).toHaveCount(0)
+  })
+
+  test('the count under the goal scrolls to the list', async ({ page }) => {
+    await open(page, SHORTENER)
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    await overview.getByRole('button', { name: /open questions?$/ }).click()
+    await expect.poll(async () => (await overview.getByRole('heading', { name: /^Open questions/ }).boundingBox())!.y).toBeLessThan(300)
+  })
 })
 
 test('undo and redo are the first controls of the zoom surface, not the top bar', async ({ page }) => {
@@ -618,7 +778,7 @@ test.describe('the Overview page order', () => {
     expect(chars).toBeLessThanOrEqual(72)
   })
 
-  test('Parts header row aligns Lesson, Open, and Yours within 1 px, the longest names are whole while Agent loop summary shows >= 48 chars, and part names align with group labels', async ({
+  test('Parts header row aligns Lesson, Open, and Yours within 1 px, the longest names are whole while the Agent loop summary shows whole, and part names align with group labels', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -647,28 +807,16 @@ test.describe('the Overview page order', () => {
     expect(Math.abs(partTitle.x - groupLabel.x)).toBeLessThanOrEqual(1)
 
     // The name column takes its room before the summary does: the longest names are whole, and the Agent loop summary
-    // still shows at least 48 visible characters at 1440px.
+    // shows whole, over at most two lines, at 1440px.
     for (const id of ['your-files', 'context-window']) {
       const cut = await overview.locator(`[data-row="part:${id}"] [data-part-title]`).evaluate((el) => el.scrollWidth > el.clientWidth)
       expect(cut, `${id} name cut short`).toBe(false)
     }
-    const visibleChars = await overview.locator('[data-row="part:agent-loop"] [data-part-summary]').evaluate((el) => {
-      const text = el.textContent ?? ''
-      const style = getComputedStyle(el)
-      const canvas = document.createElement('canvas')
-      const ctx = canvas.getContext('2d')!
-      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-      const maxWidth = el.clientWidth
-      if (ctx.measureText(text).width <= maxWidth) return text.length
-      const ellipsis = ctx.measureText('…').width
-      let fit = 0
-      for (let i = 1; i <= text.length; i++) {
-        if (ctx.measureText(text.slice(0, i)).width + ellipsis <= maxWidth) fit = i
-        else break
-      }
-      return fit
-    })
-    expect(visibleChars).toBeGreaterThanOrEqual(48)
+    const lines = await overview
+      .locator('[data-row="part:agent-loop"] [data-part-summary]')
+      .evaluate((el) => ({ cut: el.scrollHeight > el.clientHeight, lines: Math.round(el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight)) }))
+    expect(lines.cut, 'the Agent loop summary is whole').toBe(false)
+    expect(lines.lines).toBeLessThanOrEqual(2)
   })
 
   test('a clean board has zero raised blocks', async ({ page }) => {

@@ -18,7 +18,13 @@ interface Props {
   open: (row: PartRow, key: string) => void
 }
 
-const MODE_WORD = { undecided: 'Undecided', questions: 'With open items' } as const
+/** The tooltip of a row: its name with its counts, and the whole summary once the summary is cut. */
+function rowTitle(row: HTMLElement, base: string, summary: string) {
+  const text = row.querySelector<HTMLElement>('[data-part-summary]')
+  const title = text && text.scrollHeight > text.clientHeight ? [base, summary].filter(Boolean).join('\n') : base
+  if (title) row.title = title
+  else row.removeAttribute('title')
+}
 
 /**
  * Every part, grouped like Linear's issue list: a sticky header per group that collapses, a filter, a quiet column
@@ -72,7 +78,7 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
         </h2>
         {filter.mode !== 'all' && (
           <button type="button" className={clsx(buttons.button, buttons.small)} onClick={() => setFilter({ ...filter, mode: 'all' })}>
-            {MODE_WORD[filter.mode]}
+            Undecided
             <span aria-hidden="true"> ×</span>
             <span className="sr-only">, clear</span>
           </button>
@@ -134,6 +140,7 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
                   const key = `part:${r.id}`
                   const slots = rowSlots(r)
                   const flow = partRowFlowText(r)
+                  const base = flow ? `${r.label} (${flow})` : ''
                   return (
                     <li key={r.id}>
                       <button
@@ -143,7 +150,8 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
                         data-type={r.type}
                         data-id={r.id}
                         data-yours={r.type === 'proposal' || undefined}
-                        title={flow ? `${r.label} (${flow})` : undefined}
+                        title={base || undefined}
+                        onMouseEnter={(e) => rowTitle(e.currentTarget, base, r.summary)}
                         tabIndex={key === stop ? 0 : -1}
                         onClick={() => open(r, key)}
                       >

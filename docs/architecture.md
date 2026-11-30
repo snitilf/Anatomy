@@ -644,10 +644,17 @@ The header and every row are separate grids on one set of tracks, so each column
 The name track is 200 px on every board, so a long name is whole and the summary yields first.
 A name ends at least 16 px before its summary, the other columns are 8 px apart, each figure column holds an icon and a three-digit count, and the last one ends one row trail inside the column edge.
 Names, summaries, and group labels take their direction from their own text, so a right-to-left name keeps its start and cuts at its end.
+A summary takes two lines, in the small type, before it is cut, and a row that wraps keeps its name, figures, and arrow on the first line.
+The row's tooltip holds its name with its counts, and the whole summary once the summary is cut.
 The column header sticks to the top of the page while the Parts section is in view, and each group head sticks under it; both span the rows that pass under them.
 A row or group head brought into view by J, K, the arrow keys, or Tab lands below both heads and above the page bottom with room for its focus ring.
 On a phone the column header hides, each row shows its name over its summary, and the group heads stick to the top.
 Part names align with their group label, connection counts ("N in, M out") live in the row's accessible name and tooltip, and the source icon appears on a row only for undecided agent proposals.
+Open questions lists every open item under its kind: Questions, Unknowns, and Assumptions.
+A kind shows five items, then "Show all N"; the page remembers which kinds are open while the map is in front, so a return lands on the link it left from.
+An item about a part or a connection has a link under its text, named by the part or by the connection's two ends as they are now, that opens it on the map like a Parts row.
+An item about the whole board has no link.
+A board with no open items has no section.
 
 ## Feedback and answers
 

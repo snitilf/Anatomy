@@ -29,7 +29,7 @@ const WIDTHS = [
 ] as const
 
 /** Sections whose content starts with rows, a card, or the column header: 4 under the heading box. A section that starts
- * with a lone link ("N on parts") also takes 4, since a link carries its own air as a row does. The rest start with text: 8. */
+ * with a lone link also takes 4, since a link carries its own air as a row does. The rest start with text: 8. */
 const ROW_LED = new Set(['needs', 'start', 'parts', 'between', 'details'])
 
 async function openBoard(page: Page, board: { name: BoardName; file: string }, size?: { width: number; height: number }) {
@@ -295,14 +295,15 @@ function edges(page: Page) {
         root.querySelector('[data-row^="meta:"]')!,
         ...all('section h2'),
         ...all('section h3:not([class*="groupHead"])'),
-        ...all('header button[aria-expanded], [data-section="scope"] button, [data-row="questions:parts"], [data-row="between:more"]'),
+        ...all('header button[aria-expanded], [data-section="scope"] button, [data-section="questions"] button[aria-expanded], [data-row="between:more"]'),
         ...all('[data-section="needs"] > p, [data-section="parts"] > p'),
         ...all('[data-section="details"] dt'),
       ].map((el) => tag(el, own(el).left)),
       onB: [
-        ...all('section li:not([class])').filter((li) => li.closest('ul')?.querySelector(':scope > li > button') === null),
+        ...all('section li:not([class])').filter((li) => li.closest('ul')?.querySelector(':scope > li > button:first-child') === null),
         ...all('[data-head] > span:first-of-type'),
         ...all('[data-part-title]'),
+        ...all('[data-section="questions"] [data-row^="question:"]'),
         ...all('[data-row^="between:"]:not([data-row="between:more"]) [class*="pairEnds"] > span:first-child'),
       ].map((el) => tag(el, own(el).left)),
       glyphs: [
@@ -310,7 +311,7 @@ function edges(page: Page) {
           '[data-head] > svg:first-child, [data-row^="between:"] > svg:first-child, [data-row^="walk:"] > svg:first-child, [data-row^="lesson:"] > svg:first-child',
         ).map((el) => tag(el, center(el))),
         ...all('section li:not([class])')
-          .filter((li) => li.closest('ul')?.querySelector(':scope > li > button') === null)
+          .filter((li) => li.closest('ul')?.querySelector(':scope > li > button:first-child') === null)
           .map((li) => ({ ...tag(li, dot(li)), what: `bullet of "${(li.textContent ?? '').slice(0, 24)}"` })),
       ],
       details: all('[data-section="details"] dd').map((dd) => tag(dd, own(dd).left)),
@@ -770,7 +771,7 @@ test.describe('the Parts table', () => {
     for (const w of m.words) expect(w.width - w.text, `the header word ${w.word}: room to spare in its column`).toBeGreaterThanOrEqual(1.5)
   })
 
-  test('a right-to-left name or summary keeps its start in view and cuts at its end', async ({ page }) => {
+  test('a right-to-left name or summary keeps its start in view, and a name cuts at its end', async ({ page }) => {
     const overview = await openBoard(page, BOARDS[1]!, { width: 1440, height: 900 })
     const dirs = await overview
       .locator('[data-part-title], [data-part-summary], [data-section="parts"] [class*="groupLabel"]')
@@ -784,11 +785,17 @@ test.describe('the Parts table', () => {
         range.setEnd(el.firstChild!, 1)
         const first = range.getBoundingClientRect()
         const box = el.getBoundingClientRect()
-        return { sel, cut: el.scrollWidth > el.clientWidth, first: { left: first.left, right: first.right }, box: { left: box.left, right: box.right } }
+        return {
+          sel,
+          cut: el.scrollWidth > el.clientWidth,
+          first: { left: first.left, right: first.right },
+          box: { left: box.left, right: box.right },
+        }
       }),
     )
     for (const c of m) {
-      expect(c.cut, `${c.sel} of ar-2 is long enough to cut`).toBe(true)
+      // A summary wraps over two lines, so only the name is long enough to be cut on one line.
+      if (c.sel === '[data-part-title]') expect(c.cut, `${c.sel} of ar-2 is long enough to cut`).toBe(true)
       expect(c.first.left, `${c.sel} of ar-2: its first letter inside the cell`).toBeGreaterThanOrEqual(c.box.left - 0.5)
       expect(c.first.right, `${c.sel} of ar-2: its first letter inside the cell`).toBeLessThanOrEqual(c.box.right + 0.5)
     }

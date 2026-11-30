@@ -20,7 +20,19 @@ import type { ItemState } from '../status/state'
 import { useOverviewActions } from './actions'
 import { BetweenSection } from './BetweenSection'
 import { overviewMemory, rememberRow, rememberScroll } from './memory'
-import { boardMeta, changeCounts, changeLine, isGoalClamped, partGroups, plural, responseLine, scopeSlice, startHereCount, type PartFilter } from './model'
+import {
+  boardMeta,
+  changeCounts,
+  changeLine,
+  isGoalClamped,
+  partGroups,
+  plural,
+  questionGroups,
+  responseLine,
+  scopeSlice,
+  startHereCount,
+  type PartFilter,
+} from './model'
 import styles from './Overview.module.css'
 import { PartsSection } from './PartsSection'
 import { StartHere } from './StartHere'
@@ -36,6 +48,8 @@ interface Need {
 type Section = 'parts' | 'between' | 'questions'
 
 const WIDE_MIN = 960
+/** How many open items of one kind show before the rest are folded away. */
+const QUESTIONS_SHOWN = 5
 const LESSON_SET: ReadonlySet<string> = new Set(LESSON_IDS)
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -66,10 +80,12 @@ export function OverviewPage() {
   const [goalLong, setGoalLong] = useState(false)
   const [coversOpen, setCoversOpen] = useState(false)
   const [excludesOpen, setExcludesOpen] = useState(false)
+  const [, redraw] = useState(0)
   const [wide, setWide] = useState(false)
   const goal = useRef<HTMLParagraphElement>(null)
 
   const groups = useMemo(() => (board && layer ? partGroups(board, layer, LESSON_SET) : []), [board, layer])
+  const questions = useMemo(() => (board && layer ? questionGroups(board, layer) : []), [board, layer])
   const counts = useMemo(() => reviewCounts(board, layer, changes), [board, layer, changes])
   const unsent = useMemo(() => {
     if (!board || !layer) return 0
@@ -131,13 +147,12 @@ export function OverviewPage() {
   }, [])
 
   if (!board || !layer) return null
+  const memory = overviewMemory(board.id)
   const change = changeCounts(changes)
   const line = changeLine(change, board.revision)
   const changed = hasChanges(changes)
   const undecidedParts = board.components.filter((c) => c.source.kind === 'agent-proposal').length
   const undecidedLines = board.relationships.filter((r) => r.source.kind === 'agent-proposal').length
-  const boardItems = board.items.filter((i) => i.about === undefined)
-  const partItems = board.items.length - boardItems.length
   const lastSent = layer.sent
   const groupCount = board.groups.filter((g) => board.components.some((c) => c.group === g.id)).length
   const response = responseLine(board, layer)
@@ -162,8 +177,8 @@ export function OverviewPage() {
   const covers = scopeSlice(board.scope.includes, scopeLimit, coversOpen)
   const excludes = scopeSlice(board.scope.excludes, scopeLimit, excludesOpen)
 
-  const filterParts = (mode: PartFilter['mode']) => {
-    setFilter({ query: '', mode })
+  const filterUndecided = () => {
+    setFilter({ query: '', mode: 'undecided' })
     // After the list has taken the filter.
     requestAnimationFrame(() => scrollTo('parts'))
   }
@@ -321,34 +336,58 @@ export function OverviewPage() {
       <h2 id="ov-questions" className={styles.heading}>
         Open questions <span className={styles.count}>{questionTotal}</span>
       </h2>
-      {boardItems.length > 0 && (
-        <div className={styles.subgroups}>
-          {(['question', 'unknown', 'assumption'] as const).map((kind) => {
-            const items = boardItems.filter((i) => i.kind === kind)
-            if (items.length === 0) return null
-            return (
-              <div key={kind}>
-                <h3 className={styles.sub}>{ITEM_LABEL[kind]}s</h3>
-                <ul className={styles.bullets} role="list">
-                  {items.map((i) => (
-                    <li key={i.id}>{i.text}</li>
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
-        </div>
-      )}
-      {partItems > 0 && (
-        <button
-          type="button"
-          className={clsx(buttons.button, buttons.link, buttons.small, styles.more)}
-          data-row="questions:parts"
-          onClick={() => filterParts('questions')}
-        >
-          {boardItems.length > 0 ? `${partItems} more on parts` : `${partItems} on parts`}
-        </button>
-      )}
+      <div className={styles.subgroups}>
+        {questions.map(({ kind, rows }) => {
+          const key = `questions:${kind}`
+          const open = memory.expanded.has(key)
+          const shown = scopeSlice(rows, QUESTIONS_SHOWN, open)
+          return (
+            <div key={kind}>
+              <h3 className={styles.sub}>{ITEM_LABEL[kind]}s</h3>
+              <ul className={styles.bullets} role="list">
+                {shown.items.map(({ id, text, about }) => (
+                  <li key={id}>
+                    <span dir="auto">{text}</span>
+                    {about && (
+                      <button
+                        type="button"
+                        className={clsx(buttons.button, buttons.link, buttons.small, styles.about)}
+                        data-row={`question:${id}`}
+                        aria-label={
+                          about.selection.type === 'relationship' ? `Show the connection from ${about.label} on the map` : `Show ${about.label} on the map`
+                        }
+                        onMouseEnter={(e) => {
+                          const name = e.currentTarget.firstElementChild
+                          if (name && name.scrollWidth > name.clientWidth) e.currentTarget.title = about.label
+                        }}
+                        onClick={() => actions.openOnMap(about.selection, `question:${id}`)}
+                      >
+                        <span className={styles.aboutLabel} dir="auto">
+                          {about.label}
+                        </span>
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {shown.moreLabel && (
+                <button
+                  type="button"
+                  className={clsx(buttons.button, buttons.link, buttons.small, styles.more)}
+                  aria-expanded={open}
+                  onClick={() => {
+                    if (open) memory.expanded.delete(key)
+                    else memory.expanded.add(key)
+                    redraw((n) => n + 1)
+                  }}
+                >
+                  {shown.moreLabel}
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </section>
   )
 
@@ -392,7 +431,7 @@ export function OverviewPage() {
                 type="button"
                 className={clsx(buttons.button, buttons.link, buttons.small, styles.metaLink)}
                 data-row="prop:undecided"
-                onClick={() => filterParts('undecided')}
+                onClick={() => filterUndecided()}
               >
                 {plural(undecidedParts, 'part', 'parts')}
               </button>
