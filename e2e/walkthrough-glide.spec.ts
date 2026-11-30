@@ -411,7 +411,9 @@ test.describe('with motion', () => {
     // 1100 px, so the map is as narrow as it was beside the sidebar at 1024 px, and the board fits by its width.
     ['large language model', LLM, { width: 1100, height: 768 }, ['settled']],
     ['refund approval', REFUND, { width: 1100, height: 768 }, ['settled']],
-    // The bottom of the board lies where the bar comes: the step fits the whole board above it, in one glide.
+    // The bottom of the board lies where the bar comes: the step fits the whole board above it, in one glide. At mid width the
+    // map has the whole window, so the fit is bound by height and the board reaches the bar, as it does at 1440.
+    ['refund approval', REFUND, { width: 1024, height: 768 }, ['settled', 'gliding', 'settled']],
     ['refund approval', REFUND, { width: 1440, height: 900 }, ['settled', 'gliding', 'settled']],
   ] as const) {
     test(`a first step that names nothing moves only when the bar hides part of the board: ${name} at ${size.width}x${size.height}`, async ({ page }, info) => {
