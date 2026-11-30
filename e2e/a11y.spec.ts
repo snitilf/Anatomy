@@ -1,13 +1,14 @@
 /// <reference lib="dom" />
 /**
- * Accessibility checks with axe: the map, the sidebar with its Details and Review panels, and the Overview, in light and dark,
- * at a wide window and at mid width, where the sidebar is a drawer.
+ * Accessibility checks with axe: the map, the sidebar with its Details and Review panels, a part open in Details, and the
+ * Overview, in light and dark, at a wide window and at mid width, where the sidebar is a drawer.
  * The board has a note in every state, so the Review panel has every group.
+ * Each surface is its own test, so no test scans long enough to time out on a loaded machine.
  */
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { cardTransform, drawerRested, grabbable, open, openStandInFolder, pickPart, showSidebar, storedLayer } from './helpers.ts'
+import { cardTransform, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WINDOWS = [
@@ -17,47 +18,68 @@ const WINDOWS = [
 
 /**
  * What axe found on the page as it stands, one line per rule with the elements it names.
+ * The map settles before the scan, so the page stands still and the fonts are in.
  * Every rule runs on the whole page, except contrast, which leaves out faded line labels: they are inactive context in the spotlight.
  */
 async function scan(page: Page, surface: string) {
+  await settleMap(page)
   const everything = await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze()
   const contrast = await new AxeBuilder({ page }).withRules(['color-contrast']).exclude('[data-faded]').analyze()
   return [...everything.violations, ...contrast.violations].map((v) => `${surface}: ${v.id} (${v.impact}) ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 110)}`).join(' | ')}`)
 }
 
+/** The every-state board open on the map, in the color scheme and at the window size the test runs in. */
+async function openEveryState(page: Page, scheme: 'light' | 'dark', size: { width: number; height: number }) {
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+  await page.setViewportSize(size)
+  const { text, layer } = await everyState()
+  await seedFolder(page, text, layer)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   for (const size of WINDOWS) {
-    test(`axe finds no violation on the map, the sidebar, and the Overview, ${scheme} at ${size.width}`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
-      await page.setViewportSize(size)
-      const { text, layer } = await everyState()
-      await seedFolder(page, text, layer)
-      await page.goto('/')
-      await page.getByRole('button', { name: 'Open folder' }).click()
-      await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
-      await page.evaluate(() => document.fonts.ready.then(() => undefined))
-      const found: string[] = []
+    test(`axe finds no violation on the map, ${scheme} at ${size.width}`, async ({ page }) => {
+      await openEveryState(page, scheme, size)
+      expect(await scan(page, 'map')).toEqual([])
+    })
 
-      found.push(...(await scan(page, 'map')))
-
+    test(`axe finds no violation on the sidebar Details panel, ${scheme} at ${size.width}`, async ({ page }) => {
+      await openEveryState(page, scheme, size)
       await showSidebar(page)
       const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
       await sidebar.getByRole('tab', { name: /^Details/ }).click()
-      found.push(...(await scan(page, 'details')))
+      expect(await scan(page, 'details')).toEqual([])
+    })
+
+    test(`axe finds no violation on a part open in Details, ${scheme} at ${size.width}`, async ({ page }) => {
+      await openEveryState(page, scheme, size)
+      await showSidebar(page)
+      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+      await sidebar.getByRole('tab', { name: /^Details/ }).click()
       await page.locator('.react-flow__node-card[data-id="web-form"]').click()
       await expect(sidebar.getByRole('heading', { level: 2, name: 'Web form' })).toBeVisible()
       await drawerRested(page)
-      found.push(...(await scan(page, 'part')))
+      expect(await scan(page, 'part')).toEqual([])
+    })
+
+    test(`axe finds no violation on the sidebar Review panel, ${scheme} at ${size.width}`, async ({ page }) => {
+      await openEveryState(page, scheme, size)
+      await showSidebar(page)
+      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
       await sidebar.getByRole('tab', { name: /^Review/ }).click()
       await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
-      found.push(...(await scan(page, 'review')))
+      expect(await scan(page, 'review')).toEqual([])
+    })
 
+    test(`axe finds no violation on the Overview, ${scheme} at ${size.width}`, async ({ page }) => {
+      await openEveryState(page, scheme, size)
       await page.getByRole('tab', { name: 'Overview' }).click()
       await expect(page.getByTestId('overview')).toBeVisible()
-      found.push(...(await scan(page, 'overview')))
-
-      expect(found).toEqual([])
+      expect(await scan(page, 'overview')).toEqual([])
     })
   }
 }
