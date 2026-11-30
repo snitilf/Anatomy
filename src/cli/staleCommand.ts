@@ -1,6 +1,7 @@
 import { PATCH_LIMITS } from './apply.ts'
 import { isResult, loadBoard } from './readCommands.ts'
 import { count, cutText, jsonLine, shown, type CliIo, type CliResult } from './output.ts'
+import { must } from '../util/must.ts'
 
 // `stale`: which parts cite files that changed. The changed paths come from stdin, one per line or ending with a NUL, for example from
 // `git diff --name-only --no-renames -z main`. Paths are compared as text with the paths that the parts cite. No
@@ -56,9 +57,9 @@ export function runStale(options: StaleOptions, io: CliIo): CliResult {
     // The path and each folder above it, so the work grows with the input and not with the references.
     const hit = new Set<number>()
     for (let end = path.length; end > 0; end = path.lastIndexOf('/', end - 1)) for (const index of cited.get(path.slice(0, end)) ?? []) hit.add(index)
-    for (const index of hit) found[index]!.push(path)
+    for (const index of hit) must(found[index]).push(path)
   }
-  const parts = loaded.board.components.flatMap((component, index) => (found[index]!.length > 0 ? [{ id: component.id, label: component.label, paths: found[index]! }] : []))
+  const parts = loaded.board.components.flatMap((component, index) => (must(found[index]).length > 0 ? [{ id: component.id, label: component.label, paths: must(found[index]) }] : []))
 
   const shownFile = io.display(file)
   if (options.json) {

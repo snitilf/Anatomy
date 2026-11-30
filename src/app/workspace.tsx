@@ -620,7 +620,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     return clean ? { kind: 'saved', where: sink.kind } : { kind: 'saving' }
   }, [board, sink, phase, unavailable, queueStatus, persisted, layerJson])
 
-  const api: WorkspaceApi = {
+  const api = useMemo<WorkspaceApi>(
+    () => ({
     folder: folder ? { name: folder.folder.name, state: folder.state } : undefined,
     origin: board ? origin : undefined,
     canOpenFolder: access !== undefined,
@@ -641,6 +642,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     exportNow,
     exportSvg,
     retrySave,
-  }
+  }),
+    [folder, board, origin, access, phase, unavailable, save, saved, deleting, choice, openFolder, reopenFolder, writeFolderFile, openText, openSaved, confirmDelete, resolveChoice, exportNow, exportSvg, retrySave],
+  )
   return <WorkspaceContext.Provider value={api}>{children}</WorkspaceContext.Provider>
 }

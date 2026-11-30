@@ -1,4 +1,5 @@
 import type { BoardProblem } from '../board/validate'
+import { must } from '../util/must.ts'
 
 interface Input {
   /** What the notice calls the file. A board in the open folder is `<folder>/.anatomy/board.json`. */
@@ -34,7 +35,7 @@ export function problemsForAgent({ fileName, errors, folder, omitted }: Input): 
   const lines = [
     inFolder ? `Anatomy did not open ${BOARD_IN_FOLDER} in the watched folder "${oneLine(folder)}". ${count}` : `Anatomy did not open ${oneLine(fileName)}. ${count}`,
     '',
-    ...real.map((e, i) => `${i + 1}. ${[e.path === '' ? '' : `${e.path}:`, e.message, e.hint].filter((part) => part !== undefined && part !== '').map((part) => oneLine(part!)).join(' ')}`),
+    ...real.map((e, i) => `${i + 1}. ${[e.path === '' ? '' : `${e.path}:`, e.message, e.hint].filter((part) => part !== undefined && part !== '').map((part) => oneLine(must(part))).join(' ')}`),
     ...left.map((e) => oneLine(e.message)),
     '',
     inFolder ? 'Fix them in that file and save it. Anatomy opens the board again by itself.' : 'Fix them in the file, then open it again.',

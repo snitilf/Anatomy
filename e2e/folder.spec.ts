@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { cardTransform, drag, grabbable, settleMap } from './helpers.ts'
+import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads. The e2e build stands in a folder kept in localStorage for the folder picker.
 const KEY = 'anatomy:test-folder'
 
-const storedLayer = (page: import('@playwright/test').Page) =>
+const storedLayer = (page: Page) =>
   page.evaluate((key) => {
     const files = (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files
     return files['layer.json'] ? (JSON.parse(files['layer.json'].text) as { positions: Record<string, unknown> }) : undefined

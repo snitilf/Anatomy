@@ -214,7 +214,7 @@ describe('stale output', () => {
   it('escapes control characters in a path and cuts a long one', () => {
     const board = boardWith({ cart: ['src/'] })
     const text = stale('src/\u001b[2Jevil\u202e.ts\n', [], board).stdout
-    // eslint-disable-next-line no-control-regex
+    // eslint-disable-next-line no-control-regex -- the test looks for an escape character in the output
     expect(text).not.toMatch(/[\u001b\u202e]/)
     expect(text).toContain('src/\\x1b[2Jevil\\u202e.ts')
     const long = stale(`src/${'x'.repeat(2000)}\n`, [], board).stdout
@@ -243,7 +243,7 @@ describe('stale errors', () => {
   })
 
   it('exits 2 when stdin has more than 1,000,000 bytes of paths', () => {
-    const result = stale(`${'src/a.ts\n'.repeat(200_000)}`)
+    const result = stale('src/a.ts\n'.repeat(200_000))
     expect(result.code).toBe(2)
     expect(result.stderr).toMatch(/^Too many changed paths: stdin has more than 1,000,000 bytes\./)
   })

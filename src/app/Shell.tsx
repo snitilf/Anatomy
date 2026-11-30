@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FocusEvent } from 'react'
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { toast } from 'sonner'
 import { CameraSlotContext, createCameraSlot } from '../canvas/cameraContext'
 import { CommandMenu } from '../commands/CommandMenu'
@@ -50,8 +50,7 @@ function RestoreFocus({ pending, restore }: { pending: { current: boolean }; res
     if (!pending.current) return
     pending.current = false
     restore()
-    // The selection is the only trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the selection is the only trigger
   }, [selection])
   return null
 }
@@ -170,7 +169,6 @@ function ShellBody() {
     const timer = window.setTimeout(() => focusIfLost(null), 50)
     return () => window.clearTimeout(timer)
     // focusIfLost only reads refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasBoard])
 
   // A board asked to play its first walkthrough when it opens, from the start screen, plays it now on the map. Any other
@@ -282,7 +280,7 @@ function ShellBody() {
       window.removeEventListener('dragleave', leave)
       window.removeEventListener('drop', drop)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the window listeners are set once, when the shell mounts
   }, [])
 
   function onFocus(event: FocusEvent<HTMLElement>) {

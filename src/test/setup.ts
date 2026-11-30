@@ -15,7 +15,6 @@ globalThis.ResizeObserver = ResizeObserverStub
 
 class DOMMatrixStub {
   m22 = 1
-  constructor(_init?: string) {}
 }
 // @ts-expect-error a partial stand-in is enough for React Flow's zoom math
 globalThis.DOMMatrixReadOnly = DOMMatrixStub

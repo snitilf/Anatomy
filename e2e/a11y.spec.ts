@@ -5,7 +5,7 @@
  * The board has a note in every state, so the Review panel has every group.
  * Each surface is its own test, so no test scans long enough to time out on a loaded machine.
  */
-import AxeBuilder from '@axe-core/playwright'
+import { AxeBuilder } from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { cardTransform, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer } from './helpers.ts'

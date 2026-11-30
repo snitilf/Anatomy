@@ -5,6 +5,7 @@ import { checkLines, type LineCheck } from '../canvas/crossings'
 import { measuringByTable } from '../canvas/textMeasure'
 import type { Point, Size } from './geometry'
 import { FAR_PARTS, groupPadding } from './groupArea'
+import { must } from '../util/must.ts'
 
 /** On a board too large to be drawn while it is laid out, a gap holds a track for each line through it past this many. */
 const SHARED_FROM = 4
@@ -205,21 +206,21 @@ function splitColumns(widths: readonly number[], rows: number): number[] {
   // best[r][i]: the narrowest widest-run when the first i columns go in r runs.
   const best: number[][] = Array.from({ length: rows + 1 }, () => Array<number>(n + 1).fill(Infinity))
   const cut: number[][] = Array.from({ length: rows + 1 }, () => Array<number>(n + 1).fill(0))
-  best[0]![0] = 0
+  must(best[0])[0] = 0
   for (let r = 1; r <= rows; r++) {
     for (let i = 1; i <= n; i++) {
       for (let j = r - 1; j < i; j++) {
-        const w = Math.max(best[r - 1]![j] as number, span(j, i))
-        if (w < (best[r]![i] as number)) {
-          best[r]![i] = w
-          cut[r]![i] = j
+        const w = Math.max(must(best[r - 1])[j] as number, span(j, i))
+        if (w < (must(best[r])[i] as number)) {
+          must(best[r])[i] = w
+          must(cut[r])[i] = j
         }
       }
     }
   }
   const starts: number[] = []
   for (let r = rows, i = n; r >= 1; r--) {
-    const j = cut[r]![i] as number
+    const j = must(cut[r])[i] as number
     starts.unshift(j)
     i = j
   }

@@ -45,7 +45,7 @@ async function insideMap(page: Page) {
       const bad: string[] = []
       for (const el of [...paths, ...cards]) {
         const r = el.getBoundingClientRect()
-        if (r.left < map.left - 1 || r.right > map.right + 1 || r.top < map.top - 1 || r.bottom > map.bottom + 1) bad.push(`${el.closest('[data-unit]')?.getAttribute('data-unit') ?? el.getAttribute('data-id') ?? el.id}`)
+        if (r.left < map.left - 1 || r.right > map.right + 1 || r.top < map.top - 1 || r.bottom > map.bottom + 1) bad.push(el.closest('[data-unit]')?.getAttribute('data-unit') ?? el.getAttribute('data-id') ?? el.id)
       }
       return { far, drawn: paths.length + cards.length, bad }
   })

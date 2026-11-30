@@ -1,3 +1,4 @@
+import { must } from '../util/must.ts'
 /** A run of text, and whether it is among the words that differ from the other version. */
 export interface Piece {
   text: string
@@ -36,7 +37,7 @@ function alignMiddle(x: string[], y: string[]): Op[] {
   const table = new Uint32Array((x.length + 1) * width)
   for (let i = x.length - 1; i >= 0; i--) {
     for (let j = y.length - 1; j >= 0; j--) {
-      table[i * width + j] = x[i] === y[j] ? table[(i + 1) * width + j + 1]! + 1 : Math.max(table[(i + 1) * width + j]!, table[i * width + j + 1]!)
+      table[i * width + j] = x[i] === y[j] ? must(table[(i + 1) * width + j + 1]) + 1 : Math.max(must(table[(i + 1) * width + j]), must(table[i * width + j + 1]))
     }
   }
   const ops: Op[] = []
@@ -50,15 +51,15 @@ function alignMiddle(x: string[], y: string[]): Op[] {
   let shared = 0
   while (i < x.length && j < y.length) {
     if (x[i] === y[j]) {
-      push('same', x[i]!)
-      if (isWord(x[i]!)) shared++
+      push('same', must(x[i]))
+      if (isWord(must(x[i]))) shared++
       i++
       j++
-    } else if (table[(i + 1) * width + j]! >= table[i * width + j + 1]!) push('del', x[i++]!)
-    else push('ins', y[j++]!)
+    } else if (must(table[(i + 1) * width + j]) >= must(table[i * width + j + 1])) push('del', must(x[i++]))
+    else push('ins', must(y[j++]))
   }
-  while (i < x.length) push('del', x[i++]!)
-  while (j < y.length) push('ins', y[j++]!)
+  while (i < x.length) push('del', must(x[i++]))
+  while (j < y.length) push('ins', must(y[j++]))
   return shared * 3 < Math.max(x.filter(isWord).length, y.filter(isWord).length) ? whole : ops
 }
 
@@ -79,7 +80,7 @@ function align(a: string[], b: string[]): Op[] {
 function absorbSpaces(ops: Op[]): Op[] {
   const out: Op[] = []
   ops.forEach((op, i) => {
-    const between = ops[i - 1] !== undefined && ops[i - 1]!.type !== 'same' && ops[i + 1] !== undefined && ops[i + 1]!.type !== 'same'
+    const between = ops[i - 1] !== undefined && must(ops[i - 1]).type !== 'same' && ops[i + 1] !== undefined && must(ops[i + 1]).type !== 'same'
     if (op.type === 'same' && between && op.tokens.every((t) => /^\s+$/.test(t))) out.push({ type: 'del', tokens: op.tokens }, { type: 'ins', tokens: op.tokens })
     else out.push(op)
   })
@@ -128,8 +129,8 @@ function trimMarks(runs: Run[]): Run[] {
       add(run.text, run.changed)
       continue
     }
-    const lead = /^\s*/.exec(run.text)![0]
-    const tail = /\s*$/.exec(run.text)![0]
+    const lead = must(/^\s*/.exec(run.text))[0]
+    const tail = must(/\s*$/.exec(run.text))[0]
     add(lead, false)
     add(run.text.slice(lead.length, run.text.length - tail.length), true)
     add(tail, false)
@@ -145,8 +146,8 @@ function trimMarks(runs: Run[]): Run[] {
 /** Moves a cut to the nearest space outside the window, and never between the halves of a surrogate pair. */
 function snap(text: string, index: number, direction: 1 | -1): number {
   let i = index
-  while (i > 0 && i < text.length && !/\s/.test(text[direction === 1 ? i - 1 : i]!)) i += direction
-  if (i > 0 && i < text.length && /[\uDC00-\uDFFF]/.test(text[i]!) && /[\uD800-\uDBFF]/.test(text[i - 1]!)) i += direction
+  while (i > 0 && i < text.length && !/\s/.test(must(text[direction === 1 ? i - 1 : i]))) i += direction
+  if (i > 0 && i < text.length && /[\uDC00-\uDFFF]/.test(must(text[i])) && /[\uD800-\uDBFF]/.test(must(text[i - 1]))) i += direction
   return Math.min(text.length, Math.max(0, i))
 }
 

@@ -118,7 +118,7 @@ const NAME_ELLIPSIS = 10
 const NAME_CHARS = 8
 
 /** The width of eight typical letters of a name at 11px medium, from the interface font's own table. */
-const NAME_SAMPLE = [...'Componen'].reduce((sum, c) => sum + charWidth(c, 'label'), 0) * 1.06
+const NAME_SAMPLE = Array.from('Componen').reduce((sum, c) => sum + charWidth(c, 'label'), 0) * 1.06
 
 /** A tile at least this wide on screen carries its part's name in the far view. Narrower ones rely on the pointer. */
 export const NAMED_TILE_PX = Math.ceil(NAME_PADDING + NAME_ELLIPSIS + (NAME_SAMPLE * NAME_CHARS) / 8)

@@ -2,6 +2,7 @@
 // The golden test prints the tool's output for each one, and the parity test checks the bundled tool against the app.
 // `npm run tokens` measures the output of some of them.
 import { runAnatomy, type CliIo, type CliResult } from './anatomy.ts'
+import type { LooseJson } from '../util/json.ts'
 
 export interface CorpusCase {
   name: string
@@ -13,7 +14,7 @@ export interface CorpusCase {
   previous?: string
 }
 
-type Json = Record<string, any>
+type Json = LooseJson
 
 /** A valid board with 6 parts that draws no warning. Each case copies it and breaks one thing. */
 export function baseBoard(): Json {

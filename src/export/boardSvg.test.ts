@@ -214,7 +214,7 @@ describe('boardToSvg', () => {
     const rect = part.querySelector('rect')!
     const inner = Number(rect.getAttribute('width')) - 28
     for (const t of part.querySelectorAll('text')) {
-      const emoji = [...(t.textContent ?? '')].filter((c) => c.codePointAt(0)! >= 0x1f000).length
+      const emoji = Array.from(t.textContent ?? '').filter((c) => c.codePointAt(0)! >= 0x1f000).length
       // An emoji is drawn about 1.25 em wide, and the summary is 12 px.
       expect(emoji * 12 * 1.25, t.textContent ?? '').toBeLessThanOrEqual(inner)
     }

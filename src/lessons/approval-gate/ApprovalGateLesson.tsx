@@ -1,4 +1,3 @@
-/* oxlint-disable react/refs -- callback refs hand ref lists to the static art, they are not read while rendering */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Plate } from '../kit/react/draw'
 import { useStillness } from '../kit/react/live'

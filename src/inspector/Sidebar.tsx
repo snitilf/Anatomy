@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { ChevronLeft } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -281,7 +281,7 @@ export function Sidebar() {
   const mid = useMid()
   // The Overview page covers the map, so the sidebar stays mounted but out of reach.
   const behind = useUi((u) => u.view === 'overview')
-  if (phone) return <Sheet body={(header) => <Body header={header} />} inert={behind} />
+  if (phone) return <Sheet renderBody={(header) => <Body header={header} />} inert={behind} />
   if (mid)
     return (
       <aside

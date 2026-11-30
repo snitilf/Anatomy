@@ -10,11 +10,12 @@ import { preloadExamples } from './app/examples'
 import { whenIdle } from './app/idle'
 import { loadOverviewPage } from './app/overviewPage'
 import { viewFromHash } from './app/view'
+import { must } from './util/must.ts'
 
 initTheme()
 
 const render = () =>
-  createRoot(document.getElementById('root')!).render(
+  createRoot(must(document.getElementById('root'))).render(
     <StrictMode>
       <App />
     </StrictMode>,

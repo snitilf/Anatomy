@@ -133,7 +133,7 @@ function countDocumentedWithoutReference(data: unknown): number {
     if (Array.isArray(value)) value.forEach(walk)
     else if (value !== null && typeof value === 'object') {
       const record = value as Record<string, unknown>
-      if (record['kind'] === 'documented-intent' && 'references' in record === false) count += 1
+      if (record['kind'] === 'documented-intent' && !('references' in record)) count += 1
       else if (record['kind'] === 'documented-intent' && Array.isArray(record['references']) && record['references'].length === 0) count += 1
       Object.values(record).forEach(walk)
     }

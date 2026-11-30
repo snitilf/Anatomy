@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { ArrowRight } from 'lucide-react'
 import { createElement, useId, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'

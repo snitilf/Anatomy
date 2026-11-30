@@ -11,6 +11,7 @@ import { MAX_SHOW_IDS, runRead } from './readCommands.ts'
 import { runStale } from './staleCommand.ts'
 import { clip, count, cutText, finalText, jsonLine, line, MAX_WARNINGS, plain, safe, shown as quoted, type CliIo, type CliResult } from './output.ts'
 import { splitGuide, topicIndex, TOPICS } from './topics.ts'
+import { must } from '../util/must.ts'
 
 export { clip }
 export type { CliIo, CliResult, ReadResult } from './output.ts'
@@ -86,7 +87,7 @@ function parseArgs(args: readonly string[]): Options | string {
   options.command = first as Options['command']
   const reads = first === 'feedback' || first === 'outline' || first === 'show' || first === 'stale'
   for (let i = 0; i < rest.length; i++) {
-    const arg = rest[i]!
+    const arg = must(rest[i])
     const [name, inline] = arg.startsWith('--') && arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined]
     if (APPLY_ONLY.includes(name) && first !== 'apply') return `"${name}" works only with apply.`
     if (name === '--board' && first !== 'apply' && first !== 'id' && !reads) return '"--board" works only with apply, id, feedback, outline, show, and stale.'
@@ -277,7 +278,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     warnings = [...feedbackAdvice(current, feedback), ...revisionAdvice(current, lastRevision === undefined ? undefined : { revision: lastRevision, file: lastFile }), ...result.warnings, ...boardAdvice(current), ...explanationAdvice(current), ...firstBoardAdvice(current)]
   } else {
     // A note on an ID that --fix left alone says why, in place of the usual hint.
-    errors = result.errors.filter((e) => e.code !== 'more-problems').map((e) => (notes.has(e.path) ? { ...e, hint: notes.get(e.path)! } : e))
+    errors = result.errors.filter((e) => e.code !== 'more-problems').map((e) => (notes.has(e.path) ? { ...e, hint: must(notes.get(e.path)) } : e))
     omittedErrors = result.omitted ?? 0
   }
 

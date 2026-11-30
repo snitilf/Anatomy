@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { GraduationCap } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
 import type { Board, BoardPart } from '../board/schema'

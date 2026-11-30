@@ -10,7 +10,9 @@ function stillMotion() {
     ({ matches: query.includes('prefers-reduced-motion'), media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) as MediaQueryList
 }
 
-const frame = () => act(async () => void (await new Promise<void>((resolve) => setTimeout(resolve, 220))))
+const frame = () => act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 220))
+  })
 
 const poseOf = (part: string, slot: number) => document.querySelector(`[data-part="${part}"][data-slot="${slot}"]`)?.getAttribute('data-pose')
 const poses = (part: string) => Array.from({ length: 8 }, (_, i) => poseOf(part, i + 1))

@@ -274,7 +274,7 @@ test.describe('new note visibility and reduced motion', () => {
           ;(window as unknown as { __scrollBehaviors: string[] }).__scrollBehaviors.push(first.behavior)
         }
         return (orig as (...a: unknown[]) => void)(...args)
-      }) as typeof el.scrollTo
+      })
     })
 
     const noteText = 'Reduced motion note'
@@ -332,7 +332,12 @@ test.describe('two left edges across sidebar views', () => {
         return -1
       }),
     )
-    const uniqueDd = ddLefts.filter((x) => x >= 0).reduce<number[]>((acc, x) => (acc.some((c) => Math.abs(c - x) <= 2) ? acc : [...acc, x]), [])
+    const uniqueDd = ddLefts
+      .filter((x) => x >= 0)
+      .reduce<number[]>((acc, x) => {
+        if (!acc.some((c) => Math.abs(c - x) <= 2)) acc.push(x)
+        return acc
+      }, [])
     expect(uniqueDd.length).toBe(1)
   })
 

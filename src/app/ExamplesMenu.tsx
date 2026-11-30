@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { BookOpen } from 'lucide-react'
 import { EXAMPLES, openExample } from './examples'
 import rows from './rows.module.css'

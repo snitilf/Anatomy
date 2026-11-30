@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { ArrowRight, GraduationCap, Play } from 'lucide-react'
 import { useState } from 'react'
 import buttons from '../app/buttons.module.css'

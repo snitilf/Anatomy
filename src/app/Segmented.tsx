@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import styles from './Segmented.module.css'
 

@@ -1,3 +1,4 @@
+import { must } from '../util/must.ts'
 /** A box on the screen, in pixels. */
 export interface Box {
   left: number
@@ -22,9 +23,9 @@ const hits = (a: Box, b: Box) => a.left < b.right - 0.5 && a.right > b.left + 0.
 export function crowdedTags(tags: readonly TagBox[], names: readonly Box[], map: Box): Set<number> {
   const out = new Set<number>()
   const kept: Box[] = []
-  const order = [...tags.keys()].sort((a, b) => Number(tags[b]!.keep) - Number(tags[a]!.keep) || a - b)
+  const order = [...tags.keys()].sort((a, b) => Number(must(tags[b]).keep) - Number(must(tags[a]).keep) || a - b)
   for (const i of order) {
-    const { box, keep } = tags[i]!
+    const { box, keep } = must(tags[i])
     const inside = box.left >= map.left - 0.5 && box.right <= map.right + 0.5 && box.top >= map.top - 0.5 && box.bottom <= map.bottom + 0.5
     if (keep || (inside && !names.some((n) => hits(box, n)) && !kept.some((k) => hits(box, k)))) kept.push(box)
     else out.add(i)

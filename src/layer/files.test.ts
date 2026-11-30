@@ -6,6 +6,7 @@ import { makeExport, parseOpenedFile, serializeExport } from './files'
 import { emptyLayer } from './model'
 import { anatomyBoard, clone } from './testBoards'
 import { v1Placement } from './v1Layout'
+import type { LooseJson } from '../util/json.ts'
 
 const now = new Date('2026-03-04T05:06:07.000Z')
 
@@ -101,7 +102,7 @@ describe('export files', () => {
 
 describe('problems of an export file', () => {
   it('keeps the count of problems the board check left out', () => {
-    const board = clone(anatomyBoard()) as unknown as Record<string, any>
+    const board = clone(anatomyBoard()) as unknown as LooseJson
     board.relationships = Array.from({ length: 40 }, (_, i) => ({ id: `r-${i}`, from: 'nowhere', to: 'nothing', kind: 'calls', label: 'x', source: { kind: 'agent-proposal' } }))
     const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: '2026-01-01T00:00:00.000Z', board, layer: {} }
     const opened = parseOpenedFile(JSON.stringify(file))

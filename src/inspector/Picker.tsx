@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { Command as Cmdk } from 'cmdk'
 import { useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'

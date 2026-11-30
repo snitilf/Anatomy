@@ -70,7 +70,7 @@ describe('anatomy topic', () => {
   it('lists every topic with when to read it, when no name is given', () => {
     const result = runAnatomy(['topic'], io())
     expect(result.code).toBe(0)
-    for (const topic of TOPICS) expect(result.stdout).toContain(`${topic.name}`)
+    for (const topic of TOPICS) expect(result.stdout).toContain(topic.name)
     for (const topic of TOPICS) expect(result.stdout).toContain(topic.when)
   })
 

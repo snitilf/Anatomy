@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { Play } from 'lucide-react'
 import { lazy, Suspense, useId, type ReactNode } from 'react'
 import { useCommand, useCommands } from '../commands/context'

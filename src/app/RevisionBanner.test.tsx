@@ -68,7 +68,9 @@ describe('the revision banner', () => {
     expect(banner).toHaveTextContent('Revision 2: 1 new part, 1 changed part.')
     expect(within(banner).getByRole('button', { name: 'Review' })).toBeInTheDocument()
     expect(within(banner).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
-    act(() => void store.dispatch({ type: 'select', selection: { type: 'board' } }))
+    act(() => {
+      store.dispatch({ type: 'select', selection: { type: 'board' } })
+    })
     expect(screen.getByRole('status', { name: 'Revision update' })).toBeInTheDocument()
   })
 

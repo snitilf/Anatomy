@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { useEffect, useState } from 'react'
 import { useAppStore } from './store'
 import buttons from './buttons.module.css'

@@ -1,6 +1,7 @@
 import type { Board } from '../board/schema'
 import type { UserItem, Layer, Note } from '../layer/model'
 import { linkStatus, noteStatus, wasSent } from '../layer/status'
+import { must } from '../util/must.ts'
 
 /**
  * Where an item the user made stands in the round trip to the agent. Every place that shows the state reads it from here,
@@ -84,7 +85,7 @@ export function partStates(board: Board, layer: StateLayer & Pick<Layer, 'notes'
   }
   const out = new Map<string, { state: ItemState; count: number }>()
   for (const [id, states] of found) {
-    const state = topState(states)!
+    const state = must(topState(states))
     out.set(id, { state, count: states.filter((s) => s === state).length })
   }
   return out

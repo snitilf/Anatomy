@@ -21,7 +21,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
   // Without a lesson, the count of notes has no row: at the full level it sits in the corner, beside the title.
   const corner = mine > 0 && !data.hasLesson
   const heading = useStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, foot)))
-  const tip = useTipClamp(data.far, selected === true || data.highlighted)
+  const tip = useTipClamp(data.far, selected || data.highlighted)
   // The dots sit beside the card, not inside it: the card clips its own paint.
   return (
     <>

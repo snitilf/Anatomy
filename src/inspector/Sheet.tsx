@@ -55,7 +55,7 @@ function useSidebarTitle(): string {
  * While the finger is down the sheet follows it exactly. On release it settles on a stop, or goes on to the next one
  * after a flick. It moves by transform only.
  */
-export function Sheet({ body, inert = false }: { body: (header: ReactNode) => ReactNode; inert?: boolean }) {
+export function Sheet({ renderBody, inert = false }: { renderBody: (header: ReactNode) => ReactNode; inert?: boolean }) {
   const ui = useUiApi()
   const stop = useUi((u) => u.sheet)
   const title = useSidebarTitle()
@@ -156,7 +156,7 @@ export function Sheet({ body, inert = false }: { body: (header: ReactNode) => Re
 
   return (
     <section id="sidebar" ref={sheet} className={styles.sheet} aria-label="Sidebar" data-testid="inspector" data-stop={stop} inert={inert}>
-      {body(header)}
+      {renderBody(header)}
     </section>
   )
 }

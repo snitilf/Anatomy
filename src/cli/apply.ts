@@ -1,10 +1,12 @@
 import type { FeedbackSummary } from '../board/advice.ts'
+import type { Board } from '../board/schema.ts'
 import { LIMITS, RESPONSE_STATUSES } from '../board/schema.ts'
 import { inSchemaOrder, keysOf, schemaAt } from '../board/shape.ts'
 import { freeId, nearest } from '../board/suggest.ts'
 import { parseBoard, type BoardProblem } from '../board/validate.ts'
 import { idsOn, makeId, slugFor } from './ids.ts'
 import { LESSON_IDS } from '../lessons/ids.ts'
+import { must } from '../util/must.ts'
 
 // `anatomy apply`: a short list of edits that addresses list items by ID, applied to a copy of the board, checked
 // with the app's own `parseBoard`, and handed back as the text to write. Nothing here touches a file.
@@ -116,7 +118,7 @@ export type ApplyResult =
       diff: string[]
       /** Warnings of `parseBoard` for the new board. */
       warnings: BoardProblem[]
-      board: import('../board/schema.ts').Board
+      board: Board
       /** The IDs given to added items that had none, with the index of the operation. */
       assigned: { op: number; id: string }[]
     }
@@ -229,10 +231,10 @@ function readOp(raw: unknown): Op {
     const near = nearest(name, Object.keys(OP_KEYS))
     return fail('bad-op', `Unknown operation ${show(name.slice(0, 40))}.`, near === undefined ? 'Use test, add, remove, replace, or respond.' : `Did you mean "${near}"?`)
   }
-  const allowed = OP_KEYS[name]!
+  const allowed = must(OP_KEYS[name])
   const extra = Object.keys(raw).filter((k) => !allowed.includes(k))
   if (extra.length > 0) {
-    const near = nearest(extra[0]!, allowed)
+    const near = nearest(must(extra[0]), allowed)
     return fail('unknown-key', `A ${name} operation has no ${extra.map((k) => show(k.slice(0, 40))).join(', ')} field.`, near === undefined ? `It takes ${allowed.join(', ')}.` : `Did you mean "${near}"?`)
   }
   const kind = name as Op['op']
@@ -265,12 +267,12 @@ function locate(doc: Obj, segments: readonly string[]): Located {
   let current: unknown = doc
   const trail: PropertyKey[] = []
   for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i]!
+    const segment = must(segments[i])
     const last = i === segments.length - 1
     if (Array.isArray(current)) {
-      const first = segments[0]!
+      const first = must(segments[0])
       if (i !== 1 || !isList(first)) {
-        return fail('not-addressable', `${show(segments[i - 1]!)} is a list without IDs, so ${pathOf(segments, i + 1)} points at a position.`, `Replace the whole list at ${pathOf(segments, i)}.`)
+        return fail('not-addressable', `${show(must(segments[i - 1]))} is a list without IDs, so ${pathOf(segments, i + 1)} points at a position.`, `Replace the whole list at ${pathOf(segments, i)}.`)
       }
       const matches: number[] = []
       current.forEach((entry, index) => {
@@ -516,7 +518,7 @@ export function applyPatch(input: ApplyInput): ApplyResult {
   const guardKey = (located: Extract<Located, { kind: 'key' }>, op: Op): void => {
     const [first] = op.segments
     if (op.segments.length === 1 && first !== undefined && Object.hasOwn(RESERVED, first)) fail('reserved-path', `${pathOf(op.segments)} cannot be edited. ${RESERVED[first]}`)
-    if (located.key === 'id' && op.segments.length === 3 && isList(op.segments[0]!)) fail('id-immutable', 'An ID never changes, because the notes of the user stay attached by it.', 'Remove the item and add a new one.')
+    if (located.key === 'id' && op.segments.length === 3 && isList(must(op.segments[0]))) fail('id-immutable', 'An ID never changes, because the notes of the user stay attached by it.', 'Remove the item and add a new one.')
   }
 
   rawOps.forEach((raw, index) => {
@@ -525,9 +527,9 @@ export function applyPatch(input: ApplyInput): ApplyResult {
     try {
       const op = readOp(raw)
       if (op.op === 'respond') {
-        checkFeedbackItem(op.for!)
-        if (answers.has(op.for!)) fail('duplicate-respond', `${show(op.for!)} is answered twice in this patch.`)
-        answers.set(op.for!, { op: index, status: op.status!, text: op.text! })
+        checkFeedbackItem(must(op.for))
+        if (answers.has(must(op.for))) fail('duplicate-respond', `${show(must(op.for))} is answered twice in this patch.`)
+        answers.set(must(op.for), { op: index, status: must(op.status), text: must(op.text) })
         return
       }
       if (op.for !== undefined) checkFeedbackItem(op.for)
@@ -568,7 +570,7 @@ export function applyPatch(input: ApplyInput): ApplyResult {
         if (op.op === 'remove') fail('bad-target', `${op.path} is a whole list. Name the item by ID: ${op.path}/<id>.`)
         if (op.op === 'replace') {
           if (!Array.isArray(op.value)) fail('wrong-type', `The new value of ${op.path} must be a list.`)
-          for (const entry of list) if (idOf(entry) !== undefined) removed.set(idOf(entry)!, { op: index, path: `${op.path}/${idOf(entry)}` })
+          for (const entry of list) if (idOf(entry) !== undefined) removed.set(must(idOf(entry)), { op: index, path: `${op.path}/${idOf(entry)}` })
           setOwn(doc, located.key, structuredClone(op.value))
           return
         }

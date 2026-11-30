@@ -63,7 +63,7 @@ export function summaryLine(s: RevisionSummary): string | undefined {
   const clauses: string[] = []
   if (s.answers > 0) clauses.push(plural(s.answers, 'answer'))
   for (const [d, word] of [[s.parts, 'part'], [s.connections, 'connection']] as const) {
-    if (d.added > 0) clauses.push(`${plural(d.added, `new ${word}`)}`)
+    if (d.added > 0) clauses.push(plural(d.added, `new ${word}`))
     if (d.changed > 0) clauses.push(plural(d.changed, `changed ${word}`))
     if (d.removed > 0) clauses.push(plural(d.removed, `removed ${word}`))
   }

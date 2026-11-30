@@ -3,6 +3,7 @@ import { nearest } from '../board/suggest.ts'
 import { parseBoard } from '../board/validate.ts'
 import { LESSON_IDS } from '../lessons/ids.ts'
 import { clip, count, cutText, jsonLine, safe, shown, type CliIo, type CliResult } from './output.ts'
+import { must } from '../util/must.ts'
 
 // `feedback`, `outline`, and `show`: three read commands that give an agent only what it needs to answer feedback,
 // so it never reads the whole board or the raw feedback.json. Both files are data from anywhere. Every string that
@@ -84,7 +85,7 @@ function end(x: unknown): string {
 /** A list of parts, as `id "Label"` each, with the rest counted. Undefined when it is empty or not a list. */
 function list(x: unknown, name: string): string | undefined {
   if (!Array.isArray(x) || x.length === 0) return undefined
-  const names = x.slice(0, MAX_REFS).map((r) => (rec(r) === undefined ? '?' : named(rec(r)!)))
+  const names = x.slice(0, MAX_REFS).map((r) => (rec(r) === undefined ? '?' : named(must(rec(r)))))
   return `${name} ${names.join(', ')}${x.length > MAX_REFS ? `, ${x.length - MAX_REFS} more` : ''}`
 }
 
@@ -92,7 +93,7 @@ function list(x: unknown, name: string): string | undefined {
 function was(x: unknown): string | undefined {
   const s = rec(x)
   if (s === undefined) return undefined
-  const text = (k: string) => (str(s[k]) === undefined ? '' : shown(str(s[k])!, TEXT, true))
+  const text = (k: string) => (str(s[k]) === undefined ? '' : shown(must(str(s[k])), TEXT, true))
   const parts = s.type === 'board' ? [text('title'), text('goal')] : s.type === 'component' ? [text('label'), text('summary')] : [text('label'), shown(str(s.kind) ?? '?', 20), `${shown(str(s.from) ?? '?', NAME)} > ${shown(str(s.to) ?? '?', NAME)}`]
   return `was ${parts.filter((p) => p !== '').join(' ')}`
 }
@@ -121,7 +122,7 @@ function details(item: Rec, type: string): (string | undefined)[] {
       return [quoted(item.label), quoted(item.summary), list(item.near, 'near'), links.length === 0 ? undefined : `links ${links.slice(0, MAX_REFS).map((id) => shown(id, NAME)).join(', ')}${links.length > MAX_REFS ? `, ${links.length - MAX_REFS} more` : ''}`]
     }
     case 'shape':
-      return [str(item.shape) === undefined ? undefined : shown(str(item.shape)!, 20), note, list(item.encloses, 'encloses'), list(item.touches, 'touches')]
+      return [str(item.shape) === undefined ? undefined : shown(must(str(item.shape)), 20), note, list(item.encloses, 'encloses'), list(item.touches, 'touches')]
     case 'drawing':
       return [note, list(item.encloses, 'encloses'), list(item.touches, 'touches')]
     case 'arrow':

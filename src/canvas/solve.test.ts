@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
+import type * as TextMeasure from './textMeasure'
 import { placeCards } from '../layout/cards'
 import { refundBoard } from '../layer/testBoards'
 import { solve } from './solve'
 
 const text = vi.hoisted(() => ({ scale: 1 }))
 vi.mock('./textMeasure', async (original) => {
-  const real = await original<typeof import('./textMeasure')>()
+  const real = await original<typeof TextMeasure>()
   return { ...real, textWidth: (t: string, s: Parameters<typeof real.textWidth>[1]) => real.textWidth(t, s) * text.scale }
 })
 

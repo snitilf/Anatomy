@@ -698,8 +698,7 @@ export function Canvas() {
     return () => {
       for (const type of events) window.removeEventListener(type, end, { capture: true })
     }
-    // Only a new board starts an opening, not a new revision of the one that is open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new board starts an opening, not a new revision of the one that is open
   }, [boardId])
   /** Whether the board is still opening: the reader has not pressed, typed, or scrolled, and no new revision came. */
   const stillOpening = useCallback(() => opening.current.open && opening.current.board === board, [board])

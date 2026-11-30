@@ -15,6 +15,7 @@ import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
 import { walkthroughStartsOf, startsLabel } from '../scenarios/starts'
 import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
+import { must } from '../util/must.ts'
 
 /** Edge IDs of the user's links start with this. A board ID cannot contain a colon, so they never clash. */
 export const MANUAL_PREFIX = 'manual:'
@@ -707,7 +708,7 @@ export function assembleGraph(
         sourceKind: c.source.kind,
         hasLesson: c.lesson !== undefined,
         starts,
-        startCorner: starts.length > 0 ? (freeCorner(rect, corners, START_SCALES, labelsAt) ?? corners[0]!) : 'tr',
+        startCorner: starts.length > 0 ? (freeCorner(rect, corners, START_SCALES, labelsAt) ?? must(corners[0])) : 'tr',
         summaryLines: summaryLinesFor(c, rect, noteCounts.get(c.id) ?? 0),
         ...(marked ? { revision: marked.kind, arriving: arriving.has(c.id) } : {}),
       },

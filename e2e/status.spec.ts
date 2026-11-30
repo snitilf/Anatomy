@@ -1,6 +1,6 @@
 import { expect, test } from './test.ts'
 import { settleMap } from './helpers.ts'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { everyState, NOTE_STATES, RELINK_TEXT, seedFolder } from './states.ts'
 
 async function openStates(page: Page) {
@@ -12,7 +12,7 @@ async function openStates(page: Page) {
   await settleMap(page)
 }
 
-const glyphOf = (scope: import('@playwright/test').Locator) => scope.locator('svg[data-state]').first()
+const glyphOf = (scope: Locator) => scope.locator('svg[data-state]').first()
 
 test('an item shows the same glyph on the map, in the sidebar, in Send, and on the Overview', async ({ page }) => {
   await openStates(page)

@@ -118,20 +118,19 @@ export function KeepSelectionInView({ takePicked, rectOf, held }: { takePicked: 
     const picked = selection?.type === 'component' && here === selection.id
     pickedKey.current = picked ? key : undefined
     reveal(picked)
-    // `reveal` follows the size of the map, which does not start a reveal of its own.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `reveal` follows the size of the map, which does not start a reveal of its own
   }, [key, selection, takePicked])
 
   // The sheet coming up to half over a part that is already selected.
   useEffect(() => {
     if (phone && stop === 1 && pickedKey.current !== key) reveal(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new reveal starts only when the sheet stop or its height changes
   }, [phone, stop, height])
 
   // The sidebar drawer opening over a part that is already selected.
   useEffect(() => {
     if (drawer) reveal(pickedKey.current === key)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new reveal starts only when the drawer opens or closes
   }, [drawer])
 
   return null
@@ -253,8 +252,7 @@ export function Camera({ stepKey, top, focus, dragging, rectOf }: { stepKey: str
     }
     // Says which view the first frame chose, so a test waits on that and never on a clock.
     if (!map.hasAttribute('data-opened')) map.setAttribute('data-opened', overview ? 'overview' : ui.store.getState().view)
-    // Only the first frame decides.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the first frame decides
   }, [map, width, height, fit])
 
   useEffect(() => {

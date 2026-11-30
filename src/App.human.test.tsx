@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import type * as Db from './workspace/db'
 import { StorageError, openStore } from './workspace/db'
 import { placeCards } from './layout/cards'
 import { refundBoard } from './layer/testBoards'
@@ -15,7 +16,7 @@ import { ITEM_STATES, STATE_MEANING, STATE_WORD } from './status/state'
 // A test can make saving fail by setting this. The store itself stays the real one.
 const failing = vi.hoisted(() => ({ on: false }))
 vi.mock('./workspace/db', async (original) => {
-  const actual = await original<typeof import('./workspace/db')>()
+  const actual = await original<typeof Db>()
   return {
     ...actual,
     openStore: async (...args: Parameters<typeof actual.openStore>) => {
@@ -67,7 +68,7 @@ afterEach(() => {
 function readBlob(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
     reader.onerror = () => reject(reader.error)
     reader.readAsText(blob)
   })

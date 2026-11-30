@@ -1,10 +1,11 @@
 import { expect, test } from './test.ts'
 import { open, pickConnection, pickPart, settleMap } from './helpers.ts'
+import type { Page } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 
-const menu = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Command menu' })
+const menu = (page: Page) => page.getByRole('dialog', { name: 'Command menu' })
 
 test('with a part selected the menu opens with its actions, under its name', async ({ page }) => {
   await open(page, REFUND)

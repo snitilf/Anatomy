@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { ArrowRight, Diff } from 'lucide-react'
 import { Fragment, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -72,8 +72,7 @@ export function OverviewPage() {
   const unsent = useMemo(() => {
     if (!board || !layer) return 0
     return unsentCount(buildFeedback(board, layer, { id: 'feedback-preview', now: new Date(0), scene: camera.get()?.scene() }))
-    // The map's scene is read when the page opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map's scene is read when the page opens
   }, [board, layer])
 
   // Track the Overview container's content-box width so Scope/Details placement and cap match @container (min-width: 960px).
@@ -108,8 +107,7 @@ export function OverviewPage() {
       if (memory.reveal) requestAnimationFrame(() => requestAnimationFrame(() => row.isConnected && row.scrollIntoView({ block: 'center' })))
     } else el.focus({ preventScroll: true })
     memory.reveal = false
-    // Only when the page opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the page opens
   }, [])
 
   useLayoutEffect(() => {

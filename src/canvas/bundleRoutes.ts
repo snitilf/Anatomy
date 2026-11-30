@@ -159,7 +159,7 @@ export function visibleArrows(bundles: readonly Bundle[], pixel: number): Set<st
     const block = b.ab > 0 ? b.b : b.a
     const key = `${block}:${Math.round(b.arrow.angle / 90) % 4}`
     const list = sides.get(key) ?? []
-    list.push({ id: b.id, along: horizontal ? b.arrow.at.y : b.arrow.at.x, mine: Boolean(b.mine) })
+    list.push({ id: b.id, along: horizontal ? b.arrow.at.y : b.arrow.at.x, mine: b.mine })
     sides.set(key, list)
   }
   for (const list of sides.values()) {

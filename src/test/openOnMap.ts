@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect } from 'vitest'
 import { press } from './press'
+import { must } from '../util/must.ts'
 
 /** The way a person gets from the board to one part now that the sidebar has no list: the Overview page, then the row.
  * The page loads on its own script, so it appears a moment after the tab is pressed. */
@@ -8,9 +9,9 @@ export async function openPart(label: string | RegExp): Promise<HTMLElement> {
   press(screen.getByRole('tab', { name: 'Overview' }))
   const page = await screen.findByTestId('overview')
   const name = typeof label === 'string' ? new RegExp(`^${label}`) : label
-  const row = within(page)
+  const row = must(within(page)
     .getAllByRole('button', { name })
-    .find((b) => b.dataset.row?.startsWith('part:'))!
+    .find((b) => b.dataset.row?.startsWith('part:')))
   row.focus()
   fireEvent.click(row)
   return row

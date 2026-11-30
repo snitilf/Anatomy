@@ -263,7 +263,7 @@ describe('wrapLines', () => {
 
   it('weighs a wide character as more than one, when told to', () => {
     const lines = wrapLines('\u{1F525}'.repeat(10), 60, 6, (c) => (c.codePointAt(0)! >= 0x1f000 ? 2 : 1))
-    expect(lines.every((l) => [...l].length <= 5)).toBe(true)
+    expect(lines.every((l) => Array.from(l).length <= 5)).toBe(true)
   })
 
   it('wraps a very long unbroken word in linear time', () => {

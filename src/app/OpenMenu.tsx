@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { FileUp, FolderOpen } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
 import { useCommand } from '../commands/context'

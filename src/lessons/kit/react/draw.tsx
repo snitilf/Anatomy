@@ -67,9 +67,13 @@ interface WireProps {
   size?: number;
 }
 
+/** Shared by every call that gives no extra points or keys, so an omitted prop is the same value on each render. */
+const NO_POINTS: Flat[] = [];
+const NO_KEYS: LegendKey[] = [];
+
 const tenth = (value: number) => Math.round(value * 10) / 10;
 
-export function Wire({ from, to, via = [], tone = "lo", dotted = false, dashed = false, flow = false, ends = "both", size = 1.2 }: WireProps) {
+export function Wire({ from, to, via = NO_POINTS, tone = "lo", dotted = false, dashed = false, flow = false, ends = "both", size = 1.2 }: WireProps) {
   return (
     <g className="iso-wire" data-tone={tone}>
       <Line d={pathOf([from, ...via, to])} tone={tone} dotted={dotted} dashed={dashed} flow={flow} />
@@ -161,7 +165,7 @@ interface PlateProps {
   children: React.ReactNode;
 }
 
-export function Plate({ fig, title, hint, readout, keys = [], caption, children }: PlateProps) {
+export function Plate({ fig, title, hint, readout, keys = NO_KEYS, caption, children }: PlateProps) {
   return (
     <figure className="iso-figure">
       <div className="iso-plate">
