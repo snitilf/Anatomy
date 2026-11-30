@@ -1,0 +1,17 @@
+# Architecture decision records
+
+Each record states one decision that is costly to reverse, the reason for it, and what follows from it.
+A record is not edited when the decision changes.
+A new record replaces it, and the old one gets the status `superseded`.
+
+| Record | Decision |
+| --- | --- |
+| [0001](0001-board-file-is-data-never-evaluated.md) | A board file is data and is never evaluated. |
+| [0002](0002-two-layers-board-and-user-layer.md) | The agent owns the board, and the user owns the layer. |
+| [0003](0003-schema-versioning.md) | Formats are versioned, and the Zod schema is the single source. |
+| [0004](0004-storage-in-project-folder-and-browser.md) | Work is kept in the project folder or in the browser. |
+| [0005](0005-local-only-no-ai-no-network-no-telemetry.md) | No AI calls, no network, no telemetry. |
+| [0006](0006-stable-ids-and-patch-revisions.md) | IDs never change, and revisions are made by patch. |
+| [0007](0007-design-tokens-and-no-color-only-meaning.md) | Design tokens, and no meaning by color alone. |
+
+The shape of a record: Status, Context, Decision, Consequences.
