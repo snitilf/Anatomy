@@ -1,3 +1,5 @@
+import { must } from "../../util/must.ts";
+
 export type Flat = [number, number];
 export type Point3 = [number, number, number];
 export type Plane = [number, number];
@@ -101,8 +103,8 @@ export function roundedPlan({ x, y, w, d, r }: Plan, steps = 8): Plane[] {
 function signedArea(points: Plane[] | Flat[]) {
   let area = 0;
   for (let index = 0; index < points.length; index++) {
-    const [ax, ay] = points[index]!;
-    const [bx, by] = points[(index + 1) % points.length]!;
+    const [ax, ay] = must(points[index]);
+    const [bx, by] = must(points[(index + 1) % points.length]);
     area += ax * by - bx * ay;
   }
   return area / 2;
@@ -116,13 +118,13 @@ function convexHull(points: Flat[]): Flat[] {
   const cross = (o: Flat, a: Flat, b: Flat) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const lower: Flat[] = [];
   for (const point of sorted) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, point) <= 0) lower.pop();
+    while (lower.length >= 2 && cross(must(lower[lower.length - 2]), must(lower[lower.length - 1]), point) <= 0) lower.pop();
     lower.push(point);
   }
   const upper: Flat[] = [];
   for (let index = sorted.length - 1; index >= 0; index--) {
-    const point = sorted[index]!;
-    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, point) <= 0) upper.pop();
+    const point = must(sorted[index]);
+    while (upper.length >= 2 && cross(must(upper[upper.length - 2]), must(upper[upper.length - 1]), point) <= 0) upper.pop();
     upper.push(point);
   }
   return [...lower.slice(0, -1), ...upper.slice(0, -1)];
@@ -160,7 +162,7 @@ export function extrude(ring: Plane[], z: number, height: number, projection: Pr
   const [vx, vy] = towardViewer(projection);
   const { sinA, cosA } = cameraOf(projection);
   const normals = ring.map(([ax, ay], index) => {
-    const [bx, by] = ring[(index + 1) % count]!;
+    const [bx, by] = must(ring[(index + 1) % count]);
     const dx = bx - ax;
     const dy = by - ay;
     const length = Math.hypot(dx, dy) || 1;
@@ -171,14 +173,14 @@ export function extrude(ring: Plane[], z: number, height: number, projection: Pr
   const bottom = ring.map(([x, y]) => iso([x, y, z], projection));
   const outline: string[] = [];
   const crease: string[] = [];
-  for (const run of runsOf(facing, false)) outline.push(pathOf(run.map((index) => top[index]!)));
+  for (const run of runsOf(facing, false)) outline.push(pathOf(run.map((index) => must(top[index]))));
   for (const run of runsOf(facing, true)) {
-    crease.push(pathOf(run.map((index) => top[index]!)));
-    if (height > 0) outline.push(pathOf(run.map((index) => bottom[index]!)));
+    crease.push(pathOf(run.map((index) => must(top[index]))));
+    if (height > 0) outline.push(pathOf(run.map((index) => must(bottom[index]))));
   }
   if (height > 0) {
     for (let index = 0; index < count; index++) {
-      if (facing[(index + count - 1) % count] !== facing[index]) outline.push(pathOf([top[index]!, bottom[index]!]));
+      if (facing[(index + count - 1) % count] !== facing[index]) outline.push(pathOf([must(top[index]), must(bottom[index])]));
     }
   }
   let fill: string;
@@ -189,7 +191,7 @@ export function extrude(ring: Plane[], z: number, height: number, projection: Pr
     for (let index = 0; index < count; index++) {
       if (!facing[index]) continue;
       const next = (index + 1) % count;
-      parts.push(pathOf(oriented([top[index]!, top[next]!, bottom[next]!, bottom[index]!]), true));
+      parts.push(pathOf(oriented([must(top[index]), must(top[next]), must(bottom[next]), must(bottom[index])]), true));
     }
     fill = parts.join("");
   }
@@ -198,19 +200,19 @@ export function extrude(ring: Plane[], z: number, height: number, projection: Pr
     const [lx, ly] = [-sinA, cosA];
     for (let index = 0; index < count; index++) {
       if (!facing[index]) continue;
-      const [nx, ny] = normals[index]!;
+      const [nx, ny] = must(normals[index]);
       const lit = (nx * lx + ny * ly + 1) / 2;
       const shade = Math.min(SHADES - 1, Math.max(0, Math.floor(lit * SHADES)));
       const next = (index + 1) % count;
-      buckets[shade]!.push(pathOf(oriented([top[index]!, top[next]!, bottom[next]!, bottom[index]!]), true));
+      must(buckets[shade]).push(pathOf(oriented([must(top[index]), must(top[next]), must(bottom[next]), must(bottom[index])]), true));
     }
   }
   let bevel: string | undefined;
   if (options.bevel && options.bevel > 0) {
     const by = options.bevel;
     const inset = ring.map(([x, y], index) => {
-      const [ax, ay] = normals[(index + count - 1) % count]!;
-      const [bx, by2] = normals[index]!;
+      const [ax, ay] = must(normals[(index + count - 1) % count]);
+      const [bx, by2] = must(normals[index]);
       const mx = ax + bx;
       const my = ay + by2;
       const length = Math.hypot(mx, my) || 1;
@@ -218,7 +220,7 @@ export function extrude(ring: Plane[], z: number, height: number, projection: Pr
     });
     const insetTop = inset.map(([x, y]) => iso([x, y, z + height], projection));
     bevel = runsOf(facing, true)
-      .map((run) => pathOf([top[run[0]!]!, ...run.slice(1, -1).map((index) => insetTop[index]!), top[run[run.length - 1]!]!]))
+      .map((run) => pathOf([must(top[must(run[0])]), ...run.slice(1, -1).map((index) => must(insetTop[index])), must(top[must(run[run.length - 1])])]))
       .join("");
   }
   return {
@@ -322,13 +324,13 @@ export function ringSeam(ring: Plane[], z: number, projection: Projection) {
   const counter = signedArea(ring) > 0;
   const [vx, vy] = towardViewer(projection);
   const facing = ring.map(([ax, ay], index) => {
-    const [bx, by] = ring[(index + 1) % count]!;
+    const [bx, by] = must(ring[(index + 1) % count]);
     const dx = bx - ax;
     const dy = by - ay;
     const [nx, ny] = counter ? [dy, -dx] : [-dy, dx];
     return nx * vx + ny * vy > 1e-9;
   });
-  return runsOf(facing, true).map((run) => pathOf(run.map((index) => iso([ring[index]![0], ring[index]![1], z], projection)))).join("");
+  return runsOf(facing, true).map((run) => pathOf(run.map((index) => iso([must(ring[index])[0], must(ring[index])[1], z], projection)))).join("");
 }
 
 export const sideSeam = (plan: Plan, z: number, projection: Projection, steps = 8) => ringSeam(ringOf(plan, steps), z, projection);
@@ -558,7 +560,7 @@ export function lineSvg(d: string, { tone = "lo", dotted = false, dashed = false
 
 export function dotsSvg(points: Array<Flat | [number, number, number]>, { size = 0.5, tone = "mid", pulse = false }: { size?: number; tone?: Tone; pulse?: boolean } = {}) {
   const dots = points
-    .map(([x, y, alpha]: number[], index) => `<circle cx="${tenth(x!)}" cy="${tenth(y!)}" r="${size}"${alpha !== undefined && alpha < 1 ? ` fill-opacity="${Math.max(0, alpha).toFixed(2)}"` : ""}${pulse ? ` data-pulse="" style="--pulse-at:${(index * 137) % 1600}ms"` : ""}/>`)
+    .map(([x, y, alpha]: number[], index) => `<circle cx="${tenth(must(x))}" cy="${tenth(must(y))}" r="${size}"${alpha !== undefined && alpha < 1 ? ` fill-opacity="${Math.max(0, alpha).toFixed(2)}"` : ""}${pulse ? ` data-pulse="" style="--pulse-at:${(index * 137) % 1600}ms"` : ""}/>`)
     .join("");
   return `<g class="iso-dots" data-tone="${tone}">${dots}</g>`;
 }
@@ -592,16 +594,16 @@ export function fadeLineSvg(points: Flat[], { fade = [0, 0], tone = "lo", classN
     return (hash >>> 0).toString(36);
   };
   const lengths = [0];
-  for (let index = 1; index < points.length; index++) lengths.push(lengths[index - 1]! + Math.hypot(points[index]![0]! - points[index - 1]![0]!, points[index]![1]! - points[index - 1]![1]!));
+  for (let index = 1; index < points.length; index++) lengths.push(must(lengths[index - 1]) + Math.hypot(must(must(points[index])[0]) - must(must(points[index - 1])[0]), must(must(points[index])[1]) - must(must(points[index - 1])[1])));
   const at = (length: number): Flat => {
     let index = 1;
-    while (index < points.length - 1 && lengths[index]! < length) index++;
-    const span = lengths[index]! - lengths[index - 1]! || 1;
-    const t = Math.max(0, Math.min(1, (length - lengths[index - 1]!) / span));
-    return [points[index - 1]![0]! + (points[index]![0]! - points[index - 1]![0]!) * t, points[index - 1]![1]! + (points[index]![1]! - points[index - 1]![1]!) * t];
+    while (index < points.length - 1 && must(lengths[index]) < length) index++;
+    const span = must(lengths[index]) - must(lengths[index - 1]) || 1;
+    const t = Math.max(0, Math.min(1, (length - must(lengths[index - 1])) / span));
+    return [must(must(points[index - 1])[0]) + (must(must(points[index])[0]) - must(must(points[index - 1])[0])) * t, must(must(points[index - 1])[1]) + (must(must(points[index])[1]) - must(must(points[index - 1])[1])) * t];
   };
-  const pieceOf = (from: number, to: number): Flat[] => [at(from), ...points.filter((_, index) => lengths[index]! > from + 1e-6 && lengths[index]! < to - 1e-6), at(to)];
-  const total = lengths[lengths.length - 1]!;
+  const pieceOf = (from: number, to: number): Flat[] => [at(from), ...points.filter((_, index) => must(lengths[index]) > from + 1e-6 && must(lengths[index]) < to - 1e-6), at(to)];
+  const total = must(lengths[lengths.length - 1]);
   if (total < 1e-6) return "";
   let [start, end] = Array.isArray(fade) ? fade : [fade, fade];
   if (start + end > total) {
@@ -612,8 +614,8 @@ export function fadeLineSvg(points: Flat[], { fade = [0, 0], tone = "lo", classN
   const paint = `var(--anatomy-${tone})`;
   const ramp = (piece: Flat[], rising: boolean) => {
     const d = pathOf(piece);
-    const [x1, y1] = piece[0]!;
-    const [x2, y2] = piece[piece.length - 1]!;
+    const [x1, y1] = must(piece[0]);
+    const [x2, y2] = must(piece[piece.length - 1]);
     const id = `iso-fade-${hashOf(`${d}|${tone}|${rising}`)}`;
     const marks = Array.from({ length: stops + 1 }, (_, index) => {
       const t = index / stops;

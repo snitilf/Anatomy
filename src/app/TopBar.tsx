@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { ChevronDown, PanelRight, Search } from 'lucide-react'
 import { useRef } from 'react'
 import { useCommand } from '../commands/context'

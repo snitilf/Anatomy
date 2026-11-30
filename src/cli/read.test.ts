@@ -4,12 +4,13 @@ import exampleFeedback from './fixtures/anatomy-example.feedback.json?raw'
 import exampleBoard from '../examples/anatomy.board.json?raw'
 import { runAnatomy } from './anatomy'
 import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase, VALID_CASES } from './corpus'
+import type { LooseJson } from '../util/json.ts'
 
 // `feedback`, `outline`, and `show` read the board and the feedback file and print them in a compact form.
 // An agent that answers feedback should never need the whole board or the raw feedback.json.
 
 /** Characters that can move the cursor, clear the screen, or reorder text. A newline (U+000A) separates lines, so it is allowed. */
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- the control characters are the point of the pattern
 const CONTROL = new RegExp('[\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]')
 
 const BOARD = '.anatomy/board.json'
@@ -152,7 +153,7 @@ describe('feedback', () => {
     const result = run(['feedback', '--json'], { [BOARD]: base(), [FEEDBACK]: feedbackOf() })
     expect(result.stdout.endsWith('\n')).toBe(true)
     expect(result.stdout.trimEnd().includes('\n')).toBe(false)
-    const report = JSON.parse(result.stdout) as Record<string, any>
+    const report = JSON.parse(result.stdout) as LooseJson
     expect(report).toMatchObject({ id: 'feedback-k2m9x0q4z7ab', boardId: 'shop', baseRevision: 3, boardRevision: 3, withdrawn: 1, omittedItems: 0, unreadableItems: 0 })
     expect(report.items[0]).toMatchObject({ id: 'note-a1b2c3d4e5f6', type: 'question', text: 'What happens when the payment call times out?' })
   })
@@ -218,7 +219,7 @@ describe('outline', () => {
 
   it('prints one JSON object with --json', () => {
     const result = run(['outline', '--json'], { [BOARD]: base() })
-    const report = JSON.parse(result.stdout) as Record<string, any>
+    const report = JSON.parse(result.stdout) as LooseJson
     expect(report).toMatchObject({ id: 'shop', revision: 3, title: 'How an order moves through the shop' })
     expect(report.components).toHaveLength(6)
     expect(report.components[0]).toEqual({ id: 'cart', label: 'Cart', group: 'frontend' })
@@ -269,7 +270,7 @@ describe('show', () => {
   it('puts the unknown IDs in --json', () => {
     const result = run(['show', 'payment', 'paymnt', '--json'], { [BOARD]: base() })
     expect(result.code).toBe(1)
-    const report = JSON.parse(result.stdout) as Record<string, any>
+    const report = JSON.parse(result.stdout) as LooseJson
     expect(report.unknown).toEqual([{ id: 'paymnt', hint: 'Did you mean "payment"?' }])
     expect(report.items).toHaveLength(1)
   })

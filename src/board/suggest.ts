@@ -1,3 +1,4 @@
+import { must } from '../util/must.ts'
 // Small helpers that turn a problem into a concrete fix: the nearest known name, a free ID, a valid ID.
 // They only compare strings. Nothing from a board is ever run.
 
@@ -26,8 +27,8 @@ export function editDistance(a: string, b: string, limit = Infinity): number {
     let rowMin = i
     const code = a.charCodeAt(i - 1)
     for (let j = 1; j <= b.length; j++) {
-      const replace = previous[j - 1]! + (code === b.charCodeAt(j - 1) ? 0 : 1)
-      const cell = Math.min(previous[j]! + 1, current[j - 1]! + 1, replace)
+      const replace = must(previous[j - 1]) + (code === b.charCodeAt(j - 1) ? 0 : 1)
+      const cell = Math.min(must(previous[j]) + 1, must(current[j - 1]) + 1, replace)
       current[j] = cell
       if (cell < rowMin) rowMin = cell
     }
@@ -37,7 +38,7 @@ export function editDistance(a: string, b: string, limit = Infinity): number {
     previous = current
     current = done
   }
-  return previous[b.length]!
+  return must(previous[b.length])
 }
 
 /** Shorter values get no suggestion: "api" and "app" are one edit apart, but that is rarely a typo. */

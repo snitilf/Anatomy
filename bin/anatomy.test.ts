@@ -80,7 +80,7 @@ async function eachCase<T>(work: (c: CorpusCase, i: number) => Promise<T>): Prom
 
 describe('the bundled tool', () => {
   it('starts with the banner and carries no source maps', () => {
-    expect(script.startsWith(`${SCRIPT_BANNER}`)).toBe(true)
+    expect(script.startsWith(SCRIPT_BANNER)).toBe(true)
     expect(SCRIPT_BANNER).toContain('/* eslint-disable */')
     expect(script.split('\n')[0]).toBe(SCRIPT_MARK)
     expect(script).not.toMatch(/sourceMappingURL/)

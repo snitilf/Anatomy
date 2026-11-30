@@ -56,7 +56,7 @@ function wrap(text: string, width: number, charWidth: number, maxLines: number):
   const lines = text.split('\n').flatMap((paragraph) => wrapLines(paragraph, width, charWidth, weight))
   if (lines.length <= maxLines) return lines
   const kept = lines.slice(0, maxLines)
-  const last = [...(kept[maxLines - 1] ?? '')]
+  const last = Array.from(kept[maxLines - 1] ?? '')
   let used = last.reduce((sum, c) => sum + weight(c), 0)
   while (last.length > 0 && used + 1 > Math.max(1, Math.floor(width / charWidth))) used -= weight(last.pop() ?? '')
   kept[maxLines - 1] = `${last.join('').trimEnd()}…`

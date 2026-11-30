@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { Copy, Download, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -138,7 +138,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
           </label>
           <textarea id="agent-prompt" name="agent-prompt" ref={prompt} className={styles.prompt} readOnly rows={inFolder ? 2 : 15} value={text} />
           <div className={clsx(styles.row, styles.action)}>
-            <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={copy}>
+            <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={() => void copy()}>
               <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
               Copy prompt
             </button>

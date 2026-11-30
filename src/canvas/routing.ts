@@ -1,5 +1,6 @@
 import { center, contains as inside, inflate, type Point, type Rect } from '../layout/geometry'
 import { groupBand, groupTitle } from './bands'
+import { must } from '../util/must.ts'
 
 export type { Rect }
 export type Side = 'left' | 'right' | 'top' | 'bottom'
@@ -107,7 +108,7 @@ export function planEdges(rects: Readonly<Record<string, Rect>>, edges: readonly
   for (const [key, list] of [...uses]) {
     const card = rects[key.slice(0, key.lastIndexOf('|'))]
     if (!card) continue
-    const side = list[0]!.side
+    const side = must(list[0]).side
     const cap = capacity(card, side)
     if (list.length <= cap) continue
     const mid = center(card)
@@ -123,7 +124,7 @@ export function planEdges(rects: Readonly<Record<string, Rect>>, edges: readonly
       u.side = alt
       u.across = vertical(alt) ? o.y : o.x
       file(u)
-      const plan = plans.get(u.edge)!
+      const plan = must(plans.get(u.edge))
       if (u.end === 'a') {
         plan.out = alt
         plan.a = sideMiddle(card, alt)
@@ -653,7 +654,7 @@ function* findPathSteps(
   for (let d = 0; d < 4; d++) {
     const state = (sj * width + si) * 4 + d
     best[state] = d === startDir ? 0 : TURN_COST
-    push([(best[state] as number) + guess(si, sj), state])
+    push([(best[state]) + guess(si, sj), state])
   }
   let goal = -1
   let goalCost = Infinity

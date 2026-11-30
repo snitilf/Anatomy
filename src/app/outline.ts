@@ -1,3 +1,4 @@
+import { must } from '../util/must.ts'
 export interface OutlineRect {
   readonly x: number
   readonly y: number
@@ -43,7 +44,7 @@ export function unpackOutline(p: PackedOutline | undefined): BoardOutline | unde
   const rects = (flat: readonly number[], cw = 0, ch = 0) => {
     const out: OutlineRect[] = []
     for (let i = 0, s = cw > 0 ? 2 : 4; i < flat.length; i += s) {
-      out.push({ x: flat[i]!, y: flat[i + 1]!, w: cw || flat[i + 2]!, h: ch || flat[i + 3]! })
+      out.push({ x: must(flat[i]), y: must(flat[i + 1]), w: cw || must(flat[i + 2]), h: ch || must(flat[i + 3]) })
     }
     return out
   }

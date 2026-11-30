@@ -2,6 +2,7 @@ import { LIMITS } from '../board/schema.ts'
 import { nameFor } from './apply.ts'
 import { canNumber, makeId, slugFor } from './ids.ts'
 import { shown } from './output.ts'
+import { must } from '../util/must.ts'
 
 // The ID repairs of `fmt --fix`, the ones that cannot change what a board means:
 // - a part or connection with no ID gets one made from its name, the way `apply` and `anatomy id` make one;
@@ -127,10 +128,10 @@ export function fixIds(input: Obj): FixResult {
   }
   const sharing = new Map<string, number>()
   for (const r of renames) sharing.set(r.slug, (sharing.get(r.slug) ?? 0) + 1)
-  for (const r of renames) if (sharing.get(r.slug)! > 1) notes.set(r.path, `${shown(r.was!, 80, true)} and another ID would both become "${r.slug}". Change them by hand.`)
+  for (const r of renames) if (must(sharing.get(r.slug)) > 1) notes.set(r.path, `${shown(must(r.was), 80, true)} and another ID would both become "${r.slug}". Change them by hand.`)
 
   // 2. Missing IDs, made from the name: the label of a part, the ends of a connection, as they are once corrected.
-  const corrected = new Map(renames.filter((r) => !notes.has(r.path)).map((r) => [r.was!, r.slug]))
+  const corrected = new Map(renames.filter((r) => !notes.has(r.path)).map((r) => [must(r.was), r.slug]))
   const end = (value: unknown) => (typeof value === 'string' ? (corrected.get(value) ?? value) : value)
   const adds: Claim[] = []
   for (const list of LISTS) {
@@ -161,10 +162,10 @@ export function fixIds(input: Obj): FixResult {
   for (const r of renames) {
     if (notes.has(r.path)) continue
     r.entry.id = r.slug
-    taken.delete(r.was!)
+    taken.delete(must(r.was))
     taken.add(r.slug)
-    const fix: IdFix = { path: r.path, id: r.slug, was: r.was!, references: 0 }
-    changed.set(r.was!, fix)
+    const fix: IdFix = { path: r.path, id: r.slug, was: must(r.was), references: 0 }
+    changed.set(must(r.was), fix)
     fixes.push(fix)
   }
   for (const ref of refs) {
@@ -172,7 +173,7 @@ export function fixIds(input: Obj): FixResult {
     const fix = typeof value === 'string' ? changed.get(value) : undefined
     if (fix === undefined) continue
     ref.set(fix.id)
-    fix.references!++
+    fix.references = must(fix.references) + 1
   }
   // Each new ID is its name when that is free, so "Worker 2" gets "worker-2" before another "Worker" is numbered.
   // Items with the same name are then numbered in the order of the file.
@@ -187,7 +188,7 @@ export function fixIds(input: Obj): FixResult {
     if (taken.has(a.slug)) numbered.push(a)
     else add(a, a.slug)
   }
-  for (const a of numbered) add(a, makeId(a.name, taken)!)
+  for (const a of numbered) add(a, must(makeId(a.name, taken)))
 
   fixes.sort((a, b) => order(a.path) - order(b.path))
   return { doc, fixes, notes }
@@ -219,7 +220,7 @@ function contested(claims: readonly Claim[], dangling: ReadonlySet<string>, befo
   const stem = (id: string) => id.replace(/-\d+$/, '').slice(0, 40)
   const byStem = new Map<string, Claim[]>()
   for (const c of claims) {
-    if (c.was !== undefined || (!before.has(c.slug) && bySlug.get(c.slug)!.length < 2)) continue
+    if (c.was !== undefined || (!before.has(c.slug) && must(bySlug.get(c.slug)).length < 2)) continue
     push(byStem, stem(c.slug), c)
   }
   const found = new Map<string, Claim[]>()
@@ -233,6 +234,6 @@ function contested(claims: readonly Claim[], dangling: ReadonlySet<string>, befo
 
 /** The place of an ID path in the file: every part, then every connection. */
 function order(path: string): number {
-  const match = /^(\w+)\[(\d+)\]/.exec(path)!
+  const match = must(/^(\w+)\[(\d+)\]/.exec(path))
   return (match[1] === 'components' ? 0 : 1_000_000) + Number(match[2])
 }

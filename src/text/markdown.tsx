@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* oxlint-disable react/only-export-components -- the file exports the renderer together with the pure parser it uses */
 import type { JSX, ReactNode } from 'react'
 
 export type Inline =

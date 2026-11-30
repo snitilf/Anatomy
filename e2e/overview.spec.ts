@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { nextFrame, open, openedView, settleMap, viewport } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
+import type { Locator, Page } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -12,7 +13,7 @@ const EXAMPLES = [
   { name: 'How an LLM works', file: 'src/examples/how-an-llm-works.board.json' },
 ] as const
 
-async function openStates(page: import('@playwright/test').Page) {
+async function openStates(page: Page) {
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
@@ -20,7 +21,7 @@ async function openStates(page: import('@playwright/test').Page) {
   await expect(page.locator('[data-detail]')).toBeAttached()
 }
 
-const tab = (page: import('@playwright/test').Page, name: 'Map' | 'Overview') => page.getByRole('tab', { name })
+const tab = (page: Page, name: 'Map' | 'Overview') => page.getByRole('tab', { name })
 
 test('a board opens on the map, and the tabs switch the view and the address', async ({ page }) => {
   await open(page, SHORTENER)
@@ -375,7 +376,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
     await expect(bar).toBeVisible()
     await nextFrame(page)
     await page.waitForFunction(() => document.getAnimations().length === 0)
-    const box = async (locator: import('@playwright/test').Locator) => ((await locator.count()) > 0 && (await locator.first().isVisible()) ? await locator.first().boundingBox() : null)
+    const box = async (locator: Locator) => ((await locator.count()) > 0 && (await locator.first().isVisible()) ? await locator.first().boundingBox() : null)
     const mine = (await bar.boundingBox())!
     const others = [await box(page.getByRole('toolbar', { name: 'Zoom' })), await box(page.getByRole('toolbar', { name: 'Whiteboard tools' }))]
     for (const other of others) {

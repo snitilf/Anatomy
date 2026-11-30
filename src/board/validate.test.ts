@@ -5,9 +5,10 @@ import llmText from '../examples/how-an-llm-works.board.json?raw'
 import refundText from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { LIMITS } from './schema'
 import { parseBoard, type BoardProblem, type ParseResult } from './validate'
+import type { LooseJson } from '../util/json.ts'
 
 /** A small valid board. Each test copies it and breaks one thing. */
-function minimalBoard(): Record<string, any> {
+function minimalBoard(): LooseJson {
   return {
     format: 'anatomy-board',
     schemaVersion: 1,

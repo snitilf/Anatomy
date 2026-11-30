@@ -4,6 +4,7 @@ import { endsOf } from '../inspector/flowRows'
 import type { Layer } from '../layer/model'
 import { findLesson, type LessonEntry } from '../lessons/catalog'
 import { partStates, type ItemState } from '../status/state'
+import { must } from '../util/must.ts'
 
 export interface PartRow {
   id: string
@@ -69,7 +70,7 @@ export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<stri
     lesson: c.lesson !== undefined && lessons.has(c.lesson),
     open: open.get(c.id) ?? 0,
     notes: notes.get(c.id) ?? 0,
-    ...(states.has(c.id) ? { state: states.get(c.id)!.state } : {}),
+    ...(states.has(c.id) ? { state: must(states.get(c.id)).state } : {}),
     in: flow.get(c.id)?.in ?? 0,
     out: flow.get(c.id)?.out ?? 0,
     source: c.source.kind,

@@ -5,6 +5,7 @@ import { runAnatomy } from './anatomy'
 import { PATCH_LIMITS } from './apply'
 import { baseBoard, memoryIo } from './corpus'
 import { changedCopy, diffOps } from './patchKit'
+import type { LooseJson } from '../util/json.ts'
 
 const BOARD = '.anatomy/board.json'
 const PREV = '.anatomy/board.prev.json'
@@ -30,7 +31,7 @@ function apply(patch: unknown, args: string[] = [], files: Record<string, string
   const map = new Map<string, string>([[BOARD, pretty(baseBoard())], ['.anatomy/patch.json', typeof patch === 'string' ? patch : JSON.stringify(patch)], ...Object.entries(files)])
   const io = memoryIo(map)
   const result = runAnatomy(['apply', ...args], io)
-  const board = () => JSON.parse(map.get(BOARD)!) as Record<string, any>
+  const board = () => JSON.parse(map.get(BOARD)!) as LooseJson
   return { ...result, io, files: map, board }
 }
 

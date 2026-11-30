@@ -2,6 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { cardCenter, cardTransform, drag, grabbable, nextFrame, open, startFrameLog, stopFrameLog, viewport } from './helpers.ts'
+import type { Page } from '@playwright/test'
 
 const BOARDS = [
   { name: 'seven parts', file: 'e2e/fixtures/refund-approval.board.json' },
@@ -87,7 +88,7 @@ test('dragging an unselected card on a narrow screen does not move the view', as
 })
 
 /** Runs a gesture with the frame log on and returns the frames. */
-async function measure(page: import('@playwright/test').Page, gesture: () => Promise<void>) {
+async function measure(page: Page, gesture: () => Promise<void>) {
   await startFrameLog(page)
   await gesture()
   await nextFrame(page)
@@ -100,7 +101,7 @@ function describeFrames(frames: number[]) {
 }
 
 /** Runs a gesture with the frame log on and checks the frame budget. Returns the frames. */
-async function budget(page: import('@playwright/test').Page, name: string, gesture: () => Promise<void>) {
+async function budget(page: Page, name: string, gesture: () => Promise<void>) {
   const frames = await measure(page, gesture)
   const { p95, max, slow } = describeFrames(frames)
   console.log(`[${name}] frames=${frames.length} p50=${percentile(frames, 0.5).toFixed(1)}ms p95=${p95}ms max=${max}ms slow=${slow}`)

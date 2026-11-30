@@ -7,13 +7,14 @@
 import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import type { LooseJson } from '../src/util/json.ts'
 
 const FOLDER_KEY = 'anatomy:test-folder'
 const COPY = 'Copy problems for your agent'
 
 /** A board with one problem of each kind: a missing field, a connection to a part that is not there, and a note about one. */
 async function brokenBoard() {
-  const board = JSON.parse(await readFile('e2e/fixtures/url-shortener.board.json', 'utf8')) as Record<string, any>
+  const board = JSON.parse(await readFile('e2e/fixtures/url-shortener.board.json', 'utf8')) as LooseJson
   delete board.goal
   board.relationships[0].to = 'creat-endpoint'
   board.items[0].about = 'ghost-part'

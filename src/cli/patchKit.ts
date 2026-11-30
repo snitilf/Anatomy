@@ -1,7 +1,9 @@
+import { must } from '../util/must.ts'
+import type { LooseJson } from '../util/json.ts'
 // Test helpers for `anatomy apply`: a generator that turns the difference between two boards into a patch, and a seeded
 // generator that makes a changed copy of a board. The tests use both to check that `apply` reaches the second board.
 
-type Json = Record<string, any>
+type Json = LooseJson
 export type PatchOp = Record<string, unknown>
 
 const LISTS = ['groups', 'components', 'relationships', 'items', 'scenarios'] as const
@@ -45,7 +47,7 @@ export function diffOps(a: Json, b: Json): PatchOp[] {
     // Adding from the end means the part that comes next is already on the board when `before` names it.
     const listB = (b[list] ?? []) as Json[]
     for (let i = listB.length - 1; i >= 0; i--) {
-      const entry = listB[i]!
+      const entry = must(listB[i])
       if (before.has(entry.id)) continue
       const next = listB[i + 1]
       ops.push({ op: 'add', path: `/${list}`, value: entry, ...(next === undefined ? {} : { before: next.id }) })

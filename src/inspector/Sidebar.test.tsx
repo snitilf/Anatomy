@@ -57,9 +57,13 @@ describe('the sidebar at mid width', () => {
     layout(true)
     const store = mount()
     const part = refundBoard().components[0]!.id
-    act(() => void store.dispatch({ type: 'select', selection: { type: 'board' } }))
+    act(() => {
+      store.dispatch({ type: 'select', selection: { type: 'board' } })
+    })
     expect(document.querySelector('aside[data-drawer]')).not.toHaveAttribute('data-open')
-    act(() => void store.dispatch({ type: 'select', selection: { type: 'component', id: part } }))
+    act(() => {
+      store.dispatch({ type: 'select', selection: { type: 'component', id: part } })
+    })
     expect(document.querySelector('aside[data-drawer]')).toHaveAttribute('data-open')
   })
 
@@ -68,8 +72,12 @@ describe('the sidebar at mid width', () => {
     const store = mount()
     const board = refundBoard()
     const scenario = board.scenarios[0]!
-    act(() => void store.dispatch({ type: 'walkthroughStarted', id: scenario.id }))
-    act(() => void store.dispatch({ type: 'select', selection: { type: 'component', id: board.components[0]!.id } }))
+    act(() => {
+      store.dispatch({ type: 'walkthroughStarted', id: scenario.id })
+    })
+    act(() => {
+      store.dispatch({ type: 'select', selection: { type: 'component', id: board.components[0]!.id } })
+    })
     expect(document.querySelector('aside[data-drawer]')).not.toHaveAttribute('data-open')
   })
 

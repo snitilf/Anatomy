@@ -1,6 +1,7 @@
 import { LIMITS } from '../board/schema'
 import { boardTooLargeMessage } from '../board/validate'
 import { openStore, StorageError, type BoardStore } from './db'
+import { must } from '../util/must.ts'
 
 /** The files Anatomy reads and writes inside the `.anatomy` folder of a repository. */
 export const ANATOMY_DIR = '.anatomy'
@@ -53,7 +54,7 @@ const READ_LIMITS: Record<string, number> = {
   [FILES.layer]: 16_000_000,
 }
 const HELPER_READ_LIMIT = 2_000_000
-export const readLimit = (name: string): number => Object.hasOwn(READ_LIMITS, name) ? READ_LIMITS[name]! : HELPER_READ_LIMIT
+export const readLimit = (name: string): number => Object.hasOwn(READ_LIMITS, name) ? must(READ_LIMITS[name]) : HELPER_READ_LIMIT
 
 /** A file is over the size `read` accepts. Nothing of it was read. */
 export class FileTooLargeError extends Error {

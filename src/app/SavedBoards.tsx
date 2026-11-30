@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import buttons from './buttons.module.css'
 import { recentMeta } from './recent'
 import { useWorkspace } from './workspaceContext'

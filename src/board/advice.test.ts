@@ -3,6 +3,7 @@ import { baseBoard } from '../cli/corpus'
 import { boardAdvice, feedbackAdvice, firstBoardAdvice, readFeedback, type FeedbackSummary } from './advice'
 import { parseBoard } from './validate'
 import type { Board } from './schema'
+import type { LooseJson } from '../util/json.ts'
 
 // Every realistic board in the repository. The two stress fixtures are left out: one is invalid on purpose, and one
 // has a lone card on purpose.
@@ -12,7 +13,7 @@ const examples = import.meta.glob(['../examples/*.board.json', '../../eval/tasks
   eager: true,
 }) as Record<string, string>
 
-function board(change: (b: Record<string, any>) => void = () => {}): Board {
+function board(change: (b: LooseJson) => void = () => {}): Board {
   const data = baseBoard()
   change(data)
   const result = parseBoard(JSON.stringify(data))

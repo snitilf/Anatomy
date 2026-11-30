@@ -9,9 +9,23 @@ import { minParallel } from '../test/lineMetrics'
 import type { EdgeShape } from './buildGraph'
 import { relativeCost } from '../test/timing'
 
-/** The most the solves on the forty part board may cost, in runs of `referenceWork`. */
-const FULL_LIMIT = 1.5
-const MOVED_LIMIT = 3
+/**
+ * The most work the solves on the forty part board may do, counted and not timed, so the check gives the same answer on
+ * every machine. Measured today: 48 searches and 7,966 expansions for the full solve, and 10 searches and 98,896
+ * expansions for the solve after a move. Each budget is about 1.13 times that, so a change that makes the search work
+ * a fifth harder fails, and a change that only moves a few expansions does not.
+ */
+const FULL_WORK = { searches: 55, expansions: 9_000 }
+const MOVED_WORK = { searches: 12, expansions: 112_000 }
+/**
+ * A wall-clock check kept as a backstop, in runs of `referenceWork`: it catches a solve that does the same work but
+ * costs far more for each step, which a count cannot see. On a quiet machine the full solve takes about 0.8 times the
+ * reference and the solve after a move about 1.6 times, so these limits sit at about 3.5 times those. They are far from
+ * normal timing noise (a run once measured 1.506 against a limit of 1.5) and still fail a solve that gets several times
+ * slower.
+ */
+const FULL_LIMIT = 3
+const MOVED_LIMIT = 6
 
 const CARD_WIDTH = CARD_SIZE.width
 const CARD_HEIGHT = CARD_SIZE.height
@@ -125,9 +139,16 @@ describe('routeConnection', () => {
     const id = board.components[5]!.id
     const moved = { ...rects, [id]: { ...rects[id]!, x: rects[id]!.x + 40, y: rects[id]!.y + 300 } }
     const full = computeGeometry(board, rects)
-    // Timed against a fixed path search in the same process, so a busy machine slows both alike. On a quiet machine the
-    // full solve takes about 0.8 times the reference and the solve after a move about 1.6 times. The limits sit at
-    // about 1.8 times those, so a solve that gets twice as slow fails.
+    // The work is counted first: the same board always gives the same counts, so this part cannot flake.
+    resetRouteStats()
+    computeGeometry(board, rects)
+    expect(routeStats.searches).toBeLessThanOrEqual(FULL_WORK.searches)
+    expect(routeStats.expansions).toBeLessThanOrEqual(FULL_WORK.expansions)
+    resetRouteStats()
+    computeGeometry(board, moved, [], full)
+    expect(routeStats.searches).toBeLessThanOrEqual(MOVED_WORK.searches)
+    expect(routeStats.expansions).toBeLessThanOrEqual(MOVED_WORK.expansions)
+    // Then the time, against a fixed path search in the same process, so a busy machine slows both alike.
     expect(relativeCost(() => computeGeometry(board, rects), FULL_LIMIT)).toBeLessThan(FULL_LIMIT)
     expect(relativeCost(() => computeGeometry(board, moved, [], full), MOVED_LIMIT)).toBeLessThan(MOVED_LIMIT)
     // The ratio holds on a busy machine, but the time to measure it does not: a loaded run can take a second window, so

@@ -3,6 +3,7 @@ import type { Selection } from '../app/state'
 import type { BoardDiff } from '../layer/diff'
 import { userItemsOf, type ArchiveEntry, type UserItem, type Layer, type Link, type Note } from '../layer/model'
 import { summarizeLayer } from '../layer/status'
+import { must } from '../util/must.ts'
 
 /** Items this revision adopted and the app archived. They show with the answers until the next revision. */
 export function adoptedNow(board: Board, layer: Layer): ArchiveEntry[] {
@@ -38,7 +39,7 @@ export function stepAnswer(pending: readonly UserItem[], current: string | undef
   if (pending.length === 0) return undefined
   const at = current === undefined ? -1 : pending.findIndex((e) => e.item.id === current)
   const from = at < 0 ? (move > 0 ? -1 : 0) : at
-  return pending[(from + move + pending.length) % pending.length]!
+  return must(pending[(from + move + pending.length) % pending.length])
 }
 
 /** What the Review tab lists, each item in one group. */

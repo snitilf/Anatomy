@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { CircleHelp, Pencil, StickyNote, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -71,7 +71,7 @@ export function ItemAnswer({ board, id, bare = false }: { board: Board; id: stri
 
 function decode(value: string): Target {
   if (value === 'board') return { type: 'board' }
-  const [type, id = ''] = value.split(':') as ['component' | 'relationship', string]
+  const [type, id = ''] = value.split(':') as ['component' | 'relationship', string | undefined]
   return { type, id }
 }
 
@@ -305,7 +305,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
           <div className={styles.meta}>
             {showTarget && note.target.type !== 'board' && (
               <>
-                <button type="button" className={styles.on} onClick={() => choose(note.target as { type: 'component' | 'relationship'; id: string })}>
+                <button type="button" className={styles.on} onClick={() => choose(note.target)}>
                   {targetName(board, note.target)}
                 </button>
                 <span aria-hidden="true">·</span>
@@ -429,7 +429,7 @@ export function Composer({ target }: { target: Target }) {
         }}
         onFocus={() => setFocused(true)}
         onBlur={(event) => {
-          if (!form.current?.contains(event.relatedTarget as Node | null)) setFocused(false)
+          if (!form.current?.contains(event.relatedTarget)) setFocused(false)
         }}
       >
         <div className={styles.composeBox}>

@@ -56,9 +56,9 @@ function readFile(path: string): string {
   }
 }
 
-function readJson<T>(path: string): T {
+function readUsage(path: string): Usage {
   try {
-    return JSON.parse(readFile(path)) as T
+    return JSON.parse(readFile(path)) as Usage
   } catch {
     return fail(`${path} is not valid JSON`)
   }
@@ -91,7 +91,7 @@ if (values.help) {
       boardText: readFile(values.board),
       ...(values.first !== undefined ? { firstWriteText: readFile(values.first) } : {}),
       ...(feedbackText !== undefined ? { feedback: parseFeedback(feedbackText) } : {}),
-      ...(values.usage !== undefined ? { usage: readJson<Usage>(values.usage) } : {}),
+      ...(values.usage !== undefined ? { usage: readUsage(values.usage) } : {}),
     })
     console.log(formatScores(scores))
     if (!scores.validFinal) process.exitCode = 1

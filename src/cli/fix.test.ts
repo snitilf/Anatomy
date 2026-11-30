@@ -7,6 +7,7 @@ import { LESSON_IDS } from '../lessons/ids'
 import { runAnatomy } from './anatomy'
 import { baseBoard, memoryIo } from './corpus'
 import { fixIds } from './fix'
+import type { LooseJson } from '../util/json.ts'
 
 // `fmt --fix`: the repairs that cannot change what a board means. It adds a missing part or connection ID made from its
 // name, and turns an ID of the wrong form into a valid one along with every reference to it. Anything it cannot do
@@ -14,7 +15,7 @@ import { fixIds } from './fix'
 
 const BOARD = '.anatomy/board.json'
 const pretty = (board: unknown) => `${JSON.stringify(inSchemaOrder(board), null, 2)}\n`
-type Json = Record<string, any>
+type Json = LooseJson
 
 /** Every board in the repository: the bundled examples, the eval tasks, and the browser test fixtures. */
 const allBoards = Object.entries(
@@ -171,7 +172,7 @@ describe('fmt --fix adds a missing ID', () => {
   })
 
   it('makes a valid ID from accents, capitals, and symbols, within 64 characters', () => {
-    const s = setup((b) => b.components.push(part('Café & Ünïcode: checks'), part(`${'Long name '.repeat(6)}`)))
+    const s = setup((b) => b.components.push(part('Café & Ünïcode: checks'), part('Long name '.repeat(6))))
     expect(s.run('fmt', '--fix').code).toBe(0)
     const [accents, long] = s.board().components.slice(6).map((c: Json) => c.id as string)
     expect(accents).toBe('cafe-unicode-checks')

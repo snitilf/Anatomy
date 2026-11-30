@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { ArrowRight, ChevronRight, CircleHelp, GraduationCap, Search } from 'lucide-react'
 import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import buttons from '../app/buttons.module.css'

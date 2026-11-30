@@ -54,11 +54,11 @@ function head(text: string, max: number): { start: string; length: number } | un
  * and paragraph separators, the left-to-right and right-to-left marks, the bidirectional overrides, and the byte order mark. A board and a feedback file
  * are data from anywhere, so none of these reaches the terminal as it is.
  */
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- the control characters are the point of the pattern
 const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g
 
 /** Characters the last pass escapes: `UNSAFE` without the tab and the newline, which text output needs. */
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- the control characters are the point of the pattern
 const NOT_FINAL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g
 
 /**

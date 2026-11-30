@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { Check, Settings2 } from 'lucide-react'
 import { useCommand } from '../commands/context'
 import { setThemeMode, useThemeMode, type ThemeMode } from '../theme/theme'

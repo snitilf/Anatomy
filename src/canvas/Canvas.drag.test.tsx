@@ -30,9 +30,15 @@ function setup(walkthrough = false) {
     Object.defineProperty(event, 'view', { value: window })
     return event
   }
-  const press = (x = 100, y = 100) => fireEvent(node(), mouse('mousedown', x, y))
-  const move = (x: number, y: number) => fireEvent(window, mouse('mousemove', x, y))
-  const release = (x: number, y: number) => fireEvent(window, mouse('mouseup', x, y))
+  const press = (x = 100, y = 100) => {
+    fireEvent(node(), mouse('mousedown', x, y))
+  }
+  const move = (x: number, y: number) => {
+    fireEvent(window, mouse('mousemove', x, y))
+  }
+  const release = (x: number, y: number) => {
+    fireEvent(window, mouse('mouseup', x, y))
+  }
   const moves = () => dispatch.mock.calls.map(([a]) => a).filter((a) => a.type === 'cardsMoved')
   return { state, dispatch, node, press, move, release, moves }
 }

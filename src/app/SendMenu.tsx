@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { Copy } from 'lucide-react'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -93,7 +93,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   const draft = useMemo(() => {
     const { board: b, layer: l } = store.getState()
     return b && l ? buildFeedback(b, l, { id: 'feedback-preview', now: new Date(0), scene: camera.get()?.scene() }) : undefined
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the preview is built when the menu opens, from the store at that moment
   }, [items, camera, store, open])
   const layer = store.getState().layer
   const count = draft ? unsentCount(draft) : 0

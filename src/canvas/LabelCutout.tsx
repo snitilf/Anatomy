@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { readTint } from './labelTint'
 import styles from './RelationshipEdge.module.css'
+import { must } from '../util/must.ts'
 
 /** One line of the label's words, with its padding, in layout pixels from the top left of the label. */
 interface Measured {
@@ -20,7 +21,7 @@ interface Line {
 const round = (n: number) => Math.round(n * 2) / 2
 
 function same(a: Measured, b: Measured): boolean {
-  return a.centerX === b.centerX && a.centerY === b.centerY && a.lines.length === b.lines.length && a.lines.every((l, i) => l.left === b.lines[i]!.left && l.top === b.lines[i]!.top && l.width === b.lines[i]!.width && l.height === b.lines[i]!.height)
+  return a.centerX === b.centerX && a.centerY === b.centerY && a.lines.length === b.lines.length && a.lines.every((l, i) => l.left === must(b.lines[i]).left && l.top === must(b.lines[i]).top && l.width === must(b.lines[i]).width && l.height === must(b.lines[i]).height)
 }
 
 /**

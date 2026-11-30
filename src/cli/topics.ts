@@ -1,3 +1,4 @@
+import { must } from '../util/must.ts'
 // The topics of the authoring guide that an agent opens on demand. `docs/authoring-guide.md` is the one source: each
 // topic is one or more of its `##` sections, taken word for word, with the section number dropped. The app writes each
 // topic as `.anatomy/guide/<name>.md`, and `anatomy topic <name>` prints the same text.
@@ -55,7 +56,7 @@ export function splitGuide(guide: string): Topic[] {
   const used = new Set([...TOPICS.flatMap((t) => t.sections), ...EXCLUDED_SECTIONS])
   const stray = [...all.keys()].filter((title) => !used.has(title))
   if (stray.length > 0) throw new Error(`No topic takes the guide section "${stray.join('", "')}".`)
-  return TOPICS.map((topic) => ({ name: topic.name, when: topic.when, text: `${topic.sections.map((title) => all.get(title)!).join('\n\n')}\n` }))
+  return TOPICS.map((topic) => ({ name: topic.name, when: topic.when, text: `${topic.sections.map((title) => must(all.get(title))).join('\n\n')}\n` }))
 }
 
 /**

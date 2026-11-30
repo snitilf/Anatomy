@@ -1,6 +1,6 @@
 /* oxlint-disable react/static-components -- the lazy components are created once per lesson id, at module scope */
 import { Suspense, lazy, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react'
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { X } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
 import { findLesson, type LessonEntry } from './catalog'

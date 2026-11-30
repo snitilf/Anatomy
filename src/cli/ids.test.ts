@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { inSchemaOrder } from '../board/shape'
 import { runAnatomy } from './anatomy'
 import { baseBoard, memoryIo } from './corpus'
+import type { LooseJson } from '../util/json.ts'
 
 const BOARD = '.anatomy/board.json'
 const PREV = '.anatomy/board.prev.json'
 const pretty = (board: unknown) => `${JSON.stringify(inSchemaOrder(board), null, 2)}\n`
-type Json = Record<string, any>
+type Json = LooseJson
 
 /** The base board, changed by `change`, with the files next to it. */
 function setup(change: (board: Json) => void = () => {}, files: Record<string, string> = {}, stdin?: string) {
@@ -53,7 +54,7 @@ describe('anatomy id', () => {
   })
 
   it('keeps the ID within 64 characters and never ends it with a hyphen', () => {
-    const long = `${'word '.repeat(40)}`
+    const long = 'word '.repeat(40)
     const out = setup().run('id', long).stdout.trim()
     expect(out.length).toBeLessThanOrEqual(64)
     expect(out).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)

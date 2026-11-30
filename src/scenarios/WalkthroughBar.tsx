@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { ChevronRight, Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -70,8 +70,7 @@ export function WalkthroughBar() {
     const at = document.activeElement
     if (at && at !== document.body && !at.closest('.react-flow')) return
     document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(walkedTo)}"]`)?.focus({ preventScroll: true })
-    // The step is the only trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the step is the only trigger
   }, [step?.scenario.id, step?.index])
   const quietFocus = useCallback(() => {
     const was = startedFocus.current

@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { open, pickConnection, pickPart, settleMap, viewport } from './helpers.ts'
+import type { Page } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 
-const crumb = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Breadcrumb' })
+const crumb = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' })
 
 test('the crumb follows the selection: board, group, part', async ({ page }) => {
   await open(page, REFUND)
@@ -156,7 +157,7 @@ const GROUPED = [
 ] as const
 
 /** The last crumb's full width and the width it was given. */
-const lastCrumb = (page: import('@playwright/test').Page) =>
+const lastCrumb = (page: Page) =>
   crumb(page)
     .locator('[aria-current="location"]')
     .evaluate((el) => ({ full: el.scrollWidth, shown: el.clientWidth, width: el.getBoundingClientRect().width }))

@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronRight, Link2, Map as MapIcon, MoveRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import buttons from '../app/buttons.module.css'

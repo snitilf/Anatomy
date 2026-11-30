@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
-import clsx from 'clsx'
+import { clsx } from 'clsx'
 import { KeyRound } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
 import { StatusGlyph } from './StatusGlyph'
