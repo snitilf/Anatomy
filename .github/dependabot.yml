@@ -9,6 +9,9 @@ updates:
       # 3.1.4 moves parts in the layout tests. Lift this once the layout change is reviewed on purpose.
       - dependency-name: '@dagrejs/dagre'
         versions: ['3.1.4']
+      # Anatomy stays on the Node 24 major; the types follow the Node version in engines, .nvmrc and CI.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
