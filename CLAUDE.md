@@ -107,8 +107,9 @@ Tell the user before you change their `.gitignore`.
 
 Do this only when the user asks you to change Anatomy.
 
-- `npm run check` runs the type check, lint, and unit tests.
-- `npm install` sets up a pre-commit hook that runs the type check, lint, and the unit test next to each staged file.
+- `npm run check` runs the type check, the format check, lint, and unit tests.
+  `npm run format` fixes the formatting.
+- `npm install` sets up a pre-commit hook that runs the type check, the format check on the staged files, lint, and the unit test next to each staged file.
   CI runs every test.
   Set `SKIP_SIMPLE_GIT_HOOKS=1` to skip the hook for one commit.
 - `npm run test:e2e` builds the app and runs the browser tests in Google Chrome.
