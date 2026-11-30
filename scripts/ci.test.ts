@@ -120,7 +120,8 @@ describe('the lint setup', () => {
 
   it('gives every disable comment and every @ts- comment a reason', () => {
     const skip = new Set(['src/cli/script.ts', 'bin/anatomy.test.ts', 'scripts/ci.test.ts'])
-    const directive = /^\s*(?:\/\/|\/\*)\s*(?:(?:oxlint|eslint)-disable|@ts-(?:ignore|expect-error|nocheck))/
+    // A directive can also end a line of code or sit in a JSX comment, so it is found anywhere on the line.
+    const directive = /(?:\/\/|\/\*)\s*(?:(?:oxlint|eslint)-disable\S*|@ts-(?:ignore|expect-error|nocheck))/
     const bare: string[] = []
     for (const dir of ['src', 'e2e', 'scripts', 'bin', 'eval', '.github/scripts']) {
       const files = readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).filter((file) => /\.(?:[cm]?[jt]sx?)$/.test(file) && !file.includes('node_modules') && !file.includes('fixture'))
@@ -130,9 +131,12 @@ describe('the lint setup', () => {
         readFileSync(join(root, path), 'utf8')
           .split('\n')
           .forEach((line, index) => {
-            if (!directive.test(line)) return
-            const reason = line.includes(' -- ') ? line.split(' -- ')[1] : /@ts-/.test(line) ? line.replace(/^\s*(?:\/\/|\/\*)\s*@ts-\S+/, '') : ''
-            if ((reason ?? '').trim().length < 10) bare.push(`${path}:${index + 1}`)
+            const match = directive.exec(line)
+            if (!match) return
+            // Only the text after the directive counts, so a ` -- ` in the code before it is no reason.
+            const rest = line.slice(match.index + match[0].length).replace(/\*\/.*$/, '')
+            const reason = match[0].includes('@ts-') ? rest : rest.includes(' -- ') ? rest.slice(rest.indexOf(' -- ') + 4) : ''
+            if (reason.trim().length < 10) bare.push(`${path}:${index + 1}`)
           })
       }
     }
