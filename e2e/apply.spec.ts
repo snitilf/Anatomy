@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
+import { settleMap } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -56,7 +57,7 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await page.waitForTimeout(400)
+  await settleMap(page)
 
   // The user asks a question and sends it.
   const panel = page.getByRole('complementary')

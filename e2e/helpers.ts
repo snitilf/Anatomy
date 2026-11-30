@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 const STEPS = 60
@@ -285,3 +285,29 @@ export async function linkPair(page: Page): Promise<Pair> {
   if (!pair) throw new Error('no pair of cards can be linked on this board')
   return pair
 }
+
+/** Resolves once the element's box and scroll position have stayed the same for a quiet window of frames. */
+export const quiet = (target: Locator, quietMs = 150, capMs = 2000) =>
+  target.evaluate(
+    (el, [window, cap]) =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          const r = el.getBoundingClientRect()
+          return `${r.top}|${r.height}|${el.scrollTop}|${el.scrollHeight}`
+        }
+        const start = performance.now()
+        let last = look()
+        let since = start
+        const tick = (now: number) => {
+          const seen = look()
+          if (seen !== last) {
+            last = seen
+            since = now
+          }
+          if (now - since >= window! || now - start >= cap!) resolve()
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+    [quietMs, capMs] as const,
+  )

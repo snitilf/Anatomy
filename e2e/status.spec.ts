@@ -1,4 +1,5 @@
 import { expect, test } from './test.ts'
+import { settleMap } from './helpers.ts'
 import type { Page } from '@playwright/test'
 import { everyState, NOTE_STATES, RELINK_TEXT, seedFolder } from './states.ts'
 
@@ -8,7 +9,7 @@ async function openStates(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await page.waitForTimeout(400)
+  await settleMap(page)
 }
 
 const glyphOf = (scope: import('@playwright/test').Locator) => scope.locator('svg[data-state]').first()

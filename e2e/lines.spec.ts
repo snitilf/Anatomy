@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
-import { open } from './helpers.ts'
+import { open, settleMap } from './helpers.ts'
 
 const BOARDS = [
   { name: 'anatomy', file: 'src/examples/anatomy.board.json' },
@@ -75,7 +75,7 @@ for (const board of BOARDS) {
     const zoom = () => page.evaluate(() => Number(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')?.[1]))
     // Between 0.69, where the far view starts, and 0.85, where labels are not grown, so they are grown and still shown.
     await expect.poll(async () => { const z = await zoom(); return z > 0.7 && z < 0.85 }).toBe(true)
-    await page.waitForTimeout(300)
+    await settleMap(page)
     const found = await page.evaluate(() => {
       const box = (el: Element) => {
         const r = el.getBoundingClientRect()

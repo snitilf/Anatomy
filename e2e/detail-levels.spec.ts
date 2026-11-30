@@ -85,7 +85,7 @@ test.describe('detail levels with keyboard and reduced motion', () => {
     await expect(map).toHaveAttribute('data-detail', 'full')
     await expect(hidden).toBeHidden()
     // No glide in flight: viewport stays at the same transform.
-    await page.waitForTimeout(80)
+    await settled(page)
     expect(await viewport(page)).toBe(after)
 
     await page.keyboard.press('Shift+1')

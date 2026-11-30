@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, viewport } from './helpers.ts'
+import { open, pickConnection, pickPart, settleMap, viewport } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
@@ -50,7 +50,7 @@ test('the group segment frames the group and keeps the selection', async ({ page
   const part = await crumb(page).locator('[aria-current="location"]').textContent()
   expect(part).toBeTruthy()
   await page.keyboard.press('Shift+1')
-  await page.waitForTimeout(400)
+  await settleMap(page)
   const before = await viewport(page)
   const group = crumb(page).getByRole('button', { name: 'Backend' })
   await group.click()

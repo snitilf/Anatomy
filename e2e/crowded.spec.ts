@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, viewport } from './helpers.ts'
+import { open, settleMap, viewport } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
@@ -56,10 +56,10 @@ test.describe('the far view of a crowded board', () => {
   test('clicking a group zooms in until the cards show their text', async ({ page }) => {
     await open(page, SIXTY)
     await page.getByRole('button', { name: /^Backend, 15 parts/ }).click()
-    await page.waitForTimeout(700)
-    expect(await zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await settleMap(page)
     await expect(farOn(page)).toHaveCount(0)
-    expect(await opacityOf(page, '.react-flow__node-card p')).toBe(1)
+    await expect.poll(() => opacityOf(page, '.react-flow__node-card p')).toBe(1)
     await expect(page.getByText('Summary for part 2.', { exact: true })).toBeVisible()
     // Back in the full view, the parts can be reached with the keyboard again.
     await expect(page.locator('.react-flow__node-card').first()).toHaveAttribute('tabindex', '0')
@@ -69,8 +69,7 @@ test.describe('the far view of a crowded board', () => {
     await open(page, SIXTY)
     await page.getByRole('button', { name: /^Data, 15 parts/ }).focus()
     await page.keyboard.press('Enter')
-    await page.waitForTimeout(700)
-    expect(await zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
   })
 
   test('clicking the area of a group frames it, and dragging the map across it does not', async ({ page }) => {
@@ -83,22 +82,20 @@ test.describe('the far view of a crowded board', () => {
     await page.mouse.down()
     await page.mouse.move(at.x - 40, at.y - 20, { steps: 5 })
     await page.mouse.up()
-    await page.waitForTimeout(400)
+    await expect.poll(() => viewport(page)).not.toBe(before)
+    await settleMap(page)
     expect(await zoomOf(page)).toBeLessThan(0.69)
-    expect(await viewport(page)).not.toBe(before)
     const moved = (await area.boundingBox())!
     await page.mouse.click(moved.x + moved.width - 6, moved.y + moved.height - 6)
-    await page.waitForTimeout(700)
-    expect(await zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
   })
 
   test('the fit key returns to the far view', async ({ page }) => {
     await open(page, SIXTY)
     await page.getByRole('button', { name: /^Frontend, 15 parts/ }).click()
-    await page.waitForTimeout(700)
     await expect(farOn(page)).toHaveCount(0)
+    await settleMap(page)
     await page.keyboard.press('Shift+1')
-    await page.waitForTimeout(700)
     await expect(farOn(page)).toHaveCount(1)
     await expect(page.locator('path[data-bundle]').first()).toBeAttached()
   })
@@ -106,10 +103,9 @@ test.describe('the far view of a crowded board', () => {
   test('a part picked in the far view draws its own lines solid over faded bundles', async ({ page }) => {
     await open(page, SIXTY)
     await page.locator('.react-flow__node-card').nth(20).click({ force: true })
-    await page.waitForTimeout(400)
-    expect(await page.locator('g[data-active]').count()).toBeGreaterThanOrEqual(2)
-    expect(await opacityOf(page, 'g[data-active]')).toBe(1)
-    expect(await opacityOf(page, 'path[data-bundle]')).toBeLessThan(0.3)
+    await expect.poll(() => page.locator('g[data-active]').count()).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => opacityOf(page, 'g[data-active]')).toBe(1)
+    await expect.poll(() => opacityOf(page, 'path[data-bundle]')).toBeLessThan(0.3)
     const dashes = await page.locator('g[data-active] .react-flow__edge-path').evaluateAll((all) => all.map((p) => getComputedStyle(p).strokeDasharray))
     expect(dashes.every((d) => d === 'none')).toBe(true)
     await expect(page.locator('.react-flow__node.selected').getByText(/^Component number \d+ label$/).first()).toBeVisible()
@@ -119,17 +115,17 @@ test.describe('the far view of a crowded board', () => {
     await open(page, SIXTY)
     const card = page.locator('.react-flow__node-card').nth(20)
     await card.hover({ force: true })
-    await page.waitForTimeout(300)
     await expect(card.locator('div').last()).toBeVisible()
     const id = await card.getAttribute('data-id')
-    const own = await page.locator(`g[data-ends~="${id}"]`).evaluateAll((all) => all.map((g) => ({ o: getComputedStyle(g).opacity, d: getComputedStyle(g.querySelector('.react-flow__edge-path')!).strokeDasharray })))
-    expect(own.length).toBeGreaterThan(0)
-    expect(own.every((l) => l.o === '1' && l.d === 'none')).toBe(true)
+    const readOwn = () => page.locator(`g[data-ends~="${id}"]`).evaluateAll((all) => all.map((g) => ({ o: getComputedStyle(g).opacity, d: getComputedStyle(g.querySelector('.react-flow__edge-path')!).strokeDasharray })))
+    await expect.poll(async () => {
+      const own = await readOwn()
+      return own.length > 0 && own.every((l) => l.o === '1' && l.d === 'none')
+    }).toBe(true)
     const others = await page.locator('g[data-ends]').evaluateAll((all, key) => all.filter((g) => !(g.getAttribute('data-ends') ?? '').split(' ').includes(key as string) && getComputedStyle(g).opacity !== '0').length, id)
     expect(others).toBe(0)
     await page.mouse.move(2, 400)
-    await page.waitForTimeout(300)
-    expect(await page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => getComputedStyle(g).opacity !== '0').length)).toBe(0)
+    await expect.poll(() => page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => getComputedStyle(g).opacity !== '0').length)).toBe(0)
   })
 
   test('a part with a note from the user carries an amber dot on its tile', async ({ page }) => {
@@ -192,9 +188,7 @@ test.describe('the far view of a crowded board', () => {
     await open(page, SIXTY)
     await page.getByRole('button', { name: /^Data, 15 parts/ }).focus()
     await page.keyboard.press('Enter')
-    await page.waitForTimeout(800)
-    const label = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName)
-    expect(label).toMatch(/, in Data$/)
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName)).toMatch(/, in Data$/)
   })
 
   test('a hover on a tile does not leave its lines behind when the view changes', async ({ page }) => {
@@ -233,7 +227,7 @@ for (const size of [
       await page.setViewportSize(size)
       await open(page, board.file)
       const check = async (what: string) => {
-        await page.waitForTimeout(500)
+        await settleMap(page)
         await expect(farOn(page)).toHaveCount(1)
         const found = await farBoxes(page)
         expect(found.labels.length, `${what}: labels`).toBeGreaterThan(2)
@@ -260,10 +254,14 @@ test.describe('the spotlight on a selection', () => {
   test('a selected part keeps its own lines and steps every other line and card far back', async ({ page }) => {
     await open(page, SIXTY)
     await page.getByRole('button', { name: /^Frontend, 15 parts/ }).click()
-    await page.waitForTimeout(700)
+    await expect(farOn(page)).toHaveCount(0)
+    await settleMap(page)
     const card = page.locator('.react-flow__node-card', { hasText: 'Component number 1 label' })
     await card.click()
-    await page.waitForTimeout(400)
+    await expect(page.locator('g[data-ends][data-faded]').first()).toBeAttached()
+    await expect.poll(() => page.locator('g[data-ends]:not([data-faded])').evaluateAll((all) => all.every((g) => getComputedStyle(g).opacity === '1') && all.length > 0)).toBe(true)
+    await expect.poll(() => page.locator('g[data-ends][data-faded]').evaluateAll((all) => all.every((g) => Number.parseFloat(getComputedStyle(g).opacity) <= 0.25))).toBe(true)
+    await expect.poll(() => page.locator('.react-flow__node-card > div').evaluateAll((all) => all.filter((c) => Number.parseFloat(getComputedStyle(c).opacity) < 0.6).length)).toBeGreaterThan(30)
     const fade = await page.locator('g[data-ends]').evaluateAll((all) => all.map((g) => ({ faded: g.hasAttribute('data-faded'), opacity: Number.parseFloat(getComputedStyle(g).opacity) })))
     const strong = fade.filter((l) => !l.faded)
     const back = fade.filter((l) => l.faded)
@@ -279,7 +277,7 @@ test.describe('the spotlight on a selection', () => {
   test('a selected line keeps its ends and steps the rest back', async ({ page }) => {
     await open(page, 'e2e/fixtures/refund-approval.board.json')
     await page.locator('.react-flow__edge').first().click({ force: true })
-    await page.waitForTimeout(400)
+    await expect.poll(() => page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => Number.parseFloat(getComputedStyle(g).opacity) <= 0.25).length)).toBe(await page.locator('g[data-ends]').count() - 1)
     const fade = await page.locator('g[data-ends]').evaluateAll((all) => all.map((g) => Number.parseFloat(getComputedStyle(g).opacity)))
     expect(fade.filter((o) => o === 1).length).toBe(1)
     expect(fade.filter((o) => o <= 0.25).length).toBe(fade.length - 1)
@@ -325,7 +323,7 @@ for (const size of [
     for (const step of STEPS) {
       await player.getByRole('button', { name: 'Next' }).click()
       await expect(player.getByText(step.text)).toBeVisible()
-      await page.waitForTimeout(700)
+      await settleMap(page)
       const found = await inside()
       for (const part of step.parts) expect(found.find((f) => f.id === part)?.ok, `${part} in view at step ${step.text}`).toBe(true)
     }

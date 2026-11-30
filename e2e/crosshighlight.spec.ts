@@ -1,6 +1,6 @@
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, pickPart } from './helpers.ts'
+import { open, pickPart, settleMap } from './helpers.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
@@ -74,7 +74,7 @@ test('a spotlight does not move the camera, even for a part out of view', async 
   const before = await page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
   const row = await firstRow(page)
   await row!.hover()
-  await page.waitForTimeout(300)
+  await settleMap(page)
   const after = await page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
   expect(after).toBe(before)
 })

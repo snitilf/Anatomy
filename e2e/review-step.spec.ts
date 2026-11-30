@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { openedView, openStandInFolder, standInFileText, writeStandInFile, type FolderFile } from './helpers.ts'
+import { nextFrame, openedView, openStandInFolder, settleMap, standInFileText, writeStandInFile, type FolderFile } from './helpers.ts'
 import { fingerprintPart, seedFolder, SHORTENER } from './states.ts'
 
 const BOARDS = ['e2e/fixtures/url-shortener.board.json', 'e2e/fixtures/refund-approval.board.json']
@@ -116,10 +116,9 @@ async function panAway(page: Page, id: string) {
     await page.mouse.down()
     for (let s = 1; s <= 8; s++) {
       await page.mouse.move(from.x - (420 * s) / 8, from.y + (300 * s) / 8)
-      await page.waitForTimeout(20)
     }
     await page.mouse.up()
-    await page.waitForTimeout(100)
+    await nextFrame(page)
   }
   expect(await inView(page, id), 'the card never left the view').toBe(false)
 }
@@ -315,10 +314,9 @@ async function panOff(page: Page, selectors: string[]) {
     await page.mouse.down()
     for (let s = 1; s <= 8; s++) {
       await page.mouse.move(from.x - (420 * s) / 8, from.y + (300 * s) / 8)
-      await page.waitForTimeout(20)
     }
     await page.mouse.up()
-    await page.waitForTimeout(100)
+    await nextFrame(page)
   }
   expect(await wholeInView(page, selectors), 'the item never left the view').toBe(false)
 }
@@ -449,7 +447,7 @@ test('a part brought in from below the map moves the camera once', async ({ page
   for (let s = 1; s <= 10; s++) await page.mouse.move(at.x, from + (at.dy * s) / 10)
   await page.mouse.up()
   await page.keyboard.up('Space')
-  await page.waitForTimeout(200)
+  await settleMap(page)
   expect(await wholeInView(page, [node('edge-dns')])).toBe(false)
 
   // Every transform the map takes from the key press on.
@@ -465,7 +463,7 @@ test('a part brought in from below the map moves the camera once', async ({ page
   })
   await page.keyboard.press('j')
   await expect(answers(page).getByRole('button', { name: 'When does DNS change?' })).toBeFocused()
-  await page.waitForTimeout(500)
+  await settleMap(page, 300)
   const moves = await page.evaluate(() => (window as unknown as { moves: string[] }).moves)
   expect(moves, 'the view before the step, and one move').toHaveLength(2)
   expect(await wholeInView(page, [node('edge-dns')])).toBe(true)

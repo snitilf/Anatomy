@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
+import { settleMap } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -94,7 +95,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await page.waitForTimeout(400)
+  await settleMap(page)
   await expect(sendButton(page)).toHaveAccessibleName('Send to agent')
 
   // The header row is always there, with no Review switch while there is nothing to review.
