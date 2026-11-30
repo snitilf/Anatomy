@@ -490,7 +490,7 @@ export function Canvas() {
         : undefined,
     [solved, bundlesFor],
   )
-  // What the open revision added, changed, and removed, until it is marked reviewed (D144).
+  // What the open revision added, changed, and removed, until it is marked reviewed.
   const revision = useMemo(() => (board ? revisionMarks(board, previousBoard, changes, { placed }) : NO_MARKS), [board, previousBoard, changes, placed])
   // The ghosts of removed parts are on the map until the revision is marked reviewed, so a fit frames them too.
   const ghostRects = useMemo(() => revision.ghosts.map((g) => g.rect), [revision])
@@ -899,7 +899,7 @@ export function Canvas() {
     [board, proposals],
   )
   const phone = usePhone()
-  // A walkthrough and a phone show the map as it is: the phone has no tool bar to put a tool down with (D139).
+  // A walkthrough and a phone show the map as it is: the phone has no tool bar to put a tool down with.
   const activeTool = step || phone ? 'select' : tool
   /** A bundle opens as a bundle, and one that holds a single connection opens that connection, at a zoom where it reads. */
   const openBundle = useCallback(

@@ -6,8 +6,7 @@ import { everyState, seedFolder } from './states.ts'
 import { box, expectEdge, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
 
 /*
- * The edges of the control and row system (the design pass, decisions 1.2, 1.7, and the ledger rows O-8, O-9, O-11,
- * S-2, S-5, M-2, T-2). One shipped example, the longest-text board, and the busiest parts board, at a wide and a
+ * The edges of the control and row system. One shipped example, the longest-text board, and the busiest parts board, at a wide and a
  * one-column width: the rules must hold on every board, not on one tuned board.
  *
  * In the sidebar, the Start here list bleeds like every other list of rows, so its icons sit on the panel's content edge.

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * A revision arrives (M19b): a banner says what the agent did and stays until the user acts, the tab title counts it, the
+ * A revision arrives: a banner says what the agent did and stays until the user acts, the tab title counts it, the
  * Send button waits for the agent, a changed part shows its words before and after, and a file that cannot be opened leaves
  * the open board alone with a quiet warning.
  */

@@ -7,7 +7,7 @@ import { everyState, seedFolder } from './states.ts'
 import { box, fontsReady, textBox, textLeft } from './geometry.ts'
 
 /*
- * Slice 6 of the design pass: menus, popovers, and copy.
+ * Menus, popovers, and copy.
  * The Open menu holds one row rhythm, the Settings menu's, and one title edge across every group (D-3, D-4);
  * a Recent entry names its revision and the day it was saved, without this year's noise; Delete sits below Open and
  * says its consequence on hover; the Send popover's caption and button share one footer row, centers aligned (D-7);

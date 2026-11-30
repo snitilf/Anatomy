@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * The shape of the Review tab (design pass, decision 1.5; ledger rows S-8 and S-9).
+ * The shape of the Review tab.
  * Each item sits in one group only, its actions are always in view, the user's words sit beside the amber glyph of their
  * kind with the status on the answer's line, an action hands the focus on, and the panel's headings make an outline
  * with no skipped level.
@@ -193,7 +193,7 @@ test('J moves to the next answer, and Keep is one Tab from it', async ({ page })
 })
 
 /*
- * The focus after an action in an Answers card (M19c: every decision hands the focus on). An action that changes the
+ * The focus after an action in an Answers card: every decision hands the focus on. An action that changes the
  * card leaves the focus in it, and one that removes the card hands it to the card before or after.
  */
 

@@ -139,7 +139,7 @@ export function KeepSelectionInView({ takePicked, rectOf, held }: { takePicked: 
 
 /**
  * Frames the map in the room that notices and the controls at the bottom leave free. The first frame shows the whole
- * board (D141). A walkthrough step glides to the parts it is about only when they lie outside the view, and leaves the
+ * board. A walkthrough step glides to the parts it is about only when they lie outside the view, and leaves the
  * camera where it is when they are on screen already; a step that names no parts is the whole board. A resize of
  * the map fits a view the reader has not moved again, and otherwise keeps the middle of the view, once nothing is held.
  * Once the first frame is placed, the map carries `data-opened="map"` or `data-opened="overview"`, the view the board opened on, and it keeps that
@@ -424,7 +424,7 @@ export const LABELS_ZOOM = 0.9
 
 /**
  * Sets `--label-scale` and `--title-scale` on the map so card titles and line labels never draw under 11 px on screen
- * at any detail level (D143), and the title of a title-only card at `TITLE_LEVEL_PX`. Writes to `style` only when the
+ * at any detail level, and the title of a title-only card at `TITLE_LEVEL_PX`. Writes to `style` only when the
  * quantized step changes, so zooming never triggers redundant style recalculations.
  */
 export function LabelScale({ detail }: { detail: DetailLevel }) {

@@ -171,7 +171,7 @@ The app saves the dropped card and every pushed card in one action, so one undo 
 
 ### A new revision
 
-A new revision of the open board keeps the map still (D144).
+A new revision of the open board keeps the map still.
 When a revision adds, removes, or changes parts or connections, `placeRevision` in `src/layer/places.ts` stores where every card was drawn in the layer, as `placed`.
 From then on `placeCards` does not run the layout: every card keeps its place, so no card that survives moves against the others.
 The layout stays a pure function of the board and these places, and never reads the window size.

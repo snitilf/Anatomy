@@ -7,8 +7,7 @@ import { everyState, seedFolder } from './states.ts'
 import { expectEdge, expectNear, fontsReady, pixel } from './geometry.ts'
 
 /*
- * The Overview's rhythm, headings, and edges (the design pass, decisions 1.1 to 1.3 and the ledger rows O-1 to O-5,
- * O-10, O-12, O-13, O-17 to O-21, O-23, O-24).
+ * The Overview's rhythm, headings, and edges.
  * One rule per kind of space: sections 40 apart in every column, each heading one control-high box at its section's
  * top, content 4 under that box (8 when it starts with text), sub-groups 16 apart. Two left edges per column (A, and
  * B one row lead in) and two right edges (R, and the figures one row trail in).
@@ -418,7 +417,7 @@ test.describe('on a phone', () => {
 })
 
 /*
- * The Parts table (decision 1.6 as amended by D164, ledger rows O-14, O-15, O-16, O-25).
+ * The Parts table.
  * The column header and every row are separate grids on one set of tracks: a name track of one stable width that
  * holds a long name whole, the summary that yields first, the three figure columns, and the trailing slot. The column
  * header sticks to the top of the page and each group head sticks under it.

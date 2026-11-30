@@ -2,7 +2,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
 /*
- * The measuring kit for the design pass. Geometry is asserted in numbers, never in screenshots.
+ * The measuring kit for layout checks. Geometry is asserted in numbers, never in screenshots.
  * A box edge comes from `getBoundingClientRect`; a text edge comes from the advance box of the element's own text (the text range, not the glyph ink),
  * so a link's padding or border never counts as its edge. Measure only after the bundled fonts load (`fontsReady`).
  *

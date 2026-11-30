@@ -9,7 +9,7 @@ const root = process.cwd()
  * The most that the page may load at start, minified, before compression: the first script and every script it imports
  * statically, because a shared script the bundler splits off still loads before the first paint. Today's build loads
  * about 1,014,600 bytes that way: the first script, the shared script it imports (React, Base UI, Zod, React Flow's
- * core), and three small ones; the budget leaves about 15,000 bytes for the rest of the control work (D155).
+ * core), and three small ones; the budget leaves about 15,000 bytes for the rest of the control work.
  * `chunkSizeWarningLimit` in `vite.config.ts` warns on the first script alone.
  */
 const FIRST_SCRIPT_BUDGET = 1_030_000

@@ -93,7 +93,7 @@ test.describe('the status key', () => {
 })
 
 /*
- * The edges of the sidebar (design pass, ledger rows S-1, S-3, S-4, S-6, S-10).
+ * The edges of the sidebar.
  * Edge A is the content edge of the panel, which the view's heading spans; row text sits one lead (20) in from it.
  */
 

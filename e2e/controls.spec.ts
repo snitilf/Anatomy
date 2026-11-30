@@ -5,10 +5,10 @@ import { open, openedView, pickPart } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /*
- * The control foundation (step 7b): one button system with four variants and three sizes, one segmented control, and the
+ * The control foundation: one button system with four variants and three sizes, one segmented control, and the
  * shared rules for press, focus, and a coarse pointer. Geometry is read from the page as drawn, by role and text, never by class.
  *
- * The scenes below hold only the surfaces that step 7b adopts: the start screen, the Send popover, the Open menu, the walkthrough
+ * The scenes below hold only the surfaces that the control system covers: the start screen, the Send popover, the Open menu, the walkthrough
  * bar, and the note field's switch. Everything else on a scene is listed in LATER, each entry with the slice that adopts it.
  */
 
@@ -30,7 +30,7 @@ interface Probe {
   where: string
   /** The labelled section of a list the button sits in, such as the examples of the Open menu. */
   list: string
-  /** The lesson drafting-table workshop buttons (D154, section 10). */
+  /** The lesson drafting-table workshop buttons. */
   lessonDrafting: boolean
 }
 
@@ -67,12 +67,12 @@ const probe = (scope: Page | Locator): Promise<Probe[]> =>
 const LATER: { slice: string; reason: string; match: (p: Probe) => boolean }[] = []
 
 /**
- * Allowed exceptions matching Slice 7f (chrome-critique.md section 10 "Do not do"):
+ * Allowed exceptions:
  * The lesson dialog's drafting-table buttons keep their purposeful drafting-table style.
  */
 const ALLOWED_EXCEPTIONS: { reason: string; match: (p: Probe) => boolean }[] = [
   {
-    reason: 'the lesson dialog drafting-table buttons keep their purposeful drafting-table style (D154, section 10)',
+    reason: 'the lesson dialog drafting-table buttons keep their purposeful drafting-table style',
     match: (p) => p.lessonDrafting,
   },
 ]

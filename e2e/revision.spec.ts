@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * A new revision keeps the map still (M19a): surviving cards hold their places, a new part lands beside a neighbor, what
+ * A new revision keeps the map still: surviving cards hold their places, a new part lands beside a neighbor, what
  * changed carries a marker in words, a removed part leaves a ghost, and "Tidy layout" lays the board out again with undo.
  */
 import { readFile, writeFile } from 'node:fs/promises'

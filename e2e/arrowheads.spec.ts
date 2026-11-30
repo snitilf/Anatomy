@@ -7,7 +7,7 @@ const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const CLAUDE = 'src/examples/claude-code-harness.board.json'
 const ANATOMY = 'src/examples/anatomy.board.json'
 
-/** The smallest arrowhead a person can read as a direction, in CSS pixels on screen (slice 18.5b). */
+/** The smallest arrowhead a person can read as a direction, in CSS pixels on screen. */
 const MIN_HEAD_PX = 7
 
 interface Head {
@@ -59,7 +59,7 @@ function expectReadable(list: Head[], level: string) {
     // The marker's box would cut a head that is larger than the box.
     expect(h.overflow, `overflow of the marker of ${h.edge}`).toBe('visible')
   }
-  // D119: the kind of a line is its dash and width only, so every head is the same size, solid or dashed.
+  // The kind of a line is its dash and width only, so every head is the same size, solid or dashed.
   const lengths = list.map((h) => h.length)
   expect(Math.max(...lengths) - Math.min(...lengths), `head sizes at ${level}`).toBeLessThanOrEqual(0.5)
 }

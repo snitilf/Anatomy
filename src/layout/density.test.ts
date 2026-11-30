@@ -28,13 +28,12 @@ const mapArea = (w: Window) => ({ width: WINDOWS[w].width - SIDEBAR.width - 18, 
  *
  * FULL: a card title is 13 px, so it is at least 11 px on screen from 11 / 13 = 0.846. At 0.85 a full card reads whole.
  *
- * MIDDLE: the title-only level (D143). Titles there are drawn so they are 11 px on screen, so what limits the level is
+ * MIDDLE: the title-only level. Titles there are drawn so they are 11 px on screen, so what limits the level is
  * the width of the card: at 0.5 a 240 px card is 120 px wide on screen, which holds two lines of about 16 characters of
  * an 11 px title inside its padding. Below about 0.45 a usual title no longer fits in two lines.
  *
  * Up to 8 parts must fit as full cards on a 1440 px laptop window. Up to 12 parts must fit at the middle level or better
- * on 1440 and 1280 px windows. At 1024 px with the sidebar docked the map is too narrow for either (the mid width
- * layout of slice 21.1 frees it), so 1024 px is held by the ratchet below.
+ * on 1440 and 1280 px windows. At 1024 px with the sidebar docked the map is too narrow for either, so 1024 px is held by the ratchet below.
  */
 const FULL = 0.85
 const MIDDLE = 0.5

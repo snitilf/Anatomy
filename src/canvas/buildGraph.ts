@@ -541,7 +541,7 @@ function stable<T extends Node | Edge>(cache: Map<string, T>, next: T): T {
 
 /**
  * An arrowhead is one marker per ink. Its box is 20 board units, the size of its own drawing, and it is measured in board units
- * and not in the width of the line it ends: the kinds of line differ by dash and width only (D119), so a dotted line of 1.5 and a solid
+ * and not in the width of the line it ends: the kinds of line differ by dash and width only, so a dotted line of 1.5 and a solid
  * one of 1.25 carry the same head, and a selected line does not grow its head. The size on screen comes from the map's style, which
  * scales the head with `--label-scale` (see `Canvas.module.css`) so it stays at about 8 px from 45 to 100 percent.
  */
