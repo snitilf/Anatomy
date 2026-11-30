@@ -12,11 +12,18 @@ Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
   Do not weaken `tsconfig.app.json`.
 - No `any` and no `@ts-ignore`.
   A `@ts-expect-error` belongs only in test setup, with the reason on the same line.
+  Test fixtures that need loose JSON use `LooseJson` from `src/util/json.ts`.
+- No `!` after a value in app code.
+  Use `must(value)` from `src/util/must.ts`: it checks, and it names the problem when the value is missing.
+  A test may use `!`.
 - Cast only after the value is validated, or at a boundary that a schema already guards.
   Do not cast to quiet the compiler.
 - Use `erasableSyntaxOnly` forms: no enums and no parameter properties.
-- Lint runs with `--deny-warnings`.
+- Lint runs with `--deny-warnings` and with types (`--type-aware`).
   Fix a warning, do not silence it.
+  A disable comment ends with ` -- the reason`, and lint reports one that no longer disables anything.
+  `scripts/ci.test.ts` fails when a disable comment has no reason, and when `.oxlintrc.json` drops `no-eval`, `no-new-func`, `no-explicit-any`, or `react/no-danger`.
+- A promise is awaited, returned, or marked `void`.
 
 ## Data and validation
 

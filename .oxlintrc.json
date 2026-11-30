@@ -1,9 +1,56 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["eval/tasks/*/fixture/**"],
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["react", "typescript", "oxc", "import"],
+  // Every rule below is an error, and `npm run lint` also denies warnings. `scripts/ci.test.ts` keeps the safety rules on.
+  "categories": { "correctness": "error", "suspicious": "error" },
   "rules": {
+    // Board files are data and are never evaluated (ADR 0001): no eval, no Function, no string timers, no raw HTML.
+    "no-eval": "error",
+    "no-new-func": "error",
+    "no-implied-eval": "error",
+    "react/no-danger": "error",
+    // Types: no `any`, no silenced compiler, no `!` (use `must` from src/util/must.ts), imports of types are `import type`.
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true, "ts-check": false, "minimumDescriptionLength": 10 }],
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "eqeqeq": "error",
+    // The app and the tool say things through the UI and through `bin/` output, not through the console (see the override).
+    "no-console": "error",
+    // The few perf rules that find real bugs. The rest of the perf category flags sequential awaits that the browser tests
+    // need in order, and spreads of small lists, so the category stays off.
+    "oxc/no-accumulating-spread": "error",
+    "react/jsx-no-constructed-context-values": "error",
+    "react/no-object-type-as-default-prop": "error",
+    // The automatic JSX runtime needs no `React` in scope.
+    "react/react-in-jsx-scope": "off",
+    // CSS and setup files are imported for what they do.
+    "import/no-unassigned-import": "off",
+    // Names such as `__frames` and `__ANATOMY_GUIDE__` are globals that the build and the browser tests agree on.
+    "no-underscore-dangle": "off",
+    // Type-aware rules that the categories bring in and that do not pay for themselves here: 600+ casts at validated
+    // boundaries, effects that return a cleanup on one path, and methods that are plain functions.
+    "typescript/no-unsafe-type-assertion": "off",
+    // At this version it reports casts that the compiler needs (`as never`, a cast of `event.target`) and its fix breaks
+    // the type check, so the compiler is the judge of a cast.
+    "typescript/no-unnecessary-type-assertion": "off",
+    "typescript/consistent-return": "off",
+    "typescript/unbound-method": "off",
+    // The standard hooks rule replaces the suspicious-category one, which also wants every deliberate re-run trigger removed
+    // (re-measure when the text changes, scroll to the top when the selection changes).
+    "react/exhaustive-effect-dependencies": "off",
+    "react/exhaustive-deps": "error",
+    // Event handlers in the map name their locals after what they read (`held`, `limits`, `changes`), which shadows the
+    // render's own. The names are local and the compiler checks every use.
+    "no-shadow": "off",
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  },
+  "overrides": [
+    { "files": ["bin/**", "scripts/**", "eval/**", "e2e/**", ".github/scripts/**"], "rules": { "no-console": "off" } },
+    { "files": ["**/*.test.ts", "**/*.test.tsx", "src/test/**", "e2e/**"], "rules": { "typescript/no-non-null-assertion": "off", "typescript/require-array-sort-compare": "off", "react/jsx-no-constructed-context-values": "off" } }
+  ]
 }

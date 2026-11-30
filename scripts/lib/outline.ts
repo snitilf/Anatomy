@@ -3,6 +3,7 @@ import type { Board } from '../../src/board/schema.ts'
 import { computeGeometry } from '../../src/canvas/buildGraph.ts'
 import { placeCards } from '../../src/layout/cards.ts'
 import type { Point, Rect } from '../../src/layout/geometry.ts'
+import { must } from '../../src/util/must.ts'
 
 const PAD = 32
 const SCALE = 8
@@ -21,8 +22,8 @@ function shiftedPath(points: readonly Point[], dx: number, dy: number): string {
     const prev = corners[corners.length - 1]
     if (prev && prev.x === x && prev.y === y) continue
     if (corners.length >= 2) {
-      const a = corners[corners.length - 2]!
-      const b = corners[corners.length - 1]!
+      const a = must(corners[corners.length - 2])
+      const b = must(corners[corners.length - 1])
       if ((a.x === b.x && b.x === x) || (a.y === b.y && b.y === y)) {
         corners[corners.length - 1] = { x, y }
         continue
@@ -33,7 +34,7 @@ function shiftedPath(points: readonly Point[], dx: number, dy: number): string {
   return corners
     .map((p, i) => {
       if (i === 0) return `M${p.x} ${p.y}`
-      const prev = corners[i - 1]!
+      const prev = must(corners[i - 1])
       if (p.x === prev.x) return `V${p.y}`
       if (p.y === prev.y) return `H${p.x}`
       return `L${p.x} ${p.y}`

@@ -88,3 +88,54 @@ describe('the browser tests', () => {
     expect(count, `there are fewer fixed waits now: lower FIXED_WAITS in scripts/ci.test.ts to ${count}`).toBe(FIXED_WAITS)
   })
 })
+
+describe('the lint setup', () => {
+  /** `.oxlintrc.json` allows comments, so the ones that sit on a line of their own are dropped before it is read as JSON. */
+  const config = JSON.parse(readFileSync(join(root, '.oxlintrc.json'), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as {
+    categories: Record<string, string>
+    rules: Record<string, string | [string, ...unknown[]]>
+  }
+  const levelOf = (rule: string) => {
+    const setting = config.rules[rule]
+    return Array.isArray(setting) ? setting[0] : setting
+  }
+
+  it('keeps the rules that guard the data boundary and the types on, so none is dropped without a failing test', () => {
+    for (const rule of ['no-eval', 'no-new-func', 'no-implied-eval', 'react/no-danger', 'typescript/no-explicit-any', 'typescript/no-non-null-assertion', 'typescript/ban-ts-comment', 'typescript/no-floating-promises', 'eqeqeq']) {
+      expect(levelOf(rule), rule).toBe('error')
+    }
+  })
+
+  it('treats the correctness and suspicious categories as errors', () => {
+    expect(config.categories['correctness']).toBe('error')
+    expect(config.categories['suspicious']).toBe('error')
+  })
+
+  it('lints with types and with warnings denied, and reports a disable comment that no longer disables anything', () => {
+    const lint = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts['lint'] ?? ''
+    expect(lint).toContain('--type-aware')
+    expect(lint).toContain('--deny-warnings')
+    expect(lint).toContain('--report-unused-disable-directives')
+  })
+
+  it('gives every disable comment and every @ts- comment a reason', () => {
+    const skip = new Set(['src/cli/script.ts', 'bin/anatomy.test.ts', 'scripts/ci.test.ts'])
+    const directive = /^\s*(?:\/\/|\/\*)\s*(?:(?:oxlint|eslint)-disable|@ts-(?:ignore|expect-error|nocheck))/
+    const bare: string[] = []
+    for (const dir of ['src', 'e2e', 'scripts', 'bin', 'eval', '.github/scripts']) {
+      const files = readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).filter((file) => /\.(?:[cm]?[jt]sx?)$/.test(file) && !file.includes('node_modules') && !file.includes('fixture'))
+      for (const file of files) {
+        const path = `${dir}/${file}`
+        if (skip.has(path)) continue
+        readFileSync(join(root, path), 'utf8')
+          .split('\n')
+          .forEach((line, index) => {
+            if (!directive.test(line)) return
+            const reason = line.includes(' -- ') ? line.split(' -- ')[1] : /@ts-/.test(line) ? line.replace(/^\s*(?:\/\/|\/\*)\s*@ts-\S+/, '') : ''
+            if ((reason ?? '').trim().length < 10) bare.push(`${path}:${index + 1}`)
+          })
+      }
+    }
+    expect(bare, 'end the comment with " -- the reason", at least ten characters').toEqual([])
+  })
+})
