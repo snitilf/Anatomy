@@ -303,15 +303,15 @@ const crowdedTiles = (page: Page) =>
 
 test('far view: the tags of a lit step never cover each other, a group name, or the map edge', async ({ page }) => {
   await openLitStep(page)
-  for (const step of [2, 3, 4]) {
+  // Steps 2 and 3 stay in the far view. Step 4 lights one tile, and the camera frames it up close, past the far view.
+  for (const step of [2, 3]) {
     if (step > 2) {
       await page.keyboard.press('ArrowRight')
       await expect(page.getByText(new RegExp(`^Step ${step} of 4$`))).toBeVisible()
-      await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
     }
+    await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
     const result = await settledTags(page)
-    // The last step lights one tile wide enough to carry its own name, so it has no tag.
-    if (step < 4) expect(result.shown, `tags shown on step ${step}`).toBeGreaterThan(0)
+    expect(result.shown, `tags shown on step ${step}`).toBeGreaterThan(0)
     expect(result.problems, `step ${step}`).toEqual([])
   }
 })
