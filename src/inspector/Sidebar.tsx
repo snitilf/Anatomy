@@ -260,7 +260,7 @@ function ResizeHandle() {
 function DrawerFollowsSelection() {
   const ui = useUiApi()
   const key = useAppStore((s) => selectionKey(s.selection))
-  const playing = useAppStore((s) => s.scenario !== undefined)
+  const playing = useAppStore((s) => s.walkthrough !== undefined)
   const previous = useRef(key)
   useEffect(() => {
     if (previous.current === key) return

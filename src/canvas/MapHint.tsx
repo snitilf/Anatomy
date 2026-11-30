@@ -44,7 +44,7 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
   // A toast of the dialog, which has a toaster of its own, is not one.
   const toasting = useSonner().toasts.some((t) => t.toasterId === undefined)
   // A walkthrough holds the bottom of the map with its bar, so the hint waits, unseen and not used up, until it closes.
-  const playing = useAppStore((s) => s.scenario !== undefined)
+  const playing = useAppStore((s) => s.walkthrough !== undefined)
   const yielding = toasting || playing
 
   useLayoutEffect(() => {

@@ -36,7 +36,7 @@ function IconStep({ view, label, disabled }: { view: CommandView; label: string;
  * Playing moves the highlight on the map. It runs nothing.
  */
 export function WalkthroughBar() {
-  const { board, scenario } = useAppStore(useShallow((s) => ({ board: s.board, scenario: s.scenario })))
+  const { board, walkthrough } = useAppStore(useShallow((s) => ({ board: s.board, walkthrough: s.walkthrough })))
   const next = useCommand('walkthrough.next')
   const previous = useCommand('walkthrough.previous')
   const close = useCommand('walkthrough.close')
@@ -44,7 +44,7 @@ export function WalkthroughBar() {
   const nextButton = useRef<HTMLButtonElement>(null)
   const [instant] = useState(lastInputWasKeyboard)
   const startedFocus = useRef(false)
-  const step = currentStep({ board, scenario })
+  const step = currentStep({ board, walkthrough })
   const running = step !== undefined
 
   // Focus moves to Next, so the arrow keys and Enter work at once.

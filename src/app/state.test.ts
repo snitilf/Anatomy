@@ -222,28 +222,28 @@ describe('reducer: scenarios', () => {
   const total = refundBoard().scenarios.find((s) => s.id === 'approve-and-pay')!.steps.length
 
   it('starts a scenario at its first step', () => {
-    expect(playing().scenario).toEqual({ id: 'approve-and-pay', step: 0 })
+    expect(playing().walkthrough).toEqual({ id: 'approve-and-pay', step: 0 })
   })
 
   it('ignores a scenario the board does not have', () => {
     const state = opened()
     expect(reducer(state, { type: 'walkthroughStarted', id: 'nope' })).toBe(state)
-    expect(reducer(initialState, { type: 'walkthroughStarted', id: 'approve-and-pay' }).scenario).toBeUndefined()
+    expect(reducer(initialState, { type: 'walkthroughStarted', id: 'approve-and-pay' }).walkthrough).toBeUndefined()
   })
 
   it('moves to the next and previous step and stops at both ends', () => {
     let state = playing()
     expect(reducer(state, { type: 'walkthroughPrevious' })).toBe(state)
     for (let i = 1; i < total; i++) state = reducer(state, { type: 'walkthroughNext' })
-    expect(state.scenario?.step).toBe(total - 1)
+    expect(state.walkthrough?.step).toBe(total - 1)
     expect(reducer(state, { type: 'walkthroughNext' })).toBe(state)
-    expect(reducer(state, { type: 'walkthroughPrevious' }).scenario?.step).toBe(total - 2)
+    expect(reducer(state, { type: 'walkthroughPrevious' }).walkthrough?.step).toBe(total - 2)
   })
 
   it('jumps to a step and clamps the index', () => {
     const state = playing()
-    expect(reducer(state, { type: 'walkthroughMoved', index: 2 }).scenario?.step).toBe(2)
-    expect(reducer(state, { type: 'walkthroughMoved', index: 99 }).scenario?.step).toBe(total - 1)
+    expect(reducer(state, { type: 'walkthroughMoved', index: 2 }).walkthrough?.step).toBe(2)
+    expect(reducer(state, { type: 'walkthroughMoved', index: 99 }).walkthrough?.step).toBe(total - 1)
     expect(reducer(state, { type: 'walkthroughMoved', index: -4 })).toBe(state)
   })
 
@@ -254,14 +254,14 @@ describe('reducer: scenarios', () => {
   })
 
   it('stops the scenario', () => {
-    expect(reducer(playing(), { type: 'walkthroughStopped' }).scenario).toBeUndefined()
+    expect(reducer(playing(), { type: 'walkthroughStopped' }).walkthrough).toBeUndefined()
   })
 
   it('stops the scenario when another board opens', () => {
     const other = clone(refundBoard())
     other.id = 'another-board'
-    expect(reducer(playing(), { type: 'boardOpened', board: other, warnings: [] }).scenario).toBeUndefined()
-    expect(reducer(playing(), { type: 'boardOpened', board: refundBoard(), warnings: [] }).scenario).toBeUndefined()
+    expect(reducer(playing(), { type: 'boardOpened', board: other, warnings: [] }).walkthrough).toBeUndefined()
+    expect(reducer(playing(), { type: 'boardOpened', board: refundBoard(), warnings: [] }).walkthrough).toBeUndefined()
   })
 
   describe('a selected bundle', () => {

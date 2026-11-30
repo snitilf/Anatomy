@@ -17,8 +17,8 @@ export interface PlayingStep {
 }
 
 /** The step that is playing now, or undefined when no walkthrough plays. */
-export function currentStep(state: { board: Board | undefined; scenario: AppState['scenario'] | undefined }): PlayingStep | undefined {
-  const { board, scenario: playing } = state
+export function currentStep(state: { board: Board | undefined; walkthrough: AppState['walkthrough'] | undefined }): PlayingStep | undefined {
+  const { board, walkthrough: playing } = state
   if (!board || !playing) return undefined
   const scenario = board.scenarios.find((s) => s.id === playing.id)
   const step = scenario?.steps[playing.step]

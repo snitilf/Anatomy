@@ -70,7 +70,7 @@ import type { Command, CommandContext } from './types'
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
 /** A part or a line is selected, so it has a name and a place on the map. */
 const onTrail = (c: CommandContext) => c.state.board !== undefined && trailOf(c.state.board, c.state.layer, c.state.selection) !== undefined
-const playing = (c: CommandContext) => c.state.scenario !== undefined
+const playing = (c: CommandContext) => c.state.walkthrough !== undefined
 /** The map is the view in front: the Overview page covers it and takes its own keys. */
 const onMap = (c: CommandContext) => c.ui.view === 'map'
 const selected = (c: CommandContext) => (c.state.selection && c.state.selection.type !== 'board' ? c.state.selection : undefined)

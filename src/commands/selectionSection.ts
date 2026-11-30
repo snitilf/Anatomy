@@ -7,6 +7,6 @@ export const SELECTION_COMMANDS = ['zoom.bundle', 'note.add', 'link.add', 'zoom.
 /** The name of the selected part or line while the map is in front, which heads the menu's first group. */
 export function selectionName(ctx: CommandContext): string | undefined {
   const { board, layer, selection } = ctx.state
-  return board && ctx.ui.view === 'map' && !ctx.state.scenario ? trailOf(board, layer, selection)?.last.label : undefined
+  return board && ctx.ui.view === 'map' && !ctx.state.walkthrough ? trailOf(board, layer, selection)?.last.label : undefined
 }
 

@@ -229,7 +229,7 @@ const CROWDED_LINES = 20
 const CROWDED_RATIO = 1.5
 
 export function Canvas() {
-  const { board, positions, sizes, placed, links, notes, answers, kept, sent, marks, proposals, reconnects, selection, scenario, changes, previousBoard } = useAppStore(
+  const { board, positions, sizes, placed, links, notes, answers, kept, sent, marks, proposals, reconnects, selection, walkthrough, changes, previousBoard } = useAppStore(
     useShallow((s) => ({
       board: s.board,
       positions: s.layer?.positions,
@@ -246,7 +246,7 @@ export function Canvas() {
       proposals: s.layer?.proposals,
       reconnects: s.layer?.reconnects,
       selection: s.selection,
-      scenario: s.scenario,
+      walkthrough: s.walkthrough,
     })),
   )
   const stored = useMemo(() => (positions && sizes ? { positions, sizes, placed } : undefined), [positions, sizes, placed])
@@ -753,7 +753,7 @@ export function Canvas() {
   }, [slot, camera])
   const rectOf = camera.rectOf
 
-  const step = useMemo(() => currentStep({ board, scenario }), [board, scenario])
+  const step = useMemo(() => currentStep({ board, walkthrough }), [board, walkthrough])
   useEffect(() => {
     viewRef.current = shown
     playing.current = step !== undefined
