@@ -70,7 +70,7 @@ If you have no agent at hand, open a built-in example: How the Claude Code harne
 
 ## What you get
 
-- A map that lays itself out, from left to right, with lines that route around the cards.
+- A map that lays itself out from left to right, wrapping a long flow into rows like lines of text, with lines that route around the cards.
 - A big board that folds into its groups when you zoom out, with one bundled line for each pair of groups.
 - Walkthroughs that play a journey step by step, one highlight at a time.
 - Honest sources: each claim says if the user said it, the agent read it, a plan states it, or the agent proposes it and nobody decided it yet.
