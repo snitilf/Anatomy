@@ -58,3 +58,16 @@ test('folder mode: open the repository, move a card, reload, the place is kept, 
   await expect.poll(() => cardTransform(page, next.id)).toBe(before)
   await expect.poll(async () => (await storedLayer(page))?.positions[spot.id]).toBeDefined()
 })
+
+test('Copy prompt says that it also added the agent files to .anatomy', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.addInitScript((key) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'shop', files: {}, remembered: false }))
+  }, KEY)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Copy prompt' }).click()
+  await expect(page.locator('[data-sonner-toast]')).toContainText('Prompt copied. Agent files added to .anatomy/')
+  const files = await page.evaluate((key) => Object.keys((JSON.parse(localStorage.getItem(key) ?? '{}') as { files: object }).files), KEY)
+  expect(files).toEqual(expect.arrayContaining(['README.md', 'board.schema.json', 'anatomy.mjs']))
+})
