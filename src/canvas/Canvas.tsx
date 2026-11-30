@@ -851,16 +851,17 @@ export function Canvas() {
   const geometryNow = shown?.geometry
   /** What a revision that has just arrived brings in. It comes in once, where it lands, and never again on a later render. */
   const [arriving, setArriving] = useState<ReadonlySet<string>>(NO_ARRIVALS)
-  const arrivedFor = useRef(board)
-  useLayoutEffect(() => {
-    if (arrivedFor.current === board) return
-    arrivedFor.current = board
+  const [arrivedFor, setArrivedFor] = useState(board)
+  if (arrivedFor !== board) {
+    setArrivedFor(board)
     const ids = [...revision.parts.keys(), ...revision.lines.keys(), ...revision.ghosts.map((g) => g.id)]
-    if (ids.length === 0 || prefersStillness()) return
-    setArriving(new Set(ids))
+    if (ids.length > 0 && !prefersStillness()) setArriving(new Set(ids))
+  }
+  useEffect(() => {
+    if (arriving === NO_ARRIVALS) return
     const timer = window.setTimeout(() => setArriving(NO_ARRIVALS), ARRIVE_MS)
     return () => window.clearTimeout(timer)
-  }, [board, revision])
+  }, [arriving])
   const graph = useMemo(
     () =>
       board && rectsNow && geometryNow

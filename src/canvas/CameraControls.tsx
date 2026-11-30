@@ -70,7 +70,9 @@ export function KeepSelectionInView({
   const previous = useRef<string | undefined>(undefined)
   // Moving the view under a card in hand would move it away from the pointer.
   const holding = useRef(held)
-  holding.current = held
+  useLayoutEffect(() => {
+    holding.current = held
+  }, [held])
   /** The selection that was picked on the map, which the sheet coming up does not move the view for. */
   const pickedKey = useRef<string | undefined>(undefined)
   const key = selection && selection.type !== 'board' ? `${selection.type}:${selection.id}` : undefined
@@ -209,7 +211,7 @@ export function Camera({
    * move takes the camera over; the timer only backs that up, should neither ever be reported.
    */
   const settle = useCallback(
-    (glide: boolean, duration = 0) => {
+    function settle(glide: boolean, duration = 0) {
       if (!map) return
       window.clearTimeout(settleTimer.current)
       gliding.current = glide
