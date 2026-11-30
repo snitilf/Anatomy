@@ -180,7 +180,7 @@ export function InkLayer({ marks, scene, selected, interactive, onSelect, onMove
 
   return (
     <ViewportPortal>
-      <svg className={styles.ink} data-interactive={interactive || undefined} aria-label="Drawings" role="group">
+      <svg className={styles.ink} data-interactive={interactive || undefined} aria-label="Drawings and shapes" role="group">
         <defs>
           <marker id="ink-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M1,1 L9,5 L1,9" className={styles.head} />

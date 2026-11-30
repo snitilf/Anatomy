@@ -26,7 +26,7 @@ function Slash() {
  */
 export function BoardCrumbs({ title, room }: { title: string; room?: number | undefined }) {
   // Only the words of the trail are read, so a drawing or the Overview's selection never renders the bar.
-  const words = useAppStore((s) => (s.board && s.scenario === undefined ? JSON.stringify(trailOf(s.board, s.layer, s.selection) ?? null) : 'null'))
+  const words = useAppStore((s) => (s.board && s.walkthrough === undefined ? JSON.stringify(trailOf(s.board, s.layer, s.selection) ?? null) : 'null'))
   const onMap = useUi((u) => u.view === 'map')
   if (words === 'null' || !onMap) {
     return (
@@ -42,7 +42,7 @@ export function BoardCrumbs({ title, room }: { title: string; room?: number | un
 function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?: number | undefined }) {
   const store = useAppStoreApi()
   const { context } = useCommands()
-  const back = useCommand('goto.overview')
+  const back = useCommand('goto.board')
   const zoomSelection = useCommand('zoom.selection')
   const zoomBundle = useCommand('zoom.bundle')
   const zoom = trail.last.kind === 'bundle' ? zoomBundle : zoomSelection

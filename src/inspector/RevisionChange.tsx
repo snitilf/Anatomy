@@ -11,7 +11,7 @@ const Fields = lazy(loadRevisionFields)
 
 /**
  * What the latest revision changed in the part, connection, or board that is open, field by field: how it read before and how it
- * reads now, with the words that differ marked. It shows until the changes are marked reviewed.
+ * reads now, with the words that differ marked. It shows until the changes are marked seen.
  */
 export function RevisionChange({ target }: { target: Target }) {
   const board = useAppStore((s) => s.board)

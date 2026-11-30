@@ -376,7 +376,7 @@ describe('the places of removed parts', () => {
   }
   const strays = (s: AppState) => Object.keys(s.layer!.placed ?? {}).filter((id) => !s.board!.components.some((c) => c.id === id))
 
-  it('go once the revision is marked reviewed', () => {
+  it('go once the revision is marked seen', () => {
     expect(strays(reducer(settled(), { type: 'changesDismissed' }))).toEqual([])
   })
 
@@ -385,7 +385,7 @@ describe('the places of removed parts', () => {
     expect(strays(reducer(initialState, { type: 'boardOpened', board: second.board!, layer: second.layer!, warnings: [] }))).toEqual([])
   })
 
-  it('do not come back with an undo after Mark reviewed', () => {
+  it('do not come back with an undo after Mark changes seen', () => {
     let state = reducer(settled(), { type: 'markAdded', mark: away })
     state = reducer(state, { type: 'changesDismissed' })
     expect(strays(reducer(state, { type: 'undo' }))).toEqual([])

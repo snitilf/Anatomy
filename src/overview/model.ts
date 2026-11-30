@@ -1,4 +1,4 @@
-import type { Board, BoardComponent } from '../board/schema'
+import type { Board, BoardPart } from '../board/schema'
 import type { BoardDiff } from '../layer/diff'
 import { endsOf } from '../inspector/flowRows'
 import type { Layer } from '../layer/model'
@@ -19,7 +19,7 @@ export interface PartRow {
   state?: ItemState
   in: number
   out: number
-  source: BoardComponent['source']['kind']
+  source: BoardPart['source']['kind']
 }
 
 export interface PartGroup {
@@ -61,7 +61,7 @@ export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<stri
     if (n.target.type !== 'component') continue
     notes.set(n.target.id, (notes.get(n.target.id) ?? 0) + 1)
   }
-  const row = (c: BoardComponent): PartRow => ({
+  const row = (c: BoardPart): PartRow => ({
     id: c.id,
     type: 'component',
     label: c.label,
@@ -206,7 +206,7 @@ export function isGoalClamped(scrollHeight: number, clientHeight: number, lineHe
 }
 
 export interface StartHereLesson {
-  part: BoardComponent
+  part: BoardPart
   lesson: LessonEntry
 }
 

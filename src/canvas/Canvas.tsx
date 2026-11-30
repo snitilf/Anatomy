@@ -18,7 +18,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
 import { currentStep } from '../scenarios/step'
-import { flowStartsOf } from '../scenarios/starts'
+import { walkthroughStartsOf } from '../scenarios/starts'
 import { toast } from 'sonner'
 import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
@@ -55,13 +55,13 @@ import { bundleSelection } from '../app/state'
 import { onMid, usePhone } from '../app/usePhone'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
 import { bundleWords, type BundleWords } from './bundleWords'
-import { bundleGroups, connectionsOf } from './bundles'
+import { bundleGroups, linesOf } from './bundles'
 import { useRouteBox } from './useRouteBox'
 import { sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
 import { FarLayer, type FarGroup, type FarLit, type FarStart } from './FarLayer'
 import { CardNode, GhostNode } from './CardNode'
-import { NO_MARKS, revisionMarks } from './revisionMarks'
+import { NO_MARKS, revisionMarkers } from './revisionMarkers'
 import styles from './Canvas.module.css'
 import { GroupNode } from './GroupNode'
 import { MapHint } from './MapHint'
@@ -229,7 +229,7 @@ const CROWDED_LINES = 20
 const CROWDED_RATIO = 1.5
 
 export function Canvas() {
-  const { board, positions, sizes, placed, links, notes, answers, kept, sent, marks, proposals, reconnects, selection, scenario, changes, previousBoard } = useAppStore(
+  const { board, positions, sizes, placed, links, notes, answers, kept, sent, marks, proposals, reconnects, selection, walkthrough, changes, previousBoard } = useAppStore(
     useShallow((s) => ({
       board: s.board,
       positions: s.layer?.positions,
@@ -246,7 +246,7 @@ export function Canvas() {
       proposals: s.layer?.proposals,
       reconnects: s.layer?.reconnects,
       selection: s.selection,
-      scenario: s.scenario,
+      walkthrough: s.walkthrough,
     })),
   )
   const stored = useMemo(() => (positions && sizes ? { positions, sizes, placed } : undefined), [positions, sizes, placed])
@@ -490,9 +490,9 @@ export function Canvas() {
         : undefined,
     [solved, bundlesFor],
   )
-  // What the open revision added, changed, and removed, until it is marked reviewed.
-  const revision = useMemo(() => (board ? revisionMarks(board, previousBoard, changes, { placed }) : NO_MARKS), [board, previousBoard, changes, placed])
-  // The ghosts of removed parts are on the map until the revision is marked reviewed, so a fit frames them too.
+  // What the open revision added, changed, and removed, until it is marked seen.
+  const revision = useMemo(() => (board ? revisionMarkers(board, previousBoard, changes, { placed }) : NO_MARKS), [board, previousBoard, changes, placed])
+  // The ghosts of removed parts are on the map until the revision is marked seen, so a fit frames them too.
   const ghostRects = useMemo(() => revision.ghosts.map((g) => g.rect), [revision])
   const baseBounds = useMemo(
     () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved)), marks, proposals) : undefined),
@@ -753,7 +753,7 @@ export function Canvas() {
   }, [slot, camera])
   const rectOf = camera.rectOf
 
-  const step = useMemo(() => currentStep({ board, scenario }), [board, scenario])
+  const step = useMemo(() => currentStep({ board, walkthrough }), [board, walkthrough])
   useEffect(() => {
     viewRef.current = shown
     playing.current = step !== undefined
@@ -848,7 +848,7 @@ export function Canvas() {
   const farStarts = useMemo<FarStart[]>(
     () =>
       far && board && rectsNow
-        ? [...flowStartsOf(board)].flatMap(([id, titles]) => {
+        ? [...walkthroughStartsOf(board)].flatMap(([id, titles]) => {
             const rect = rectsNow[id]
             return rect ? [{ id, rect, titles, lit: id === selectedPart || stepParts?.has(id) === true }] : []
           })
@@ -890,7 +890,7 @@ export function Canvas() {
     const pair = bundleGroups(board, links ?? [], reconnects ?? [], proposals ?? []).find((p) => p.a === selection.a && p.b === selection.b)
     const ids = new Set(pair?.connectionIds)
     const parts = new Set<string>()
-    for (const c of connectionsOf(board, links ?? [], reconnects ?? [])) if (ids.has(c.id)) parts.add(c.from).add(c.to)
+    for (const c of linesOf(board, links ?? [], reconnects ?? [])) if (ids.has(c.id)) parts.add(c.from).add(c.to)
     return parts.size > 0 ? partRules([...parts]) : ''
   }, [selection, board, links, reconnects, proposals, step])
   /** How a bundle reads, for its tag and its button. */
@@ -905,7 +905,7 @@ export function Canvas() {
   const openBundle = useCallback(
     (b: Bundle) => {
       if (!board) return
-      const only = b.count === 1 ? connectionsOf(board, links ?? [], reconnects ?? []).find((c) => c.id === b.connectionIds[0]) : undefined
+      const only = b.count === 1 ? linesOf(board, links ?? [], reconnects ?? []).find((c) => c.id === b.connectionIds[0]) : undefined
       if (!only) {
         dispatch({ type: 'select', selection: bundleSelection(b.a, b.b) })
         return

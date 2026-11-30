@@ -10,7 +10,7 @@ import type { Keys } from './keys'
 export interface ShellActions {
   openFile(): void
   /** Back to the board overview. Focus returns to the map element that had it. */
-  toOverview(): void
+  toBoard(): void
   /** Focus returns to whatever started the walkthrough. */
   closeWalkthrough(): void
   /**

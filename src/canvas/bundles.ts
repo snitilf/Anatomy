@@ -2,7 +2,7 @@ import type { Board } from '../board/schema'
 import type { Link, Reconnect } from '../layer/model'
 
 /** One connection, as far as bundling cares: where it goes, and whether the user drew it. */
-export interface Connection {
+export interface MapLine {
   /** The connection's id, or the id of the user's link. */
   id: string
   from: string
@@ -21,7 +21,7 @@ export const clusterOf = (board: Board, proposals: readonly { id: string }[] = [
 }
 
 /** Every connection of the board and the user's links, with the ends the user moved to. */
-export function connectionsOf(board: Board, links: readonly Link[], reconnects: readonly Reconnect[]): Connection[] {
+export function linesOf(board: Board, links: readonly Link[], reconnects: readonly Reconnect[]): MapLine[] {
   const edit = new Map(reconnects.map((e) => [e.relationshipId, e]))
   return [
     ...board.relationships.map((r) => ({ id: r.id, from: edit.get(r.id)?.from ?? r.from, to: edit.get(r.id)?.to ?? r.to, mine: false })),
@@ -46,7 +46,7 @@ export interface Pair {
 }
 
 /** Counts the connections between each two clusters. A connection inside one cluster, or to a part that is not on the map, is not counted. */
-export function countPairs(clusters: ReadonlyMap<string, string>, connections: readonly Connection[]): Pair[] {
+export function countPairs(clusters: ReadonlyMap<string, string>, connections: readonly MapLine[]): Pair[] {
   const pairs = new Map<string, Pair>()
   for (const c of connections) {
     const x = clusters.get(c.from)
@@ -75,5 +75,5 @@ export function countPairs(clusters: ReadonlyMap<string, string>, connections: r
  * connection inside one group is left out. It uses no layout and no routing, so a list of the links between groups can share it.
  */
 export function bundleGroups(board: Board, links: readonly Link[] = [], reconnects: readonly Reconnect[] = [], proposals: readonly { id: string }[] = []): Pair[] {
-  return countPairs(clusterOf(board, proposals), connectionsOf(board, links, reconnects))
+  return countPairs(clusterOf(board, proposals), linesOf(board, links, reconnects))
 }

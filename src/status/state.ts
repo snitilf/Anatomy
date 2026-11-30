@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import type { Item, Layer, Note } from '../layer/model'
+import type { UserItem, Layer, Note } from '../layer/model'
 import { linkStatus, noteStatus, wasSent } from '../layer/status'
 
 /**
@@ -52,7 +52,7 @@ function answerState(layer: Pick<Layer, 'answers'> & Partial<Pick<Layer, 'kept'>
 }
 
 /** The state of one item that is on the map. */
-export function itemState(board: Board, layer: StateLayer, entry: Item): ItemState {
+export function itemState(board: Board, layer: StateLayer, entry: UserItem): ItemState {
   if (entry.type === 'note' && noteStatus(board, entry.item) === 'needs-relinking') return 'relinking'
   if (entry.type === 'link' && linkStatus(board, { proposals: layer.proposals ?? [] }, entry.item) === 'needs-relinking') return 'relinking'
   const answer = answerState(layer, entry.item.id)

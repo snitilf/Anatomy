@@ -1,4 +1,4 @@
-import type { Board, BoardComponent, BoardRelationship } from '../board/schema'
+import type { Board, BoardPart, BoardConnection } from '../board/schema'
 import type { Target } from './model'
 
 /** JSON with sorted keys and no undefined values, so equal data gives equal text. */
@@ -30,7 +30,7 @@ function cyrb53(text: string): string {
   return value.toString(16).padStart(14, '0')
 }
 
-export function fingerprintComponent(c: BoardComponent): string {
+export function fingerprintComponent(c: BoardPart): string {
   return cyrb53(
     canonical({
       label: c.label,
@@ -44,7 +44,7 @@ export function fingerprintComponent(c: BoardComponent): string {
   )
 }
 
-export function fingerprintRelationship(r: BoardRelationship): string {
+export function fingerprintRelationship(r: BoardConnection): string {
   return cyrb53(
     canonical({
       from: r.from,

@@ -51,7 +51,7 @@ const helps = (now: Viewport, framed: Viewport, rects: readonly Rect[]) => legib
  * A part picked on the map itself (a click, or the start of a drag) is under the pointer already, so the view stays put.
  */
 export function KeepSelectionInView({ takePicked, rectOf, held }: { takePicked: () => string | undefined; rectOf: (id: string) => Rect | undefined; held: boolean }) {
-  const { selection, board, playing } = useAppStore(useShallow((s) => ({ selection: s.selection, board: s.board, playing: s.scenario !== undefined })))
+  const { selection, board, playing } = useAppStore(useShallow((s) => ({ selection: s.selection, board: s.board, playing: s.walkthrough !== undefined })))
   const flow = useReactFlow()
   const camera = useCamera()
   const width = useStore((s) => s.width)

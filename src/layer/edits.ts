@@ -8,8 +8,8 @@ import {
   proposal as proposalSchema,
   type ArchiveEntry,
   type IdPrefix,
-  type Item,
-  type ItemType,
+  type UserItem,
+  type UserItemType,
   type Layer,
   type Link,
   type Mark,
@@ -39,19 +39,19 @@ export function newId(prefix: IdPrefix): string {
 
 const COLLECTION = { note: 'notes', link: 'links', mark: 'marks', proposal: 'proposals', reconnect: 'reconnects' } as const
 
-type Collection<K extends ItemType> = Extract<Item, { type: K }>['item'][]
+type Collection<K extends UserItemType> = Extract<UserItem, { type: K }>['item'][]
 type Entry = { id: string }
 
-function list<K extends ItemType>(layer: Layer, type: K): Collection<K> {
+function list<K extends UserItemType>(layer: Layer, type: K): Collection<K> {
   return layer[COLLECTION[type]] as Collection<K>
 }
 
-function withList(layer: Layer, type: ItemType, items: readonly Entry[]): Layer {
+function withList(layer: Layer, type: UserItemType, items: readonly Entry[]): Layer {
   return { ...layer, [COLLECTION[type]]: items }
 }
 
 /** Replaces one item by ID. The same layer when there is no such item or the change returns it unchanged. */
-function mapItem<K extends ItemType>(layer: Layer, type: K, id: string, change: (item: Collection<K>[number]) => Collection<K>[number]): Layer {
+function mapItem<K extends UserItemType>(layer: Layer, type: K, id: string, change: (item: Collection<K>[number]) => Collection<K>[number]): Layer {
   const items: readonly Entry[] = list(layer, type)
   const at = items.findIndex((x) => x.id === id)
   if (at < 0) return layer
@@ -62,7 +62,7 @@ function mapItem<K extends ItemType>(layer: Layer, type: K, id: string, change: 
 }
 
 /** Removes one item, and the agent's answer to it, and the mark that the answer was kept. */
-function removeItem(layer: Layer, type: ItemType, id: string): Layer {
+function removeItem(layer: Layer, type: UserItemType, id: string): Layer {
   const items: readonly Entry[] = list(layer, type)
   if (!items.some((x) => x.id === id)) return layer
   const removed = withList(layer, type, items.filter((x) => x.id !== id))
@@ -71,10 +71,10 @@ function removeItem(layer: Layer, type: ItemType, id: string): Layer {
 }
 
 /** Finds any of the user's items by ID. */
-export function findItem(layer: Layer, id: string): Item | undefined {
-  for (const type of Object.keys(COLLECTION) as ItemType[]) {
+export function findItem(layer: Layer, id: string): UserItem | undefined {
+  for (const type of Object.keys(COLLECTION) as UserItemType[]) {
     const item = (list(layer, type) as readonly Entry[]).find((x) => x.id === id)
-    if (item) return { type, item } as Item
+    if (item) return { type, item } as UserItem
   }
   return undefined
 }
@@ -384,7 +384,7 @@ export function receiveAnswers(layer: Layer, board: Board, now: Date): Layer {
 }
 
 function itemsOfLayer(layer: Layer): Entry[] {
-  return (Object.keys(COLLECTION) as ItemType[]).flatMap((type) => list(layer, type) as readonly Entry[])
+  return (Object.keys(COLLECTION) as UserItemType[]).flatMap((type) => list(layer, type) as readonly Entry[])
 }
 
 /** Moves the items the agent resolved, or the user dismissed, into the archive, each with its answer. Unknown IDs are skipped. */

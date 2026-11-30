@@ -164,7 +164,7 @@ function LabelForm({
  * One Connections section for incoming and outgoing rows together, incoming first, with the direction arrow
  * as the row icon and the line's label as meta. "Add link" sits as a quiet small button in the heading.
  */
-export function FlowBlock({ partId }: { partId: string }) {
+export function ConnectionsBlock({ partId }: { partId: string }) {
   const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
   const ui = useUiApi()
   const asked = useUi((u) => u.linkPicker)

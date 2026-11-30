@@ -72,7 +72,7 @@ export interface AppState {
   /** The latest file the agent wrote could not be opened, so this board stays open. */
   boardProblem?: BoardProblemNotice
   /** The walkthrough that is playing, and the step it shows. */
-  scenario?: { id: string; step: number }
+  walkthrough?: { id: string; step: number }
 }
 
 /** Every change to the user layer. Each one is a single step of undo. */
@@ -132,11 +132,11 @@ export type Action =
   | { type: 'dismissErrors' }
   | { type: 'dismissWarnings' }
   | { type: 'select'; selection: Selection | undefined }
-  | { type: 'scenarioStarted'; id: string }
-  | { type: 'scenarioMoved'; index: number }
-  | { type: 'scenarioNext' }
-  | { type: 'scenarioPrevious' }
-  | { type: 'scenarioStopped' }
+  | { type: 'walkthroughStarted'; id: string }
+  | { type: 'walkthroughMoved'; index: number }
+  | { type: 'walkthroughNext' }
+  | { type: 'walkthroughPrevious' }
+  | { type: 'walkthroughStopped' }
 
 export const initialState: AppState = { warnings: [], history: emptyHistory }
 
@@ -220,11 +220,11 @@ function afterStep(state: AppState, from: Layer, to: Layer): AppState {
 }
 
 function withStep(state: AppState, index: number): AppState {
-  const { board, scenario } = state
-  const total = board?.scenarios.find((s) => s.id === scenario?.id)?.steps.length
-  if (!scenario || total === undefined) return state
+  const { board, walkthrough } = state
+  const total = board?.scenarios.find((s) => s.id === walkthrough?.id)?.steps.length
+  if (!walkthrough || total === undefined) return state
   const step = Math.min(Math.max(Math.trunc(index), 0), total - 1)
-  return step === scenario.step ? state : { ...state, scenario: { ...scenario, step } }
+  return step === walkthrough.step ? state : { ...state, walkthrough: { ...walkthrough, step } }
 }
 
 function edit(state: AppState, action: LayerAction): AppState {
@@ -310,19 +310,19 @@ export function reducer(state: AppState, action: Action): AppState {
       const { selection: _dropped, ...rest } = state
       return action.selection ? { ...rest, selection: action.selection } : rest
     }
-    case 'scenarioStarted': {
+    case 'walkthroughStarted': {
       if (!state.board?.scenarios.some((s) => s.id === action.id)) return state
-      return { ...state, scenario: { id: action.id, step: 0 } }
+      return { ...state, walkthrough: { id: action.id, step: 0 } }
     }
-    case 'scenarioMoved':
+    case 'walkthroughMoved':
       return withStep(state, action.index)
-    case 'scenarioNext':
-      return state.scenario ? withStep(state, state.scenario.step + 1) : state
-    case 'scenarioPrevious':
-      return state.scenario ? withStep(state, state.scenario.step - 1) : state
-    case 'scenarioStopped': {
-      if (!state.scenario) return state
-      const { scenario: _dropped, ...rest } = state
+    case 'walkthroughNext':
+      return state.walkthrough ? withStep(state, state.walkthrough.step + 1) : state
+    case 'walkthroughPrevious':
+      return state.walkthrough ? withStep(state, state.walkthrough.step - 1) : state
+    case 'walkthroughStopped': {
+      if (!state.walkthrough) return state
+      const { walkthrough: _dropped, ...rest } = state
       return rest
     }
   }

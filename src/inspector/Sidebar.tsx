@@ -15,7 +15,7 @@ import type { Board } from '../board/schema'
 import { reviewCounts } from '../notes/review'
 import { BundleView } from './BundleView'
 import { ConnectionView } from './ConnectionView'
-import { Overview } from './Overview'
+import { BoardView } from './BoardView'
 import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
 import { Composer } from './notes'
@@ -65,7 +65,7 @@ function Details() {
     if (found?.type === 'mark') return <MarkView key={s.id} board={board} mark={found.item} />
     if (found?.type === 'proposal') return <ProposalView key={s.id} board={board} proposal={found.item} />
   }
-  return <Overview board={board} />
+  return <BoardView board={board} />
 }
 
 /** The pinned header row (40px), the scrollable content, and the pinned composer or review footer. */
@@ -260,7 +260,7 @@ function ResizeHandle() {
 function DrawerFollowsSelection() {
   const ui = useUiApi()
   const key = useAppStore((s) => selectionKey(s.selection))
-  const playing = useAppStore((s) => s.scenario !== undefined)
+  const playing = useAppStore((s) => s.walkthrough !== undefined)
   const previous = useRef(key)
   useEffect(() => {
     if (previous.current === key) return

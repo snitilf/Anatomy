@@ -1,14 +1,14 @@
 import clsx from 'clsx'
 import { GraduationCap } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
-import type { Board, BoardComponent } from '../board/schema'
+import type { Board, BoardPart } from '../board/schema'
 import { frameGroup } from '../canvas/groupFrame'
 import { useCommands } from '../commands/context'
 import { findLesson } from '../lessons/catalog'
 import { useUiApi } from '../app/ui'
 import { Cited, Explanation, Heading, OpenItems, SourceLine } from './bits'
-import { FlowBlock } from './Flow'
-import { usePlainFlow } from './hooks'
+import { ConnectionsBlock } from './ConnectionsBlock'
+import { usePlainInputsOutputs } from './hooks'
 import { NotesSection } from './notes'
 import { RevisionChange } from './RevisionChange'
 import styles from './view.module.css'
@@ -41,7 +41,7 @@ function Lesson({ id, part }: { id: string; part: string }) {
 }
 
 /** What a part takes in and gives out that no connection names, as prose. */
-function Takes({ plain }: { plain: ReturnType<typeof usePlainFlow> }) {
+function Takes({ plain }: { plain: ReturnType<typeof usePlainInputsOutputs> }) {
   return (
     <>
       {(
@@ -65,11 +65,11 @@ function Takes({ plain }: { plain: ReturnType<typeof usePlainFlow> }) {
   )
 }
 
-export function PartView({ board, component }: { board: Board; component: BoardComponent }) {
+export function PartView({ board, component }: { board: Board; component: BoardPart }) {
   const { context } = useCommands()
   const items = board.items.filter((i) => i.about === component.id)
   const group = board.groups.find((g) => g.id === component.group)
-  const plain = usePlainFlow(component.id)
+  const plain = usePlainInputsOutputs(component.id)
   const hasPlain = plain.in.length + plain.out.length > 0
   const frame = () => {
     const camera = context().camera
@@ -96,7 +96,7 @@ export function PartView({ board, component }: { board: Board; component: BoardC
       <RevisionChange target={{ type: 'component', id: component.id }} />
       {component.lesson !== undefined && <Lesson id={component.lesson} part={component.id} />}
       {(component.explanation || hasPlain) && <Explanation source={component.explanation ?? ''} extra={<Takes plain={plain} />} />}
-      <FlowBlock partId={component.id} />
+      <ConnectionsBlock partId={component.id} />
       <OpenItems items={items} />
       <Cited source={component.source} />
       <NotesSection target={{ type: 'component', id: component.id }} />

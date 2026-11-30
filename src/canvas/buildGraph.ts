@@ -1,20 +1,20 @@
 import { MarkerType, Position, type Edge, type EdgeMarker, type Node } from '@xyflow/react'
-import type { Board, BoardRelationship, SourceKind } from '../board/schema'
+import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
 import { groupAreas, GROUP_PADDING, summaryLinesFor } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import type { Link, Mark, Proposal, Reconnect } from '../layer/model'
 import { groupBand } from './bands'
-import { clusterOf, connectionsOf, countPairs } from './bundles'
+import { clusterOf, linesOf, countPairs } from './bundles'
 import { LABEL_GROWTH, LABEL_ROOM, labelFits, pillHeight, pillRect, placeLabel, RunIndex, textArea, type LabelContext } from './labelPlacement'
 import { labelTint } from './labelTint'
 import { cardCorners, freeCorner, type Corner } from './startMarks'
 import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnectionSteps, type EdgeEnds, type Route, type Side } from './routing'
 import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
-import { flowStartsOf, startsLabel } from '../scenarios/starts'
-import { NO_MARKS, type RevisionKind, type RevisionMarks } from './revisionMarks'
+import { walkthroughStartsOf, startsLabel } from '../scenarios/starts'
+import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
 
 /** Edge IDs of the user's links start with this. A board ID cannot contain a colon, so they never clash. */
 export const MANUAL_PREFIX = 'manual:'
@@ -78,7 +78,7 @@ export interface CardData extends Record<string, unknown> {
   startCorner: Corner
   /** How many summary lines fit on the card at its size. */
   summaryLines: number
-  /** What the open revision did to this part, until it is marked reviewed. */
+  /** What the open revision did to this part, until it is marked seen. */
   revision?: RevisionKind | undefined
   /** The revision has just arrived: the card or its tab comes in. */
   arriving?: boolean | undefined
@@ -114,7 +114,7 @@ export interface GroupData extends Record<string, unknown> {
 export interface EdgeData extends Record<string, unknown> {
   relationshipId: string
   label: string
-  kind: BoardRelationship['kind']
+  kind: BoardConnection['kind']
   active: boolean
   highlighted: boolean
   dimmed: boolean
@@ -136,7 +136,7 @@ export interface EdgeData extends Record<string, unknown> {
   /** The user moved an end: the line is drawn where the user wants it, and `ghost` is the original, dimmed. */
   edited: boolean
   ghost?: string
-  /** What the open revision did to this connection, until it is marked reviewed. */
+  /** What the open revision did to this connection, until it is marked seen. */
   revision?: RevisionKind | undefined
   /** Which side of the label the revision's tab sits on: the first that keeps off every card. */
   revisionAt?: TabSide | undefined
@@ -580,8 +580,8 @@ export function assembleGraph(
   far = false,
   /** The state of the notes on each part, for the badge. A part with notes and no entry shows as not sent. */
   noteStates: ReadonlyMap<string, { state: ItemState; count: number }> = new Map(),
-  /** What the open revision added, changed, and removed, until it is marked reviewed. */
-  revision: RevisionMarks = NO_MARKS,
+  /** What the open revision added, changed, and removed, until it is marked seen. */
+  revision: RevisionMarkers = NO_MARKS,
   /** The parts, lines, and ghosts of a revision that has just arrived, which come in. */
   arriving: ReadonlySet<string> = NO_IDS,
 ): { nodes: Node[]; edges: Edge[] } {
@@ -599,7 +599,7 @@ export function assembleGraph(
   const touching = new Set<string>()
   if (softening && bundle) {
     const clusters = clusterOf(board, user.proposals)
-    const all = connectionsOf(board, links, user.reconnects)
+    const all = linesOf(board, links, user.reconnects)
     const pair = countPairs(clusters, all).find((p) => p.a === bundle.a && p.b === bundle.b)
     for (const id of pair?.connectionIds ?? []) bundled.add(id)
     // The parts the connections touch stay. The rest of the two groups steps back with everything else.
@@ -655,10 +655,10 @@ export function assembleGraph(
   )
 
   const groupLabel = new Map(board.groups.map((g) => [g.id, g.label]))
-  const flows = flowStartsOf(board)
+  const startsByPart = walkthroughStartsOf(board)
   const counts = new Map<string, { out: number; in: number }>()
   // A link with an end off the map has no line drawn, so the count on a card leaves it out too.
-  for (const r of connectionsOf(board, links.filter((l) => l.from in rects && l.to in rects), user.reconnects)) {
+  for (const r of linesOf(board, links.filter((l) => l.from in rects && l.to in rects), user.reconnects)) {
     for (const [id, way] of [[r.from, 'out'], [r.to, 'in']] as const) {
       const count = counts.get(id) ?? { out: 0, in: 0 }
       count[way]++
@@ -677,7 +677,7 @@ export function assembleGraph(
   }
   const cards = board.components.map((c) => {
     const rect = rects[c.id] ?? { x: 0, y: 0, width: 0, height: 0 }
-    const starts = flows.get(c.id) ?? NO_STARTS
+    const starts = startsByPart.get(c.id) ?? NO_STARTS
     // The count of notes sits in the top right corner of a card with no lesson, so the start mark keeps out of it.
     const marked = revision.parts.get(c.id)
     const countAtTopRight = (noteCounts.get(c.id) ?? 0) > 0 && c.lesson === undefined

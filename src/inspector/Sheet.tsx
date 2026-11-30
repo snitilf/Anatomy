@@ -59,7 +59,7 @@ export function Sheet({ body, inert = false }: { body: (header: ReactNode) => Re
   const ui = useUiApi()
   const stop = useUi((u) => u.sheet)
   const title = useSidebarTitle()
-  const playing = useAppStore((s) => s.scenario !== undefined)
+  const playing = useAppStore((s) => s.walkthrough !== undefined)
   const selected = useAppStore((s) => (s.selection && s.selection.type !== 'board' ? `${s.selection.type}:${s.selection.id}` : undefined))
   const sheet = useRef<HTMLElement>(null)
   const [height, setHeight] = useState(0)

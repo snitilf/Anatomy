@@ -112,7 +112,7 @@ function ShellBody() {
   useViewSync(boardId)
   useTabTitle()
   const store = useAppStoreApi()
-  const scenario = useAppStore((s) => s.scenario !== undefined)
+  const walkthrough = useAppStore((s) => s.walkthrough !== undefined)
   const dispatch = useAppDispatch()
   const uiApi = useUiApi()
   const sidebar = useUi((u) => u.sidebar)
@@ -143,8 +143,8 @@ function ShellBody() {
 
   // A walkthrough frames its steps in the whole map, so the drawer is out of the way while one starts.
   useEffect(() => {
-    if (scenario && mid) uiApi.setSidebarOpen(false)
-  }, [scenario, mid, uiApi])
+    if (walkthrough && mid) uiApi.setSidebarOpen(false)
+  }, [walkthrough, mid, uiApi])
 
   // Where focus can land on the map: the last place it was, else the selected card, else the first card. In the far view, a group button.
   const onMap = () => {
@@ -183,18 +183,18 @@ function ShellBody() {
     const first = store.getState().board?.scenarios[0]
     if (!first) return
     showView(uiApi, boardId, 'map')
-    dispatch({ type: 'scenarioStarted', id: first.id })
+    dispatch({ type: 'walkthroughStarted', id: first.id })
   }, [boardId, store, uiApi, dispatch])
 
   // After the player closes, focus goes back to the Play button, or to the panel heading if that button is gone.
   useEffect(() => {
-    if (scenario || !wasPlaying.current) return
+    if (walkthrough || !wasPlaying.current) return
     wasPlaying.current = false
     const origin = playOrigin.current
     // A Play button in the drawer is out of reach once the drawer has closed.
     if (origin?.isConnected && !origin.closest('[inert]')) origin.focus()
     else sidebarHeading()?.focus()
-  }, [scenario])
+  }, [walkthrough])
 
   async function openFile(file: File | undefined) {
     if (!file) return
@@ -212,7 +212,7 @@ function ShellBody() {
   const shell = useMemo<ShellActions>(
     () => ({
       openFile: () => input.current?.click(),
-      toOverview: () => {
+      toBoard: () => {
         const selection = store.getState().selection
         if (!selection || selection.type === 'board') return
         restoreFocus.current = true
@@ -220,7 +220,7 @@ function ShellBody() {
       },
       closeWalkthrough: () => {
         wasPlaying.current = true
-        dispatch({ type: 'scenarioStopped' })
+        dispatch({ type: 'walkthroughStopped' })
       },
       playWalkthrough: (id, { next = false } = {}) => {
         // The next walkthrough, played from the bar of the last one, gives focus back where the first one started.
@@ -228,7 +228,7 @@ function ShellBody() {
           const active = document.activeElement
           playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null
         }
-        dispatch({ type: 'scenarioStarted', id })
+        dispatch({ type: 'walkthroughStarted', id })
       },
       playFirstWalkthroughOf: (id) => {
         pendingPlay.current = id
@@ -308,7 +308,7 @@ function ShellBody() {
           data-empty={hasBoard ? undefined : ''}
           data-sidebar={hasBoard && !mid && sidebar.open ? '' : undefined}
           data-drawer-open={hasBoard && mid && drawer && !overview ? '' : undefined}
-          data-playing={scenario ? '' : undefined}
+          data-playing={walkthrough ? '' : undefined}
           data-view={hasBoard ? (overview ? 'overview' : 'map') : undefined}
           style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}
           onFocus={onFocus}
@@ -332,7 +332,7 @@ function ShellBody() {
                       <Canvas />
                     </Suspense>
                   </ChunkBoundary>
-                  {scenario && <WalkthroughBar />}
+                  {walkthrough && <WalkthroughBar />}
                 </div>
                 <Sidebar />
                 {overview &&

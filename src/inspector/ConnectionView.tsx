@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { KIND_WORDS } from '../app/labels'
 import { useAppDispatch, useAppStore } from '../app/store'
-import type { Board, BoardRelationship } from '../board/schema'
+import type { Board, BoardConnection } from '../board/schema'
 import { newId } from '../layer/edits'
 import { Cited, Explanation, Heading, OpenItems, PartLink, PickerValue, Prop, Props, SourceLine } from './bits'
 import { endsOf } from './flowRows'
@@ -22,7 +22,7 @@ function moved(relationshipId: string, end: 'from' | 'to', part: string, id: str
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-export function ConnectionView({ board, relationship: r }: { board: Board; relationship: BoardRelationship }) {
+export function ConnectionView({ board, relationship: r }: { board: Board; relationship: BoardConnection }) {
   const dispatch = useAppDispatch()
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const items = board.items.filter((i) => i.about === r.id)

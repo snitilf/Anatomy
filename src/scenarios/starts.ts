@@ -6,7 +6,7 @@ import type { Board } from '../board/schema'
  * A walkthrough starts at the first thing its first step is about: that part, or the part a connection runs from. A first step
  * about nothing is about the whole board, so that walkthrough has no start and marks no part.
  */
-export function flowStarts(board: Board): Map<string, string[]> {
+export function walkthroughStarts(board: Board): Map<string, string[]> {
   const parts = new Set(board.components.map((c) => c.id))
   const from = new Map(board.relationships.map((r) => [r.id, r.from]))
   const starts = new Map<string, string[]>()
@@ -29,11 +29,11 @@ export function startsLabel(titles: readonly string[]): string {
 
 const cache = new WeakMap<Board, Map<string, string[]>>()
 
-/** `flowStarts` for the board that is open, worked out once per board, so every build of the map hands each card the same list. */
-export function flowStartsOf(board: Board): Map<string, string[]> {
+/** `walkthroughStarts` for the board that is open, worked out once per board, so every build of the map hands each card the same list. */
+export function walkthroughStartsOf(board: Board): Map<string, string[]> {
   let starts = cache.get(board)
   if (!starts) {
-    starts = flowStarts(board)
+    starts = walkthroughStarts(board)
     cache.set(board, starts)
   }
   return starts

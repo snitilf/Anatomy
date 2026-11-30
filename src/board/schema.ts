@@ -198,11 +198,11 @@ export const board = z.strictObject({
 })
 
 export type Board = z.infer<typeof board>
-export type BoardComponent = z.infer<typeof component>
-export type BoardRelationship = z.infer<typeof relationship>
+export type BoardPart = z.infer<typeof component>
+export type BoardConnection = z.infer<typeof relationship>
 export type BoardGroup = z.infer<typeof group>
 export type BoardItem = z.infer<typeof item>
-export type BoardScenario = z.infer<typeof scenario>
+export type BoardWalkthrough = z.infer<typeof scenario>
 export type BoardResponses = z.infer<typeof responses>
 export type BoardResponse = z.infer<typeof response>
 export type Source = z.infer<typeof source>

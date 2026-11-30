@@ -11,27 +11,27 @@ export interface RevisionMark {
   words: string
 }
 
-/** A part the revision removed, drawn faintly where it was until the revision is marked reviewed. */
+/** A part the revision removed, drawn faintly where it was until the revision is marked seen. */
 export interface Ghost {
   id: string
   label: string
   rect: Rect
 }
 
-export interface RevisionMarks {
+export interface RevisionMarkers {
   parts: ReadonlyMap<string, RevisionMark>
   lines: ReadonlyMap<string, RevisionMark>
   ghosts: readonly Ghost[]
 }
 
-export const NO_MARKS: RevisionMarks = { parts: new Map(), lines: new Map(), ghosts: [] }
+export const NO_MARKS: RevisionMarkers = { parts: new Map(), lines: new Map(), ghosts: [] }
 
 /**
  * The markers of the revision that is open: new and changed parts and connections, and the ghosts of removed parts at the
- * places the layer kept for them. Nothing once the changes are marked reviewed, or when the board opened without a
+ * places the layer kept for them. Nothing once the changes are marked seen, or when the board opened without a
  * revision before it.
  */
-export function revisionMarks(board: Board, previous: Board | undefined, changes: BoardDiff | undefined, layer: Pick<Layer, 'placed'> | undefined): RevisionMarks {
+export function revisionMarkers(board: Board, previous: Board | undefined, changes: BoardDiff | undefined, layer: Pick<Layer, 'placed'> | undefined): RevisionMarkers {
   if (!changes || !previous) return NO_MARKS
   const { added, changed, removed } = changes
   if (added.components.length + added.relationships.length + changed.components.length + changed.relationships.length + removed.components.length === 0) return NO_MARKS

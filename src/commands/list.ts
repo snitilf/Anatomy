@@ -70,7 +70,7 @@ import type { Command, CommandContext } from './types'
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
 /** A part or a line is selected, so it has a name and a place on the map. */
 const onTrail = (c: CommandContext) => c.state.board !== undefined && trailOf(c.state.board, c.state.layer, c.state.selection) !== undefined
-const playing = (c: CommandContext) => c.state.scenario !== undefined
+const playing = (c: CommandContext) => c.state.walkthrough !== undefined
 /** The map is the view in front: the Overview page covers it and takes its own keys. */
 const onMap = (c: CommandContext) => c.ui.view === 'map'
 const selected = (c: CommandContext) => (c.state.selection && c.state.selection.type !== 'board' ? c.state.selection : undefined)
@@ -269,7 +269,7 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'review.done',
     group: 'Board',
-    label: 'Mark reviewed',
+    label: 'Mark changes seen',
     icon: CheckCheck,
     keywords: ['revision', 'changes', 'markers', 'seen'],
     visible: (c) => hasChanges(c.state.changes),
@@ -365,14 +365,14 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   {
-    id: 'goto.overview',
+    id: 'goto.board',
     group: 'Go to',
     label: 'Go to Board',
     icon: ArrowLeft,
     keys: ['Escape'],
     visible: (c) => hasBoard(c) && onMap(c),
     enabled: (c) => !playing(c) && selected(c) !== undefined,
-    run: (c) => c.shell.toOverview(),
+    run: (c) => c.shell.toBoard(),
   },
   {
     id: 'view.overview',
@@ -443,7 +443,7 @@ export const COMMANDS: readonly Command[] = [
     icon: ChevronRight,
     keys: ['ArrowRight'],
     visible: playing,
-    run: (c) => c.dispatch({ type: 'scenarioNext' }),
+    run: (c) => c.dispatch({ type: 'walkthroughNext' }),
   },
   {
     id: 'walkthrough.previous',
@@ -452,7 +452,7 @@ export const COMMANDS: readonly Command[] = [
     icon: ChevronLeft,
     keys: ['ArrowLeft'],
     visible: playing,
-    run: (c) => c.dispatch({ type: 'scenarioPrevious' }),
+    run: (c) => c.dispatch({ type: 'walkthroughPrevious' }),
   },
   {
     id: 'walkthrough.close',

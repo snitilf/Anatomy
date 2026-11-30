@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Selection } from '../app/state'
 import type { BoardDiff } from '../layer/diff'
-import { itemsOf, type ArchiveEntry, type Item, type Layer, type Link, type Note } from '../layer/model'
+import { userItemsOf, type ArchiveEntry, type UserItem, type Layer, type Link, type Note } from '../layer/model'
 import { summarizeLayer } from '../layer/status'
 
 /** Items this revision adopted and the app archived. They show with the answers until the next revision. */
@@ -13,7 +13,7 @@ export function adoptedNow(board: Board, layer: Layer): ArchiveEntry[] {
 }
 
 /** Where an item sits, so a press on it selects that on the map. */
-export function selectionOf(entry: Item): Selection {
+export function selectionOf(entry: UserItem): Selection {
   switch (entry.type) {
     case 'note':
       return entry.item.target.type === 'board' ? { type: 'board' } : { type: entry.item.target.type, id: entry.item.target.id }
@@ -28,13 +28,13 @@ export function selectionOf(entry: Item): Selection {
 export const sameSelection = (a: Selection | undefined, b: Selection): boolean => a !== undefined && a.type === b.type && (a.type === 'board' || a.id === (b as { id: string }).id)
 
 /** The items whose answers still wait for a decision: answered, and not kept. */
-export function pendingAnswers(layer: Layer): Item[] {
+export function pendingAnswers(layer: Layer): UserItem[] {
   const kept = new Set(layer.kept)
-  return itemsOf(layer).filter((e) => layer.answers.some((a) => a.id === e.item.id) && !kept.has(e.item.id))
+  return userItemsOf(layer).filter((e) => layer.answers.some((a) => a.id === e.item.id) && !kept.has(e.item.id))
 }
 
 /** The item one step forward or back from `current` in the pending list, wrapping at both ends. Without one, forward starts at the first item and back at the last. */
-export function stepAnswer(pending: readonly Item[], current: string | undefined, move: 1 | -1): Item | undefined {
+export function stepAnswer(pending: readonly UserItem[], current: string | undefined, move: 1 | -1): UserItem | undefined {
   if (pending.length === 0) return undefined
   const at = current === undefined ? -1 : pending.findIndex((e) => e.item.id === current)
   const from = at < 0 ? (move > 0 ? -1 : 0) : at
@@ -44,7 +44,7 @@ export function stepAnswer(pending: readonly Item[], current: string | undefined
 /** What the Review tab lists, each item in one group. */
 export interface ReviewGroups {
   /** The items whose answers wait for a decision. An outdated or removed target shows inside the item, not in a group of its own. */
-  pending: Item[]
+  pending: UserItem[]
   outdated: Note[]
   needsRelinking: Note[]
   brokenLinks: Link[]

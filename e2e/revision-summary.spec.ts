@@ -82,7 +82,7 @@ test('after Send the button waits for the agent, and the revision arrives as a b
   await expect(review.getByRole('region', { name: 'Answers' }).getByText('In the link store.')).toBeVisible()
 })
 
-test('a changed part shows its words before and after in the details, until the changes are marked reviewed', async ({ page }) => {
+test('a changed part shows its words before and after in the details, until the changes are marked seen', async ({ page }) => {
   const board = await openFolder(page)
   const next = structuredClone(board)
   next.revision = 2
@@ -108,10 +108,10 @@ test('a changed part shows its words before and after in the details, until the 
   const goal = panel.getByRole('region', { name: 'Changed in revision 2, before and after' }).getByRole('group', { name: 'Goal' })
   await expect(goal.locator('ins')).toContainText('and count the visits')
 
-  // Mark reviewed clears it.
+  // Mark changes seen clears it.
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await menu.getByRole('combobox').fill('Mark reviewed')
+  await menu.getByRole('combobox').fill('Mark changes seen')
   await page.keyboard.press('Enter')
   await expect(panel.getByRole('region', { name: 'Changed in revision 2, before and after' })).toHaveCount(0)
   await expect(banner(page)).toHaveCount(0)
