@@ -1,0 +1,160 @@
+/// <reference lib="dom" />
+/**
+ * Accessibility checks with axe: the map, the sidebar with its Details and Review panels, and the Overview, in light and dark,
+ * at a wide window and at mid width, where the sidebar is a drawer.
+ * The board has a note in every state, so the Review panel has every group.
+ */
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { expect, test } from './test.ts'
+import { cardTransform, drawerRested, grabbable, open, pickPart, showSidebar } from './helpers.ts'
+import { everyState, seedFolder } from './states.ts'
+
+const WINDOWS = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+] as const
+
+/**
+ * What axe found on the page as it stands, one line per rule with the elements it names.
+ * The words of a line label in the spotlight are left out: while a part is selected, the labels of the lines that do not
+ * touch it step far back on purpose (--spot-label), and show whole again on hover.
+ */
+async function scan(page: Page, surface: string) {
+  const { violations } = await new AxeBuilder({ page }).exclude('[data-faded]').analyze()
+  return violations.map((v) => `${surface}: ${v.id} (${v.impact}) ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 110)}`).join(' | ')}`)
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  for (const size of WINDOWS) {
+    test(`axe finds no violation on the map, the sidebar, and the Overview, ${scheme} at ${size.width}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+      await page.setViewportSize(size)
+      const { text, layer } = await everyState()
+      await seedFolder(page, text, layer)
+      await page.goto('/')
+      await page.getByRole('button', { name: 'Open folder' }).click()
+      await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      const found: string[] = []
+
+      found.push(...(await scan(page, 'map')))
+
+      await showSidebar(page)
+      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+      await sidebar.getByRole('tab', { name: /^Details/ }).click()
+      found.push(...(await scan(page, 'details')))
+      await page.locator('.react-flow__node-card[data-id="web-form"]').click()
+      await expect(sidebar.getByRole('heading', { level: 2, name: 'Web form' })).toBeVisible()
+      await drawerRested(page)
+      found.push(...(await scan(page, 'part')))
+      await sidebar.getByRole('tab', { name: /^Review/ }).click()
+      await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
+      found.push(...(await scan(page, 'review')))
+
+      await page.getByRole('tab', { name: 'Overview' }).click()
+      await expect(page.getByTestId('overview')).toBeVisible()
+      found.push(...(await scan(page, 'overview')))
+
+      expect(found).toEqual([])
+    })
+  }
+}
+
+const REFUND = 'e2e/fixtures/refund-approval.board.json'
+
+/** The every-state board, open on the map in a wide window. */
+async function openStates(page: Page) {
+  await page.setViewportSize(WINDOWS[0])
+  const { text, layer } = await everyState()
+  await seedFolder(page, text, layer)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  await showSidebar(page)
+  return page.getByRole('complementary', { name: 'Sidebar' })
+}
+
+test('an arrow-key move of a card is kept after a reload', async ({ page }) => {
+  await open(page, REFUND)
+  const spot = await grabbable(page, { dx: 40, dy: 0 })
+  await page.mouse.click(spot.x, spot.y)
+  const start = await cardTransform(page, spot.id)
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
+  await expect.poll(() => cardTransform(page, spot.id)).not.toBe(start)
+  const moved = await cardTransform(page, spot.id)
+  // The keys are saved together once they stop.
+  await page.waitForTimeout(1500)
+  await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
+  await page.reload()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  expect(await cardTransform(page, spot.id)).toBe(moved)
+})
+
+test('Skip to map is the first stop on the map and takes focus onto it, and is gone on the Overview', async ({ page }) => {
+  await open(page, REFUND)
+  await page.keyboard.press('Tab')
+  const skip = page.getByRole('button', { name: 'Skip to map' })
+  await expect(skip).toBeFocused()
+  await expect(skip).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('main').locator('.react-flow__node, .react-flow__edge, [data-unit] button, button[data-far-label]').first()).toBeFocused()
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await expect(page.getByTestId('overview')).toBeVisible()
+  await expect(skip).toHaveCount(0)
+})
+
+test('Next and Previous move focus to the card the step is about, and a card says how many connections it has', async ({ page }) => {
+  await open(page, REFUND)
+  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Play Approve and pay' }).click()
+  const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
+  await expect(bar.getByText('Step 1 of 5')).toBeVisible()
+  await bar.getByRole('button', { name: 'Next' }).click()
+  await expect(bar.getByText('Step 2 of 5')).toBeVisible()
+  const focused = page.locator('.react-flow__node:focus')
+  await expect(focused).toHaveCount(1)
+  expect(await focused.getAttribute('aria-description')).toMatch(/\d+ connections?: \d+ out, \d+ in\.$/)
+  const second = await focused.getAttribute('data-id')
+  await page.keyboard.press('ArrowRight')
+  await expect(bar.getByText('Step 3 of 5')).toBeVisible()
+  await expect.poll(() => page.locator('.react-flow__node:focus').getAttribute('data-id')).toBeTruthy()
+  await page.keyboard.press('ArrowLeft')
+  await expect(bar.getByText('Step 2 of 5')).toBeVisible()
+  await expect(page.locator('.react-flow__node:focus')).toHaveAttribute('data-id', second!)
+})
+
+test.describe('focus in the panels after an action takes its row away', () => {
+  test('Still true in Possibly outdated, with no row left, goes to the panel heading', async ({ page }) => {
+    const sidebar = await openStates(page)
+    await sidebar.getByRole('tab', { name: /^Review/ }).click()
+    await sidebar.getByRole('region', { name: 'Possibly outdated' }).getByRole('button', { name: 'Still true' }).click()
+    await expect(sidebar.getByRole('region', { name: 'Possibly outdated' })).toHaveCount(0)
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
+  })
+
+  test('Delete in Needs relinking goes to the next row, then to the panel heading when the group is gone', async ({ page }) => {
+    const sidebar = await openStates(page)
+    await sidebar.getByRole('tab', { name: /^Review/ }).click()
+    const group = sidebar.getByRole('region', { name: 'Needs relinking' })
+    await expect(group.locator('li')).toHaveCount(2)
+    await group.locator('li').first().getByRole('button', { name: 'Delete' }).last().click()
+    await expect(group.locator('li')).toHaveCount(1)
+    await expect(group.locator('li').first().getByRole('button').first()).toBeFocused()
+    await group.getByRole('button', { name: 'Delete' }).click()
+    await expect(group).toHaveCount(0)
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
+  })
+
+  test('Escape in a note field in Details puts focus back on the note\'s Edit button', async ({ page }) => {
+    const sidebar = await openStates(page)
+    await sidebar.getByRole('tab', { name: /^Details/ }).click()
+    await pickPart(page, 'web-form')
+    await showSidebar(page)
+    await sidebar.getByRole('button', { name: 'Edit note' }).click()
+    await expect(sidebar.getByRole('textbox', { name: 'Edit note' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(sidebar.getByRole('textbox', { name: 'Edit note' })).toHaveCount(0)
+    await expect(sidebar.getByRole('button', { name: 'Edit note' })).toBeFocused()
+  })
+})
