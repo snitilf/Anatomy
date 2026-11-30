@@ -80,7 +80,7 @@ export function OverviewPage() {
   const [goalLong, setGoalLong] = useState(false)
   const [coversOpen, setCoversOpen] = useState(false)
   const [excludesOpen, setExcludesOpen] = useState(false)
-  const [kindsOpen, setKindsOpen] = useState<readonly string[]>([])
+  const [, redraw] = useState(0)
   const [wide, setWide] = useState(false)
   const goal = useRef<HTMLParagraphElement>(null)
 
@@ -147,6 +147,7 @@ export function OverviewPage() {
   }, [])
 
   if (!board || !layer) return null
+  const memory = overviewMemory(board.id)
   const change = changeCounts(changes)
   const line = changeLine(change, board.revision)
   const changed = hasChanges(changes)
@@ -337,7 +338,8 @@ export function OverviewPage() {
       </h2>
       <div className={styles.subgroups}>
         {questions.map(({ kind, rows }) => {
-          const open = kindsOpen.includes(kind)
+          const key = `questions:${kind}`
+          const open = memory.expanded.has(key)
           const shown = scopeSlice(rows, QUESTIONS_SHOWN, open)
           return (
             <div key={kind}>
@@ -345,13 +347,19 @@ export function OverviewPage() {
               <ul className={styles.bullets} role="list">
                 {shown.items.map(({ id, text, about }) => (
                   <li key={id}>
-                    <span>{text}</span>
+                    <span dir="auto">{text}</span>
                     {about && (
                       <button
                         type="button"
                         className={clsx(buttons.button, buttons.link, buttons.small, styles.about)}
                         data-row={`question:${id}`}
-                        aria-label={`Show ${about.label} on the map`}
+                        aria-label={
+                          about.selection.type === 'relationship' ? `Show the connection from ${about.label} on the map` : `Show ${about.label} on the map`
+                        }
+                        onMouseEnter={(e) => {
+                          const name = e.currentTarget.firstElementChild
+                          if (name && name.scrollWidth > name.clientWidth) e.currentTarget.title = about.label
+                        }}
                         onClick={() => actions.openOnMap(about.selection, `question:${id}`)}
                       >
                         <span className={styles.aboutLabel} dir="auto">
@@ -367,7 +375,11 @@ export function OverviewPage() {
                   type="button"
                   className={clsx(buttons.button, buttons.link, buttons.small, styles.more)}
                   aria-expanded={open}
-                  onClick={() => setKindsOpen(open ? kindsOpen.filter((k) => k !== kind) : [...kindsOpen, kind])}
+                  onClick={() => {
+                    if (open) memory.expanded.delete(key)
+                    else memory.expanded.add(key)
+                    redraw((n) => n + 1)
+                  }}
                 >
                   {shown.moreLabel}
                 </button>

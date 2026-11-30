@@ -504,6 +504,12 @@
  * room for its focus ring on both sides. */
 .part {
   scroll-margin-block: calc(var(--parts-header) + var(--row-md) + var(--space-1)) var(--space-1);
+  /* A summary that wraps grows the row, and the name, the figures, and the arrow stay on its first line. */
+  align-items: start;
+}
+
+.part > svg:last-of-type {
+  margin-top: calc((var(--leading-md) - 12px) / 2);
 }
 
 .colRight {
@@ -549,6 +555,7 @@
 .partName {
   display: flex;
   align-items: center;
+  min-height: var(--leading-md);
   gap: var(--space-1);
   min-width: 0;
   padding-right: var(--space-2);
@@ -569,6 +576,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  /* The small first line sits centered in the name's line. */
+  margin-block: calc((var(--leading-md) - var(--leading-sm)) / 2);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -583,6 +592,7 @@
 .slot {
   display: inline-flex;
   align-items: center;
+  min-height: var(--leading-md);
   justify-content: flex-end;
   gap: 2px;
   color: var(--fg-3);
@@ -627,6 +637,7 @@
 
   .partSummary {
     grid-area: summary;
+    margin-block: 0;
   }
 
   .slot[data-slot='notes'] {

@@ -231,7 +231,8 @@ const QUESTION_ORDER = ['question', 'unknown', 'assumption'] as const
 /** Every open item of the board by kind, each with what it is about. A connection is named by its two ends. */
 export function questionGroups(board: Board, layer: Layer): QuestionGroup[] {
   const about = (id: string): QuestionRow['about'] => {
-    if (board.components.some((c) => c.id === id)) return { label: partName(board, id) ?? id, selection: { type: 'component', id } }
+    const part = board.components.find((c) => c.id === id)
+    if (part) return { label: part.label, selection: { type: 'component', id } }
     const r = board.relationships.find((x) => x.id === id)
     if (!r) return undefined
     const now = endsOf(layer, r)

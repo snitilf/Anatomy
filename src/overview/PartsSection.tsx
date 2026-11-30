@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight, ChevronRight, CircleHelp, GraduationCap, Search } from 'lucide-react'
-import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import buttons from '../app/buttons.module.css'
 import rowStyles from '../app/rows.module.css'
 import { SourceNote } from '../app/SourceNote'
@@ -18,11 +18,12 @@ interface Props {
   open: (row: PartRow, key: string) => void
 }
 
-/** A summary cut at two lines shows its full text as a tooltip. One that shows whole has none. */
-function titleWhenCut(event: MouseEvent<HTMLElement>, text: string) {
-  const el = event.currentTarget
-  if (el.scrollHeight > el.clientHeight) el.title = text
-  else el.removeAttribute('title')
+/** The tooltip of a row: its name with its counts, and the whole summary once the summary is cut. */
+function rowTitle(row: HTMLElement, base: string, summary: string) {
+  const text = row.querySelector<HTMLElement>('[data-part-summary]')
+  const title = text && text.scrollHeight > text.clientHeight ? [base, summary].filter(Boolean).join('\n') : base
+  if (title) row.title = title
+  else row.removeAttribute('title')
 }
 
 /**
@@ -139,6 +140,7 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
                   const key = `part:${r.id}`
                   const slots = rowSlots(r)
                   const flow = partRowFlowText(r)
+                  const base = flow ? `${r.label} (${flow})` : ''
                   return (
                     <li key={r.id}>
                       <button
@@ -148,7 +150,8 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
                         data-type={r.type}
                         data-id={r.id}
                         data-yours={r.type === 'proposal' || undefined}
-                        title={flow ? `${r.label} (${flow})` : undefined}
+                        title={base || undefined}
+                        onMouseEnter={(e) => rowTitle(e.currentTarget, base, r.summary)}
                         tabIndex={key === stop ? 0 : -1}
                         onClick={() => open(r, key)}
                       >
@@ -158,7 +161,7 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
                           </span>
                           {slots.source && <SourceNote kind={r.source} iconOnly className={styles.sourceMark} />}
                         </span>
-                        <span className={styles.partSummary} data-part-summary="" dir="auto" onMouseEnter={(e) => titleWhenCut(e, r.summary)}>
+                        <span className={styles.partSummary} data-part-summary="" dir="auto">
                           {r.summary}
                         </span>
                         <span className={styles.slot} data-slot="lesson">

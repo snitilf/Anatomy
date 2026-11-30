@@ -94,12 +94,12 @@ test('a part row opens the map with that part selected and the sidebar on it', a
   expect(box!.x + box!.width).toBeLessThan(map.x + map.width)
 })
 
-test('a summary takes two lines before it is cut, and shows its full text as a tooltip only once cut', async ({ page }) => {
+test('a summary takes two lines before it is cut, and the row tooltip adds its full text only once cut', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, WORST)
   await tab(page, 'Overview').click()
-  const summaries = page.getByTestId('overview').locator('[data-part-summary]')
-  const m = await summaries.evaluateAll((els) =>
+  const overview = page.getByTestId('overview')
+  const m = await overview.locator('[data-part-summary]').evaluateAll((els) =>
     els.map((el) => ({
       id: el.closest('[data-row]')!.getAttribute('data-row')!,
       cut: el.scrollHeight > el.clientHeight,
@@ -107,15 +107,58 @@ test('a summary takes two lines before it is cut, and shows its full text as a t
       line: Number.parseFloat(getComputedStyle(el).lineHeight),
     })),
   )
-  const cut = m.find((s) => s.cut)!
-  const whole = m.find((s) => !s.cut)!
+  const cut = m.find((s) => s.cut)
+  const whole = m.find((s) => !s.cut)
   expect(cut, 'a board with long summaries cuts one').toBeDefined()
+  expect(whole, 'a short summary shows whole').toBeDefined()
   for (const s of m) expect(s.height, `${s.id} is at most two lines`).toBeLessThanOrEqual(s.line * 2 + 0.5)
-  const row = (id: string) => page.getByTestId('overview').locator(`[data-row="${id}"] [data-part-summary]`)
-  await row(cut.id).hover()
-  await expect(row(cut.id)).toHaveAttribute('title', /\S/)
-  await row(whole.id).hover()
-  await expect(row(whole.id)).not.toHaveAttribute('title', /.*/)
+  const tooltip = async (id: string) => {
+    const row = overview.locator(`[data-row="${id}"]`)
+    await row.hover()
+    const [title, label, summary] = await Promise.all([
+      row.getAttribute('title'),
+      row.locator('[data-part-title]').textContent(),
+      row.locator('[data-part-summary]').textContent(),
+    ])
+    return { title: title ?? '', label: label!, summary: summary! }
+  }
+  // The row's own tooltip is the name with its counts; a cut summary adds its whole text under it.
+  const long = await tooltip('part:long-nospace')
+  expect(long.title).toBe(`${long.label} (0 in, 1 out)\n${long.summary}`)
+  const short = await tooltip('part:minimal')
+  expect(short.title).toBe(`${short.label} (0 in, 1 out)`)
+})
+
+test('a summary that wraps keeps the name and the Open figure on its first line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const rows = await page
+    .getByTestId('overview')
+    .locator('[data-row^="part:"]')
+    .evaluateAll((els) =>
+      els.map((row) => {
+        const mid = (el: Element) => {
+          const r = el.getBoundingClientRect()
+          return (r.top + r.bottom) / 2
+        }
+        const summary = row.querySelector('[data-part-summary]')!
+        const line = Number.parseFloat(getComputedStyle(summary).lineHeight)
+        const first = summary.getBoundingClientRect().top + line / 2
+        const figure = row.querySelector('[data-slot="open"] svg')
+        return {
+          id: row.getAttribute('data-row')!,
+          lines: Math.round(summary.clientHeight / line),
+          name: mid(row.querySelector('[data-part-title]')!) - first,
+          figure: figure ? mid(figure) - first : 0,
+        }
+      }),
+    )
+  expect(rows.filter((r) => r.lines === 2).length, 'rows whose summary wraps').toBeGreaterThan(0)
+  for (const r of rows) {
+    expect(Math.abs(r.name), `${r.id}: name against the first summary line`).toBeLessThanOrEqual(1)
+    expect(Math.abs(r.figure), `${r.id}: Open figure against the first summary line`).toBeLessThanOrEqual(1)
+  }
 })
 
 test('back at the Overview, the scroll position returns and the row you left from has focus', async ({ page }) => {
@@ -232,7 +275,7 @@ test.describe('Open questions', () => {
     const wide = section.getByRole('listitem').filter({ hasText: 'Claude Code changes often.' })
     await expect(wide).toBeVisible()
     await expect(wide.getByRole('button')).toHaveCount(0)
-    const line = section.getByRole('button', { name: 'Show Context and memory files to Agent loop on the map' })
+    const line = section.getByRole('button', { name: 'Show the connection from Context and memory files to Agent loop on the map' })
     await line.click()
     await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'compaction when nearly full', level: 2 })).toBeVisible()
   })
@@ -255,6 +298,28 @@ test.describe('Open questions', () => {
     await expect(section.getByRole('listitem')).toHaveCount(8)
     await section.getByRole('button', { name: 'Show less' }).click()
     await expect(section.getByRole('listitem')).toHaveCount(5)
+  })
+
+  test('a list left open stays open when the page comes back, with focus on the link you left from', async ({ page }, testInfo) => {
+    const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { items: Item[] }
+    board.items = Array.from({ length: 8 }, (_, i) => ({ id: `q-back-${i}`, kind: 'question', text: `Returning question ${i + 1}.`, about: 'web-form' }))
+    const file = testInfo.outputPath('back.board.json')
+    await writeFile(file, JSON.stringify(board))
+    await open(page, file)
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    const section = overview.locator('[data-section="questions"]')
+    await section.getByRole('button', { name: 'Show all 8' }).click()
+    const sixth = section.locator('[data-row="question:q-back-5"]')
+    await sixth.click()
+    await expect(overview).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('g')
+    await page.keyboard.press('o')
+    await expect(overview).toBeVisible()
+    await expect(section.getByRole('listitem')).toHaveCount(8)
+    await expect(section.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+    await expect(sixth).toBeFocused()
   })
 
   test('a board with no open items has no Open questions section and no count link', async ({ page }) => {
