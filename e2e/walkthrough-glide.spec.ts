@@ -489,8 +489,9 @@ test.describe('with motion', () => {
   test('a line that draws while the camera zooms in is whole when the glide lands', async ({ page }) => {
     // The Anatomy example at 1024 opens in the far view, and its first step zooms in on the agent writing the board file.
     // The window is short, because the map has the whole panel and a taller one would fit the board above the far view.
-    await page.setViewportSize({ width: 1024, height: 576 })
+    await page.setViewportSize({ width: 1024, height: 520 })
     await open(page, 'src/examples/anatomy.board.json')
+    await expect(page.locator('[data-far]')).toHaveCount(1)
     await watchCamera(page)
     await watchDraw(page, 'agent-writes-file')
     const before = await zoomNow(page)
@@ -731,8 +732,9 @@ test.describe('with motion', () => {
   test('a walkthrough that ends glides back to the whole board, even as the bar leaves the map', async ({ page }) => {
     // The Anatomy example at 1024: step 4 of "Open a board" frames in the far view near the edge of the limits, which
     // move when the walkthrough bar goes, so a pull back into the limits could cut the glide to the whole board short.
-    await page.setViewportSize({ width: 1024, height: 576 })
+    await page.setViewportSize({ width: 1024, height: 520 })
     await open(page, 'src/examples/anatomy.board.json')
+    await expect(page.locator('[data-far]')).toHaveCount(1)
     const whole = await zoomNow(page)
     const bar = await play(page, 'Open a board')
     await settled(page)
