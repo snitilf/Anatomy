@@ -225,13 +225,15 @@ test.describe('moving and resizing cards', () => {
       // One undo puts every card back.
       const before = groups
       await page.keyboard.press('ControlOrMeta+z')
-      await settleMap(page)
-      const undone = await areas()
-      for (const b of before) {
-        const now = undone.find((x) => x.id === b.id)!
-        expect(Math.abs(now.left - b.left)).toBeLessThan(2)
-        expect(Math.abs(now.top - b.top)).toBeLessThan(2)
+      // The group areas glide back after the cards, so wait for them to arrive.
+      const drift = async () => {
+        const undone = await areas()
+        return Math.max(...before.map((b) => {
+          const now = undone.find((x) => x.id === b.id)
+          return now ? Math.max(Math.abs(now.left - b.left), Math.abs(now.top - b.top)) : Infinity
+        }))
       }
+      await expect.poll(drift, { message: 'one undo puts every group area back' }).toBeLessThan(2)
     })
   }
 
