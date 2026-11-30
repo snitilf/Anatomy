@@ -180,6 +180,77 @@ test('Between groups lists each pair, opens to its connections, and a connection
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: label, level: 2 })).toBeVisible()
 })
 
+test.describe('Open questions', () => {
+  type Item = { id: string; kind: string; text: string; about?: string }
+  const itemsOf = async (file: string) => (JSON.parse(await readFile(file, 'utf8')) as { items: Item[] }).items
+
+  test('each open item shows its text, and the part it is about opens on the map', async ({ page }) => {
+    const items = await itemsOf(SHORTENER)
+    await open(page, SHORTENER)
+    await tab(page, 'Overview').click()
+    const section = page.getByTestId('overview').locator('[data-section="questions"]')
+    for (const item of items) await expect(section.getByText(item.text, { exact: true })).toBeVisible()
+    await expect(section.locator('[data-row^="question:"]')).toHaveCount(items.filter((i) => i.about).length)
+    await expect(section.getByRole('button', { name: /on parts/ })).toHaveCount(0)
+    const link = section.getByRole('listitem').filter({ hasText: 'How are short codes made' }).getByRole('button')
+    await expect(link).toHaveText('Short code generator')
+    await expect(link).toHaveAccessibleName('Show Short code generator on the map')
+    await link.click()
+    await expect(page.getByTestId('overview')).toHaveCount(0)
+    await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Short code generator', level: 2 })).toBeVisible()
+    await expect(page.locator('.react-flow__node-card[data-id="code-generator"]')).toHaveClass(/selected/)
+  })
+
+  test('an item about a connection names its two ends and opens that connection, and a board-wide item has no link', async ({ page }) => {
+    await open(page, EXAMPLES[0].file)
+    await tab(page, 'Overview').click()
+    const section = page.getByTestId('overview').locator('[data-section="questions"]')
+    const wide = section.getByRole('listitem').filter({ hasText: 'Claude Code changes often.' })
+    await expect(wide).toBeVisible()
+    await expect(wide.getByRole('button')).toHaveCount(0)
+    const line = section.getByRole('button', { name: 'Show Context and memory files to Agent loop on the map' })
+    await line.click()
+    await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'compaction when nearly full', level: 2 })).toBeVisible()
+  })
+
+  test('a kind with more than five items folds the rest behind Show all, and Show less folds them again', async ({ page }, testInfo) => {
+    const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { items: Item[] }
+    board.items = Array.from({ length: 8 }, (_, i) => ({
+      id: `q-fold-${i}`,
+      kind: 'question',
+      text: `Folded question ${i + 1}.`,
+      ...(i % 2 ? { about: 'web-form' } : {}),
+    }))
+    const file = testInfo.outputPath('fold.board.json')
+    await writeFile(file, JSON.stringify(board))
+    await open(page, file)
+    await tab(page, 'Overview').click()
+    const section = page.getByTestId('overview').locator('[data-section="questions"]')
+    await expect(section.getByRole('listitem')).toHaveCount(5)
+    await section.getByRole('button', { name: 'Show all 8' }).click()
+    await expect(section.getByRole('listitem')).toHaveCount(8)
+    await section.getByRole('button', { name: 'Show less' }).click()
+    await expect(section.getByRole('listitem')).toHaveCount(5)
+  })
+
+  test('a board with no open items has no Open questions section and no count link', async ({ page }) => {
+    await open(page, 'e2e/fixtures/sixteen-parts.board.json')
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(overview.locator('[data-section="questions"]')).toHaveCount(0)
+    await expect(overview.getByRole('button', { name: /open question/ })).toHaveCount(0)
+  })
+
+  test('the count under the goal scrolls to the list', async ({ page }) => {
+    await open(page, SHORTENER)
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    await overview.getByRole('button', { name: /open questions?$/ }).click()
+    await expect.poll(async () => (await overview.getByRole('heading', { name: /^Open questions/ }).boundingBox())!.y).toBeLessThan(300)
+  })
+})
+
 test('undo and redo are the first controls of the zoom surface, not the top bar', async ({ page }) => {
   await open(page, SHORTENER)
   await expect(page.getByRole('banner').getByRole('button', { name: 'Undo' })).toHaveCount(0)

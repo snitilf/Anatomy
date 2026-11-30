@@ -707,6 +707,7 @@
  * of the first line. The list keeps the goal's reading measure. */
 .bullets {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   max-width: var(--measure);
   margin: 0;
@@ -728,6 +729,27 @@
 .subgroups:last-child > :last-child > .more:last-child,
 .section > .more:last-child {
   margin-bottom: var(--end-air-link);
+}
+
+/* The part an item is about sits under its text, a link to that part on the map, on the bullet text's edge. */
+.about {
+  display: flex;
+  max-width: 100%;
+  margin-left: calc(var(--space-1) * -1);
+  color: var(--fg-3);
+}
+
+/* A long name is cut inside the link, so the link never widens the page. */
+.aboutLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A section that ends with an item's link keeps the air a link has under it, in place of the air of a last line of text. */
+.subgroups:last-child > :last-child > .bullets:last-child:has(> li:last-child > .about) {
+  padding-bottom: var(--end-air-link);
 }
 
 .bullets li::before {

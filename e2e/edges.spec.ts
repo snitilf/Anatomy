@@ -55,13 +55,17 @@ for (const size of WIDTHS) {
       const overview = await openOverview(page, size, board.file)
       const where = `${board.name} at ${size.name}`
 
-      // Edge A: the meta line's first link, "Show more", and "N more on parts" all sit on the title's text edge.
+      // Edge A: the meta line's first link, "Show more", and the Open questions "Show all" all sit on the title's text edge.
       const edge = await textLeft(overview.getByRole('heading', { level: 1 }))
       expectEdge(await textLeft(overview.locator('[data-row^="meta:"]').first()), edge, `${where}: first meta link`)
       const showMore = overview.getByRole('button', { name: 'Show more' })
       if (await showMore.count()) expectEdge(await textLeft(showMore), edge, `${where}: Show more`)
-      const partsMore = overview.locator('[data-row="questions:parts"]')
-      if (await partsMore.count()) expectEdge(await textLeft(partsMore), edge, `${where}: more on parts`)
+      const questionsMore = overview.locator('[data-section="questions"] button[aria-expanded]')
+      for (let i = 0; i < (await questionsMore.count()); i++) expectEdge(await textLeft(questionsMore.nth(i)), edge, `${where}: Open questions show all`)
+      // The part an open question is about sits on its text, one lead in.
+      const aboutLinks = overview.locator('[data-section="questions"] [data-row^="question:"]')
+      for (let i = 0; i < (await aboutLinks.count()); i++)
+        expectEdge(await textLeft(aboutLinks.nth(i).locator('span')), edge + 20, `${where}: part of an open question`)
       await expectBorderlessLinks(overview, where)
 
       // Edge B: every Start here row's text starts one lead (20) past its heading's text edge, and every row's

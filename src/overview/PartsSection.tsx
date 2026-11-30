@@ -18,8 +18,6 @@ interface Props {
   open: (row: PartRow, key: string) => void
 }
 
-const MODE_WORD = { undecided: 'Undecided', questions: 'With open items' } as const
-
 /**
  * Every part, grouped like Linear's issue list: a sticky header per group that collapses, a filter, a quiet column
  * header row, and rows that answer J, K, and the arrow keys. Enter opens the row on the map. C adds a note to it.
@@ -72,7 +70,7 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
         </h2>
         {filter.mode !== 'all' && (
           <button type="button" className={clsx(buttons.button, buttons.small)} onClick={() => setFilter({ ...filter, mode: 'all' })}>
-            {MODE_WORD[filter.mode]}
+            Undecided
             <span aria-hidden="true"> ×</span>
             <span className="sr-only">, clear</span>
           </button>

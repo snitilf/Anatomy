@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayer } from '../layer/model'
-import { allBoards, urlShortenerBoard } from '../layer/testBoards'
+import { allBoards, claudeCodeBoard, urlShortenerBoard } from '../layer/testBoards'
 import { bundleGroups } from '../canvas/bundles'
 import { innerConnections } from './innerConnections'
 import {
@@ -10,6 +10,7 @@ import {
   filterGroups,
   isGoalClamped,
   partGroups,
+  questionGroups,
   responseLine,
   rowSlots,
   scopeSlice,
@@ -66,11 +67,10 @@ describe('filterGroups', () => {
     expect(filterGroups(groups, { query: 'zzzz', mode: 'all' })).toEqual([])
   })
 
-  it('narrows to undecided parts and to parts with open items', () => {
+  it('narrows to undecided parts', () => {
     const board = urlShortenerBoard()
     const groups = partGroups(board, emptyLayer(board.id), none)
     for (const r of filterGroups(groups, { query: '', mode: 'undecided' }).flatMap((g) => g.rows)) expect(r.source).toBe('agent-proposal')
-    for (const r of filterGroups(groups, { query: '', mode: 'questions' }).flatMap((g) => g.rows)) expect(r.open).toBeGreaterThan(0)
   })
 })
 
@@ -128,6 +128,53 @@ describe('innerConnections', () => {
     )
     const found = innerConnections(board, [], []).find((b) => b.a === `group:${group}`)
     expect(found?.connectionIds.sort()).toEqual(inside.map((r) => r.id).sort())
+  })
+})
+
+describe('questionGroups', () => {
+  it('lists every open item once on every board, by kind, each with the part it is about', () => {
+    for (const board of allBoards()) {
+      const groups = questionGroups(board, emptyLayer(board.id))
+      const rows = groups.flatMap((g) => g.rows)
+      expect(rows.map((r) => r.id).sort()).toEqual(board.items.map((i) => i.id).sort())
+      for (const g of groups) expect(g.rows.map((r) => r.id)).toEqual(board.items.filter((i) => i.kind === g.kind).map((i) => i.id))
+      for (const r of rows) {
+        const item = board.items.find((i) => i.id === r.id)!
+        expect(r.text).toBe(item.text)
+        expect(r.about?.selection.id).toBe(item.about)
+      }
+    }
+  })
+
+  it('names a part by its label and a connection by its two ends, with the ends the user moved', () => {
+    const board = claudeCodeBoard()
+    const part = board.items.find((i) => i.about && board.components.some((c) => c.id === i.about))!
+    const line = board.items.find((i) => i.about && board.relationships.some((r) => r.id === i.about))!
+    const layer = emptyLayer(board.id)
+    const rows = () => questionGroups(board, layer).flatMap((g) => g.rows)
+    expect(rows().find((r) => r.id === part.id)?.about).toEqual({
+      label: board.components.find((c) => c.id === part.about)!.label,
+      selection: { type: 'component', id: part.about },
+    })
+    const relationship = board.relationships.find((r) => r.id === line.about)!
+    const label = (id: string) => board.components.find((c) => c.id === id)!.label
+    expect(rows().find((r) => r.id === line.id)?.about).toEqual({
+      label: `${label(relationship.from)} to ${label(relationship.to)}`,
+      selection: { type: 'relationship', id: relationship.id },
+    })
+    const other = board.components.find((c) => c.id !== relationship.from && c.id !== relationship.to)!
+    layer.reconnects.push({ id: 'edit-moved', relationshipId: relationship.id, from: other.id, createdAt: '2026-01-01T00:00:00.000Z' })
+    expect(rows().find((r) => r.id === line.id)?.about?.label).toBe(`${other.label} to ${label(relationship.to)}`)
+  })
+
+  it('leaves a board-wide item with no part, and a board with no items with no groups', () => {
+    const board = claudeCodeBoard()
+    expect(
+      questionGroups(board, emptyLayer(board.id))
+        .flatMap((g) => g.rows)
+        .some((r) => r.about === undefined),
+    ).toBe(true)
+    expect(questionGroups({ ...board, items: [] }, emptyLayer(board.id))).toEqual([])
   })
 })
 
