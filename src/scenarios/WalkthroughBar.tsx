@@ -60,6 +60,17 @@ export function WalkthroughBar() {
     return () => cancelAnimationFrame(settled)
     // A new walkthrough played from the last step of another starts with focus on Next too.
   }, [running, step?.scenario.id])
+  // Next and Previous move focus to the card the step is about, so a screen reader reads it. The arrow keys keep stepping from there.
+  const stepped = useRef<{ scenario: string; index: number }>(undefined)
+  const walkedTo = step?.focusParts[0]
+  useEffect(() => {
+    const was = stepped.current
+    stepped.current = step ? { scenario: step.scenario.id, index: step.index } : undefined
+    if (!step || !walkedTo || !was || was.scenario !== step.scenario.id || was.index === step.index) return
+    document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(walkedTo)}"]`)?.focus({ preventScroll: true })
+    // The step is the only trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step?.scenario.id, step?.index])
   const quietFocus = useCallback(() => {
     const was = startedFocus.current
     startedFocus.current = false
