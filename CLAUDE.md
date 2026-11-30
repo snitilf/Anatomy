@@ -109,6 +109,7 @@ Do this only when the user asks you to change Anatomy.
 
 - `npm run check` runs the type check, lint, and unit tests.
 - `npm run test:e2e` builds the app and runs the browser tests in Google Chrome.
+- `npm run shots` writes pictures of the main screens, in light and dark at 1440x900 and 1024x768, into the ignored `shots/` folder. Run it by hand after a visual change; CI does not.
 - `npm run schema` rewrites `schema/board.v1.schema.json` from the Zod schema, and `schema/board.v1.fields.txt`, the field list that `anatomy schema` prints.
   Run it after every change to the board schema.
 - `npm run anatomy -- <command>` runs the `anatomy` tool from `bin/anatomy.ts`.
