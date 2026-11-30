@@ -554,16 +554,24 @@
   padding-right: var(--space-2);
 }
 
-.partTitle,
-.partSummary {
+.partTitle {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* A summary takes the room of its column over two lines before it is cut, and its row grows to fit. */
 .partSummary {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .sourceMark {
@@ -619,8 +627,6 @@
 
   .partSummary {
     grid-area: summary;
-    font-size: var(--text-sm);
-    line-height: var(--leading-sm);
   }
 
   .slot[data-slot='notes'] {

@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight, ChevronRight, CircleHelp, GraduationCap, Search } from 'lucide-react'
-import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import buttons from '../app/buttons.module.css'
 import rowStyles from '../app/rows.module.css'
 import { SourceNote } from '../app/SourceNote'
@@ -16,6 +16,13 @@ interface Props {
   total: number
   boardId: string
   open: (row: PartRow, key: string) => void
+}
+
+/** A summary cut at two lines shows its full text as a tooltip. One that shows whole has none. */
+function titleWhenCut(event: MouseEvent<HTMLElement>, text: string) {
+  const el = event.currentTarget
+  if (el.scrollHeight > el.clientHeight) el.title = text
+  else el.removeAttribute('title')
 }
 
 /**
@@ -151,7 +158,7 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
                           </span>
                           {slots.source && <SourceNote kind={r.source} iconOnly className={styles.sourceMark} />}
                         </span>
-                        <span className={styles.partSummary} data-part-summary="" dir="auto">
+                        <span className={styles.partSummary} data-part-summary="" dir="auto" onMouseEnter={(e) => titleWhenCut(e, r.summary)}>
                           {r.summary}
                         </span>
                         <span className={styles.slot} data-slot="lesson">

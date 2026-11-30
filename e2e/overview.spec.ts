@@ -94,6 +94,30 @@ test('a part row opens the map with that part selected and the sidebar on it', a
   expect(box!.x + box!.width).toBeLessThan(map.x + map.width)
 })
 
+test('a summary takes two lines before it is cut, and shows its full text as a tooltip only once cut', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, WORST)
+  await tab(page, 'Overview').click()
+  const summaries = page.getByTestId('overview').locator('[data-part-summary]')
+  const m = await summaries.evaluateAll((els) =>
+    els.map((el) => ({
+      id: el.closest('[data-row]')!.getAttribute('data-row')!,
+      cut: el.scrollHeight > el.clientHeight,
+      height: el.clientHeight,
+      line: Number.parseFloat(getComputedStyle(el).lineHeight),
+    })),
+  )
+  const cut = m.find((s) => s.cut)!
+  const whole = m.find((s) => !s.cut)!
+  expect(cut, 'a board with long summaries cuts one').toBeDefined()
+  for (const s of m) expect(s.height, `${s.id} is at most two lines`).toBeLessThanOrEqual(s.line * 2 + 0.5)
+  const row = (id: string) => page.getByTestId('overview').locator(`[data-row="${id}"] [data-part-summary]`)
+  await row(cut.id).hover()
+  await expect(row(cut.id)).toHaveAttribute('title', /\S/)
+  await row(whole.id).hover()
+  await expect(row(whole.id)).not.toHaveAttribute('title', /.*/)
+})
+
 test('back at the Overview, the scroll position returns and the row you left from has focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 600 })
   await open(page, SHORTENER)
@@ -689,7 +713,7 @@ test.describe('the Overview page order', () => {
     expect(chars).toBeLessThanOrEqual(72)
   })
 
-  test('Parts header row aligns Lesson, Open, and Yours within 1 px, the longest names are whole while Agent loop summary shows >= 48 chars, and part names align with group labels', async ({
+  test('Parts header row aligns Lesson, Open, and Yours within 1 px, the longest names are whole while the Agent loop summary shows whole, and part names align with group labels', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -718,28 +742,16 @@ test.describe('the Overview page order', () => {
     expect(Math.abs(partTitle.x - groupLabel.x)).toBeLessThanOrEqual(1)
 
     // The name column takes its room before the summary does: the longest names are whole, and the Agent loop summary
-    // still shows at least 48 visible characters at 1440px.
+    // shows whole, over at most two lines, at 1440px.
     for (const id of ['your-files', 'context-window']) {
       const cut = await overview.locator(`[data-row="part:${id}"] [data-part-title]`).evaluate((el) => el.scrollWidth > el.clientWidth)
       expect(cut, `${id} name cut short`).toBe(false)
     }
-    const visibleChars = await overview.locator('[data-row="part:agent-loop"] [data-part-summary]').evaluate((el) => {
-      const text = el.textContent ?? ''
-      const style = getComputedStyle(el)
-      const canvas = document.createElement('canvas')
-      const ctx = canvas.getContext('2d')!
-      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-      const maxWidth = el.clientWidth
-      if (ctx.measureText(text).width <= maxWidth) return text.length
-      const ellipsis = ctx.measureText('…').width
-      let fit = 0
-      for (let i = 1; i <= text.length; i++) {
-        if (ctx.measureText(text.slice(0, i)).width + ellipsis <= maxWidth) fit = i
-        else break
-      }
-      return fit
-    })
-    expect(visibleChars).toBeGreaterThanOrEqual(48)
+    const lines = await overview
+      .locator('[data-row="part:agent-loop"] [data-part-summary]')
+      .evaluate((el) => ({ cut: el.scrollHeight > el.clientHeight, lines: Math.round(el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight)) }))
+    expect(lines.cut, 'the Agent loop summary is whole').toBe(false)
+    expect(lines.lines).toBeLessThanOrEqual(2)
   })
 
   test('a clean board has zero raised blocks', async ({ page }) => {

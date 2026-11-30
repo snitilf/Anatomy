@@ -771,7 +771,7 @@ test.describe('the Parts table', () => {
     for (const w of m.words) expect(w.width - w.text, `the header word ${w.word}: room to spare in its column`).toBeGreaterThanOrEqual(1.5)
   })
 
-  test('a right-to-left name or summary keeps its start in view and cuts at its end', async ({ page }) => {
+  test('a right-to-left name or summary keeps its start in view, and a name cuts at its end', async ({ page }) => {
     const overview = await openBoard(page, BOARDS[1]!, { width: 1440, height: 900 })
     const dirs = await overview
       .locator('[data-part-title], [data-part-summary], [data-section="parts"] [class*="groupLabel"]')
@@ -785,11 +785,17 @@ test.describe('the Parts table', () => {
         range.setEnd(el.firstChild!, 1)
         const first = range.getBoundingClientRect()
         const box = el.getBoundingClientRect()
-        return { sel, cut: el.scrollWidth > el.clientWidth, first: { left: first.left, right: first.right }, box: { left: box.left, right: box.right } }
+        return {
+          sel,
+          cut: el.scrollWidth > el.clientWidth,
+          first: { left: first.left, right: first.right },
+          box: { left: box.left, right: box.right },
+        }
       }),
     )
     for (const c of m) {
-      expect(c.cut, `${c.sel} of ar-2 is long enough to cut`).toBe(true)
+      // A summary wraps over two lines, so only the name is long enough to be cut on one line.
+      if (c.sel === '[data-part-title]') expect(c.cut, `${c.sel} of ar-2 is long enough to cut`).toBe(true)
       expect(c.first.left, `${c.sel} of ar-2: its first letter inside the cell`).toBeGreaterThanOrEqual(c.box.left - 0.5)
       expect(c.first.right, `${c.sel} of ar-2: its first letter inside the cell`).toBeLessThanOrEqual(c.box.right + 0.5)
     }
