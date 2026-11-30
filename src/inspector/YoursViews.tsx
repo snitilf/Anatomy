@@ -14,7 +14,7 @@ import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
 import { deletedToast } from '../notes/undoToast'
 import { DangerButton, Group, Heading, PartLink, PickerValue, Prop, Props } from './bits'
-import { FlowBlock } from './Flow'
+import { ConnectionsBlock } from './ConnectionsBlock'
 import { partName } from './names'
 import { answerFor } from './answers'
 import { ItemAnswer } from './notes'
@@ -295,7 +295,7 @@ export function ProposalView({ board, proposal }: { board: Board; proposal: Prop
       <Group name="summary" title="Summary">
         <SavedField label="Summary" bare value={proposal.summary} max={LAYER_LIMITS.partSummary} multiline onSave={(summary) => dispatch({ type: 'proposalChanged', id: proposal.id, change: { summary } })} />
       </Group>
-      <FlowBlock partId={proposal.id} />
+      <ConnectionsBlock partId={proposal.id} />
       <Answer board={board} id={proposal.id} />
       <DeleteButton label="Delete" onDelete={remove} />
     </div>

@@ -14,7 +14,7 @@ export function useGroup(name: string, defaultOpen: boolean): readonly [boolean,
 }
 
 /** The plain inputs and outputs a part lists that no connection names. They read as prose, in the explanation. */
-export function usePlainFlow(partId: string): Record<Side, string[]> {
+export function usePlainInputsOutputs(partId: string): Record<Side, string[]> {
   const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
   if (!board) return { in: [], out: [] }
   const rows = flowRows(board, layer, partId)
