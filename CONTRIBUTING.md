@@ -3,6 +3,9 @@
 These are the rules a reviewer checks a change against.
 Run `npm run check` before you push.
 It runs the type check, the format check, lint, and the unit tests.
+`npm install` also sets up a pre-commit hook that runs the type check, the format check on the staged files, lint, and the unit test next to each staged file.
+CI runs every test.
+Set `SKIP_SIMPLE_GIT_HOOKS=1` to skip the hook for one commit.
 Run `npm run format` to fix formatting ([oxfmt](https://oxc.rs/docs/guide/usage/formatter), configured in `.oxfmtrc.json`).
 Markdown, JSON, HTML, and generated files are not formatted.
 Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so that `git blame` skips the commits that only reformat code.
