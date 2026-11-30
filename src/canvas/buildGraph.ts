@@ -25,6 +25,13 @@ export const MARK_PREFIX = 'mark:'
 
 export { GROUP_PADDING }
 
+/** The end of a card's description: how many connections it has, and how many leave and arrive. Nothing for a card with none. */
+function connectionsLabel(count: { out: number; in: number } | undefined): string {
+  if (!count) return ''
+  const all = count.out + count.in
+  return ` ${all} ${all === 1 ? 'connection' : 'connections'}: ${count.out} out, ${count.in} in.`
+}
+
 /**
  * Every connection joins the same two hidden handles on its cards. The line is drawn from its own path, so it never
  * depends on which side it leaves from. A handle that changed while a card moved made React Flow drop the edge for a frame.
@@ -647,6 +654,14 @@ export function assembleGraph(
 
   const groupLabel = new Map(board.groups.map((g) => [g.id, g.label]))
   const flows = flowStartsOf(board)
+  const counts = new Map<string, { out: number; in: number }>()
+  for (const r of board.relationships) {
+    for (const [id, way] of [[r.from, 'out'], [r.to, 'in']] as const) {
+      const count = counts.get(id) ?? { out: 0, in: 0 }
+      count[way]++
+      counts.set(id, count)
+    }
+  }
   // The line labels as drawn at each label scale, for the cards that carry a start mark. Worked out on the first such card.
   const pills = new Map<number, Rect[]>()
   const labelsAt = (scale: number): Rect[] => {
@@ -703,7 +718,7 @@ export function assembleGraph(
       ariaLabel: groupLabel.get(c.group ?? '') ? `${c.label}, in ${groupLabel.get(c.group ?? '')}` : c.label,
       // After the summary, a part that a walkthrough starts at says so, since the marker on its corner is a picture.
       // A revision marker comes first, so it is heard before the summary it may be about.
-      domAttributes: { 'aria-description': `${marked ? `${marked.words} ` : ''}${starts.length > 0 ? `${c.summary} ${startsLabel(starts)}.` : c.summary}` } as NonNullable<Node['domAttributes']>,
+      domAttributes: { 'aria-description': `${marked ? `${marked.words} ` : ''}${c.summary}${starts.length > 0 ? ` ${startsLabel(starts)}.` : ''}${connectionsLabel(counts.get(c.id))}` } as NonNullable<Node['domAttributes']>,
     } satisfies Node<CardData>)
   })
 

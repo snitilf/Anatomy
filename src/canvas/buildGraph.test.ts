@@ -251,6 +251,20 @@ describe('where a walkthrough starts', () => {
     expect(description('refund-request')).toContain(board.components.find((c) => c.id === 'refund-request')!.summary)
     expect(description('policy-check')).not.toContain('Starts')
   })
+
+  it('ends the description with how many connections a card has, and how many leave and arrive', () => {
+    const board = refundBoard()
+    const { nodes } = buildGraph(board, placeCards(board, { positions: {}, sizes: {} }), undefined)
+    const description = (id: string) => (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
+    for (const c of board.components) {
+      const out = board.relationships.filter((r) => r.from === c.id).length
+      const into = board.relationships.filter((r) => r.to === c.id).length
+      const all = out + into
+      const words = description(c.id)
+      if (all === 0) expect(words).not.toContain('connection')
+      else expect(words.endsWith(`${all} ${all === 1 ? 'connection' : 'connections'}: ${out} out, ${into} in.`)).toBe(true)
+    }
+  })
 })
 
 describe('RunIndex', () => {
