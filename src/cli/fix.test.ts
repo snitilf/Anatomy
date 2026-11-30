@@ -11,7 +11,7 @@ import type { LooseJson } from '../util/json.ts'
 
 // `fmt --fix`: the repairs that cannot change what a board means. It adds a missing part or connection ID made from its
 // name, and turns an ID of the wrong form into a valid one along with every reference to it. Anything it cannot do
-// for certain is reported and left alone, and it writes only a board that is valid afterwards.
+// for certain is reported and left alone, and it never writes a board that is worse than it was.
 
 const BOARD = '.anatomy/board.json'
 const pretty = (board: unknown) => `${JSON.stringify(inSchemaOrder(board), null, 2)}\n`
@@ -263,7 +263,7 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
   it('two parts with the same name and a reference that could mean either', () => {
     const out = refused((b) => {
       b.components.push(part('Worker'), part('Worker'))
-      b.relationships.push(link('api', 'worker'))
+      b.relationships.push(link('api', 'worker', { id: 'api-to-worker' }))
     })
     expect(out).toContain('components[6].id: ')
     expect(out).toContain('components[7].id: ')
@@ -314,17 +314,6 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
     expect(out).toMatch(/components\[8\]\.id: .*A reference names "worker-2", and 2 items/)
   })
 
-  it('names the items in its errors as the file does', () => {
-    const out = refused((b) => {
-      b.components.push(part('Fraud check', { id: 'Fraud Check', group: 'risk' }))
-      b.relationships.push(link('api', 'nope'))
-    })
-    expect(out).toMatch(/^components\[6\]\.group: Component "Fraud Check" is in group "risk", which is not a group on this board\./m)
-    expect(out).toMatch(/^relationships\[5\]\.to: This relationship points to "nope", which is not a component on this board\./m)
-    expect(out).not.toMatch(/fraud-check|api-to-nope/)
-    expect(out.trimEnd().split('\n').at(-1)).toBe('fmt --fix can fix 2 IDs once these errors are gone.')
-  })
-
   it('a part with no label', () => {
     expect(refused((b) => b.components.push({ summary: 'No name.', source }))).toMatch(/components\[6\]\.id: .*no label to make an ID from/)
   })
@@ -364,22 +353,6 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
     refused((b) => b.items.push({ kind: 'question', text: 'Why?' }))
   })
 
-  it('a board that has another error, and says what it will fix once that is gone', () => {
-    const s = setup((b) => {
-      missingIds(b)
-      delete b.components[0].summary
-    })
-    const before = s.map.get(BOARD)
-    const result = s.run('fmt', '--fix')
-    expect(result.code).toBe(1)
-    const lines = result.stdout.trimEnd().split('\n')
-    expect(lines[0]).toBe('.anatomy/board.json: not changed, invalid, 1 error')
-    expect(lines[1]).toMatch(/^components\[0\]\.summary: /)
-    expect(lines.at(-1)).toBe('fmt --fix can fix 2 IDs once these errors are gone.')
-    expect(lines).toHaveLength(3)
-    expect(s.map.get(BOARD)).toBe(before)
-  })
-
   it.each([
     ['text that is not JSON', '{ "format": '],
     ['a JSON file that is not a board', '{"version":"1.0.0","name":"shop","components":[{"label":"A"}]}'],
@@ -394,6 +367,132 @@ describe('fmt --fix leaves alone what it cannot fix for certain', () => {
     const result = s.run('fmt', '--fix')
     expect(result.code).toBe(1)
     expect(result.stdout).toMatch(/^\.anatomy\/board\.json: (not changed, )?invalid, /)
+    expect(s.io.written).toEqual([])
+  })
+})
+
+describe('fmt --fix on a board that has other errors', () => {
+  it('repairs the IDs, writes the board, and lists the errors that are left', () => {
+    const s = setup((b) => {
+      missingIds(b)
+      delete b.components[0].summary
+    })
+    const result = s.run('fmt', '--fix')
+    expect(result.code).toBe(1)
+    expect(result.stdout).toBe(
+      [
+        '.anatomy/board.json: fixed 2 IDs, invalid, 1 error',
+        'components[6].id: added "fraud-check"',
+        'relationships[5].id: added "api-to-fraud-check"',
+        'components[0].summary: Invalid input: expected string, received undefined. The field is missing.',
+        '',
+      ].join('\n'),
+    )
+    expect(s.io.written).toEqual([BOARD])
+    expect(s.board().components[6].id).toBe('fraud-check')
+    expect(s.board().relationships[5].id).toBe('api-to-fraud-check')
+    expect(s.board().components[0].summary).toBeUndefined()
+    // A second run has nothing left to repair, and writes nothing.
+    expect(s.run('fmt', '--fix').stdout).toMatch(/^\.anatomy\/board\.json: not changed, invalid, 1 error\n/)
+    expect(s.io.written).toEqual([BOARD])
+  })
+
+  it('moves every reference with an ID of the wrong form, and names the items in the errors that are left by their new IDs', () => {
+    const s = setup((b) => {
+      b.components.push(part('Fraud check', { id: 'Fraud Check', group: 'risk' }))
+      b.relationships.push(link('api', 'Fraud Check'))
+    })
+    const result = s.run('fmt', '--fix')
+    expect(result.stdout).toBe(
+      [
+        '.anatomy/board.json: fixed 2 IDs, invalid, 1 error',
+        'components[6].id: changed "Fraud Check" to "fraud-check", and 1 reference to it',
+        'relationships[5].id: added "api-to-fraud-check"',
+        'components[6].group: Component "fraud-check" is in group "risk", which is not a group on this board.',
+        '',
+      ].join('\n'),
+    )
+    expect(s.board().relationships[5].to).toBe('fraud-check')
+  })
+
+  it('writes nothing in a dry run, and lists the fixes it would make', () => {
+    const s = setup((b) => {
+      missingIds(b)
+      delete b.components[0].summary
+    })
+    const before = s.map.get(BOARD)
+    const report = JSON.parse(s.run('fmt', '--fix', '--dry-run', '--json').stdout) as Json
+    expect(report).toMatchObject({ valid: false, formatted: false, dryRun: true })
+    expect(report.fixes).toHaveLength(2)
+    expect(s.map.get(BOARD)).toBe(before)
+    expect(s.io.written).toEqual([])
+  })
+
+  it('keeps the rest of the board as it is, and the IDs it cannot repair', () => {
+    const s = setup((b) => {
+      missingIds(b)
+      b.components.push(part('Worker'), part('Worker'))
+      b.relationships.push(link('api', 'worker', { id: 'api-to-worker' }))
+      b.scope.extra = 'kept'
+    })
+    const before = s.board()
+    const result = s.run('fmt', '--fix')
+    expect(result.stdout).toMatch(/^\.anatomy\/board\.json: fixed 2 IDs, invalid, 3 errors\n/)
+    const after = s.board()
+    expect(after.components[7].id).toBeUndefined()
+    expect(after.components[8].id).toBeUndefined()
+    expect(after.scope).toEqual(before.scope)
+    expect(after.components.slice(0, 6)).toEqual(before.components.slice(0, 6))
+  })
+
+  it('writes the repairs when more than 25 errors are reported', () => {
+    const s = setup((b) => {
+      for (let i = 0; i < 30; i++) b.components.push(part(`Extra ${i}`))
+      delete b.components[0].summary
+      b.scenarios[0].title = ''
+    })
+    const result = s.run('fmt', '--fix')
+    expect(result.stdout.split('\n')[0]).toBe('.anatomy/board.json: fixed 30 IDs, invalid, 2 errors')
+    expect(s.io.written).toEqual([BOARD])
+    expect(s.board().components[35].id).toBe('extra-29')
+  })
+
+  it.each([
+    ['a number that is not finite', '1e999'],
+    ['an integer too large to keep', '12345678901234567890'],
+  ])('leaves a board alone when it holds %s', (_name, number) => {
+    const s = setup(
+      missingIds,
+      pretty(Object.assign(baseBoard(), { components: [...baseBoard().components, part('Fraud check')] })).replace('"revision": 3', `"revision": ${number}`),
+    )
+    const before = s.map.get(BOARD)
+    expect(s.run('fmt', '--fix').stdout).toMatch(/^\.anatomy\/board\.json: not changed, invalid, /)
+    expect(s.map.get(BOARD)).toBe(before)
+    expect(s.io.written).toEqual([])
+  })
+
+  it('leaves a board alone when the repaired file would be over the size limit', () => {
+    const s = setup(
+      () => {},
+      oneLine(995_000, (b) => {
+        b.components.push(part('Fraud check'))
+        delete b.components[0].summary
+      }),
+    )
+    const result = s.run('fmt', '--fix')
+    expect(result.stdout).toMatch(/^\.anatomy\/board\.json: not changed, invalid, 2 errors\n/)
+    expect(result.stdout).toContain('fmt --fix can fix 1 ID once these errors are gone.')
+    expect(s.io.written).toEqual([])
+  })
+
+  it('leaves a board alone when the repairs would not leave it better', () => {
+    // 200,000 levels deep is data that cannot be written again.
+    const text = JSON.stringify({ ...baseBoard(), components: [part('A')] }).replace(
+      '"revision":3',
+      `"revision":3,"deep":${'['.repeat(200_000)}${']'.repeat(200_000)}`,
+    )
+    const s = setup(() => {}, text)
+    expect(s.run('fmt', '--fix').stdout).toMatch(/^\.anatomy\/board\.json: not changed, invalid, /)
     expect(s.io.written).toEqual([])
   })
 })
@@ -566,14 +665,24 @@ describe('fmt --fix with other options', () => {
     expect(JSON.parse(setup().run('fmt', '--json').stdout)).toMatchObject({ dryRun: false, formatted: false })
   })
 
-  it('when it fixes nothing, counts the fixes it could make in place of listing them', () => {
+  it('lists the fixes that it made when errors are left', () => {
     const s = setup((b) => {
       b.components.push(part('Worker'), part('Worker'))
       b.relationships.push(link('api', 'worker'))
     })
     const report = JSON.parse(s.run('fmt', '--fix', '--json').stdout) as Json
-    expect(report).toMatchObject({ valid: false, fixable: 1 })
-    expect(report.fixes).toBeUndefined()
+    expect(report).toMatchObject({ valid: false, formatted: true, fixes: [{ path: 'relationships[5].id', id: 'api-to-worker' }] })
+    expect(report.fixable).toBeUndefined()
+    expect(s.io.written).toEqual([BOARD])
+  })
+
+  it('counts the fixes it could make when it writes nothing', () => {
+    const text = JSON.stringify({ ...baseBoard(), components: [part('A')] }).replace(
+      '"revision":3',
+      `"revision":3,"deep":${'['.repeat(200_000)}${']'.repeat(200_000)}`,
+    )
+    const s = setup(() => {}, text)
+    expect(JSON.parse(s.run('fmt', '--fix', '--json').stdout)).toMatchObject({ valid: false, fixable: 1 })
     expect(s.io.written).toEqual([])
   })
 

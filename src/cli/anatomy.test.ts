@@ -65,9 +65,8 @@ describe('validate', () => {
     if (app.ok) return
     const lines = result.stdout.trimEnd().split('\n')
     const real = app.errors.filter((e) => e.code !== 'more-problems')
-    expect(lines).toHaveLength(real.length + 1 + (app.omitted ? 1 : 0))
     real.forEach((e, i) => expect(lines[i + 1]).toContain(clip(`${e.path || '(file)'}: ${e.message}`)))
-    if (app.omitted) expect(lines.at(-1)).toBe(`${app.omitted} more errors are not shown.`)
+    expect(lines.slice(real.length + 1)).toEqual([...(app.omitted ? [`${app.omitted} more errors are not shown.`] : []), ...(app.skipped ? [app.skipped] : [])])
   })
 
   it('gives every problem in the corpus a code', () => {
@@ -75,6 +74,23 @@ describe('validate', () => {
       const report = JSON.parse(runCase(c, ['validate', '--json']).stdout) as { errors: { code?: string }[]; warnings: { code?: string }[] }
       for (const p of [...report.errors, ...report.warnings]) expect(p.code, c.name).toEqual(expect.any(String))
     }
+  })
+
+  it('lists a shape error and a reference error in one run, and says what it could not check', () => {
+    const board = baseBoard()
+    delete board.relationships[0].label
+    board.relationships[0].to = 'databse'
+    board.items.push({ id: 'q-ghost', kind: 'question', text: 'Where is it?', about: 'ghost' })
+    const run = (b: unknown) => runAnatomy(['validate'], memoryIo(new Map([['.anatomy/board.json', JSON.stringify(b)]])))
+    const lines = run(board).stdout.trimEnd().split('\n')
+    expect(lines[0]).toBe('.anatomy/board.json: invalid, 3 errors')
+    expect(lines.slice(1).map((l) => l.split(':')[0])).toEqual(['relationships[0].label', 'relationships[0].to', 'items[1].about'])
+    expect(lines).toHaveLength(4)
+
+    board.relationships[0].id = 'Not An ID'
+    const skipped = run(board).stdout
+    expect(skipped).toContain('Some reference checks were skipped, because the IDs in relationships could not be read.')
+    expect(skipped).not.toContain('items[1].about')
   })
 
   it('exits 1 on warnings only with --strict', () => {

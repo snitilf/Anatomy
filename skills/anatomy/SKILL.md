@@ -39,7 +39,7 @@ They hold the working state of the user.
    Never guess.
 4. Run `node .anatomy/anatomy.mjs validate`.
    Fix every error and read the warnings.
-   If an ID is missing or has the wrong form, run `node .anatomy/anatomy.mjs fmt --fix`, then `validate` again.
+   If an ID is missing or has the wrong form, run `node .anatomy/anatomy.mjs fmt --fix` first, even when other errors remain, then `validate` again.
 
 ## Change a board that exists
 
@@ -51,7 +51,7 @@ The `revise` topic explains the patch format: run `node .anatomy/anatomy.mjs top
 - `node .anatomy/anatomy.mjs outline` lists every part, connection, item, and scenario, one line each.
 - `node .anatomy/anatomy.mjs show <id...>` prints the full JSON of what you name.
 - `node .anatomy/anatomy.mjs validate` checks the board the way the app does.
-- `node .anatomy/anatomy.mjs fmt --fix` adds missing part and connection IDs and corrects IDs of the wrong form.
+- `node .anatomy/anatomy.mjs fmt --fix` adds missing part and connection IDs and corrects IDs of the wrong form, even when other errors remain.
 - If you edit the file by hand, run `node .anatomy/anatomy.mjs fmt --bump` after.
 
 To answer the user, run `node .anatomy/anatomy.mjs feedback` for the open items.
