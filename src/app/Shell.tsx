@@ -146,8 +146,15 @@ function ShellBody() {
     if (scenario && mid) uiApi.setSidebarOpen(false)
   }, [scenario, mid, uiApi])
 
+  // Where focus can land on the map: the last place it was, else the selected card, else the first card. In the far view, a group button.
+  const onMap = () => {
+    const last = lastOnMap.current
+    if (last?.isConnected && last.tabIndex >= 0 && !last.closest('[inert]')) return last
+    const here = [...(main.current?.querySelectorAll<HTMLElement>('.react-flow__node-card, [data-unit] button, button[data-far-label]') ?? [])].filter((el) => el.tabIndex >= 0)
+    return here.find((el) => el.classList.contains('selected')) ?? here[0] ?? null
+  }
   // Where focus goes when the place it was in has gone: the panel heading, or the map when the drawer is closed and out of reach.
-  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ?? main.current?.querySelector<HTMLElement>(MAP_FOCUS) ?? null
+  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ?? onMap()
   const focusIfLost = (target: HTMLElement | null) => {
     const active = document.activeElement
     if (active && active !== document.body) return
@@ -290,7 +297,7 @@ function ShellBody() {
     <CommandsProvider shell={shell}>
       <div className={styles.shell}>
         {hasBoard && !overview && (
-          <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, styles.skip)} onClick={() => main.current?.querySelector<HTMLElement>(MAP_FOCUS)?.focus()}>
+          <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, styles.skip)} onClick={() => onMap()?.focus()}>
             Skip to map
           </button>
         )}
