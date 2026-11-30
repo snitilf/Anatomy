@@ -52,18 +52,29 @@ export interface Spot {
   y: number
 }
 
+/** Waits for the map's first frame, then for the Map tab to match the view it chose, and says which view that was. */
+export async function openedView(page: Page): Promise<'map' | 'overview'> {
+  const map = page.locator('.react-flow')
+  // The map's script loads on its own, so the first frame can be a while on a slow machine.
+  await expect(map).toHaveAttribute('data-opened', /^(map|overview)$/, { timeout: 30_000 })
+  const opened = (await map.getAttribute('data-opened')) as 'map' | 'overview'
+  await expect(page.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', String(opened === 'map'))
+  return opened
+}
+
 export async function open(page: Page, file: string) {
   await page.goto('/')
   await page.getByLabel('Board file').setInputFiles(file)
-  // A crowded board opens on the Overview on a phone, decided at the map's first fit, so give that decision its moment.
+  // A crowded board opens on the Overview on a phone, decided at the map's first fit.
   const mapTab = page.getByRole('tab', { name: 'Map' })
   const overview = page.getByTestId('overview')
   const card = page.locator('.react-flow__node-card').first()
   await expect(mapTab.or(page.getByRole('region', { name: 'Sidebar' })).first()).toBeVisible()
-  await page.waitForTimeout(300)
+  // The first frame says which view it chose, and the tab follows it.
+  const opened = await openedView(page)
   // The Overview page loads on its own script, a moment after the view is chosen, so the tab in front says which
   // way the opening went before the page's content is there.
-  if ((await mapTab.getAttribute('aria-selected')) !== 'true') {
+  if (opened === 'overview') {
     await expect(overview).toBeVisible()
     await mapTab.click()
   }

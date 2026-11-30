@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
-import { open, pickPart } from './helpers.ts'
+import { open, openedView, pickPart } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /*
@@ -164,10 +164,7 @@ async function openWithItems(page: Page) {
 
 /** A crowded or narrow window opens on the Overview. These tests are about the map, so they go there. */
 async function toMap(page: Page) {
-  await expect(page.getByRole('tab', { name: 'Map' }).or(page.getByRole('region', { name: 'Sidebar' })).first()).toBeVisible()
-  await page.waitForTimeout(300)
-  const tab = page.getByRole('tab', { name: 'Map' })
-  if (await page.getByTestId('overview').isVisible()) await tab.click()
+  if ((await openedView(page)) === 'overview') await page.getByRole('tab', { name: 'Map' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
 }
 
