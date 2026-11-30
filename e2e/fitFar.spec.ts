@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, viewport } from './helpers.ts'
+import { open, openStandInFolder, settleMap, viewport, writeStandInFile } from './helpers.ts'
 import { FAR_ENTER } from '../src/canvas/far.ts'
 
 const RP_LOOP = 'src/canvas/fixtures/rp-loop.board.json'
@@ -73,13 +73,10 @@ test('Fit frames the lines of the board that was opened last, not the one before
   expect(outside.bad).toEqual([])
 })
 
-test('Fit after the window grew keeps the far view with its lines inside the map, where the cards alone fit above the far-view zoom', async ({ page }) => {
-  // The 13-part board fits at 0.467 in 1024x768 with its cards alone, and at 0.441 with the far-view lines, so it opens in the near view there.
-  await page.setViewportSize({ width: 1024, height: 700 })
-  await open(page, 'e2e/fixtures/thirteen-parts.board.json')
-  expect((await insideMap(page)).far).toBe(true)
-  await page.setViewportSize({ width: 1024, height: 768 })
-  await page.keyboard.press('Shift+1')
+const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
+
+/** Waits for the view to stop moving. */
+async function still(page: Page) {
   let last = ''
   await expect
     .poll(async () => {
@@ -89,9 +86,43 @@ test('Fit after the window grew keeps the far view with its lines inside the map
       return same
     })
     .toBe(true)
+}
+
+/** The state Fit must leave: the far view, with its lines inside the map, at a zoom below the far-view zoom that the lines were framed at. */
+async function farWithLinesInside(page: Page) {
   const outside = await insideMap(page)
   expect(outside.far).toBe(true)
   expect(outside.bad).toEqual([])
-  // The box holds the lines, so the zoom is below the far-view zoom, as in the view that the resize framed.
-  expect(Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')).toBeLessThan(FAR_ENTER)
+  expect(await zoomOf(page)).toBeLessThan(FAR_ENTER)
+}
+
+// The 13-part board fits at 0.467 in 1024x768 with its cards alone, and at 0.441 with the far-view lines, so it opens in the near view there.
+const THIRTEEN = 'e2e/fixtures/thirteen-parts.board.json'
+
+test('Fit after the window grew keeps the far view with its lines inside the map, where the cards alone fit above the far-view zoom', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 })
+  await open(page, THIRTEEN)
+  expect((await insideMap(page)).far).toBe(true)
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await still(page)
+  await farWithLinesInside(page)
+  await page.keyboard.press('Shift+1')
+  await still(page)
+  await farWithLinesInside(page)
+})
+
+test('Fit after a revision keeps the far view with its lines inside the map, where the cards alone fit above the far-view zoom', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 })
+  const board = await openStandInFolder(page, THIRTEEN)
+  expect((await insideMap(page)).far).toBe(true)
+  const next = structuredClone(board)
+  next.revision += 1
+  next.components[0]!.summary = `${next.components[0]!.summary} Changed in this revision.`
+  await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
+  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${next.revision}:`, { timeout: 15_000 })
+  await page.setViewportSize({ width: 1024, height: 830 })
+  await settleMap(page)
+  await page.keyboard.press('Shift+1')
+  await still(page)
+  await farWithLinesInside(page)
 })

@@ -563,8 +563,10 @@ export function Canvas() {
   // Until the reader first presses, types, or scrolls, so does any other change, such as the hint coming in, or the
   // fonts loading and the map being built again with its labels measured in them. A new revision is not part of it.
   const opening = useRef<{ board: typeof board; open: boolean }>({ board: undefined, open: false })
+  // The board that the camera has framed whole. A board that has not been framed yet takes its level from the zoom alone,
+  // not from the far view of the last board, so the camera's fits of it count the far-view lines only below `FAR_ENTER`.
+  const framedBoard = useRef<string | undefined>(undefined)
   // The zoom below which a fit counts the lines of the far view: a map in the far view stays there up to `FAR_EXIT`.
-  // The camera's own fits leave this out for a board that is opening, which takes its level from the zoom alone.
   const below = far ? FAR_EXIT : FAR_ENTER
   const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize, below), board)
   const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize, below), [baseBounds, routes, mapSize, below])
@@ -610,10 +612,7 @@ export function Canvas() {
       return { ...room, bottom: Math.max(room.bottom ?? 0, bottomFloor.current), zoom: flowRef.current?.getViewport().zoom }
     }
     const current = (): Limits => zoomLimits(boundsRef.current, limitRoom())
-    const belowNow = () => {
-      const opens = opening.current.open || opening.current.board !== viewRef.current?.board
-      return farRef.current && !opens ? FAR_EXIT : FAR_ENTER
-    }
+    const belowNow = () => (farRef.current && framedBoard.current === viewRef.current?.board.id ? FAR_EXIT : FAR_ENTER)
     // The limits with the far-view lines solved now, if the last layout's are still waiting for the browser to be idle.
     // Fit, zooming out, and the wheel ask for these. A card dropped off screen does not, so a drop never solves lines.
     const fresh = (): Limits => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(), belowNow()), limitRoom())
@@ -672,6 +671,7 @@ export function Canvas() {
       release()
       const { limits, room, viewport } = framing(options)
       const at = place(viewport, duration, limits)
+      if (!options.box) framedBoard.current = viewRef.current?.board.id
       last.fitted = options.box ? undefined : { options, at, room, board: viewRef.current?.board.id }
       return at
     }
