@@ -30,7 +30,7 @@ export function startsLabel(titles: readonly string[]): string {
 const cache = new WeakMap<Board, Map<string, string[]>>()
 
 /** `walkthroughStarts` for the board that is open, worked out once per board, so every build of the map hands each card the same list. */
-export function flowStartsOf(board: Board): Map<string, string[]> {
+export function walkthroughStartsOf(board: Board): Map<string, string[]> {
   let starts = cache.get(board)
   if (!starts) {
     starts = walkthroughStarts(board)

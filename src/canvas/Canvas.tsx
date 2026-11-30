@@ -18,7 +18,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
 import { currentStep } from '../scenarios/step'
-import { flowStartsOf } from '../scenarios/starts'
+import { walkthroughStartsOf } from '../scenarios/starts'
 import { toast } from 'sonner'
 import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
@@ -848,7 +848,7 @@ export function Canvas() {
   const farStarts = useMemo<FarStart[]>(
     () =>
       far && board && rectsNow
-        ? [...flowStartsOf(board)].flatMap(([id, titles]) => {
+        ? [...walkthroughStartsOf(board)].flatMap(([id, titles]) => {
             const rect = rectsNow[id]
             return rect ? [{ id, rect, titles, lit: id === selectedPart || stepParts?.has(id) === true }] : []
           })

@@ -13,7 +13,7 @@ import { cardCorners, freeCorner, type Corner } from './startMarks'
 import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnectionSteps, type EdgeEnds, type Route, type Side } from './routing'
 import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
-import { flowStartsOf, startsLabel } from '../scenarios/starts'
+import { walkthroughStartsOf, startsLabel } from '../scenarios/starts'
 import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
 
 /** Edge IDs of the user's links start with this. A board ID cannot contain a colon, so they never clash. */
@@ -655,7 +655,7 @@ export function assembleGraph(
   )
 
   const groupLabel = new Map(board.groups.map((g) => [g.id, g.label]))
-  const flows = flowStartsOf(board)
+  const startsByPart = walkthroughStartsOf(board)
   const counts = new Map<string, { out: number; in: number }>()
   // A link with an end off the map has no line drawn, so the count on a card leaves it out too.
   for (const r of linesOf(board, links.filter((l) => l.from in rects && l.to in rects), user.reconnects)) {
@@ -677,7 +677,7 @@ export function assembleGraph(
   }
   const cards = board.components.map((c) => {
     const rect = rects[c.id] ?? { x: 0, y: 0, width: 0, height: 0 }
-    const starts = flows.get(c.id) ?? NO_STARTS
+    const starts = startsByPart.get(c.id) ?? NO_STARTS
     // The count of notes sits in the top right corner of a card with no lesson, so the start mark keeps out of it.
     const marked = revision.parts.get(c.id)
     const countAtTopRight = (noteCounts.get(c.id) ?? 0) > 0 && c.lesson === undefined
