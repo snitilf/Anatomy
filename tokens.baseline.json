@@ -22,7 +22,7 @@
     "anatomy feedback, three items": { "characters": 385, "tokens": 97 },
     "anatomy feedback --json, three items": { "characters": 402, "tokens": 134 },
     "anatomy outline, corpus board": { "characters": 650, "tokens": 163 },
-    "anatomy outline, example board": { "characters": 2177, "tokens": 545 },
+    "anatomy outline, example board": { "characters": 2474, "tokens": 619 },
     "anatomy stale, one part": { "characters": 97, "tokens": 25 },
     "anatomy show, two parts": { "characters": 451, "tokens": 113 }
   },
