@@ -247,7 +247,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const received = receiveAnswers(action.layer ?? keptLayer ?? emptyLayer(board.id), board, action.now ?? new Date())
       const was = sameBoard ? old : undefined
       const changes = was ? diffBoards(was, board) : undefined
-      // A revision that adds, removes, or changes parts or connections keeps every card where it was drawn (D144).
+      // A revision that adds, removes, or changes parts or connections keeps every card where it was drawn.
       const moves = changes !== undefined && [changes.added, changes.removed, changes.changed].some((c) => c.components.length > 0 || c.relationships.length > 0)
       // Otherwise no ghost is drawn, so the places of removed parts go.
       const placed = was && moves ? placeRevision(received, was, board) : { layer: dropRemovedPlaces(received, board) }

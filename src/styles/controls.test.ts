@@ -5,7 +5,7 @@ import baseline from './controls.baseline.json'
 
 /*
  * One file owns each kind of control: buttons, list rows, and the segmented control. Every other style sheet reaches
- * them through a shared class. This ratchet counts what is left by hand, and each slice that adopts the shared
+ * them through a shared class. This ratchet counts what is left by hand, and each change that adopts the shared
  * classes lowers the numbers in controls.baseline.json. A count may fall; it must not rise.
  */
 const ROOT = resolve(process.cwd(), 'src')

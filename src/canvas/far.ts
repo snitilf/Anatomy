@@ -1,7 +1,7 @@
 import { charWidth } from './textMeasure'
 
 /**
- * The three detail levels on the map (D143):
+ * The three detail levels on the map:
  * - `full`: cards show title, summary, and badges; all lines and labels show.
  * - `title`: cards show their title alone and keep every line and label.
  * - `far`: groups show as named blocks and lines bundle per pair of groups.
@@ -46,7 +46,7 @@ export function nextFar(was: boolean, zoom: number): boolean {
   return was ? zoom < FAR_EXIT : zoom < FAR_ENTER
 }
 
-/** Smallest readable text on screen, in CSS pixels (D143). */
+/** Smallest readable text on screen, in CSS pixels. */
 const MIN_TEXT_PX = 11
 const TITLE_BASE_PX = 13
 const LABEL_BASE_PX = 11

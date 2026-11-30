@@ -179,7 +179,7 @@ const tool = (id: Tool, label: string, icon: Command['icon'], key: string, keywo
   icon,
   keys: [key],
   keywords: ['whiteboard', 'draw', ...keywords],
-  // A phone is for reading and answering (D139): it has no tool bar, so a tool picked there could not be put down again.
+  // A phone is for reading and answering: it has no tool bar, so a tool picked there could not be put down again.
   visible: (c) => hasBoard(c) && !playing(c) && onMap(c) && !onPhone(),
   checked: (c) => c.ui.tool === id,
   run: (c) => {

@@ -608,7 +608,7 @@ const ROUTED_BAND = Math.log(1.3)
 const BACKWARD_COST = 0.05
 /**
  * The map area of the reference laptop window (1440x900, sidebar docked) less the room Fit keeps, and the zooms at which
- * a fitted card shows in full (an 11 px title from a 13 px one) and as a title (D143).
+ * a fitted card shows in full (an 11 px title from a 13 px one) and as a title.
  */
 const REFERENCE = { width: 998, height: 738 }
 const DETAIL_ZOOMS = [0.85, 0.5]

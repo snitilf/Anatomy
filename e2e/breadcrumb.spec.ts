@@ -140,7 +140,7 @@ test('a two-letter folder name leaves no hole before the slash', async ({ page }
 
 /*
  * At a laptop width the part's crumb stays whole, up to 240 px: the board and the group crumbs give up room first, and
- * once they would show only a few letters they fold into one segment (critique T-3). A part inside a group, on the
+ * once they would show only a few letters they fold into one segment. A part inside a group, on the
  * example board and on the longest-text board, at 1280, where the trail has room to unfold, and at 1024, where it folds.
  */
 const LAST_MAX = 240

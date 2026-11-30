@@ -176,7 +176,7 @@ export interface Frame {
   box?: Rect
   padding?: number
   maxZoom?: number
-  /** Whole-board opening frame: fits the parts box centered in the free area (D141). */
+  /** Whole-board opening frame: fits the parts box centered in the free area. */
   readable?: boolean
   /** Never frame below this zoom: a box too big for it shows its top left corner, so text stays readable. */
   floorZoom?: number

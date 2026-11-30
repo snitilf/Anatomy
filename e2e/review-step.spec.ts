@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * Review step-through (M19c): J and K walk the answers that wait for a decision, one card at a time, and the map
+ * Review step-through: J and K walk the answers that wait for a decision, one card at a time, and the map
  * follows each step. Every card carries Keep, Dismiss, and Reply, and each one lands where the round trip needs it.
  */
 import { readFile } from 'node:fs/promises'

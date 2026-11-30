@@ -1,6 +1,6 @@
 import type { Rect } from '../layout/geometry'
 
-/** The mark where a walkthrough starts: a circle this wide on screen, this far in from its corner, in screen pixels (D143: nothing is drawn under its size on screen). */
+/** The mark where a walkthrough starts: a circle this wide on screen, this far in from its corner, in screen pixels (nothing is drawn under its size on screen). */
 export const MARK_PX = 14
 export const MARK_INSET = 4
 /** In the far view a tile is low, so the mark is inset less and may shrink to this many pixels. */

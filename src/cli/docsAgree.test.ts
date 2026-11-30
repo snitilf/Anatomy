@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { agentReadme, SEND_PROMPT } from '../app/agentReadme'
@@ -28,7 +28,6 @@ const docs: Record<string, string> = {
   'anatomy help': help,
   'src/examples/anatomy.board.json': read('src/examples/anatomy.board.json'),
 }
-if (existsSync(join(root, 'AGENTS.md'))) docs['AGENTS.md'] = read('AGENTS.md')
 
 /** The inline code of a text, one string per span. */
 const spans = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!)
@@ -97,9 +96,9 @@ describe('changing a board', () => {
     expect(text, name).toMatch(/fmt --fix/)
   })
 
-  it('has an AGENTS.md that points to the instructions in CLAUDE.md', () => {
-    expect(existsSync(join(root, 'AGENTS.md'))).toBe(true)
-    expect(docs['AGENTS.md']).toContain('CLAUDE.md')
+  it('has an AGENTS.md that is a link to CLAUDE.md', () => {
+    expect(lstatSync(join(root, 'AGENTS.md')).isSymbolicLink()).toBe(true)
+    expect(readlinkSync(join(root, 'AGENTS.md'))).toBe('CLAUDE.md')
   })
 })
 

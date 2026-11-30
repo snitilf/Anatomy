@@ -1,0 +1,116 @@
+# Contributing to Anatomy
+
+These are the rules a reviewer checks a change against.
+Run `npm run check` before you push.
+It runs the type check, lint, and the unit tests.
+Decisions that are costly to reverse are in [docs/adr](docs/adr/README.md).
+Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
+
+## Types
+
+- TypeScript runs in strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+  Do not weaken `tsconfig.app.json`.
+- No `any` and no `@ts-ignore`.
+  A `@ts-expect-error` belongs only in test setup, with the reason on the same line.
+- Cast only after the value is validated, or at a boundary that a schema already guards.
+  Do not cast to quiet the compiler.
+- Use `erasableSyntaxOnly` forms: no enums and no parameter properties.
+- Lint runs with `--deny-warnings`.
+  Fix a warning, do not silence it.
+
+## Data and validation
+
+- Every boundary has a Zod schema: board files, layer files, feedback, patches, and stored data.
+  Use `z.strictObject` so an unknown field is a problem.
+  The one exception is the layer, which is read with tolerance on purpose ([ADR 0003](docs/adr/0003-schema-versioning.md)).
+- Take types from the schema with `z.infer`.
+  Do not write a second type by hand.
+- After a change to the board schema, run `npm run schema` and commit `schema/`.
+  CI fails when the generated files differ.
+- A change to the board format needs a new `schemaVersion` or must keep every old file valid.
+- Stored data is untrusted.
+  Read a board through `parseBoard` and a layer through `readLayer`.
+  Parse any other stored value as `unknown` and check it before use, never with a bare `JSON.parse` and a cast.
+
+## Board files are data
+
+- Never evaluate, import, fetch, or open anything that a board or patch holds ([ADR 0001](docs/adr/0001-board-file-is-data-never-evaluated.md)).
+- Show board text only through the safe Markdown path in `src/text/markdown.tsx`.
+  No `innerHTML`, no `dangerouslySetInnerHTML`.
+- Never use a key from a file as a property name before you check it.
+
+## The user layer
+
+- The app never edits the board, and the agent never edits the layer ([ADR 0002](docs/adr/0002-two-layers-board-and-user-layer.md)).
+- Change a layer only with the pure functions in `src/layer/edits.ts`.
+  Build feedback only with `buildFeedback` in `src/feedback/build.ts`.
+  Write the files through the workspace in `src/workspace/`, which writes only inside `.anatomy/`.
+- Keep IDs stable ([ADR 0006](docs/adr/0006-stable-ids-and-patch-revisions.md)).
+
+## Names and structure
+
+- Use the names in the glossary in code, tests, and copy.
+  Do not add a synonym.
+- The board and the layer use `component` and `relationship`.
+  React Flow's `node` and `edge` stay inside `src/canvas/` and `src/whiteboard/`.
+  Everywhere else, say card, part, connection, or line.
+- Put logic in pure functions with unit tests.
+  Components read from app state and dispatch actions.
+- Follow the dependency table in [docs/architecture.md](docs/architecture.md#modules).
+  A lower module does not import from a higher one.
+
+## Styles and UI
+
+- Every color comes from `src/styles/tokens.css`.
+  No literal color in a component or a style sheet.
+  Use the type, spacing, radius, and shadow tokens before a literal size ([ADR 0007](docs/adr/0007-design-tokens-and-no-color-only-meaning.md)).
+- Never carry meaning by color alone.
+  Add a shape, a glyph, a dash, or a word.
+- Use the shared control classes in `src/app/buttons.module.css`, `rows.module.css`, and `Segmented.tsx`.
+  Do not add a hand-written control style: `src/styles/controls.test.ts` counts them.
+- Check a UI change in light and dark, at a wide and a middle width.
+  Read the screenshots.
+- Write every user-facing string plainly and shortly.
+  Cut copy that restates a label or answers a worry nobody had.
+
+## Tests
+
+- Put a test beside the module as `name.test.ts`.
+  Test through the public interface of the module, not through its private helpers.
+- A test that needs a DOM is a `.test.tsx` file, or its path goes in `domTests` in `vite.config.ts`.
+  A `.test.ts` file that fails with `window is not defined` needs this.
+- Test behavior on many boards, not on one.
+  Do not tune a rule to a single example.
+- In browser tests, wait for a condition (`expect.poll`, `settleMap`, `quiet`).
+  Do not add `waitForTimeout`: `scripts/ci.test.ts` caps them.
+- Never raise a time limit or `FIXED_WAITS`, and never weaken `scripts/ci.test.ts`, to get a change through.
+  Fix the slowness.
+- A pull request must be green in 5 minutes.
+- Update a golden file (`src/cli/corpus.golden.txt`) or `tokens.baseline.json` only when the change is meant.
+  Say so in the pull request.
+
+## Safety
+
+- The app and the dev server listen on `127.0.0.1` only.
+- No network calls, no AI calls, no telemetry, no accounts, and no API keys ([ADR 0005](docs/adr/0005-local-only-no-ai-no-network-no-telemetry.md)).
+- Do not read or write outside what the user opened.
+- A new dependency needs a reason in the pull request.
+  Pin an exact version.
+
+## Documentation
+
+- Write one sentence per line in Markdown.
+- Use short, plain sentences and no em dash.
+- Write a new ADR for a decision that is hard to reverse, surprising, and a real trade-off.
+  Do not edit an old one: supersede it.
+- `docs/authoring-guide.md` is the source of the guide topics that agents read.
+  Change it with care, and keep `src/app/agentReadme.ts` in step.
+
+## Commits and pull requests
+
+- One feature branch per change, and one purpose per commit.
+- Write commits as `type(scope): summary`, for example `fix(layer): keep a note when its part is renamed`.
+- Do not commit to `main`.
+  Open a pull request with the template, and merge only when every check is green.
+- A pull request states what changed and the evidence.
+  A screenshot is the best evidence, then test output, then measured numbers.

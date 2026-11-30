@@ -129,4 +129,5 @@ Do this only when the user asks you to change Anatomy.
   The README core in `src/app/agentReadme.ts` repeats only the rules that every agent must keep.
   Edit both with care, because every agent reads them.
 - `docs/architecture.md` explains the layout, the storage, and the file safety.
+- `CONTRIBUTING.md` holds the coding standards that a reviewer checks, and `docs/adr/` holds the decisions that are costly to reverse.
 - Use a feature branch, write commits as `type(scope): summary`, and run `npm run check` before you push.
