@@ -22,7 +22,7 @@ export interface PlacedRevision {
 /**
  * A new revision of the board opens over this layer, which belongs to `previous`. Every card keeps the place it had, the
  * cards the revision added go beside a neighbor, clear of the user's sticky notes, text, and proposed parts, and the parts
- * it removed keep their places for their ghosts until the revision is marked reviewed. A part the revision moved to
+ * it removed keep their places for their ghosts until the revision is marked seen. A part the revision moved to
  * another group leaves its place, and the user's move of it, and is placed like a new part, beside its new group; its marks
  * go with it. When a new or regrouped part finds no free spot in or beside its group, its group's area would reach over
  * another group, so the board is laid out again as Tidy layout does, and `untidied` is the still layout, one undo away.

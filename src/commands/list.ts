@@ -269,7 +269,7 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'review.done',
     group: 'Board',
-    label: 'Mark reviewed',
+    label: 'Mark changes seen',
     icon: CheckCheck,
     keywords: ['revision', 'changes', 'markers', 'seen'],
     visible: (c) => hasChanges(c.state.changes),

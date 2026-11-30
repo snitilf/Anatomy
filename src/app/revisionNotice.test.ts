@@ -30,7 +30,7 @@ describe('the notice for a new revision', () => {
     expect(summaryLine(state.revisionNotice!)).toBe('Revision 2: 1 answer, 1 changed part.')
   })
 
-  it('stays until the user acts: Dismiss, Mark reviewed, or the next board', () => {
+  it('stays until the user acts: Dismiss, Mark changes seen, or the next board', () => {
     const board = refundBoard()
     const revised = run(open(board), { type: 'boardOpened', board: next(board), warnings: [], previous: board, now })
     expect(revised.revisionNotice).toBeDefined()

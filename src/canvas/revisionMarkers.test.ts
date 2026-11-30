@@ -39,7 +39,7 @@ describe('revisionMarkers', () => {
     expect(marks.ghosts).toEqual([{ id: removed, label: board.components.find((c) => c.id === removed)!.label, rect: was }])
   })
 
-  it('marks nothing once the revision is marked reviewed', () => {
+  it('marks nothing once the revision is marked seen', () => {
     const { second } = revised()
     const reviewed = reducer(second, { type: 'changesDismissed' })
     expect(revisionMarkers(reviewed.board!, reviewed.previousBoard, reviewed.changes, reviewed.layer)).toBe(NO_MARKS)

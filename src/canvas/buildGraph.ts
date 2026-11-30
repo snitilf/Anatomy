@@ -78,7 +78,7 @@ export interface CardData extends Record<string, unknown> {
   startCorner: Corner
   /** How many summary lines fit on the card at its size. */
   summaryLines: number
-  /** What the open revision did to this part, until it is marked reviewed. */
+  /** What the open revision did to this part, until it is marked seen. */
   revision?: RevisionKind | undefined
   /** The revision has just arrived: the card or its tab comes in. */
   arriving?: boolean | undefined
@@ -136,7 +136,7 @@ export interface EdgeData extends Record<string, unknown> {
   /** The user moved an end: the line is drawn where the user wants it, and `ghost` is the original, dimmed. */
   edited: boolean
   ghost?: string
-  /** What the open revision did to this connection, until it is marked reviewed. */
+  /** What the open revision did to this connection, until it is marked seen. */
   revision?: RevisionKind | undefined
   /** Which side of the label the revision's tab sits on: the first that keeps off every card. */
   revisionAt?: TabSide | undefined
@@ -580,7 +580,7 @@ export function assembleGraph(
   far = false,
   /** The state of the notes on each part, for the badge. A part with notes and no entry shows as not sent. */
   noteStates: ReadonlyMap<string, { state: ItemState; count: number }> = new Map(),
-  /** What the open revision added, changed, and removed, until it is marked reviewed. */
+  /** What the open revision added, changed, and removed, until it is marked seen. */
   revision: RevisionMarkers = NO_MARKS,
   /** The parts, lines, and ghosts of a revision that has just arrived, which come in. */
   arriving: ReadonlySet<string> = NO_IDS,

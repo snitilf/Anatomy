@@ -84,7 +84,7 @@ describe('the revision banner', () => {
     expect(ui.store.getState().tab).toBe('review')
     expect(ui.store.getState().sidebar.open).toBe(true)
     expect(screen.queryByRole('status', { name: 'Revision update' })).not.toBeInTheDocument()
-    // The changes themselves stay until they are marked reviewed.
+    // The changes themselves stay until they are marked seen.
     expect(store.store.getState().changes).toBeDefined()
   })
 

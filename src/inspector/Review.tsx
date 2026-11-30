@@ -499,7 +499,7 @@ export function Review() {
   const { board, layer, previous, changes } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })))
   if (!board || !layer) return null
   const { outdated, needsRelinking, brokenLinks } = reviewGroups(board, layer)
-  // The same sentence as the banner. Once the changes are marked reviewed, only the answers are left to count.
+  // The same sentence as the banner. Once the changes are marked seen, only the answers are left to count.
   const line = summaryLine(revisionSummary(hasChanges(changes) ? previous : undefined, board, layer.sent)) ?? `Revision ${board.revision} is open.`
   return (
     <div className={styles.view}>
@@ -531,7 +531,7 @@ export function ReviewFooter() {
     <div className={notes.footer}>
       {decisions > 0 && <span className={notes.footerText}>{decisions} to review</span>}
       <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, notes.footerAction)} onClick={() => dispatch({ type: 'changesDismissed' })}>
-        Mark reviewed
+        Mark changes seen
       </button>
     </div>
   )

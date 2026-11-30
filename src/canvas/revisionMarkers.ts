@@ -11,7 +11,7 @@ export interface RevisionMark {
   words: string
 }
 
-/** A part the revision removed, drawn faintly where it was until the revision is marked reviewed. */
+/** A part the revision removed, drawn faintly where it was until the revision is marked seen. */
 export interface Ghost {
   id: string
   label: string
@@ -28,7 +28,7 @@ export const NO_MARKS: RevisionMarkers = { parts: new Map(), lines: new Map(), g
 
 /**
  * The markers of the revision that is open: new and changed parts and connections, and the ghosts of removed parts at the
- * places the layer kept for them. Nothing once the changes are marked reviewed, or when the board opened without a
+ * places the layer kept for them. Nothing once the changes are marked seen, or when the board opened without a
  * revision before it.
  */
 export function revisionMarkers(board: Board, previous: Board | undefined, changes: BoardDiff | undefined, layer: Pick<Layer, 'placed'> | undefined): RevisionMarkers {

@@ -107,7 +107,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
   )
 })
 
-/** A part the open revision removed: a faint, hollow card with its name struck through, where it was, until the revision is marked reviewed. */
+/** A part the open revision removed: a faint, hollow card with its name struck through, where it was, until the revision is marked seen. */
 export const GhostNode = memo(function GhostNode({ data }: NodeProps<Node<GhostData>>) {
   // The tab stays at full strength, so its word reads as well as the others. Only the card fades.
   return (

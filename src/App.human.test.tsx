@@ -479,7 +479,7 @@ describe('a new version of a board you already have', () => {
     await pick(/^Policy check/)
     expect(panel().queryByRole('region', { name: 'Needs relinking' })).not.toBeInTheDocument()
 
-    fireEvent.click(panel().getByRole('button', { name: 'Mark reviewed' }))
+    fireEvent.click(panel().getByRole('button', { name: 'Mark changes seen' }))
     // With nothing left to review, the Review switch leaves the header and the details show.
     await waitFor(() => expect(panel().queryByRole('tab', { name: /Review/ })).not.toBeInTheDocument())
 
@@ -495,7 +495,7 @@ describe('a new version of a board you already have', () => {
     backToBoard()
     await openFile(first.container, modifiedRefund(), 'refund.json')
     fireEvent.click(await panel().findByRole('tab', { name: /Review/ }))
-    fireEvent.click(await panel().findByRole('button', { name: 'Mark reviewed' }))
+    fireEvent.click(await panel().findByRole('button', { name: 'Mark changes seen' }))
     const relinking = panel().getByRole('region', { name: 'Needs relinking' })
     expect(within(relinking).getByText('Orphan')).toBeInTheDocument()
   })

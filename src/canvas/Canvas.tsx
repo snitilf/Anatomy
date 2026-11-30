@@ -490,9 +490,9 @@ export function Canvas() {
         : undefined,
     [solved, bundlesFor],
   )
-  // What the open revision added, changed, and removed, until it is marked reviewed.
+  // What the open revision added, changed, and removed, until it is marked seen.
   const revision = useMemo(() => (board ? revisionMarkers(board, previousBoard, changes, { placed }) : NO_MARKS), [board, previousBoard, changes, placed])
-  // The ghosts of removed parts are on the map until the revision is marked reviewed, so a fit frames them too.
+  // The ghosts of removed parts are on the map until the revision is marked seen, so a fit frames them too.
   const ghostRects = useMemo(() => revision.ghosts.map((g) => g.rect), [revision])
   const baseBounds = useMemo(
     () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved)), marks, proposals) : undefined),

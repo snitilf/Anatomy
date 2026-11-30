@@ -197,13 +197,13 @@ A card whose new text makes it taller pushes aside the held cards that it now co
 Marks, text, sticky notes, and proposed parts are stored in board coordinates.
 For this reason, the first mark or proposed part also stores where every card is drawn (`holdPlaces`), so a later change to the layout never slides a card out from under them.
 
-The map marks what the revision did until the user marks it reviewed, from the Review tab or the command menu (`revisionMarkers` in `src/canvas/revisionMarkers.ts`).
+The map marks what the revision did until the user marks the changes seen, from the Review tab or the command menu (`revisionMarkers` in `src/canvas/revisionMarkers.ts`).
 A new or changed part carries a tab across the top edge of its card with the word New or Changed.
 A new or changed connection carries the same tab against its label: above it, or below, left, or right when a card is in the way (`tabSide`).
 New is solid ink and Changed is outlined, so the two differ without color, and the word says it in any case.
 A part that the revision removed stays as a ghost where it was: a faint, hollow card with its name struck through and the tab Removed.
 A ghost takes no pointer and no focus, and a fit frames it with the cards.
-When the revision is marked reviewed, or the board opens again with no revision before it, the places of removed parts go too, from the layer and from its undo history, so they hold no new card off.
+When the revision is marked seen, or the board opens again with no revision before it, the places of removed parts go too, from the layer and from its undo history, so they hold no new card off.
 For a screen reader, the description of a part and the name of a connection start with the same words, for example "Changed in revision 2: summary."
 The far view reads groups, so it shows no tabs and no ghosts.
 

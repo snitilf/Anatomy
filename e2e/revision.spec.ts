@@ -147,8 +147,8 @@ for (const file of BOARDS) {
     expect(look.opacity).toBeLessThan(0.7)
     expect(look.at).toBe(`translate(${before[removed.id]!.x}px, ${before[removed.id]!.y}px)`)
 
-    // Mark reviewed clears every marker and the ghost, and moves nothing.
-    await command(page, 'Mark reviewed')
+    // Mark changes seen clears every marker and the ghost, and moves nothing.
+    await command(page, 'Mark changes seen')
     await expect(page.locator('[data-revision], [data-edge-revision]')).toHaveCount(0)
     await expect(ghost).toHaveCount(0)
     await expect(added).not.toHaveAttribute('aria-description', /^New in revision/)

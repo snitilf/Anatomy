@@ -606,7 +606,7 @@
 
 /*
  * A part the revision removed: hollow and faint where it was, its name struck through. A solid edge, not the dashed one of a
- * proposal. It takes no pointer and no focus; it goes when the revision is marked reviewed.
+ * proposal. It takes no pointer and no focus; it goes when the revision is marked seen.
  */
 .ghost {
   box-sizing: border-box;
