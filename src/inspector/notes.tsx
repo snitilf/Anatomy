@@ -18,7 +18,6 @@ import { deletedToast } from '../notes/undoToast'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { noteState } from '../status/state'
 import { answerFor, targetItems } from './answers'
-import { useCommands } from '../commands/context'
 import { formatKeys } from '../commands/keys'
 import { Group, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
@@ -249,7 +248,6 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   const { choose, scrollRef, recentNoteId } = usePanel()
   const itemRef = useRef<HTMLLIElement>(null)
   const handOn = useHandFocusOn(itemRef)
-  const { context } = useCommands()
   const [editing, setEditing] = useState(false)
   const status = noteStatus(board, note)
   const Icon = note.kind === 'note' ? StickyNote : CircleHelp
@@ -295,9 +293,10 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
             <NoteEditor
               note={note}
               onClose={() => {
+                const after = handOn()
                 setEditing(false)
-                // The field is gone, so focus goes to the button that opens it again.
-                context().shell.keepFocus(() => itemRef.current?.querySelector<HTMLElement>('button[aria-label^="Edit"]'))
+                // The field is gone, so focus goes to the button that opens it again, or to the next row if a save took the note out of its list.
+                after('button[aria-label^="Edit"]')
               }}
             />
           ) : (

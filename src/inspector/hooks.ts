@@ -35,6 +35,7 @@ export function useHandFocusOn(item: RefObject<HTMLElement | null>) {
     const rows: Element[] = [...(group?.querySelectorAll('li') ?? [])]
     const at = row ? rows.indexOf(row) : -1
     const next = rows[at + 1] ?? rows[at - 1]
-    return () => context().shell.keepFocus(() => (row?.isConnected ? row : next)?.querySelector('button') ?? group?.querySelector<HTMLElement>('h3 button'))
+    // An item that stays gives focus to `own`, a button in its row.
+    return (own = 'button') => context().shell.keepFocus(() => (row?.isConnected ? row.querySelector<HTMLElement>(own) : next?.querySelector('button')) ?? group?.querySelector<HTMLElement>('h3 button'))
   }
 }
