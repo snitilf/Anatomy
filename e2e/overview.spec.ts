@@ -204,6 +204,19 @@ test('undo and redo are the first controls of the zoom surface, not the top bar'
   await expect(redo).toBeDisabled()
 })
 
+test('Cmd or Ctrl with Enter adds a question right after a click on the Question choice', async ({ page }) => {
+  await open(page, SHORTENER)
+  await page.locator('.react-flow__node-card').first().click()
+  const composer = page.locator('[data-composer]')
+  await composer.fill('Where does this one live?')
+  await page.getByRole('radio', { name: 'Question' }).click()
+  await expect(composer).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(composer).toHaveValue('')
+  await expect(page.getByRole('complementary').getByRole('listitem').filter({ hasText: 'Where does this one live?' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Question' })).toBeChecked()
+})
+
 test('the Parts count is the number of rows, with the new parts the user proposed', async ({ page }) => {
   await open(page, SHORTENER)
   await page.keyboard.press('n')
