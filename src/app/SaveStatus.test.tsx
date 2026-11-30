@@ -1,19 +1,16 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { refundBoard } from '../layer/testBoards'
-import { SaveStatus } from './SaveStatus'
+import { StorageError } from '../workspace/db'
+import { SaveAlert, SaveStatus } from './SaveStatus'
 import { AppStoreContext, createAppStore } from './store'
 import { WorkspaceContext, type SaveState, type WorkspaceApi } from './workspaceContext'
-import { useContext } from 'react'
+import { useContext, type ReactNode } from 'react'
 
-function Harness({ save }: { save: SaveState }) {
+function Harness({ save, children = <SaveStatus /> }: { save: SaveState; children?: ReactNode }) {
   const base = useContext(WorkspaceContext)
   const api: WorkspaceApi = { ...base, save }
-  return (
-    <WorkspaceContext.Provider value={api}>
-      <SaveStatus />
-    </WorkspaceContext.Provider>
-  )
+  return <WorkspaceContext.Provider value={api}>{children}</WorkspaceContext.Provider>
 }
 
 function app() {
@@ -58,5 +55,38 @@ describe('the save status', () => {
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     view.unmount()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  describe('at phone width', () => {
+    const real = window.matchMedia
+    beforeEach(() => {
+      window.matchMedia = (query: string) => ({ ...real(query), matches: true }) as MediaQueryList
+    })
+    afterEach(() => {
+      window.matchMedia = real
+    })
+
+    it('leaves the failed save to the notices, and the alert there says the reason in words', () => {
+      const error = new StorageError('quota', 'full')
+      const tree = app()
+      const view = render(tree({ kind: 'error', error }))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      view.unmount()
+      const store = createAppStore()
+      store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [] })
+      render(
+        <AppStoreContext.Provider value={store}>
+          <Harness save={{ kind: 'error', error }}>
+            <SaveAlert place="notices" />
+          </Harness>
+        </AppStoreContext.Provider>,
+      )
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent('Not saved.')
+      expect(screen.getByText('This browser is out of storage space.')).not.toHaveClass('sr-only')
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Download a copy' })).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument()
+    })
   })
 })

@@ -224,3 +224,36 @@ export async function linkPair(page: Page): Promise<Pair> {
   if (!pair) throw new Error('no pair of cards can be linked on this board')
   return pair
 }
+
+/**
+ * Makes every IndexedDB write throw the error a full browser throws, so the next save fails with "out of storage space".
+ * Reads keep working. `allowStorageWrites` undoes it, so a retry can succeed.
+ */
+export async function failStorageWrites(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __realPut?: IDBObjectStore['put'] }
+    w.__realPut ??= IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function put() {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    }
+  })
+}
+
+export async function allowStorageWrites(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __realPut?: IDBObjectStore['put'] }
+    if (w.__realPut) IDBObjectStore.prototype.put = w.__realPut
+  })
+}
+
+/** A write that fails: the next note is saved to storage that refuses it. The "Not saved" alert is up when this returns. */
+export async function failASave(page: Page) {
+  await failStorageWrites(page)
+  const phone = (page.viewportSize()?.width ?? 1440) <= 760
+  if (phone) await page.locator('.react-flow__node-card').first().click()
+  else await page.keyboard.press('c')
+  const composer = page.locator('[data-composer]')
+  await composer.fill('A note that cannot be saved')
+  await composer.press('ControlOrMeta+Enter')
+  await expect(page.getByText('Not saved')).toBeVisible()
+}
