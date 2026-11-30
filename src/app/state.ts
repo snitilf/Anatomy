@@ -249,14 +249,18 @@ export function reducer(state: AppState, action: Action): AppState {
       const keptLayer = sameBoard && state.layer?.boardId === board.id ? state.layer : undefined
       // The agent's answers in this revision go next to the user's items, and adopted items that landed are archived.
       const received = receiveAnswers(action.layer ?? keptLayer ?? emptyLayer(board.id), board, action.now ?? new Date())
-      const was = sameBoard ? old : undefined
+      // The changes are measured from the board the reader last marked seen, which the layer keeps across reloads and restarts.
+      const reviewed = received.reviewed?.id === board.id ? received.reviewed : undefined
+      const was = reviewed ?? (sameBoard ? old : undefined)
       const changes = was ? diffBoards(was, board) : undefined
       // A revision that adds, removes, or changes parts or connections keeps every card where it was drawn.
       const moves =
         changes !== undefined && [changes.added, changes.removed, changes.changed].some((c) => c.components.length > 0 || c.relationships.length > 0)
       // Otherwise no ghost is drawn, so the places of removed parts go.
       const placed = was && moves ? placeRevision(received, was, board) : { layer: dropRemovedPlaces(received, board) }
-      const layer = placed.layer
+      // Until the reader marks the changes seen, the layer keeps the board they are measured from.
+      const baseline = moves || changes?.boardChanged ? was : board
+      const layer = placed.layer.reviewed === baseline ? placed.layer : { ...placed.layer, reviewed: baseline }
       // A new revision is a barrier: undo never reaches back into the version before it. When the layout was tidied to make
       // room for a new part, one undo goes back to the still layout, with that part where it found a place.
       const history = placed.untidied ? remember(emptyHistory, placed.untidied) : emptyHistory
@@ -289,7 +293,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const { changes: _c, revisionNotice: _n, ...rest } = state
       const board = state.board
       if (!state.layer || !board) return rest
-      const clean = (l: Layer) => dropRemovedPlaces(l, board)
+      const clean = (l: Layer): Layer => ({ ...dropRemovedPlaces(l, board), reviewed: board })
       return { ...rest, layer: clean(state.layer), history: { past: state.history.past.map(clean), future: state.history.future.map(clean) } }
     }
     case 'revisionNoticeDismissed': {

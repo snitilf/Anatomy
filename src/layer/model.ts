@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LIMITS as BOARD_LIMITS } from '../board/schema'
+import { LIMITS as BOARD_LIMITS, board as boardSchema } from '../board/schema'
 
 /**
  * The user layer, version 2: everything the user adds on top of a board.
@@ -216,6 +216,12 @@ export const layerSchema = z.object({
   /** The answers the user kept, by item ID. The answer stays next to its item and stops waiting in the Review tab. */
   kept: keptIds,
   sent: sent.optional(),
+  /**
+   * The board as the reader last had it in front of them: the board itself once its changes are marked seen, or the revision
+   * before the ones still to review. A board that opens over it is measured from it, so a reload or a restart keeps the
+   * changes marked. A stored board that fails the board schema is left out, and the next open starts a new one.
+   */
+  reviewed: boardSchema.optional().catch(undefined),
 })
 
 export type Layer = z.infer<typeof layerSchema>

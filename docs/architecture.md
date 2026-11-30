@@ -204,7 +204,8 @@ A new or changed connection carries the same tab against its label: above it, or
 New is solid ink and Changed is outlined, so the two differ without color, and the word says it in any case.
 A part that the revision removed stays as a ghost where it was: a faint, hollow card with its name struck through and the tab Removed.
 A ghost takes no pointer and no focus, and a fit frames it with the cards.
-When the revision is marked seen, or the board opens again with no revision before it, the places of removed parts go too, from the layer and from its undo history, so they hold no new card off.
+When the revision is marked seen, the places of removed parts go too, from the layer and from its undo history, so they hold no new card off.
+The layer keeps the board that was last marked seen (`reviewed`), and every board that opens over the layer is measured from it, so the marks survive a reload and a revision written while the app was closed.
 For a screen reader, the description of a part and the name of a connection start with the same words, for example "Changed in revision 2: summary."
 The far view reads groups, so it shows no tabs and no ghosts.
 
@@ -784,7 +785,7 @@ The app uses these files in the folder:
 | File | Written by | Purpose |
 | --- | --- | --- |
 | `.anatomy/board.json` | The agent | The board. The app only reads it. |
-| `.anatomy/layer.json` | The app | The user layer, saved a moment after each change. |
+| `.anatomy/layer.json` | The app | The user layer, saved a moment after each change. It also holds `reviewed`, the board the reader last marked seen, so a board that opens over it is measured from it. |
 | `.anatomy/layer.backup.json` | The app | A layer file that the app cannot read, kept before a new one starts. |
 | `.anatomy/feedback.json` | The app | What the user sends to the agent. |
 | `.anatomy/README.md` | The app | The short core for agents: the files, the commands, the rules an agent must keep, and the topic index. |

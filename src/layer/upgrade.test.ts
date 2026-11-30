@@ -69,6 +69,15 @@ describe('readLayer', () => {
 })
 
 describe('a layer from a later version', () => {
+  it('keeps the reviewed board, on every board, and leaves out one that is not a board', () => {
+    for (const board of allBoards()) {
+      const read = readLayer(JSON.parse(JSON.stringify({ ...emptyLayer(board.id), reviewed: board })) as unknown)
+      expect(read).toEqual({ ok: true, layer: { ...emptyLayer(board.id), reviewed: board } })
+    }
+    const broken = readLayer({ ...emptyLayer('refund-approval'), reviewed: { format: 'anatomy-board', title: 5 } })
+    expect(broken).toEqual({ ok: true, layer: emptyLayer('refund-approval') })
+  })
+
   it('opens with the fields this version does not know left out, and still checks the ones it knows', () => {
     const later = { ...emptyLayer('refund-approval'), somethingNew: { a: 1 } }
     const read = readLayer(later)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clone, refundBoard } from '../layer/testBoards'
-import { emptyLayer, type Mark } from '../layer/model'
+import { emptyLayer, serializeLayer, type Layer, type Mark } from '../layer/model'
+import { readLayer } from '../layer/upgrade'
 import { HISTORY_LIMIT } from './history'
 import { bundleGroups } from '../canvas/bundles'
 import { bundleSelection, initialState, reducer, type Action, type AppState } from './state'
@@ -12,7 +13,7 @@ const now = new Date('2026-01-01T00:00:00.000Z')
 describe('reducer', () => {
   it('opens a board with an empty layer that stores no positions', () => {
     const state = opened()
-    expect(state.layer).toEqual(emptyLayer(refundBoard().id))
+    expect(state.layer).toEqual({ ...emptyLayer(refundBoard().id), reviewed: refundBoard() })
     expect(state.changes).toBeUndefined()
   })
 
@@ -50,6 +51,76 @@ describe('reducer', () => {
     expect(state.previousBoard?.revision).toBe(1)
     expect(state.changes?.added.components).toEqual(['brand-new'])
     expect(state.changes?.changed.components).toContain(first)
+  })
+
+  describe('changes that wait for the reader', () => {
+    const revision = (n: number) => {
+      const next = clone(refundBoard())
+      next.revision = n
+      next.components[0]!.summary = `Summary ${n}.`
+      next.components.push({ ...clone(next.components[1]!), id: `added-${n}`, label: `Added ${n}` })
+      return next
+    }
+    /** What a reload does: the layer comes back from its file, and no board is open. */
+    const reload = (state: AppState, board: AppState['board']): AppState =>
+      reducer(initialState, { type: 'boardOpened', board: board!, layer: readStored(state.layer!), warnings: [] })
+    const readStored = (layer: Layer): Layer => {
+      const read = readLayer(JSON.parse(serializeLayer(layer)) as unknown)
+      if (!read.ok) throw new Error('the layer did not read back')
+      return read.layer
+    }
+
+    it('measures a board that opens over the stored layer from the board the reader last saw', () => {
+      const seen = opened()
+      const written = revision(2)
+      const state = reload(seen, written)
+      expect(state.previousBoard?.revision).toBe(1)
+      expect(state.changes?.added.components).toEqual(['added-2'])
+      expect(state.changes?.changed.components).toContain(refundBoard().components[0]!.id)
+      expect(state.revisionNotice).toBeDefined()
+    })
+
+    it('keeps the changes marked across reloads until they are marked seen', () => {
+      let state = reducer(opened(), { type: 'boardOpened', board: revision(2), warnings: [] })
+      state = reload(state, revision(2))
+      state = reload(state, revision(2))
+      expect(state.previousBoard?.revision).toBe(1)
+      expect(state.changes?.added.components).toEqual(['added-2'])
+      state = reducer(state, { type: 'changesDismissed' })
+      expect(state.changes).toBeUndefined()
+      state = reload(state, revision(2))
+      expect(state.changes?.added.components).toEqual([])
+      expect(state.revisionNotice).toBeUndefined()
+    })
+
+    it('keeps every change since the last seen board when another revision lands before they are seen', () => {
+      let state = reducer(opened(), { type: 'boardOpened', board: revision(2), warnings: [] })
+      const third = revision(3)
+      third.components.push({ ...clone(third.components[1]!), id: 'added-2', label: 'Added 2' })
+      state = reducer(state, { type: 'boardOpened', board: third, warnings: [], previous: state.board })
+      expect(state.previousBoard?.revision).toBe(1)
+      expect(state.changes?.added.components).toEqual(['added-3', 'added-2'])
+    })
+
+    it('puts the cards in the same places when the changes open again', () => {
+      const first = reducer(opened(), { type: 'boardOpened', board: revision(2), warnings: [] })
+      const again = reload(first, revision(2))
+      expect(again.layer?.placed).toEqual(first.layer?.placed)
+      expect(again.layer?.positions).toEqual(first.layer?.positions)
+    })
+
+    it('starts from the board itself when the layer holds no reviewed board', () => {
+      const { reviewed: _gone, ...bare } = opened().layer!
+      const state = reducer(initialState, { type: 'boardOpened', board: revision(2), layer: bare, warnings: [] })
+      expect(state.changes).toBeUndefined()
+      expect(state.layer?.reviewed?.revision).toBe(2)
+    })
+
+    it('ignores a reviewed board that belongs to another board', () => {
+      const other = { ...clone(refundBoard()), id: 'other-board' }
+      const state = reducer(initialState, { type: 'boardOpened', board: revision(2), layer: { ...opened().layer!, reviewed: other }, warnings: [] })
+      expect(state.changes).toBeUndefined()
+    })
   })
 
   it('takes in the answers of a new revision: adopted items that landed are archived, the rest keep their answer', () => {
@@ -96,7 +167,7 @@ describe('reducer', () => {
     const board = refundBoard()
     const layer = { ...emptyLayer(board.id), positions: { [board.components[0]!.id]: { x: 5, y: 6 } } }
     const state = reducer(initialState, { type: 'boardOpened', board, layer, warnings: [] })
-    expect(state.layer).toBe(layer)
+    expect(state.layer).toEqual({ ...layer, reviewed: board })
   })
 
   it('keeps the board and layer when a file fails to open', () => {

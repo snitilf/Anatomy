@@ -415,9 +415,16 @@ describe('the places of removed parts', () => {
     expect(strays(reducer(settled(), { type: 'changesDismissed' }))).toEqual([])
   })
 
-  it('go when the board opens again with no revision before it', () => {
+  it('stay when the board opens again before the revision is marked seen, and go once it is', () => {
     const second = settled()
-    expect(strays(reducer(initialState, { type: 'boardOpened', board: second.board!, layer: second.layer!, warnings: [] }))).toEqual([])
+    const again = reducer(initialState, { type: 'boardOpened', board: second.board!, layer: second.layer!, warnings: [] })
+    expect(strays(again)).toEqual(strays(second))
+    expect(strays(reducer(again, { type: 'changesDismissed' }))).toEqual([])
+  })
+
+  it('go when the board opens again after the revision was marked seen', () => {
+    const seen = reducer(settled(), { type: 'changesDismissed' })
+    expect(strays(reducer(initialState, { type: 'boardOpened', board: seen.board!, layer: seen.layer!, warnings: [] }))).toEqual([])
   })
 
   it('do not come back with an undo after Mark changes seen', () => {
