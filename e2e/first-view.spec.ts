@@ -20,7 +20,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, viewport } from './helpers.ts'
+import { open, settleMap } from './helpers.ts'
 
 /** Smallest text on screen, in CSS pixels. */
 const MIN_TEXT = 11
@@ -76,17 +76,8 @@ function checksFor(parts: number, window: string): Check[] {
 
 const ALL_CELLS = BOARDS.flatMap((b) => WINDOWS.flatMap((w) => checksFor(b.raw.components.length, w.name).map((c) => cell(b.name, w.name, c))))
 
-/** Waits until the map has stopped moving: the same viewport transform over a few frames. */
-async function settled(page: Page) {
-  let last = ''
-  let same = 0
-  for (let i = 0; i < 60 && same < 4; i++) {
-    await page.waitForTimeout(50)
-    const now = await viewport(page)
-    same = now === last ? same + 1 : 0
-    last = now
-  }
-}
+/** Waits until the map has stopped moving: the viewport and the cards are the same over a quiet window of frames. */
+const settled = (page: Page) => settleMap(page, 200)
 
 interface Box {
   left: number
