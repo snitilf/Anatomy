@@ -1,6 +1,8 @@
+import type { RefObject } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
+import { useCommands } from '../commands/context'
 import { flowRows, type Side } from './flowRows'
 
 /** Whether a group is open. The choice is kept per group name in this browser. */
@@ -18,4 +20,21 @@ export function usePlainFlow(partId: string): Record<Side, string[]> {
   const rows = flowRows(board, layer, partId)
   const plain = (side: Side) => rows[side].filter((row) => row.part === undefined).map((row) => row.what)
   return { in: plain('in'), out: plain('out') }
+}
+
+/**
+ * Where focus goes when Still true, Attach to, or Delete takes an item out of its list: the next row, else the row before,
+ * else the group's heading, else the panel's. An item that stays, such as a note in the Details panel, keeps it.
+ * Call it before the change, while the list is as it was. What it returns moves the focus, once the change is on the page.
+ */
+export function useHandFocusOn(item: RefObject<HTMLElement | null>) {
+  const { context } = useCommands()
+  return () => {
+    const row = item.current
+    const group = row?.closest('section')
+    const rows: Element[] = [...(group?.querySelectorAll('li') ?? [])]
+    const at = row ? rows.indexOf(row) : -1
+    const next = rows[at + 1] ?? rows[at - 1]
+    return () => context().shell.keepFocus(() => (row?.isConnected ? row : next)?.querySelector('button') ?? group?.querySelector<HTMLElement>('h3 button'))
+  }
 }

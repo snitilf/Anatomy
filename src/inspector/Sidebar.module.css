@@ -78,6 +78,13 @@
   letter-spacing: var(--tracking-label);
 }
 
+/* Focus moves to the Review title when the place it was in has gone, for a screen reader. It is not a control, so it shows no box. */
+.here:focus,
+.here:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 @media (pointer: coarse), (max-width: 760px) {
   .top {
     min-height: 44px;

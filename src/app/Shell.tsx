@@ -228,6 +228,7 @@ function ShellBody() {
         // Nothing on the start screen outlives the board, so Close gives focus to the sidebar heading.
         playOrigin.current = null
       },
+      keepFocus: (target) => requestAnimationFrame(() => focusIfLost(target() ?? null)),
       copyPrompt: () => {
         // The copy runs first, inside the click, where the browser still allows it.
         void copyText(FIRST_BOARD_PROMPT).then((ok) => {
@@ -288,12 +289,12 @@ function ShellBody() {
   return (
     <CommandsProvider shell={shell}>
       <div className={styles.shell}>
-        <TopBar />
         {hasBoard && !overview && (
           <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, styles.skip)} onClick={() => main.current?.querySelector<HTMLElement>(MAP_FOCUS)?.focus()}>
             Skip to map
           </button>
         )}
+        <TopBar />
         <main
           ref={main}
           className={styles.main}

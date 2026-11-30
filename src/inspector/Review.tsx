@@ -20,6 +20,7 @@ import { deletedToast } from '../notes/undoToast'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { answerFor } from './answers'
 import { Group, SubHead } from './bits'
+import { useHandFocusOn } from './hooks'
 import { itemIcon } from './itemGlyph'
 import { partName } from './names'
 import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
@@ -378,6 +379,18 @@ function Archive({ board, previous, layer }: { board: Board; previous: Board | u
   )
 }
 
+/** A broken link in Needs relinking, which hands the focus on when Attach to or Delete takes it out of the list. */
+function BrokenLinkItem({ board, previous, layer, link }: { board: Board; previous: Board | undefined; layer: Layer; link: Link }) {
+  const item = useRef<HTMLLIElement>(null)
+  const handOn = useHandFocusOn(item)
+  return (
+    <li ref={item} className={notes.feedItem}>
+      <ItemRow board={board} previous={previous} layer={layer} entry={{ type: 'link', item: link }} wrap />
+      <BrokenLinkState board={board} previous={previous} layer={layer} link={link} onSettled={() => handOn()()} onRemove={handOn} />
+    </li>
+  )
+}
+
 function NeedsRelinking({ board, layer, previous, needsRelinking, brokenLinks }: { board: Board; layer: Layer; previous: Board | undefined; needsRelinking: Note[]; brokenLinks: Link[] }) {
   const count = needsRelinking.length + brokenLinks.length
   if (count === 0) return null
@@ -393,10 +406,7 @@ function NeedsRelinking({ board, layer, previous, needsRelinking, brokenLinks }:
       {brokenLinks.length > 0 && (
         <ul className={notes.feed}>
           {brokenLinks.map((link) => (
-            <li key={link.id} className={notes.feedItem}>
-              <ItemRow board={board} previous={previous} layer={layer} entry={{ type: 'link', item: link }} wrap />
-              <BrokenLinkState board={board} previous={previous} layer={layer} link={link} />
-            </li>
+            <BrokenLinkItem key={link.id} board={board} previous={previous} layer={layer} link={link} />
           ))}
         </ul>
       )}
