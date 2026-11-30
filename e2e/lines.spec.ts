@@ -81,7 +81,7 @@ for (const board of BOARDS) {
     await page.keyboard.press('ControlOrMeta+Minus')
     const zoom = () =>
       page.evaluate(() => Number(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')?.[1]))
-    // Between 0.69, where the far view starts, and 0.85, where labels are not grown, so they are grown and still shown.
+    // Between FAR_ENTER, where the far view starts, and 0.85, where labels are not grown, so they are grown and still shown.
     await expect
       .poll(async () => {
         const z = await zoom()
