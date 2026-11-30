@@ -72,6 +72,7 @@ Your agent does the thinking, and Anatomy shows it.
 
 Commit `.anatomy/board.json` with the code it explains.
 Add `.anatomy/layer.json` and `.anatomy/feedback.json` to `.gitignore`, because they hold your own working state.
+`layer.json` also keeps a copy of the board you last reviewed.
 Add `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` as well.
 Anatomy writes the script again each time you open the folder, so a teammate who clones the repository gets it too.
 The other two are the last patch and the board before it.

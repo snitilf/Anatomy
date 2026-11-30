@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clone, refundBoard } from '../layer/testBoards'
 import { emptyLayer, serializeLayer, type Layer, type Mark } from '../layer/model'
+import { layoutStamp } from '../layer/fingerprint'
 import { readLayer } from '../layer/upgrade'
 import { HISTORY_LIMIT } from './history'
 import { bundleGroups } from '../canvas/bundles'
@@ -13,7 +14,7 @@ const now = new Date('2026-01-01T00:00:00.000Z')
 describe('reducer', () => {
   it('opens a board with an empty layer that stores no positions', () => {
     const state = opened()
-    expect(state.layer).toEqual({ ...emptyLayer(refundBoard().id), reviewed: refundBoard() })
+    expect(state.layer).toEqual({ ...emptyLayer(refundBoard().id), reviewed: refundBoard(), laidOut: layoutStamp(refundBoard()) })
     expect(state.changes).toBeUndefined()
   })
 
@@ -167,7 +168,7 @@ describe('reducer', () => {
     const board = refundBoard()
     const layer = { ...emptyLayer(board.id), positions: { [board.components[0]!.id]: { x: 5, y: 6 } } }
     const state = reducer(initialState, { type: 'boardOpened', board, layer, warnings: [] })
-    expect(state.layer).toEqual({ ...layer, reviewed: board })
+    expect(state.layer).toEqual({ ...layer, reviewed: board, laidOut: layoutStamp(board) })
   })
 
   it('keeps the board and layer when a file fails to open', () => {

@@ -33,7 +33,8 @@ import {
   updateProposal,
 } from '../layer/edits'
 import { revisionSummary, summaryTotal, type RevisionSummary } from '../layer/revisionSummary'
-import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout } from '../layer/places'
+import { layoutStamp } from '../layer/fingerprint'
+import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
 import { emptyLayer, type Layer, type Mark, type Note, type Proposal, type Response, type Sent, type Target } from '../layer/model'
 import { emptyHistory, remember, stepBack, stepForward, type History } from './history'
 
@@ -183,6 +184,12 @@ const EDITS: { [T in LayerAction['type']]: Edit<T> } = {
 
 const isLayerAction = (action: Action): action is LayerAction => Object.hasOwn(EDITS, action.type)
 
+/** A revision seen again before it is marked seen keeps the places of the ghosts of the revisions before it. */
+function withGhosts(placed: PlacedRevision, from: Layer, removed: readonly string[]): PlacedRevision {
+  const ghosts = Object.fromEntries(removed.flatMap((id) => (from.placed?.[id] ? [[id, from.placed[id]]] : [])))
+  return Object.keys(ghosts).length === 0 ? placed : { ...placed, layer: { ...placed.layer, placed: { ...ghosts, ...placed.layer.placed } } }
+}
+
 function selectionExists(board: Board, layer: Layer | undefined, selection: Selection | undefined): boolean {
   if (!selection) return false
   switch (selection.type) {
@@ -256,11 +263,22 @@ export function reducer(state: AppState, action: Action): AppState {
       // A revision that adds, removes, or changes parts or connections keeps every card where it was drawn.
       const moves =
         changes !== undefined && [changes.added, changes.removed, changes.changed].some((c) => c.components.length > 0 || c.relationships.length > 0)
-      // Otherwise no ghost is drawn, so the places of removed parts go.
-      const placed = was && moves ? placeRevision(received, was, board) : { layer: dropRemovedPlaces(received, board) }
+      // Places are made once for a revision and saved with the layer, so a later open reuses them and a card the reader placed
+      // never moves. In a session they are made from the board that was open. On a cold open they are made from the board the
+      // reader last saw, and only for a revision written while the app was closed.
+      const stamp = layoutStamp(board)
+      const from = sameBoard ? old : reviewed
+      const placed =
+        moves && received.laidOut !== stamp && from
+          ? withGhosts(placeRevision(received, from, board), received, changes.removed.components)
+          : moves
+            ? { layer: received }
+            : // Otherwise no ghost is drawn, so the places of removed parts go.
+              { layer: dropRemovedPlaces(received, board) }
       // Until the reader marks the changes seen, the layer keeps the board they are measured from.
       const baseline = moves || changes?.boardChanged ? was : board
-      const layer = placed.layer.reviewed === baseline ? placed.layer : { ...placed.layer, reviewed: baseline }
+      const layer =
+        placed.layer.reviewed === baseline && placed.layer.laidOut === stamp ? placed.layer : { ...placed.layer, reviewed: baseline, laidOut: stamp }
       // A new revision is a barrier: undo never reaches back into the version before it. When the layout was tidied to make
       // room for a new part, one undo goes back to the still layout, with that part where it found a place.
       const history = placed.untidied ? remember(emptyHistory, placed.untidied) : emptyHistory

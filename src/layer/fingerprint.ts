@@ -81,3 +81,8 @@ export function fingerprintTarget(board: Board, target: Target): string | undefi
 export function fingerprintValue(value: unknown): string {
   return cyrb53(canonical(value))
 }
+
+/** Names the board that a layer's places were made for: the revision, and a hash of the parts with their groups and the connections' ends. */
+export function layoutStamp(b: Board): string {
+  return `${b.revision}.${cyrb53(canonical([b.components.map((c) => [c.id, c.group]), b.relationships.map((r) => [r.id, r.from, r.to])]))}`
+}

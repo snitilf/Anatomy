@@ -386,7 +386,7 @@ _Avoid_: Mark (a mark is something the user drew)
 
 **Ghost**:
 The faint outline of a part that the new revision removed.
-It stays until the next revision, or until the user marks the changes seen.
+It stays until the user marks the changes seen.
 File: -.
 UI: -.
 Code: `GhostNode`.

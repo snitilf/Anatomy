@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { LIMITS, type Board } from '../board/schema'
 import { formatPath, parseBoard, type BoardProblem } from '../board/validate'
 import type { Layer } from './model'
+import { diffBoards } from './diff'
 import { readLayer } from './upgrade'
 
 export type OpenedFile =
@@ -27,6 +28,11 @@ export interface OpenOptions {
 }
 
 export function makeExport(board: Board, layer: Layer, now: Date): ExportFile {
+  // The copy of the seen board goes along only while changes wait to be seen. Otherwise a file would hold the board twice.
+  const { reviewed, ...rest } = layer
+  const d = reviewed && diffBoards(reviewed, board)
+  const waiting = d && (d.boardChanged || [d.added, d.removed, d.changed].some((c) => c.components.length + c.relationships.length > 0))
+  if (!waiting) return { format: 'anatomy-export', schemaVersion: 2, exportedAt: now.toISOString(), board, layer: rest }
   return { format: 'anatomy-export', schemaVersion: 2, exportedAt: now.toISOString(), board, layer }
 }
 

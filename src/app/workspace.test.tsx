@@ -342,6 +342,13 @@ describe('agent files on open', () => {
       window.removeEventListener('unhandledrejection', rejected)
     }
   })
+
+  it('opens the board when the layer cannot be written, and says that it could not be saved', async () => {
+    const folder = repo()
+    vi.spyOn(folder, 'write').mockRejectedValue(new Error('disk full'))
+    await openIt(folder)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved')
+  })
 })
 
 describe('folder mode', () => {

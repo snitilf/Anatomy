@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { LIMITS as BOARD_LIMITS, board as boardSchema } from '../board/schema'
+import { LIMITS as BOARD_LIMITS } from '../board/schema'
+import { checkBoard } from '../board/validate'
 
 /**
  * The user layer, version 2: everything the user adds on top of a board.
@@ -217,11 +218,21 @@ export const layerSchema = z.object({
   kept: keptIds,
   sent: sent.optional(),
   /**
-   * The board as the reader last had it in front of them: the board itself once its changes are marked seen, or the revision
-   * before the ones still to review. A board that opens over it is measured from it, so a reload or a restart keeps the
-   * changes marked. A stored board that fails the board schema is left out, and the next open starts a new one.
+   * The board as the reader last had it in front of them: the board itself when the changes are marked seen or a board opens
+   * with none, or the revision before the ones still to review. A board that opens over it is measured from it, so a reload
+   * or a restart keeps the changes marked. It must pass the checks of a board file, or it is left out and the next open starts
+   * a new one. It is tied to the board format, so a new `schemaVersion` of the board needs an upgrade of this field too.
    */
-  reviewed: boardSchema.optional().catch(undefined),
+  reviewed: z
+    .unknown()
+    .transform((v) => {
+      if (v === undefined) return undefined
+      const checked = checkBoard(v)
+      return checked.ok ? checked.board : undefined
+    })
+    .optional(),
+  /** The `layoutStamp` of the board that `placed` and `positions` were made for. A board with another stamp has not been placed yet. */
+  laidOut: z.string().max(64).optional(),
 })
 
 export type Layer = z.infer<typeof layerSchema>

@@ -47,6 +47,7 @@ test('the tags and the change list of a revision survive a reload, until the cha
   const { next, gone, summarized } = revise(board)
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
   await expect(banner(page)).toContainText('Revision 2:', { timeout: 15_000 })
+  await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
 
   await page.reload()
   await expect(part(page, 'Rate limiter')).toBeVisible()
@@ -60,6 +61,7 @@ test('the tags and the change list of a revision survive a reload, until the cha
   await menu.getByRole('combobox').fill('Mark changes seen')
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-revision], [data-edge-revision]')).toHaveCount(0)
+  await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
 
   await page.reload()
   await expect(part(page, 'Rate limiter')).toBeVisible()
@@ -71,6 +73,7 @@ test('a revision written while the app was closed opens with its banner, tags, a
   const board = await openStandInFolder(page, BOARD)
   // The first open saves the board the reader has seen next to the layer.
   await expect.poll(() => standInFileText(page, 'layer.json')).toContain('"reviewed"')
+  await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
 
   // Leave the app, so nothing watches the folder, and write the revision as the agent would.
   await page.goto('/favicon.svg')
