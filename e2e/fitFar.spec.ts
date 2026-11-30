@@ -2,15 +2,16 @@
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 import { open, viewport } from './helpers.ts'
+import { FAR_ENTER } from '../src/canvas/far.ts'
 
 const RP_LOOP = 'src/canvas/fixtures/rp-loop.board.json'
 
 test.use({ reducedMotion: 'reduce' })
 
-// At 390 px the loop board fits in the title level, and at 300 px in the far view, whose lines route around the cards.
+// At 390 px the loop board fits in the title level, and at 340 px in the far view, whose lines route around the cards.
 for (const size of [
   { width: 390, height: 844, far: false },
-  { width: 300, height: 844, far: true },
+  { width: 340, height: 844, far: true },
   { width: 1440, height: 900, far: false },
 ]) {
   test(`Fit keeps every drawn line and card of the loop board inside the map at ${size.width}x${size.height}`, async ({ page }) => {
@@ -70,4 +71,27 @@ test('Fit frames the lines of the board that was opened last, not the one before
   const outside = await insideMap(page)
   expect(outside.drawn).toBeGreaterThan(0)
   expect(outside.bad).toEqual([])
+})
+
+test('Fit after the window grew keeps the far view with its lines inside the map, where the cards alone fit above the far-view zoom', async ({ page }) => {
+  // The 13-part board fits at 0.467 in 1024x768 with its cards alone, and at 0.441 with the far-view lines, so it opens in the near view there.
+  await page.setViewportSize({ width: 1024, height: 700 })
+  await open(page, 'e2e/fixtures/thirteen-parts.board.json')
+  expect((await insideMap(page)).far).toBe(true)
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.keyboard.press('Shift+1')
+  let last = ''
+  await expect
+    .poll(async () => {
+      const now = await viewport(page)
+      const same = now === last
+      last = now
+      return same
+    })
+    .toBe(true)
+  const outside = await insideMap(page)
+  expect(outside.far).toBe(true)
+  expect(outside.bad).toEqual([])
+  // The box holds the lines, so the zoom is below the far-view zoom, as in the view that the resize framed.
+  expect(Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')).toBeLessThan(FAR_ENTER)
 })

@@ -559,8 +559,15 @@ export function Canvas() {
     () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved)), [], proposals) : undefined),
     [board, solved, ghostRects, proposals],
   )
-  const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize), board)
-  const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize), [baseBounds, routes, mapSize])
+  // A fitted view stays fitted while the reader leaves it alone: a new size of the map frames the whole board again.
+  // Until the reader first presses, types, or scrolls, so does any other change, such as the hint coming in, or the
+  // fonts loading and the map being built again with its labels measured in them. A new revision is not part of it.
+  const opening = useRef<{ board: typeof board; open: boolean }>({ board: undefined, open: false })
+  // The zoom below which a fit counts the lines of the far view: a map in the far view stays there up to `FAR_EXIT`.
+  // The camera's own fits leave this out for a board that is opening, which takes its level from the zoom alone.
+  const below = far ? FAR_EXIT : FAR_ENTER
+  const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize, below), board)
+  const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize, below), [baseBounds, routes, mapSize, below])
   const limits = useMemo(() => zoomLimits(bounds, mapSize), [bounds, mapSize])
   const boundsRef = useRef(bounds)
   const baseBoundsRef = useRef(baseBounds)
@@ -603,11 +610,15 @@ export function Canvas() {
       return { ...room, bottom: Math.max(room.bottom ?? 0, bottomFloor.current), zoom: flowRef.current?.getViewport().zoom }
     }
     const current = (): Limits => zoomLimits(boundsRef.current, limitRoom())
+    const belowNow = () => {
+      const opens = opening.current.open || opening.current.board !== viewRef.current?.board
+      return farRef.current && !opens ? FAR_EXIT : FAR_ENTER
+    }
     // The limits with the far-view lines solved now, if the last layout's are still waiting for the browser to be idle.
     // Fit, zooming out, and the wheel ask for these. A card dropped off screen does not, so a drop never solves lines.
-    const fresh = (): Limits => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom()), limitRoom())
+    const fresh = (): Limits => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(), belowNow()), limitRoom())
     // Fit's lowest zoom now, without the room the hint took.
-    const liveFit = () => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, size()), size()).minZoom
+    const liveFit = () => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, size(), belowNow()), size()).minZoom
     /** Drops the hint's room from the zoom limits, so they agree with Fit again. */
     const release = () => {
       if (bottomFloor.current === 0) return
@@ -642,7 +653,8 @@ export function Canvas() {
       return place(viewport, duration)
     }
     /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
-    const framing = (options: Frame, below = FAR_ENTER) => {
+    const framing = (options: Frame) => {
+      const below = belowNow()
       const room = size()
       const free = { ...room, bottom: room.bottom ?? 0 }
       const limits =
@@ -656,14 +668,13 @@ export function Canvas() {
       }
       return { limits, room, viewport: frameViewport(limits, room, framed) }
     }
-    const frameBelow = (options: Frame, duration: number, below: number) => {
+    const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
       release()
-      const { limits, room, viewport } = framing(options, below)
+      const { limits, room, viewport } = framing(options)
       const at = place(viewport, duration, limits)
       last.fitted = options.box ? undefined : { options, at, room, board: viewRef.current?.board.id }
       return at
     }
-    const frame: CameraApi['frame'] = (options = {}, duration = 0) => frameBelow(options, duration, FAR_ENTER)
     const preview: CameraApi['preview'] = (options = {}) => {
       const { limits, room, viewport } = framing(options)
       return clampViewport(viewport, limits, room)
@@ -691,8 +702,7 @@ export function Canvas() {
       // A card in hand stays under the pointer: the view is not moved under it.
       if (hold.current) return 'kept'
       if (!opening && sameSize(size(), fitted.room)) return 'kept'
-      // A map in the far view stays there up to FAR_EXIT, so its refit counts the lines of the far view in the box up to there.
-      frameBelow(fitted.options, 0, farRef.current && !opening ? FAR_EXIT : FAR_ENTER)
+      frame(fitted.options)
       return 'framed'
     }
     const now = (): Viewport => headingNow() ?? flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
@@ -747,10 +757,6 @@ export function Canvas() {
       scene: () => sceneRef.current,
     }
   }, [measureMap, store])
-  // A fitted view stays fitted while the reader leaves it alone: a new size of the map frames the whole board again.
-  // Until the reader first presses, types, or scrolls, so does any other change, such as the hint coming in, or the
-  // fonts loading and the map being built again with its labels measured in them. A new revision is not part of it.
-  const opening = useRef<{ board: typeof board; open: boolean }>({ board: undefined, open: false })
   const boardId = board?.id
   useLayoutEffect(() => {
     opening.current = { board, open: true }
