@@ -88,11 +88,17 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   const prompt = inFolder ? SEND_PROMPT : downloadedPrompt(board?.title ?? '')
   // What a send would hold now. The ID is a stand-in: the real one is made when the user sends.
   // Opening reads the map again, so the summary matches the lines on screen.
+  const [openSeen, setOpenSeen] = useState(open)
+  const [scene, setScene] = useState(() => camera.get()?.scene())
+  if (openSeen !== open) {
+    setOpenSeen(open)
+    setScene(camera.get()?.scene())
+  }
   const draft = useMemo(() => {
     const { board: b, layer: l } = store.getState()
-    return b && l ? buildFeedback(b, l, { id: 'feedback-preview', now: new Date(0), scene: camera.get()?.scene() }) : undefined
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the preview is built when the menu opens, from the store at that moment
-  }, [items, camera, store, open])
+    return b && l ? buildFeedback(b, l, { id: 'feedback-preview', now: new Date(0), scene }) : undefined
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- the items are the trigger: the draft reads the store, and only these parts of it matter
+  }, [items, scene, store])
   const layer = store.getState().layer
   const count = draft ? unsentCount(draft) : 0
 

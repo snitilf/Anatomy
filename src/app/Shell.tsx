@@ -56,11 +56,11 @@ const MAP_FOCUS = '.react-flow__node, .react-flow__edge, [data-unit] button, but
  * After Escape clears the selection, focus must not fall to the page. It returns to the last map element, or the panel heading.
  * It lives apart so that Shell itself does not render again for every selection.
  */
-function RestoreFocus({ pending, restore }: { pending: { current: boolean }; restore: () => void }) {
+function RestoreFocus({ pendingRef, restore }: { pendingRef: { current: boolean }; restore: () => void }) {
   const selection = useAppStore((s) => s.selection)
   useEffect(() => {
-    if (!pending.current) return
-    pending.current = false
+    if (!pendingRef.current) return
+    pendingRef.current = false
     restore()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the selection is the only trigger
   }, [selection])
@@ -158,22 +158,25 @@ function ShellBody() {
   }, [walkthrough, mid, uiApi])
 
   // Where focus can land on the map: the last place it was, else the selected card, else the first card. In the far view, a group button.
-  const onMap = () => {
+  const onMap = useCallback(() => {
     const last = lastOnMap.current
     if (last?.isConnected && last.tabIndex >= 0 && !last.closest('[inert]')) return last
     const here = [...(main.current?.querySelectorAll<HTMLElement>('.react-flow__node-card, [data-unit] button, button[data-far-label]') ?? [])].filter(
       (el) => el.tabIndex >= 0,
     )
     return here.find((el) => el.classList.contains('selected')) ?? here[0] ?? null
-  }
+  }, [])
   // Where focus goes when the place it was in has gone: the panel heading, or the map when the drawer is closed and out of reach.
-  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ?? onMap()
-  const focusIfLost = (target: HTMLElement | null) => {
-    const active = document.activeElement
-    if (active && active !== document.body) return
-    if (target?.isConnected) target.focus()
-    else sidebarHeading()?.focus()
-  }
+  const sidebarHeading = useCallback(() => main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ?? onMap(), [onMap])
+  const focusIfLost = useCallback(
+    (target: HTMLElement | null) => {
+      const active = document.activeElement
+      if (active && active !== document.body) return
+      if (target?.isConnected) target.focus()
+      else sidebarHeading()?.focus()
+    },
+    [sidebarHeading],
+  )
 
   // Focus that sat in the start screen is lost when a board replaces it. It goes to the panel heading.
   const usedStart = useRef(false)
@@ -182,8 +185,7 @@ function ShellBody() {
     usedStart.current = false
     const timer = window.setTimeout(() => focusIfLost(null), 50)
     return () => window.clearTimeout(timer)
-    // focusIfLost only reads refs.
-  }, [hasBoard])
+  }, [hasBoard, focusIfLost])
 
   // A board asked to play its first walkthrough when it opens, from the start screen, plays it now on the map. Any other
   // board opening drops the wish.
@@ -206,7 +208,7 @@ function ShellBody() {
     // A Play button in the drawer is out of reach once the drawer has closed.
     if (origin?.isConnected && !origin.closest('[inert]')) origin.focus()
     else sidebarHeading()?.focus()
-  }, [walkthrough])
+  }, [walkthrough, sidebarHeading])
 
   async function openFile(file: File | undefined) {
     if (!file) return
@@ -257,7 +259,7 @@ function ShellBody() {
         void writeAgentFiles(writeFolderFile)
       },
     }),
-    [dispatch, store, writeFolderFile],
+    [dispatch, store, writeFolderFile, focusIfLost],
   )
 
   // Drop a .json file anywhere on the window to open it.
@@ -362,7 +364,7 @@ function ShellBody() {
           </div>
         </main>
         <input ref={input} type="file" name="board-file" accept=".json,application/json" hidden onChange={onPicked} aria-label="Board file" />
-        <RestoreFocus pending={restoreFocus} restore={() => focusIfLost(lastOnMap.current)} />
+        <RestoreFocus pendingRef={restoreFocus} restore={() => focusIfLost(lastOnMap.current)} />
         <Dialogs />
         <LessonHost />
         {howToSeen && (
