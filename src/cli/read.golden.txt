@@ -709,32 +709,35 @@ No part cites those files (1 path read).
 
 ## example board: outline
 (exit 0)
-anatomy-app  rev 3  "Anatomy: how a board becomes a map"
-groups  repository "In your repository"  browser-app "In the browser tab"
-components 14
+anatomy-app  rev 4  "Anatomy: how a board becomes a map"
+groups  project "In your project folder"  opening "Opens a board"  reading "Shows the map"  marking "Marks and answers"
+components 15
+board-file  "Board file"  project
 agent  "Your agent"
-board-file  "Board file"  repository
-feedback-file  "Feedback file"  repository
-layer-file  "Layer file"  repository
-workspace  "Workspace"  browser-app
-validator  "Validator"  browser-app
-app-state  "App state"  browser-app
-canvas  "Map"  browser-app
-whiteboard  "Whiteboard"  browser-app
-inspector  "Sidebar"  browser-app
-command-menu  "Command menu"  browser-app
-human-overlay  "Your layer"  browser-app
-send-to-agent  "Send to agent"  browser-app
-update-review  "Review"  browser-app
-connections 16
+agent-kit  "Agent kit"  project
+feedback-file  "Feedback file"  marking
+layer-file  "Layer file"  project
+workspace  "Folder access"  opening
+validator  "Validator"  opening
+app-state  "App state"  reading
+canvas  "Map"  reading
+overview  "Overview"  reading
+inspector  "Sidebar"  reading
+whiteboard  "Whiteboard"  marking
+human-overlay  "Your layer"  marking
+send-to-agent  "Send to agent"  marking
+update-review  "Review"  marking
+connections 18
 agent-writes-file  agent > board-file  sends-data-to  "writes a revision"
+agent-uses-kit  agent > agent-kit  calls  "reads and runs"
+kit-writes-board  agent-kit > board-file  stores-in  "writes"
+workspace-writes-kit  workspace > agent-kit  stores-in  "writes the kit"
 board-to-workspace  board-file > workspace  sends-data-to  "each revision"
 file-to-validator  workspace > validator  sends-data-to  "file text"
 validator-to-state  validator > app-state  sends-data-to  "checked board"
-state-to-canvas  app-state > canvas  sends-data-to  "cards and lines"
-canvas-to-state  canvas > app-state  triggers  "clicks and drops"
+state-to-canvas  app-state > canvas  sends-data-to  "cards"
 state-to-inspector  app-state > inspector  sends-data-to  "selection"
-commands-to-state  command-menu > app-state  triggers  "commands"
+state-to-overview  app-state > overview  sends-data-to  "board and layer"
 whiteboard-marks  whiteboard > human-overlay  sends-data-to  "marks and moved ends"
 inspector-writes-notes  inspector > human-overlay  sends-data-to  "notes and links"
 overlay-to-file  human-overlay > layer-file  stores-in  "saves"
@@ -744,18 +747,20 @@ agent-reads-feedback  agent > feedback-file  reads-from  "reads"
 state-to-review  app-state > update-review  triggers  "new revision"
 review-answers  update-review > human-overlay  sends-data-to  "answers and archive"
 items 4
-assumption 2: a-agent-is-honest, a-folder-access
+assumption 3: a-validator-shape, a-folder-access, a-cited-files
 unknown 1: u-agent-answers
-question 1: q-gitignore
-scenarios 4
+scenarios 7
+set-up-a-project  "Set up a project"  3 steps
 open-a-board  "Open a board"  5 steps
+read-the-map  "Read the map"  4 steps
 mark-up-and-send  "Mark it up and send it to the agent"  4 steps
-agent-answers  "The agent answers in a new revision"  4 steps
-reject-a-broken-file  "A broken file is rejected"  2 steps
+agent-answers  "The agent answers in a new revision"  5 steps
+reject-a-broken-file  "A broken file is rejected"  3 steps
+check-with-the-tool  "The agent checks a board with the tool"  4 steps
 
 ## example board: feedback
 (exit 0)
-feedback-q7w8e9r0t1y2  board anatomy-app  base rev 3  11 items, 2 withdrawn not shown
+feedback-q7w8e9r0t1y2  board anatomy-app  base rev 3 (board now rev 4)  11 items, 2 withdrawn not shown
 note-a1b2c3d4e5f6  question  on component validator "Validator"  "What happens when the validator rejects a file that was fine a minute ago?"
 note-b2c3d4e5f6a1  note  on relationship agent-writes-file "writes a revision"  "This line should say who starts the write."  possibly-outdated  was "writes a revision" sends-data-to Your agent > Board file
 note-c3d4e5f6a1b2  note  on board  "The whole board needs a short intro."
@@ -771,7 +776,7 @@ Answer each item with an apply operation: {"op": "respond", "for": "<id>", "stat
 
 ## example board: feedback --json
 (exit 0)
-{"file":".anatomy/feedback.json","id":"feedback-q7w8e9r0t1y2","boardId":"anatomy-app","baseRevision":3,"boardRevision":3,"items":[{"id":"note-a1b2c3d4e5f6","type":"question","text":"What happens when the validator rejects a file that was fine a minute ago?","about":{"type":"component","id":"validator","label":"Validator"}},{"id":"note-b2c3d4e5f6a1","type":"note","text":"This line should say who starts the write.","about":{"type":"relationship","id":"agent-writes-file","label":"writes a revision","from":"agent","to":"board-file"},"status":"possibly-outdated","snapshot":{"type":"relationship","label":"writes a revision","kind":"sends-data-to","from":"Your agent","to":"Board file"}},{"id":"note-c3d4e5f6a1b2","type":"note","text":"The whole board needs a short intro.","about":{"type":"board"}},{"id":"note-d4e5f6a1b2c3","type":"note","text":"Where did the old part go?","about":{"type":"missing","id":"old-part"},"status":"needs-relinking"},{"id":"link-e5f6a1b2c3d4","type":"link","from":{"type":"component","id":"canvas","label":"Map"},"to":{"type":"component","id":"layer-file","label":"Layer file"},"label":"saves positions"},{"id":"edit-f6a1b2c3d4e5","type":"reconnect","connection":{"id":"agent-reads-feedback","label":"reads","kind":"reads-from"},"was":{"from":{"type":"component","id":"agent","label":"Your agent"},"to":{"type":"component","id":"feedback-file","label":"Feedback file"}},"now":{"from":{"type":"component","id":"agent","label":"Your agent"},"to":{"type":"component","id":"layer-file","label":"Layer file"}}},{"id":"part-0a1b2c3d4e5f","type":"new-part","label":"Fraud check","summary":"Looks at every board before it opens.","links":[{"id":"link-1a2b3c4d5e6f","direction":"to","part":{"type":"component","id":"validator","label":"Validator"},"label":"asks"}],"near":[{"type":"component","id":"workspace","label":"Workspace"}]},{"id":"mark-1b2c3d4e5f6a","type":"drawing","note":"These three are one idea.","encloses":[{"type":"component","id":"board-file","label":"Board file"},{"type":"component","id":"feedback-file","label":"Feedback file"}],"touches":[{"type":"relationship","id":"agent-writes-file","label":"writes a revision","from":"agent","to":"board-file"}]},{"id":"mark-2c3d4e5f6a1b","type":"shape","shape":"ellipse","encloses":[{"type":"component","id":"canvas","label":"Map"}],"touches":[]},{"id":"mark-3d4e5f6a1b2c","type":"arrow","note":"Why does this go the long way?","from":{"type":"component","id":"inspector","label":"Sidebar"},"to":{"type":"relationship","id":"state-to-canvas","label":"cards and lines","from":"app-state","to":"canvas","at":0.5}},{"id":"mark-4e5f6a1b2c3d","type":"sticky","text":"Check this one first.","on":[{"type":"component","id":"app-state","label":"App state"}]}],"answered":0,"withdrawn":2,"omittedItems":0,"unreadableItems":0}
+{"file":".anatomy/feedback.json","id":"feedback-q7w8e9r0t1y2","boardId":"anatomy-app","baseRevision":3,"boardRevision":4,"items":[{"id":"note-a1b2c3d4e5f6","type":"question","text":"What happens when the validator rejects a file that was fine a minute ago?","about":{"type":"component","id":"validator","label":"Validator"}},{"id":"note-b2c3d4e5f6a1","type":"note","text":"This line should say who starts the write.","about":{"type":"relationship","id":"agent-writes-file","label":"writes a revision","from":"agent","to":"board-file"},"status":"possibly-outdated","snapshot":{"type":"relationship","label":"writes a revision","kind":"sends-data-to","from":"Your agent","to":"Board file"}},{"id":"note-c3d4e5f6a1b2","type":"note","text":"The whole board needs a short intro.","about":{"type":"board"}},{"id":"note-d4e5f6a1b2c3","type":"note","text":"Where did the old part go?","about":{"type":"missing","id":"old-part"},"status":"needs-relinking"},{"id":"link-e5f6a1b2c3d4","type":"link","from":{"type":"component","id":"canvas","label":"Map"},"to":{"type":"component","id":"layer-file","label":"Layer file"},"label":"saves positions"},{"id":"edit-f6a1b2c3d4e5","type":"reconnect","connection":{"id":"agent-reads-feedback","label":"reads","kind":"reads-from"},"was":{"from":{"type":"component","id":"agent","label":"Your agent"},"to":{"type":"component","id":"feedback-file","label":"Feedback file"}},"now":{"from":{"type":"component","id":"agent","label":"Your agent"},"to":{"type":"component","id":"layer-file","label":"Layer file"}}},{"id":"part-0a1b2c3d4e5f","type":"new-part","label":"Fraud check","summary":"Looks at every board before it opens.","links":[{"id":"link-1a2b3c4d5e6f","direction":"to","part":{"type":"component","id":"validator","label":"Validator"},"label":"asks"}],"near":[{"type":"component","id":"workspace","label":"Workspace"}]},{"id":"mark-1b2c3d4e5f6a","type":"drawing","note":"These three are one idea.","encloses":[{"type":"component","id":"board-file","label":"Board file"},{"type":"component","id":"feedback-file","label":"Feedback file"}],"touches":[{"type":"relationship","id":"agent-writes-file","label":"writes a revision","from":"agent","to":"board-file"}]},{"id":"mark-2c3d4e5f6a1b","type":"shape","shape":"ellipse","encloses":[{"type":"component","id":"canvas","label":"Map"}],"touches":[]},{"id":"mark-3d4e5f6a1b2c","type":"arrow","note":"Why does this go the long way?","from":{"type":"component","id":"inspector","label":"Sidebar"},"to":{"type":"relationship","id":"state-to-canvas","label":"cards and lines","from":"app-state","to":"canvas","at":0.5}},{"id":"mark-4e5f6a1b2c3d","type":"sticky","text":"Check this one first.","on":[{"type":"component","id":"app-state","label":"App state"}]}],"answered":0,"withdrawn":2,"omittedItems":0,"unreadableItems":0}
 
 ## example board: show
 (exit 0)
@@ -779,18 +784,36 @@ components/validator
 {
   "id": "validator",
   "label": "Validator",
-  "group": "browser-app",
   "summary": "Checks the size, format, fields, and IDs of a board, and that every connection points at a real part.",
-  "explanation": "A board is data only. Nothing in it is run, fetched, or shown as HTML. A broken file is rejected with a list of what is wrong, and the open board stays.",
+  "explanation": "A broken file is rejected with a list of problems. Each one has its place in the file, and often a hint such as \"Did you mean ...\". The board that was open stays on screen. The notice has a button, **Copy problems for your agent**. A valid file whose `revision` is not higher is not opened either.\n\nBoard text is shown as text, never as HTML. The built app also tells the browser to block every network request.",
+  "group": "opening",
   "inputs": [
     "File text"
   ],
   "outputs": [
     "A checked board",
-    "Problems to fix"
+    "A list of problems"
   ],
   "source": {
-    "kind": "agent-explanation"
+    "kind": "agent-explanation",
+    "references": [
+      {
+        "label": "The checks",
+        "path": "src/board/validate.ts"
+      },
+      {
+        "label": "The schema",
+        "path": "src/board/schema.ts"
+      },
+      {
+        "label": "The notice and Copy problems",
+        "path": "src/app/Notices.tsx"
+      },
+      {
+        "label": "The Content Security Policy",
+        "path": "scripts/lib/csp.ts"
+      }
+    ]
   }
 }
 
@@ -801,9 +824,9 @@ relationships/agent-writes-file
   "to": "board-file",
   "kind": "sends-data-to",
   "label": "writes a revision",
-  "explanation": "The agent writes the first board as one file. After that it changes the board with `node .anatomy/anatomy.mjs apply`, which saves a new revision each time. Everything you see on the map starts from this file.",
+  "explanation": "The agent writes the first board as one file. After that it changes the board with a short patch, which saves a new revision each time. Everything you see on the map starts from this file.",
   "source": {
-    "kind": "user-stated"
+    "kind": "agent-explanation"
   }
 }
 
@@ -813,7 +836,7 @@ scenarios/open-a-board
   "title": "Open a board",
   "steps": [
     {
-      "caption": "Your agent writes .anatomy/board.json in the repository.",
+      "caption": "Your agent writes .anatomy/board.json in the project.",
       "highlight": [
         "agent",
         "agent-writes-file",
@@ -821,7 +844,7 @@ scenarios/open-a-board
       ]
     },
     {
-      "caption": "You open the repository folder, and the workspace reads the board file.",
+      "caption": "Folder access notices the file and reads it once it stops changing.",
       "highlight": [
         "workspace",
         "board-to-workspace"
@@ -835,18 +858,22 @@ scenarios/open-a-board
       ]
     },
     {
-      "caption": "The checked board goes into the app state, and the map lays out the cards.",
+      "caption": "The app state holds the checked board. The map, the Overview, and the sidebar all read from it.",
       "highlight": [
-        "validator-to-state",
         "app-state",
         "state-to-canvas",
-        "canvas"
+        "state-to-overview",
+        "state-to-inspector",
+        "canvas",
+        "overview",
+        "inspector"
       ]
     },
     {
       "caption": "You click a card, and the sidebar explains it.",
       "highlight": [
-        "canvas-to-state",
+        "canvas",
+        "app-state",
         "state-to-inspector",
         "inspector"
       ]
