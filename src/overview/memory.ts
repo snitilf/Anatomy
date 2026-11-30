@@ -27,3 +27,13 @@ export function revealRow(boardId: string, row: string, group?: string): void {
   memory.reveal = true
   if (group !== undefined) memory.closed.delete(group)
 }
+
+/** Notes how far the page of this board is scrolled. */
+export function rememberScroll(boardId: string, scroll: number): void {
+  overviewMemory(boardId).scroll = scroll
+}
+
+/** Notes the row that focus last sat in. */
+export function rememberRow(boardId: string, row: string): void {
+  overviewMemory(boardId).row = row
+}

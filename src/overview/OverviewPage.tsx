@@ -19,7 +19,7 @@ import { StatusGlyph } from '../status/StatusGlyph'
 import type { ItemState } from '../status/state'
 import { useOverviewActions } from './actions'
 import { BetweenSection } from './BetweenSection'
-import { overviewMemory } from './memory'
+import { overviewMemory, rememberRow, rememberScroll } from './memory'
 import { boardMeta, changeCounts, changeLine, isGoalClamped, partGroups, plural, responseLine, scopeSlice, startHereCount, type PartFilter } from './model'
 import styles from './Overview.module.css'
 import { PartsSection } from './PartsSection'
@@ -74,8 +74,7 @@ export function OverviewPage() {
   const unsent = useMemo(() => {
     if (!board || !layer) return 0
     return unsentCount(buildFeedback(board, layer, { id: 'feedback-preview', now: new Date(0), scene: camera.get()?.scene() }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map's scene is read when the page opens
-  }, [board, layer])
+  }, [board, layer, camera])
 
   // Track the Overview container's content-box width so Scope/Details placement and cap match @container (min-width: 960px).
   useLayoutEffect(() => {
@@ -132,7 +131,6 @@ export function OverviewPage() {
   }, [])
 
   if (!board || !layer) return null
-  const memory = overviewMemory(board.id)
   const change = changeCounts(changes)
   const line = changeLine(change, board.revision)
   const changed = hasChanges(changes)
@@ -429,11 +427,11 @@ export function OverviewPage() {
       aria-label="Overview"
       tabIndex={-1}
       onScroll={(e) => {
-        memory.scroll = e.currentTarget.scrollTop
+        rememberScroll(board.id, e.currentTarget.scrollTop)
       }}
       onFocus={(e) => {
         const row = (e.target as HTMLElement).closest<HTMLElement>('[data-row]')
-        if (row?.dataset.row) memory.row = row.dataset.row
+        if (row?.dataset.row) rememberRow(board.id, row.dataset.row)
       }}
     >
       <div className={styles.layout}>
