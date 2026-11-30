@@ -3,6 +3,23 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import { anatomyCli } from './scripts/lib/cliBundle.ts'
 import { contentSecurityPolicy } from './scripts/lib/csp.ts'
 
+// `.test.ts` files that read or write a DOM global, or import a module that does. Everything else under `.test.ts` runs in plain Node.
+// A new `.test.ts` file that needs a DOM fails in Node with a ReferenceError. Add its path here then.
+const domTests: string[] = [
+  'scripts/lib/violations.test.ts',
+  'src/app/idle.test.ts',
+  'src/app/ui.test.ts',
+  'src/canvas/camera.test.ts',
+  'src/canvas/textMeasure.test.ts',
+  'src/canvas/useRouteBox.test.ts',
+  'src/commands/keys.test.ts',
+  'src/commands/list.test.ts',
+  'src/export/boardSvg.test.ts',
+  'src/layout/density.test.ts',
+  'src/workspace/folder.test.ts',
+  'src/workspace/watch.test.ts',
+]
+
 // Anatomy is a local tool. The dev and preview servers listen on loopback only.
 export default defineConfig({
   // Every file the built page asks for is relative to the page, so one build runs from the root of a server, from a folder, and from a
@@ -19,10 +36,30 @@ export default defineConfig({
   // `scripts/firstLoad.test.ts` holds the same line in bytes.
   build: { chunkSizeWarningLimit: 980 },
   test: {
-    environment: 'jsdom',
     exclude: [...configDefaults.exclude, 'e2e/**'],
     // Tests that solve a sixty part board or drive the whole app are CPU bound. A busy machine must not fail them on the default 5 seconds.
     testTimeout: 30_000,
-    setupFiles: ['./src/test/setup.ts'],
+    // Creating a jsdom window costs about a second per file, so only the files that need a DOM get one. Every `.test.tsx` file is a `dom`
+    // file. A `.test.ts` file is a `node` file unless its path is in `domTests` below.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'dom',
+          environment: 'jsdom',
+          setupFiles: ['./src/test/setup.ts'],
+          include: ['**/*.test.tsx', ...domTests],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: ['**/*.test.ts'],
+          exclude: [...configDefaults.exclude, 'e2e/**', ...domTests],
+        },
+      },
+    ],
   },
 })
