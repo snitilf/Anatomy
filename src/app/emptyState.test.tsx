@@ -126,18 +126,27 @@ describe('the start steps and folder support', () => {
     expect(steps[2]).toMatch(/open that file/i)
   })
 
-  it('with folder access, the last step opens the project folder', () => {
+  it('with folder access, teaches Open folder, then Copy prompt, then the agent', () => {
     vi.stubGlobal('showDirectoryPicker', async () => ({}))
     const steps = stepTexts()
     expect(steps).toHaveLength(3)
-    expect(steps[2]).toMatch(/open the project folder/i)
+    expect(steps[0]).toMatch(/open the project folder/i)
+    expect(steps[1]).toMatch(/copy the prompt/i)
+    expect(steps[1]).toMatch(/click copy prompt/i)
+    expect(steps[2]).toMatch(/give it to your agent/i)
+    expect(steps[2]).toContain('.anatomy/board.json')
   })
 
-  it.each([
-    ['without', undefined],
-    ['with', async () => ({})],
-  ])('%s folder access, says where the prompt comes from', (_name, picker) => {
-    vi.stubGlobal('showDirectoryPicker', picker)
+  it('with folder access, keeps the manual download in Settings after the one-click path', () => {
+    vi.stubGlobal('showDirectoryPicker', async () => ({}))
+    const step = stepTexts()[1]
+    expect(step).toContain('Settings')
+    expect(step).toContain(commandById('howto').label)
+    expect(step!.indexOf('Click Copy prompt')).toBeLessThan(step!.indexOf('Settings'))
+  })
+
+  it('without folder access, says where the prompt comes from', () => {
+    vi.stubGlobal('showDirectoryPicker', undefined)
     const steps = stepTexts()
     expect(steps[0]).toMatch(/copy the prompt/i)
     expect(steps[0]).toContain(commandById('howto').label)
