@@ -197,7 +197,7 @@ A card whose new text makes it taller pushes aside the held cards that it now co
 Marks, text, sticky notes, and proposed parts are stored in board coordinates.
 For this reason, the first mark or proposed part also stores where every card is drawn (`holdPlaces`), so a later change to the layout never slides a card out from under them.
 
-The map marks what the revision did until the user marks it reviewed, from the Review tab or the command menu (`revisionMarks` in `src/canvas/revisionMarks.ts`).
+The map marks what the revision did until the user marks it reviewed, from the Review tab or the command menu (`revisionMarkers` in `src/canvas/revisionMarkers.ts`).
 A new or changed part carries a tab across the top edge of its card with the word New or Changed.
 A new or changed connection carries the same tab against its label: above it, or below, left, or right when a card is in the way (`tabSide`).
 New is solid ink and Changed is outlined, so the two differ without color, and the word says it in any case.

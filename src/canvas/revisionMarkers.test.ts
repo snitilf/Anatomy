@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { placeCards } from '../layout/cards'
 import { clone, refundBoard } from '../layer/testBoards'
 import { initialState, reducer } from '../app/state'
-import { NO_MARKS, revisionMarks } from './revisionMarks'
+import { NO_MARKS, revisionMarkers } from './revisionMarkers'
 
 function revised() {
   const board = refundBoard()
@@ -21,10 +21,10 @@ function revised() {
   return { board, next, first, second, changed: changed.id, removed: removed.id, line: line.id }
 }
 
-describe('revisionMarks', () => {
+describe('revisionMarkers', () => {
   it('marks new and changed parts and connections with words that do not need color', () => {
     const { second, changed, line } = revised()
-    const marks = revisionMarks(second.board!, second.previousBoard, second.changes, second.layer)
+    const marks = revisionMarkers(second.board!, second.previousBoard, second.changes, second.layer)
     expect(marks.parts.get('brand-new')).toEqual({ kind: 'new', words: 'New in revision 2.' })
     expect(marks.parts.get(changed)).toEqual({ kind: 'changed', words: 'Changed in revision 2: summary.' })
     expect(marks.lines.get('brand-new-line')).toEqual({ kind: 'new', words: 'New in revision 2.' })
@@ -34,7 +34,7 @@ describe('revisionMarks', () => {
 
   it('keeps a removed part as a ghost, where it was drawn', () => {
     const { board, first, second, removed } = revised()
-    const marks = revisionMarks(second.board!, second.previousBoard, second.changes, second.layer)
+    const marks = revisionMarkers(second.board!, second.previousBoard, second.changes, second.layer)
     const was = placeCards(board, first.layer!)[removed]!
     expect(marks.ghosts).toEqual([{ id: removed, label: board.components.find((c) => c.id === removed)!.label, rect: was }])
   })
@@ -42,12 +42,12 @@ describe('revisionMarks', () => {
   it('marks nothing once the revision is marked reviewed', () => {
     const { second } = revised()
     const reviewed = reducer(second, { type: 'changesDismissed' })
-    expect(revisionMarks(reviewed.board!, reviewed.previousBoard, reviewed.changes, reviewed.layer)).toBe(NO_MARKS)
+    expect(revisionMarkers(reviewed.board!, reviewed.previousBoard, reviewed.changes, reviewed.layer)).toBe(NO_MARKS)
   })
 
   it('drops the ghosts once the layout is tidied, since their places no longer mean anything', () => {
     const { second } = revised()
     const tidied = reducer(second, { type: 'layoutTidied' })
-    expect(revisionMarks(tidied.board!, tidied.previousBoard, tidied.changes, tidied.layer).ghosts).toEqual([])
+    expect(revisionMarkers(tidied.board!, tidied.previousBoard, tidied.changes, tidied.layer).ghosts).toEqual([])
   })
 })

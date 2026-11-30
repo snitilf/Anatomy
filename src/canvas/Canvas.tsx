@@ -61,7 +61,7 @@ import { sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
 import { FarLayer, type FarGroup, type FarLit, type FarStart } from './FarLayer'
 import { CardNode, GhostNode } from './CardNode'
-import { NO_MARKS, revisionMarks } from './revisionMarks'
+import { NO_MARKS, revisionMarkers } from './revisionMarkers'
 import styles from './Canvas.module.css'
 import { GroupNode } from './GroupNode'
 import { MapHint } from './MapHint'
@@ -491,7 +491,7 @@ export function Canvas() {
     [solved, bundlesFor],
   )
   // What the open revision added, changed, and removed, until it is marked reviewed.
-  const revision = useMemo(() => (board ? revisionMarks(board, previousBoard, changes, { placed }) : NO_MARKS), [board, previousBoard, changes, placed])
+  const revision = useMemo(() => (board ? revisionMarkers(board, previousBoard, changes, { placed }) : NO_MARKS), [board, previousBoard, changes, placed])
   // The ghosts of removed parts are on the map until the revision is marked reviewed, so a fit frames them too.
   const ghostRects = useMemo(() => revision.ghosts.map((g) => g.rect), [revision])
   const baseBounds = useMemo(

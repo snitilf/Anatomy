@@ -14,7 +14,7 @@ import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnect
 import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
 import { flowStartsOf, startsLabel } from '../scenarios/starts'
-import { NO_MARKS, type RevisionKind, type RevisionMarks } from './revisionMarks'
+import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
 
 /** Edge IDs of the user's links start with this. A board ID cannot contain a colon, so they never clash. */
 export const MANUAL_PREFIX = 'manual:'
@@ -581,7 +581,7 @@ export function assembleGraph(
   /** The state of the notes on each part, for the badge. A part with notes and no entry shows as not sent. */
   noteStates: ReadonlyMap<string, { state: ItemState; count: number }> = new Map(),
   /** What the open revision added, changed, and removed, until it is marked reviewed. */
-  revision: RevisionMarks = NO_MARKS,
+  revision: RevisionMarkers = NO_MARKS,
   /** The parts, lines, and ghosts of a revision that has just arrived, which come in. */
   arriving: ReadonlySet<string> = NO_IDS,
 ): { nodes: Node[]; edges: Edge[] } {
