@@ -48,7 +48,7 @@ describe('the release workflow', () => {
   })
 
   it('uses only the action versions that the CI workflow pins, by commit', () => {
-    const used = usesOf(release)
+    const used = usesOf(release).filter((line) => !line.startsWith('./'))
     expect(used.length).toBeGreaterThan(2)
     const pinned = new Set(usesOf(ci))
     for (const line of used) {
@@ -57,27 +57,19 @@ describe('the release workflow', () => {
     }
   })
 
-  it('runs on Node 24 and holds every gate that CI holds', () => {
+  it('runs on Node 24 and holds every gate that CI holds, by running the CI workflow itself', () => {
     expect(release).toContain('node-version: 24')
-    for (const gate of ['npm ci', 'npm run build', 'npm run schema && git diff --exit-code -- schema/']) {
-      expect(release, gate).toContain(`- run: ${gate}`)
-      expect(ci, gate).toContain(`- run: ${gate}`)
-    }
-    // The release runs `npm run check` in one step; CI runs each of its scripts as its own step, so they can run in parallel jobs.
-    expect(release).toContain('- run: npm run check')
-    const checkScripts = [...(pkg.scripts.check ?? '').matchAll(/npm run (\S+)/g)].map((m) => m[1])
-    expect(checkScripts.length).toBeGreaterThan(2)
-    for (const script of checkScripts) expect(ci, `npm run ${script}`).toMatch(new RegExp(`- run: npm run ${script}(?: |$)`, 'm'))
-    // Both run the same browser tests; CI only splits them into shards.
-    const browserTests = (workflow: string) => /run: npx playwright test ('[^']*')/.exec(workflow)?.[1]
-    expect(browserTests(ci)).toBeDefined()
-    expect(browserTests(release)).toBe(browserTests(ci))
+    // The release calls ci.yml, so it runs the same checks, shards, and browser tests as a pull request and cannot drift from it.
+    expect(ci).toMatch(/^ {2}workflow_call:$/m)
+    expect(release).toMatch(/^ {2}ci:\n {4}needs: tag\n {4}uses: \.\/\.github\/workflows\/ci\.yml$/m)
+    expect(release).toMatch(/^ {2}release:\n {4}needs: ci$/m)
+    for (const step of ['npm ci', 'npm run build']) expect(release.slice(release.indexOf('\n  release:\n')), step).toContain(step)
   })
 
   it('refuses a tag that is not the version in package.json', () => {
     expect(release).toMatch(/GITHUB_REF_NAME/)
     expect(release).toMatch(/package\.json/)
-    expect(release.indexOf('package.json')).toBeLessThan(release.indexOf('npm ci'))
+    expect(release.indexOf('package.json')).toBeLessThan(release.indexOf('uses: ./.github/workflows/ci.yml'))
   })
 
   it('packages with the repository script, and publishes the notes file, not generated notes', () => {
