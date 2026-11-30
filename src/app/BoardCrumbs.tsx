@@ -42,7 +42,7 @@ export function BoardCrumbs({ title, room }: { title: string; room?: number | un
 function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?: number | undefined }) {
   const store = useAppStoreApi()
   const { context } = useCommands()
-  const back = useCommand('goto.overview')
+  const back = useCommand('goto.board')
   const zoomSelection = useCommand('zoom.selection')
   const zoomBundle = useCommand('zoom.bundle')
   const zoom = trail.last.kind === 'bundle' ? zoomBundle : zoomSelection

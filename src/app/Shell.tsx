@@ -212,7 +212,7 @@ function ShellBody() {
   const shell = useMemo<ShellActions>(
     () => ({
       openFile: () => input.current?.click(),
-      toOverview: () => {
+      toBoard: () => {
         const selection = store.getState().selection
         if (!selection || selection.type === 'board') return
         restoreFocus.current = true

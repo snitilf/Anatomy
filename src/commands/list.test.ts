@@ -59,7 +59,7 @@ function makeContext(overrides: { hasBoard?: boolean; view?: 'map' | 'overview';
     workspace: { canOpenFolder: true } as WorkspaceApi,
     shell: {
       openFile: vi.fn(),
-      toOverview: vi.fn(),
+      toBoard: vi.fn(),
       closeWalkthrough: vi.fn(),
       playWalkthrough: vi.fn(),
       playFirstWalkthroughOf: vi.fn(),
@@ -128,7 +128,7 @@ describe('phone View commands', () => {
 
 describe('unified command naming', () => {
   it('unifies navigation command naming across Board and Overview in the Go to group', () => {
-    expect(commandById('goto.overview').label).toBe('Go to Board')
+    expect(commandById('goto.board').label).toBe('Go to Board')
     expect(commandById('view.overview').label).toBe('Go to Overview')
     expect(commandById('view.map').label).toBe('Go to Map')
     expect(commandById('goto.review').label).toBe('Go to Review')
@@ -182,14 +182,14 @@ describe('Escape', () => {
   it('closes the drawer at mid width, before it clears the selection', () => {
     setMid(true)
     const { ctx, dispatch } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
-    expect(escapeRuns(ctx)).toBe('goto.overview')
+    expect(escapeRuns(ctx)).toBe('goto.board')
     ctx.uiApi.setSidebarOpen(true)
     const open = { ...ctx, ui: ctx.uiApi.store.getState() }
     expect(escapeRuns(open)).toBe('sidebar.close')
     commandById('sidebar.close').run(open)
     expect(ctx.uiApi.store.getState().drawer).toBe(false)
     expect(dispatch).not.toHaveBeenCalled()
-    expect(escapeRuns({ ...ctx, ui: ctx.uiApi.store.getState() })).toBe('goto.overview')
+    expect(escapeRuns({ ...ctx, ui: ctx.uiApi.store.getState() })).toBe('goto.board')
   })
 
   it('leaves a drawing tool first', () => {
@@ -204,6 +204,6 @@ describe('Escape', () => {
     setMid(false)
     const { ctx } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
     expect(commandById('sidebar.close').enabled?.(ctx)).toBe(false)
-    expect(escapeRuns(ctx)).toBe('goto.overview')
+    expect(escapeRuns(ctx)).toBe('goto.board')
   })
 })

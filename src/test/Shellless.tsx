@@ -6,7 +6,7 @@ import { CommandsProvider } from '../commands/CommandsProvider'
 import type { ShellActions } from '../commands/types'
 
 const nothing = () => {}
-const SHELL: ShellActions = { openFile: nothing, toOverview: nothing, closeWalkthrough: nothing, playWalkthrough: nothing, playFirstWalkthroughOf: nothing, copyPrompt: nothing, keepFocus: nothing }
+const SHELL: ShellActions = { openFile: nothing, toBoard: nothing, closeWalkthrough: nothing, playWalkthrough: nothing, playFirstWalkthroughOf: nothing, copyPrompt: nothing, keepFocus: nothing }
 
 /** What the shell gives every part of the app: the UI store, the camera slot, the commands, and tooltips. For tests of one part. */
 export function Shellless({ children, shell }: { children: ReactNode; shell?: Partial<ShellActions> }) {

@@ -132,7 +132,7 @@ function StartHereSection({ board }: { board: Board }) {
 }
 
 /** What the sidebar shows with nothing selected. The parts and connections are on the Overview page. */
-export function Overview({ board }: { board: Board }) {
+export function BoardView({ board }: { board: Board }) {
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const groups = board.groups.filter((g) => board.components.some((c) => c.group === g.id)).length
   return (

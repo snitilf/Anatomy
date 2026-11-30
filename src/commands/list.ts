@@ -365,14 +365,14 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   {
-    id: 'goto.overview',
+    id: 'goto.board',
     group: 'Go to',
     label: 'Go to Board',
     icon: ArrowLeft,
     keys: ['Escape'],
     visible: (c) => hasBoard(c) && onMap(c),
     enabled: (c) => !playing(c) && selected(c) !== undefined,
-    run: (c) => c.shell.toOverview(),
+    run: (c) => c.shell.toBoard(),
   },
   {
     id: 'view.overview',
