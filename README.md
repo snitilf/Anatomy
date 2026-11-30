@@ -129,6 +129,8 @@ See [the hosted copy](docs/architecture.md#the-hosted-copy) for what it does.
 - [Board format](docs/board-format.md): every field of a board file, and every check Anatomy runs on it.
 - [Authoring guide](docs/authoring-guide.md): the rules your agent follows when it writes a board.
 - [Architecture](docs/architecture.md): how the app lays out the map, stores your work, and keeps your files safe.
+- [Decision records](docs/adr/README.md): the decisions that are costly to reverse, and why they were made.
+- [Contributing](CONTRIBUTING.md): the coding standards that a reviewer checks.
 
 ## Working on Anatomy
 
