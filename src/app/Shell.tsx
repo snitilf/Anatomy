@@ -17,6 +17,8 @@ import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
 import { readFileText } from './openFile'
 import { RevisionBanner } from './RevisionBanner'
+import { SaveAlert } from './SaveStatus'
+import { usePhone } from './usePhone'
 import styles from './Shell.module.css'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { useTabTitle } from './tabTitle'
@@ -108,6 +110,7 @@ function ShellBody() {
   useViewSync(boardId)
   useTabTitle()
   const store = useAppStoreApi()
+  const phone = usePhone()
   const scenario = useAppStore((s) => s.scenario !== undefined)
   const dispatch = useAppDispatch()
   const uiApi = useUiApi()
@@ -133,6 +136,14 @@ function ShellBody() {
     if (active && active !== document.body) return
     if (target?.isConnected) target.focus()
     else sidebarHeading()?.focus()
+  }
+
+  // The failed-save strip took focus with it when the save recovered. Focus goes where Escape sends it: the last map element, else the
+  // panel heading, which on a phone is in the sheet. Nothing scrolls, so the notices stay where they are.
+  const focusAfterSaveAlert = () => {
+    if (document.activeElement && document.activeElement !== document.body) return
+    const target = lastOnMap.current?.isConnected ? lastOnMap.current : main.current?.querySelector<HTMLElement>('[aria-label="Sidebar"] h2')
+    target?.focus({ preventScroll: true })
   }
 
   // Focus that sat in the start screen is lost when a board replaces it. It goes to the panel heading.
@@ -280,6 +291,7 @@ function ShellBody() {
         >
           <div className={styles.panel}>
             <div className={styles.notices} data-notices="">
+              {phone && <SaveAlert place="notices" onRecovered={focusAfterSaveAlert} />}
               <Notices />
               <RevisionBanner />
             </div>

@@ -28,3 +28,13 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
 }
+
+/* The strip on a phone. The danger color is on the icon and the lead only, so the reason reads as ordinary text. */
+.notice .noticeIcon {
+  color: var(--danger);
+}
+
+.lead {
+  color: var(--danger);
+  font-weight: var(--weight-medium);
+}

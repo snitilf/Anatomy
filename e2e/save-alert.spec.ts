@@ -72,7 +72,7 @@ test.describe('the failed-save alert on a phone', () => {
         page.evaluate(() => {
           const el = document.activeElement
           if (!el || el === document.body) return 'body'
-          return el.matches('.react-flow__node, .react-flow__edge, [data-unit] button, button[data-far-label], aside h2') ? 'kept' : (el.outerHTML.slice(0, 80))
+          return el.matches('.react-flow__node, .react-flow__edge, [data-unit] button, button[data-far-label], [aria-label="Sidebar"] h2') ? 'kept' : (el.outerHTML.slice(0, 80))
         }),
       )
       .toBe('kept')

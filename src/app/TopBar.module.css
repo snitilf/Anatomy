@@ -233,7 +233,7 @@
     display: none;
   }
 
-  .save:not(:has([role='alert'])) {
+  .save {
     display: none;
   }
 

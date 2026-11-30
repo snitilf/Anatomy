@@ -250,9 +250,19 @@ export async function allowStorageWrites(page: Page) {
 export async function failASave(page: Page) {
   await failStorageWrites(page)
   const phone = (page.viewportSize()?.width ?? 1440) <= 760
-  if (phone) await page.locator('.react-flow__node-card').first().click()
-  else await page.keyboard.press('c')
   const composer = page.locator('[data-composer]')
+  if (phone) {
+    await page.locator('.react-flow__node-card').first().click()
+    // The sheet slides up. Typing before it rests would make the browser scroll the panel to reach the field.
+    await expect(page.getByRole('region', { name: 'Sidebar' })).toHaveAttribute('data-stop', '1')
+    let last = Number.NaN
+    await expect(async () => {
+      const now = (await composer.boundingBox())!.y
+      const still = now === last
+      last = now
+      expect(still).toBe(true)
+    }).toPass({ intervals: [100] })
+  } else await page.keyboard.press('c')
   await composer.fill('A note that cannot be saved')
   await composer.press('ControlOrMeta+Enter')
   await expect(page.getByText('Not saved')).toBeVisible()
