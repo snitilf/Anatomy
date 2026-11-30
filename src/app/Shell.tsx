@@ -19,7 +19,7 @@ import { CommandsProvider } from '../commands/CommandsProvider'
 import type { ShellActions } from '../commands/types'
 import { Sidebar } from '../inspector/Sidebar'
 import { WalkthroughBar } from '../scenarios/WalkthroughBar'
-import { writeAgentFiles } from './agentFiles'
+import { copyPromptAndFiles } from './agentFiles'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import buttons from './buttons.module.css'
 import { copyText } from './clipboard'
@@ -252,10 +252,8 @@ function ShellBody() {
       keepFocus: (target) => requestAnimationFrame(() => focusIfLost(target() ?? null)),
       copyPrompt: () => {
         // The copy runs first, inside the click, where the browser still allows it.
-        // The toast waits for the files, so it never names ones that are not there yet.
-        void Promise.all([copyText(FIRST_BOARD_PROMPT), writeAgentFiles(writeFolderFile)]).then(([ok]) => {
-          if (ok) toast('Prompt copied. Agent files added to .anatomy/')
-          else toast('Could not copy. Open How to make a board and copy the prompt there.')
+        void copyPromptAndFiles(copyText(FIRST_BOARD_PROMPT), writeFolderFile).then((copied) => {
+          if (!copied) toast('Could not copy. Open How to make a board and copy the prompt there.')
         })
       },
     }),

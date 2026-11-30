@@ -1,3 +1,4 @@
+import { toast, type ExternalToast } from 'sonner'
 import { keepScript } from '../cli/script'
 import type { WorkspaceApi } from './workspaceContext'
 
@@ -15,16 +16,34 @@ async function anatomyScript(): Promise<string | undefined> {
  * which checks a board the way the app does. Each file stays as it is when the user took it over. The script is
  * optional for the agent, so a failure to write it changes nothing else. It does not reject when a script cannot load.
  * It runs on Copy prompt, on Send, and in the background when a folder with a board opens.
+ * True when the README, the topics, and the schema are all in the folder.
  */
-export async function writeAgentFiles(write: WorkspaceApi['writeFolderFile']): Promise<void> {
+export async function writeAgentFiles(write: WorkspaceApi['writeFolderFile']): Promise<boolean> {
   // The text of the README, the guide, and the schema loads here, not with the first script. When it cannot load, those
   // files are skipped, and the caller goes on to what it came for.
   const files = await import('./agentReadme').then(
     (m) => m.agentFiles(),
     () => [],
   )
-  await Promise.all([
-    ...files.map((file) => write(file.name, file.text, { keep: file.keep })),
+  const [written] = await Promise.all([
+    Promise.all(files.map((file) => write(file.name, file.text, { keep: file.keep }))),
     anatomyScript().then((text) => (text === undefined ? false : write('anatomy.mjs', text, { keep: (existing) => keepScript(existing, text) }))),
   ])
+  return written.length > 0 && written.every(Boolean)
+}
+
+/**
+ * Copy prompt, on the start screen and in the how-to dialog: the prompt goes to the clipboard while the agent files go
+ * into the folder, and one toast says what happened once both are done. It starts `copy` first, so the clipboard still
+ * counts the click. Resolves to whether the prompt was copied, which the caller answers when it was not.
+ */
+export async function copyPromptAndFiles(copy: Promise<boolean>, write: WorkspaceApi['writeFolderFile'], options: ExternalToast = {}): Promise<boolean> {
+  const [copied, written] = await Promise.all([copy, writeAgentFiles(write)])
+  if (copied) {
+    toast(written ? 'Prompt copied. Agent files added to .anatomy/.' : 'Prompt copied. Anatomy could not add the agent files to .anatomy/.', {
+      id: 'copy-prompt',
+      ...options,
+    })
+  }
+  return copied
 }
