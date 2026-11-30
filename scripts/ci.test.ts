@@ -52,6 +52,13 @@ describe('the CI workflow', () => {
     expect(job('static')).toMatch(/- run: npm audit --omit=dev --audit-level=high\n/)
   })
 
+  it('checks the formatting in the static job', () => {
+    expect(job('static')).toMatch(/- run: npm run format:check\n/)
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+    expect(pkg.scripts['format:check']).toBe('oxfmt --check')
+    expect(pkg.scripts['check']).toContain('npm run format:check')
+  })
+
   it('gives every job a time limit', () => {
     for (const [name, text] of jobs) expect(text, name).toMatch(/^ {4}timeout-minutes: \d+$/m)
   })

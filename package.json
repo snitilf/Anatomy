@@ -26,7 +26,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:browsers": "playwright test -c playwright.browsers.config.ts",
-    "check": "npm run typecheck && npm run lint && npm run test",
+    "check": "npm run typecheck && npm run format:check && npm run lint && npm run test",
     "schema": "node scripts/generate-schema.ts",
     "outlines": "node scripts/generate-outlines.ts",
     "tokens": "node scripts/tokens.ts",

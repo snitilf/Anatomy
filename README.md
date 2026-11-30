@@ -145,7 +145,8 @@ See [the hosted copy](docs/architecture.md#the-hosted-copy) for what it does.
 | `npm run typecheck` | Runs the TypeScript compiler in strict mode. |
 | `npm run lint` | Runs oxlint. |
 | `npm test` | Runs the unit tests once with Vitest. |
-| `npm run check` | Runs type-check, lint, and tests in sequence. |
+| `npm run format` | Formats the code with oxfmt. `npm run format:check` fails when a file is not formatted. |
+| `npm run check` | Runs type-check, format check, lint, and tests in sequence. |
 | `npm run test:e2e` | Builds the app in the `e2e` mode and runs the browser tests with the installed Google Chrome. |
 | `npm run test:browsers` | Runs the journey test in WebKit and Firefox. Run `npx playwright install webkit firefox` once first. CI does not run it. |
 | `npm run schema` | Writes `schema/board.v1.schema.json` and the field list `schema/board.v1.fields.txt` from the Zod schema. Run it after a schema change. |
