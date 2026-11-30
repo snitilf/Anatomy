@@ -34,7 +34,7 @@ test.use({ locale: 'en-US', timezoneId: 'America/New_York' })
 const RECENT = 'section[aria-labelledby="open-saved"]'
 const EXAMPLES = 'section[aria-labelledby="open-examples"]'
 
-/** A measured value sits at `expected`, within 1 px: every defect this slice closes is a full pixel or more. */
+/** A measured value sits at `expected`, within 1 px: every defect these checks catch is a full pixel or more. */
 function expectNear(actual: number, expected: number, what: string) {
   expect(Math.abs(actual - expected), `${what}: expected ${expected} within 1, measured ${actual}`).toBeLessThanOrEqual(1)
 }
@@ -323,7 +323,7 @@ test('under reduced motion the Open menu opens at its end state', async ({ page 
   // Less motion keeps a fade, capped at 120 ms, so the end state arrives shortly after the open.
   await expect.poll(() => menu.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
   expect(await menu.evaluate((el) => getComputedStyle(el).transform)).toBe('none')
-  // And the rows hold the slice's own rule at that end state: one title edge.
+  // And the rows hold their own rule at that end state: one title edge.
   expectNear(
     await textLeft(menu.locator(RECENT).getByText('How the Claude Code harness works', { exact: true })),
     await textLeft(menu.getByRole('button', { name: /^Open file$/ })),

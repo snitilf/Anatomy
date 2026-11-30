@@ -13,8 +13,8 @@
  *
  * How to remove a cell from the expected failures:
  * a cell named in `EXPECTED_FAILURES` runs with `test.fail()`, so it must fail, and Playwright reports it as an error the
- * moment it passes. When a slice makes a cell pass, delete its line from the list in the same change. Never add a cell
- * to the list to make a run green: the list only shrinks, and it is empty once 18.3 and 21.1 have landed.
+ * moment it passes. When a change makes a cell pass, delete its line from the list in the same change. Never add a cell
+ * to the list to make a run green: the list only shrinks.
  * To see every cell's real result and the reason it fails, run with `FIRST_VIEW_IGNORE_EXPECTED=1`, which turns the list off.
  */
 import { readFileSync } from 'node:fs'
@@ -61,7 +61,7 @@ type Check = 'in view' | 'readable' | 'says what it hides'
 const cell = (board: string, window: string, check: Check) => `${board} @ ${window}: ${check}`
 
 /**
- * The cells that fail today, each with the slice that makes it pass.
+ * The cells that fail today, each with the change that makes it pass.
  * Every other cell passes today and must keep passing.
  */
 const EXPECTED_FAILURES: Record<string, string> = {}
@@ -236,7 +236,7 @@ for (const board of BOARDS) {
       const name = cell(board.name, window.name, check)
       test(name, async ({ page }) => {
         const until = process.env.FIRST_VIEW_IGNORE_EXPECTED ? undefined : EXPECTED_FAILURES[name]
-        test.fail(until !== undefined, `expected to fail until slice ${until}`)
+        test.fail(until !== undefined, `expected to fail until ${until}`)
         await page.setViewportSize({ width: window.width, height: window.height })
         await open(page, board.file)
         await settled(page)

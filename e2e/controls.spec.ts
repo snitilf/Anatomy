@@ -9,7 +9,7 @@ import { everyState, seedFolder } from './states.ts'
  * shared rules for press, focus, and a coarse pointer. Geometry is read from the page as drawn, by role and text, never by class.
  *
  * The scenes below hold only the surfaces that the control system covers: the start screen, the Send popover, the Open menu, the walkthrough
- * bar, and the note field's switch. Everything else on a scene is listed in LATER, each entry with the slice that adopts it.
+ * bar, and the note field's switch. Everything else on a scene is listed in LATER, each entry with the change that adopts it.
  */
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -62,9 +62,9 @@ const probe = (scope: Page | Locator): Promise<Probe[]> =>
   )
 
 /*
- * Buttons that do not follow the sizes yet. All slice exemptions are resolved.
+ * Buttons that do not follow the sizes yet. The list is empty: every button follows them.
  */
-const LATER: { slice: string; reason: string; match: (p: Probe) => boolean }[] = []
+const LATER: { until: string; reason: string; match: (p: Probe) => boolean }[] = []
 
 /**
  * Allowed exceptions:
