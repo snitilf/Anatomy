@@ -657,7 +657,8 @@ export function assembleGraph(
   const groupLabel = new Map(board.groups.map((g) => [g.id, g.label]))
   const flows = flowStartsOf(board)
   const counts = new Map<string, { out: number; in: number }>()
-  for (const r of connectionsOf(board, links, user.reconnects)) {
+  // A link with an end off the map has no line drawn, so the count on a card leaves it out too.
+  for (const r of connectionsOf(board, links.filter((l) => l.from in rects && l.to in rects), user.reconnects)) {
     for (const [id, way] of [[r.from, 'out'], [r.to, 'in']] as const) {
       const count = counts.get(id) ?? { out: 0, in: 0 }
       count[way]++

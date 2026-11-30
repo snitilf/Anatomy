@@ -276,6 +276,16 @@ describe('where a walkthrough starts', () => {
     }
     expect(description(proposal.id)).toMatch(/1 connection in\.$/)
   })
+
+  it('leaves a link whose other end is not on the map out of the count', () => {
+    const board = refundBoard()
+    const rects = placeCards(board, { positions: {}, sizes: {} })
+    // The other end was removed after the link was drawn, so the map drops the line and the count follows.
+    const link = { id: 'link:gone', from: 'refund-request', to: 'part:gone', label: '', createdAt: '2026-01-01T00:00:00.000Z' }
+    const { nodes } = buildGraph(board, rects, undefined, undefined, [link])
+    const description = (nodes.find((n) => n.id === 'refund-request')?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
+    expect(description.endsWith(' 1 connection out.')).toBe(true)
+  })
 })
 
 describe('RunIndex', () => {
