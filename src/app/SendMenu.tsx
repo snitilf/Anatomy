@@ -278,6 +278,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
               {waiting && <StatusGlyph state="sent" />}
               <span className={styles.long}>{waiting ? 'Waiting for the agent' : view.label}</span>
               <span className={styles.short}>{waiting ? 'Waiting' : 'Send'}</span>
+              {count > 0 && ' '}
               {count > 0 && <span className={styles.badge}>{count}</span>}
             </button>
           }

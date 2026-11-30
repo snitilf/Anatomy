@@ -35,6 +35,13 @@ export async function openStandInFolder(page: Page, file: string): Promise<Folde
 export const standInFileText = (page: Page, name: string) =>
   page.evaluate(([key, file]) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files[file]?.text, [FOLDER_KEY, name] as const)
 
+/** The layer the app has saved in the stand-in folder, or undefined before the first save. */
+export const storedLayer = (page: Page) =>
+  page.evaluate((key) => {
+    const files = (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files
+    return files['layer.json'] ? (JSON.parse(files['layer.json'].text) as { positions: Record<string, { x: number; y: number }> }) : undefined
+  }, FOLDER_KEY)
+
 /** Writes a file into the stand-in folder, as the agent would. */
 export const writeStandInFile = (page: Page, name: string, text: string) =>
   page.evaluate(

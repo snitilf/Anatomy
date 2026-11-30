@@ -190,9 +190,14 @@
   color: var(--fg-3);
 }
 
+/* The word leaves the eye but stays the button's name. */
 @media (max-width: 1100px) {
   .searchWord {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

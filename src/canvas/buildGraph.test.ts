@@ -251,6 +251,41 @@ describe('where a walkthrough starts', () => {
     expect(description('refund-request')).toContain(board.components.find((c) => c.id === 'refund-request')!.summary)
     expect(description('policy-check')).not.toContain('Starts')
   })
+
+  it('ends the description with how many connections a card has and which way they run, the way the map draws them', () => {
+    const board = refundBoard()
+    const rects = placeCards(board, { positions: {}, sizes: {} })
+    const [a, b, c] = board.components.map((x) => x.id) as [string, string, string]
+    const link = { id: 'link:one', from: a, to: b, label: '', createdAt: '2026-01-01T00:00:00.000Z' }
+    const rel = board.relationships[0]!
+    const reconnect = { id: 'edit:one', relationshipId: rel.id, to: c, createdAt: '2026-01-01T00:00:00.000Z' }
+    const proposal = { id: 'part:mine', label: 'Mine', summary: 'My own part.', x: 0, y: 0, width: 200, height: 80, createdAt: '2026-01-01T00:00:00.000Z' }
+    const user = { proposals: [proposal], reconnects: [reconnect], marks: [] }
+    const { nodes } = assembleGraph(board, { ...rects, [proposal.id]: { x: 0, y: 0, width: 200, height: 80 } }, computeGeometry(board, rects, [link]), undefined, undefined, [link, { ...link, id: 'link:two', to: proposal.id }], new Map(), new GraphCache(), undefined, undefined, user)
+    const description = (id: string) => (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
+    const ends = [...board.relationships.map((r) => (r.id === rel.id ? { from: r.from, to: c } : r)), link, { ...link, to: proposal.id }]
+    for (const id of [...board.components.map((x) => x.id), proposal.id]) {
+      const out = ends.filter((r) => r.from === id).length
+      const into = ends.filter((r) => r.to === id).length
+      const all = out + into
+      const noun = all === 1 ? 'connection' : 'connections'
+      const words = description(id)
+      if (all === 0) expect(words).not.toContain('connection')
+      else if (out === 0 || into === 0) expect(words.endsWith(` ${all} ${noun} ${out === 0 ? 'in' : 'out'}.`)).toBe(true)
+      else expect(words.endsWith(` ${all} ${noun}: ${out} out, ${into} in.`)).toBe(true)
+    }
+    expect(description(proposal.id)).toMatch(/1 connection in\.$/)
+  })
+
+  it('leaves a link whose other end is not on the map out of the count', () => {
+    const board = refundBoard()
+    const rects = placeCards(board, { positions: {}, sizes: {} })
+    // The other end was removed after the link was drawn, so the map drops the line and the count follows.
+    const link = { id: 'link:gone', from: 'refund-request', to: 'part:gone', label: '', createdAt: '2026-01-01T00:00:00.000Z' }
+    const { nodes } = buildGraph(board, rects, undefined, undefined, [link])
+    const description = (nodes.find((n) => n.id === 'refund-request')?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
+    expect(description.endsWith(' 1 connection out.')).toBe(true)
+  })
 })
 
 describe('RunIndex', () => {

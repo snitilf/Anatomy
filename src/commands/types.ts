@@ -21,6 +21,8 @@ export interface ShellActions {
   /** Plays the first walkthrough of this board as soon as it opens, on the map. */
   playFirstWalkthroughOf(boardId: string): void
   copyPrompt(): void
+  /** After the place that held focus has gone: focus goes to the target once the panel has changed, or to the panel heading when the target is gone too. */
+  keepFocus(target: () => HTMLElement | null | undefined): void
 }
 
 /** Everything a command may read or do. `state` and `ui` are the latest, read when the command is asked. */

@@ -76,14 +76,13 @@ export function TopBar() {
               type="button"
               className={clsx(buttons.button, buttons.quiet, styles.search)}
               onClick={menu.run}
-              aria-label="Search"
               aria-description="Opens the command menu"
               aria-keyshortcuts={ariaShortcut(menu.command.keys?.[0])}
               aria-haspopup="dialog"
             >
               <Search size={16} strokeWidth={1.5} aria-hidden="true" />
               <span className={styles.searchWord}>Search</span>
-              <kbd className={styles.keys}>{menu.shortcut}</kbd>
+              <kbd className={styles.keys} aria-hidden="true">{menu.shortcut}</kbd>
             </button>
           </Tip>
         </div>

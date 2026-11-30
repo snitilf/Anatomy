@@ -64,6 +64,7 @@ function makeContext(overrides: { hasBoard?: boolean; view?: 'map' | 'overview';
       playWalkthrough: vi.fn(),
       playFirstWalkthroughOf: vi.fn(),
       copyPrompt: vi.fn(),
+      keepFocus: vi.fn(),
     },
     camera: undefined,
   }

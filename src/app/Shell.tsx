@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FocusEvent } from 'react'
+import clsx from 'clsx'
 import { toast } from 'sonner'
 import { CameraSlotContext, createCameraSlot } from '../canvas/cameraContext'
 import { CommandMenu } from '../commands/CommandMenu'
@@ -8,6 +9,7 @@ import { Sidebar } from '../inspector/Sidebar'
 import { WalkthroughBar } from '../scenarios/WalkthroughBar'
 import { writeAgentFiles } from './agentFiles'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
+import buttons from './buttons.module.css'
 import { copyText } from './clipboard'
 import { leaveDrawer } from './drawerFocus'
 import { Dialogs } from './Dialogs'
@@ -144,8 +146,15 @@ function ShellBody() {
     if (scenario && mid) uiApi.setSidebarOpen(false)
   }, [scenario, mid, uiApi])
 
+  // Where focus can land on the map: the last place it was, else the selected card, else the first card. In the far view, a group button.
+  const onMap = () => {
+    const last = lastOnMap.current
+    if (last?.isConnected && last.tabIndex >= 0 && !last.closest('[inert]')) return last
+    const here = [...(main.current?.querySelectorAll<HTMLElement>('.react-flow__node-card, [data-unit] button, button[data-far-label]') ?? [])].filter((el) => el.tabIndex >= 0)
+    return here.find((el) => el.classList.contains('selected')) ?? here[0] ?? null
+  }
   // Where focus goes when the place it was in has gone: the panel heading, or the map when the drawer is closed and out of reach.
-  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ?? main.current?.querySelector<HTMLElement>(MAP_FOCUS) ?? null
+  const sidebarHeading = () => main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ?? onMap()
   const focusIfLost = (target: HTMLElement | null) => {
     const active = document.activeElement
     if (active && active !== document.body) return
@@ -226,6 +235,7 @@ function ShellBody() {
         // Nothing on the start screen outlives the board, so Close gives focus to the sidebar heading.
         playOrigin.current = null
       },
+      keepFocus: (target) => requestAnimationFrame(() => focusIfLost(target() ?? null)),
       copyPrompt: () => {
         // The copy runs first, inside the click, where the browser still allows it.
         void copyText(FIRST_BOARD_PROMPT).then((ok) => {
@@ -286,6 +296,11 @@ function ShellBody() {
   return (
     <CommandsProvider shell={shell}>
       <div className={styles.shell}>
+        {hasBoard && !overview && (
+          <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, styles.skip)} onClick={() => onMap()?.focus()}>
+            Skip to map
+          </button>
+        )}
         <TopBar />
         <main
           ref={main}

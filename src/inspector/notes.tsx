@@ -20,6 +20,7 @@ import { noteState } from '../status/state'
 import { answerFor, targetItems } from './answers'
 import { formatKeys } from '../commands/keys'
 import { Group, PartLink } from './bits'
+import { useHandFocusOn } from './hooks'
 import { partName, shortDate } from './names'
 import styles from './notes.module.css'
 import { usePanel } from './panelContext'
@@ -246,6 +247,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   const state = useAppStore((s) => (s.layer ? noteState(board, s.layer, note) : 'unsent'))
   const { choose, scrollRef, recentNoteId } = usePanel()
   const itemRef = useRef<HTMLLIElement>(null)
+  const handOn = useHandFocusOn(itemRef)
   const [editing, setEditing] = useState(false)
   const status = noteStatus(board, note)
   const Icon = note.kind === 'note' ? StickyNote : CircleHelp
@@ -288,7 +290,15 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
         <span className="sr-only">{kind}: </span>
         <div className={styles.body}>
           {editing ? (
-            <NoteEditor note={note} onClose={() => setEditing(false)} />
+            <NoteEditor
+              note={note}
+              onClose={() => {
+                const after = handOn()
+                setEditing(false)
+                // The field is gone, so focus goes to the button that opens it again, or to the next row if a save took the note out of its list.
+                after('button[aria-label^="Edit"]')
+              }}
+            />
           ) : (
             <NoteText text={note.text} />
           )}
@@ -326,8 +336,10 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
                     className={clsx(buttons.button, buttons.quiet, buttons.small, buttons.icon)}
                     aria-label={`Delete ${kind.toLowerCase()}`}
                     onClick={() => {
+                      const after = handOn()
                       dispatch({ type: 'noteDeleted', id: note.id })
                       deletedToast(`${kind} deleted`, dispatch, store)
+                      after()
                     }}
                   >
                     <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -345,6 +357,8 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
           board={board}
           onEdit={() => setEditing(true)}
           editing={editing}
+          onSettled={() => handOn()()}
+          onRemove={handOn}
         />
       )}
       <ItemAnswer board={board} id={note.id} />

@@ -168,7 +168,9 @@ function Body({ header }: { header?: ReactNode }) {
             </button>
           ) : reviewing ? (
             // The Review panel's title, so its groups sit under an h2 like those of every other view.
-            <h2 className={styles.here}>Review</h2>
+            <h2 className={styles.here} tabIndex={-1}>
+              Review
+            </h2>
           ) : (
             <span className={styles.here}>Board</span>
           )}
