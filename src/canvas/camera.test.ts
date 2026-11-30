@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  fitZoomFor,
   boxInView,
   clampViewport,
   contentBounds,
@@ -17,6 +18,7 @@ import {
   viewportShowing,
   zoomLimits,
 } from './camera'
+import { FAR_EXIT } from './far'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }
@@ -69,8 +71,8 @@ describe('far-view routes in the fit', () => {
   })
 
   it('adds the routes to the box when the fit lands in the far view', () => {
-    const phone = { width: 390, height: 844 }
-    expect(fitBounds(cards[0], () => route, phone)).toEqual({ x: 0, y: -40, width: 1280, height: 700 })
+    const narrow = { width: 300, height: 844 }
+    expect(fitBounds(cards[0], () => route, narrow)).toEqual({ x: 0, y: -40, width: 1280, height: 700 })
   })
 
   it('leaves the box alone when the fit stays in the near view', () => {
@@ -89,12 +91,33 @@ describe('far-view routes in the fit', () => {
     expect(asked).toBe(false)
   })
 
-  it('leaves the box alone when the routes do not push the fit into the far view', () => {
-    const map = { width: 800, height: 600 }
-    const tall = { x: 0, y: 0, width: 800, height: 678 }
+  it('adds the routes of a map that is already in the far view while its cards fit below the exit zoom', () => {
+    // The cards fit at 0.466, between the enter and the exit zoom, so a map that is in the far view stays there and its lines count.
+    const map = { width: 437, height: 900 }
+    expect(fitBounds(cards[0], () => route, map, FAR_EXIT)).toEqual({ x: 0, y: -40, width: 1280, height: 700 })
+  })
+
+  it('leaves the box alone when the routes lie inside the cards in the far view', () => {
+    const map = { width: 300, height: 844 }
     const inside = { x: 10, y: 10, width: 100, height: 100 }
-    expect(fitBounds(tall, () => inside, map)).toEqual(tall)
-    expect(fitBounds(tall, () => ({ x: 790, y: 0, width: 40, height: 40 }), map)).toEqual(tall)
+    expect(fitBounds(cards[0], () => inside, map)).toEqual(cards[0])
+  })
+})
+
+describe('a fit that misses the near view only for its margin', () => {
+  const box = { x: 0, y: 0, width: 1000, height: 1000 }
+
+  it('closes the margin and lands on the threshold', () => {
+    // With 32 px of room the box fits at 0.436, with 12 px at 0.476.
+    expect(fitZoomFor(box, { width: 500, height: 500 })).toBeCloseTo(0.45, 6)
+  })
+
+  it('keeps the padded fit when even the tight margin misses the near view', () => {
+    expect(fitZoomFor(box, { width: 400, height: 400 })).toBeCloseTo(336 / 1000, 6)
+  })
+
+  it('leaves a fit that already reaches the near view alone', () => {
+    expect(fitZoomFor(box, { width: 600, height: 600 })).toBeCloseTo(536 / 1000, 6)
   })
 })
 

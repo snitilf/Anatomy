@@ -71,7 +71,7 @@ import {
 } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
-import { hiddenDetailText, type DetailLevel } from './far'
+import { FAR_ENTER, FAR_EXIT, hiddenDetailText, type DetailLevel } from './far'
 import { forgetOpener, selectQuietly } from '../app/drawerFocus'
 import { bundleSelection } from '../app/state'
 import { onMid, usePhone } from '../app/usePhone'
@@ -642,25 +642,28 @@ export function Canvas() {
       return place(viewport, duration)
     }
     /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
-    const framing = (options: Frame) => {
+    const framing = (options: Frame, below = FAR_ENTER) => {
       const room = size()
       const free = { ...room, bottom: room.bottom ?? 0 }
       const limits =
-        options.box && !options.readable ? zoomLimits(boundsRef.current, free) : zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, free), free)
+        options.box && !options.readable
+          ? zoomLimits(boundsRef.current, free)
+          : zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below), free)
       let framed: Frame = options
       if (options.readable) {
-        const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room)
+        const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room, below)
         framed = { ...options, ...(box ? { box } : {}) }
       }
       return { limits, room, viewport: frameViewport(limits, room, framed) }
     }
-    const frame: CameraApi['frame'] = (options = {}, duration = 0) => {
+    const frameBelow = (options: Frame, duration: number, below: number) => {
       release()
-      const { limits, room, viewport } = framing(options)
+      const { limits, room, viewport } = framing(options, below)
       const at = place(viewport, duration, limits)
       last.fitted = options.box ? undefined : { options, at, room, board: viewRef.current?.board.id }
       return at
     }
+    const frame: CameraApi['frame'] = (options = {}, duration = 0) => frameBelow(options, duration, FAR_ENTER)
     const preview: CameraApi['preview'] = (options = {}) => {
       const { limits, room, viewport } = framing(options)
       return clampViewport(viewport, limits, room)
@@ -688,7 +691,8 @@ export function Canvas() {
       // A card in hand stays under the pointer: the view is not moved under it.
       if (hold.current) return 'kept'
       if (!opening && sameSize(size(), fitted.room)) return 'kept'
-      frame(fitted.options)
+      // A map in the far view stays there up to FAR_EXIT, so its refit counts the lines of the far view in the box up to there.
+      frameBelow(fitted.options, 0, farRef.current && !opening ? FAR_EXIT : FAR_ENTER)
       return 'framed'
     }
     const now = (): Viewport => headingNow() ?? flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }

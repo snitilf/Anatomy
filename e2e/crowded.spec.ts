@@ -164,7 +164,7 @@ test.describe('the far view of a crowded board', () => {
   })
 
   test('a tile wide enough on screen names its part inside it, at about 11px, on one or two lines, and a narrower one does not', async ({ page }) => {
-    await page.setViewportSize({ width: 1180, height: 768 })
+    await page.setViewportSize({ width: 1180, height: 740 })
     await open(page, 'e2e/fixtures/sixteen-parts.board.json')
     await expect(farOn(page)).toHaveCount(1)
     const names = page.locator('.react-flow__node-card [class*="tileName"]')
@@ -200,7 +200,7 @@ test.describe('the far view of a crowded board', () => {
   })
 
   test('the name on a tile and the hover name exist only in the far view', async ({ page }) => {
-    await page.setViewportSize({ width: 1180, height: 768 })
+    await page.setViewportSize({ width: 1180, height: 740 })
     await open(page, 'e2e/fixtures/sixteen-parts.board.json')
     await expect(page.locator('.react-flow__node-card [class*="tileName"]')).toHaveCount(16)
     await expect(page.locator('.react-flow__node [class*="tip"]')).toHaveCount(16)

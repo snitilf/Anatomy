@@ -296,6 +296,16 @@
       "source": {
         "kind": "agent-explanation"
       }
+    },
+    {
+      "id": "ticket-store-to-queue-manager",
+      "from": "ticket-store",
+      "to": "queue-manager",
+      "kind": "sends-data-to",
+      "label": "new tickets",
+      "source": {
+        "kind": "agent-explanation"
+      }
     }
   ],
   "items": [],

@@ -9,6 +9,8 @@ export const MAX_ZOOM = 2
 export const FIT_MAX_ZOOM = 1
 /** Room around the content when it is fitted, in screen pixels. */
 const FIT_ROOM = 32
+/** The room kept when only a tighter margin lets the fit reach the near view. */
+const TIGHT_ROOM = 12
 /** How far past the content the map can be panned, in board pixels. */
 export const PAN_MARGIN = 320
 /** Keeps the zoom bar off the bottom row of cards when no taller overlay is measured. */
@@ -98,8 +100,8 @@ export function contentBounds(
  * routes never join its box: they would tip a board that fits just above the threshold into the far view.
  * `routes` is asked only then, so a map that fits well in the near view never solves them.
  */
-export function fitBounds(base: Rect | undefined, routes: () => Rect | undefined, map: MapArea): Rect | undefined {
-  if (!base || !mayReachFar(base, map)) return base
+export function fitBounds(base: Rect | undefined, routes: () => Rect | undefined, map: MapArea, below = FAR_ENTER): Rect | undefined {
+  if (!base || !mayReachFar(base, map, below)) return base
   const lines = routes()
   return lines ? union([base, lines]) : base
 }
@@ -113,16 +115,23 @@ function fitArea(map: MapArea): Size {
   return { width: map.width, height: Math.max(LEAST_ROOM, map.height - top - bottom) }
 }
 
-/** Whether a fit of the cards alone lands in the far view, where the routes of its lines matter. */
-export function mayReachFar(base: Rect | undefined, map: MapArea): boolean {
-  return base !== undefined && map.width > 0 && map.height > 0 && fitZoomFor(base, fitArea(map)) < FAR_ENTER
+/**
+ * Whether a fit of the cards alone lands in the far view, where the routes of its lines matter. A map that is already in the
+ * far view stays there up to `FAR_EXIT`, so a frame of the board made then passes that threshold as `below`.
+ */
+export function mayReachFar(base: Rect | undefined, map: MapArea, below = FAR_ENTER): boolean {
+  return base !== undefined && map.width > 0 && map.height > 0 && fitZoomFor(base, fitArea(map)) < below
 }
 
-/** The zoom that shows the whole box in an area, with some room around it. */
+/**
+ * The zoom that shows the whole box in an area, with some room around it. A fit that misses the near view only for its margin
+ * closes the margin to `TIGHT_ROOM` and lands on the threshold, so a normal board never opens with its lines hidden.
+ */
 export function fitZoomFor(bounds: Rect, area: Size): number {
-  const width = Math.max(1, area.width - FIT_ROOM * 2)
-  const height = Math.max(1, area.height - FIT_ROOM * 2)
-  return Math.min(width / Math.max(1, bounds.width), height / Math.max(1, bounds.height))
+  const at = (room: number) =>
+    Math.min(Math.max(1, area.width - room * 2) / Math.max(1, bounds.width), Math.max(1, area.height - room * 2) / Math.max(1, bounds.height))
+  const loose = at(FIT_ROOM)
+  return loose < FAR_ENTER && at(TIGHT_ROOM) >= FAR_ENTER ? FAR_ENTER : loose
 }
 
 /**
