@@ -52,11 +52,11 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
                 type="button"
                 className={clsx(rowStyles.row, rowStyles.wrap, compact && rowStyles.sm, rowClassName)}
                 data-row={`walk:${entry.id}`}
-                aria-label={`Play ${entry.title}`}
+                aria-label={`Play ${entry.title}, ${plural(entry.steps, 'step', 'steps')}`}
                 onClick={() => onPlay(entry.id, `walk:${entry.id}`)}
               >
                 <Play className={clsx(rowStyles.icon, styles.play)} size={14} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
-                <span className={styles.title}>{entry.title}</span>
+                <span className={styles.title}>{entry.title}</span>{' '}
                 <span className={rowStyles.meta}>{plural(entry.steps, 'step', 'steps')}</span>
                 <ArrowRight className={rowStyles.go} size={12} strokeWidth={1.5} aria-hidden="true" />
               </button>

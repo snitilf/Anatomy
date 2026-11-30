@@ -29,7 +29,7 @@ async function loadRefund() {
 }
 
 function play() {
-  const button = screen.getByRole('button', { name: `Play ${walk.title}` })
+  const button = screen.getByRole('button', { name: new RegExp(`^Play ${walk.title}`) })
   button.focus()
   fireEvent.click(button)
   return button
@@ -132,7 +132,7 @@ describe('walkthroughs', () => {
     render(<App />)
     await loadRefund()
     const last = refund.scenarios[refund.scenarios.length - 1]!
-    const button = screen.getByRole('button', { name: `Play ${last.title}` })
+    const button = screen.getByRole('button', { name: new RegExp(`^Play ${last.title}`) })
     fireEvent.click(button)
     const player = within(screen.getByRole('region', { name: `Walkthrough: ${last.title}` }))
     for (let step = 1; step < last.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
