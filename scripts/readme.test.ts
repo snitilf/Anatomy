@@ -44,10 +44,12 @@ describe('README.md', () => {
     for (const path of paths) expect(existsSync(join(root, path)), `${path} does not exist`).toBe(true)
   })
 
-  it('has the "Under the hood" section before "How it works", and it cites existing source files', () => {
+  it('has the "Under the hood" section after "Quick start", and it cites existing source files', () => {
+    const quick = readme.indexOf('\n## Quick start\n')
     const start = readme.indexOf('\n## Under the hood\n')
-    const end = readme.indexOf('\n## How it works\n')
-    expect(start).toBeGreaterThan(-1)
+    const end = readme.indexOf('\n## Documentation\n')
+    expect(quick).toBeGreaterThan(readme.indexOf('\n## How it works\n'))
+    expect(start).toBeGreaterThan(quick)
     expect(end).toBeGreaterThan(start)
     const cited = [...readme.slice(start, end).matchAll(/`((?:src|bin)\/[A-Za-z0-9_./-]+\.[a-z]+)`/g)].map((m) => m[1] ?? '')
     expect(cited.length).toBeGreaterThan(0)

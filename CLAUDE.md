@@ -22,8 +22,9 @@ Chrome and Edge can open a project folder.
 In other browsers, the user can open a board file or a built-in example.
 
 Tell the user to click **Open folder** and pick their project.
+The user then clicks **Copy prompt**.
+It copies the first prompt and writes the agent files into `.anatomy/` in the project: `README.md`, the topics in `guide/`, `board.schema.json`, and `anatomy.mjs`.
 When the project has no board yet, the user can click **How to make a board** to read the steps.
-The user then clicks **Copy prompt**, which copies the first prompt and writes the agent files into `.anatomy/` in the project: `README.md`, the topics in `guide/`, `board.schema.json`, and `anatomy.mjs`.
 
 ## Write a board
 
@@ -38,7 +39,7 @@ The path is `.anatomy/board.json`.
 4. Ask the user a few questions in plain English before you write, as the guide explains under "Ask before you write".
    If the user says to skip them, list your assumptions and record them as items.
 5. Write the first board as a file, with `revision` set to 1.
-   Once a board exists, change it with `node .anatomy/anatomy.mjs apply`, which raises `revision` for you (see "Answer feedback").
+   After that, change it with `node .anatomy/anatomy.mjs apply`, which raises `revision` for you.
 
 The rules that matter most:
 
@@ -53,17 +54,14 @@ The rules that matter most:
   Every ID must be unique on the board.
   Keep IDs stable across revisions, because the notes of the user stay attached by ID.
 - Aim for 1 to 4 scenarios of 3 to 6 steps.
-  The schema allows more, but short walkthroughs read better.
   A `highlight` list holds component IDs and relationship IDs only.
 
 Check the board before you hand it over.
 Run `node .anatomy/anatomy.mjs validate` in the user's project, or `npm run anatomy -- validate <path to board.json>` in this repository.
 It runs the same checks as the app and prints one line per problem with its location, for example `relationships[2].to`.
 Exit code 0 means valid, 1 means problems, and 2 means the file could not be read.
-It lists shape errors and reference errors together.
-If an ID did not read, it skips the checks that need it and says so in one line.
 Fix the errors and run it again.
-When a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it, even when other errors remain.
+If a part or connection has no ID, or an ID of the wrong form, `node .anatomy/anatomy.mjs fmt --fix` repairs it and every reference to it, even when other errors remain.
 The JSON Schema checks only shapes and limits, so Anatomy can reject a file that passes it.
 
 ## Answer feedback
@@ -79,7 +77,8 @@ Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/
    Then run `outline` and `show <id...>` for the parts they name.
    Read the whole board or the raw `feedback.json` only when these do not answer your question.
 2. Write a short patch to `.anatomy/patch.json` and run `node .anatomy/anatomy.mjs apply`.
-   Edits address list items by ID, `for` ties an edit to a feedback item, and one `respond` operation per item answers it with the status `adopted`, `declined`, or `answered`.
+   Edits address list items by ID, and `for` ties an edit to a feedback item.
+   One `respond` operation per item answers it with the status `adopted`, `declined`, or `answered`.
    The script raises `revision` by one, writes `responses` and `changed`, and writes the board only when it is valid.
    Pass `--base N` with the revision you read, `--dry-run` to preview, and `--cascade` to drop what refers to a removed part.
 3. Run `node .anatomy/anatomy.mjs validate`.
@@ -108,29 +107,19 @@ Tell the user before you change their `.gitignore`.
 ## Changing Anatomy itself
 
 Do this only when the user asks you to change Anatomy.
+The commands are in the table "Working on Anatomy" in `README.md`, and the coding standards are in `CONTRIBUTING.md`.
+Decisions that are costly to reverse are in `docs/adr/`.
 
-- `npm run check` runs the type check, the format check, lint, and unit tests.
-  `npm run format` fixes the formatting.
-- `npm install` sets up a pre-commit hook that runs the type check, the format check on the staged files, lint, and the unit test next to each staged file.
-  CI runs every test.
-  Set `SKIP_SIMPLE_GIT_HOOKS=1` to skip the hook for one commit.
-- `npm run test:e2e` builds the app and runs the browser tests in Google Chrome.
-- `npm run shots` writes pictures of the main screens, in light and dark at 1440x900 and 1024x768, into the ignored `shots/` folder. Run it by hand after a visual change; CI does not.
-- `npm run schema` rewrites `schema/board.v1.schema.json` from the Zod schema, and `schema/board.v1.fields.txt`, the field list that `anatomy schema` prints.
-  Run it after every change to the board schema.
-- `npm run anatomy -- <command>` runs the `anatomy` tool from `bin/anatomy.ts`.
-  The app writes the same tool, bundled, as `.anatomy/anatomy.mjs`.
-  `src/cli/corpus.golden.txt` holds its output on the broken boards in `src/cli/corpus.ts`; update it with `npx vitest run src/cli -u` when the output changes on purpose.
-- `npm run tokens` prints the size of the generated README, each guide section and topic, each example board, and the output of the `anatomy` tool.
-  A unit test fails when the README or a tool output grows more than 5 percent over `tokens.baseline.json`.
-  Edit the baseline only when the growth is intended.
-- `npm run eval` prints the evaluation tasks in `eval/` and scores a board file. See `eval/README.md`.
-- `npm run agent-files -- <folder>` writes the agent files into `<folder>/.anatomy/`, the way **Copy prompt** does.
-- `docs/board-format.md` explains every field of a board file.
 - `docs/authoring-guide.md` holds the rules for writing a board.
   It is the one source of the topics in `.anatomy/guide/`: `src/cli/topics.ts` splits it at its `##` headings, and a test fails when a heading has no topic.
   The README core in `src/app/agentReadme.ts` repeats only the rules that every agent must keep.
   Edit both with care, because every agent reads them.
-- `docs/architecture.md` explains the layout, the storage, and the file safety.
-- `CONTRIBUTING.md` holds the coding standards that a reviewer checks, and `docs/adr/` holds the decisions that are costly to reverse.
+- `docs/board-format.md` explains every field of a board file, and `docs/architecture.md` explains the layout, the storage, and the file safety.
+- `npm run schema` rewrites `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the Zod schema.
+  Run it after every change to the board schema.
+- `bin/anatomy.ts` is the `anatomy` tool, and the app writes it, bundled, as `.anatomy/anatomy.mjs`.
+  `src/cli/corpus.golden.txt` holds its output on the broken boards in `src/cli/corpus.ts`.
+  Update it with `npx vitest run src/cli -u` when the output changes on purpose.
+- A unit test fails when the agent README or an output of the tool grows more than 5 percent over `tokens.baseline.json`.
+  Edit the baseline only when the growth is intended.
 - Use a feature branch, write commits as `type(scope): summary`, and run `npm run check` before you push.
