@@ -39,11 +39,14 @@ test.describe('the empty screen', () => {
     }
   })
 
-  test('the prompt step points at the place where the prompt is', async ({ page }) => {
+  test('the steps teach Open folder, then Copy prompt, and Settings still has the how-to', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
-    await expect(page.getByTestId('start-steps').getByRole('listitem').first()).toContainText('How to make a board')
+    const steps = page.getByTestId('start-steps').getByRole('listitem')
+    await expect(steps.nth(0)).toContainText('Open the project folder')
+    await expect(steps.nth(1)).toContainText('Click Copy prompt')
+    await expect(steps.nth(2)).toContainText('.anatomy/board.json')
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
     await expect(page.getByRole('dialog', { name: 'How to make a board' }).getByRole('button', { name: 'Copy prompt' })).toBeVisible()

@@ -82,20 +82,31 @@ interface Step {
 function Steps() {
   const { canOpenFolder } = useWorkspace()
   const howTo = useCommand('howto')
-  const steps: readonly Step[] = [
-    { title: 'Copy the prompt', body: `Open Settings, then ${howTo.label}.` },
-    {
-      title: 'Give it to your agent',
-      body: canOpenFolder ? (
-        <>
-          It writes <code className={styles.path}>.anatomy/board.json</code> in your project.
-        </>
-      ) : (
-        'Save the JSON it writes as a file.'
-      ),
-    },
-    { title: canOpenFolder ? 'Open the project folder' : 'Open that file', body: 'The map opens here. Explore it, mark it up, and send questions back.' },
-  ]
+  const steps: readonly Step[] = canOpenFolder
+    ? [
+        { title: 'Open the project folder', body: 'If it already has a board, the map opens right away.' },
+        {
+          title: 'Copy the prompt',
+          body: (
+            <>
+              Click Copy prompt. It also adds the agent files to <code className={styles.path}>.anatomy/</code>.
+            </>
+          ),
+        },
+        {
+          title: 'Give it to your agent',
+          body: (
+            <>
+              It writes <code className={styles.path}>.anatomy/board.json</code>, and the map opens here.
+            </>
+          ),
+        },
+      ]
+    : [
+        { title: 'Copy the prompt', body: `Open Settings, then ${howTo.label}.` },
+        { title: 'Give it to your agent', body: 'Save the JSON it writes as a file.' },
+        { title: 'Open that file', body: 'The map opens here. Explore it, mark it up, and send questions back.' },
+      ]
   return (
     <section className={clsx(styles.section, styles.steps)} aria-labelledby="steps-title">
       <h2 className={styles.sectionTitle} id="steps-title">

@@ -58,3 +58,39 @@ test('folder mode: open the repository, move a card, reload, the place is kept, 
   await expect.poll(() => cardTransform(page, next.id)).toBe(before)
   await expect.poll(async () => (await storedLayer(page))?.positions[spot.id]).toBeDefined()
 })
+
+test('Copy prompt says that it also added the agent files to .anatomy', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.addInitScript((key) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'shop', files: {}, remembered: false }))
+  }, KEY)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Copy prompt' }).click()
+  await expect(page.locator('[data-sonner-toast]')).toContainText('Prompt copied. Agent files added to .anatomy/.')
+  const files = await page.evaluate((key) => Object.keys((JSON.parse(localStorage.getItem(key) ?? '{}') as { files: object }).files), KEY)
+  expect(files).toEqual(expect.arrayContaining(['README.md', 'board.schema.json', 'anatomy.mjs']))
+})
+
+test('Copy prompt says so when the agent files could not be written', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.addInitScript((key) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'shop', files: {}, remembered: false }))
+  }, KEY)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  const button = page.getByRole('main').getByRole('button', { name: 'Copy prompt' })
+  await expect(button).toBeVisible()
+  // The folder refuses every write from here on.
+  await page.evaluate((key) => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (name: string, value: string) {
+      if (name === key) throw new Error('The folder is read only.')
+      return set.call(this, name, value)
+    }
+  }, KEY)
+  await button.click()
+  const toast = page.locator('[data-sonner-toast]')
+  await expect(toast).toContainText('Prompt copied. Anatomy could not add the agent files to .anatomy/.')
+  await expect(toast).not.toContainText('added to')
+})

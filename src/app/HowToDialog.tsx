@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { Copy, Download, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { writeAgentFiles } from './agentFiles'
+import { copyPromptAndFiles } from './agentFiles'
 import { AGENT_PROMPT, FIRST_BOARD_PROMPT } from './agentPrompts'
 import { AppToaster } from './AppToaster'
 import guideText from '../../docs/authoring-guide.md?raw'
@@ -39,29 +39,31 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
     }
   }, [open])
 
-  async function copy() {
-    let ok = false
-    // The guide the short prompt points at goes into the folder, as Copy prompt on the start screen does.
-    if (inFolder) void writeAgentFiles(writeFolderFile)
+  /** The clipboard first, and when it is blocked, the visible text selected and copied. */
+  async function copyText() {
     try {
       await navigator.clipboard.writeText(text)
-      ok = true
+      return true
     } catch {
-      // Clipboard access can be blocked. Fall back to selecting the text and copying it.
       const area = prompt.current
-      if (area) {
-        area.focus()
-        area.select()
-        try {
-          ok = document.execCommand('copy')
-        } catch {
-          ok = false
-        }
+      if (!area) return false
+      area.focus()
+      area.select()
+      try {
+        return document.execCommand('copy')
+      } catch {
+        return false
       }
     }
+  }
+
+  async function copy() {
+    // In a folder the guide the short prompt points at goes into the folder, as Copy prompt on the start screen does.
+    // A modal dialog sits above the page, so the toast has its own toaster inside it.
+    const toasterId = DIALOG_TOASTER
+    const ok = inFolder ? await copyPromptAndFiles(copyText(), writeFolderFile, { toasterId }) : await copyText()
     setFailed(!ok)
-    // A modal dialog sits above the page, so this toast has its own toaster inside it.
-    if (ok) toast('Copied', { toasterId: DIALOG_TOASTER })
+    if (ok && !inFolder) toast('Copied', { toasterId })
   }
 
   function download(text: string, name: string, type: string) {
