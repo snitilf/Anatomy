@@ -22,7 +22,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx tsc -b
+      - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
       - run: npm run schema && git diff --exit-code -- schema/
@@ -40,7 +40,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx vitest run --shard=${{ matrix.shard }}/2
+      - run: npm run test -- --shard=${{ matrix.shard }}/2
 
   # Required status check. Passes only when every static and unit job passed.
   check:
