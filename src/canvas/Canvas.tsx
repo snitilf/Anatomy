@@ -55,7 +55,7 @@ import { bundleSelection } from '../app/state'
 import { onMid, usePhone } from '../app/usePhone'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
 import { bundleWords, type BundleWords } from './bundleWords'
-import { bundleGroups, connectionsOf } from './bundles'
+import { bundleGroups, linesOf } from './bundles'
 import { useRouteBox } from './useRouteBox'
 import { sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
@@ -890,7 +890,7 @@ export function Canvas() {
     const pair = bundleGroups(board, links ?? [], reconnects ?? [], proposals ?? []).find((p) => p.a === selection.a && p.b === selection.b)
     const ids = new Set(pair?.connectionIds)
     const parts = new Set<string>()
-    for (const c of connectionsOf(board, links ?? [], reconnects ?? [])) if (ids.has(c.id)) parts.add(c.from).add(c.to)
+    for (const c of linesOf(board, links ?? [], reconnects ?? [])) if (ids.has(c.id)) parts.add(c.from).add(c.to)
     return parts.size > 0 ? partRules([...parts]) : ''
   }, [selection, board, links, reconnects, proposals, step])
   /** How a bundle reads, for its tag and its button. */
@@ -905,7 +905,7 @@ export function Canvas() {
   const openBundle = useCallback(
     (b: Bundle) => {
       if (!board) return
-      const only = b.count === 1 ? connectionsOf(board, links ?? [], reconnects ?? []).find((c) => c.id === b.connectionIds[0]) : undefined
+      const only = b.count === 1 ? linesOf(board, links ?? [], reconnects ?? []).find((c) => c.id === b.connectionIds[0]) : undefined
       if (!only) {
         dispatch({ type: 'select', selection: bundleSelection(b.a, b.b) })
         return

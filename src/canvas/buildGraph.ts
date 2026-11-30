@@ -6,7 +6,7 @@ import { groupAreas, GROUP_PADDING, summaryLinesFor } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import type { Link, Mark, Proposal, Reconnect } from '../layer/model'
 import { groupBand } from './bands'
-import { clusterOf, connectionsOf, countPairs } from './bundles'
+import { clusterOf, linesOf, countPairs } from './bundles'
 import { LABEL_GROWTH, LABEL_ROOM, labelFits, pillHeight, pillRect, placeLabel, RunIndex, textArea, type LabelContext } from './labelPlacement'
 import { labelTint } from './labelTint'
 import { cardCorners, freeCorner, type Corner } from './startMarks'
@@ -599,7 +599,7 @@ export function assembleGraph(
   const touching = new Set<string>()
   if (softening && bundle) {
     const clusters = clusterOf(board, user.proposals)
-    const all = connectionsOf(board, links, user.reconnects)
+    const all = linesOf(board, links, user.reconnects)
     const pair = countPairs(clusters, all).find((p) => p.a === bundle.a && p.b === bundle.b)
     for (const id of pair?.connectionIds ?? []) bundled.add(id)
     // The parts the connections touch stay. The rest of the two groups steps back with everything else.
@@ -658,7 +658,7 @@ export function assembleGraph(
   const flows = flowStartsOf(board)
   const counts = new Map<string, { out: number; in: number }>()
   // A link with an end off the map has no line drawn, so the count on a card leaves it out too.
-  for (const r of connectionsOf(board, links.filter((l) => l.from in rects && l.to in rects), user.reconnects)) {
+  for (const r of linesOf(board, links.filter((l) => l.from in rects && l.to in rects), user.reconnects)) {
     for (const [id, way] of [[r.from, 'out'], [r.to, 'in']] as const) {
       const count = counts.get(id) ?? { out: 0, in: 0 }
       count[way]++
