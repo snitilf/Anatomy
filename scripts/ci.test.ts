@@ -48,6 +48,10 @@ describe('the CI workflow', () => {
     expect(job('performance')).toMatch(/continue-on-error: true/)
   })
 
+  it('audits the shipped dependencies in the static job, and only fails on high findings', () => {
+    expect(job('static')).toMatch(/- run: npm audit --omit=dev --audit-level=high\n/)
+  })
+
   it('gives every job a time limit', () => {
     for (const [name, text] of jobs) expect(text, name).toMatch(/^ {4}timeout-minutes: \d+$/m)
   })
@@ -55,6 +59,23 @@ describe('the CI workflow', () => {
   it('pins every action by a full commit hash', () => {
     const uses = [...ci.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
     expect(uses.length).toBeGreaterThan(5)
+    for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+  })
+})
+
+describe('the CodeQL workflow', () => {
+  const codeql = readFileSync(join(root, '.github/workflows/codeql.yml'), 'utf8')
+
+  it('is its own workflow, so it is no required check and does not slow the main CI', () => {
+    expect(ci).not.toMatch(/codeql/i)
+    expect(codeql).toMatch(/^name: CodeQL$/m)
+    expect(codeql).toMatch(/schedule:/)
+    expect(codeql).toMatch(/^ {4}timeout-minutes: \d+$/m)
+  })
+
+  it('pins every action by a full commit hash', () => {
+    const uses = [...codeql.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
+    expect(uses.length).toBeGreaterThan(2)
     for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
   })
 })
