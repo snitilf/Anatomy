@@ -214,6 +214,17 @@ for (const [width, height] of [
   })
 }
 
+for (const width of [360, 390]) {
+  test(`on a phone ${width} px wide, the view switch keeps its gap from Search`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await open(page, REFUND)
+    const tabs = (await page.getByRole('tablist', { name: 'View' }).boundingBox())!
+    const search = (await page.getByRole('banner').getByRole('button', { name: 'Search' }).boundingBox())!
+    // The bar's gap between its zones is 4px, and Search's hit area starts 2px into it: its icon sits 6px inside the hit area.
+    expect(search.x - (tabs.x + tabs.width), 'the gap from the view switch to Search').toBeGreaterThanOrEqual(2)
+  })
+}
+
 test('Search, Send, and Settings keep their left edges when a note is added and when the view changes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)

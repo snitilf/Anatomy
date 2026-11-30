@@ -243,14 +243,21 @@ Change a board with `apply`, check it with `validate`, and tidy it with `fmt --f
 | `node .anatomy/anatomy.mjs fmt [file]` | Validates the board and, when it is valid, puts the keys in schema order and indents with two spaces. It writes only when the text changes, and never a board that the indents would take over 1,000,000 bytes. With `--bump`, it also raises `revision` by one (above `board.prev.json` when that is higher), so use it after you edit the file by hand. With `--fix`, it first repairs part and connection IDs. See [Fix IDs](#fix-ids). With `--dry-run`, it prints what it would do and writes nothing. |
 | `node .anatomy/anatomy.mjs id <label>` | Prints an ID made from the label that nothing on the board uses: `payment-step`, then `payment-step-2`. |
 | `node .anatomy/anatomy.mjs apply [patch \| -]` | Edits a board that exists with a list of operations, and raises `revision` by one. See [Revise a board with a patch](#revise-a-board-with-a-patch). |
+| `node .anatomy/anatomy.mjs feedback` | Lists the open items of `.anatomy/feedback.json`, one line each, with what a response needs. It leaves out items that the user withdrew and items that the board already answers. |
+| `node .anatomy/anatomy.mjs outline` | Lists every part, connection, item, and scenario of the board, one line each. Use it to learn the IDs without reading the whole file. |
+| `node .anatomy/anatomy.mjs show <id...>` | Prints the full JSON of the parts, connections, items, groups, or scenarios that you name. It takes at most 20 IDs. |
 | `node .anatomy/anatomy.mjs stale` | Reads changed file paths from stdin and lists the parts whose references cite them. See [Find parts that cite changed files](#find-parts-that-cite-changed-files). |
 | `node .anatomy/anatomy.mjs topic [name]` | Prints a topic of the authoring guide, the same text as `.anatomy/guide/<name>.md`. Without a name, it lists the topics. |
 | `node .anatomy/anatomy.mjs schema` | Prints every field of a board with its limits, from `schema/board.v1.fields.txt`. |
 | `node .anatomy/anatomy.mjs help` | Shows the commands. |
 
-`--json` prints the result of `validate`, `fmt`, `apply`, or `id` as one JSON object, and `--strict` makes warnings count as problems for `validate` and `fmt`.
+`--json` prints the result of `validate`, `fmt`, `apply`, `id`, `feedback`, `outline`, `show`, or `stale` as one JSON object.
+`--strict` makes warnings count as problems for `validate` and `fmt`.
+`apply`, `id`, `feedback`, `outline`, `show`, and `stale` take `--board`.
+Without it, they use `.anatomy/board.json`.
+`feedback` also reads the `feedback.json` that sits next to that board.
 `topic` and `schema` print plain text and take no options.
-The exit code is 0 when the board is valid (or the patch was applied), 1 when it has problems (or the patch was not applied), and 2 when a file cannot be read or written or the command is wrong.
+The exit code is 0 when the board is valid (or the patch was applied), 1 when it has problems (or the patch was not applied, or `show` got an ID that is not on the board), and 2 when a file cannot be read or written or the command is wrong.
 
 The output has one line for the file, then one line per problem:
 

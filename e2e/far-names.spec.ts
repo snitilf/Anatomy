@@ -234,3 +234,120 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     expect(await viewport(page)).toBe(after)
   })
 })
+
+/** Measures the name tags a far-view walkthrough step leaves up: which ones show, and what they cover or run past. */
+function inspectTags(page: Page) {
+  return page.evaluate(() => {
+    type Box = { left: number; top: number; right: number; bottom: number }
+    const hit = (a: Box, b: Box) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5
+    const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+    const tags = [...document.querySelectorAll<HTMLElement>('.react-flow__node [data-name-tag]')]
+      .filter((el) => getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden')
+      .map((el) => ({ label: el.textContent ?? '', box: el.getBoundingClientRect() }))
+    const names = [...document.querySelectorAll<HTMLElement>('button[data-far-label]')]
+      .filter((el) => getComputedStyle(el).opacity !== '0')
+      .map((el) => ({ label: el.getAttribute('title') ?? '', box: el.getBoundingClientRect() }))
+    const problems: string[] = []
+    for (const [i, tag] of tags.entries()) {
+      for (const other of tags.slice(i + 1)) if (hit(tag.box, other.box)) problems.push(`tag ${tag.label} covers tag ${other.label}`)
+      for (const name of names) if (hit(tag.box, name.box)) problems.push(`tag ${tag.label} covers name ${name.label}`)
+      if (tag.box.left < map.left - 0.5 || tag.box.right > map.right + 0.5 || tag.box.top < map.top - 0.5 || tag.box.bottom > map.bottom + 0.5) problems.push(`tag ${tag.label} runs past the map edge`)
+    }
+    return { shown: tags.length, labels: tags.map((t) => t.label).sort(), problems }
+  })
+}
+
+/** Waits until the camera has landed and the tags have found their places: the same tags, three reads in a row. */
+async function settledTags(page: Page) {
+  let last = ''
+  let same = 0
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await inspectTags(page))
+        same = now === last ? same + 1 : 0
+        last = now
+        return same
+      },
+      { intervals: [350], timeout: 15_000 },
+    )
+    .toBeGreaterThanOrEqual(3)
+  return inspectTags(page)
+}
+
+/** Opens the sixty-part walkthrough on a phone and steps to the second step, which lights fifteen tiles in one block. */
+async function openLitStep(page: Page, step = 2) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, 'e2e/fixtures/sixty-parts-walkthrough.board.json')
+  await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: /Whole board walk/ }).first().click()
+  await expect(page.getByText(/^Step 1 of 4$/)).toBeVisible()
+  for (let at = 2; at <= step; at++) {
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByText(new RegExp(`^Step ${at} of 4$`))).toBeVisible()
+  }
+  await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
+}
+
+/** The tiles a step lights whose tag is left off the map, as the middle of each tile on the screen. */
+const crowdedTiles = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.react-flow__node')]
+      .filter((node) => node.querySelector('[data-highlighted]') && node.querySelector<HTMLElement>('[data-name-tag]') && 'crowded' in node.querySelector<HTMLElement>('[data-name-tag]')!.dataset)
+      .map((node) => {
+        const r = (node.querySelector('[data-card]') ?? node).getBoundingClientRect()
+        return { id: node.dataset.id ?? '', x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }),
+  )
+
+test('far view: the tags of a lit step never cover each other, a group name, or the map edge', async ({ page }) => {
+  await openLitStep(page)
+  // Steps 2 and 3 stay in the far view. Step 4 lights one tile, and the camera frames it up close, past the far view.
+  for (const step of [2, 3]) {
+    if (step > 2) {
+      await page.keyboard.press('ArrowRight')
+      await expect(page.getByText(new RegExp(`^Step ${step} of 4$`))).toBeVisible()
+    }
+    await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
+    const result = await settledTags(page)
+    expect(result.shown, `tags shown on step ${step}`).toBeGreaterThan(0)
+    expect(result.problems, `step ${step}`).toEqual([])
+  }
+})
+
+test('far view: a pointer resting on a tile never changes which tags stay up', async ({ page }) => {
+  await openLitStep(page)
+  const before = await settledTags(page)
+  expect(before.shown).toBeGreaterThan(0)
+  const [tile] = await crowdedTiles(page)
+  expect(tile, 'a lit tile whose tag is left off').toBeDefined()
+  await page.mouse.move(tile!.x, tile!.y)
+  // The tile under the pointer shows its own tag, over the others.
+  await expect(page.locator(`.react-flow__node[data-id="${tile!.id}"] [data-name-tag]`)).toHaveCSS('visibility', 'visible')
+  // The camera comes to rest again with the pointer still on the tile.
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByText(/^Step 1 of 4$/)).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByText(/^Step 2 of 4$/)).toBeVisible()
+  await settledTags(page)
+  await page.mouse.move(195, 120)
+  const after = await settledTags(page)
+  expect(after.labels, 'the tags up after the pointer left').toEqual(before.labels)
+  expect(after.problems).toEqual([])
+})
+
+test('far view: tapping a lit tile whose tag is left off shows its tag, and the others keep clear of it', async ({ page }) => {
+  await openLitStep(page)
+  await settledTags(page)
+  const [tile] = await crowdedTiles(page)
+  expect(tile, 'a lit tile whose tag is left off').toBeDefined()
+  await page.mouse.click(tile!.x, tile!.y)
+  await page.mouse.move(195, 120)
+  const tag = page.locator(`.react-flow__node[data-id="${tile!.id}"] [data-name-tag]`)
+  await expect(tag).toHaveCSS('visibility', 'visible')
+  await expect(tag).toBeVisible()
+  const after = await settledTags(page)
+  expect(after.labels).toContain((await tag.textContent()) ?? '')
+  expect(after.problems).toEqual([])
+})

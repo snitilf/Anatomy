@@ -3,7 +3,8 @@
   position: relative;
   z-index: 30;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The right zone never gives up its own width. Where the bar is too narrow to keep the view switch in the middle, the switch moves left instead of running into Search. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   column-gap: var(--space-3);
   height: 40px;
@@ -243,6 +244,8 @@
 
   .end {
     gap: var(--space-1);
+    /* The Search button keeps 6px of air inside its hit area, so it may start 2px into the gap and its icon is still clear of the view switch. */
+    margin-left: calc(var(--space-1) / -2);
   }
 
   .bar .search,
