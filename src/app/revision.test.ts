@@ -3,7 +3,8 @@ import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { groupAreas, placeCards } from '../layout/cards'
 import { overlaps, type Rect } from '../layout/geometry'
-import type { Mark } from '../layer/model'
+import { serializeLayer, type Mark } from '../layer/model'
+import { readLayer } from '../layer/upgrade'
 import { clone } from '../layer/testBoards'
 import { boardSources, fileName, generatedBoard, GENERATED_BOARDS } from '../test/boards'
 import { initialState, reducer, type AppState } from './state'
@@ -415,9 +416,16 @@ describe('the places of removed parts', () => {
     expect(strays(reducer(settled(), { type: 'changesDismissed' }))).toEqual([])
   })
 
-  it('go when the board opens again with no revision before it', () => {
+  it('stay when the board opens again before the revision is marked seen, and go once it is', () => {
     const second = settled()
-    expect(strays(reducer(initialState, { type: 'boardOpened', board: second.board!, layer: second.layer!, warnings: [] }))).toEqual([])
+    const again = reducer(initialState, { type: 'boardOpened', board: second.board!, layer: second.layer!, warnings: [] })
+    expect(strays(again)).toEqual(strays(second))
+    expect(strays(reducer(again, { type: 'changesDismissed' }))).toEqual([])
+  })
+
+  it('go when the board opens again after the revision was marked seen', () => {
+    const seen = reducer(settled(), { type: 'changesDismissed' })
+    expect(strays(reducer(initialState, { type: 'boardOpened', board: seen.board!, layer: seen.layer!, warnings: [] }))).toEqual([])
   })
 
   it('do not come back with an undo after Mark changes seen', () => {
@@ -429,5 +437,73 @@ describe('the places of removed parts', () => {
   it('leave nothing for Tidy layout to do once the board is tidy and reviewed', () => {
     const tidied = reducer(reducer(settled(), { type: 'layoutTidied' }), { type: 'changesDismissed' })
     expect(reducer(tidied, { type: 'layoutTidied' })).toBe(tidied)
+  })
+})
+
+describe('places that the reader chose', () => {
+  /** What a reload does: the layer comes back from its file, and no board is open. */
+  const reload = (s: AppState): AppState => {
+    const read = readLayer(JSON.parse(serializeLayer(s.layer!)) as unknown)
+    if (!read.ok) throw new Error('the layer did not read back')
+    return reducer(initialState, { type: 'boardOpened', board: s.board!, layer: read.layer, warnings: [] })
+  }
+  const drag = (s: AppState, id: string): AppState => reducer(s, { type: 'cardsMoved', positions: { [id]: { x: 4321, y: 4321 } } })
+  const at = (s: AppState, id: string) => rectsOf(s)[id]
+
+  /** The next revision, with one part moved to another group. */
+  function regrouped(board: Board) {
+    const { next } = revise(board)
+    const part = next.components.find((c) => c.id !== ADDED && board.components.some((b) => b.id === c.id))!
+    const other = next.groups?.find((g) => g.id !== part.group)
+    if (!other) return undefined
+    part.group = other.id
+    return { next, id: part.id }
+  }
+
+  for (const { name, board } of boards) {
+    it(`a regrouped card that the reader dragged stays after a reload on ${name}`, () => {
+      const r = regrouped(board)
+      if (!r) return
+      const moved = drag(open(r.next, open(board)), r.id)
+      expect(at(reload(moved), r.id)).toEqual(at(moved, r.id))
+    })
+
+    it(`a regrouped card that the reader dragged stays when a second revision lands before the first is seen on ${name}`, () => {
+      const r = regrouped(board)
+      if (!r) return
+      const moved = drag(open(r.next, open(board)), r.id)
+      const third = clone(r.next)
+      third.revision += 1
+      third.title = `${third.title} again`
+      const after = open(third, moved)
+      expect(at(after, r.id)).toEqual(at(moved, r.id))
+      expect(after.changes?.added.components).toContain(ADDED)
+    })
+
+    it(`a new card stays beside a neighbor that the reader moved, across a reload, on ${name}`, () => {
+      const { next, anchor } = revise(board)
+      const second = drag(open(next, open(board)), anchor)
+      expect(at(reload(second), ADDED)).toEqual(at(second, ADDED))
+    })
+
+    it(`a revision written while the app was closed is placed from the board the reader saw on ${name}`, () => {
+      const seen = reload(open(board))
+      const { next } = revise(board)
+      const written = reducer(initialState, { type: 'boardOpened', board: next, layer: seen.layer!, warnings: [] })
+      expect(at(written, ADDED)).toEqual(at(open(next, open(board)), ADDED))
+      expect(written.changes?.added.components).toEqual([ADDED])
+    })
+  }
+
+  it('keeps the ghost of a part removed in the first revision when a second revision lands before it is seen', () => {
+    const { board } = boards[0]!
+    const { next, removed } = revise(board)
+    const second = open(next, open(board))
+    const third = clone(next)
+    third.revision += 1
+    third.title = `${third.title} again`
+    const after = open(third, second)
+    expect(after.layer!.placed![removed]).toEqual(second.layer!.placed![removed])
+    expect(after.changes?.removed.components).toEqual([removed])
   })
 })

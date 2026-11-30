@@ -35,6 +35,21 @@ function versionOne() {
   }
 }
 
+describe('the copy of the seen board in an export', () => {
+  it('goes along only while changes wait to be seen, and a file that holds it opens', () => {
+    const { board, layer } = sample()
+    const seen = makeExport(board, { ...layer, reviewed: board }, now)
+    expect('reviewed' in seen.layer).toBe(false)
+    const next = clone(board)
+    next.revision += 1
+    next.components[0]!.summary = 'Changed.'
+    const waiting = makeExport(next, { ...layer, reviewed: board }, now)
+    expect(waiting.layer.reviewed).toEqual(board)
+    const opened = parseOpenedFile(serializeExport(waiting))
+    expect(opened.ok && opened.kind === 'export' && opened.layer.reviewed?.revision).toBe(board.revision)
+  })
+})
+
 describe('export files', () => {
   it('round trips a layer', () => {
     const { board, layer } = sample()

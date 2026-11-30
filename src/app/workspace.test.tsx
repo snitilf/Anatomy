@@ -328,7 +328,8 @@ describe('agent files on open', () => {
 
   it('opens the board when a write fails', async () => {
     const folder = repo()
-    const write = vi.spyOn(folder, 'write').mockRejectedValue(new Error('disk full'))
+    // Only the agent files fail: a layer that cannot be saved is a different problem, and it says so.
+    const write = vi.spyOn(folder, 'write').mockImplementation((name) => (name === FILES.layer ? Promise.resolve() : Promise.reject(new Error('disk full'))))
     const rejected = vi.fn()
     window.addEventListener('unhandledrejection', rejected)
     try {
@@ -341,6 +342,13 @@ describe('agent files on open', () => {
       window.removeEventListener('unhandledrejection', rejected)
     }
   })
+
+  it('opens the board when the layer cannot be written, and says that it could not be saved', async () => {
+    const folder = repo()
+    vi.spyOn(folder, 'write').mockRejectedValue(new Error('disk full'))
+    await openIt(folder)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved')
+  })
 })
 
 describe('folder mode', () => {
@@ -350,7 +358,8 @@ describe('folder mode', () => {
     const first = app(access)
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     expect(await opened()).toBeInTheDocument()
-    expect(folder.files.has(FILES.layer)).toBe(false)
+    // The layer is written as soon as the board opens, because it keeps the board the reader has seen.
+    await waitFor(() => expect(layerOf(folder)?.notes).toEqual([]))
 
     await addNote('Kept in the repository')
     await waitFor(() => expect(layerOf(folder)?.notes.map((n) => n.text)).toEqual(['Kept in the repository']), { timeout: 10_000 })

@@ -204,7 +204,10 @@ A new or changed connection carries the same tab against its label: above it, or
 New is solid ink and Changed is outlined, so the two differ without color, and the word says it in any case.
 A part that the revision removed stays as a ghost where it was: a faint, hollow card with its name struck through and the tab Removed.
 A ghost takes no pointer and no focus, and a fit frames it with the cards.
-When the revision is marked seen, or the board opens again with no revision before it, the places of removed parts go too, from the layer and from its undo history, so they hold no new card off.
+When the revision is marked seen, the places of removed parts go too, from the layer and from its undo history, so they hold no new card off.
+The layer keeps the board the reader last saw with nothing left to review (`reviewed`): it is set when the changes are marked seen, or when a board opens with no changes.
+Every board that opens over the layer is measured from it, so the marks survive a reload and a revision written while the app was closed.
+Places are made once for a revision: `laidOut` holds the stamp of the board they were made for, and a board with the same stamp opens over them without placing again, so a card that the reader moved never moves later.
 For a screen reader, the description of a part and the name of a connection start with the same words, for example "Changed in revision 2: summary."
 The far view reads groups, so it shows no tabs and no ghosts.
 
@@ -400,6 +403,8 @@ interface Layer {
   answers: Answer[] // { id, response }: the agent's latest answer to an item still on the map
   kept: string[] // answers the user kept, by item ID: the item and its answer stay on the map, and the answer no longer waits in the Review tab
   sent?: Sent // what was sent to the agent so far, with a fingerprint per item
+  reviewed?: Board // the board the reader last saw with nothing left to review: set when changes are marked seen or a board opens with none; changes are measured from it, and a stored one must pass the board checks
+  laidOut?: string // the stamp (revision and a hash of the parts, groups, and connection ends) of the board that `placed` was made for
 }
 ```
 
@@ -784,7 +789,7 @@ The app uses these files in the folder:
 | File | Written by | Purpose |
 | --- | --- | --- |
 | `.anatomy/board.json` | The agent | The board. The app only reads it. |
-| `.anatomy/layer.json` | The app | The user layer, saved a moment after each change. |
+| `.anatomy/layer.json` | The app | The user layer, saved a moment after each change. It also holds `reviewed`, the board the reader last saw with nothing left to review, so a board that opens over it is measured from it. |
 | `.anatomy/layer.backup.json` | The app | A layer file that the app cannot read, kept before a new one starts. |
 | `.anatomy/feedback.json` | The app | What the user sends to the agent. |
 | `.anatomy/README.md` | The app | The short core for agents: the files, the commands, the rules an agent must keep, and the topic index. |

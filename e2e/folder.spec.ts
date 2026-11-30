@@ -26,7 +26,7 @@ test('folder mode: open the repository, move a card, reload, the place is kept, 
   await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.waitForTimeout(400)
-  expect(await storedLayer(page)).toBeUndefined()
+  expect(Object.keys((await storedLayer(page))?.positions ?? {})).toEqual([])
 
   const spot = await grabbable(page)
   const start = await cardTransform(page, spot.id)
