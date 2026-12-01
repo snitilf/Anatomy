@@ -158,6 +158,10 @@ export function OverviewPage() {
       page.current?.focus({ preventScroll: true })
       return
     }
+    if (event.key === 'Escape') {
+      if (selection) dispatch({ type: 'select', selection: undefined })
+      return
+    }
     const step = event.key === 'j' || event.key === 'ArrowDown' ? 1 : event.key === 'k' || event.key === 'ArrowUp' ? -1 : 0
     if (step === 0) return
     const all = [...(page.current?.querySelectorAll<HTMLElement>(ROWS) ?? [])]

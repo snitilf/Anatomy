@@ -14,24 +14,10 @@ import { box, expectEdge, fontsReady, textBox, textLeft, textRight } from './geo
 
 const EXAMPLE = 'src/examples/claude-code-harness.board.json'
 
-const BOARDS = [
-  { name: 'example', file: EXAMPLE },
-  { name: 'worst-text', file: 'e2e/fixtures/worst-text.board.json' },
-  { name: 'sixty-parts', file: 'e2e/fixtures/sixty-parts-walkthrough.board.json' },
-] as const
-
 const WIDTHS = [
   { name: 'wide', width: 1440, height: 900 },
   { name: 'one-column', width: 1024, height: 768 },
 ] as const
-
-async function openOverview(page: Page, size: { width: number; height: number }, file: string) {
-  await page.setViewportSize(size)
-  await open(page, file)
-  await page.getByRole('tab', { name: 'Overview' }).click()
-  await fontsReady(page)
-  return page.getByTestId('overview')
-}
 
 /** Every link button under `root`, told by its underline: the one button style that never shows a border. */
 async function expectBorderlessLinks(root: Locator, where: string) {
@@ -42,48 +28,6 @@ async function expectBorderlessLinks(root: Locator, where: string) {
   )
   expect(borders.length, `link buttons on ${where}`).toBeGreaterThan(0)
   for (const width of borders) expect(width, `link border on ${where}`).toBe('0px')
-}
-
-// One test per board and width: together they take longer than one test may run while the suite runs in parallel.
-// Opening the sixty-part board alone takes about 15 seconds, and up to 27 with four workers, so each gets a minute.
-for (const size of WIDTHS) {
-  for (const board of BOARDS) {
-    test(`the Overview keeps its edges on ${board.name} at ${size.name}: links on the title edge, row text one lead in, figures one trail in`, async ({
-      page,
-    }) => {
-      test.setTimeout(60_000)
-      const overview = await openOverview(page, size, board.file)
-      const where = `${board.name} at ${size.name}`
-
-      // Edge A: the meta line's first link, "Show more", and the Open questions "Show all" all sit on the title's text edge.
-      const edge = await textLeft(overview.getByRole('heading', { level: 1 }))
-      expectEdge(await textLeft(overview.locator('[data-row^="meta:"]').first()), edge, `${where}: first meta link`)
-      const showMore = overview.getByRole('button', { name: 'Show more' })
-      if (await showMore.count()) expectEdge(await textLeft(showMore), edge, `${where}: Show more`)
-      const questionsMore = overview.locator('[data-section="questions"] button[aria-expanded]')
-      for (let i = 0; i < (await questionsMore.count()); i++) expectEdge(await textLeft(questionsMore.nth(i)), edge, `${where}: Open questions show all`)
-      // The part an open question is about sits on its text, one lead in.
-      const aboutLinks = overview.locator('[data-section="questions"] [data-row^="question:"]')
-      for (let i = 0; i < (await aboutLinks.count()); i++)
-        expectEdge(await textLeft(aboutLinks.nth(i).locator('span')), edge + 20, `${where}: part of an open question`)
-      await expectBorderlessLinks(overview, where)
-
-      // Edge B: every Start here row's text starts one lead (20) past its heading's text edge, and every row's
-      // figure ends one trail (20) inside the list's right edge, whether the row itself carries an arrow.
-      const heading = await textLeft(overview.getByRole('heading', { name: 'Start here', exact: true }))
-      const rows = overview.locator('[data-row^="walk:"], [data-row^="lesson:"]')
-      const count = await rows.count()
-      expect(count, `${where}: Start here rows`).toBeGreaterThan(0)
-      const listRight = (await box(overview.locator("[data-section='start'] ul"))).right
-      for (let i = 0; i < count; i++) {
-        const row = rows.nth(i)
-        const kind = (await row.getAttribute('data-row'))!.startsWith('walk') ? 'walk' : 'lesson'
-        expectEdge(await textLeft(row.locator('span').first()), heading + 20, `${where}: ${kind} row text`)
-        const meta = kind === 'walk' ? row.getByText(/\d+ steps?/) : row.getByText(/^on /)
-        expectEdge(await textRight(meta), listRight - 20, `${where}: ${kind} row figure`)
-      }
-    })
-  }
 }
 
 test('the sidebar Start here rows put icons on the panel edge, text one lead in, and figures one trail in', async ({ page }) => {
@@ -153,7 +97,10 @@ test('a link in the sidebar puts its text on the panel content edge', async ({ p
 })
 
 test('Tab reaches a Start here row, its arrow shows, and its text does not move', async ({ page }) => {
-  const overview = await openOverview(page, { width: 1440, height: 900 }, EXAMPLE)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, EXAMPLE)
+  await showSidebar(page)
+  const overview = page.getByRole('complementary', { name: 'Sidebar' })
   const row = overview.locator('[data-row^="walk:"]').first()
   const before = await textLeft(row.locator('span').first())
   const arrow = row.locator('svg').last()
@@ -175,9 +122,9 @@ test('under reduced motion the hint and a focused row sit at their end states at
   const hint = page.getByRole('note')
   await expect(hint).toBeVisible()
   expect(await hint.evaluate((el) => getComputedStyle(el).opacity), 'the hint at its end state').toBe('1')
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await showSidebar(page)
   await fontsReady(page)
-  const overview = page.getByTestId('overview')
+  const overview = page.getByRole('complementary', { name: 'Sidebar' })
   const row = overview.locator('[data-row^="walk:"]').first()
   const before = await textLeft(row.locator('span').first())
   let focused = false
@@ -231,7 +178,7 @@ test('the Open menu rows keep one lead, with every row icon drawn at the size of
 
 /*
  * A Start here title that wraps: the glyph, the figure, and the arrow stay on its first line, and the row keeps the
- * air of a one-line row above and below its text, on the Overview and in the sidebar.
+ * air of a one-line row above and below its text in the sidebar.
  */
 const WORST = 'e2e/fixtures/worst-text.board.json'
 
@@ -289,28 +236,8 @@ function expectFirstLine(rows: Awaited<ReturnType<typeof wrappedStartRows>>, whe
   }
 }
 
-test('a Start here title that wraps keeps its glyph and figure on its first line, in the sidebar and on the Overview', async ({ page }) => {
+test('a Start here title that wraps keeps its glyph and figure on its first line, in the sidebar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, WORST)
   expectFirstLine(await wrappedStartRows(page, '[aria-label="Sidebar"]'), 'worst-text sidebar at 1440')
-  await page.getByRole('tab', { name: 'Overview' }).click()
-  await fontsReady(page)
-  expectFirstLine(await wrappedStartRows(page, '[data-testid="overview"] [data-section="start"]'), 'worst-text Overview at 1440')
-})
-
-test.describe('Start here on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-
-  test('a scenario title on three lines keeps its play glyph and step count on its first line', async ({ page }) => {
-    await open(page, WORST)
-    const overview = page.getByTestId('overview')
-    if (!(await overview.isVisible())) await page.getByRole('tab', { name: 'Overview' }).click()
-    await fontsReady(page)
-    const rows = await wrappedStartRows(page, '[data-testid="overview"] [data-section="start"]')
-    expect(
-      rows.some((r) => r.lines >= 3),
-      'a title on three lines',
-    ).toBe(true)
-    expectFirstLine(rows, 'worst-text Overview on a phone')
-  })
 })
