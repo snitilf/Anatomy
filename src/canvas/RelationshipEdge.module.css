@@ -121,8 +121,12 @@
   pointer-events: none;
 }
 
-/* A connection a walkthrough step follows always names itself too, even where its label had no free place. */
+/*
+ * A connection a walkthrough step follows always names itself too, even where its label had no free place. A label that
+ * came back under the pointer stays while the pointer is on it.
+ */
 .pill[data-hidden][data-hover],
+.pill[data-hidden]:hover,
 .pill[data-hidden][data-selected],
 .pill[data-hidden][data-highlighted] {
   z-index: 2;

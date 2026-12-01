@@ -341,6 +341,8 @@ export function Canvas() {
   const playing = useRef(false)
   const guides = useRef<GuideLines>(null)
   const hoverStyle = useRef<HTMLStyleElement>(null)
+  /** A label left out at this zoom comes back while its line, or a card at one of its ends, has keyboard focus. One rule, no render. */
+  const focusStyle = useRef<HTMLStyleElement>(null)
   /** Cards that a drop just pushed aside. They glide to their new place. */
   const [pushed, setPushed] = useState<ReadonlySet<string> | undefined>(undefined)
   const showPushed = useCallback((ids: readonly string[]) => {
@@ -1563,6 +1565,10 @@ export function Canvas() {
       data-spot={spotlit || undefined}
       onFocusCapture={(e) => {
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
+        if (focusStyle.current) focusStyle.current.textContent = focusedLabelRule(e.target)
+      }}
+      onBlurCapture={() => {
+        if (focusStyle.current) focusStyle.current.textContent = ''
       }}
       onPointerDownCapture={(e) => {
         pressedAt.current = { x: e.clientX, y: e.clientY }
@@ -1571,6 +1577,7 @@ export function Canvas() {
       data-hover-scope=""
     >
       <style ref={hoverStyle} />
+      <style ref={focusStyle} />
       {bundleLift && <style>{bundleLift}</style>}
       <CameraContext.Provider value={camera}>
         <ReactFlow
@@ -1733,4 +1740,14 @@ const PANE_CLICK_GUARD_MS = 150
 
 function cancelTimer(id: number): () => void {
   return () => window.clearTimeout(id)
+}
+
+/** The rule that brings back the labels left out at this zoom of a focused card or connection, or none. See `stepsWithoutRoom`. */
+function focusedLabelRule(target: EventTarget): string {
+  if (!(target instanceof Element)) return ''
+  const card = target.closest('.react-flow__node[data-id]')?.getAttribute('data-id')
+  if (card) return `[data-hover-scope] [data-no-room][data-ends~="${CSS.escape(card)}"] { visibility: visible !important; }`
+  const line = target.closest('.react-flow__edge[data-id]')?.getAttribute('data-id')
+  if (line) return `[data-hover-scope] [data-no-room][data-edge="${CSS.escape(line)}"] { visibility: visible !important; }`
+  return ''
 }
