@@ -60,7 +60,6 @@ export const ProposalNode = memo(function ProposalNode({ data, selected }: NodeP
         data-yours=""
         data-count-corner={data.noteCount > 0 || undefined}
         data-selected={selected || undefined}
-        data-highlighted={data.highlighted ? 'true' : undefined}
         style={{ '--title-lines': heading } as CSSProperties}
       >
         {data.far && data.noteCount > 0 && <span className={cards.dot} aria-hidden="true" />}
@@ -91,7 +90,7 @@ export const ProposalNode = memo(function ProposalNode({ data, selected }: NodeP
         )}
       </div>
       {/* The edge is drawn over the card and under the dots that draw a link. */}
-      <YoursEdge selected={selected} highlighted={data.highlighted} />
+      <YoursEdge selected={selected} />
       {SIDES.map((side) => (
         <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={SIDE_POSITION[side]} className={cards.drawHandle} />
       ))}

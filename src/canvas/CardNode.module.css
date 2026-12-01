@@ -483,11 +483,6 @@
   border-color: transparent;
 }
 
-/* The path edge of a part of the user is the dash and dot of `.yoursEdge`, so the card draws no halo of its own under it. */
-.card[data-yours][data-highlighted] {
-  box-shadow: none;
-}
-
 .yoursEdge {
   position: absolute;
   inset: 0;
@@ -514,23 +509,13 @@
 }
 
 /* The pointer on a part that is not selected deepens its edge. A selected part keeps the accent under the pointer. */
-:global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]):not([data-highlighted]) rect {
+:global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]) rect {
   stroke: color-mix(in srgb, var(--yours-ink) 80%, var(--fg));
 }
 
 .yoursEdge[data-selected] rect,
 :global(.react-flow__node:focus-visible) .yoursEdge rect {
   stroke: var(--accent);
-}
-
-/* A part of the user on a walkthrough step: the 2px path edge of every part on a step (D248), drawn in the dash and dot (D133). It comes after selection and focus, so a selected part on a step keeps the path color. */
-.yoursEdge[data-highlighted] {
-  --edge: 2px;
-}
-
-.yoursEdge[data-highlighted] rect,
-:global(.react-flow__node:focus-visible) .yoursEdge[data-highlighted] rect {
-  stroke: var(--line-strong);
 }
 
 /* The far view: a tile in the user's tint, edged with their dash and dot at its size on screen. */
@@ -547,11 +532,6 @@
   stroke: var(--on-accent);
 }
 
-/* A tile on a step is filled with the path color, so its edge turns to the ink on it. */
-:global([data-far]) .yoursEdge[data-highlighted] rect {
-  stroke: var(--on-accent);
-}
-
 /*
  * Forced colors paint every border in the text color, which would show through the gaps of the dash and dot and make
  * the edge read solid. The user's part draws no border there, and keeps its size with one more pixel of padding.
@@ -564,15 +544,13 @@
   }
 
   .yoursEdge rect,
-  :global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]):not([data-highlighted]) rect {
+  :global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]) rect {
     stroke: CanvasText;
   }
 
   .yoursEdge[data-selected] rect,
-  .yoursEdge[data-highlighted] rect,
   :global(.react-flow__node:focus-visible) .yoursEdge rect,
-  :global([data-far]) .yoursEdge[data-selected] rect,
-  :global([data-far]) .yoursEdge[data-highlighted] rect {
+  :global([data-far]) .yoursEdge[data-selected] rect {
     stroke: Highlight;
   }
 }

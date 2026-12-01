@@ -135,18 +135,6 @@ describe('surfaces that open at once', () => {
     expect(css.indexOf('.card[data-highlighted] {')).toBeGreaterThan(css.indexOf('.card[data-selected] {'))
   })
 
-  it("draws the path edge of the user's part after its selected, hover and focus edges, in 2px of the path color", () => {
-    const css = read('src/canvas/CardNode.module.css')
-    const path = css.indexOf('.yoursEdge[data-highlighted] rect {')
-    expect(path).toBeGreaterThan(-1)
-    expect(path).toBeGreaterThan(css.indexOf('.yoursEdge[data-selected] rect,'))
-    expect(path).toBeGreaterThan(css.indexOf(':not([data-selected]) rect {'))
-    expect(css.slice(path, css.indexOf('}', path))).toMatch(/stroke:\s*var\(--line-strong\)/)
-    expect(css).toMatch(/\.yoursEdge\[data-highlighted\] \{[^}]*--edge:\s*2px/)
-    // The dash and dot stays: the rule sets no dash array of its own.
-    expect(css.slice(path, css.indexOf('}', path))).not.toMatch(/stroke-dasharray/)
-  })
-
   it('takes the duration of every hover color change from one token', () => {
     const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')
     expect(tokens).toMatch(/--dur-hover:\s*150ms/)

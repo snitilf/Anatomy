@@ -182,8 +182,6 @@ export interface ProposalData extends Record<string, unknown> {
   width: number
   height: number
   far: boolean
-  /** The playing walkthrough step is about this part. */
-  highlighted: boolean
   label: string
   summary: string
   summaryLines: number
@@ -798,7 +796,6 @@ export function assembleGraph(
           width: rect.width,
           height: rect.height,
           far,
-          highlighted: playing && highlight.has(p.id),
           label: p.label,
           summary: p.summary,
           summaryLines: summaryLinesFor({ label: p.label }, rect, noteCounts.get(p.id) ?? 0),
