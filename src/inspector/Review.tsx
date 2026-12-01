@@ -23,6 +23,7 @@ import { answerFor } from './answers'
 import { Group, SubHead } from './bits'
 import { useHandFocusOn } from './hooks'
 import { itemIcon } from './itemGlyph'
+import { markTitle } from '../layer/markWords'
 import { partName } from './names'
 import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
 import notes from './notes.module.css'
@@ -43,7 +44,7 @@ function itemWords(board: Board, previous: Board | undefined, layer: Layer, entr
     case 'proposal':
       return entry.item.label
     case 'mark':
-      return entry.item.note ?? (entry.item.kind === 'text' || entry.item.kind === 'sticky' ? entry.item.text : 'Drawing')
+      return markTitle(entry.item)
     case 'reconnect':
       return (
         (board.relationships.find((r) => r.id === entry.item.relationshipId) ?? previous?.relationships.find((r) => r.id === entry.item.relationshipId))

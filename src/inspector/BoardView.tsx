@@ -11,7 +11,7 @@ import { useUi, useUiApi } from '../app/ui'
 import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
 import { useCommands } from '../commands/context'
-import { MARK_WORDS } from '../layer/markWords'
+import { MARK_WORDS, markTitle } from '../layer/markWords'
 import type { Layer } from '../layer/model'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { StatusKey } from '../status/StatusKey'
@@ -78,11 +78,10 @@ function yoursRows(board: Board, layer: Layer): YoursRow[] {
     })
   }
   for (const m of layer.marks) {
-    const text = m.kind === 'text' || m.kind === 'sticky' ? m.text || MARK_WORDS[m.kind] : (m.note ?? MARK_WORDS[m.kind])
     rows.push({
       key: m.id,
       icon: itemIcon({ type: 'mark', item: m }),
-      text,
+      text: markTitle(m),
       where: MARK_WORDS[m.kind],
       state: itemState(board, layer, { type: 'mark', item: m }),
       select: { type: 'mark', id: m.id },
