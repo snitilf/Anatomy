@@ -51,7 +51,7 @@
   cursor: pointer;
   transition:
     opacity 120ms var(--ease-out),
-    color 120ms var(--ease-out);
+    color var(--dur-hover) var(--ease-out);
 }
 
 /* The words sit above the cutout, which is one box for each line of them (see LabelCutout). */

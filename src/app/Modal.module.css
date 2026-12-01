@@ -14,15 +14,12 @@
 }
 
 .dialog[open] {
-  transition:
-    opacity 180ms var(--ease-out),
-    transform 180ms var(--ease-out);
+  transition: opacity var(--dur-dialog) var(--ease-out);
 }
 
 @starting-style {
   .dialog[open] {
     opacity: 0;
-    transform: scale(0.98);
   }
 }
 

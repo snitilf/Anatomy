@@ -105,3 +105,35 @@ describe('the control tokens', () => {
     expect(fine).toMatch(/--tracking-label:\s*0\.01em/)
   })
 })
+
+describe('surfaces that open at once', () => {
+  const read = (file: string) => strip(readFileSync(resolve(process.cwd(), file), 'utf8'))
+
+  it.each([
+    'src/app/menu.module.css',
+    'src/app/OpenMenu.module.css',
+    'src/app/SendMenu.module.css',
+    'src/inspector/Picker.module.css',
+    'src/status/StatusKey.module.css',
+    'src/canvas/Legend.module.css',
+  ])('gives %s no open or close animation', (file) => {
+    expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
+  })
+
+  it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css'])('fades %s in by opacity only, with no scale', (file) => {
+    const css = read(file)
+    expect(css).not.toMatch(/scale\(/)
+    expect(css).toMatch(/transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
+  })
+
+  it('takes the duration of every hover color change from one token', () => {
+    const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')
+    expect(tokens).toMatch(/--dur-hover:\s*150ms/)
+    expect(tokens).toMatch(/--dur-dialog:\s*150ms/)
+    const late = sheets.filter(
+      (sheet) =>
+        !sheet.file.startsWith('src/lessons/') && /(?:background-color|color|border-color|text-decoration-color) 120ms var\(--ease-out\)/.test(sheet.css),
+    )
+    expect(late.map((sheet) => sheet.file)).toEqual([])
+  })
+})

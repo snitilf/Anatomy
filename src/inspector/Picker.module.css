@@ -12,21 +12,6 @@
   box-shadow: var(--shadow-float);
   color: var(--fg);
   outline: none;
-  transform-origin: var(--transform-origin);
-  transition:
-    opacity 140ms var(--ease-out),
-    transform 140ms var(--ease-out);
-}
-
-.popup[data-starting-style],
-.popup[data-ending-style] {
-  opacity: 0;
-  transform: scale(0.97);
-}
-
-/* Opened from the keyboard, it shows at once. */
-.popup[data-instant] {
-  transition: none;
 }
 
 .root {
