@@ -1,14 +1,11 @@
 import { Popover } from '@base-ui/react/popover'
 import { clsx } from 'clsx'
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { ChunkBoundary } from '../app/ChunkBoundary'
 import buttons from '../app/buttons.module.css'
 import styles from './Picker.module.css'
+import { pickerListScript, useOnDemand } from '../app/onDemand'
 import type { PickerItem } from './pickerItems'
-
-/** The search library loads when the browser is idle, or the first time a picker opens. */
-const PickerList = lazy(() => import('./PickerList').then((m) => ({ default: m.PickerList })))
 
 /**
  * A button that opens a searchable list in a popover. Picking a row calls `onPick` and closes it.
@@ -42,6 +39,11 @@ export function Picker({
     setOwn(next)
     onOpenChange?.(next)
   }
+  // The search library loads when the browser is idle, or the first time a picker opens.
+  const listReady = useOnDemand(pickerListScript, open, () => {
+    toast.error('The list could not load.')
+    setOpen(false)
+  })
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger className={className ?? clsx(buttons.button, buttons.small)} aria-label={label} title={title}>
@@ -50,25 +52,17 @@ export function Picker({
       <Popover.Portal>
         <Popover.Positioner className={styles.positioner} side="bottom" align="start" sideOffset={4} collisionPadding={8}>
           <Popover.Popup className={styles.popup} aria-label={label} data-dismissible>
-            <ChunkBoundary
-              fallback={null}
-              onError={() => {
-                toast.error('The list could not load.')
-                setOpen(false)
-              }}
-            >
-              <Suspense fallback={null}>
-                <PickerList
-                  label={label}
-                  items={items}
-                  placeholder={placeholder}
-                  onPick={(value) => {
-                    setOpen(false)
-                    onPick(value)
-                  }}
-                />
-              </Suspense>
-            </ChunkBoundary>
+            {listReady && (
+              <pickerListScript.Component
+                label={label}
+                items={items}
+                placeholder={placeholder}
+                onPick={(value) => {
+                  setOpen(false)
+                  onPick(value)
+                }}
+              />
+            )}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

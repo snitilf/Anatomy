@@ -27,6 +27,7 @@ import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { LessonHost } from './LessonHost'
 import { ChunkBoundary } from './ChunkBoundary'
+import { commandMenuScript, preloadWhenIdle, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
 import { readFileText } from './openFile'
@@ -47,9 +48,6 @@ const Canvas = lazy(() => import('../canvas/Canvas').then((m) => ({ default: m.C
 
 /** The dialog and the text it offers to download load the first time the user opens it. */
 const HowToDialog = lazy(() => import('./HowToDialog').then((m) => ({ default: m.HowToDialog })))
-
-/** The command menu and the search library under it load when the browser is idle, or the first time the user opens the menu. */
-const CommandMenu = lazy(() => import('../commands/CommandMenu').then((m) => ({ default: m.CommandMenu })))
 
 /** Elements on the map that can hold keyboard focus. */
 const MAP_FOCUS = '.react-flow__node, .react-flow__edge, [data-unit] button, button[data-far-label]'
@@ -137,6 +135,12 @@ function ShellBody() {
   const menuOpen = useUi((u) => u.menuOpen)
   const [menuSeen, setMenuSeen] = useState(false)
   if (menuOpen && !menuSeen) setMenuSeen(true)
+  // The command menu and the search library under it load when the browser is idle, or the first time the user opens the menu.
+  const menuReady = useOnDemand(commandMenuScript, menuSeen, () => {
+    toast.error('The command menu could not load.')
+    uiApi.setMenuOpen(false)
+    setMenuSeen(false)
+  })
   const { openText, writeFolderFile } = useWorkspace()
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -151,18 +155,7 @@ function ShellBody() {
 
   // Once the page is idle, fetch the scripts of the command menu and the pickers, so the first Cmd+K opens the menu in one frame.
   // A script that fails here is tried again, and reported, when the user opens the menu or a picker.
-  useEffect(() => {
-    const load = () => {
-      void import('../commands/CommandMenu').catch(() => undefined)
-      void import('../inspector/PickerList').catch(() => undefined)
-    }
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(load)
-      return () => window.cancelIdleCallback(id)
-    }
-    const id = window.setTimeout(load, 2000)
-    return () => window.clearTimeout(id)
-  }, [])
+  useEffect(preloadWhenIdle, [])
 
   // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room. It closes before the first
   // paint and at once, so the drawer that was open at wide never shows or slides out.
@@ -399,20 +392,7 @@ function ShellBody() {
             </Suspense>
           </ChunkBoundary>
         )}
-        {menuSeen && (
-          <ChunkBoundary
-            fallback={null}
-            onError={() => {
-              toast.error('The command menu could not load.')
-              uiApi.setMenuOpen(false)
-              setMenuSeen(false)
-            }}
-          >
-            <Suspense fallback={null}>
-              <CommandMenu />
-            </Suspense>
-          </ChunkBoundary>
-        )}
+        {menuReady && <commandMenuScript.Component />}
         {dragging && (
           <div className={styles.drop} aria-hidden="true">
             <p>Drop to open</p>
