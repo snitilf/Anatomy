@@ -23,6 +23,18 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
   const corner = mine > 0 && !data.hasLesson
   const heading = useStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, foot)))
   const tip = useTipClamp(data.far, selected || data.highlighted)
+  // Where a walkthrough starts: a small outlined play mark inside the card, in the ink of the other icons. A shape, not a color.
+  const start = data.starts.length > 0 && !data.far && (
+    <Tip label={startsLabel(data.starts)} side="top">
+      <span className={styles.start} data-flow-start="" data-corner={data.startCorner} aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="100%" height="100%">
+          <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
+        </svg>
+      </span>
+    </Tip>
+  )
+  // A mark at the bottom left of a card with a lesson leads the row of badges, so the row keeps the left edge of the text.
+  const startInRow = data.startCorner === 'bl' && data.hasLesson
   // The dots sit beside the card, not inside it: the card clips its own paint.
   return (
     <>
@@ -47,16 +59,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         style={{ '--title-lines': heading } as CSSProperties}
       >
         {data.far && mine > 0 && <span className={styles.dot} aria-hidden="true" />}
-        {/* Where a walkthrough starts: a small outlined play mark inside the card, in the ink of the other icons. A shape, not a color. */}
-        {data.starts.length > 0 && !data.far && (
-          <Tip label={startsLabel(data.starts)} side="top">
-            <span className={styles.start} data-flow-start="" data-corner={data.startCorner} aria-hidden="true">
-              <svg viewBox="0 0 16 16" width="100%" height="100%">
-                <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
-              </svg>
-            </span>
-          </Tip>
-        )}
+        {!startInRow && start}
         {lines > 0 && (
           <div className={styles.tileName} data-lines={lines} aria-hidden="true">
             {data.label}
@@ -68,6 +71,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         </p>
         {foot && (
           <div className={styles.foot}>
+            {startInRow && start}
             {data.hasLesson && (
               <Tip label="Has a lesson" side="top">
                 <span className={styles.lesson} role="img" aria-label="Has a lesson">

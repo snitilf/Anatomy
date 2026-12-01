@@ -76,12 +76,27 @@ describe('farMark', () => {
 })
 
 describe('cardCorners', () => {
-  it('offers the top right, the top left, and the bottom right of a card', () => {
-    expect(cardCorners(false)).toEqual(['tr', 'tl', 'br'])
+  it('offers the top right, the top left, and the bottom left of a card', () => {
+    expect(cardCorners(false)).toEqual(['tr', 'tl', 'bl'])
   })
 
   it('leaves out the top right when the count of notes sits there', () => {
     expect(cardCorners(true)).not.toContain('tr')
-    expect(cardCorners(true)).toEqual(['tl', 'br'])
+    expect(cardCorners(true)).toEqual(['tl', 'bl'])
+  })
+
+  it('never offers the bottom right, where the resize control sits', () => {
+    expect(cardCorners(false)).not.toContain('br')
+    expect(cardCorners(true)).not.toContain('br')
+  })
+
+  it('takes the bottom left when both top corners are covered', () => {
+    const top = (scale: number): Rect[] => [
+      { x: card.x, y: card.y, width: 60 * scale, height: 20 * scale },
+      { x: card.x + card.width - 60 * scale, y: card.y, width: 60 * scale, height: 20 * scale },
+    ]
+    for (const countAtTopRight of [false, true]) {
+      expect(freeCorner(card, cardCorners(countAtTopRight), [1, 2], top)).toBe('bl')
+    }
   })
 })

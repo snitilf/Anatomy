@@ -161,7 +161,8 @@
  * Where a walkthrough starts: a small outlined circle with a play shape, inside a corner of the card, in the ink of the other
  * icons (`--fg-3`). It is a shape and a border, so it reads without color, and it takes its border and glyph from the text color
  * when the system forces colors. It sits inside the card, so it dims and lifts with it. The corner is the first of the top right, the
- * top left, and the bottom right that no line label covers (`startCorner`), so a label that lands on the card never covers it.
+ * top left, and the bottom left that no line label covers (`startCorner`), so a label that lands on the card never covers it. Never the
+ * bottom right: the resize control sits there and would cover the mark and its tooltip (D247).
  * Like a label it holds its size on screen (`--label-scale`). The far view draws its marks on its own layer (`FarLayer`).
  */
 .start {
@@ -181,9 +182,29 @@
   left: calc(4px * var(--label-scale, 1));
 }
 
-.start[data-corner='br'] {
+.start[data-corner='bl'] {
   top: auto;
+  right: auto;
   bottom: calc(4px * var(--label-scale, 1));
+  left: calc(4px * var(--label-scale, 1));
+}
+
+/*
+ * A mark at the bottom left of a card with a lesson is the first badge of the row (`CardNode`), on the left edge of the text,
+ * centred on the 16px row without making it taller. At the title level the row grows with the title (`zoom`), so the mark
+ * takes its plain size there.
+ */
+.foot > .start {
+  position: static;
+  flex: none;
+  margin-block: calc(8px - 7px * var(--label-scale, 1));
+}
+
+:global([data-detail='title']) .foot > .start {
+  width: 14px;
+  height: 14px;
+  border-width: 1px;
+  margin-block: 1px;
 }
 
 .start svg {
