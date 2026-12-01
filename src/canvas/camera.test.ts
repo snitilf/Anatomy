@@ -435,7 +435,7 @@ describe('a drawer over the right of the map', () => {
 
   it('keeps a view whose right edge of the content stands clear of the drawer, with the same extent React Flow gets', () => {
     const limits = zoomLimits({ x: 0, y: 0, width: 1500, height: 600 }, covered)
-    // Zoomed in far enough that the board is taller than the map, so only the right edge is in question.
+    // Zoomed in far enough that the pan extent is taller than the map, so only the right edge is in question.
     const zoom = 0.94
     expect(zoom).toBeGreaterThan(limits.minZoom)
     const clear = { x: 646 - 1500 * zoom, y: 40, zoom }
