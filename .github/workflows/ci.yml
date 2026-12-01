@@ -100,9 +100,16 @@ jobs:
           if-no-files-found: ignore
 
   # WebKit and Firefox run the journey and the folder bridge tests. It starts at once, next to the shards, so it is not on the critical path.
+  # It runs in the Playwright image, which holds WebKit, Firefox and their system packages, so nothing is installed from the Ubuntu mirror or the browser CDN.
+  # A stalled mirror download used to use up the whole job limit. Keep the image tag equal to the @playwright/test version in package.json.
   e2e-browsers:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -110,8 +117,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Install WebKit and Firefox
-        run: npx playwright install --with-deps webkit firefox
       - name: Browser tests
         run: npm run test:browsers
       - name: Upload browser results

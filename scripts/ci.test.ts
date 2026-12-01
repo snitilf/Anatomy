@@ -68,6 +68,14 @@ describe('the CI workflow', () => {
     expect(uses.length).toBeGreaterThan(5)
     for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
   })
+
+  it('runs WebKit and Firefox in the Playwright image of the installed version, so no download can stall the job', () => {
+    const text = job('e2e-browsers')
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> }
+    expect(text).toContain(`image: mcr.microsoft.com/playwright:v${pkg.devDependencies['@playwright/test']}-noble`)
+    expect(text).not.toMatch(/playwright install/)
+    expect(text).toMatch(/^ {4}timeout-minutes: 5$/m)
+  })
 })
 
 describe('the CodeQL workflow', () => {
