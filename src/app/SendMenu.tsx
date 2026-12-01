@@ -97,9 +97,9 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   }
   const draft = useMemo(() => {
     const { board: b, layer: l } = store.getState()
-    return b && l ? buildFeedback(b, l, { id: 'feedback-preview', now: new Date(0), scene }) : undefined
+    return b && l ? buildFeedback(b, l, { id: 'feedback-preview', now: new Date(0), scene: scene ?? camera.get()?.scene() }) : undefined
     // eslint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- the items are the trigger: the draft reads the store, and only these parts of it matter
-  }, [items, scene, store])
+  }, [items, scene, store, camera])
   const layer = store.getState().layer
   const count = draft ? unsentCount(draft) : 0
 
