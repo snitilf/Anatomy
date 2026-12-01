@@ -1,10 +1,11 @@
 import { clsx } from 'clsx'
 import { ArrowLeft, ArrowRight, Link2, Plus } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
 import { useAppDispatch, useAppStore } from '../app/store'
+import { useCutTitle } from '../app/useCutTitle'
 import { useUi, useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { newId } from '../layer/edits'
@@ -18,36 +19,6 @@ import { partItems, useRequestedOpen } from './pickerItems'
 import { Group } from './bits'
 import { spotProps } from './spotlight'
 
-/**
- * The whole text as a tooltip, only while the button cuts it short (the element marked `data-cut`), so a text shown whole has no tooltip that repeats it.
- * It follows the width of the panel and the arrival of the fonts.
- */
-function useCutTitle(text: string) {
-  const ref = useRef<HTMLButtonElement>(null)
-  useLayoutEffect(() => {
-    const button = ref.current
-    const label = button?.querySelector('[data-cut]')
-    if (!button || !(label instanceof HTMLElement)) return
-    const update = () => {
-      if (label.scrollWidth > label.clientWidth) button.title = text
-      else button.removeAttribute('title')
-    }
-    update()
-    let live = true
-    void document.fonts?.ready.then(() => {
-      if (live) update()
-    })
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
-    observer?.observe(button)
-    observer?.observe(label)
-    return () => {
-      live = false
-      observer?.disconnect()
-    }
-  }, [text])
-  return ref
-}
-
 /** One connection at a part: direction arrow as row icon, other part as name, line's label as meta at the right. */
 function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string | undefined }) {
   const { choose } = usePanel()
@@ -55,8 +26,8 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
   const Glyph = row.yours === 'link' ? Link2 : row.side === 'in' ? ArrowLeft : ArrowRight
   const name = names(row.part)
   const what = row.unlabeled ? 'Link' : row.what
-  const whatRef = useCutTitle(what)
-  const nameRef = useCutTitle(name ?? row.part)
+  const whatRef = useCutTitle<HTMLButtonElement>(what)
+  const nameRef = useCutTitle<HTMLButtonElement>(name ?? row.part)
   const select = row.select
   return (
     <li className={styles.row} data-yours={row.yours} data-side={row.side} {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}>
