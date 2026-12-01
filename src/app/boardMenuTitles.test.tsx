@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ExampleList } from './ExamplesMenu'
 import { EXAMPLES } from './examples'
 import { SavedBoardList } from './SavedBoards'
@@ -9,6 +9,8 @@ const SHORT = 'Refunds'
 const LONG = 'A very long name for a board that cannot fit on one line of the menu'
 
 // jsdom has no layout. A text longer than twenty letters stands in for a name that is wider than its row.
+const scrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
+const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
     configurable: true,
@@ -17,6 +19,10 @@ beforeAll(() => {
     },
   })
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 200 })
+})
+afterAll(() => {
+  if (scrollWidth) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', scrollWidth)
+  if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth)
 })
 
 function board(id: string, title: string) {
