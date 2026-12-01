@@ -18,6 +18,7 @@ const domTests: string[] = [
   'src/commands/list.test.ts',
   'src/export/boardSvg.test.ts',
   'src/layout/density.test.ts',
+  'src/workspace/bridge.test.ts',
   'src/workspace/folder.test.ts',
   'src/workspace/watch.test.ts',
 ]

@@ -8,6 +8,7 @@ You need Node.js 24 or later.
 For another port, run for example: node serve.mjs 4200
 Press Ctrl+C in the terminal to stop.
 
-Chrome or Edge can open a project folder.
-Other browsers open a board file or a built-in example.
-The app makes no network requests after it loads.
+Anatomy opens your project folder in any browser.
+Where the browser has a folder picker, Anatomy uses it.
+Elsewhere you paste the path of the folder.
+The app sends no request to anything but this server.

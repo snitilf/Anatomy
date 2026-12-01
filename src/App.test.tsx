@@ -39,8 +39,8 @@ describe('App', () => {
     expect(mark.nextElementSibling).toBe(banner.getByText('Anatomy'))
     const main = within(screen.getByRole('main'))
     expect(main.getByRole('heading', { level: 1, name: 'Open a repository to see its anatomy.' })).toBeInTheDocument()
-    // jsdom has no folder picker, so the start screen says so and leads with a file.
-    expect(main.getByText('This browser cannot open folders. Chrome and Edge can.')).toBeInTheDocument()
+    // jsdom has no folder picker and no bridge, so the start screen says so and leads with a file.
+    expect(main.getByText('To open a folder here, run Anatomy on your computer.')).toBeInTheDocument()
     expect(main.getByRole('button', { name: 'Open file' })).toBeInTheDocument()
     expect(main.queryByRole('button', { name: 'Open folder' })).not.toBeInTheDocument()
     // Examples are plain rows, each one action.

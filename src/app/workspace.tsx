@@ -8,20 +8,13 @@ import { emptyLayer, hasUserWork, serializeLayer, type Layer } from '../layer/mo
 import { diffBoards } from '../layer/diff'
 import { readLayer } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
-import {
-  browserFolderAccess,
-  canPickFolders,
-  FILES,
-  FileTooLargeError,
-  type FileName,
-  type FileStamp,
-  type Folder,
-  type FolderAccess,
-} from '../workspace/folder'
+import { detectFolderAccess, FILES, FileTooLargeError, type FileName, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
+import type { AskPath, OpenPath } from '../workspace/bridge'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
 import { watchBoard } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
 import { downloadText } from './download'
+import { FolderPathDialog } from './FolderPathDialog'
 import { openFromText } from './openFile'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { isExampleBoard } from './examples'
@@ -44,6 +37,12 @@ interface Persisted {
 }
 
 const BROWSER: Sink = { kind: 'browser' }
+
+/** A question about a folder path that is waiting for the user. */
+interface PathAsk {
+  open: OpenPath
+  resolve: (folder: Folder | undefined) => void
+}
 
 type Stored = { ok: true; board: Board; layer: Layer | undefined; warnings: BoardProblem[]; layerProblem: boolean } | { ok: false }
 
@@ -161,7 +160,10 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   const sinkRef = useRef<Sink>(sink)
   /** Counts every change of what is open, so a slow read that finishes late is dropped. */
   const generation = useRef(0)
-  const [access] = useState<FolderAccess | undefined>(() => folderAccess ?? (canPickFolders() ? browserFolderAccess() : undefined))
+  const [pathAsk, setPathAsk] = useState<PathAsk | undefined>()
+  /** Shows the dialog where the user types a folder path. */
+  const askPath = useCallback<AskPath>((open) => new Promise((resolve) => setPathAsk({ open, resolve })), [])
+  const [access] = useState<FolderAccess | undefined>(() => folderAccess ?? detectFolderAccess(askPath))
   const openFolderLater = useRef<(folder: Folder) => Promise<void>>(async () => {})
 
   useEffect(() => {
@@ -691,5 +693,16 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       retrySave,
     ],
   )
-  return <WorkspaceContext.Provider value={api}>{children}</WorkspaceContext.Provider>
+  // A question that is replaced or left behind (a second ask, or the page closing) ends as a cancel.
+  useEffect(() => () => pathAsk?.resolve(undefined), [pathAsk])
+  const answerPath = (picked: Folder | undefined) => {
+    pathAsk?.resolve(picked)
+    setPathAsk(undefined)
+  }
+  return (
+    <WorkspaceContext.Provider value={api}>
+      {children}
+      {pathAsk && <FolderPathDialog open={pathAsk.open} done={answerPath} />}
+    </WorkspaceContext.Provider>
+  )
 }

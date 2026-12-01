@@ -2,6 +2,7 @@ import { LIMITS } from '../board/schema'
 import { boardTooLargeMessage } from '../board/validate'
 import { openStore, StorageError, type BoardStore } from './db'
 import { must } from '../util/must.ts'
+import { bridgeFolderAccess, bridgeToken, type AskPath } from './bridge'
 
 /** The files Anatomy reads and writes inside the `.anatomy` folder of a repository. */
 export const ANATOMY_DIR = '.anatomy'
@@ -184,13 +185,13 @@ function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHan
   }
 }
 
-/** True when this browser can open a folder (Chrome and Edge). */
+/** True when this browser has a folder picker. */
 export function canPickFolders(win: Window = window): boolean {
   return typeof (win as PickerWindow).showDirectoryPicker === 'function'
 }
 
 /** Runs one step with its own connection to the browser database. */
-async function withStore<T>(work: (store: BoardStore) => Promise<T>): Promise<T> {
+export async function withStore<T>(work: (store: BoardStore) => Promise<T>): Promise<T> {
   const store = await openStore()
   try {
     return await work(store)
@@ -221,4 +222,14 @@ export function browserFolderAccess(win: Window = window): FolderAccess {
       return isHandle(handle) ? browserFolder(handle) : undefined
     },
   }
+}
+
+/**
+ * How this page opens a folder, chosen by what exists and never by the name of a browser: the picker when the browser has
+ * one, else the bridge of the server that served the page (`ask` shows the user where to type the path), else nothing.
+ */
+export function detectFolderAccess(ask: AskPath, win: Window = window, doc: Document = document): FolderAccess | undefined {
+  if (canPickFolders(win)) return browserFolderAccess(win)
+  const token = bridgeToken(doc)
+  return token === undefined ? undefined : bridgeFolderAccess(token, ask)
 }

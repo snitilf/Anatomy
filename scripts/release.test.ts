@@ -98,8 +98,10 @@ describe('the run instructions in the zip', () => {
     expect(instructions).not.toContain('\u2014')
   })
 
-  it('say which browsers open a folder', () => {
-    expect(instructions).toMatch(/Chrome or Edge/)
+  it('say how a folder opens, without naming a browser', () => {
+    expect(instructions).toMatch(/folder picker/)
+    expect(instructions).toMatch(/paste the path/)
+    expect(instructions).not.toMatch(/Chrome|Edge|Safari|Firefox|Brave/)
   })
 })
 

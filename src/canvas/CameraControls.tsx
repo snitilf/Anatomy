@@ -381,7 +381,7 @@ const NOTCH = 120
 const SWIPE_MS = 200
 
 /**
- * Whether a wheel event is a two-finger swipe on a trackpad and not a mouse wheel notch. Chrome, Edge, and Safari send
+ * Whether a wheel event is a two-finger swipe on a trackpad and not a mouse wheel notch. Most browsers send
  * `wheelDeltaY`, a multiple of 120 for a notch at any page zoom, so a vertical event with one is a notch. Otherwise a
  * swipe has a fractional delta or one under 60 pixels. A sideways part always makes a swipe. Lines and pages
  * (`deltaMode` other than 0) come from a mouse. Ctrl or Cmd with the wheel is a zoom, never a swipe.
