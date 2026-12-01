@@ -313,7 +313,9 @@ describe('where a new part goes', () => {
 /**
  * Where the new part goes along the flow today, it never goes above its source. On the other boards the source sits in a
  * full row with a card right beside it and another group below, so the only free spot near it is above, and taking one along
- * the flow would move cards that were there: sixteen-parts, sixty-parts, sixty-parts-walkthrough, and worst-text.
+ * the flow would move cards that were there: sixteen-parts, sixty-parts, sixty-parts-walkthrough, worst-text, and
+ * how-an-llm-works, whose first row is a little wider since the layout opens the gaps its labels need (D250), so the spot one
+ * column step along it is no longer clear of the card there.
  */
 describe('along the flow', () => {
   for (const file of [
@@ -322,7 +324,6 @@ describe('along the flow', () => {
     'forty-parts.board.json',
     'anatomy.board.json',
     'claude-code-harness.board.json',
-    'how-an-llm-works.board.json',
   ]) {
     it(`never goes above the part it comes from on ${file}`, () => {
       const { after, added, anchor } = checkRevision(boards.find((b) => b.name === file)!.board)

@@ -47,6 +47,8 @@ const THRESHOLDS: { window: Window; parts: number; zoom: number; level: string }
  * What each board measured on the layout before this ratchet: the share of the fitted box that cards cover, the fit zoom
  * at the three windows, connections that run right to left, and lines that cross. A board may only get better.
  * The three examples must cover at least 1.3 times what they did.
+ * One baseline moved once, on purpose: the layout opens the gaps its line labels need when the board is fitted (D250), which
+ * costs the 13-part board 2 crossings (21 before) for two labels its docked first views no longer leave out.
  */
 interface Recorded {
   coverage: number
@@ -63,7 +65,7 @@ const RECORDED: Record<string, Recorded> = {
   'sixteen-parts.board.json': { coverage: 0.155, fit: { '1440x900': 0.453, '1280x800': 0.391, '1024x768': 0.342 }, backward: 5, crossings: 45 },
   'sixty-parts-walkthrough.board.json': { coverage: 0.077, fit: { '1440x900': 0.181, '1280x800': 0.152, '1024x768': 0.106 }, backward: 22, crossings: 840 },
   'sixty-parts.board.json': { coverage: 0.077, fit: { '1440x900': 0.181, '1280x800': 0.152, '1024x768': 0.106 }, backward: 22, crossings: 840 },
-  'thirteen-parts.board.json': { coverage: 0.222, fit: { '1440x900': 0.626, '1280x800': 0.542, '1024x768': 0.436 }, backward: 5, crossings: 21 },
+  'thirteen-parts.board.json': { coverage: 0.222, fit: { '1440x900': 0.626, '1280x800': 0.542, '1024x768': 0.436 }, backward: 5, crossings: 23 },
   'url-shortener.board.json': { coverage: 0.166, fit: { '1440x900': 0.689, '1280x800': 0.596, '1024x768': 0.482 }, backward: 1, crossings: 9 },
   'worst-text.board.json': { coverage: 0.219, fit: { '1440x900': 0.584, '1280x800': 0.49, '1024x768': 0.34 }, backward: 1, crossings: 0 },
   'rp-group-loop.board.json': { coverage: 0.437, fit: { '1440x900': 0.985, '1280x800': 0.827, '1024x768': 0.575 }, backward: 1, crossings: 1 },

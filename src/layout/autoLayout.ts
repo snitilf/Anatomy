@@ -711,8 +711,8 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
     const level = Math.max(...ranked.map((c) => c.level))
     const close = ranked.filter((c) => c.size <= smallest + ROUTED_BAND && c.level === level).slice(0, ROUTED)
     let chosen = (close[0] ?? ranked[0]) as (typeof ranked)[number]
-    // The labels with no place in the chosen layout, when it was drawn to compare it: making room starts from them.
-    let unplaced: readonly string[] | undefined
+    // The lines of the chosen layout, when it was drawn to compare it: making room starts from its labels.
+    let drawn: LineCheck | undefined
     if (close.length > 1) {
       const checks = close.map((c) => checkLines(board, rectsOf(c.out), loops))
       const tangles = close.map((c, i) => {
@@ -725,26 +725,27 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
         if ((tangles[i] as number) <= cleanest * TANGLE_SLACK + 1 && c.size < chosenSize - 1e-9) {
           chosen = c
           chosenSize = c.size
-          unplaced = (checks[i] as LineCheck).unplaced
+          drawn = checks[i] as LineCheck
         }
       })
     }
-    return makeRoom(board, chosen.out, sizeOf, loops, ROOM_STEP, unplaced)
+    return makeRoom(board, chosen.out, sizeOf, loops, ROOM_STEP, drawn)
   } finally {
     dagreMemo = undefined
   }
 }
 
-/** How many times room is made for labels that found no place. */
-const ROOM_PASSES = 2
-/** How much a gap opens for a label that found no place: a label's own margins and one more track. */
+/** How many times room is made for labels that found no place, or no room to show when the board is fitted. */
+const ROOM_PASSES = 3
+/** How much a gap opens for a label with no place: a label's own margins and one more track. */
 const ROOM_STEP = 32
 
 /**
  * Opens the gap a label could not find a place in. For a connection between cards side by side, every card that starts
  * right of the left card moves right; between cards one above the other, every card that starts below the upper card
- * moves down. Nothing else moves, so no two cards get closer. Repeats while labels still find no place. `known` is the
- * labels with no place in the start layout, when the caller has already drawn it.
+ * moves down. A label that has a place but too little room to show at the zoom that fits the board (D250) opens the gap
+ * between it and the card or group name it reaches first, the same way. Nothing else moves, so no two cards get closer.
+ * Repeats while labels still need room. `known` is the check of the start layout, when the caller has already drawn it.
  */
 function makeRoom(
   board: Board,
@@ -752,16 +753,23 @@ function makeRoom(
   sizeOf: (id: string) => Size,
   skip: ReadonlySet<string>,
   step: number,
-  known?: readonly string[],
+  known?: LineCheck,
 ): Record<string, Point> {
   let out = start
   for (let pass = 0; pass < ROOM_PASSES; pass++) {
     const rects = Object.fromEntries(Object.entries(out).map(([id, p]) => [id, { ...p, ...sizeOf(id) }]))
     // The first pass draws the start layout, which the caller may have drawn already (`known`).
-    const unplaced = pass === 0 && known !== undefined ? known : checkLines(board, rects, skip).unplaced
-    if (unplaced.length === 0) break
-    const across = new Set<number>()
-    const down = new Set<number>()
+    const check = pass === 0 && known !== undefined ? known : checkLines(board, rects, skip)
+    const unplaced = check.unplaced
+    if (unplaced.length === 0 && check.cramped.length === 0) break
+    // Where each gap opens, and by how much: a label with no place asks for `step`, a cramped one for what it lacks.
+    const across = new Map<number, number>()
+    const down = new Map<number, number>()
+    const open = (gaps: Map<number, number>, at: number, by: number) => gaps.set(at, Math.max(gaps.get(at) ?? 0, by))
+    for (const gap of check.cramped) {
+      if (gap.across !== undefined) open(across, gap.across, gap.by)
+      if (gap.down !== undefined) open(down, gap.down, gap.by)
+    }
     for (const id of unplaced) {
       const r = board.relationships.find((x) => x.id === id)
       const a = r && rects[r.from]
@@ -769,19 +777,12 @@ function makeRoom(
       if (!a || !b) continue
       const [left, right] = a.x <= b.x ? [a, b] : [b, a]
       const [top, bottom] = a.y <= b.y ? [a, b] : [b, a]
-      if (right.x >= left.x + left.width) across.add(left.x + left.width)
-      else if (bottom.y >= top.y + top.height) down.add(top.y + top.height)
+      if (right.x >= left.x + left.width) open(across, left.x + left.width, step)
+      else if (bottom.y >= top.y + top.height) open(down, top.y + top.height, step)
     }
     if (across.size === 0 && down.size === 0) break
-    out = Object.fromEntries(
-      Object.entries(out).map(([id, p]) => [
-        id,
-        {
-          x: p.x + step * [...across].filter((at) => p.x >= at).length,
-          y: p.y + step * [...down].filter((at) => p.y >= at).length,
-        },
-      ]),
-    )
+    const shift = (gaps: Map<number, number>, v: number) => [...gaps].reduce((sum, [at, by]) => (v >= at ? sum + by : sum), 0)
+    out = Object.fromEntries(Object.entries(out).map(([id, p]) => [id, { x: p.x + shift(across, p.x), y: p.y + shift(down, p.y) }]))
   }
   return out
 }
