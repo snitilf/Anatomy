@@ -12,6 +12,7 @@ import { openConnection, openPart } from './test/openOnMap'
 import { openBoardFile } from './test/openFile'
 import { press } from './test/press'
 import { ITEM_STATES, STATE_MEANING, STATE_WORD } from './status/state'
+import { mapLoaded } from './test/mapLoaded'
 
 // A test can make saving fail by setting this. The store itself stays the real one.
 const failing = vi.hoisted(() => ({ on: false }))
@@ -77,8 +78,7 @@ function readBlob(blob: Blob): Promise<string> {
 async function loadRefund() {
   openBoardFile(refundRaw, 'refund-approval.board.json')
   await screen.findByTestId('inspector')
-  // The map loads on its own script, a moment after the sidebar.
-  await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+  await mapLoaded()
 }
 
 function positionOf(stored: { layer?: unknown } | undefined, id: string): { x: number; y: number } {

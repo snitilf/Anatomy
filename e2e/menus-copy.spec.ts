@@ -161,6 +161,7 @@ test('a recent title keeps one line, with Open and Delete beside it on the row',
   const recent = menu.locator(RECENT)
   const title = recent.getByText('Anatomy: how a board becomes a map', { exact: true })
   expectSame((await box(title)).height, await leading(title), 'the title is one line')
+  await expect(title, 'a name that is not cut has no title').not.toHaveAttribute('title')
   expectSame(
     (await box(recent.getByRole('button', { name: /^Open / }))).top,
     (await box(recent.getByRole('button', { name: /^Delete / }))).top,
