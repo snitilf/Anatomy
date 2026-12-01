@@ -6,7 +6,7 @@ import { useUi, useUiApi } from '../app/ui'
 import { hasRememberedView, writeHash } from '../app/view'
 import { usePhone } from '../app/usePhone'
 import type { Rect } from '../layout/geometry'
-import { clampViewport, boxInView, frameViewport, freeWidth, viewportFor, zoomAround, type Limits } from './camera'
+import { clampViewport, boxInView, frameViewport, freeWidth, shiftBesideDrawer, uncoveredArea, viewportFor, zoomAround, type Limits } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
@@ -45,6 +45,27 @@ const CLOSER = 1.25
 
 /** Whether framing these parts helps a reader who cannot read them now: it makes them legible, or brings them much closer. */
 const helps = (now: Viewport, framed: Viewport, rects: readonly Rect[]) => legible(framed, rects) || framed.zoom >= now.zoom * CLOSER
+
+/**
+ * The viewport that pans a selected connection clear of the sidebar drawer, or undefined when its label (or its line, when
+ * it has no label) is in the uncovered rectangle already. The two rects are read once, from the page.
+ * A label held back for want of room (`data-hidden`, `data-no-room`) still has its place, and selection shows it there.
+ */
+function viewportBesideDrawer(view: Viewport, area: Parameters<typeof uncoveredArea>[0], id: string): Viewport | undefined {
+  const map = document.querySelector('.react-flow')?.getBoundingClientRect()
+  if (!map) return undefined
+  const key = CSS.escape(id)
+  const drawn = (el: Element | null) => {
+    const r = el?.getBoundingClientRect()
+    return r && (r.width > 0 || r.height > 0) ? r : undefined
+  }
+  // A connection with no label, or none laid out, is found by its line.
+  const target =
+    drawn(document.querySelector(`[data-label][data-edge="${key}"]`)) ?? drawn(document.querySelector(`g[data-edge="${key}"] .react-flow__edge-path`))
+  if (!target) return undefined
+  const dx = shiftBesideDrawer({ left: target.left - map.left, right: target.right - map.left }, uncoveredArea(area))
+  return dx === 0 ? undefined : { ...view, x: view.x + dx }
+}
 
 /**
  * Keeps the selected part in view. On a narrow screen the whole map is tiny, so it zooms in on the part.
@@ -90,7 +111,13 @@ export function KeepSelectionInView({
       if (selection.type === 'relationship') {
         const r = board.relationships.find((x) => x.id === selection.id)
         const ends = r ? box([rectOf(r.from), rectOf(r.to)].filter((x): x is Rect => x !== undefined)) : undefined
-        if (!ends || !narrow) return
+        if (!ends) return
+        if (!narrow) {
+          // At mid width the open drawer may lie over the line or its label: pan, never zoom, just clear of it.
+          const next = area.right ? viewportBesideDrawer(flow.getViewport(), area, selection.id) : undefined
+          if (next) camera.move(next, prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
+          return
+        }
         if (!covered) {
           camera.frame({ box: ends, padding: 0.25, maxZoom: 0.9 })
           return

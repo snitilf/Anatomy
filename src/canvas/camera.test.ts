@@ -14,6 +14,9 @@ import {
   PAN_MARGIN,
   stepZoom,
   uncoveredArea,
+  uncoveredMiddle,
+  shiftBesideDrawer,
+  zoomAround,
   viewportFor,
   viewportShowing,
   zoomLimits,
@@ -453,6 +456,36 @@ describe('a drawer over the right of the map', () => {
   it('gives the uncovered rectangle: below the notices, above the bottom room, and left of the drawer', () => {
     expect(uncoveredArea({ ...covered, top: 40, bottom: 94 })).toEqual({ x: 0, y: 40, width: 646, height: 718 - 40 - 94 })
     expect(uncoveredArea({ width: 1006, height: 718, top: 0, bottom: 94 })).toEqual({ x: 0, y: 0, width: 1006, height: 624 })
+  })
+
+  it('zooms a step around the middle of the uncovered rectangle, which stays where it is', () => {
+    const area = { ...covered, top: 40, bottom: 94 }
+    const middle = uncoveredMiddle(area)
+    expect(middle).toEqual({ x: 646 / 2, y: 40 + (718 - 40 - 94) / 2 })
+    const before = { x: -120, y: 30, zoom: 0.5 }
+    for (const zoom of [0.67, 1, 2, 0.25]) {
+      const after = zoomAround(before, zoom, middle)
+      // The board point under the middle is the same before and after.
+      expect((middle.x - after.x) / after.zoom).toBeCloseTo((middle.x - before.x) / before.zoom, 6)
+      expect((middle.y - after.y) / after.zoom).toBeCloseTo((middle.y - before.y) / before.zoom, 6)
+    }
+    // With no drawer open, the middle is the middle of the room above the bottom controls.
+    expect(uncoveredMiddle({ width: 1006, height: 718, top: 0, bottom: 94 })).toEqual({ x: 503, y: 312 })
+  })
+
+  describe('shifting a span clear of the drawer', () => {
+    const free = { x: 0, y: 40, width: 646, height: 500 }
+    it('leaves a span that is in the free width where it is', () => {
+      expect(shiftBesideDrawer({ left: 100, right: 646 }, free)).toBe(0)
+      expect(shiftBesideDrawer({ left: -30, right: 200 }, free)).toBe(0)
+    })
+    it('pans left just far enough to leave the fit margin before the drawer', () => {
+      expect(shiftBesideDrawer({ left: 560, right: 700 }, free)).toBe(-(700 - (646 - 32)))
+    })
+    it('never pans the near end of a span that is wider than the room past the margin', () => {
+      expect(shiftBesideDrawer({ left: 300, right: 1200 }, free)).toBe(-(300 - 32))
+      expect(shiftBesideDrawer({ left: 20, right: 1200 }, free)).toBe(0)
+    })
   })
 
   // Fit board, a whole-board step, and the frame of a board that fits at 100 percent: the whole board, centered left of the drawer.

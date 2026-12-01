@@ -119,6 +119,24 @@ export function uncoveredArea(map: MapArea): Rect {
   return { x: 0, y: top, width: Math.max(LEAST_ROOM, map.width - (map.right ?? 0)), height: Math.max(LEAST_ROOM, map.height - top - bottom) }
 }
 
+/** The middle of the uncovered rectangle: where the zoom buttons and keys keep the view still. */
+export function uncoveredMiddle(map: MapArea): { x: number; y: number } {
+  const { x, y, width, height } = uncoveredArea(map)
+  return { x: x + width / 2, y: y + height / 2 }
+}
+
+/**
+ * How far, in screen pixels, to pan left so a span on screen (a line or its label, as map coordinates) clears the drawer.
+ * A span inside the uncovered width stays. Otherwise its far end goes `FIT_ROOM` left of the drawer, as a fit leaves room,
+ * and the near end never goes closer than `FIT_ROOM` to the left edge. Never pans right.
+ */
+export function shiftBesideDrawer(span: { left: number; right: number }, area: Rect): number {
+  const edge = area.x + area.width
+  if (span.right <= edge + 0.5) return 0
+  const shift = Math.max(edge - FIT_ROOM - span.right, area.x + FIT_ROOM - span.left)
+  return Math.min(0, shift)
+}
+
 const fitArea = (map: MapArea): Size => {
   const { width, height } = uncoveredArea(map)
   return { width, height }
