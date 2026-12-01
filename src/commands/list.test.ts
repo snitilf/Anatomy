@@ -8,6 +8,7 @@ import { parseBoard } from '../board/validate'
 import { addNote } from '../layer/edits'
 import { emptyLayer, type Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
+import { StorageError } from '../workspace/db'
 import { overviewMemory, showPair } from '../overview/memory'
 import { editsText, matches } from './keys'
 import { commandById, COMMANDS, isEnabled, isListed } from './list'
@@ -45,7 +46,16 @@ function setMid(on: boolean) {
   })) as unknown as typeof window.matchMedia
 }
 
-function makeContext(overrides: { hasBoard?: boolean; view?: 'map' | 'overview'; selectedPart?: string; layer?: Layer; tab?: 'details' | 'review' } = {}): {
+function makeContext(
+  overrides: {
+    hasBoard?: boolean
+    view?: 'map' | 'overview'
+    selectedPart?: string
+    layer?: Layer
+    tab?: 'details' | 'review'
+    workspace?: Partial<WorkspaceApi>
+  } = {},
+): {
   ctx: CommandContext
   dispatch: ReturnType<typeof vi.fn>
 } {
@@ -66,7 +76,7 @@ function makeContext(overrides: { hasBoard?: boolean; view?: 'map' | 'overview';
     ui: uiApi.store.getState(),
     dispatch,
     uiApi,
-    workspace: { canOpenFolder: true } as WorkspaceApi,
+    workspace: { canOpenFolder: true, save: { kind: 'none' }, unavailable: undefined, ...overrides.workspace } as WorkspaceApi,
     shell: {
       openFile: vi.fn(),
       toBoard: vi.fn(),
@@ -443,6 +453,45 @@ describe('the key review', () => {
     expect(takes('save.note', 's')).toBe(false)
     expect(save.keys?.some((k) => matches(k, key('s', { meta: true })))).toBe(true)
     save.run(makeContext({ hasBoard: true, view: 'map' }).ctx)
+    expect(toast).toHaveBeenCalledWith('Anatomy saves every change.', { id: 'saved' })
+  })
+
+  it('never says Cmd+S saved when the last save failed: it tries again and says how it went', async () => {
+    const save = commandById('save.note')
+    const failedWith = (kind: StorageError['kind']) => ({ kind: 'error', error: new StorageError(kind, 'x') }) as WorkspaceApi['save']
+    const press = (workspace: Partial<WorkspaceApi>) => save.run(makeContext({ hasBoard: true, view: 'map', workspace }).ctx)
+
+    // A failed write that a second try can fix: the toast tells the outcome.
+    for (const [ok, said] of [
+      [true, () => expect(toast).toHaveBeenCalledWith('Saved', { id: 'saved' })],
+      [false, () => expect(toast.error).toHaveBeenCalledWith('Not saved. This browser is out of storage space.', { id: 'saved' })],
+    ] as const) {
+      const retrySave = vi.fn(async () => ok)
+      press({ save: failedWith('quota'), retrySave })
+      expect(retrySave).toHaveBeenCalledTimes(1)
+      await vi.waitFor(said)
+      expect(toast).not.toHaveBeenCalledWith('Anatomy saves every change.', expect.anything())
+      vi.mocked(toast).mockClear()
+      vi.mocked(toast.error).mockClear()
+    }
+
+    // Blocked storage, or a restarted server: trying again cannot help, so the keys say the problem at once.
+    for (const [kind, text] of [
+      ['unavailable', 'Not saved. This browser blocks storage here.'],
+      ['restarted', 'Not saved. Anatomy was restarted. Reload this page.'],
+    ] as const) {
+      const retrySave = vi.fn(async () => false)
+      press({ save: failedWith(kind), retrySave })
+      expect(retrySave).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(text, { id: 'saved' })
+      expect(toast).not.toHaveBeenCalled()
+      vi.mocked(toast.error).mockClear()
+    }
+
+    // Storage blocked while a folder holds the saves: the board is saved, and the keys say so.
+    const retrySave = vi.fn(async () => true)
+    press({ save: { kind: 'saved', where: 'folder' }, unavailable: new StorageError('unavailable', 'x'), retrySave })
+    expect(retrySave).not.toHaveBeenCalled()
     expect(toast).toHaveBeenCalledWith('Anatomy saves every change.', { id: 'saved' })
   })
 

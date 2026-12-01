@@ -61,7 +61,8 @@ export interface WorkspaceApi {
   exportNow: () => void
   /** Saves the map as an SVG picture. */
   exportSvg: () => void
-  retrySave: () => void
+  /** Writes the failed save again. True when a write ran and was confirmed. */
+  retrySave: () => Promise<boolean>
 }
 
 const nothing = () => {}
@@ -87,11 +88,16 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   resolveChoice: nothing,
   exportNow: nothing,
   exportSvg: nothing,
-  retrySave: nothing,
+  retrySave: async () => false,
 })
 
 export function useWorkspace(): WorkspaceApi {
   return useContext(WorkspaceContext)
+}
+
+/** True when trying the save again can help. Blocked storage and a restarted server need the user to act first. */
+export function canRetry(error: StorageError): boolean {
+  return error.kind !== 'unavailable' && error.kind !== 'restarted'
 }
 
 /** The reason a save failed, in plain words. */

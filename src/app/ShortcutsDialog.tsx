@@ -6,11 +6,12 @@ import { formatKeys, isMac } from '../commands/keys'
 import { COMMANDS } from '../commands/list'
 import type { Command } from '../commands/types'
 import buttons from './buttons.module.css'
+import { GESTURES } from './gestures'
 import { Kbd } from './Kbd'
 import styles from './ShortcutsDialog.module.css'
 
 /** The sheet's sections, in order. A command lands in the section its group names, unless `sectionOf` says otherwise. */
-const SECTIONS = ['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Overview'] as const
+const SECTIONS = ['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Review', 'Overview'] as const
 type Section = (typeof SECTIONS)[number]
 
 const BY_GROUP: Partial<Record<Command['group'], Section>> = {
@@ -27,6 +28,7 @@ const BY_GROUP: Partial<Record<Command['group'], Section>> = {
 function sectionOf(command: Command): Section | undefined {
   if (command.id === 'overview.filter') return 'General'
   if (command.id.startsWith('overview.')) return 'Overview'
+  if (command.id === 'review.next' || command.id === 'review.previous') return 'Review'
   return BY_GROUP[command.group]
 }
 
@@ -38,15 +40,13 @@ interface Row {
 /** The rows that no command owns: Escape is taken by four commands that each act in their own state, so one row speaks for them. */
 const FIXED: Partial<Record<Section, readonly Row[]>> = {
   General: [{ label: 'Close or go back', keys: ['Esc'] }],
+  // The page's own keys: J, K and the arrows walk the rows of the tables, and Enter opens the row.
+  Overview: [
+    { label: 'Next row', keys: [formatKeys('J', isMac), formatKeys('ArrowDown', isMac)] },
+    { label: 'Previous row', keys: [formatKeys('K', isMac), formatKeys('ArrowUp', isMac)] },
+    { label: 'Open on the map', keys: [formatKeys('Enter', isMac)] },
+  ],
 }
-
-/** What the pointer does on the map. Each one is set up in the canvas: panning, wheel and pinch zoom, dragging a card, and a click on one. */
-const GESTURES: readonly { label: string; hint: string }[] = [
-  { label: 'Pan the map', hint: 'Drag the background, or hold Space and drag' },
-  { label: 'Zoom', hint: 'Scroll, or pinch' },
-  { label: 'Move a card', hint: 'Drag it' },
-  { label: 'Open a part', hint: 'Click a card' },
-]
 
 /** The keys of one command as printed for this platform. */
 const printed = (command: Command, mac: boolean) => (command.sheetKeys?.(mac) ?? command.keys ?? []).map((k) => formatKeys(k, mac))
@@ -103,7 +103,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
   const q = query.trim().toLowerCase()
   const matches = (row: Row) => q === '' || row.label.toLowerCase().includes(q) || row.keys.some((k) => k.toLowerCase().includes(q))
   const shown = SECTIONS.map((name) => ({ name, rows: (sections.get(name) ?? []).filter(matches) })).filter((s) => s.rows.length > 0)
-  const gestures = GESTURES.filter((g) => q === '' || g.label.toLowerCase().includes(q) || g.hint.toLowerCase().includes(q))
+  const gestures = GESTURES.filter((g) => q === '' || g.label.toLowerCase().includes(q) || g.hint(isMac).toLowerCase().includes(q))
   const none = open && shown.length === 0 && gestures.length === 0
 
   return (
@@ -167,7 +167,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
             </section>
           ))}
           {gestures.length > 0 && (
-            <section className={styles.section} aria-labelledby="shortcuts-mouse">
+            <section className={clsx(styles.section, styles.wide)} aria-labelledby="shortcuts-mouse">
               <h3 id="shortcuts-mouse" className={styles.heading}>
                 Mouse and trackpad
               </h3>
@@ -175,7 +175,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
                 {gestures.map((g) => (
                   <li key={g.label} className={styles.row}>
                     <span className={styles.label}>{g.label}</span>
-                    <span className={styles.hint}>{g.hint}</span>
+                    <span className={styles.hint}>{g.hint(isMac)}</span>
                   </li>
                 ))}
               </ul>
