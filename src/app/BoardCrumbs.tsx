@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { clsx } from 'clsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { useCommand, useCommands } from '../commands/context'
 import { frameGroup } from '../canvas/groupFrame'
 import buttons from './buttons.module.css'
@@ -10,7 +10,31 @@ import { trailOf, type Trail as TrailWords } from './crumbs'
 import { Tip } from './Tip'
 import { useAppStore, useAppStoreApi } from './store'
 import styles from './TopBar.module.css'
+import { useCutTitle } from './useCutTitle'
 import { useUi } from './ui'
+
+/** A crumb button. Its name is cut with an ellipsis when the bar is short, and only then it has the full name as its native title (D233). */
+export function CrumbButton({
+  label,
+  className,
+  buttonRef,
+  current,
+  onClick,
+}: {
+  label: string
+  className?: string
+  buttonRef?: Ref<HTMLButtonElement>
+  current?: boolean
+  onClick: () => void
+}) {
+  const ref = useCutTitle<HTMLButtonElement>(label)
+  useImperativeHandle(buttonRef, () => ref.current as HTMLButtonElement)
+  return (
+    <button type="button" ref={ref} className={className} data-cut aria-current={current ? 'location' : undefined} onClick={onClick}>
+      {label}
+    </button>
+  )
+}
 
 function Slash() {
   return (
@@ -29,14 +53,19 @@ export function BoardCrumbs({ title, room }: { title: string; room?: number | un
   const words = useAppStore((s) => (s.board && s.walkthrough === undefined ? JSON.stringify(trailOf(s.board, s.layer, s.selection) ?? null) : 'null'))
   const onMap = useUi((u) => u.view === 'map')
   if (words === 'null' || !onMap) {
-    return (
-      <span className={styles.title} title={title}>
-        {title}
-      </span>
-    )
+    return <PlainTitle title={title} />
   }
   // A new selection has new names, so it starts with a fresh fold.
   return <Trail key={words} trail={JSON.parse(words) as TrailWords} title={title} room={room} />
+}
+
+function PlainTitle({ title }: { title: string }) {
+  const ref = useCutTitle<HTMLSpanElement>(title)
+  return (
+    <span ref={ref} className={styles.title} data-cut>
+      {title}
+    </span>
+  )
 }
 
 function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?: number | undefined }) {
@@ -104,15 +133,7 @@ function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?
           </Menu.Portal>
         </Menu.Root>
         <Slash />
-        <button
-          type="button"
-          className={clsx(buttons.button, buttons.quiet, styles.segment, styles.last)}
-          title={last.label}
-          aria-current="location"
-          onClick={zoom.run}
-        >
-          {last.label}
-        </button>
+        <CrumbButton label={last.label} className={clsx(buttons.button, buttons.quiet, styles.segment, styles.last)} current onClick={zoom.run} />
       </>
     )
   }
@@ -128,27 +149,16 @@ function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?
       {group && (
         <>
           <Slash />
-          <button
-            ref={groupEl}
-            type="button"
+          <CrumbButton
+            label={group.label}
+            buttonRef={groupEl}
             className={clsx(buttons.button, buttons.quiet, styles.segment, styles.middle, styles.groupCrumb)}
-            title={group.label}
             onClick={frame}
-          >
-            {group.label}
-          </button>
+          />
         </>
       )}
       <Slash />
-      <button
-        type="button"
-        className={clsx(buttons.button, buttons.quiet, styles.segment, styles.last)}
-        title={last.label}
-        aria-current="location"
-        onClick={zoom.run}
-      >
-        {last.label}
-      </button>
+      <CrumbButton label={last.label} className={clsx(buttons.button, buttons.quiet, styles.segment, styles.last)} current onClick={zoom.run} />
     </>
   )
 }
