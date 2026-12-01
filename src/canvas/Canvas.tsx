@@ -590,7 +590,7 @@ export function Canvas() {
   const below = far ? FAR_EXIT : FAR_ENTER
   const { box: routes, resolveNow } = useRouteBox(routesBox, far, mayReachFar(baseBounds, mapSize, below), board)
   const bounds = useMemo(() => fitBounds(baseBounds, () => routes, mapSize, below), [baseBounds, routes, mapSize, below])
-  const limits = useMemo(() => zoomLimits(bounds, mapSize), [bounds, mapSize])
+  const limits = useMemo(() => zoomLimits(bounds, mapSize, below), [bounds, mapSize, below])
   const boundsRef = useRef(bounds)
   const baseBoundsRef = useRef(baseBounds)
   const basePartsBoundsRef = useRef(basePartsBounds)
@@ -637,13 +637,14 @@ export function Canvas() {
         zoom: zoom ?? flowRef.current?.getViewport().zoom,
       }
     }
-    const current = (zoom?: number): Limits => zoomLimits(boundsRef.current, limitRoom(zoom))
     const belowNow = () => (farRef.current && framedBoard.current === viewRef.current?.board.id ? FAR_EXIT : FAR_ENTER)
+    const current = (zoom?: number): Limits => zoomLimits(boundsRef.current, limitRoom(zoom), belowNow())
     // The limits with the far-view lines solved now, if the last layout's are still waiting for the browser to be idle.
     // Fit, zooming out, and the wheel ask for these. A card dropped off screen does not, so a drop never solves lines.
-    const fresh = (zoom?: number): Limits => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(zoom), belowNow()), limitRoom(zoom))
+    const fresh = (zoom?: number): Limits =>
+      zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(zoom), belowNow()), limitRoom(zoom), belowNow())
     // Fit's lowest zoom now, without the room the hint or a closed drawer took.
-    const liveFit = () => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, size(), belowNow()), size()).minZoom
+    const liveFit = () => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, size(), belowNow()), size(), belowNow()).minZoom
     /** Drops the room of the hint and of a closed drawer from the zoom limits, so they agree with Fit again. */
     const release = () => {
       if (bottomFloor.current === 0 && rightFloor.current === 0) return
@@ -676,7 +677,7 @@ export function Canvas() {
     const moveIn = (viewport: Viewport, duration: number, within?: Rect, limits?: Limits) => {
       last.fitted = undefined
       if ((bottomFloor.current > 0 || rightFloor.current > 0) && viewport.zoom >= liveFit() - 1e-6) release()
-      return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom()) : limits)
+      return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom(), belowNow()) : limits)
     }
     const move: CameraApi['move'] = (viewport, duration = 0, within) => moveIn(viewport, duration, within)
     /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
@@ -686,12 +687,13 @@ export function Canvas() {
       const free = { ...room, bottom: room.bottom ?? 0 }
       const limits =
         options.box && !options.readable
-          ? zoomLimits(boundsRef.current, free)
-          : zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below), free)
-      let framed: Frame = options
+          ? zoomLimits(boundsRef.current, free, below)
+          : zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, free, below), free, below)
+      // A frame of the whole board keeps the near view while the board still fits it. A frame of a part keeps its full room.
+      let framed: Frame = options.box && !options.readable ? options : { ...options, holdNear: below === FAR_ENTER }
       if (options.readable) {
         const box = fitBounds(basePartsBoundsRef.current, resolveNowRef.current, room, below)
-        framed = { ...options, ...(box ? { box } : {}) }
+        framed = { ...framed, ...(box ? { box } : {}) }
       }
       return { limits, room, viewport: frameViewport(limits, room, framed) }
     }
