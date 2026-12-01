@@ -79,9 +79,16 @@
 }
 
 .primary {
-  background: var(--accent);
+  background: var(--accent-fill);
   border-color: transparent;
   color: var(--on-accent);
+}
+
+/* An ink ring would join an ink fill, so the ring of a filled button stands off by a gap. */
+.primary:focus-visible {
+  box-shadow: none;
+  outline: var(--ring-width) solid var(--focus);
+  outline-offset: var(--ring-gap);
 }
 
 .quiet {
@@ -116,7 +123,7 @@
   }
 
   .primary:not(:disabled, [aria-disabled='true'], [data-popup-open]):hover {
-    background: color-mix(in srgb, var(--accent), black 8%);
+    background: color-mix(in srgb, var(--accent-fill) 88%, var(--bg));
     border-color: transparent;
   }
 
@@ -139,7 +146,7 @@
 }
 
 .primary[data-popup-open] {
-  background: color-mix(in srgb, var(--accent), black 8%);
+  background: color-mix(in srgb, var(--accent-fill) 88%, var(--bg));
 }
 
 .quiet[data-popup-open] {
@@ -160,7 +167,7 @@
 }
 
 .primary:not(:disabled, [aria-disabled='true']):active {
-  background: color-mix(in srgb, var(--accent), black 12%);
+  background: color-mix(in srgb, var(--accent-fill) 80%, var(--bg));
   border-color: transparent;
 }
 

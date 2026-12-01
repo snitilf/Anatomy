@@ -28,7 +28,7 @@ function rgbToOklch(r: number, g: number, b: number): { L: number; C: number; H:
 }
 
 test.describe('light theme values and keyboard theme switch', () => {
-  test('renders crisp white cards on a cool low-chroma ground and switches themes by keyboard', async ({ page }) => {
+  test('renders warm raised cards on a warm low-chroma ground and switches themes by keyboard', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     await page.getByRole('button', { name: /Anatomy itself/ }).click()
@@ -60,11 +60,11 @@ test.describe('light theme values and keyboard theme switch', () => {
     const bgOklch = rgbToOklch(...parseRgb(lightColors.mapBg))
     const yoursOklch = rgbToOklch(...parseRgb(lightColors.yours))
 
-    expect(cardOklch.L).toBeGreaterThanOrEqual(0.995)
-    expect(cardOklch.L - bgOklch.L).toBeGreaterThanOrEqual(0.065)
-    expect(bgOklch.C).toBeLessThanOrEqual(0.006)
-    expect(yoursOklch.H).toBeGreaterThanOrEqual(68)
-    expect(yoursOklch.H).toBeLessThanOrEqual(78)
+    expect(cardOklch.L).toBeGreaterThanOrEqual(0.97)
+    expect(cardOklch.L - bgOklch.L).toBeGreaterThanOrEqual(0.015)
+    expect(bgOklch.C).toBeLessThanOrEqual(0.01)
+    expect(yoursOklch.H).toBeGreaterThanOrEqual(235)
+    expect(yoursOklch.H).toBeLessThanOrEqual(255)
 
     // Keyboard path: open Settings via keyboard and switch to Dark, then back to Light.
     const settingsButton = page.getByRole('button', { name: 'Settings' })
@@ -94,6 +94,6 @@ test.describe('light theme values and keyboard theme switch', () => {
 
     const cardBg = await card.evaluate((el) => getComputedStyle(el).backgroundColor)
     const cardOklch = rgbToOklch(...parseRgb(cardBg))
-    expect(cardOklch.L).toBeGreaterThanOrEqual(0.995)
+    expect(cardOklch.L).toBeGreaterThanOrEqual(0.97)
   })
 })
