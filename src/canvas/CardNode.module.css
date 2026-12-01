@@ -191,16 +191,12 @@
 
 /*
  * A mark at the bottom left of a card with a lesson is the first badge of the row (`CardNode`), on the left edge of the text,
- * centred on the 16px row without making it taller. At the title level the row grows with the title (`zoom`), so the mark
- * takes its plain size there.
+ * centred on the 16px row without making it taller. The row grows as one (`zoom` on `.foot`: `--label-scale` at the full level,
+ * `--title-scale` at the title level), so the mark takes its plain size here and stays the size of the badges beside it.
  */
 .foot > .start {
   position: static;
   flex: none;
-  margin-block: calc(8px - 7px * var(--label-scale, 1));
-}
-
-:global([data-detail='title']) .foot > .start {
   width: 14px;
   height: 14px;
   border-width: 1px;
@@ -390,6 +386,11 @@
   gap: var(--space-2);
   margin-top: auto;
   color: var(--fg-3);
+}
+
+/* The row of badges below a title grows with the labels, so no badge draws under 11px on screen (D143). The count in the corner is a row of its own. */
+:global([data-detail='full']) .card:not([data-count-corner]) .foot {
+  zoom: var(--label-scale, 1);
 }
 
 .lesson {
