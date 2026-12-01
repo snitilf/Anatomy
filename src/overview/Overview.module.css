@@ -64,7 +64,7 @@
 
 .goal {
   margin: var(--space-1) 0 0;
-  max-width: 80ch;
+  max-width: var(--measure);
   color: var(--fg-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
