@@ -561,11 +561,14 @@ test('undo does nothing on the Overview, and the sidebar holds the scope beside 
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('overview').getByRole('tablist', { name: 'Overview' })).toBeVisible()
   await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope' })).toHaveCount(0)
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
   await tab(page, 'Map').click()
   await expect(page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Undo' })).toBeEnabled()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
+  // With nothing selected, the sidebar beside the Overview holds the scope and the page does not.
+  await tab(page, 'Overview').click()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
+  await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope' })).toHaveCount(0)
 })
 
 test('after G the next key is taken: G then R keeps Select, G G O still goes to the Overview, and G then M on the map does nothing', async ({ page }) => {
