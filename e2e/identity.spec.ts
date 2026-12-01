@@ -18,7 +18,7 @@ const themeColors = (page: Page) =>
   })
 
 test.describe('the icon of the page', () => {
-  test('is an SVG file that loads, with a color scheme of its own', async ({ page, request }) => {
+  test('is an SVG file that loads, with no rule for the color scheme', async ({ page, request }) => {
     await page.goto('/')
     const href = await page.locator('link[rel="icon"]').getAttribute('href')
     expect(href).toBeTruthy()
@@ -29,11 +29,11 @@ test.describe('the icon of the page', () => {
     expect(response.status()).toBe(200)
     expect(response.headers()['content-type']).toContain('image/svg+xml')
     const svg = await response.text()
-    expect(svg).toContain('prefers-color-scheme: dark')
+    expect(svg).not.toContain('prefers-color-scheme')
   })
 
   for (const scheme of ['light', 'dark'] as const) {
-    test(`paints only the ink of the ${scheme} theme when the browser is in that scheme`, async ({ page, request }) => {
+    test(`paints only Coral 500 when the browser is in the ${scheme} scheme`, async ({ page, request }) => {
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto('/')
       const href = await page.locator('link[rel="icon"]').getAttribute('href')
@@ -50,21 +50,13 @@ test.describe('the icon of the page', () => {
         const seen = new Set<string>()
         const data = ctx.getImageData(0, 0, 64, 64).data
         for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) seen.add(`${data[i]},${data[i + 1]},${data[i + 2]}`)
-        const root = getComputedStyle(document.documentElement)
-        const rgb = (v: string) => {
-          const c = document.createElement('canvas').getContext('2d')!
-          c.fillStyle = v.trim()
-          c.fillRect(0, 0, 1, 1)
-          return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(',')
-        }
         return {
           seen: [...seen],
           corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]),
-          ink: rgb(root.getPropertyValue('--fg')),
         }
       }, svg)
-      // One flat ink, the text color of the theme, on no tile: every solid pixel is the ink.
-      expect(result.seen).toEqual([result.ink])
+      // One flat color on no tile, the same in both schemes because a tab bar does not always match the scheme: every solid pixel is Coral 500, #e2664b.
+      expect(result.seen).toEqual(['226,102,75'])
       expect(result.corners).toEqual([0, 0, 0, 0])
     })
   }
