@@ -312,8 +312,12 @@ export function Camera({
     shown.current = stepKey
     // A walkthrough that ends frames the whole board.
     if (before === undefined && stepKey === undefined) return
+    // A walkthrough that starts at mid width closes the drawer. A view still fitted beside it is fitted to the whole map, in
+    // the same glide as the first step, so the walkthrough does not play left of the middle beside a drawer that has gone.
+    const duration = prefersStillness() ? 0 : STEP_MS
+    if (before === undefined && camera.refit(false, { drawerGone: true, duration }) === 'framed') settle(duration > 0, duration)
     fit(true, true)
-  }, [stepKey, fit])
+  }, [stepKey, fit, camera, settle])
 
   // A notice that comes, or grows, while a step shows can cover its parts. A view that showed them, or the whole board for a
   // step that names none, before the notice is framed again the way the step is, and moves nothing when they still clear
