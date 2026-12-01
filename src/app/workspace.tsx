@@ -647,7 +647,21 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       .catch(() => notice('The SVG file could not be made. Try again.'))
   }, [appStore, notice])
 
-  const retrySave = useCallback(() => void queueRef.current?.retry(), [])
+  const retrySave = useCallback(async () => {
+    const queue = queueRef.current
+    if (!queue) return false
+    // Only a write that ran and was confirmed counts: with nothing kept to write, nothing was saved.
+    let saved = false
+    const off = queue.onStatus((status) => {
+      saved = status === 'saved'
+    })
+    try {
+      await queue.retry()
+    } finally {
+      off()
+    }
+    return saved
+  }, [])
 
   const save: SaveState = useMemo(() => {
     if (!board) return { kind: 'none' }

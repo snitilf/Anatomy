@@ -61,6 +61,7 @@ import { hasChanges, pendingAnswers, reviewCounts, stepAnswer } from '../notes/r
 import { laidOutApart, tidyLayout } from '../layer/places'
 import { stepBack, stepForward } from '../app/history'
 import { toast } from 'sonner'
+import { canRetry, storageProblem } from '../app/workspaceContext'
 import { currentTrail, rememberStep, walkStep, type Walk } from './walk'
 import { type Deleted, deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
@@ -252,9 +253,15 @@ export const COMMANDS: readonly Command[] = [
     sheet: false,
     inFields: true,
     run: (c) => {
-      // A failed save, or blocked storage, is not a saved board: try again and let the save problem show.
-      if (c.workspace.save.kind === 'error' || c.workspace.unavailable) c.workspace.retrySave()
-      else toast('Anatomy saves every change.', { id: 'saved' })
+      const { save } = c.workspace
+      if (save.kind !== 'error') {
+        toast('Anatomy saves every change.', { id: 'saved' })
+        return
+      }
+      // A failed save is not a saved board: try it again where that can help, and say how it went.
+      const problem = () => toast.error(`Not saved. ${storageProblem(save.error)}.`, { id: 'saved' })
+      if (!canRetry(save.error)) problem()
+      else void c.workspace.retrySave().then((ok) => (ok ? toast('Saved', { id: 'saved' }) : problem()))
     },
   },
   {
