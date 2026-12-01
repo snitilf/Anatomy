@@ -67,6 +67,20 @@ test('the built page points at its own files under the subpath', async ({ page }
   expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'none'")
 })
 
+test('the hosted copy has no bridge: no token, and a call to its own origin is blocked', async ({ page, violations }) => {
+  await page.goto(`${origin}${SUBPATH}`)
+  await expect(page.locator('meta[name="anatomy-bridge"]')).toHaveCount(0)
+  const result = await page.evaluate(() =>
+    fetch('/').then(
+      () => 'sent',
+      () => 'blocked',
+    ),
+  )
+  expect(result).toBe('blocked')
+  await expect.poll(() => violations.list.length).toBeGreaterThan(0)
+  expect(violations.take().map((v) => v.directive)).toContain('connect-src')
+})
+
 test('the icon of the page loads from under the subpath', async ({ page, request }) => {
   await page.goto(`${origin}${SUBPATH}`)
   const href = await page.locator('link[rel="icon"]').evaluate((el: HTMLLinkElement) => el.href)
