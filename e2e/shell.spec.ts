@@ -275,7 +275,7 @@ test('Search, Send, and Settings keep their left edges when a note is added and 
   await expect(bar.getByRole('button', { name: /^Send to agent, 1 new/ })).toBeVisible()
   expect(await xs()).toEqual(before)
 
-  // Switch to Overview (where the sidebar toggle hides) and back to Map.
+  // Switch to Overview (where the sidebar toggle stays) and back to Map.
   await page.getByRole('tab', { name: 'Overview' }).click()
   await expect(page.getByTestId('overview')).toBeVisible()
   expect(await xs()).toEqual(before)

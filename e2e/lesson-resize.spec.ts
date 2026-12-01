@@ -127,7 +127,7 @@ test('with the part selected first, the Overview has two rows and focus returns 
   await openHarness(page)
   await selectPart(page)
   await page.getByRole('tab', { name: 'Overview' }).click()
-  // The sidebar stays mounted but inert behind the Overview, so its row exists too.
+  // The sidebar is live beside the Overview, so its row exists too.
   await expect(page.locator('[data-lesson-opener="permission-check"]')).toHaveCount(2)
   await page
     .getByTestId('overview')

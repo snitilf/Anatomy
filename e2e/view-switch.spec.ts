@@ -97,6 +97,26 @@ test('a reload on the Overview shows the page with no empty frame before it', as
   await expectNoEmptyFrame(page, 'reload on #overview')
 })
 
+test('the sidebar has the same left edge and width on the Map and on the Overview', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, EXAMPLE)
+  const sidebar = page.getByTestId('inspector')
+  await expect(sidebar).toBeVisible()
+  const onMap = await sidebar.boundingBox()
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await expect(page.getByTestId('overview')).toBeVisible()
+  await expect(sidebar).toBeVisible()
+  await expect(sidebar).not.toHaveAttribute('inert')
+  const onOverview = await sidebar.boundingBox()
+  expect(onOverview).toEqual(onMap)
+  // The page ends where the sidebar begins.
+  const pageBox = await page.getByTestId('overview').boundingBox()
+  expect(Math.round(pageBox!.x + pageBox!.width)).toBe(Math.round(onMap!.x))
+  // Back on the map it has not moved.
+  await page.getByRole('tab', { name: 'Map' }).click()
+  expect(await sidebar.boundingBox()).toEqual(onMap)
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 

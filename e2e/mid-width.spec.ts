@@ -146,11 +146,19 @@ for (const win of WINDOWS) {
       await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true)
     })
 
-    test('the Overview keeps an open drawer out of reach', async ({ page }) => {
+    test('the Overview keeps an open drawer, over the page, and the toggle closes it', async ({ page }) => {
       await open(page, HARNESS)
       await toggle(page).click()
       await expect(drawer(page)).toBeVisible()
       await page.getByRole('tab', { name: 'Overview' }).click()
+      await expect(page.getByTestId('overview')).toBeVisible()
+      await expect(drawer(page)).toBeVisible()
+      await expect(drawer(page)).not.toHaveAttribute('inert')
+      // The page keeps the whole panel, and the drawer floats over its right edge.
+      const [pageBox, drawerBox] = await Promise.all([page.getByTestId('overview').boundingBox(), drawer(page).boundingBox()])
+      expect(pageBox!.x + pageBox!.width).toBeGreaterThan(drawerBox!.x + 1)
+      await toggle(page).click()
+      await expect(drawer(page)).toBeHidden()
       await expect(drawer(page)).toHaveAttribute('inert')
     })
 

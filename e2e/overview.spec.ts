@@ -30,8 +30,9 @@ test('a board opens on the map, and the tabs switch the view and the address', a
   await tab(page, 'Overview').click()
   await expect(page.getByTestId('overview')).toBeVisible()
   expect(new URL(page.url()).hash).toBe('#overview')
-  // The sidebar toggle is gone on the Overview.
-  await expect(page.getByRole('button', { name: /sidebar/i })).toHaveCount(0)
+  // The sidebar and its toggle are the same on the Overview.
+  await expect(page.getByTestId('inspector')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
   await tab(page, 'Map').click()
   await expect(page.getByTestId('overview')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
