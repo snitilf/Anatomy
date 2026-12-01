@@ -10,6 +10,7 @@ import {
   type ChangeEvent,
   type CSSProperties,
   type FocusEvent,
+  type KeyboardEvent,
 } from 'react'
 import { clsx } from 'clsx'
 import { toast } from 'sonner'
@@ -326,6 +327,15 @@ function ShellBody() {
     if (el) lastOnMap.current = el
   }
 
+  // Tab from the map itself, where Escape left the focus, goes back to the card or connection it came from, not to the first one.
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key !== 'Tab' || event.shiftKey || !(event.target instanceof HTMLElement) || !event.target.hasAttribute('data-map-focus')) return
+    const back = onMap()
+    if (!back || !event.target.contains(back)) return
+    event.preventDefault()
+    back.focus()
+  }
+
   const closeHowTo = useCallback(() => uiApi.setHowToOpen(false), [uiApi])
   const closeShortcuts = useCallback(() => uiApi.setShortcutsOpen(false), [uiApi])
 
@@ -348,6 +358,7 @@ function ShellBody() {
           data-view={hasBoard ? (overview ? 'overview' : 'map') : undefined}
           style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}
           onFocus={onFocus}
+          onKeyDown={onKeyDown}
         >
           <div className={styles.panel}>
             <div className={styles.notices} data-notices="">
@@ -390,7 +401,16 @@ function ShellBody() {
           </div>
         </main>
         <input ref={input} type="file" name="board-file" accept=".json,application/json" hidden onChange={onPicked} aria-label="Board file" />
-        <RestoreFocus pendingRef={restoreFocus} restore={() => focusIfLost(lastOnMap.current)} />
+        <RestoreFocus
+          pendingRef={restoreFocus}
+          restore={() => {
+            // Focus on a card or connection would let the next Escape select it again, so it moves to the map itself.
+            const active = document.activeElement
+            if (active?.closest('.react-flow__node, .react-flow__edge'))
+              main.current?.querySelector<HTMLElement>('[data-map-focus]')?.focus({ preventScroll: true })
+            else focusIfLost(lastOnMap.current)
+          }}
+        />
         <Dialogs />
         <LessonHost />
         {howToSeen && (

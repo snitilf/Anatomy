@@ -1,0 +1,71 @@
+import { expect, test } from './test.ts'
+import { nextFrame, open, settleMap } from './helpers.ts'
+
+const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
+
+test('Escape clears a clicked card, and a second Escape leaves nothing selected', async ({ page }) => {
+  await open(page, SHORTENER)
+  await settleMap(page)
+  const cards = page.locator('.react-flow__node-card')
+  const selected = page.locator('.react-flow__node-card.selected')
+  await cards.first().click()
+  await expect(selected).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(selected).toHaveCount(0)
+  // Focus has left the card for the map itself, which a screen reader names.
+  await expect(page.getByRole('application', { name: 'Map of the board' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await nextFrame(page)
+  await expect(selected).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await nextFrame(page)
+  await expect(selected).toHaveCount(0)
+})
+
+test('Escape on a focused card that is not selected selects nothing, and Enter selects it', async ({ page }) => {
+  await open(page, SHORTENER)
+  await settleMap(page)
+  const card = page.locator('.react-flow__node-card').first()
+  const selected = page.locator('.react-flow__node-card.selected')
+  await expect(selected).toHaveCount(0)
+  await card.focus()
+  await page.keyboard.press('Escape')
+  await nextFrame(page)
+  await expect(selected).toHaveCount(0)
+  await expect(card).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(selected).toHaveCount(1)
+})
+
+test('Escape clears a connection selected with Enter, and never selects one that has the focus', async ({ page }) => {
+  await open(page, SHORTENER)
+  await settleMap(page)
+  const line = page.locator('.react-flow__edge').first()
+  const selected = page.locator('.react-flow__edge.selected')
+  await line.focus()
+  await page.keyboard.press('Escape')
+  await nextFrame(page)
+  await expect(selected).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(selected).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(selected).toHaveCount(0)
+  await expect(page.getByRole('application', { name: 'Map of the board' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await nextFrame(page)
+  await expect(selected).toHaveCount(0)
+})
+
+test('Tab after Escape goes back to the card the focus came from', async ({ page }) => {
+  await open(page, SHORTENER)
+  await settleMap(page)
+  const card = page.locator('.react-flow__node-card').last()
+  await card.focus()
+  await page.keyboard.press('Enter')
+  await expect(card).toHaveClass(/\bselected\b/)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('application', { name: 'Map of the board' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(card).toBeFocused()
+  await expect(card).not.toHaveClass(/\bselected\b/)
+})
