@@ -174,6 +174,19 @@ describe('light theme surface separation and chroma', () => {
     ).toBeGreaterThanOrEqual(3)
   })
 
+  it('draws the card edge at 3:1 against the card and against the canvas, in each theme', () => {
+    const failures: string[] = []
+    for (const [theme, block] of themes) {
+      const edge = parseColor(token(block, '--card-edge'))
+      for (const ground of ['--raised', '--bg']) {
+        const base = parseColor(token(block, ground))
+        const ratio = contrastRatio(composite(edge, base), base)
+        if (ratio < 3) failures.push(`${theme}: --card-edge on ${ground} is ${ratio.toFixed(2)}`)
+      }
+    }
+    expect(failures).toEqual([])
+  })
+
   it('keeps the canvas, shell, and frame grounds warm and low-chroma: paper and stone, never yellow', () => {
     const bg = rgbToOklch(parseColor(token(light, '--bg')))
     const panel = rgbToOklch(parseColor(token(light, '--panel')))
@@ -885,4 +898,40 @@ describe('the line tones of the lesson kit', () => {
       expect(found.map((values) => values.length)).toEqual([2, 2, 2])
     })
   }
+})
+
+// Task C6: a lit line takes the hue of the group it leads to.
+describe('lit line ink', () => {
+  const edgeFiles = ['src/canvas/RelationshipEdge.module.css', 'src/canvas/Canvas.module.css', 'src/canvas/emphasis.ts'] as const
+
+  it('has every rule that lights a line read --lit, with the text color for a line that sets none', () => {
+    expect(readSource('src/canvas/RelationshipEdge.module.css')).toMatch(
+      /\.line:hover :global\(\.react-flow__edge-path\) \{\s*stroke: var\(--lit, var\(--fg\)\) !important;/,
+    )
+    expect(readSource('src/canvas/Canvas.module.css')).toMatch(
+      /\.react-flow__edge:focus-visible \.react-flow__edge-path\) \{\s*stroke: var\(--lit, var\(--fg\)\) !important;/,
+    )
+    expect(readSource('src/canvas/emphasis.ts')).toContain('{ stroke: var(--lit, var(--fg)) !important; stroke-width: 1.75px !important; }')
+  })
+
+  it('never paints a lit line or the words of a lit line with the path color', () => {
+    for (const file of edgeFiles) expect(readSource(file), file).not.toContain('var(--line-strong)')
+    for (const file of ['src/canvas/RelationshipEdge.tsx', 'src/canvas/ManualEdge.tsx']) {
+      const source = readSource(file)
+      expect(source, file).not.toContain("'var(--line-strong)'")
+    }
+  })
+
+  it('draws the words of a selected line in the text color, and the words of a line of the user in the color of the user', () => {
+    const file = 'src/canvas/RelationshipEdge.module.css'
+    expect(paintedWith(file, '.pill[data-selected] {', 'color')).toBe('--fg')
+    expect(paintedWith(file, '.pill.mine[data-selected] {', 'color')).toBe('--yours-text')
+    expect(paintedWith(file, '.pill[data-edited][data-selected] {', 'color')).toBe('--yours-text')
+  })
+
+  it('passes the ink of a line as a token name in the custom property --lit, never a hex or a style element per line', () => {
+    expect(readSource('src/canvas/RelationshipEdge.tsx')).toContain("'--lit': data.lit")
+    expect(readSource('src/canvas/ManualEdge.tsx')).toContain("'--lit': 'var(--yours-ink)'")
+    expect(readSource('src/canvas/buildGraph.ts')).not.toMatch(/lit = [^\n]*#[0-9a-f]{3,6}/i)
+  })
 })

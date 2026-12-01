@@ -175,7 +175,7 @@ Dark, on `:root[data-theme='dark']`:
 | `--raised` | `#3c3a36` | Paper 800 |
 | `--hover`, `--active` | `rgb(236 235 232 / 0.05)`, `rgb(236 235 232 / 0.07)` | Graphite 100 |
 | `--border`, `--border-strong` | `rgb(236 235 232 / 0.09)`, `rgb(236 235 232 / 0.16)` | Graphite 100 |
-| `--card-edge` | `rgb(236 235 232 / 0.4)` | Graphite 100 |
+| `--card-edge` | `rgb(236 235 232 / 0.44)` | Graphite 100 |
 | `--group-edge` | `rgb(236 235 232 / 0.12)` | Graphite 100 |
 | `--card-shadow` | `0 1px 2px rgb(31 30 28 / 0.3)` | |
 | `--faded-label`, `--fade-line` | `75%`, `0.54` | |
