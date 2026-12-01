@@ -107,12 +107,12 @@ You need Node.js 24 or later, which includes npm.
 
 3. Open http://127.0.0.1:5173.
 
-Anatomy opens your project folder in any browser.
+Anatomy opens your project folder in any browser when it runs on your computer.
 Where the browser has a folder picker, Anatomy uses it.
 Elsewhere you paste the path of the folder, and the local server reads and writes its `.anatomy` folder.
 
 To try Anatomy without installing anything, open the [hosted copy](https://snitilf.github.io/Anatomy/).
-It is the same app.
+It is the same app, but it has no local server: in a browser with no folder picker it opens a single board file.
 The page loads only its own files, and your work stays in your browser or in your folder.
 See [the hosted copy](docs/architecture.md#the-hosted-copy) for what it does.
 
@@ -153,6 +153,7 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 - [Board format](docs/board-format.md): every field of a board file, and every check Anatomy runs on it.
 - [Authoring guide](docs/authoring-guide.md): the rules your agent follows when it writes a board.
 - [Architecture](docs/architecture.md): how the app lays out the map, stores your work, and keeps your files safe.
+- [Design](docs/design.md): the color system, the job of each color, and the steps of every scale.
 - [Decision records](docs/adr/README.md): the decisions that are costly to reverse, and why they were made.
 - [Contributing](CONTRIBUTING.md): the coding standards that a reviewer checks.
 - [Glossary](docs/GLOSSARY.md): the one word for each thing in Anatomy, and the words to avoid.
@@ -212,7 +213,7 @@ The zip holds the built app, `serve.mjs` and `bridge.mjs` to run it with Node, a
 | `vitest` | 5.1.2 | Unit tests |
 | `jsdom` | 31.0.1 | Browser environment for tests |
 | `@testing-library/react` | 16.3.3 | Component tests |
-| `@testing-library/jest-dom` | 7.0.1 | DOM assertions for tests |
+| `@testing-library/jest-dom` | 8.0.0 | DOM assertions for tests |
 | `oxlint` | 1.95.0 | Linting |
 | `oxfmt` | 0.81.0 | Formatting |
 | `ajv` | 8.20.0 | Tests the exported JSON Schema with an independent validator |
