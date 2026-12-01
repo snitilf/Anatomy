@@ -864,3 +864,9 @@ ul.bleed {
 .prop:has(.factValue) dt {
   padding-block: 4px;
 }
+
+/* The icon button after a picker that selects the part it names. */
+.goTo {
+  flex: none;
+  color: var(--fg-3);
+}

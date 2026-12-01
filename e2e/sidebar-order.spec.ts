@@ -435,3 +435,81 @@ test.describe('phone sheet half stop and worst-text', () => {
     expect(await overflow()).toBeLessThanOrEqual(1)
   })
 })
+
+test.describe('the other sidebar views read as Props rows', () => {
+  const AT = '2026-11-14T00:00:00.000Z'
+
+  async function openSeeded(page: Page) {
+    const { text, layer } = await everyState()
+    const own = layer as unknown as Record<string, unknown>
+    own.notes = []
+    own.answers = []
+    own.proposals = [{ id: 'part-audit01', label: 'Audit log', summary: 'Records every created link.', x: 100, y: 900, width: 220, height: 90, createdAt: AT }]
+    own.links = [{ id: 'link-skip01', from: 'web-form', to: 'link-store', label: 'Skips the endpoint', createdAt: AT }]
+    own.marks = [{ id: 'mark-rect01', kind: 'rect', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT }]
+    await seedFolder(page, text, own)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Open folder' }).click()
+    await expect(page.locator('[data-detail]')).toBeAttached()
+    if (await page.getByTestId('overview').isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
+  }
+
+  const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
+  const row = (page: Page, label: string) => sidebar(page).locator('dl > div', { has: page.getByText(label, { exact: true }) })
+
+  test('a mark states what it surrounds in a row, and a long list is cut with a button for the rest', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openSeeded(page)
+    await sidebar(page)
+      .getByRole('button', { name: /Rectangle/ })
+      .first()
+      .click()
+    const around = row(page, 'Around')
+    await expect(around).toBeVisible()
+    const more = around.getByRole('button', { name: /^\d+ more$/ })
+    await expect(more).toBeVisible()
+    const cut = await around.getByRole('button').count()
+    await more.click()
+    await expect(around.getByRole('button', { name: 'Show less' })).toBeVisible()
+    expect(await around.getByRole('button').count()).toBeGreaterThan(cut)
+    await around.getByRole('button', { name: 'Show less' }).click()
+    await expect(more).toBeVisible()
+  })
+
+  test('a proposal has a New part eyebrow and no lead sentence', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openSeeded(page)
+    await sidebar(page)
+      .getByRole('button', { name: /Audit log/ })
+      .first()
+      .click()
+    await expect(sidebar(page).getByText('New part', { exact: true })).toBeVisible()
+    await expect(row(page, 'Name')).toBeVisible()
+  })
+
+  test('a link and a connection keep a way to the part at each end', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openSeeded(page)
+    await sidebar(page)
+      .getByRole('button', { name: /Skips the endpoint/ })
+      .first()
+      .click()
+    await expect(row(page, 'From')).toBeVisible()
+    await row(page, 'To')
+      .getByRole('button', { name: /^Go to / })
+      .click()
+    await expect(sidebar(page).getByRole('heading', { level: 2 })).not.toHaveText('Skips the endpoint')
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(1)
+  })
+
+  test('Takes in and Gives out are bullet lists', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openExample(page, EXAMPLES[1])
+    await pickPart(page, 'human-overlay')
+    for (const label of ['Takes in', 'Gives out']) {
+      const heading = sidebar(page).getByRole('heading', { level: 4, name: label })
+      await expect(heading).toBeVisible()
+      expect(await heading.locator('xpath=following-sibling::ul[1]/li').count()).toBeGreaterThan(0)
+    }
+  })
+})

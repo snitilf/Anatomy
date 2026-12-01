@@ -5,7 +5,7 @@ import { KIND_WORDS } from '../app/labels'
 import { useAppDispatch, useAppStore } from '../app/store'
 import type { Board, BoardConnection } from '../board/schema'
 import { newId } from '../layer/edits'
-import { Cited, Explanation, Heading, OpenItems, PickerValue, Prop, Props, SourceLine } from './bits'
+import { Cited, Explanation, Heading, GoToPart, OpenItems, PickerValue, Prop, Props, SourceLine } from './bits'
 import { endsOf } from './flowRows'
 import { partName } from './names'
 import { NotesSection } from './notes'
@@ -47,6 +47,7 @@ export function ConnectionView({ board, relationship: r }: { board: Board; relat
           items={partItems(board, proposals, other)}
           onPick={(part) => move(which, part)}
         />
+        <GoToPart id={ends[which]} name={name(ends[which])} />
         {ends[which] !== r[which] && (
           <>
             <span className={styles.moved}>moved</span>

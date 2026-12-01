@@ -13,7 +13,7 @@ import { linkStatus } from '../layer/status'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
 import { deletedToast } from '../notes/undoToast'
-import { DangerButton, Group, Heading, PartLink, PickerValue, Prop, Props } from './bits'
+import { DangerButton, GoToPart, Group, Heading, PartLink, PickerValue, Prop, Props } from './bits'
 import { ConnectionsBlock } from './ConnectionsBlock'
 import { partName } from './names'
 import { answerFor } from './answers'
@@ -146,6 +146,7 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
           items={partItems(board, proposals, other)}
           onPick={(part) => dispatch({ type: 'linkEdited', id: link.id, change: { [which]: part } })}
         />
+        <GoToPart id={link[which]} name={name(link[which])} />
       </Prop>
     )
   }
@@ -203,13 +204,32 @@ function RefName({ target }: { target: Ref | MissingRef | Pointed }) {
   return <PartLink id={target.id} name={target.label} />
 }
 
-function joined(refs: readonly Ref[]): ReactNode {
-  return refs.map((ref, i) => (
-    <Fragment key={ref.id}>
-      {i > 0 && (i === refs.length - 1 ? ' and ' : ', ')}
-      <RefName target={ref} />
-    </Fragment>
-  ))
+/** Names in running text. A long list shows the first few, with a button for the rest. */
+const NAMES_SHOWN = 4
+
+function Joined({ refs }: { refs: readonly Ref[] }) {
+  const [open, setOpen] = useState(false)
+  const clamped = refs.length > NAMES_SHOWN + 1 && !open
+  const shown = clamped ? refs.slice(0, NAMES_SHOWN) : refs
+  return (
+    <>
+      {shown.map((ref, i) => (
+        <Fragment key={ref.id}>
+          {i > 0 && (i === shown.length - 1 && !clamped ? ' and ' : ', ')}
+          <RefName target={ref} />
+        </Fragment>
+      ))}
+      {refs.length > NAMES_SHOWN + 1 && (
+        <>
+          {clamped && ' and '}
+          {!clamped && ' '}
+          <button type="button" className={styles.partLink} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {clamped ? `${refs.length - NAMES_SHOWN} more` : 'Show less'}
+          </button>
+        </>
+      )}
+    </>
+  )
 }
 
 /** Something drawn on the whiteboard, and what the agent will be told about it. */
@@ -223,12 +243,12 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const told = describeMarkFor(board, layer, mark, camera.get()?.scene())
   const facts: { label: string; value: ReactNode }[] = []
   if (told && (told.type === 'drawing' || told.type === 'shape')) {
-    if (told.encloses.length > 0) facts.push({ label: 'Around', value: joined(told.encloses) })
-    if (told.touches.length > 0) facts.push({ label: 'Touches', value: joined(told.touches) })
+    if (told.encloses.length > 0) facts.push({ label: 'Around', value: <Joined refs={told.encloses} /> })
+    if (told.touches.length > 0) facts.push({ label: 'Touches', value: <Joined refs={told.touches} /> })
   } else if (told?.type === 'arrow') {
     facts.push({ label: 'From', value: <RefName target={told.from} /> }, { label: 'To', value: <RefName target={told.to} /> })
   } else if (told && (told.type === 'text' || told.type === 'sticky') && told.on.length > 0) {
-    facts.push({ label: 'On', value: joined(told.on) })
+    facts.push({ label: 'On', value: <Joined refs={told.on} /> })
   }
   const change = (next: Partial<Mark>) => dispatch({ type: 'markChanged', id: mark.id, mark: { ...mark, ...next } as Mark })
   const remove = () => {

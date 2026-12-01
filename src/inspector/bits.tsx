@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { ITEM_LABEL, SOURCE_LABEL } from '../app/labels'
@@ -111,6 +111,24 @@ export function PartLink({ id, name }: { id: string; name: string | undefined })
   return (
     <button type="button" className={styles.partLink} onClick={() => choose({ type, id })}>
       {name}
+    </button>
+  )
+}
+
+/** A quiet icon button that selects a part, so an end shown as a picker still leads to the part. */
+export function GoToPart({ id, name }: { id: string; name: string | undefined }) {
+  const { choose } = usePanel()
+  if (name === undefined) return null
+  const type = id.startsWith('part-') ? 'proposal' : 'component'
+  return (
+    <button
+      type="button"
+      className={clsx(buttons.button, buttons.quiet, buttons.small, buttons.icon, styles.goTo)}
+      aria-label={`Go to ${name}`}
+      title={`Go to ${name}`}
+      onClick={() => choose({ type, id })}
+    >
+      <ArrowUpRight size={12} strokeWidth={1.5} aria-hidden="true" />
     </button>
   )
 }

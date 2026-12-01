@@ -134,6 +134,7 @@ test.describe('bundles in the far view', () => {
     const panel = page.getByTestId('inspector')
     const heading = panel.getByRole('heading', { level: 2 })
     await expect(heading).toHaveText(/ (→|←|↔) /)
+    await expect(panel.locator('dl dt').first()).toHaveText('Connections')
     const count = Number.parseInt((await panel.locator('dl dd').first().textContent()) ?? '0', 10)
     expect(count).toBeGreaterThan(1)
     await expect(panel.locator('[data-row^="conn:"]')).toHaveCount(count)
