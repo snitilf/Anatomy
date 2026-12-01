@@ -6,9 +6,32 @@
   background: var(--bg);
 }
 
-/* A place for focus to rest after Escape clears the selection. It is not a control, so it shows no ring. */
+/* A place for focus to rest after Escape clears the selection. The browser outline stays off. */
 .canvas :global(.react-flow):focus {
   outline: none;
+}
+
+/* On the keyboard only, the map shows a thin ink ring just inside its edge (D251). It is drawn by a layer above the
+   map's content, so cards cannot cover it, and it ignores the pointer. A click on the map never matches :focus-visible. */
+.canvas :global(.react-flow):focus-visible {
+  box-shadow: none;
+}
+
+.canvas :global(.react-flow):focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+
+@media (forced-colors: active) {
+  .canvas :global(.react-flow):focus-visible::after {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 /* React Flow reads these to style its own parts. */
