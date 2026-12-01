@@ -6,11 +6,11 @@ const root = process.cwd()
 const SELF = 'scripts/oldBlue.test.ts'
 
 // The blue of the first palette, which the redesign removed, as hex values and as the rgb() triples of two of them.
-const OLD_BLUE = ['0863dc', '0046a4', '0051bc', '1f6fe6', '92c1ff', '77b0ff', '8 99 220', '31 111 230']
+const OLD_BLUE = ['0863dc', '0046a4', '0051bc', '1f6fe6', '92c1ff', '77b0ff', '8 99 220', '31 111 230', '8, 99, 220', '31, 111, 230']
 
 // A literal color in the source of the interface. Everything that draws must read a token instead.
-const HEX_COLOR = /#[0-9a-fA-F]{3,8}\b/
-const RGB_COLOR = /rgba?\(\s*[\d.]/i
+const HEX_COLOR = /(#|%23)[0-9a-fA-F]{3,8}\b/
+const RGB_COLOR = /(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]/i
 
 // A token that names a hue. No shadow, edge or border may carry one: an edge or a fill says the state instead.
 const HUE = /var\(--(accent|yours|attention|line-strong|danger|warning|success|group)/
@@ -62,7 +62,8 @@ interface Declaration {
 }
 
 function parse(path: string, source: string): Declaration[] {
-  const css = source.replace(/\/\*[\s\S]*?\*\//g, '')
+  // A comment becomes blank lines, so the line numbers of the report still point at the file.
+  const css = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ''))
   const out: Declaration[] = []
   // Walk the sheet one character at a time. The text before a `{` is a selector (or an at-rule); the text before a `;` or a `}`
   // inside a block is a declaration, unless it opens a nested block. Parentheses and quotes hold `;` and `{` that do not split.
@@ -77,7 +78,7 @@ function parse(path: string, source: string): Declaration[] {
       out.push({
         path,
         line: css.slice(0, start + text.length - text.trimStart().length).split('\n').length,
-        selector: preludes[preludes.length - 1] ?? '',
+        selector: preludes.join(' '),
         property: text.slice(0, colon).trim().toLowerCase(),
         value: text.slice(colon + 1).trim(),
       })
@@ -127,7 +128,7 @@ function ruleBreak(declaration: Declaration): string | undefined {
   }
   if (declaration.property === 'text-shadow' || declaration.value.includes('drop-shadow(')) return 'a shadow on a glyph, and no glyph wears one'
   // A border in a state color belongs to a control that says danger, error or invalid in its own name.
-  if ((declaration.property === 'border' || declaration.property === 'border-color') && STATE.test(declaration.value)) {
+  if (/^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-color)?$/.test(declaration.property) && STATE.test(declaration.value)) {
     if (!/danger|error|invalid/i.test(declaration.selector)) return `a border names a state: ${declaration.value}`
   }
   return undefined
@@ -181,9 +182,21 @@ describe('the palette of the redesign', () => {
     expect(found).toEqual([
       ['.a:hover', 'box-shadow', '0 0 0 2px var(--accent)', 1],
       ['.a:hover', 'color', 'red', 1],
-      ['.b::after', 'border', '1px solid var(--warning)', 2],
+      ['@media (width < 900px) .b::after', 'border', '1px solid var(--warning)', 2],
       ['.c', 'background', 'url("x;y")', 3],
     ])
     expect(parse('src/x.module.css', css).map(ruleBreak).filter(Boolean)).toHaveLength(2)
+  })
+
+  it('reports the line of a declaration after a multi-line comment, and judges a border by every selector above it', () => {
+    const css =
+      '/* one\n two\n three */\n.a {\n  color: red;\n  @media (width < 900px) {\n    border-left: 1px solid var(--danger);\n  }\n}\n.danger-box { border-color: var(--danger) }'
+    const found = parse('src/x.module.css', css)
+    expect(found.map((d) => [d.property, d.line])).toEqual([
+      ['color', 5],
+      ['border-left', 7],
+      ['border-color', 10],
+    ])
+    expect(found.map(ruleBreak).map(Boolean)).toEqual([false, true, false])
   })
 })
