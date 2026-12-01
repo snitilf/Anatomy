@@ -850,10 +850,13 @@ test.describe('with reduced motion', () => {
     const path = page.locator('.react-flow__edge[data-id="request-to-policy-check"] path.react-flow__edge-path')
     await expect(path).toHaveAttribute('data-drawn', 'still')
     expect(await path.evaluate((el) => el.getAnimations().length)).toBe(0)
-    // The label is lit at once, as the line is.
+    // The label is lit at once, as the line is: nothing hides it and no draw fades it in. The app's own reduced-motion rule
+    // still lets a label that was held back fade in over 120 ms as a CSS transition, so only the animations of the draw are
+    // counted, and the label is read once that fade is over.
     const label = page.locator('[data-label][data-edge="request-to-policy-check"]')
     expect(await label.evaluate((el) => el.style.visibility)).toBe('')
-    expect(await label.evaluate((el) => el.getAnimations().length)).toBe(0)
+    expect(await label.evaluate((el) => el.getAnimations().filter((a) => !(a instanceof CSSTransition)).length)).toBe(0)
     await expect(label).toBeVisible()
+    await expect(label).toHaveCSS('opacity', '1')
   })
 })
