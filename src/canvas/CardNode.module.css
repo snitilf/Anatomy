@@ -161,7 +161,8 @@
  * Where a walkthrough starts: a small outlined circle with a play shape, inside a corner of the card, in the ink of the other
  * icons (`--fg-3`). It is a shape and a border, so it reads without color, and it takes its border and glyph from the text color
  * when the system forces colors. It sits inside the card, so it dims and lifts with it. The corner is the first of the top right, the
- * top left, and the bottom right that no line label covers (`startCorner`), so a label that lands on the card never covers it.
+ * top left, and the bottom left that no line label covers (`startCorner`), so a label that lands on the card never covers it. Never the
+ * bottom right: the resize control sits there and would cover the mark and its tooltip (D247).
  * Like a label it holds its size on screen (`--label-scale`). The far view draws its marks on its own layer (`FarLayer`).
  */
 .start {
@@ -181,9 +182,16 @@
   left: calc(4px * var(--label-scale, 1));
 }
 
-.start[data-corner='br'] {
+.start[data-corner='bl'] {
   top: auto;
+  right: auto;
   bottom: calc(4px * var(--label-scale, 1));
+  left: calc(4px * var(--label-scale, 1));
+}
+
+/* A mark at the bottom left keeps its place: the row of the lesson and note badges moves past it. At the title level that row is centred. */
+:global([data-detail='full']) .card[data-start='bl']:not([data-count-corner]) .foot {
+  margin-left: calc(20px * var(--label-scale, 1) - 14px);
 }
 
 .start svg {
@@ -475,6 +483,11 @@
   border-color: transparent;
 }
 
+/* The path edge of a part of the user is the dash and dot of `.yoursEdge`, so the card draws no halo of its own under it. */
+.card[data-yours][data-highlighted] {
+  box-shadow: none;
+}
+
 .yoursEdge {
   position: absolute;
   inset: 0;
@@ -501,13 +514,23 @@
 }
 
 /* The pointer on a part that is not selected deepens its edge. A selected part keeps the accent under the pointer. */
-:global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]) rect {
+:global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]):not([data-highlighted]) rect {
   stroke: color-mix(in srgb, var(--yours-ink) 80%, var(--fg));
 }
 
 .yoursEdge[data-selected] rect,
 :global(.react-flow__node:focus-visible) .yoursEdge rect {
   stroke: var(--accent);
+}
+
+/* A part of the user on a walkthrough step: the 2px path edge of every part on a step (D248), drawn in the dash and dot (D133). It comes after selection and focus, so a selected part on a step keeps the path color. */
+.yoursEdge[data-highlighted] {
+  --edge: 2px;
+}
+
+.yoursEdge[data-highlighted] rect,
+:global(.react-flow__node:focus-visible) .yoursEdge[data-highlighted] rect {
+  stroke: var(--line-strong);
 }
 
 /* The far view: a tile in the user's tint, edged with their dash and dot at its size on screen. */
@@ -524,6 +547,11 @@
   stroke: var(--on-accent);
 }
 
+/* A tile on a step is filled with the path color, so its edge turns to the ink on it. */
+:global([data-far]) .yoursEdge[data-highlighted] rect {
+  stroke: var(--on-accent);
+}
+
 /*
  * Forced colors paint every border in the text color, which would show through the gaps of the dash and dot and make
  * the edge read solid. The user's part draws no border there, and keeps its size with one more pixel of padding.
@@ -536,13 +564,15 @@
   }
 
   .yoursEdge rect,
-  :global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]) rect {
+  :global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]):not([data-highlighted]) rect {
     stroke: CanvasText;
   }
 
   .yoursEdge[data-selected] rect,
+  .yoursEdge[data-highlighted] rect,
   :global(.react-flow__node:focus-visible) .yoursEdge rect,
-  :global([data-far]) .yoursEdge[data-selected] rect {
+  :global([data-far]) .yoursEdge[data-selected] rect,
+  :global([data-far]) .yoursEdge[data-highlighted] rect {
     stroke: Highlight;
   }
 }
