@@ -7,7 +7,7 @@ import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
 import { WatchBadge } from '../app/WatchBadge'
-import { useUiApi } from '../app/ui'
+import { useUi, useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { useCommands } from '../commands/context'
 import type { Layer } from '../layer/model'
@@ -146,8 +146,11 @@ function Yours({ board, layer }: { board: Board; layer: Layer }) {
 function StartHereSection({ board }: { board: Board }) {
   const { context } = useCommands()
   const ui = useUiApi()
+  // The Overview page beside the sidebar shows the same list, so only one of them keeps the landmark.
+  // Redesign task O2 takes Start here off the page: delete this check and the `useUi` import with it.
+  const onOverview = useUi((u) => u.view === 'overview')
   const count = startHereCount(board)
-  if (count === 0) return null
+  if (count === 0 || onOverview) return null
   return (
     <Group name="start-here" title="Start here" count={count}>
       <StartHere

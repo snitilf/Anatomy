@@ -58,11 +58,6 @@
   right: calc(var(--cover-right) + 12px);
 }
 
-/* The Overview page covers the panel, so the notices that float over the map reach across it too. */
-.main[data-view='overview'] .notices {
-  right: 12px;
-}
-
 /* Notices float over the top of the map. They never move the top bar or the map. */
 .notices {
   position: absolute;
@@ -145,11 +140,29 @@
   font-size: var(--text-md);
 }
 
-/* The Overview's own failure covers the panel, where the page would be. */
+/* The Overview page covers the map and leaves the sidebar's column free, so the sidebar is the same on both views. The page
+ * is placed by its own box, not by a grid cell. At mid width the sidebar is a drawer over the page, and on a phone it is a sheet. */
+.pageSlot {
+  position: absolute;
+  inset: 0;
+  right: 0;
+  z-index: 10;
+}
+
+.main[data-sidebar] .pageSlot {
+  right: var(--sidebar-width);
+}
+
+@media (max-width: 760px) {
+  .main[data-sidebar] .pageSlot {
+    right: 0;
+  }
+}
+
+/* The Overview's own failure fills the slot, where the page would be. */
 .pageFailed {
   position: absolute;
   inset: 0;
-  z-index: 10;
   height: auto;
   background: var(--bg);
 }

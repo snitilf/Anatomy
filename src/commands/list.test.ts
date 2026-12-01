@@ -210,6 +210,16 @@ describe('Escape', () => {
     expect(escapeRuns({ ...ctx, ui: ctx.uiApi.store.getState() })).toBe('goto.board')
   })
 
+  it('closes the drawer over the Overview too', () => {
+    setMid(true)
+    const { ctx } = makeContext({ hasBoard: true, view: 'overview' })
+    ctx.uiApi.setSidebarOpen(true)
+    const open = { ...ctx, ui: ctx.uiApi.store.getState() }
+    expect(escapeRuns(open)).toBe('sidebar.close')
+    commandById('sidebar.close').run(open)
+    expect(ctx.uiApi.store.getState().drawer).toBe(false)
+  })
+
   it('leaves a drawing tool first', () => {
     setMid(true)
     const { ctx } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })

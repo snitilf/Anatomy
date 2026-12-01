@@ -275,16 +275,16 @@ function DrawerFollowsSelection() {
   return null
 }
 
-/** The right sidebar on a wide screen, a drawer over the map at mid width, and a bottom sheet on a phone. */
+/** The right sidebar on a wide screen, a drawer over the map at mid width, and a bottom sheet on a phone. It is the same on the Map and on the Overview. */
 export function Sidebar() {
   const open = useUi((u) => u.sidebar.open)
   const drawer = useUi((u) => u.drawer)
   const instant = useUi((u) => u.drawerInstant)
   const phone = usePhone()
   const mid = useMid()
-  // The Overview page covers the map, so the sidebar stays mounted but out of reach.
-  const behind = useUi((u) => u.view === 'overview')
-  if (phone) return <Sheet renderBody={(header) => <Body header={header} />} inert={behind} />
+  // On a phone the Overview still covers the screen, so the sheet stays mounted but out of reach.
+  const behindSheet = useUi((u) => u.view === 'overview')
+  if (phone) return <Sheet renderBody={(header) => <Body header={header} />} inert={behindSheet} />
   if (mid)
     return (
       <aside
@@ -295,7 +295,7 @@ export function Sidebar() {
         data-drawer=""
         data-open={drawer || undefined}
         data-instant={instant || undefined}
-        inert={behind || !drawer}
+        inert={!drawer}
       >
         <ResizeHandle />
         <Body />
@@ -304,7 +304,7 @@ export function Sidebar() {
     )
   if (!open) return null
   return (
-    <aside id="sidebar" className={styles.panel} aria-label="Sidebar" data-testid="inspector" inert={behind}>
+    <aside id="sidebar" className={styles.panel} aria-label="Sidebar" data-testid="inspector">
       <ResizeHandle />
       <Body />
     </aside>
