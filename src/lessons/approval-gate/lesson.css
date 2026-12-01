@@ -135,7 +135,9 @@
 .ag-controls kbd {
   margin-left: 6px;
   color: var(--fg-3);
-  font: 11px/1 var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: var(--weight-regular);
 }
 
 .ag-controls button[data-primary] kbd {
