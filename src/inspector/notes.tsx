@@ -15,6 +15,7 @@ import { newId } from '../layer/edits'
 import { LAYER_LIMITS, type Note, type NoteStatus, type Response, type Target } from '../layer/model'
 import { noteStatus } from '../layer/status'
 import { sameTarget, targetName } from '../notes/targets'
+import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { noteState } from '../status/state'
@@ -173,7 +174,7 @@ export function StatusLine({
           onClick={() => {
             const after = onRemove?.()
             dispatch({ type: 'noteDeleted', id: note.id })
-            deletedToast(note.kind === 'note' ? 'Note deleted' : 'Question deleted', dispatch, store)
+            deletedToast(deletedMessage({ type: note.kind }), dispatch, store)
             after?.()
           }}
         >

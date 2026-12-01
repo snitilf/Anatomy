@@ -16,6 +16,7 @@ import { type ArchiveEntry, type UserItem, type Layer, type Link, type Note, typ
 import { revisionSummary, summaryLine } from '../layer/revisionSummary'
 import { linkStatus, noteStatus } from '../layer/status'
 import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, reviewGroups, sameSelection, selectionOf } from '../notes/review'
+import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { answerFor } from './answers'
@@ -233,7 +234,7 @@ function BrokenLinkState({
           onClick={() => {
             const after = onRemove?.()
             dispatch({ type: 'linkDeleted', id: link.id })
-            deletedToast('Link deleted', dispatch)
+            deletedToast(deletedMessage({ type: 'link' }), dispatch)
             after?.()
           }}
         >

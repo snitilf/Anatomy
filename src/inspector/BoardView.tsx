@@ -207,12 +207,11 @@ function Outline({ board, layer }: { board: Board; layer: Layer }) {
       <div className={styles.outline}>
         {groups.map((g) => {
           const at = board.groups.findIndex((x) => x.id === g.key)
-          const label = g.key === 'other' && board.groups.length > 0 ? 'Ungrouped' : g.label
           return (
             <div key={g.key} className={styles.outlineGroup} data-yours={g.yours || undefined}>
               <div className={styles.outlineHead}>
                 <span className={styles.swatch} data-hue={at >= 0 ? hueOf(at) : undefined} aria-hidden="true" />
-                <span className={styles.outlineLabel}>{label}</span>
+                <span className={styles.outlineLabel}>{g.label}</span>
                 <span className={styles.outlineCount}>{g.rows.length}</span>
               </div>
               <ul className={styles.rows}>

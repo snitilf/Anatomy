@@ -281,8 +281,23 @@ describe('Keyboard shortcuts command', () => {
 })
 
 describe('Cmd+X and the Delete that explains itself', () => {
+  const at = { x: 0, y: 0, w: 10, h: 10 }
+  const marks = [
+    { id: 'm1', kind: 'rect', createdAt: '2026-01-01T00:00:00.000Z', ...at },
+    { id: 'm2', kind: 'ellipse', createdAt: '2026-01-01T00:00:00.000Z', ...at },
+    { id: 'm3', kind: 'stroke', createdAt: '2026-01-01T00:00:00.000Z', points: [{ x: 0, y: 0 }] },
+    { id: 'm4', kind: 'text', createdAt: '2026-01-01T00:00:00.000Z', text: 'a', ...at },
+    { id: 'm5', kind: 'sticky', createdAt: '2026-01-01T00:00:00.000Z', text: 'a', ...at },
+    {
+      id: 'm6',
+      kind: 'arrow',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      from: { type: 'point', x: 0, y: 0 },
+      to: { type: 'point', x: 5, y: 5 },
+    },
+  ] as unknown as Layer['marks']
   const withSelection = (selection: NonNullable<CommandContext['state']['selection']>) => {
-    const { ctx, dispatch } = makeContext({ hasBoard: true, view: 'map' })
+    const { ctx, dispatch } = makeContext({ hasBoard: true, view: 'map', layer: { ...emptyLayer(board.id), marks } })
     return { ctx: { ...ctx, state: { ...ctx.state, selection } }, dispatch }
   }
   const press = (key: string, meta: boolean) => (k: string) => matches(k, { key, code: '', metaKey: meta, ctrlKey: false, shiftKey: false, altKey: false })
@@ -304,7 +319,12 @@ describe('Cmd+X and the Delete that explains itself', () => {
     const command = commandById('selection.delete')
     const cases = [
       [{ type: 'link', id: 'l1' }, { type: 'linkDeleted', id: 'l1' }, 'Link deleted'],
-      [{ type: 'mark', id: 'm1' }, { type: 'markDeleted', id: 'm1' }, 'Mark deleted'],
+      [{ type: 'mark', id: 'm1' }, { type: 'markDeleted', id: 'm1' }, 'Rectangle deleted'],
+      [{ type: 'mark', id: 'm2' }, { type: 'markDeleted', id: 'm2' }, 'Ellipse deleted'],
+      [{ type: 'mark', id: 'm3' }, { type: 'markDeleted', id: 'm3' }, 'Drawing deleted'],
+      [{ type: 'mark', id: 'm4' }, { type: 'markDeleted', id: 'm4' }, 'Text deleted'],
+      [{ type: 'mark', id: 'm5' }, { type: 'markDeleted', id: 'm5' }, 'Sticky note deleted'],
+      [{ type: 'mark', id: 'm6' }, { type: 'markDeleted', id: 'm6' }, 'Arrow deleted'],
       [{ type: 'proposal', id: 'p1' }, { type: 'proposalDeleted', id: 'p1' }, 'Part deleted'],
     ] as const
     for (const [selection, action, message] of cases) {
