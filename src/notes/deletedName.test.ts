@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { deletedMessage, MARK_WORDS } from './deletedName'
+import { MARK_WORDS } from '../layer/markWords'
+import { deletedMessage } from './deletedName'
 
 describe('deletedMessage', () => {
   it('names every kind of the layer of the user', () => {

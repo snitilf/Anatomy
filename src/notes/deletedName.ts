@@ -1,14 +1,5 @@
+import { MARK_WORDS } from '../layer/markWords'
 import type { Mark } from '../layer/model'
-
-/** What the user calls each kind of mark. */
-export const MARK_WORDS: Record<Mark['kind'], string> = {
-  stroke: 'Drawing',
-  rect: 'Rectangle',
-  ellipse: 'Ellipse',
-  arrow: 'Arrow',
-  text: 'Text',
-  sticky: 'Sticky note',
-}
 
 /** Something of the user's layer that a delete removes. */
 export type Deleted = { type: 'link' } | { type: 'proposal' } | { type: 'note' } | { type: 'question' } | { type: 'mark'; kind: Mark['kind'] }

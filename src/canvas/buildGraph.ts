@@ -5,6 +5,7 @@ import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
 import { groupAreas, GROUP_PADDING, summaryLinesFor } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
+import { MARK_WORDS } from '../layer/markWords'
 import type { Link, Mark, Proposal, Reconnect } from '../layer/model'
 import { groupBand } from './bands'
 import { clusterOf, linesOf, countPairs } from './bundles'
@@ -831,7 +832,7 @@ export function assembleGraph(
         connectable: false,
         deletable: false,
         zIndex: MARK_NODE_Z,
-        ariaLabel: `${m.kind === 'text' ? 'Text' : 'Sticky note'}: ${m.text || 'empty'}`,
+        ariaLabel: `${MARK_WORDS[m.kind]}: ${m.text || 'empty'}`,
       } satisfies Node<MarkNodeData>),
     ]
   })
