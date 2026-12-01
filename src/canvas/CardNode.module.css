@@ -35,12 +35,17 @@
   box-shadow: var(--shadow-float);
 }
 
-/* The edge is the ink of selection on the map, the color of a selected line too. The fill of --accent is too dark for an edge on a dark card. */
-.card[data-highlighted],
-.card[data-selected] {
-  border-color: var(--accent-line);
+/* A part on the path of a walkthrough takes the path color. A selected part takes the ink of selection. Both are a 2px edge with no halo: the border and one more pixel of the same ink. */
+.card[data-highlighted] {
+  border-color: var(--line-strong);
   border-style: solid;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+.card[data-selected] {
+  border-color: var(--accent);
+  border-style: solid;
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .card[data-dimmed] {
@@ -265,9 +270,12 @@
   display: none;
 }
 
+/* Focus is a ring that stands off by a gap. Selection is an edge with no gap, so the two never look the same. */
 :global(.react-flow__node:focus-visible) .card {
-  border-color: var(--accent-line);
-  box-shadow: var(--ring);
+  border-color: var(--accent);
+  box-shadow: none;
+  outline: var(--ring-width) solid var(--focus);
+  outline-offset: var(--ring-gap);
 }
 
 .label {
@@ -514,7 +522,7 @@
 
 .yoursEdge[data-selected] rect,
 :global(.react-flow__node:focus-visible) .yoursEdge rect {
-  stroke: var(--accent-line);
+  stroke: var(--accent);
 }
 
 /* The far view: a tile in the user's tint, edged with their dash and dot at its size on screen. */

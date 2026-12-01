@@ -193,7 +193,7 @@
 }
 
 .map [data-outline-group] {
-  fill: color-mix(in srgb, var(--fg) var(--wash-share), transparent);
+  fill: color-mix(in srgb, var(--group-ink) var(--wash-share), transparent);
   stroke: var(--group-edge);
   stroke-width: 1px;
 }
@@ -226,7 +226,7 @@
 
 .card:hover [data-outline-line],
 .card:focus-visible [data-outline-line] {
-  stroke: var(--accent-line);
+  stroke: var(--line-strong);
 }
 
 .card:hover [data-outline-card] > rect:first-child,

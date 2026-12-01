@@ -8,7 +8,7 @@
 
 /* The pointer on a line draws it in the accent, like a selected one. */
 .line:hover :global(.react-flow__edge-path) {
-  stroke: var(--accent-line) !important;
+  stroke: var(--line-strong) !important;
   stroke-width: 1.75px !important;
 }
 
@@ -76,7 +76,7 @@
 .tint {
   position: absolute;
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--fg) var(--wash-share), transparent);
+  background: color-mix(in srgb, var(--group-ink) var(--wash-share), transparent);
 }
 
 .pill:hover {
@@ -98,7 +98,7 @@
 
 .pill[data-selected] {
   z-index: 1;
-  color: var(--accent-line);
+  color: var(--line-strong);
   font-weight: var(--weight-medium);
 }
 
@@ -163,7 +163,7 @@
 }
 
 .pill.mine[data-selected] {
-  color: var(--accent-line);
+  color: var(--line-strong);
 }
 
 /* Where a connection ran before the user moved its end: the agent's line, dimmed, under the user's. */
@@ -178,7 +178,7 @@
 }
 
 .pill[data-edited][data-selected] {
-  color: var(--accent-line);
+  color: var(--line-strong);
 }
 
 /*

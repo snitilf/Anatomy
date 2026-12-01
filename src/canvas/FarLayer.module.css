@@ -27,7 +27,7 @@
 }
 
 .unit[data-on] {
-  --lift-ink: var(--accent-line);
+  --lift-ink: var(--accent);
 }
 
 /* The width is in screen pixels at every zoom. */
