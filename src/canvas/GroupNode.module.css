@@ -9,18 +9,21 @@
   pointer-events: none;
 }
 
-.label {
+.name {
   position: absolute;
-  top: 12px;
-  left: 16px;
-  right: 16px;
+  top: 0;
+  left: 0;
+  /* The cutout under the words is drawn behind them, inside the name. */
+  isolation: isolate;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: calc(var(--text-sm) * var(--label-scale, 1));
-  line-height: calc(var(--leading-sm) * var(--label-scale, 1));
+  /* The name grows with the line labels as the map zooms out, but never past its area: `--name-cap` (see `nameScaleCap`). */
+  font-size: calc(var(--text-sm) * min(var(--label-scale, 1), var(--name-cap, 1)));
+  line-height: calc(var(--leading-sm) * min(var(--label-scale, 1), var(--name-cap, 1)));
   font-weight: var(--weight-medium);
   color: var(--fg-3);
+  pointer-events: none;
 }
 
 /*
@@ -35,7 +38,7 @@
  * In the far view the name and the count are drawn by the far layer, at a readable size, and the area takes the pointer:
  * a click on it frames the group.
  */
-:global([data-far]) .label {
+:global([data-far]) .name {
   visibility: hidden;
 }
 

@@ -7,10 +7,22 @@ import { groupAreas, GROUP_PADDING, summaryLinesFor } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { MARK_WORDS } from '../layer/markWords'
 import type { Link, Mark, Proposal, Reconnect } from '../layer/model'
-import { groupBand } from './bands'
+import { groupBand, groupNameRect, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
 import { clusterOf, linesOf, countPairs } from './bundles'
-import { LABEL_GROWTH, LABEL_ROOM, labelFits, pillHeight, pillRect, placeLabel, RunIndex, textArea, type LabelContext } from './labelPlacement'
-import { labelTint } from './labelTint'
+import {
+  stepsWithoutRoom,
+  LABEL_GROWTH,
+  LABEL_ROOM,
+  labelFits,
+  pillHeight,
+  pillRect,
+  placeLabel,
+  RunIndex,
+  textArea,
+  type LabelContext,
+  type ShownLabel,
+} from './labelPlacement'
+import { areaTint, labelTint } from './labelTint'
 import { cardCorners, freeCorner, type Corner } from './startMarks'
 import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnectionSteps, type EdgeEnds, type Route, type Side } from './routing'
 import { LINE_INK } from './kinds'
@@ -110,10 +122,18 @@ export interface ManualEdgeData extends Record<string, unknown> {
   moving: boolean
   /** The group areas under the label, so its cutout can match their tint on every side of an edge. See `labelTint`. */
   tint: string
+  /** The label scales, in tenths, at which the label has no room and is not drawn. See `stepsWithoutRoom`. */
+  noRoom: string
 }
 export interface GroupData extends Record<string, unknown> {
   label: string
   hue: number
+  /** The largest scale the name is drawn at, so it never grows past its area. See `nameScaleCap`. */
+  nameCap: number
+  /** The widest the words of the name may be, in map units. */
+  nameRoom: number
+  /** The group areas under the name, placed from the start of its cutout, so the cutout matches the map. See `areaTint`. */
+  nameTint: string
 }
 export interface EdgeData extends Record<string, unknown> {
   relationshipId: string
@@ -142,6 +162,8 @@ export interface EdgeData extends Record<string, unknown> {
   moving: boolean
   /** The group areas under the label, so its cutout can match their tint on every side of an edge. See `labelTint`. */
   tint: string
+  /** The label scales, in tenths, at which the label has no room and is not drawn. See `stepsWithoutRoom`. */
+  noRoom: string
   /** The user moved an end: the line is drawn where the user wants it, and `ghost` is the original, dimmed. */
   edited: boolean
   ghost?: string
@@ -263,6 +285,11 @@ export interface Geometry {
   ends: readonly EdgeEnds[]
   /** Where the cards were when the lines were last fully solved. A card that has since moved or changed size is the one that changes the picture. */
   solved: Readonly<Record<string, Rect>>
+  /**
+   * The label scales, in tenths, at which each label has no room, by edge ID, as a list split by spaces: the map leaves
+   * the label out at those scales. A label with room at every scale has no entry.
+   */
+  noRoom?: ReadonlyMap<string, string>
 }
 
 export { LABEL_GROWTH }
@@ -436,9 +463,11 @@ export function* geometrySteps(
   const movedAreas = movedBoxes.map(textArea)
   const taken: Rect[] = []
   const roomy: Rect[] = []
+  const placedLabels: ShownLabel[] = []
   const take = (shape: Pick<EdgeShape, 'labelX' | 'labelY' | 'labelWidth' | 'labelLines'>) => {
     taken.push(pillBox(shape, LABEL_GROWTH))
     roomy.push(pillBox(shape, LABEL_ROOM))
+    placedLabels.push({ x: shape.labelX, y: shape.labelY, width: shape.labelWidth, lines: shape.labelLines })
   }
   const edges = new Map<string, EdgeShape>()
   const context: LabelContext = {
@@ -446,6 +475,8 @@ export function* geometrySteps(
     bands: groups.map(groupBand),
     taken,
     roomy,
+    placed: placedLabels,
+    names: groups.map((g) => groupNameRect(g, LABEL_ROOM)),
     lines,
     own: -1,
     ...(boxes.length > 0 ? { frame: frameOf([...boxes, ...groups]) } : {}),
@@ -511,7 +542,26 @@ export function* geometrySteps(
     place(routes[i] as (typeof routes)[number], i)
     yield
   }
-  return { edges, groups, ends, solved: rects }
+  return { edges, groups, ends, solved: rects, noRoom: noRoomOf(edges, boxes, groups) }
+}
+
+/**
+ * The scales at which each shown label has no room, from `stepsWithoutRoom`. Labels held back or with no words have none, and
+ * neither has the original of a line whose end the user moved: the map draws its label on the moved line.
+ */
+function noRoomOf(edges: ReadonlyMap<string, EdgeShape>, cards: readonly Rect[], groups: readonly GroupBox[]): Map<string, string> {
+  const shown = [...edges.values()].filter((e) => !e.labelHidden && e.labelWidth > 0 && !edges.has(editedId(e.id)))
+  const steps = stepsWithoutRoom(
+    shown.map((e) => ({ x: e.labelX, y: e.labelY, width: e.labelWidth, lines: e.labelLines })),
+    cards,
+    groups.map((g) => (scale: number) => groupNameRect(g, scale)),
+  )
+  const out = new Map<string, string>()
+  shown.forEach((e, i) => {
+    const list = steps[i] as number[]
+    if (list.length > 0) out.set(e.id, list.join(' '))
+  })
+  return out
 }
 
 /**
@@ -533,7 +583,7 @@ export function moveCard(board: Board, geometry: Geometry, rects: Readonly<Recor
     const area = groupAreas({ ...board, groups: board.groups.filter((g) => g.id === group), components: members }, rects)[group]
     if (area) groups = geometry.groups.map((g) => (g.id === group ? { ...g, ...area } : g))
   }
-  return { edges: edges ?? geometry.edges, groups, ends: geometry.ends, solved: geometry.solved }
+  return { edges: edges ?? geometry.edges, groups, ends: geometry.ends, solved: geometry.solved, ...(geometry.noRoom ? { noRoom: geometry.noRoom } : {}) }
 }
 
 /** Reuses the previous object when nothing in it changed, so React and React Flow skip the work. */
@@ -666,7 +716,13 @@ export function assembleGraph(
       position: { x: g.x, y: g.y },
       width: g.width,
       height: g.height,
-      data: { label: g.label, hue: g.hue },
+      data: {
+        label: g.label,
+        hue: g.hue,
+        nameCap: nameScaleCap(g),
+        nameRoom: nameRoom(g),
+        nameTint: areaTint(geometry.groups, g.x + NAME_LEFT - NAME_CUT_X, g.y + NAME_MIDDLE, groupBand(g)),
+      },
       selectable: false,
       draggable: false,
       focusable: false,
@@ -892,6 +948,7 @@ export function assembleGraph(
           labelHidden: shape.labelHidden === true,
           moving: shape.cheap === true,
           tint: labelTint(geometry.groups, shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, shape.labelHidden === true, far && selected),
+          noRoom: geometry.noRoom?.get(shape.id) ?? '',
           edited: moved !== undefined,
           ...(moved ? { ghost: original.path } : {}),
           ...(marked
@@ -939,6 +996,7 @@ export function assembleGraph(
           labelHidden: shape.labelHidden === true,
           moving: shape.cheap === true,
           tint: labelTint(geometry.groups, shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, shape.labelHidden === true, far && selected),
+          noRoom: geometry.noRoom?.get(shape.id) ?? '',
         },
       } satisfies Edge<ManualEdgeData>),
     )

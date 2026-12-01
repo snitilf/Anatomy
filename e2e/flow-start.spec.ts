@@ -272,7 +272,9 @@ test('is reached from the keyboard, and is in its end state at once under reduce
 })
 
 test('leads the row of badges when line labels take both top corners of a card with a lesson', async ({ page }) => {
-  // Two columns of cards with a line down each, and a wide card between them whose top corners meet the two labels.
+  // Two columns of cards with a line down each, and a wide card between them whose top corners meet the two labels. Each label
+  // keeps its room at every zoom, so it stays where it is, and the card sits just clear of both: close enough that the pill of
+  // each label reaches the mark on that top corner at the largest label scale.
   const source = { kind: 'agent-explanation' }
   const part = (id: string, label: string, extra: object = {}) => ({ id, label, summary: `${label} does its one job.`, source, ...extra })
   const board = {
@@ -296,13 +298,13 @@ test('leads the row of badges when line labels take both top corners of a card w
     ],
     scenarios: [{ id: 'check', title: 'Check a request', steps: [{ caption: 'The manager reads the request.', highlight: ['review'] }] }],
   }
-  const positions = { intake: { x: 0, y: 0 }, archive: { x: 0, y: 400 }, pricing: { x: 380, y: 0 }, billing: { x: 380, y: 400 }, review: { x: 150, y: 228 } }
+  const positions = { intake: { x: 0, y: 0 }, archive: { x: 0, y: 300 }, pricing: { x: 416, y: 0 }, billing: { x: 416, y: 300 }, review: { x: 166, y: 160 } }
   const layer = {
     format: 'anatomy-layer',
     schemaVersion: 2,
     boardId: board.id,
     positions,
-    sizes: { review: { width: 330, height: 128 } },
+    sizes: { review: { width: 300, height: 128 } },
     notes: [],
     links: [],
     marks: [],
@@ -330,6 +332,9 @@ test('leads the row of badges when line labels take both top corners of a card w
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.keyboard.press('Shift+Digit0')
   await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'full')
+  // Both labels have room at every zoom: neither is ever left out, so they hold the corners from where they are drawn.
+  await expect(page.locator('[data-label]:not([data-hidden])')).toHaveCount(2)
+  await expect(page.locator('[data-label][data-no-room]')).toHaveCount(0)
   const [found] = await markers(page)
   expect(found!.corner).toBe('bl')
   expectQuietMark(found!, 'the bottom left')

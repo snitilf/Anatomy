@@ -1,0 +1,250 @@
+/// <reference lib="dom" />
+import { expect, test } from './test.ts'
+import type { Page } from '@playwright/test'
+import { open, settleMap, viewport } from './helpers.ts'
+
+/*
+ * D240 and D241: a line label never covers the edge of a card or touches another label, at the size it is painted at
+ * the current zoom, and a line never runs through a group name, which is drawn above the lines on a cutout.
+ */
+
+const EXAMPLES = ['src/examples/anatomy.board.json', 'src/examples/claude-code-harness.board.json', 'src/examples/how-an-llm-works.board.json']
+const CROWDED = ['e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/sixty-parts.board.json']
+/** An example that leaves a label out of its first view at 1024x768: a label crowded by another label, not by a card. */
+const LEFT_OUT = 'src/examples/claude-code-harness.board.json'
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+]
+/** The room a label keeps on screen, less half a pixel for the cutout, which is measured to the half pixel. */
+const CLEAR = 3.5
+
+/** The camera has stopped and no transition is running, so every label is at rest, shown or not. */
+async function settle(page: Page) {
+  let last = ''
+  await expect
+    .poll(async () => {
+      const now = await viewport(page)
+      const idle = await page.evaluate(() => document.getAnimations().length === 0)
+      const still = now === last
+      last = now
+      return idle && still
+    })
+    .toBe(true)
+}
+
+interface Seen {
+  step: string | null
+  far: boolean
+  shown: number
+  /** A shown label within `CLEAR` of a card or of another shown label. */
+  touching: string[]
+  /** A group name cut short, or wider than its area. */
+  cut: string[]
+  /** A line that runs under a group name, and whether the name is drawn above it there. */
+  crossings: { name: string; above: boolean }[]
+}
+
+/** What the map shows now: every shown label against the cards and the other labels, and every group name against the lines. */
+function look(page: Page, clear: number): Promise<Seen> {
+  return page.evaluate((clear) => {
+    const map = document.querySelector<HTMLElement>('.react-flow')!
+    const shown = (el: Element) => {
+      const s = getComputedStyle(el)
+      return s.visibility === 'visible' && s.opacity === '1'
+    }
+    const near = (a: DOMRect, b: DOMRect, m: number) => a.left - m < b.right && a.right + m > b.left && a.top - m < b.bottom && a.bottom + m > b.top
+    const cards = [...document.querySelectorAll('.react-flow__node-card')].map((c) => c.getBoundingClientRect())
+    const labels = [...document.querySelectorAll<HTMLElement>('[data-label]')]
+      .filter((l) => shown(l) && !l.hasAttribute('data-hidden'))
+      .map((l) => ({ text: l.textContent ?? '', cutouts: [...l.querySelectorAll('[data-cutout]')].map((c) => c.getBoundingClientRect()) }))
+    const touching: string[] = []
+    for (const [i, l] of labels.entries()) {
+      for (const c of l.cutouts) {
+        if (cards.some((card) => near(c, card, clear))) touching.push(`${l.text} on a card`)
+        for (const other of labels.slice(i + 1)) if (other.cutouts.some((o) => near(c, o, clear))) touching.push(`${l.text} by ${other.text}`)
+      }
+    }
+    const names = [...document.querySelectorAll<HTMLElement>('[data-group-name]')].filter(shown)
+    const cut: string[] = []
+    const areas = [...document.querySelectorAll('.react-flow__node-group-area')].map((a) => a.getBoundingClientRect())
+    for (const n of names) {
+      if (n.scrollWidth > n.clientWidth + 1) cut.push(`${n.textContent} is cut`)
+      const words = n.querySelector('[data-cutout]')!.getBoundingClientRect()
+      if (!areas.some((a) => words.left >= a.left && words.right <= a.right - 8 && words.top >= a.top)) cut.push(`${n.textContent} leaves its area`)
+    }
+    // Where a line runs under a name, the name is what the pointer would meet first, were it to take the pointer.
+    const paths = [...document.querySelectorAll<SVGPathElement>('.react-flow__edge-path')].filter((p) => shown(p.closest('g')!))
+    const crossings: { name: string; above: boolean }[] = []
+    for (const n of names) {
+      const box = n.querySelector('[data-cutout]')!.getBoundingClientRect()
+      let at: { x: number; y: number } | undefined
+      for (const p of paths) {
+        if (!near(p.getBoundingClientRect(), box, 0)) continue
+        const m = p.getScreenCTM()!
+        const length = p.getTotalLength()
+        for (let t = 0; t <= length && !at; t += 2) {
+          const q = p.getPointAtLength(t)
+          const x = q.x * m.a + m.e
+          const y = q.y * m.d + m.f
+          if (x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2) at = { x, y }
+        }
+        if (at) break
+      }
+      if (!at) continue
+      n.style.pointerEvents = 'auto'
+      const stack = document.elementsFromPoint(at.x, at.y)
+      n.style.pointerEvents = ''
+      const name = stack.findIndex((e) => n.contains(e))
+      const line = stack.findIndex((e) => e instanceof SVGElement && e.closest('.react-flow__edge') !== null)
+      crossings.push({ name: n.textContent ?? '', above: name >= 0 && (line < 0 || name < line) })
+    }
+    return { step: map.getAttribute('data-label-step'), far: map.closest('[data-far]') !== null, shown: labels.length, touching, cut, crossings }
+  }, clear)
+}
+
+async function zoom(page: Page, way: 'in' | 'out') {
+  const button = page.getByRole('button', { name: way === 'in' ? /zoom in/i : /zoom out/i })
+  if (!(await button.isEnabled())) return false
+  await button.click()
+  await settleMap(page)
+  await settle(page)
+  return true
+}
+
+/** Fails on a shown label that covers a card or touches another, a group name that is cut, or a line drawn over a name. */
+function expectClear(seen: Seen, where: string) {
+  expect(seen.touching, where).toEqual([])
+  expect(seen.cut, where).toEqual([])
+  for (const c of seen.crossings) expect(c.above, `${c.name}, ${where}`).toBe(true)
+}
+
+test.describe('labels and group names at every zoom', () => {
+  for (const file of EXAMPLES) {
+    for (const size of SIZES) {
+      test(`no label covers a card or touches another, and no line runs over a group name (${file}, ${size.width} wide)`, async ({ page }) => {
+        await page.setViewportSize(size)
+        await open(page, file)
+        await settle(page)
+        let crossed = 0
+        // The fit, then two steps in, which cover the label scales from the fit up to full size.
+        for (let step = 0; step < 3; step++) {
+          const seen = await look(page, CLEAR)
+          expect(seen.far).toBe(false)
+          expectClear(seen, `label step ${seen.step}`)
+          crossed += seen.crossings.length
+          if (!(await zoom(page, 'in'))) break
+        }
+        // On the harness a line runs into the first card of a group under its name, so the check above means something.
+        if (file.includes('harness')) expect(crossed).toBeGreaterThan(0)
+      })
+    }
+  }
+
+  for (const file of CROWDED) {
+    test(`no label covers a card or touches another on a crowded board, once the map is near (${file})`, async ({ page }) => {
+      await page.setViewportSize(SIZES[1]!)
+      await open(page, file)
+      // Full size, then out to the last zoom before the far view.
+      await page.keyboard.press('Shift+Digit0')
+      await settleMap(page)
+      await settle(page)
+      for (let step = 0; step < 3; step++) {
+        const seen = await look(page, CLEAR)
+        expect(seen.far).toBe(false)
+        expectClear(seen, `label step ${seen.step}`)
+        if (!(await zoom(page, 'out'))) break
+        if (await page.locator('[data-hover-scope][data-far]').count()) break
+      }
+    })
+  }
+
+  test('a label with no room comes back when a card at one of its ends is hovered or selected', async ({ page }) => {
+    await page.setViewportSize(SIZES[1]!)
+    await open(page, LEFT_OUT)
+    await settle(page)
+    const step = await page.locator('.react-flow').getAttribute('data-label-step')
+    const left = page.locator(`[data-label][data-no-room~="${step}"]`).first()
+    await expect(left).toBeAttached()
+    await expect(left).toHaveCSS('visibility', 'hidden')
+    const [from] = (await left.getAttribute('data-ends'))!.split(' ')
+    const card = page.locator(`.react-flow__node-card[data-id="${from}"]`)
+    await card.hover()
+    await expect(left).toHaveCSS('visibility', 'visible')
+    // It lies over the cards while it shows.
+    expect(Number(await left.evaluate((el) => getComputedStyle(el).zIndex))).toBeGreaterThan(0)
+    // The empty map on the left of the example.
+    const empty = { x: 60, y: 400 }
+    await page.mouse.move(empty.x, empty.y)
+    await expect(left).toHaveCSS('visibility', 'hidden')
+    await card.click()
+    await expect(left).toHaveCSS('visibility', 'visible')
+    await page.mouse.click(empty.x, empty.y)
+    await expect(left).toHaveCSS('visibility', 'hidden')
+  })
+
+  test('a label with no room stays while the pointer is on it, and comes back on keyboard focus', async ({ page }) => {
+    await page.setViewportSize(SIZES[1]!)
+    await open(page, LEFT_OUT)
+    await settle(page)
+    const step = await page.locator('.react-flow').getAttribute('data-label-step')
+    const left = page.locator(`[data-label][data-no-room~="${step}"]`).first()
+    await expect(left).toHaveCSS('visibility', 'hidden')
+    const edge = (await left.getAttribute('data-edge'))!
+    const [from] = (await left.getAttribute('data-ends'))!.split(' ')
+    // Onto its line where it passes nearest the label and nothing lies over it: the label comes back. Then onto the label, where it stays, move after move.
+    const box = (await left.boundingBox())!
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const onLine = await page.evaluate(
+      ({ id, x, y }) => {
+        const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"] path.react-flow__edge-interaction`)!
+        const m = path.getScreenCTM()!
+        let best = { x: 0, y: 0, d: Infinity }
+        for (let l = 0; l <= path.getTotalLength(); l += 2) {
+          const p = path.getPointAtLength(l).matrixTransform(m)
+          const d = Math.hypot(p.x - x, p.y - y)
+          if (d < best.d && document.elementFromPoint(p.x, p.y) === path) best = { x: p.x, y: p.y, d }
+        }
+        return best
+      },
+      { id: edge, ...at },
+    )
+    await page.mouse.move(onLine.x - 150, onLine.y - 150)
+    await page.mouse.move(onLine.x, onLine.y, { steps: 10 })
+    await expect(left).toHaveCSS('visibility', 'visible')
+    await page.mouse.move(at.x, at.y, { steps: 5 })
+    const seen: string[] = []
+    for (let i = 0; i < 10; i++) {
+      await page.mouse.move(at.x + (i % 2), at.y)
+      seen.push(await left.evaluate((el) => new Promise<string>((done) => requestAnimationFrame(() => done(getComputedStyle(el).visibility)))))
+    }
+    expect(
+      seen.every((v) => v === 'visible'),
+      seen.join(' '),
+    ).toBe(true)
+    await page.mouse.move(60, 400)
+    await expect(left).toHaveCSS('visibility', 'hidden')
+    // Keyboard focus on the line, then on a card at one of its ends.
+    await page.locator(`.react-flow__edge[data-id="${edge}"]`).focus()
+    await expect(left).toHaveCSS('visibility', 'visible')
+    await page.locator(`.react-flow__node-card[data-id="${from}"]`).focus()
+    await expect(left).toHaveCSS('visibility', 'visible')
+    await page.locator('.react-flow').focus()
+    await expect(left).toHaveCSS('visibility', 'hidden')
+  })
+
+  test('the line that says what the view hides counts the labels left out', async ({ page }) => {
+    await page.setViewportSize(SIZES[1]!)
+    await open(page, LEFT_OUT)
+    await settle(page)
+    const step = await page.locator('.react-flow').getAttribute('data-label-step')
+    const left = await page.locator(`[data-label][data-no-room~="${step}"]:not([data-hidden])`).count()
+    expect(left).toBeGreaterThan(0)
+    await expect(page.getByTestId('hidden-detail')).toHaveText(left === 1 ? '1 label hidden' : `${left} labels hidden`)
+    // Full size has room for every label, and nothing is hidden.
+    await page.keyboard.press('Shift+Digit0')
+    await settleMap(page)
+    await expect(page.locator('.react-flow')).toHaveAttribute('data-label-step', '10')
+    await expect(page.getByTestId('hidden-detail')).toHaveCount(0)
+  })
+})

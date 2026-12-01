@@ -1,8 +1,21 @@
 import type { Board } from '../board/schema'
 import type { Point, Rect } from '../layout/geometry'
 import { groupAreas } from '../layout/groupArea'
-import { groupBand } from './bands'
-import { LABEL_GROWTH, pillRect, placeLabel, RunIndex, wrap, type LabelContext } from './labelPlacement'
+import { groupBand, groupNameRect } from './bands'
+import { labelScale } from './far'
+import {
+  LABEL_CLEAR,
+  LABEL_GROWTH,
+  LABEL_ROOM,
+  paintedRect,
+  pillRect,
+  placeLabel,
+  roomAmongCards,
+  RunIndex,
+  wrap,
+  type LabelContext,
+  type ShownLabel,
+} from './labelPlacement'
 import { Drawn, Obstacles, planEdges, RIP_UP_PASSES, routeConnection, type EdgeEnds, type Route } from './routing'
 
 type Segment = readonly [Point, Point]
@@ -28,7 +41,21 @@ export function countCrossings(lines: readonly (readonly Segment[])[]): number {
 export interface LineCheck {
   crossings: number
   unplaced: string[]
+  /**
+   * The gaps to open for labels that are placed but have no room to show at the zoom that fits the board (`FITTED`): the
+   * gap between each such label and the card or group name it reaches first. Cards from `across` move right, and cards from
+   * `down` move down, by `by`: what the label still needs on both sides of it.
+   */
+  cramped: { id: string; across?: number; down?: number; by: number }[]
 }
+
+/**
+ * The map area a board opens in on the narrowest window with the sidebar docked, 1280x800, less what Fit keeps around the
+ * board and clear of the toolbars. The layout opens the gap where a label has less room than it needs at the zoom that fits
+ * the board here (D250); a label that still has none is left out and counted (D241). It is a constant: the layout never
+ * reads the window size.
+ */
+const FITTED = { width: 878, height: 582 }
 
 /**
  * Draws the board's lines and labels with the cards at these places, the way the map does: the lines shortest first,
@@ -86,9 +113,26 @@ export function checkLines(board: Board, rects: Readonly<Record<string, Rect>>, 
   const index = new RunIndex()
   drawnLines.forEach((e, i) => index.add(i, routes.get(e.id)?.runs ?? []))
   const taken: Rect[] = []
+  const roomy: Rect[] = []
+  const placed: ShownLabel[] = []
   const frame = boundsOf([...boxes, ...groups])
-  const context: LabelContext = { cards: boxes, bands: groups.map(groupBand), taken, lines: index, own: -1, frame }
+  const context: LabelContext = {
+    cards: boxes,
+    bands: groups.map(groupBand),
+    taken,
+    roomy,
+    placed,
+    names: groups.map((g) => groupNameRect(g, LABEL_ROOM)),
+    lines: index,
+    own: -1,
+    frame,
+  }
+  // How much labels grow at the zoom that fits the board, so their text is not under 11 px on screen.
+  const needed = labelScale(Math.min(FITTED.width / frame.width, FITTED.height / frame.height), false)
+  // The cards and the group names as large as they are drawn at that zoom: what a label needs room from.
+  const near = [...boxes, ...groups.map((g) => groupNameRect(g, needed))]
   const unplaced: string[] = []
+  const cramped: LineCheck['cramped'] = []
   drawnLines.forEach((e, i) => {
     const r = board.relationships.find((x) => x.id === e.id)
     const text = r ? (r.kind === 'unknown' ? `?? ${r.label}` : r.label) : ''
@@ -98,9 +142,38 @@ export function checkLines(board: Board, rects: Readonly<Record<string, Rect>>, 
       unplaced.push(e.id)
       return
     }
+    const room = roomAmongCards(spot, near)
+    if (room < needed - 1e-6) cramped.push({ id: e.id, ...gapToOpen(spot, near, room, needed) })
     taken.push(pillRect(spot, LABEL_GROWTH))
+    roomy.push(pillRect(spot, LABEL_ROOM))
+    placed.push(spot)
   })
-  return { crossings: countCrossings(lines), unplaced }
+  return { crossings: countCrossings(lines), unplaced, cramped }
+}
+
+/**
+ * Where to open the gap between a label and the box it reaches first as it grows from `room` to `needed`: across when that
+ * box is beside the label, down when it is above or below. The box, or everything from the label on, moves away by what the
+ * label grows on both sides, in steps of the grid.
+ */
+function gapToOpen(spot: ShownLabel, boxes: readonly Rect[], room: number, needed: number): { across?: number; down?: number; by: number } {
+  let first: Rect | undefined
+  let least = Infinity
+  for (const b of boxes) {
+    const r = roomAmongCards(spot, [b])
+    if (r < least) {
+      least = r
+      first = b
+    }
+  }
+  if (!first) return { by: 0 }
+  const from = Math.max(1, room)
+  const grows = (axis: 'width' | 'height') => paintedRect(spot, needed)[axis] - paintedRect(spot, from)[axis] + LABEL_CLEAR * 2 * (needed - from)
+  const gapX = Math.abs(spot.x - (first.x + first.width / 2)) - first.width / 2
+  const gapY = Math.abs(spot.y - (first.y + first.height / 2)) - first.height / 2
+  const step = (v: number) => Math.max(8, Math.ceil(v / 8) * 8)
+  if (gapX / spot.width >= gapY / pillRect(spot).height) return { across: first.x >= spot.x ? spot.x : first.x + first.width, by: step(grows('width')) }
+  return { down: first.y >= spot.y ? spot.y : first.y + first.height, by: step(grows('height')) }
 }
 
 function boundsOf(rects: readonly Rect[]): Rect {

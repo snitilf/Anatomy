@@ -12,6 +12,7 @@ import {
   type ReactFlowInstance,
   type Viewport,
   useReactFlow,
+  useStore,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -72,7 +73,7 @@ import {
 } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
-import { FAR_ENTER, FAR_EXIT, hiddenDetailText, type DetailLevel } from './far'
+import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { forgetOpener, selectQuietly } from '../app/drawerFocus'
 import { bundleSelection } from '../app/state'
 import { onMid, usePhone } from '../app/usePhone'
@@ -340,6 +341,8 @@ export function Canvas() {
   const playing = useRef(false)
   const guides = useRef<GuideLines>(null)
   const hoverStyle = useRef<HTMLStyleElement>(null)
+  /** A label left out at this zoom comes back while its line, or a card at one of its ends, has keyboard focus. One rule, no render. */
+  const focusStyle = useRef<HTMLStyleElement>(null)
   /** Cards that a drop just pushed aside. They glide to their new place. */
   const [pushed, setPushed] = useState<ReadonlySet<string> | undefined>(undefined)
   const showPushed = useCallback((ids: readonly string[]) => {
@@ -1046,7 +1049,14 @@ export function Canvas() {
     }
     return count
   }, [geometryNow])
-  const hiddenText = hiddenDetailText(detail, quiet, heldBackLabels)
+  // How many labels are left out at each label step because they have no room there.
+  const noRoomAt = useMemo(() => {
+    const counts = new Map<number, number>()
+    for (const steps of geometryNow?.noRoom?.values() ?? []) {
+      for (const step of steps.split(' ')) if (step !== '') counts.set(Number(step), (counts.get(Number(step)) ?? 0) + 1)
+    }
+    return counts
+  }, [geometryNow])
 
   // The full build comes after the drop, or after the last arrow key, and so does the save of keyboard moves.
   const waiting = interaction && !isHolding(interaction) && interaction.work.mode === 'settling' ? interaction.work.wait : undefined
@@ -1349,7 +1359,8 @@ export function Canvas() {
     }
     style.textContent = `${stepBackRules(`[data-ends~="${id}"]`)}
 [data-hover-scope] [data-ends~="${id}"] { opacity: 1; --line-ink: var(--fg-2); }
-[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"] { visibility: visible !important; }`
+[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"],
+[data-hover-scope] [data-no-room][data-ends~="${id}"] { visibility: visible !important; }`
   }, [])
   const onNodeMouseLeave = useCallback(() => {
     if (hoverStyle.current) hoverStyle.current.textContent = ''
@@ -1554,6 +1565,10 @@ export function Canvas() {
       data-spot={spotlit || undefined}
       onFocusCapture={(e) => {
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
+        if (focusStyle.current) focusStyle.current.textContent = focusedLabelRule(e.target)
+      }}
+      onBlurCapture={() => {
+        if (focusStyle.current) focusStyle.current.textContent = ''
       }}
       onPointerDownCapture={(e) => {
         pressedAt.current = { x: e.clientX, y: e.clientY }
@@ -1562,6 +1577,7 @@ export function Canvas() {
       data-hover-scope=""
     >
       <style ref={hoverStyle} />
+      <style ref={focusStyle} />
       {bundleLift && <style>{bundleLift}</style>}
       <CameraContext.Provider value={camera}>
         <ReactFlow
@@ -1656,11 +1672,7 @@ export function Canvas() {
           {!step && !phone && <Toolbar />}
           <SpaceHand />
           <ZoomBar />
-          {hiddenText && (
-            <div className={styles.hiddenDetail} data-testid="hidden-detail" role="status" aria-live="polite">
-              {hiddenText}
-            </div>
-          )}
+          <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
           <WheelZoom />
           <LabelScale detail={detail} />
           <MapHint mapWidth={mapSize.width} onChange={measureMap} />
@@ -1674,6 +1686,21 @@ export function Canvas() {
  * Holding Space pans the map from anywhere, whatever the tool, as in every drawing app.
  * Not while a field, a button, or a menu has focus, where Space types or presses.
  */
+/**
+ * Says what the view hides. The labels with no room depend on the label step, so this reads the zoom itself and renders
+ * only when the step changes, never per frame of a glide.
+ */
+function HiddenDetail({ detail, quiet, heldBack, noRoomAt }: { detail: DetailLevel; quiet: boolean; heldBack: number; noRoomAt: ReadonlyMap<number, number> }) {
+  const step = useStore((s) => labelStep(s.transform[2]))
+  const text = hiddenDetailText(detail, quiet, heldBack + (noRoomAt.get(step) ?? 0))
+  if (!text) return null
+  return (
+    <div className={styles.hiddenDetail} data-testid="hidden-detail" role="status" aria-live="polite">
+      {text}
+    </div>
+  )
+}
+
 function SpaceHand() {
   const uiApi = useUiApi()
   useEffect(() => {
@@ -1713,4 +1740,14 @@ const PANE_CLICK_GUARD_MS = 150
 
 function cancelTimer(id: number): () => void {
   return () => window.clearTimeout(id)
+}
+
+/** The rule that brings back the labels left out at this zoom of a focused card or connection, or none. See `stepsWithoutRoom`. */
+function focusedLabelRule(target: EventTarget): string {
+  if (!(target instanceof Element)) return ''
+  const card = target.closest('.react-flow__node[data-id]')?.getAttribute('data-id')
+  if (card) return `[data-hover-scope] [data-no-room][data-ends~="${CSS.escape(card)}"] { visibility: visible !important; }`
+  const line = target.closest('.react-flow__edge[data-id]')?.getAttribute('data-id')
+  if (line) return `[data-hover-scope] [data-no-room][data-edge="${CSS.escape(line)}"] { visibility: visible !important; }`
+  return ''
 }
