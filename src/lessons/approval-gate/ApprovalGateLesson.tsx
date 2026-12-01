@@ -301,14 +301,7 @@ export default function ApprovalGateLesson() {
       aria-label="Approval gate lesson"
       aria-keyshortcuts="A R E S P 0"
     >
-      <Plate
-        fig="Fig 1"
-        title="Approval gate"
-        hint="Keys: A approve · R reject · E edit · S send · P restart · 0 reset"
-        readout={readout(shown)}
-        keys={[{ mark: 'lit', label: 'The lit part shows why' }]}
-        caption={caption(shown)}
-      >
+      <Plate fig="Fig 1" title="Approval gate" readout={readout(shown)} keys={[{ mark: 'lit', label: 'The lit part shows why' }]} caption={caption(shown)}>
         <div className="iso-stage" ref={stage}>
           <svg className="iso-svg" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`${LABEL} ${readout(shown)}.`} focusable="false">
             <Base />

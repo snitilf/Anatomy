@@ -21,6 +21,21 @@
   min-width: 0;
 }
 
+/* In the sidebar a row is one line: the title is cut with an ellipsis. */
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The part a lesson is on gives way too, at half the row, so a long part name never pushes the row past the panel. */
+.cutMeta {
+  min-width: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The list's own link. The negative margin is the link's inline padding, so its text sits on the list's edge. */
 .showAll {
   margin-top: var(--space-1);

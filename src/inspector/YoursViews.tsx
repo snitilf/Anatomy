@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Circle, Link2, MoveUpRight, Pen, Square, SquarePlus, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { Link2, SquarePlus, Trash2 } from 'lucide-react'
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -14,6 +14,7 @@ import { linkStatus } from '../layer/status'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
 import { MARK_WORDS } from '../layer/markWords'
+import { MARK_ICONS } from './markIcons'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { DangerButton, GoToPart, Group, Heading, PartLink, PickerValue, Prop, Props } from './bits'
@@ -195,15 +196,6 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
       <DeleteButton label="Delete" onDelete={remove} />
     </div>
   )
-}
-
-const MARK_ICONS: Record<Mark['kind'], LucideIcon> = {
-  stroke: Pen,
-  rect: Square,
-  ellipse: Circle,
-  arrow: MoveUpRight,
-  text: Type,
-  sticky: StickyNote,
 }
 
 function RefName({ target }: { target: Ref | MissingRef | Pointed }) {

@@ -16,7 +16,7 @@
 }
 
 .part {
-  flex: 1;
+  flex: 0 1 auto;
   width: auto;
   min-width: 0;
 }
@@ -44,14 +44,15 @@
 }
 
 .what {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 45%;
+  /* The name is what you click and keeps its width; the label is what gives way first, down to 64px. */
+  flex: 1 1 0;
+  min-width: 64px;
   /* The quiet button keeps a 1px clear border, so the step past it puts the label's last letter on the right edge. */
   margin-inline-end: -1px;
   color: var(--fg-3);
   font-weight: var(--weight-regular);
   justify-content: flex-end;
+  text-align: right;
 }
 
 /* The label is its own box, so a long one keeps its first letters and ends in an ellipsis. */
