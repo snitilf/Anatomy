@@ -827,10 +827,13 @@ describe('Task C3: the colors of the states', () => {
   const surfaces = ['--bg', '--panel', '--frame', '--raised'] as const
 
   for (const [name, block] of themes) {
-    it(`reads every state glyph at 3:1 and every state word at 4.5:1 on every surface in ${name}`, () => {
+    it(`reads every state glyph at 3:1 and every state word at 4.5:1 on every surface and group wash in ${name}`, () => {
       const failures: string[] = []
-      for (const surface of surfaces) {
-        const ground = parseColor(token(block, surface))
+      // A state sits on a card or the sidebar, and a count or a tab can reach the single or the overlapping wash of any group.
+      const grounds: [string, Rgba][] = surfaces.map((surface) => [surface, parseColor(token(block, surface))])
+      for (const hue of groupHues)
+        for (const share of ['--wash-share', '--wash-share-2'] as const) grounds.push([`${hue} at ${share}`, washOf(block, hue, share)])
+      for (const [surface, ground] of grounds) {
         for (const t of glyphTokens) {
           const ratio = contrastRatio(parseColor(token(block, t)), ground)
           if (ratio < 3) failures.push(`${t} on ${surface} (${ratio.toFixed(2)}:1)`)
