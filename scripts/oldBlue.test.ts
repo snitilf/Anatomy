@@ -16,6 +16,8 @@ const RGB_COLOR = /(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]/i
 const HUE = /var\(--(accent|yours|attention|line-strong|danger|warning|success|group)/
 // A token that names a state. A line or a group area reads group tokens only, so a hue can never be read as a state.
 const STATE = /var\(--(attention|warning|success|danger)/
+// The states whose colors are also group hues (Amber and Sage) or mean failure. Coral is left out: it is the path of a walkthrough, and the word of a Changed tab on a line.
+const GROUP_CLASH = /var\(--(warning|success|danger)/
 
 // The files whose whole job is color: the tokens themselves, and the lesson kit, which carries its own small palette because
 // it also renders outside the app.
@@ -169,7 +171,7 @@ describe('the palette of the redesign', () => {
       }
     }
     for (const path of LINE_FILES) {
-      if (!existsSync(join(root, path)) || !STATE.test(readFileSync(join(root, path), 'utf8'))) continue
+      if (!existsSync(join(root, path)) || !GROUP_CLASH.test(readFileSync(join(root, path), 'utf8'))) continue
       offenders.push(`${path} a file that draws a line or an area names a state`)
     }
     expect(offenders).toEqual([])
