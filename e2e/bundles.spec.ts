@@ -372,8 +372,34 @@ test('Show on Overview for a bundle opens the Connections tab narrowed to that p
   const overview = page.getByTestId('overview')
   await expect(overview.getByRole('tab', { name: /^Connections/ })).toHaveAttribute('aria-selected', 'true')
   await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
-  // The chip names the pair and clears the narrowing.
-  await overview.locator('[data-between]').click()
+  const chip = overview.locator('[data-between]')
+  await expect(chip).toBeVisible()
+  // Selecting a row never ends the narrowing.
+  await overview.locator('[data-row^="conn:"]').first().click()
+  await expect(chip).toBeVisible()
+  await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
+  // Another tab ends it.
+  await overview.getByRole('tab', { name: /^Parts/ }).click()
+  await overview.getByRole('tab', { name: /^Connections/ }).click()
+  await expect(chip).toHaveCount(0)
+  expect(await overview.locator('[data-row^="conn:"]').count()).toBeGreaterThan(count)
+})
+
+test('the pair chip has a button that shows all connections', async ({ page }) => {
+  await open(page, SIXTY)
+  const { at } = await pickMany(page)
+  await page.mouse.click(at.x, at.y)
+  const panel = page.getByTestId('inspector')
+  const count = Number.parseInt((await panel.getByText(/^\d+ connections$/).textContent()) ?? '0', 10)
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('option', { name: /^Show on Overview/ }).click()
+  const overview = page.getByTestId('overview')
+  await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
+  const clear = overview.getByRole('button', { name: 'Show all connections' })
+  await expect(clear).toHaveAttribute('title', 'Show all connections')
+  await clear.focus()
+  await page.keyboard.press('Enter')
+  await expect(overview.locator('[data-between]')).toHaveCount(0)
   expect(await overview.locator('[data-row^="conn:"]').count()).toBeGreaterThan(count)
 })
 

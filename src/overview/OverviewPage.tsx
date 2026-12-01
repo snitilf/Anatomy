@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowRight, CircleDashed, Diff, Eye, GitCommitHorizontal, Search, Send } from 'lucide-react'
+import { ArrowRight, CircleDashed, Diff, Eye, GitCommitHorizontal, Search, Send, X } from 'lucide-react'
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { WatchedPath } from '../app/WatchBadge'
@@ -83,6 +83,8 @@ export function OverviewPage() {
   }
 
   const setTab = (next: Tab) => {
+    // The pair narrows the Connections tab only: another tab ends it.
+    if (next !== tab) setBetween(undefined)
     overviewMemory(boardId).tab = next
     setTabState(next)
   }
@@ -285,16 +287,12 @@ export function OverviewPage() {
   const tabBar = (
     <div className={styles.tabBar}>
       <Segmented kind="tabs" label="Overview" value={tab} options={tabOptions} onChange={setTab} />
+      {between && tab === 'connections' && (
+        <PairChip a={endName(board, layer.proposals, between.a)} b={endName(board, layer.proposals, between.b)} onClear={() => setBetween(undefined)} />
+      )}
       {filter.mode !== 'all' && tab !== 'questions' && (
         <button type="button" className={clsx(buttons.button, buttons.small)} onClick={() => setFilter({ ...filter, mode: 'all' })}>
           Undecided
-          <span aria-hidden="true"> ×</span>
-          <span className="sr-only">, clear</span>
-        </button>
-      )}
-      {between && tab === 'connections' && (
-        <button type="button" className={clsx(buttons.button, buttons.small)} data-between="" onClick={() => setBetween(undefined)}>
-          {endName(board, layer.proposals, between.a)} and {endName(board, layer.proposals, between.b)}
           <span aria-hidden="true"> ×</span>
           <span className="sr-only">, clear</span>
         </button>
@@ -363,5 +361,19 @@ export function OverviewPage() {
         )}
       </div>
     </div>
+  )
+}
+
+/** The pair of ends the Connections tab is narrowed to. Only its button, another tab, or another "Show on Overview" ends it. */
+function PairChip({ a, b, onClear }: { a: string; b: string; onClear: () => void }) {
+  return (
+    <span className={styles.pair} data-between="" title={`${a} and ${b}`}>
+      <span className={styles.pairName}>{a}</span>
+      <span className={styles.pairAnd}>and</span>
+      <span className={styles.pairName}>{b}</span>
+      <button type="button" className={styles.pairClear} aria-label="Show all connections" title="Show all connections" onClick={onClear}>
+        <X size={12} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </span>
   )
 }

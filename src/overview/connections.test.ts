@@ -44,4 +44,16 @@ describe('filterConnections', () => {
     const kept = filterConnections(rows, { query: first.label.toUpperCase(), mode: 'all' })
     expect(kept).toContain(first)
   })
+
+  it('narrows by the pair and by the words together', () => {
+    const board = allBoards().find((b) => bundleGroups(b, [], [], []).some((p) => p.connectionIds.length > 0))!
+    const rows = connectionRows(board, emptyLayer(board.id))
+    const pair = bundleGroups(board, [], [], []).find((p) => p.connectionIds.length > 0)!
+    const inPair = filterConnections(rows, { query: '', mode: 'all' }, { a: pair.a, b: pair.b })
+    const none = filterConnections(rows, { query: 'zzzz-no-such-word', mode: 'all' }, { a: pair.a, b: pair.b })
+    const word = filterConnections(rows, { query: inPair[0]!.label, mode: 'all' }, { a: pair.a, b: pair.b })
+    expect(none).toEqual([])
+    expect(word.length).toBeGreaterThan(0)
+    expect(word.length).toBeLessThanOrEqual(inPair.length)
+  })
 })
