@@ -556,7 +556,8 @@ export const COMMANDS: readonly Command[] = [
     group: 'Selection',
     label: 'Delete',
     icon: Trash2,
-    keys: ['Backspace', 'Delete'],
+    // Cmd+X deletes and never copies: there is no paste, and Undo brings the item back.
+    keys: ['Backspace', 'Delete', 'Mod+X'],
     visible: (c) => onMap(c) && deletable(c) !== undefined,
     run: (c) => {
       const s = deletable(c)
@@ -565,6 +566,26 @@ export const COMMANDS: readonly Command[] = [
       else if (s.type === 'mark') c.dispatch({ type: 'markDeleted', id: s.id })
       else c.dispatch({ type: 'proposalDeleted', id: s.id })
       deletedToast(s.type === 'link' ? 'Link deleted' : s.type === 'mark' ? 'Mark deleted' : 'Part deleted', c.dispatch)
+    },
+  },
+  {
+    // The agent's parts and connections cannot be deleted. The key says so, and offers the note that asks for a change.
+    id: 'selection.cannotDelete',
+    group: 'Selection',
+    label: 'Explain why this cannot be deleted',
+    icon: Trash2,
+    keys: ['Backspace', 'Delete', 'Mod+X'],
+    unlisted: true,
+    sheet: false,
+    visible: (c) => onMap(c) && selected(c) !== undefined && deletable(c) === undefined,
+    run: (c) => {
+      const s = selected(c)
+      if (!s) return
+      const what = s.type === 'component' ? 'part' : 'connection'
+      toast(`Your agent made this ${what}. Add a note to ask for a change.`, {
+        id: 'cannot-delete',
+        action: { label: 'Add a note', onClick: () => commandById('note.add').run(c) },
+      })
     },
   },
   {
