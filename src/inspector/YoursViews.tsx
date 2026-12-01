@@ -1,9 +1,10 @@
 import { clsx } from 'clsx'
 import { Circle, Link2, MoveUpRight, Pen, Square, SquarePlus, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react'
-import { Fragment, useContext, useState, type ReactNode } from 'react'
+import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { useAppDispatch, useAppStore } from '../app/store'
+import { useUi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { describeMarkFor } from '../feedback/build'
@@ -32,6 +33,7 @@ function SavedField({
   multiline = false,
   bare = false,
   inline = false,
+  focusOnAsk = false,
   onSave,
 }: {
   label: string
@@ -43,8 +45,18 @@ function SavedField({
   bare?: boolean
   /** One line in a row's value column, with no label of its own. */
   inline?: boolean
+  /** The note command (C) moves focus here, as it does to the composer of a part. */
+  focusOnAsk?: boolean
   onSave: (value: string) => void
 }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const asked = useUi((u) => u.composer)
+  const lastAsked = useRef(asked)
+  useEffect(() => {
+    if (asked === lastAsked.current) return
+    lastAsked.current = asked
+    if (focusOnAsk) field.current?.focus()
+  }, [asked, focusOnAsk])
   const [draft, setDraft] = useState(value)
   const [shown, setShown] = useState(value)
   // A change from elsewhere, such as undo, replaces the draft.
@@ -69,6 +81,7 @@ function SavedField({
       {multiline ? (
         <textarea
           {...common}
+          ref={field}
           className={styles.textarea}
           rows={3}
           onChange={(e) => setDraft(e.target.value)}
@@ -284,6 +297,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
           label="Note"
           bare
           placeholder="What should the agent do with this?"
+          focusOnAsk
           value={mark.note ?? ''}
           max={LAYER_LIMITS.noteText}
           multiline

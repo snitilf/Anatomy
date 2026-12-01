@@ -138,7 +138,8 @@ describe('phone View commands', () => {
 
 describe('unified command naming', () => {
   it('unifies navigation command naming across Board and Overview in the Go to group', () => {
-    expect(commandById('goto.board').label).toBe('Go to Board')
+    expect(commandById('goto.board').label).toBe('Clear selection')
+    expect(commandById('goto.board').group).toBe('Selection')
     expect(commandById('view.overview').label).toBe('Go to Overview')
     expect(commandById('view.map').label).toBe('Go to Map')
     expect(commandById('goto.review').label).toBe('Go to Review')
@@ -386,5 +387,99 @@ describe('Show on Overview for a bundle', () => {
     commandById('selection.overview').run(ctx)
     expect(overviewMemory(board.id).between).toBeUndefined()
     expect(overviewMemory(board.id).tab).toBe('parts')
+  })
+})
+
+describe('the key review', () => {
+  const key = (k: string, extra: { meta?: boolean; shift?: boolean } = {}) => ({
+    key: k,
+    code: '',
+    metaKey: extra.meta ?? false,
+    ctrlKey: false,
+    shiftKey: extra.shift ?? false,
+    altKey: false,
+  })
+  const takes = (id: string, k: string) => commandById(id).keys?.some((keys) => matches(keys, key(k))) ?? false
+
+  afterEach(() => vi.mocked(toast).mockClear())
+
+  it('opens the command menu with / on the map only, and not in a text field', () => {
+    const slash = commandById('menu.slash')
+    expect(slash.unlisted).toBe(true)
+    expect(slash.inFields).toBeUndefined()
+    expect(takes('menu.slash', '/')).toBe(true)
+    const map = makeContext({ hasBoard: true, view: 'map' }).ctx
+    expect(isEnabled(slash, map)).toBe(true)
+    expect(isEnabled(slash, makeContext({ hasBoard: true, view: 'overview' }).ctx)).toBe(false)
+    slash.run(map)
+    expect(map.uiApi.store.getState().menuOpen).toBe(true)
+  })
+
+  it('shows a toast for Cmd+S, in a field too', () => {
+    const save = commandById('save.note')
+    expect(save.inFields).toBe(true)
+    expect(save.unlisted).toBe(true)
+    expect(save.sheet).toBe(false)
+    expect(takes('save.note', 's')).toBe(false)
+    expect(save.keys?.some((k) => matches(k, key('s', { meta: true })))).toBe(true)
+    save.run(makeContext({ hasBoard: true, view: 'map' }).ctx)
+    expect(toast).toHaveBeenCalledWith('Anatomy saves every change.', { id: 'saved' })
+  })
+
+  it('brings a table to the front with 1, 2 and 3 on the Overview only', () => {
+    const overview = makeContext({ hasBoard: true, view: 'overview' }).ctx
+    const map = makeContext({ hasBoard: true, view: 'map' }).ctx
+    const tabs = [
+      ['overview.tab.parts', '1', 'Parts'],
+      ['overview.tab.connections', '2', 'Connections'],
+      ['overview.tab.questions', '3', 'Questions'],
+    ] as const
+    for (const [id, k, label] of tabs) {
+      expect(commandById(id).label).toBe(label)
+      expect(takes(id, k)).toBe(true)
+      expect(isEnabled(commandById(id), overview)).toBe(true)
+      expect(isEnabled(commandById(id), map)).toBe(false)
+    }
+    // Shift+1 stays the fit key.
+    expect(matches('1', key('1', { shift: true }))).toBe(false)
+  })
+
+  it('shows the sidebar key on the Overview too', () => {
+    expect(isEnabled(commandById('sidebar.toggle'), makeContext({ hasBoard: true, view: 'overview' }).ctx)).toBe(true)
+  })
+
+  it('offers Add note for a part and a connection, and not for a bundle, a link or a new part', () => {
+    const note = commandById('note.add')
+    const on = (selection: NonNullable<CommandContext['state']['selection']>) => {
+      const { ctx } = makeContext({ hasBoard: true, view: 'map' })
+      return isEnabled(note, { ...ctx, state: { ...ctx.state, selection } })
+    }
+    expect(on({ type: 'component', id: board.components[0]!.id })).toBe(true)
+    expect(on({ type: 'mark', id: 'm1' })).toBe(true)
+    expect(on({ type: 'link', id: 'l1' })).toBe(false)
+    expect(on({ type: 'proposal', id: 'p1' })).toBe(false)
+    expect(on({ type: 'bundle', id: 'a|b', a: 'a', b: 'b' })).toBe(false)
+  })
+
+  it('gives no two commands that can be visible together the same key, unless enabled apart', () => {
+    const states = [
+      makeContext({ hasBoard: true, view: 'map' }).ctx,
+      makeContext({ hasBoard: true, view: 'overview' }).ctx,
+      makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id }).ctx,
+      makeContext({ hasBoard: true, view: 'overview', selectedPart: board.components[0]!.id }).ctx,
+      makeContext({ hasBoard: false }).ctx,
+    ]
+    for (const ctx of states) {
+      const taken = new Map<string, string>()
+      for (const command of COMMANDS) {
+        if (!isEnabled(command, ctx)) continue
+        for (const keys of command.keys ?? []) {
+          const other = taken.get(keys)
+          // Escape is the one key several commands share: the first enabled one in the list wins, by design.
+          if (keys !== 'Escape') expect(other, `${command.id} and ${other} both take ${keys}`).toBeUndefined()
+          taken.set(keys, command.id)
+        }
+      }
+    }
   })
 })

@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight, CircleDashed, Diff, Eye, GitCommitHorizontal, Search, Send, X } from 'lucide-react'
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { WatchedPath } from '../app/WatchBadge'
 import { useWatched } from '../app/watched'
@@ -22,8 +22,8 @@ import { StatusGlyph } from '../status/StatusGlyph'
 import type { ItemState } from '../status/state'
 import { useOverviewActions } from './actions'
 import { ConnectionsSection } from './ConnectionsSection'
-import { overviewMemory, rememberRow, rememberScroll } from './memory'
-import { changeCounts, changeLine, isGoalClamped, partGroups, plural, questionGroups, responseLine, type PartFilter } from './model'
+import { onOverviewTab, overviewMemory, rememberRow, rememberScroll } from './memory'
+import { changeCounts, changeLine, connectionRows, isGoalClamped, partGroups, plural, questionGroups, responseLine, tabCounts, type PartFilter } from './model'
 import styles from './Overview.module.css'
 import { PartsSection } from './PartsSection'
 import { QuestionsSection } from './QuestionsSection'
@@ -39,7 +39,6 @@ interface Need {
 
 type Tab = 'parts' | 'connections' | 'questions'
 
-const TABS: readonly Tab[] = ['parts', 'connections', 'questions']
 const LESSON_SET: ReadonlySet<string> = new Set(LESSON_IDS)
 const SELECTABLE: ReadonlySet<string> = new Set(['component', 'proposal', 'relationship', 'link'])
 
@@ -88,6 +87,18 @@ export function OverviewPage() {
     overviewMemory(boardId).tab = next
     setTabState(next)
   }
+
+  // The tab commands (keys 1, 2, 3) bring a table to the front. The row that had focus is about to go, so the page keeps it for the next key.
+  useEffect(
+    () =>
+      onOverviewTab(() => {
+        const memory = overviewMemory(boardId)
+        setTabState(memory.tab)
+        setBetweenState(memory.between)
+        page.current?.focus({ preventScroll: true })
+      }),
+    [boardId],
+  )
 
   // Back at the page: the scroll position returns, and focus goes to the row the user left from.
   useLayoutEffect(() => {
@@ -138,13 +149,11 @@ export function OverviewPage() {
   ]
   const needs = wanted.filter((n): n is Need => n !== undefined)
   const showNeeds = needs.length > 0 || unsent > 0
-  const partTotal = groups.reduce((n, g) => n + g.rows.length, 0)
-  const connectionTotal = board.relationships.length + layer.links.length
-  const questionTotal = board.items.length
+  const shown = tabCounts(groups, connectionRows(board, layer), questions, filter, between)
   const tabOptions: readonly SegmentedOption<Tab>[] = [
-    { value: 'parts', label: 'Parts', count: partTotal, controls: 'ov-panel' },
-    { value: 'connections', label: 'Connections', count: connectionTotal, controls: 'ov-panel' },
-    { value: 'questions', label: 'Questions', count: questionTotal, controls: 'ov-panel' },
+    { value: 'parts', label: 'Parts', count: shown.parts, controls: 'ov-panel' },
+    { value: 'connections', label: 'Connections', count: shown.connections, controls: 'ov-panel' },
+    { value: 'questions', label: 'Questions', count: shown.questions, controls: 'ov-panel' },
   ]
 
   const select = (next: RowSelection) => dispatch({ type: 'select', selection: next })
@@ -159,15 +168,6 @@ export function OverviewPage() {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const target = event.target as HTMLElement
     if (target.matches('input, textarea, [contenteditable="true"]')) return
-    const index = ['1', '2', '3'].indexOf(event.key)
-    if (index >= 0 && !event.shiftKey) {
-      const next = TABS[index]
-      if (!next) return
-      setTab(next)
-      // The row that had focus is about to go, so the page keeps it for the next key.
-      page.current?.focus({ preventScroll: true })
-      return
-    }
     if (event.key === 'Escape') {
       if (selection) dispatch({ type: 'select', selection: undefined })
       return

@@ -175,6 +175,39 @@ for (const win of WINDOWS) {
       await expect(page.getByTestId('overview')).toBeFocused()
     })
 
+    test('on the Overview a click on a row opens the drawer, the row keys leave it alone, and Escape closes it before it clears the row', async ({ page }) => {
+      await open(page, HARNESS)
+      await page.getByRole('tab', { name: 'Overview' }).click()
+      const overview = page.getByTestId('overview')
+      await expect(overview).toBeVisible()
+      await expect(drawer(page)).toBeHidden()
+      const rows = overview.getByRole('option')
+      const picked = rows.nth(1)
+      const name = ((await picked.innerText()) ?? '').split('\n')[0]!.trim()
+      await picked.click()
+      await expect(drawer(page)).toBeVisible()
+      await expect(picked).toHaveAttribute('aria-selected', 'true')
+      // The row beside the drawer is still on screen.
+      const [rowBox, drawerBox] = await Promise.all([picked.boundingBox(), drawer(page).boundingBox()])
+      expect(rowBox!.x).toBeLessThan(drawerBox!.x)
+      await expect(overview.getByText(name, { exact: true }).first()).toBeVisible()
+      // J moves the selection, and the open drawer stays and follows.
+      await page.keyboard.press('j')
+      await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true')
+      await expect(drawer(page)).toBeVisible()
+      // Escape closes the drawer first and keeps the row.
+      await page.keyboard.press('Escape')
+      await expect(drawer(page)).toBeHidden()
+      await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true')
+      // With the drawer shut, K and J never open it.
+      await page.keyboard.press('k')
+      await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true')
+      await expect(drawer(page)).toBeHidden()
+      // The second Escape clears the selection.
+      await page.keyboard.press('Escape')
+      await expect(overview.locator('[role="option"][aria-selected="true"]')).toHaveCount(0)
+    })
+
     test('Escape closes the drawer and keeps the part, then clears it, and focus goes back to the toggle', async ({ page }) => {
       await open(page, HARNESS)
       await card(page, 'you').click()

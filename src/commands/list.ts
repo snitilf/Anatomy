@@ -54,7 +54,7 @@ import { copyText } from '../app/clipboard'
 import { trailOf } from '../app/crumbs'
 import { frameBundle } from '../canvas/bundleFrame'
 import { showView } from '../app/viewActions'
-import { revealRow, showPair } from '../overview/memory'
+import { revealRow, showOverviewTab, showPair } from '../overview/memory'
 import { setThemeMode, getThemeMode, type ThemeMode } from '../theme/theme'
 import { hasChanges, pendingAnswers, reviewCounts, stepAnswer } from '../notes/review'
 import { laidOutApart, tidyLayout } from '../layer/places'
@@ -81,6 +81,9 @@ const deletable = (c: CommandContext) => {
   const s = selected(c)
   return s && (s.type === 'link' || s.type === 'mark' || s.type === 'proposal') ? s : undefined
 }
+
+/** Selections with no note field in the sidebar: a bundle, a link of the user, and a new part of the user. */
+const NO_NOTE_FIELD = new Set(['bundle', 'link', 'proposal'])
 
 /** The box around the selection on the map. */
 const selectionBox = (c: CommandContext) => {
@@ -217,6 +220,32 @@ export const COMMANDS: readonly Command[] = [
     unlisted: true,
     inFields: true,
     run: (c) => c.uiApi.setMenuOpen(!c.ui.menuOpen),
+  },
+  {
+    // On the map the slash opens the menu. The Overview keeps it for the filter, and a text field keeps it for typing.
+    id: 'menu.slash',
+    group: 'Help',
+    label: 'Open command menu',
+    icon: Search,
+    keys: ['/'],
+    unlisted: true,
+    sheet: false,
+    visible: onMap,
+    run: (c) => c.uiApi.setMenuOpen(true),
+  },
+  {
+    // Nothing is saved by hand, so the browser's own save dialog has nothing to offer.
+    id: 'save.note',
+    group: 'Help',
+    label: 'Save',
+    icon: Download,
+    keys: ['Mod+S'],
+    unlisted: true,
+    sheet: false,
+    inFields: true,
+    run: () => {
+      toast('Anatomy saves every change.', { id: 'saved' })
+    },
   },
   {
     id: 'send',
@@ -374,8 +403,8 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     id: 'goto.board',
-    group: 'Go to',
-    label: 'Go to Board',
+    group: 'Selection',
+    label: 'Clear selection',
     icon: ArrowLeft,
     keys: ['Escape'],
     sheet: false,
@@ -401,6 +430,33 @@ export const COMMANDS: readonly Command[] = [
     keys: ['/'],
     visible: (c) => hasBoard(c) && c.ui.view === 'overview',
     run: () => document.querySelector<HTMLInputElement>('[data-overview-filter]')?.focus(),
+  },
+  {
+    id: 'overview.tab.parts',
+    group: 'Go to',
+    label: 'Parts',
+    icon: LayoutList,
+    keys: ['1'],
+    visible: (c) => hasBoard(c) && c.ui.view === 'overview',
+    run: (c) => showOverviewTab(c.state.board?.id ?? '', 'parts'),
+  },
+  {
+    id: 'overview.tab.connections',
+    group: 'Go to',
+    label: 'Connections',
+    icon: LayoutList,
+    keys: ['2'],
+    visible: (c) => hasBoard(c) && c.ui.view === 'overview',
+    run: (c) => showOverviewTab(c.state.board?.id ?? '', 'connections'),
+  },
+  {
+    id: 'overview.tab.questions',
+    group: 'Go to',
+    label: 'Questions',
+    icon: LayoutList,
+    keys: ['3'],
+    visible: (c) => hasBoard(c) && c.ui.view === 'overview',
+    run: (c) => showOverviewTab(c.state.board?.id ?? '', 'questions'),
   },
   {
     id: 'view.map',
@@ -482,17 +538,19 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['question', 'comment'],
     visible: hasBoard,
     // On the Overview a note belongs to the part under focus, so the key needs a part row.
-    enabled: (c) => (onMap(c) && selected(c)?.type !== 'bundle') || overviewRow() !== undefined,
+    enabled: (c) => (onMap(c) && !NO_NOTE_FIELD.has(selected(c)?.type ?? '')) || overviewRow() !== undefined,
     run: (c) => {
       const row = c.ui.view === 'overview' ? overviewRow() : undefined
       if (row) {
         c.dispatch({ type: 'select', selection: row })
         showView(c.uiApi, c.state.board?.id, 'map')
       }
+      // A sidebar that was shut, or on another tab, has no note field yet: the ask comes after it mounts.
+      const ready = (onMid() ? c.ui.drawer : c.ui.sidebar.open) && c.ui.tab === 'details'
       c.uiApi.setSidebarOpen(true)
       c.uiApi.setTab('details')
       // After the map is in front and the note field is there for the part.
-      if (row) requestAnimationFrame(() => c.uiApi.askComposer())
+      if (row || !ready) requestAnimationFrame(() => c.uiApi.askComposer())
       else c.uiApi.askComposer()
     },
   },

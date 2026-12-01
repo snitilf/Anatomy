@@ -35,13 +35,13 @@ describe('the shortcut sheet', () => {
     const row = sheet.getAllByText('Close or go back')
     expect(row).toHaveLength(1)
     expect(row[0]?.parentElement?.textContent).toBe('Close or go backEsc')
-    for (const label of ['Back to Select', 'Hide sidebar', 'Go to Board', 'Close walkthrough']) expect(labels(sheet)).not.toContain(label)
+    for (const label of ['Back to Select', 'Hide sidebar', 'Clear selection', 'Close walkthrough']) expect(labels(sheet)).not.toContain(label)
   })
 
   it('names the sections in order and ends with the mouse', () => {
     const sheet = renderSheet()
     const headings = sheet.getAllByRole('heading', { level: 3, hidden: true }).map((h) => h.textContent)
-    expect(headings).toEqual(['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Mouse and trackpad'])
+    expect(headings).toEqual(['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Overview', 'Mouse and trackpad'])
   })
 
   it('shows one redo key for this platform, never both', () => {

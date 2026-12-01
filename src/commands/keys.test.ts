@@ -73,8 +73,11 @@ describe('the command list', () => {
         const other = seen.get(k)
         // Escape and the arrows are shared by commands that are never on together: a tool, the selection, a walkthrough.
         // Delete and its explanation split the selection between them: the user's things and the agent's.
+        // The slash opens the menu on the map and filters the parts on the Overview: one view is in front at a time.
+        const slashPair = k === '/' && other === 'menu.slash' && c.id === 'overview.filter'
         const deletePair = other === 'selection.delete' && c.id === 'selection.cannotDelete'
-        if (other !== undefined && !deletePair && !['Escape', 'ArrowRight', 'ArrowLeft'].includes(k)) throw new Error(`${k} is used by ${other} and ${c.id}`)
+        if (other !== undefined && !deletePair && !slashPair && !['Escape', 'ArrowRight', 'ArrowLeft'].includes(k))
+          throw new Error(`${k} is used by ${other} and ${c.id}`)
         seen.set(k, c.id)
       }
     }
