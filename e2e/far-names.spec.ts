@@ -219,12 +219,12 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
   })
 
   test('keyboard: a name left off the map shows while it has focus, and Enter zooms into its group', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 1024, height: 576 })
     // At this size one group of this board has no free place for its name.
-    await open(page, 'e2e/fixtures/worst-text.board.json')
+    await open(page, 'e2e/fixtures/sixty-parts.board.json')
     const map = page.locator('[data-detail]')
     await expect(map).toHaveAttribute('data-detail', 'far')
-    const name = page.locator('button[data-far-label]').filter({ has: page.getByText('認証と課金') })
+    const name = page.locator('button[data-far-label]').filter({ has: page.getByText('Data', { exact: true }) })
     await expect(name).toHaveCSS('opacity', '0')
     await page.keyboard.press('Tab')
     await name.focus()
