@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { CircleHelp, Pencil, StickyNote, Trash2 } from 'lucide-react'
+import { CircleHelp, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -23,6 +23,7 @@ import { answerFor, targetItems } from './answers'
 import { formatKeys } from '../commands/keys'
 import { Group, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
+import { NOTE_ICON } from './markIcons'
 import { partName, shortDate } from './names'
 import styles from './notes.module.css'
 import { usePanel } from './panelContext'
@@ -269,7 +270,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   const handOn = useHandFocusOn(itemRef)
   const [editing, setEditing] = useState(false)
   const status = noteStatus(board, note)
-  const Icon = note.kind === 'note' ? StickyNote : CircleHelp
+  const Icon = note.kind === 'note' ? NOTE_ICON : CircleHelp
   const kind = note.kind === 'note' ? 'Note' : 'Question'
   const isRecent = recentNoteId === note.id
   const flashing = isRecent && !prefersStillness()
