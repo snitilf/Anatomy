@@ -3,8 +3,9 @@
 The glossary defines the words this page uses for the parts of Anatomy: [GLOSSARY.md](GLOSSARY.md).
 
 Anatomy is a static browser app.
-It has no server code and no accounts.
-It makes no network calls after the page loads.
+It has no accounts.
+The only server code is a small bridge in the local server (see [With the bridge](#with-the-bridge)).
+After the page loads, no request leaves `127.0.0.1`.
 All board processing happens in the browser tab.
 
 ## Two layers of data
@@ -345,7 +346,7 @@ Send to agent (`src/app/SendMenu.tsx`) is the primary action of the top bar, on 
 It opens a popover that shows what will go, writes `.anatomy/feedback.json`, and copies a short prompt.
 If the user opened the board as a file or as an example, the app downloads `feedback.json` instead, and the prompt says that the file is in the Downloads folder.
 The copy starts first, inside the press, because browsers allow a copy only there.
-The app writes the agent files (see [Project folder](#open-folder-chrome-and-edge)) on the first send.
+The app writes the agent files (see [Open folder](#open-folder)) on the first send.
 
 ### The feedback file
 
@@ -423,9 +424,16 @@ The app loads this code only when the user saves a picture.
 There is one workspace for each project.
 The app can keep the workspace in two ways.
 
-### Open folder (Chrome and Edge)
+### Open folder
 
-The user opens the project with **Open folder**, which uses the File System Access API.
+The user opens the project with **Open folder**.
+The app chooses how by feature and never by the name of a browser (ADR 0008):
+
+1. When the browser has a folder picker (`showDirectoryPicker`), the app uses it.
+2. Otherwise, when the page was served with a bridge, the user pastes the path of the project, and the bridge reads and writes the files.
+3. Otherwise (the hosted copy, or a plain file server, in a browser with no picker), the user opens a board file.
+
+Both folder paths give the same `Folder` object to the rest of the app, so watching, saving, sending, and revisions work the same.
 The app uses these files in the folder:
 
 | File | Written by | Purpose |
@@ -440,9 +448,11 @@ The app uses these files in the folder:
 | `.anatomy/anatomy.mjs` | The app | The `anatomy` tool that checks and edits a board. |
 | `.anatomy/patch.json`, `.anatomy/board.prev.json` | The agent, then `apply` | The last patch, and the board before it. |
 
-The app keeps the folder handle in IndexedDB.
+The app keeps the folder handle in IndexedDB, or the path that the user typed when it uses the bridge.
 After a reload, the app opens the folder again if the browser still allows it.
 Otherwise, it shows "Reopen" with the folder name, because the browser needs a click to ask again.
+With the bridge, no click is needed: the app opens the typed path again.
+When that folder is gone, the app shows the start screen.
 If `board.json` is missing, the app says so and offers **Copy prompt** and **How to make a board**.
 
 While the page is visible, the app looks at `board.json` every 2 seconds, and while the page is hidden, every 10 seconds.
@@ -476,6 +486,49 @@ A board that is too large is reported like any other board that cannot open.
 A layer that is too large stops the board from opening and is left as it is.
 A helper file that is too large is taken to be the user's own, and is kept.
 
+#### With the bridge
+
+Anatomy always runs from a small server on the user's own computer: `npm run dev`, or `node serve.mjs` from the release zip.
+That server has a bridge: a few endpoints that read and write the `.anatomy` folder of a project, for the page it serves and for nothing else.
+The code is `scripts/release/bridge.mjs`.
+`serve.mjs` and the Vite plugin in `scripts/lib/bridge.ts` (the dev server and the preview server) both use it.
+In the app, `src/workspace/bridge.ts` gives the endpoints the same `Folder` interface as the picker, and `src/app/FolderPathDialog.tsx` asks for the path.
+
+Every rule below has a test in `scripts/bridge.test.ts`.
+
+| Rule | How |
+| --- | --- |
+| Only the page the server served can call it | Each server run makes a token of 32 random bytes (hex). The server writes it into the HTML it serves as `<meta name="anatomy-bridge" content="...">`. Every bridge request must send it in the header `X-Anatomy-Bridge`. The compare is constant-time. Another site cannot read the HTML, and a custom header makes the browser ask first (a preflight), which the bridge refuses. |
+| No other host name reaches it (DNS rebinding) | `Host` must be `127.0.0.1:<port>` or `localhost:<port>`, with the port the socket listens on. The remote address must be loopback. |
+| No other site reaches it | When `Origin` is present it must be `http://127.0.0.1:<port>` or `http://localhost:<port>`. When `Sec-Fetch-Site` is present it must be `same-origin`. The bridge never sends an `Access-Control-Allow-*` header and answers `OPTIONS` with 405. |
+| The page cannot be framed | The server sends `X-Frame-Options: DENY` with the HTML. |
+| A path never leaves `.anatomy` | The page never sends a file path. It sends a root id (16 random bytes, given by `open`) and a name. The name must be in the allow list: `board.json`, `layer.json`, `layer.backup.json`, `feedback.json`, `README.md`, `anatomy.mjs`, `board.schema.json`, or `guide/<topic>.md` where the topic matches `^[a-z0-9]+(?:-[a-z0-9]+)*\.md$`. Anything else is 400. The list is written out in the bridge, not built from the request. |
+| A link on disk cannot lead out | `.anatomy`, `.anatomy/guide` and the file are checked with `lstat`: a symbolic link is refused (403), and so is a file with more than one hard link. The real path of the folder that holds the file must start with the real path of the root plus a separator. |
+| The app never writes the board | `PUT` of `board.json` is 403. The agent writes the board; the app only reads it. |
+| Size | A read or a write over 16,000,000 bytes is 413, checked before the bytes are read. The page still applies its own smaller limit for each file (`readLimit`). |
+| A write is whole or absent | The bridge writes `<name>.<random>.tmp` in the same folder and renames it. On any error it removes the temporary file. |
+| The files are data | The bridge returns bytes as `text/plain; charset=utf-8` with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. The page parses them with the same Zod schemas as today. Nothing is ever executed or served as a page. |
+| The connect rule opens only for the bridge | The built `index.html` on disk keeps `connect-src 'none'`. Only the HTML that a bridge server sends has `connect-src 'self'`. The hosted copy has no bridge and keeps `'none'`. |
+| Limits | At most 16 open roots; the oldest is dropped. Methods other than `GET`, `POST`, `PUT` are 405. |
+
+What the bridge does not defend against: another program of the same user on the same computer.
+Such a program can already read the user's files, so the bridge gives it nothing new.
+
+All endpoints are under `/__anatomy/bridge`.
+All need the token header.
+Errors are JSON `{ "error": "<code>" }`.
+
+| Method and path | Body | Answer |
+| --- | --- | --- |
+| `GET /__anatomy/bridge` | | 204. The page uses it to check that the token still works. |
+| `POST /__anatomy/bridge/open` | `{ "path": "<what the user typed>" }` | 200 `{ "root": "<id>", "name": "<folder name>" }`. The bridge trims the path, turns a leading `~` into the home folder, needs an absolute path (`400 not-absolute`), takes its real path, and needs a folder (`404 missing`, `400 not-a-folder`). |
+| `GET /__anatomy/bridge/stat?root=&name=` | | 200 `{ "lastModified": <ms>, "size": <bytes> }`, or `404 missing`. |
+| `GET /__anatomy/bridge/file?root=&name=` | | 200 with the text and the header `X-Anatomy-Modified: <ms>`, or `404 missing`, `413 too-large`. |
+| `PUT /__anatomy/bridge/file?root=&name=` | the text | 204. Creates `.anatomy` and `.anatomy/guide` when they are missing. `403 read-only` for `board.json`, `413 too-large`. |
+
+Other codes: `403 forbidden` (token, host, origin, link), `400 bad-name`, `404 no-root` (the id is unknown, for example after the server restarted).
+When the app gets `403` or `no-root`, it says "Anatomy was restarted. Reload this page."
+
 ### The anatomy tool
 
 `anatomy.mjs` is `bin/anatomy.ts` and everything it imports, bundled into one file of about 170 KB.
@@ -498,7 +551,7 @@ End-to-end tests build the app with `vite build --mode e2e`.
 That build includes `src/workspace/testFolder.ts`, a folder kept in `localStorage` that stands in for the folder picker when a test sets the key `anatomy:test-folder`.
 Every other build leaves it out.
 
-### This browser (other browsers, examples, single files)
+### This browser (examples and single files)
 
 The user opens a board file or an example.
 The app keeps the board and its layer in IndexedDB, with the board ID as the key.
@@ -558,12 +611,13 @@ What works on the hosted copy, checked in Chrome:
 
 - **Examples and files.** Every example opens, and so does a board file you pick.
   Notes, links, drawings, undo and redo, and your layer are kept in this browser.
-- **Open folder.** Chrome and Edge open the project folder from the https page.
+- **Open folder.** A browser with a folder picker opens the project folder from the https page.
   Anatomy reads the folder and writes only inside `.anatomy`.
+  The hosted copy has no bridge, so a browser with no picker opens a board file instead.
 - **Copy prompt and Send.** Both copy the prompt to the clipboard.
   With a folder open, Send writes `.anatomy/feedback.json` and the agent files.
   With an example or a file, Send downloads `feedback.json`.
-- **Other browsers.** They open examples and files, and Send downloads `feedback.json`.
+- **Browsers with no folder picker.** They open examples and files, and Send downloads `feedback.json`.
 
 The browser keeps work for each site, so work on the hosted copy is not in a copy that runs on `127.0.0.1`.
 Your agent still runs on your machine.
@@ -574,12 +628,13 @@ It reads `.anatomy/` in your folder, or the file that Send downloaded.
 A tag that starts with `v` runs `.github/workflows/release.yml`.
 It stops at once when the tag is not `v` plus `version` in `package.json`, or when `docs/release-notes/<version>.md` is missing.
 Then it runs the same gates as CI, builds the app again without the `e2e` mode, and zips one folder, `anatomy-<version>`.
-`scripts/package-release.ts` makes that folder from `dist/`, `scripts/release/serve.mjs`, and `scripts/release/README-run.txt`.
+`scripts/package-release.ts` makes that folder from `dist/`, `scripts/release/serve.mjs`, `scripts/release/bridge.mjs`, and `scripts/release/README-run.txt`.
 The workflow unzips the result, starts the server, and checks that the page loads, before it creates the GitHub Release with the notes file.
 
 A page that uses ES modules does not run from `file://`, so the zip needs a server.
-`serve.mjs` is one file with no packages, so the only requirement is Node.js.
-It listens on `127.0.0.1` only, serves `GET` and `HEAD`, and answers 404 for any path that leaves the build folder.
+`serve.mjs` and `bridge.mjs` are two files with no packages, so the only requirement is Node.js.
+`serve.mjs` listens on `127.0.0.1` only, serves `GET` and `HEAD`, and answers 404 for any path that leaves the build folder.
+It hands every request to the bridge first, and it sends `index.html` through `page()` of the bridge, which adds the token and opens `connect-src` to `'self'`.
 `docs/release-checklist.md` lists what a person checks before tagging.
 
 ## Safety
@@ -589,7 +644,8 @@ The app has these safety rules:
 - The app renders board text as React text nodes.
   A small local parser reads the Markdown subset and never uses `innerHTML`.
 - The app shows paths in references as text and never opens them.
-- The app makes no network requests after the page loads, except for its own files from the same origin.
+- The app makes no network requests after the page loads, except for its own files from the same origin and, where a bridge serves the page, the bridge of that same server.
+  No request leaves `127.0.0.1`.
   Inter is bundled with the app.
 - The built app carries a Content Security Policy in a meta tag: `default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
   The build adds it (`scripts/lib/csp.ts`), and the dev server does not have it.

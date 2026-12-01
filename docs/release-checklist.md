@@ -2,7 +2,7 @@
 
 Tick every box before you tag a version.
 The automated checks cover almost everything.
-Three things need a person: the real folder picker, the tab icon, and the zip on a computer that did not build it.
+Four things need a person: the real folder picker, the folder bridge in a browser that CI does not run, the tab icon, and the zip on a computer that did not build it.
 
 ## Gates
 
@@ -10,9 +10,8 @@ Three things need a person: the real folder picker, the tab icon, and the zip on
 - [ ] `npm run check`, `npm run build`, and `npm run schema` pass, and `git diff --exit-code -- schema/` shows nothing.
 - [ ] The browser suite passes: `npm run test:e2e`.
 - [ ] The frame-time gate holds on a quiet machine: `npx playwright test e2e/performance.spec.ts --workers=1`.
-- [ ] The journey passes in WebKit and in Firefox: `npm run test:browsers`.
+- [ ] The journey and the folder bridge pass in WebKit and Firefox: `npm run test:browsers` (CI runs them too).
   Run `npx playwright install webkit firefox` once first.
-  CI does not run these two browsers.
 - [ ] `version` in `package.json` is the version you are about to tag, and `docs/release-notes/<version>.md` exists and is true.
 
 ## The zip
@@ -30,9 +29,10 @@ The icon has one color for every tab bar, so a person must check where the brows
 
 - [ ] The tab icon reads in a normal and in a private window, in light and dark, in two browsers.
 
-## The real folder picker
+## The folder: the real picker and the bridge
 
 The browser tests use a stand-in folder, so only a person can check the native picker.
+Steps 9 to 11 check the bridge in browsers that have no picker.
 Do this in Chrome, against the page that `serve.mjs` serves.
 Then do steps 1 to 4 again in Edge if you have it.
 
@@ -62,8 +62,12 @@ cp e2e/fixtures/refund-approval.board.json /tmp/refund-board.json
   It reports a valid board.
 - [ ] 8. Click **Open folder** again and cancel the picker.
   Nothing changes and there is no error.
-- [ ] 9. Open the page in Firefox or Safari.
-  The page says that the browser cannot open folders, and **Open file** works.
+- [ ] 9. Open the page in a browser with no folder picker (Safari, Firefox, or Brave with default settings).
+  Click **Open folder**, paste the path of /tmp/anatomy-check, and do steps 2 to 7 again.
+- [ ] 10. Brave has no CI runner.
+  In Brave, check: Open folder by path, a note is saved to `.anatomy/layer.json`, a new revision of the board opens, Send to agent writes `.anatomy/feedback.json`.
+- [ ] 11. Stop the server and start it again.
+  The open page says "Anatomy was restarted. Reload this page." on the next save, and a reload opens the folder again.
 
 Clean up with `rm -rf /tmp/anatomy-check /tmp/refund-board.json`.
 
