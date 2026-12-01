@@ -44,7 +44,7 @@ for (const [name, file] of [
     })
     await row!.hover()
     const lit = await page.evaluate(() =>
-      [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('--line-strong') && s.textContent.includes('data-edge')),
+      [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('var(--lit') && s.textContent.includes('data-edge')),
     )
     expect(lit).toBe(true)
     // Moving off the row clears it.

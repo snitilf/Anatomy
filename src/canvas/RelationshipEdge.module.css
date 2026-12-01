@@ -6,9 +6,9 @@
   transition: opacity 120ms var(--ease-out);
 }
 
-/* The pointer on a line draws it in the accent, like a selected one. */
+/* The pointer on a line lights it, like a selected one: in the hue of the group it leads to. */
 .line:hover :global(.react-flow__edge-path) {
-  stroke: var(--line-strong) !important;
+  stroke: var(--lit, var(--fg)) !important;
   stroke-width: 1.75px !important;
 }
 
@@ -98,7 +98,7 @@
 
 .pill[data-selected] {
   z-index: 1;
-  color: var(--line-strong);
+  color: var(--fg);
   font-weight: var(--weight-medium);
 }
 
@@ -163,7 +163,7 @@
 }
 
 .pill.mine[data-selected] {
-  color: var(--line-strong);
+  color: var(--yours-text);
 }
 
 /* Where a connection ran before the user moved its end: the agent's line, dimmed, under the user's. */
@@ -178,7 +178,7 @@
 }
 
 .pill[data-edited][data-selected] {
-  color: var(--line-strong);
+  color: var(--yours-text);
 }
 
 /*

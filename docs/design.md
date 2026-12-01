@@ -113,6 +113,11 @@ The lightest steps of the scales are close to Paper 50, so in light a card is se
 | Focus (keyboard) | 2px ring `--focus` with a 2px gap: `outline: var(--ring-width) solid var(--focus); outline-offset: var(--ring-gap)` | inset 2px ring `--focus` | filled: the same ring with the gap. Others: `box-shadow: var(--ring)` |
 
 Selection is an edge or a fill with no gap.
+In the far view a tile has no text and a 2px edge is under one pixel on screen, so a state is a fill.
+A tile on a step of a walkthrough is filled Coral (`--line-strong`), a selected tile is filled ink (`--accent`), and a tile that is both is Coral: the path wins.
+A lit line takes the hue of the group at the end it leads to, seen from the selected part, and the arrowhead takes the same hue.
+The line of a connection that is selected, hovered or focused takes the hue of its target.
+A line on the step of a walkthrough is Coral, and a line of the user stays Sky with its dash and dot.
 Focus is a ring, with a gap wherever the thing under it is ink.
 A selected row has twice the fill of a hovered row, a contrast of 1.13 in light and 1.12 in dark.
 
@@ -175,7 +180,7 @@ Dark, on `:root[data-theme='dark']`:
 | `--raised` | `#3c3a36` | Paper 800 |
 | `--hover`, `--active` | `rgb(236 235 232 / 0.05)`, `rgb(236 235 232 / 0.07)` | Graphite 100 |
 | `--border`, `--border-strong` | `rgb(236 235 232 / 0.09)`, `rgb(236 235 232 / 0.16)` | Graphite 100 |
-| `--card-edge` | `rgb(236 235 232 / 0.4)` | Graphite 100 |
+| `--card-edge` | `rgb(236 235 232 / 0.44)` | Graphite 100 |
 | `--group-edge` | `rgb(236 235 232 / 0.12)` | Graphite 100 |
 | `--card-shadow` | `0 1px 2px rgb(31 30 28 / 0.3)` | |
 | `--faded-label`, `--fade-line` | `75%`, `0.54` | |

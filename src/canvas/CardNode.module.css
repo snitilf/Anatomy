@@ -127,10 +127,16 @@
   background: color-mix(in srgb, var(--yours) 32%, var(--bg));
 }
 
-:global([data-far]) .card[data-highlighted],
 :global([data-far]) .card[data-selected] {
   background: var(--accent);
   border-color: var(--accent);
+  box-shadow: none;
+}
+
+/* After the selected rule: the path wins over the selection, as in the near view. */
+:global([data-far]) .card[data-highlighted] {
+  background: var(--line-strong);
+  border-color: var(--line-strong);
   box-shadow: none;
 }
 

@@ -54,10 +54,10 @@ function edgeRules(edges: readonly string[]): string {
   const quiet = '[data-hover-scope][data-labels="quiet"]'
   return `${stepBackRules(keep)}
 ${each(ids, '[data-hover-scope]', 'g')} { opacity: 1; }
-${each(ids, '[data-hover-scope]', 'g', ' .react-flow__edge-path')} { stroke: var(--line-strong) !important; stroke-width: 1.75px !important; }
+${each(ids, '[data-hover-scope]', 'g', ' .react-flow__edge-path')} { stroke: var(--lit, var(--fg)) !important; stroke-width: 1.75px !important; }
 ${each(ids, far, 'g')} { opacity: 1 !important; }
 ${each(ids, far, 'g', ' .react-flow__edge-path')} { stroke-dasharray: var(--far-dash, none) !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
-${each(ids, '[data-hover-scope]', '[data-label]')} { color: var(--line-strong); }
+${each(ids, '[data-hover-scope]', '[data-label]')} { color: var(--fg); }
 ${each(ids, quiet, '[data-label]')} { visibility: visible !important; opacity: 1 !important; }`
 }
 
