@@ -296,9 +296,11 @@ async function openLitStep(page: Page, step = 2) {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, 'e2e/fixtures/sixty-parts-walkthrough.board.json')
   await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
-  await page.getByRole('tab', { name: 'Overview' }).click()
-  await page
-    .getByRole('button', { name: /Whole board walk/ })
+  await page.keyboard.press('ControlOrMeta+k')
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  await menu.getByRole('combobox').fill('Whole board walk')
+  await menu
+    .getByRole('option', { name: /Whole board walk/ })
     .first()
     .click()
   await expect(page.getByText(/^Step 1 of 4$/)).toBeVisible()

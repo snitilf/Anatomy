@@ -444,18 +444,11 @@ test.describe('the watched folder', () => {
     })
   }
 
-  test('the Overview names the watched file in its Details, and keeps its header to the board', async ({ page }) => {
+  test('the Overview names the watched file in its facts, on one line', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, REFUND)
     await page.getByRole('tab', { name: 'Overview' }).click()
-    const overview = page.getByTestId('overview')
-    const details = overview.locator('[data-section="details"] dl')
-    await expect(details).toBeVisible()
-    await expect(overview.locator('header [data-watching]')).toHaveCount(0)
-    // The last row of Details, a state fact like Revision and Last sent.
-    const row = details.locator(':scope > div').last()
-    await expect(row.locator('dt')).toHaveText('Watching')
-    await expect(row.locator('dd')).toHaveText('project/.anatomy/board.json')
+    await expect(page.getByTestId('overview').locator('header').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
   })
 
   test('a folder with no board yet says it watches for the file', async ({ page }) => {

@@ -35,12 +35,12 @@ async function openFromPart(page: Page): Promise<Locator> {
   return lesson
 }
 
-/** The lesson row on the Overview page. */
+/** The lesson row in the sidebar, which sits beside the Overview page. */
 async function openFromOverview(page: Page): Promise<Locator> {
   await openHarness(page)
   await page.getByRole('tab', { name: 'Overview' }).click()
   await page
-    .getByTestId('overview')
+    .getByRole('complementary', { name: 'Sidebar' })
     .getByRole('button', { name: /^Approval gate/ })
     .click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
@@ -103,7 +103,7 @@ test('a lesson opened from the Overview stays open across the phone breakpoint, 
   await expect(page.getByRole('dialog', { name: 'Approval gate' }).getByText('v1 approved · sent none', { exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
-  const row = page.getByTestId('overview').getByRole('button', { name: /^Approval gate/ })
+  const row = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: /^Approval gate/ })
   await expect(row).toBeVisible()
   await expect(row).toBeFocused()
 })
@@ -123,23 +123,21 @@ test('a resize in the middle of a send keeps the dialog, and the send ends settl
   await expect(after.getByText('v1 approved · sent v1', { exact: true })).toBeVisible()
 })
 
-test('with the part selected first, the Overview has two rows and focus returns to the one on the page', async ({ page }) => {
+test('with the part selected first, the lesson opens from the sidebar beside the Overview and focus returns to it', async ({ page }) => {
   await openHarness(page)
   await selectPart(page)
   await page.getByRole('tab', { name: 'Overview' }).click()
-  // The sidebar is live beside the Overview, so its row exists too.
-  await expect(page.locator('[data-lesson-opener="permission-check"]')).toHaveCount(2)
-  await page
-    .getByTestId('overview')
-    .getByRole('button', { name: /^Approval gate/ })
-    .click()
+  // The Overview page has no lesson row of its own: the sidebar's lesson card is the one opener.
+  await expect(page.locator('[data-lesson-opener="permission-check"]')).toHaveCount(1)
+  await page.locator('[data-lesson-opener="permission-check"]').click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
   await page.setViewportSize(PHONE)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
-  await expect(page.getByTestId('overview').getByRole('button', { name: /^Approval gate/ })).toBeFocused()
+  // Past the phone breakpoint the sidebar is a sheet at its lowest stop, so its row is below the screen and focus goes to the page.
+  await expect(page.getByTestId('overview')).toBeFocused()
 })
 
 test('focus does not fall to the page when the desktop sidebar is hidden and the lesson closes there', async ({ page }) => {
