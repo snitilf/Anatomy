@@ -2,7 +2,7 @@
 
 Tick every box before you tag a version.
 The automated checks cover almost everything.
-Two things need a person: the real folder picker, and the zip on a computer that did not build it.
+Three things need a person: the real folder picker, the tab icon, and the zip on a computer that did not build it.
 
 ## Gates
 
@@ -23,6 +23,12 @@ Two things need a person: the real folder picker, and the zip on a computer that
   Open it in Chrome, and open each built-in example.
   The map shows, and the browser console has no error.
 - [ ] `README-run.txt` says what you just did.
+
+## The tab icon
+
+The icon has one color for every tab bar, so a person must check where the browser puts it.
+
+- [ ] The tab icon reads in a normal and in a private window, in light and dark, in two browsers.
 
 ## The real folder picker
 
