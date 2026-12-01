@@ -477,6 +477,8 @@ ul.bleed {
 
 .prose a {
   color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .prose > :last-child {

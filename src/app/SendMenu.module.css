@@ -210,8 +210,8 @@
   position: relative;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  /* A well: the canvas grey, a clear step down from the white popover. */
-  background: var(--bg);
+  /* A well: the frame, a clear step down from the popover. */
+  background: var(--frame);
 }
 
 .prompt {
