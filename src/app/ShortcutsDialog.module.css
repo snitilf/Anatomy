@@ -189,4 +189,6 @@
   color: var(--fg-3);
   font-size: var(--text-md);
   line-height: var(--leading-md);
+  /* The query is echoed back, and a long one has no spaces to break at. */
+  overflow-wrap: anywhere;
 }
