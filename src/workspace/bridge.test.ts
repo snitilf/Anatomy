@@ -30,6 +30,7 @@ function fakeServer(files: Record<string, string> = {}, options: { sizes?: Recor
       if (path === '/gone') return json(404, { error: 'missing' })
       if (path === '/a-file') return json(400, { error: 'not-a-folder' })
       if (path === 'relative') return json(400, { error: 'not-absolute' })
+      if (path === '/odd') return json(400, { error: 'bad-request' })
       return json(200, { root: 'r'.repeat(32), name: path.split('/').pop() })
     }
     if (init?.method === 'PUT') {
@@ -140,6 +141,7 @@ describe('the bridge folder access', () => {
     ['/gone', 'missing'],
     ['/a-file', 'not-a-folder'],
     ['relative', 'not-absolute'],
+    ['/odd', 'missing'],
   ])('reports %s as %s', async (path, failure) => {
     const open = bridgeFolderAccess(
       TOKEN,

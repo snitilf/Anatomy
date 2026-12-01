@@ -113,6 +113,8 @@ export function bridgeFolderAccess(token: string, ask: AskPath, fetcher: typeof 
     }
     if (!res.ok) {
       const code = await codeOf(res)
+      // A path the server cannot take at all (a NUL byte, far too long) is no folder. Anything else it says means it is not the server this page came from.
+      if (code === 'bad-request') return 'missing'
       return code === 'missing' || code === 'not-a-folder' || code === 'not-absolute' ? code : 'restarted'
     }
     const parsed = opened.safeParse(await res.json().catch(() => undefined))

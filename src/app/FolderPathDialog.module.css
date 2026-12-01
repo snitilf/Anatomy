@@ -51,9 +51,3 @@
 .error {
   color: var(--danger);
 }
-
-@media (max-width: 760px) {
-  .input {
-    font-size: 16px;
-  }
-}
