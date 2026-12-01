@@ -107,10 +107,21 @@ export function fitBounds(base: Rect | undefined, routes: () => Rect | undefined
 /** The least height the camera frames in, however much of the map the notices and the bottom controls cover. */
 const LEAST_ROOM = 120
 
-function fitArea(map: MapArea): Size {
+/**
+ * The part of the map that nothing covers, as a rectangle in map coordinates: below the notices, above the bottom controls
+ * or the walkthrough bar, and left of the open sidebar drawer. Every fit and every framing fits into it (D242), and the
+ * lowest zoom is the one that fits the content into it, so a fit with the drawer open is never held back by the limits.
+ * It is never shorter or narrower than `LEAST_ROOM`, so a small window still frames something.
+ */
+export function uncoveredArea(map: MapArea): Rect {
   const top = map.top ?? 0
   const bottom = map.bottom ?? CORNER_ROOM
-  return { width: map.width, height: Math.max(LEAST_ROOM, map.height - top - bottom) }
+  return { x: 0, y: top, width: Math.max(LEAST_ROOM, map.width - (map.right ?? 0)), height: Math.max(LEAST_ROOM, map.height - top - bottom) }
+}
+
+const fitArea = (map: MapArea): Size => {
+  const { width, height } = uncoveredArea(map)
+  return { width, height }
 }
 
 /**
@@ -270,14 +281,13 @@ export function toastPlace(map: HTMLElement): { bottom: number; center: number }
 }
 
 /**
- * The viewport that frames a box in the part of the map that notices and bottom controls leave free.
- * Content smaller than the map is centered and never shown larger than `maxZoom`.
+ * The viewport that frames a box in the uncovered area of the map (`uncoveredArea`): below the notices, above the bottom
+ * controls or the walkthrough bar, and left of the open drawer. Content smaller than that is centered in it and never shown
+ * larger than `maxZoom`.
  */
-export function frameViewport(limits: Limits, map: Size & { top: number; bottom?: number }, options: Frame = {}): Viewport {
+export function frameViewport(limits: Limits, map: Size & { top: number; bottom?: number; right?: number }, options: Frame = {}): Viewport {
   const { box = limits.bounds, padding = 0, maxZoom = FIT_MAX_ZOOM, floorZoom } = options
-  const bottom = map.bottom ?? CORNER_ROOM
-  const room = Math.max(LEAST_ROOM, map.height - map.top - bottom)
-  const area = { width: map.width, height: room }
+  const area = uncoveredArea(map)
   const inflated = {
     x: box.x - box.width * padding,
     y: box.y - box.height * padding,
@@ -288,10 +298,10 @@ export function frameViewport(limits: Limits, map: Size & { top: number; bottom?
   zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, zoom))
   if (floorZoom !== undefined && zoom < floorZoom) {
     zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, floorZoom))
-    return clampViewport({ x: EDGE_ROOM - inflated.x * zoom, y: map.top + EDGE_ROOM - inflated.y * zoom, zoom }, limits, map)
+    return clampViewport({ x: area.x + EDGE_ROOM - inflated.x * zoom, y: area.y + EDGE_ROOM - inflated.y * zoom, zoom }, limits, map)
   }
-  const x = (area.width - inflated.width * zoom) / 2 - inflated.x * zoom
-  const y = map.top + (area.height - inflated.height * zoom) / 2 - inflated.y * zoom
+  const x = area.x + (area.width - inflated.width * zoom) / 2 - inflated.x * zoom
+  const y = area.y + (area.height - inflated.height * zoom) / 2 - inflated.y * zoom
   return clampViewport({ x, y, zoom }, limits, map)
 }
 
