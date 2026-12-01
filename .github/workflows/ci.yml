@@ -120,15 +120,19 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-webkit-firefox
-      # A download that stalls once is killed after 75 seconds and tried again, so it cannot use up the whole job limit.
+      # A download that stalls is stopped after 90 seconds and tried again, so it cannot use up the whole job limit.
+      # The system packages come from the Ubuntu mirror, so a stalled apt-get is stopped too, or the second try would wait on its lock.
       - name: Install WebKit and Firefox
         env:
           CACHE_HIT: ${{ steps.browsers.outputs.cache-hit }}
         run: |
           if [ "$CACHE_HIT" = true ]; then install='npx playwright install-deps webkit firefox'; else install='npx playwright install --with-deps webkit firefox'; fi
           for attempt in 1 2; do
-            timeout 75 $install && exit 0
+            timeout -k 5 90 $install && exit 0
             echo "::warning::Attempt $attempt of '$install' failed or stalled."
+            sudo pkill -x apt-get || true
+            sudo pkill -f /usr/lib/apt/methods || true
+            sudo dpkg --configure -a || true
           done
           exit 1
       - name: Browser tests
