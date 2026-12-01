@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
-import { open, openedView, pickPart } from './helpers.ts'
+import { grabbable, open, openedView, pickPart } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /*
@@ -217,6 +217,46 @@ test.describe('with a fine pointer', () => {
     await expectSizes(page)
     await page.getByRole('button', { name: 'Search' }).click()
     await page.keyboard.press('Escape')
+  })
+
+  test('the pointer: an arrow over a card with Select, a hand only when the map itself moves', async ({ page }) => {
+    await open(page, REFUND)
+    const spot = await grabbable(page)
+    /** The computed cursor of a card, read on the map node and on the card inside it. */
+    const cursors = (id: string) =>
+      page.evaluate((cardId) => {
+        const node = document.querySelector(`.react-flow__node-card[data-id="${cardId}"]`)
+        const card = node?.querySelector('[data-card]')
+        return node && card ? { node: getComputedStyle(node).cursor, card: getComputedStyle(card).cursor } : undefined
+      }, id)
+
+    // With Select, an arrow sits over a card, on the node and on the card, at rest and while it moves.
+    expect(await cursors(spot.id)).toEqual({ node: 'default', card: 'default' })
+
+    // The Hand tool pans from anywhere, cards included: its hand still wins, and V brings the arrow back.
+    await page.keyboard.press('h')
+    expect(await cursors(spot.id)).toEqual({ node: 'grab', card: 'grab' })
+    await page.keyboard.press('v')
+    expect(await cursors(spot.id)).toEqual({ node: 'default', card: 'default' })
+
+    // A drag of the empty map pans: the closed hand shows while it moves, and only then.
+    const empty = await page.evaluate(() => {
+      const box = document.querySelector('.react-flow__pane')!.getBoundingClientRect()
+      for (let y = box.bottom - 12; y > box.top + 40; y -= 8) {
+        for (let x = box.left + 12; x < box.right - 90; x += 8) {
+          if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y }
+        }
+      }
+      return undefined
+    })
+    expect(empty).toBeDefined()
+    const pane = page.locator('.react-flow__pane')
+    await page.mouse.move(empty!.x, empty!.y)
+    await page.mouse.down()
+    await page.mouse.move(empty!.x + 40, empty!.y, { steps: 6 })
+    await expect(pane).toHaveCSS('cursor', 'grabbing')
+    await page.mouse.up()
+    await expect(pane).toHaveCSS('cursor', 'default')
   })
 
   test('the Send popover: the main action is large and primary, and a quiet line has no dead control', async ({ page }) => {

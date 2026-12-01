@@ -7,7 +7,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  cursor: grab;
+  cursor: default;
 }
 
 .sticky {
@@ -38,11 +38,6 @@
 :global(.react-flow__node:focus-visible) .text {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
-}
-
-:global(.react-flow__node.dragging) .sticky,
-:global(.react-flow__node.dragging) .text {
-  cursor: grabbing;
 }
 
 /* Words that do not fit fade out at the bottom edge, so the box does not look like it ends mid-line. */

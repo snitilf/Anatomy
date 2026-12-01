@@ -11,7 +11,7 @@
   border: 1px solid var(--card-edge);
   box-shadow: var(--card-shadow);
   border-radius: var(--radius-md);
-  cursor: grab;
+  cursor: default;
   /* A card never changes the layout or paint outside itself, so moving one repaints only that card. */
   contain: layout paint style;
   transition:
@@ -30,7 +30,6 @@
 
 /* A held card lifts. The shadow is fixed, so nothing is animated while it moves. */
 :global(.react-flow__node.dragging) .card {
-  cursor: grabbing;
   transition: none;
   box-shadow: var(--shadow-float);
 }
