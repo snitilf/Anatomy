@@ -198,6 +198,11 @@ interface DrawSample {
   running: number
   from: number
   easing: string
+  duration: number
+  marker: string
+  camera: string
+  label: number
+  labelHidden: boolean
 }
 
 /** Records how a line looks each time its style changes while its draw runs: its dash on screen and the draw itself. */
@@ -206,6 +211,7 @@ async function watchDraw(page: Page, id: string) {
     const w = window as unknown as { __draw?: unknown[] }
     const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)
     if (!path) return
+    const label = document.querySelector<HTMLElement>(`[data-label][data-edge="${id}"]`)
     w.__draw = []
     new MutationObserver(() => {
       const running = path.getAnimations()
@@ -218,6 +224,11 @@ async function watchDraw(page: Page, id: string) {
         running: running.length,
         from: parseFloat(String(effect.getKeyframes()[0]?.strokeDashoffset ?? '0')),
         easing: effect.getTiming().easing ?? '',
+        duration: Number(effect.getTiming().duration),
+        marker: getComputedStyle(path).markerEnd,
+        camera: document.querySelector('[data-camera]')?.getAttribute('data-camera') ?? '',
+        label: Number(label ? getComputedStyle(label).opacity : 1),
+        labelHidden: label ? getComputedStyle(label).visibility === 'hidden' : false,
       })
     }).observe(path, { attributes: true, attributeFilter: ['style'] })
   }, id)
@@ -465,7 +476,7 @@ test.describe('with motion', () => {
     })
   }
 
-  test('a dashed line draws in its own dash, with the ease of an entrance', async ({ page }) => {
+  test('a dashed line draws in its own dash, starting and landing softly', async ({ page }) => {
     // The harness at its full size: step 2 follows "loop-to-context", which stores into the context, a dashed kind.
     await open(page, CLAUDE)
     const bar = await play(page, 'Fix a failing test')
@@ -482,11 +493,17 @@ test.describe('with motion', () => {
     expect(first!.from).toBeGreaterThan(0)
     // While it draws, the line is already in its own dash: the kind never reads wrong, and nothing snaps at the end.
     expect(lengths(first!.dash).slice(0, 2)).toEqual([6, 4])
-    expect(first!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)')
+    expect(first!.easing).toBe('cubic-bezier(0.4, 0, 0.2, 1)')
+    // The arrowhead is not there while the tip travels, and the duration follows the length of the line.
+    expect(first!.marker).toBe('none')
+    expect(first!.duration).toBeGreaterThanOrEqual(240)
+    expect(first!.duration).toBeLessThanOrEqual(520)
     expect(await path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('6px, 4px')
+    // The arrowhead arrives when the tip lands.
+    expect(await path.evaluate((el) => getComputedStyle(el).markerEnd)).not.toBe('none')
   })
 
-  test('a line that draws while the camera zooms in is whole when the glide lands', async ({ page }) => {
+  test('a line that follows a zooming camera draws after the glide lands, at the zoom it landed on', async ({ page }) => {
     // The Anatomy example at 1024 opens in the far view, and its first step zooms in on the agent writing the board file.
     // The window is short, because the map has the whole panel and a taller one would fit the board above the far view.
     await page.setViewportSize({ width: 1024, height: 520 })
@@ -494,6 +511,23 @@ test.describe('with motion', () => {
     await expect(page.locator('[data-far]')).toHaveCount(1)
     await watchCamera(page)
     await watchDraw(page, 'agent-writes-file')
+    const label = page.locator('[data-label][data-edge="agent-writes-file"]')
+    // While the camera glides the line is hidden, and so is its label: no label floats without its line.
+    await page.evaluate(() => {
+      const w = window as unknown as { __labelDuringGlide?: boolean[] }
+      w.__labelDuringGlide = []
+      const label = document.querySelector<HTMLElement>('[data-label][data-edge="agent-writes-file"]')!
+      new MutationObserver(() => {
+        const map = document.querySelector('.react-flow')!
+        if (map.getAttribute('data-camera') === 'gliding') w.__labelDuringGlide!.push(getComputedStyle(label).visibility === 'hidden')
+      }).observe(document.querySelector('.react-flow')!, { attributes: true, attributeFilter: ['data-camera'] })
+      const tick = () => {
+        if (document.querySelector('.react-flow')!.getAttribute('data-camera') === 'gliding')
+          w.__labelDuringGlide!.push(getComputedStyle(label).visibility === 'hidden')
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
     const before = await zoomNow(page)
     await play(page, 'Open a board')
     await settled(page)
@@ -502,9 +536,22 @@ test.describe('with motion', () => {
     expect(after).toBeGreaterThan(before)
     const [first] = await drawSamples(page)
     expect(first, 'the draw ran').toBeDefined()
-    // The part the draw shows covers the line at the zoom the glide lands on, so the line never stops short.
-    const drawn = first!.from
-    expect(drawn).toBeGreaterThanOrEqual(first!.length * after - 1)
+    // The part the draw hides covers the whole line, in the path's own units: the map zooms with a CSS transform, which
+    // the dash does not follow, so a pattern measured at the zoom would leave the end of the line showing before the draw.
+    expect(first!.from).toBeGreaterThanOrEqual(first!.length - 1)
+    // The draw starts once the camera has landed, never during the glide.
+    expect(first!.camera).toBe('settled')
+    // The label arrives with its line: it is hidden during the glide, shows and fades in as the draw starts, and rests whole.
+    const during = await page.evaluate(() => (window as unknown as { __labelDuringGlide: boolean[] }).__labelDuringGlide)
+    expect(during.length).toBeGreaterThan(0)
+    expect(during.every(Boolean)).toBe(true)
+    expect(first!.labelHidden).toBe(false)
+    expect(first!.label).toBeLessThan(1)
+    const path = page.locator('.react-flow__edge[data-id="agent-writes-file"] path.react-flow__edge-path')
+    await expect(path).toHaveAttribute('data-drawn', 'done')
+    expect(await label.evaluate((el) => el.style.visibility)).toBe('')
+    expect(await label.evaluate((el) => el.getAnimations().length)).toBe(0)
+    expect(await label.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
   })
 
   test("in the far view a followed line still draws, and rests in the far view's solid ink", async ({ page }) => {
@@ -575,6 +622,32 @@ test.describe('with motion', () => {
       expect(await path.evaluate((el) => el.getAnimations().length)).toBe(0)
       expect(await path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe(before[id])
       expect(await path.evaluate((el) => getComputedStyle(el).strokeDashoffset)).toBe('0px')
+      // Nothing of the draw is left on the path: not the hidden state, not the missing arrowhead.
+      expect(await path.evaluate((el) => (el as SVGPathElement).style.visibility)).toBe('')
+      expect(await path.evaluate((el) => (el as SVGPathElement).style.markerEnd)).toBe('')
+    }
+  })
+
+  test('a new step ends the draw of the last one', async ({ page }) => {
+    const board = raw(REFUND)
+    const scenario = board.scenarios.find((s) => s.id === 'approve-and-pay')!
+    await open(page, REFUND)
+    const bar = await play(page, scenario.title)
+    // Step 2 follows these lines. Step 3 follows neither, and comes before the first draw has finished.
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 3 of 5')).toBeVisible()
+    for (const id of ['request-to-policy-check', 'limit-to-policy-check']) {
+      const path = page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)
+      await expect(path).not.toHaveAttribute('data-drawn', /.*/)
+      expect(await path.evaluate((el) => el.getAnimations().length)).toBe(0)
+      expect(await path.evaluate((el) => (el as SVGPathElement).style.visibility)).toBe('')
+      expect(await path.evaluate((el) => getComputedStyle(el).strokeDashoffset)).toBe('0px')
+      // Nor is the label left hidden or part way faded.
+      const label = page.locator(`[data-label][data-edge="${id}"]`)
+      expect(await label.evaluate((el) => el.style.visibility)).toBe('')
+      expect(await label.evaluate((el) => el.getAnimations().length)).toBe(0)
+      expect(await label.evaluate((el) => getComputedStyle(el).opacity)).not.toBe('0')
     }
   })
 
@@ -608,8 +681,10 @@ test.describe('with motion', () => {
       for (const id of lines) {
         await expect(page.locator(`.react-flow__edge[data-id="${id}"] g[data-edge]`)).toHaveAttribute('data-highlighted', 'true')
         const label = page.locator(`[data-label][data-edge="${id}"]`)
+        // The label fades in as its line draws, so it is whole once the draw is done.
+        await expect(page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)).toHaveAttribute('data-drawn', 'done')
         await expect(label).toBeVisible()
-        expect(await label.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+        await expect(label).toHaveCSS('opacity', '1')
       }
     })
   }
@@ -775,5 +850,13 @@ test.describe('with reduced motion', () => {
     const path = page.locator('.react-flow__edge[data-id="request-to-policy-check"] path.react-flow__edge-path')
     await expect(path).toHaveAttribute('data-drawn', 'still')
     expect(await path.evaluate((el) => el.getAnimations().length)).toBe(0)
+    // The label is lit at once, as the line is: nothing hides it and no draw fades it in. The app's own reduced-motion rule
+    // still lets a label that was held back fade in over 120 ms as a CSS transition, so only the animations of the draw are
+    // counted, and the label is read once that fade is over.
+    const label = page.locator('[data-label][data-edge="request-to-policy-check"]')
+    expect(await label.evaluate((el) => el.style.visibility)).toBe('')
+    expect(await label.evaluate((el) => el.getAnimations().filter((a) => !(a instanceof CSSTransition)).length)).toBe(0)
+    await expect(label).toBeVisible()
+    await expect(label).toHaveCSS('opacity', '1')
   })
 })
