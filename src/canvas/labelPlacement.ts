@@ -100,7 +100,11 @@ const NARROW_SAVES = 24
 export function wraps(text: string): { lines: number; width: number }[] {
   const usual = wrap(text)
   if (!usual) return []
-  if (usual.lines === 2) return [usual]
+  if (usual.lines === 2) {
+    // Two lines of words, or one when a short gap between cards one above the other has room only for one.
+    const one = Math.ceil(textWidth(text.split(/\s+/).filter(Boolean).join(' '), 'label')) + PAD_X * 2 + 2
+    return one <= MAX_WIDTH ? [usual, { lines: 1, width: one }] : [usual]
+  }
   const narrow = twoLines(text.split(/\s+/).filter(Boolean))
   return narrow !== undefined && narrow <= usual.width - NARROW_SAVES ? [usual, { lines: 2, width: narrow }] : [usual]
 }
@@ -175,6 +179,10 @@ export interface LabelContext {
   own: number
   /** What Fit frames: the cards and the group areas. A label outside it would be cut off a fitted map. */
   frame?: Rect
+  /** The labels placed so far, as they are painted: a place that keeps clear of them at more zoom levels wins. See `roomAt`. */
+  placed?: readonly ShownLabel[]
+  /** The group names, each as large as it is drawn as the map zooms out. */
+  names?: readonly Rect[]
 }
 
 /** A box grown by `k` about its middle. */
@@ -240,16 +248,25 @@ export function placeLabel(runs: readonly Run[], text: string, ctx: LabelContext
   }
   if (sizes.length === 0 || runs.length === 0) return fallback()
   // Clear of the room other labels grow into at the title level first, then of the room every label keeps.
-  // The usual wrap first in each. Two lines only when one finds no place: a narrower pill fits a shorter run.
+  // The usual wrap first in each. Another wrap wins only where it shows at more zoom levels: a narrower pill fits a
+  // short gap between two cards side by side, and one line fits a short gap between two cards one above the other.
   const tiers = ctx.roomy ? [{ ...ctx, taken: ctx.roomy, grow: LABEL_ROOM }, ctx] : [ctx]
   for (const tier of tiers) {
+    let best: { spot: LabelSpot; room: number } | undefined
     for (const size of sizes) {
       const spot = placeSized(runs, size, tier)
-      if (spot) return spot
+      if (!spot) continue
+      const room = tenths(roomAt(spot, tier))
+      if (!best || room > best.room) best = { spot, room }
+      if (room >= tenths(LABEL_ROOM)) break
     }
+    if (best) return best.spot
   }
   return fallback()
 }
+
+/** A scale in whole tenths, as the map steps it, up to `LABEL_ROOM`. */
+const tenths = (scale: number) => Math.floor(Math.min(scale, LABEL_ROOM) * 10 + 1e-6)
 
 /** The best place for a pill of this size on or beside the runs, or `undefined` when none is free. */
 function placeSized(runs: readonly Run[], size: { lines: number; width: number }, ctx: LabelContext): LabelSpot | undefined {
@@ -303,7 +320,7 @@ function placeSized(runs: readonly Run[], size: { lines: number; width: number }
           (k === runs.length - 1 ? 6 : 0) +
           (side === 0 ? 0 : overhang(t, len, along) / 4) +
           crowding(box, ctx) +
-          lostScale(roomAmongCards({ x: cx, y: cy, width: size.width, lines: size.lines }, ctx.cards))
+          lostScale(roomAt({ x: cx, y: cy, width: size.width, lines: size.lines }, ctx))
         if (!best || cost < best.cost) best = { spot: { x: cx, y: cy, width: size.width, lines: size.lines }, cost }
       }
     }
@@ -312,7 +329,8 @@ function placeSized(runs: readonly Run[], size: { lines: number; width: number }
 }
 
 /**
- * What a place costs for the zoom levels at which its label would cover a card and so is not drawn: each tenth of scale
+ * What a place costs for the zoom levels at which its label would cover a card, a group name or another label, and so is
+ * not drawn: each tenth of scale
  * lost below `LABEL_ROOM` costs as much as a few steps away from the middle of the line, so of two places on a line the
  * one that shows at more zoom levels wins, but a label does not leave its line for a tenth.
  */
@@ -388,6 +406,30 @@ export function roomAmongCards(spot: { x: number; y: number; width: number; line
     room = Math.min(room, Math.max((gapX - CUT_X) / kx, (gapY - CUT_Y) / ky))
   }
   return room
+}
+
+/**
+ * The largest scale at which a label painted at this spot keeps `LABEL_CLEAR` from every card, every group name at its
+ * largest, and every label placed so far as both grow. Two labels grow toward each other, so their gap closes as fast as
+ * both halves and the clear room grow.
+ */
+export function roomAt(spot: ShownLabel, ctx: Pick<LabelContext, 'cards' | 'names' | 'placed'>): number {
+  let room = roomAmongCards(spot, ctx.cards)
+  if (ctx.names && ctx.names.length > 0) room = Math.min(room, roomAmongCards(spot, ctx.names))
+  if (!ctx.placed) return room
+  const half = halfWords(spot)
+  for (const other of ctx.placed) {
+    const o = halfWords(other)
+    const byX = (Math.abs(spot.x - other.x) - CUT_X * 2) / (half.x + o.x + LABEL_CLEAR)
+    const byY = (Math.abs(spot.y - other.y) - CUT_Y * 2) / (half.y + o.y + LABEL_CLEAR)
+    room = Math.min(room, Math.max(byX, byY))
+  }
+  return room
+}
+
+/** Half the painted words of a label at scale 1, without the cutout's padding, which does not grow. */
+function halfWords(spot: ShownLabel): { x: number; y: number } {
+  return { x: Math.max(0, spot.width - PAD_X * 2 - 2) / 2, y: ((spot.lines - 1) * LINE_HEIGHT + WORDS_HEIGHT) / 2 }
 }
 
 /** One shown label, for `stepsWithoutRoom`. */

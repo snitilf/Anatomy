@@ -11,9 +11,11 @@ import {
   pillRect,
   placeLabel,
   roomAmongCards,
+  roomAt,
   RunIndex,
   stepsWithoutRoom,
   wrap,
+  wraps,
   type LabelContext,
 } from './labelPlacement'
 
@@ -117,10 +119,9 @@ describe('placeLabel and the scale', () => {
     const text = 'the last layer of vectors'
     const placed = placeLabel([run], text, ctx)
     expect(placed.hidden).toBeUndefined()
-    // The middle of the line has room at full size, but not as the map zooms out.
-    const middle = roomAmongCards({ ...placed, x: 450 }, cards)
-    expect(middle).toBeGreaterThan(1)
-    expect(middle).toBeLessThan(1.5)
+    // The middle of the line has room at full size in one line, but not as the map zooms out, in any wrap.
+    expect(roomAmongCards({ ...wrap(text)!, x: 450, y: 0 }, cards)).toBeGreaterThan(1)
+    for (const size of wraps(text)) expect(roomAmongCards({ ...size, x: 450, y: 0 }, cards)).toBeLessThan(1.5)
     expect(roomAmongCards(placed, cards)).toBeGreaterThan(2)
   })
 })
@@ -151,5 +152,58 @@ describe('the name of a group', () => {
       // 4px clear of the first row of cards, which starts 46px down.
       expect(rect.y + rect.height).toBeLessThanOrEqual(46 - LABEL_CLEAR)
     }
+  })
+})
+
+describe('roomAt', () => {
+  it('is the largest scale at which a label keeps clear of a label placed before it, as both grow', () => {
+    const a = spot(0, 0, 'reads')
+    const b = spot(120, 0, 'writes')
+    const room = roomAt(b, { cards: [], placed: [a] })
+    expect(room).toBeGreaterThan(1)
+    const [, steps] = stepsWithoutRoom([a, b], [], [])
+    for (const step of LABEL_STEPS) expect(steps!.includes(step)).toBe(step / 10 > room)
+  })
+
+  it('counts a group name at its largest as an obstacle', () => {
+    const area = { x: 0, y: 100, width: 400, height: 200, label: 'Writing the answer' }
+    const s = spot(80, 80, 'probabilities')
+    expect(roomAt(s, { cards: [], names: [groupNameRect(area, LABEL_STEPS.at(-1)! / 10)] })).toBeLessThan(roomAt(s, { cards: [] }))
+  })
+})
+
+describe('the wrap of a label and the scale', () => {
+  it('offers one line for a label that wraps to two, and two for one of several words', () => {
+    expect(wraps('vectors with context mixed in').map((w) => w.lines)).toEqual([2, 1])
+    expect(wraps('a tool call, then a pause').map((w) => w.lines)).toEqual([1, 2])
+  })
+
+  it('takes two lines in a short gap between two cards side by side, where they show at more zoom levels', () => {
+    // Two cards 230 apart, and a level line between them: one line fits there at full size, but not for long.
+    const run = [
+      { x: 200, y: 30 },
+      { x: 430, y: 30 },
+    ] as const
+    const cards = [card(0, 0), card(430, 0)]
+    const lines = new RunIndex()
+    lines.add(0, [run])
+    const text = 'what should happen next?'
+    const placed = placeLabel([run], text, { cards, bands: [], taken: [], lines, own: 0 })
+    expect(wrap(text)!.lines).toBe(1)
+    expect(placed.lines).toBe(2)
+    expect(roomAmongCards(placed, cards)).toBeGreaterThan(roomAmongCards({ ...placed, ...wrap(text)! }, cards))
+  })
+
+  it('takes one line in a short gap between two cards one above the other', () => {
+    const run = [
+      { x: 100, y: 60 },
+      { x: 100, y: 130 },
+    ] as const
+    const cards = [card(0, 0), card(0, 130)]
+    const lines = new RunIndex()
+    lines.add(0, [run])
+    const placed = placeLabel([run], 'vectors with context mixed in', { cards, bands: [], taken: [], lines, own: 0 })
+    expect(placed.hidden).toBeUndefined()
+    expect(placed.lines).toBe(1)
   })
 })
