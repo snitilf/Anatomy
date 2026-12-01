@@ -16,7 +16,7 @@ export interface BoardSummary {
   savedAt: string
 }
 
-export type StorageErrorKind = 'unavailable' | 'quota' | 'blocked' | 'failed' | 'folder'
+export type StorageErrorKind = 'unavailable' | 'quota' | 'blocked' | 'failed' | 'folder' | 'restarted'
 
 export class StorageError extends Error {
   readonly kind: StorageErrorKind

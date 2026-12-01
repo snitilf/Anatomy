@@ -145,7 +145,15 @@ describe('rule: only the page the server served can call the bridge (the token)'
   it('refuses a request with no token', async () => {
     const reply = await call('GET', BRIDGE, { token: null })
     expect(reply.status).toBe(403)
-    expect(json(reply)).toEqual({ error: 'forbidden' })
+    expect(json(reply)).toEqual({ error: 'bad-token' })
+  })
+
+  it('says bad-token only for the token, and forbidden for a request from the wrong place', async () => {
+    const wrong = await call('GET', BRIDGE, { token: createBridge().token })
+    expect(json(wrong)).toEqual({ error: 'bad-token' })
+    const rebound = await call('GET', BRIDGE, { headers: { host: 'evil.example' } })
+    expect(rebound.status).toBe(403)
+    expect(json(rebound)).toEqual({ error: 'forbidden' })
   })
 
   it('refuses a wrong token of the right length', async () => {
@@ -501,7 +509,8 @@ describe('rule: a link on disk cannot lead out', () => {
     expect((await call('GET', `${BRIDGE}/file?${query(root, 'board.json')}`)).status).toBe(403)
     expect((await call('GET', `${BRIDGE}/file?${query(root, 'layer.json')}`)).text).not.toContain('SECRET')
     expect((await call('GET', `${BRIDGE}/stat?${query(root, 'layer.json')}`)).status).toBe(403)
-    expect((await call('PUT', `${BRIDGE}/file?${query(root, 'layer.json')}`, { body: 'owned' })).status).toBe(403)
+    // A refused link is not a restart: its reason is `forbidden`, never `bad-token`.
+    expect(json(await call('PUT', `${BRIDGE}/file?${query(root, 'layer.json')}`, { body: 'owned' }))).toEqual({ error: 'forbidden' })
     expect((await call('PUT', `${BRIDGE}/file?${query(root, 'feedback.json')}`, { body: 'owned' })).status).toBe(403)
     expect((await call('PUT', `${BRIDGE}/file?${query(root, 'guide/ask.md')}`, { body: 'owned' })).status).toBe(403)
     expect(tree(outside)).toEqual(before)
