@@ -4,7 +4,8 @@
  *
  * Every board and window is checked for up to three things, and each one is its own test (a "cell"):
  * - "in view": every card lies inside the visible map area, not under the sidebar, a toolbar, the hint, or a notice.
- * - "readable" (boards of up to 12 parts): titles and line labels are at least 11 px on screen, and every line and label is shown.
+ * - "readable" (boards of up to 12 parts): titles and line labels are at least 11 px on screen, every line is shown, and
+ *   every label is either shown or counted in the line that says what the view hides (D250: a label with no room is left out).
  * - "says what it hides" (boards over 12 parts, and every board at 1024x768): when the view hides lines or labels, the map says so.
  *
  * Text size is the computed font size times the zoom of the map, read from the React Flow viewport transform.
@@ -272,7 +273,9 @@ for (const board of BOARDS) {
             .map(([id, f]) => `${id}: ${f === null ? 'no title' : (f * view.zoom).toFixed(1)}`)
           expect.soft(smallTitles, `card titles under ${MIN_TEXT} px on screen`).toEqual([])
           expect.soft(view.hiddenLines, 'lines not drawn').toEqual([])
-          expect.soft(view.hiddenLabels, 'line labels not shown').toEqual([])
+          // A label with no room at this zoom is left out (D241), and the map counts it in words (D250).
+          const counted = Number(/(\d+) labels? hidden/.exec(view.hiddenDetail.visible ? view.hiddenDetail.text : '')?.[1] ?? 0)
+          expect.soft(counted, `line labels not shown and not counted: ${view.hiddenLabels.join(', ')}`).toBeGreaterThanOrEqual(view.hiddenLabels.length)
           const smallLabels = Object.entries(view.labelFonts)
             .filter(([, f]) => f * view.zoom < MIN_TEXT)
             .map(([id, f]) => `${id}: ${(f * view.zoom).toFixed(1)}`)
