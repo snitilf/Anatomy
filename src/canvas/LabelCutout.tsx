@@ -37,8 +37,10 @@ function same(a: Measured, b: Measured): boolean {
  * connection no wider than the words do. Under each line sits the map color with every group area under the label painted on
  * it the way the map paints it, so the cutout matches the map on both sides of a group edge.
  * The lines are read from the page, once the words are laid out and again whenever the label changes size.
+ * The areas in `tint` are placed from the middle of the label, or from the middle of its left edge when `from` is `start`:
+ * a group name grows to the right from where its words begin.
  */
-export function LabelCutout({ tint, children }: { tint: string; children: ReactNode }) {
+export function LabelCutout({ tint, from = 'middle', children }: { tint: string; from?: 'middle' | 'start'; children: ReactNode }) {
   const words = useRef<HTMLSpanElement>(null)
   const [{ lines, centerX, centerY }, setMeasured] = useState<Measured>({ lines: [], centerX: 0, centerY: 0 })
   const areas = useMemo(() => readTint(tint), [tint])
@@ -60,7 +62,7 @@ export function LabelCutout({ tint, children }: { tint: string; children: ReactN
           width: round(r.width / scale),
           height: round(r.height / scale),
         }))
-      const measured = { lines: next, centerX: pill.offsetWidth / 2, centerY: pill.offsetHeight / 2 }
+      const measured = { lines: next, centerX: from === 'start' ? 0 : pill.offsetWidth / 2, centerY: pill.offsetHeight / 2 }
       setMeasured((prev) => (same(prev, measured) ? prev : measured))
     }
     measure()
@@ -68,7 +70,7 @@ export function LabelCutout({ tint, children }: { tint: string; children: ReactN
     const watch = new ResizeObserver(measure)
     watch.observe(pill)
     return () => watch.disconnect()
-  }, [children])
+  }, [children, from])
 
   return (
     <>

@@ -33,9 +33,17 @@ export function labelTint(groups: readonly Box[], x: number, y: number, width: n
   // The label is drawn larger as the map zooms out, so its reach on the map grows with it. In the far view only the selected label shows, at any size.
   const halfW = ((heldBack ? HELD_BACK_WIDTH : width) / 2) * SCALE_MAX + MARGIN
   const halfH = (pillHeight(heldBack ? 2 : lines) / 2) * SCALE_MAX + MARGIN
+  return areaTint(groups, x, y, anyZoom ? undefined : { x: x - halfW, y: y - halfH, width: halfW * 2, height: halfH * 2 })
+}
+
+/**
+ * The group areas that meet `reach`, as text, each one placed from the point `x`, `y`: the same form as `labelTint`.
+ * Every area when `reach` is undefined. A group name takes its cutout this way, from the start of its words.
+ */
+export function areaTint(groups: readonly Box[], x: number, y: number, reach: Box | undefined): string {
   const under: string[] = []
   for (const g of groups) {
-    if (!anyZoom && (g.x >= x + halfW || g.x + g.width <= x - halfW || g.y >= y + halfH || g.y + g.height <= y - halfH)) continue
+    if (reach && (g.x >= reach.x + reach.width || g.x + g.width <= reach.x || g.y >= reach.y + reach.height || g.y + g.height <= reach.y)) continue
     under.push([g.x - x, g.y - y, g.width, g.height, g.hue ?? NO_HUE].map((n) => Math.round(n * 10) / 10).join(','))
   }
   return under.join(';')

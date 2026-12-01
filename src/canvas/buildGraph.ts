@@ -7,10 +7,10 @@ import { groupAreas, GROUP_PADDING, summaryLinesFor } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { MARK_WORDS } from '../layer/markWords'
 import type { Link, Mark, Proposal, Reconnect } from '../layer/model'
-import { groupBand } from './bands'
+import { groupBand, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
 import { clusterOf, linesOf, countPairs } from './bundles'
 import { LABEL_GROWTH, LABEL_ROOM, labelFits, pillHeight, pillRect, placeLabel, RunIndex, textArea, type LabelContext } from './labelPlacement'
-import { labelTint } from './labelTint'
+import { areaTint, labelTint } from './labelTint'
 import { cardCorners, freeCorner, type Corner } from './startMarks'
 import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnectionSteps, type EdgeEnds, type Route, type Side } from './routing'
 import { LINE_INK } from './kinds'
@@ -114,6 +114,12 @@ export interface ManualEdgeData extends Record<string, unknown> {
 export interface GroupData extends Record<string, unknown> {
   label: string
   hue: number
+  /** The largest scale the name is drawn at, so it never grows past its area. See `nameScaleCap`. */
+  nameCap: number
+  /** The widest the words of the name may be, in map units. */
+  nameRoom: number
+  /** The group areas under the name, placed from the start of its cutout, so the cutout matches the map. See `areaTint`. */
+  nameTint: string
 }
 export interface EdgeData extends Record<string, unknown> {
   relationshipId: string
@@ -666,7 +672,13 @@ export function assembleGraph(
       position: { x: g.x, y: g.y },
       width: g.width,
       height: g.height,
-      data: { label: g.label, hue: g.hue },
+      data: {
+        label: g.label,
+        hue: g.hue,
+        nameCap: nameScaleCap(g),
+        nameRoom: nameRoom(g),
+        nameTint: areaTint(geometry.groups, g.x + NAME_LEFT - NAME_CUT_X, g.y + NAME_MIDDLE, groupBand(g)),
+      },
       selectable: false,
       draggable: false,
       focusable: false,
