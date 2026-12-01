@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight, GraduationCap, Play } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import buttons from '../app/buttons.module.css'
 import rowStyles from '../app/rows.module.css'
 import type { Board } from '../board/schema'
@@ -19,6 +19,30 @@ export interface StartHereProps {
   listClassName?: string | undefined
   /** Optional class on each row button. */
   rowClassName?: string | undefined
+}
+
+/** A title that keeps two lines in the sidebar; its full text is the native title, only while it is cut short. */
+function Title({ text, clamp }: { text: string; clamp: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [cut, setCut] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!clamp || !el) {
+      setCut(false)
+      return
+    }
+    const update = () => setCut(el.scrollHeight > el.clientHeight + 1)
+    update()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
+    observer?.observe(el)
+    void document.fonts?.ready.then(update)
+    return () => observer?.disconnect()
+  }, [text, clamp])
+  return (
+    <span ref={ref} className={clsx(styles.title, clamp && styles.clamp)} title={cut ? text : undefined}>
+      {text}
+    </span>
+  )
 }
 
 /**
@@ -56,8 +80,8 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
                 onClick={() => onPlay(entry.id, `walk:${entry.id}`)}
               >
                 <Play className={clsx(rowStyles.icon, styles.play)} size={14} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
-                <span className={styles.title}>{entry.title}</span> <span className={rowStyles.meta}>{plural(entry.steps, 'step', 'steps')}</span>
-                <ArrowRight className={rowStyles.go} size={12} strokeWidth={1.5} aria-hidden="true" />
+                <Title text={entry.title} clamp={compact} /> <span className={rowStyles.meta}>{plural(entry.steps, 'step', 'steps')}</span>
+                {!compact && <ArrowRight className={rowStyles.go} size={12} strokeWidth={1.5} aria-hidden="true" />}
               </button>
             </li>
           ) : (
@@ -70,9 +94,9 @@ export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit,
                 onClick={() => onOpenLesson(entry.lessonId, entry.partId)}
               >
                 <GraduationCap className={rowStyles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span className={styles.title}>{entry.title}</span>
+                <Title text={entry.title} clamp={compact} />
                 <span className={rowStyles.meta}>on {entry.partLabel}</span>
-                <span className={rowStyles.end} aria-hidden="true" />
+                {!compact && <span className={rowStyles.end} aria-hidden="true" />}
               </button>
             </li>
           ),

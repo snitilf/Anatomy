@@ -21,6 +21,14 @@
   min-width: 0;
 }
 
+/* In the sidebar a title keeps two lines and then ends in an ellipsis. */
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
 /* The list's own link. The negative margin is the link's inline padding, so its text sits on the list's edge. */
 .showAll {
   margin-top: var(--space-1);
