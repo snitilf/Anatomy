@@ -24,13 +24,13 @@ const FIXED_WAITS = 12
 
 describe('the CI workflow', () => {
   it('has the jobs that the required checks and the shards need', () => {
-    expect([...jobs.keys()].sort()).toEqual(['check', 'e2e', 'e2e-shard', 'performance', 'static', 'unit'])
+    expect([...jobs.keys()].sort()).toEqual(['check', 'e2e', 'e2e-browsers', 'e2e-shard', 'performance', 'static', 'unit'])
   })
 
   it('keeps check and e2e as gates that run even when a job before them failed, and pass only when it passed', () => {
     // Branch protection requires these two names. A gate that is skipped or renamed leaves every pull request blocked.
     expect(job('check')).toMatch(/needs: \[static, unit\]/)
-    expect(job('e2e')).toMatch(/needs: e2e-shard\n/)
+    expect(job('e2e')).toMatch(/needs: \[e2e-shard, e2e-browsers\]\n/)
     for (const gate of ['check', 'e2e']) {
       expect(job(gate), gate).toMatch(/if: always\(\)/)
       expect(job(gate), gate).toMatch(/test "\$\w+" = success/)

@@ -2,11 +2,11 @@ import { defineConfig } from '@playwright/test'
 
 const PORT = 4175
 
-// The journey in WebKit and Firefox, by hand before a release. CI runs Chrome only.
+// The journey and the folder bridge tests in WebKit and Firefox. CI runs them in the e2e-browsers job, and `npm run test:browsers` runs them by hand.
 // The build uses the "e2e" mode, as in playwright.config.ts. Both browsers come from `npx playwright install webkit firefox`.
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: 'journey.spec.ts',
+  testMatch: ['journey.spec.ts', 'bridge.spec.ts'],
   fullyParallel: false,
   reporter: 'list',
   projects: [
