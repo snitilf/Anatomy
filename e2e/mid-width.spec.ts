@@ -436,6 +436,83 @@ for (const win of WINDOWS) {
       await expect(drawer(page)).toHaveCSS('transform', 'none')
       await expect(drawer(page)).toHaveCSS('opacity', '1')
     })
+
+    test('the zoom buttons keep the middle of the uncovered rectangle still with the drawer open', async ({ page }) => {
+      await open(page, HARNESS)
+      await toggle(page).click()
+      await expect(drawer(page)).toBeVisible()
+      await rested(page)
+      const [map, side] = await Promise.all([mapBox(page), drawer(page).boundingBox()])
+      const middleX = (side!.x - map.left) / 2
+      /** The point of the map that a zoom step leaves where it is, worked out from the two views. */
+      const fixedPoint = (a: ReturnType<typeof viewOf>, b: ReturnType<typeof viewOf>) => {
+        const ratio = b.zoom / a.zoom
+        return { x: (b.x - ratio * a.x) / (1 - ratio), y: (b.y - ratio * a.y) / (1 - ratio) }
+      }
+      const points: { x: number; y: number }[] = []
+      for (const name of [/zoom in/i, /zoom in/i, /zoom out/i]) {
+        const before = viewOf(await viewport(page))
+        await page.getByRole('button', { name }).click()
+        await viewStill(page)
+        const after = viewOf(await viewport(page))
+        expect(Math.abs(after.zoom - before.zoom)).toBeGreaterThan(0.01)
+        points.push(fixedPoint(before, after))
+      }
+      for (const point of points) {
+        expect(Math.abs(point.x - middleX)).toBeLessThan(1)
+        expect(Math.abs(point.y - points[0]!.y)).toBeLessThan(1)
+      }
+      // The keys do the same.
+      const before = viewOf(await viewport(page))
+      await page.keyboard.press('=')
+      await viewStill(page)
+      const after = viewOf(await viewport(page))
+      expect(after.zoom).toBeGreaterThan(before.zoom)
+      expect(Math.abs(fixedPoint(before, after).x - middleX)).toBeLessThan(1)
+    })
+
+    test('a connection chosen from the list ends clear of the drawer, and one already clear does not move the map', async ({ page }) => {
+      await open(page, HARNESS)
+      let moved = 0
+      let kept = 0
+      for (const id of ['tools']) {
+        await card(page, id).click()
+        await expect(drawer(page)).toBeVisible()
+        await rested(page)
+        await viewStill(page)
+        const rows = drawer(page).getByRole('region', { name: 'Connections' }).locator('li')
+        const count = await rows.count()
+        expect(count).toBeGreaterThan(0)
+        for (let i = 0; i < count; i++) {
+          // Where every label is now, and where the drawer starts, read once.
+          const before = await page.evaluate(() => ({
+            edge: Object.fromEntries(
+              [...document.querySelectorAll('[data-label][data-edge]')].map((l) => [l.getAttribute('data-edge'), l.getBoundingClientRect().right]),
+            ),
+            left: document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left,
+          }))
+          const view = await viewport(page)
+          await rows.nth(i).getByRole('button').nth(1).click()
+          const label = page.locator('[data-label][data-selected]')
+          await expect(label).toHaveCount(1)
+          await viewStill(page)
+          const edge = (await label.getAttribute('data-edge'))!
+          const right = (await label.boundingBox())!
+          expect(right.x + right.width).toBeLessThanOrEqual(before.left + 0.5)
+          if (before.edge[edge]! <= before.left + 0.5) {
+            expect(await viewport(page)).toBe(view)
+            kept++
+          } else {
+            expect(await viewport(page)).not.toBe(view)
+            moved++
+          }
+          await card(page, id).click({ force: true })
+          await viewStill(page)
+        }
+      }
+      expect(moved).toBeGreaterThan(0)
+      expect(kept).toBeGreaterThan(0)
+    })
   })
 }
 

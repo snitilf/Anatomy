@@ -64,6 +64,7 @@ import {
   type Frame,
   moveCamera,
   stepZoom,
+  uncoveredMiddle,
   toastPlace,
   union,
   viewportShowing,
@@ -735,7 +736,8 @@ export function Canvas() {
     const zoom: CameraApi['zoom'] = (command, animate = false) => {
       const duration = animate && !prefersStillness() ? GLIDE_MS : 0
       const box = size()
-      const middle = { x: box.width / 2, y: box.top + (box.height - box.top) / 2 }
+      // The zoom buttons and keys keep the middle of the uncovered rectangle still, which the drawer and the bottom controls shrink.
+      const middle = uncoveredMiddle(box)
       const limits = command === 'fit' || command === 'out' ? fresh() : current()
       // At the lowest zoom there is nothing further out, and Fit would zoom in where the hint's room is still kept.
       if (command === 'out' && now().zoom <= limits.minZoom + 1e-6) return
