@@ -5,6 +5,7 @@ import { useCommand } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
 import buttons from './buttons.module.css'
 import { BoardCrumbs } from './BoardCrumbs'
+import { Kbd } from './Kbd'
 import { BrandMark } from './BrandMark'
 import { useCrumbRoom } from './crumbRoom'
 import { OpenMenu } from './OpenMenu'
@@ -82,9 +83,11 @@ export function TopBar() {
             >
               <Search size={16} strokeWidth={1.5} aria-hidden="true" />
               <span className={styles.searchWord}>Search</span>
-              <kbd className={styles.keys} aria-hidden="true">
-                {menu.shortcut}
-              </kbd>
+              {menu.shortcut && (
+                <Kbd className={styles.keys} hidden>
+                  {menu.shortcut}
+                </Kbd>
+              )}
             </button>
           </Tip>
         </div>

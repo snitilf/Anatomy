@@ -3,6 +3,7 @@ import { ArrowRight, ChevronRight, CircleHelp, GraduationCap, Search } from 'luc
 import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import buttons from '../app/buttons.module.css'
 import rowStyles from '../app/rows.module.css'
+import { Kbd } from '../app/Kbd'
 import { SourceNote } from '../app/SourceNote'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { overviewMemory } from './memory'
@@ -101,7 +102,11 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
               else (e.target as HTMLElement).blur()
             }}
           />
-          {filter.query === '' && <kbd className={styles.kbd}>/</kbd>}
+          {filter.query === '' && (
+            <Kbd className={styles.kbd} hidden>
+              /
+            </Kbd>
+          )}
         </label>
       </div>
       {count > 0 && (

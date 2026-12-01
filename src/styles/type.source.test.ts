@@ -19,7 +19,7 @@ function sourceFiles(folder: string): string[] {
 // The owner asked for regular digits, so every number uses the proportional figures of the sans face.
 // The mono face stays for code, file paths, and the prompt wells, and this list names every file allowed to use it.
 const monoAllowed = new Set([
-  'src/index.css', // The code and samp rule. kbd leaves it with the key cap work.
+  'src/index.css', // The code and samp rule.
   'src/inspector/view.module.css', // Code in a part's explanation, and the paths of its references.
   'src/app/EmptyState.module.css', // The path of the folder the app watches.
   'src/app/SendMenu.module.css', // The path line, and the prompt well.

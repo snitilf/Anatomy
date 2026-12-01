@@ -1,0 +1,31 @@
+/* A shortcut: a row of keycaps. It takes its color from the text around it. */
+.keys {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--fg-2);
+  font: inherit;
+}
+
+.cap {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: var(--keycap);
+  height: var(--keycap);
+  padding: 0 4px;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: var(--radius-xs);
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+}
+
+.then {
+  padding: 0 2px;
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+}

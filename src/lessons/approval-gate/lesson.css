@@ -132,15 +132,12 @@
   border-color: transparent;
 }
 
-.ag-controls kbd {
+.ag-controls .ag-key {
   margin-left: 6px;
   color: var(--fg-3);
-  font-size: 11px;
-  line-height: 1;
-  font-weight: var(--weight-regular);
 }
 
-.ag-controls button[data-primary] kbd {
+.ag-controls button[data-primary] .ag-key {
   color: inherit;
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { Kbd } from '../../app/Kbd'
 import { Plate } from '../kit/react/draw'
 import { useStillness } from '../kit/react/live'
 import { Base, CardBody, CardTab, Deck, DeckFront, GateArch, LedgerArch, LockArch, Outbox, PusherArt, Switch, Veil } from './art'
@@ -335,10 +336,16 @@ export default function ApprovalGateLesson() {
 
       <div className="ag-controls" role="group" aria-label="Controls">
         <button type="button" onClick={() => dispatch('approve')} aria-keyshortcuts="A">
-          Approve <kbd>A</kbd>
+          Approve{' '}
+          <Kbd className="ag-key" hidden>
+            A
+          </Kbd>
         </button>
         <button type="button" onClick={() => dispatch('reject')} aria-keyshortcuts="R">
-          Reject <kbd>R</kbd>
+          Reject{' '}
+          <Kbd className="ag-key" hidden>
+            R
+          </Kbd>
         </button>
         <button
           type="button"
@@ -347,17 +354,29 @@ export default function ApprovalGateLesson() {
           aria-keyshortcuts="E"
           title={canEdit(state) ? undefined : `The press holds ${MAX_VERSION} versions`}
         >
-          Edit message <kbd>E</kbd>
+          Edit message{' '}
+          <Kbd className="ag-key" hidden>
+            E
+          </Kbd>
         </button>
         <button type="button" data-primary onClick={() => dispatch('trySend')} aria-keyshortcuts="S">
-          Send <kbd>S</kbd>
+          Send{' '}
+          <Kbd className="ag-key" hidden>
+            S
+          </Kbd>
         </button>
         <span className="ag-spacer" />
         <button type="button" onClick={() => dispatch('restart')} aria-keyshortcuts="P">
-          Restart app <kbd>P</kbd>
+          Restart app{' '}
+          <Kbd className="ag-key" hidden>
+            P
+          </Kbd>
         </button>
         <button type="button" onClick={() => dispatch('reset')} aria-keyshortcuts="0">
-          Reset lesson <kbd>0</kbd>
+          Reset lesson{' '}
+          <Kbd className="ag-key" hidden>
+            0
+          </Kbd>
         </button>
       </div>
 

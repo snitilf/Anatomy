@@ -2,6 +2,7 @@ import { Menu } from '@base-ui/react/menu'
 import { Check, ChevronDown } from 'lucide-react'
 import { Fragment, useRef, useState, type KeyboardEvent } from 'react'
 import menu from '../app/menu.module.css'
+import { Kbd } from '../app/Kbd'
 import { Tip } from '../app/Tip'
 import { useUi } from '../app/ui'
 import { useCommand } from '../commands/context'
@@ -43,7 +44,7 @@ function ShapeItem({ shape, current }: { shape: Shape; current: boolean }) {
     <Menu.Item className={menu.item} onClick={view.run}>
       <Icon className={menu.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
       <span className={menu.itemText}>{view.label}</span>
-      <kbd className={styles.menuKey}>{view.shortcut}</kbd>
+      {view.shortcut && <Kbd className={styles.menuKey}>{view.shortcut}</Kbd>}
       <span className={menu.check} style={{ visibility: current ? 'visible' : 'hidden' }}>
         <Check size={16} strokeWidth={1.5} aria-hidden="true" />
       </span>

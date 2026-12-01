@@ -1,6 +1,7 @@
 import { Command as Cmdk } from 'cmdk'
 import { Check } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Kbd } from '../app/Kbd'
 import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { usePhone } from '../app/usePhone'
@@ -49,7 +50,7 @@ function Row({
           <span className="sr-only">, in use</span>
         </>
       )}
-      {keys && <kbd className={styles.keys}>{formatKeys(keys)}</kbd>}
+      {keys && <Kbd className={styles.keys}>{formatKeys(keys)}</Kbd>}
     </Cmdk.Item>
   )
 }
