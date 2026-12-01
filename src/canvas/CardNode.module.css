@@ -582,9 +582,8 @@
   color: var(--raised);
 }
 
-/* Changed since the last revision: coral, the color of what needs a look. The word still carries it, and the tab is outlined. */
+/* Changed since the last revision: the word is coral, the color of what needs a look. The edge of the tab stays neutral. */
 .revision[data-revision='changed'] {
-  border-color: var(--attention);
   color: var(--attention-text);
 }
 

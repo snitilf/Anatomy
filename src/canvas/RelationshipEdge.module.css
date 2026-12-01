@@ -213,7 +213,6 @@
 }
 
 .revision[data-edge-revision='changed'] {
-  border-color: var(--attention);
   color: var(--attention-text);
 }
 
