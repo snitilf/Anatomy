@@ -149,3 +149,35 @@ test('a lit line takes the hue of the group it leads to: Validator selected, the
   const rest = await stroke('agent-writes-file')
   expect(toReview.width).toBeGreaterThan(rest.width)
 })
+
+test('a hovered or focused line takes the hue of its target, with no part selected', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'src/examples/anatomy.board.json')
+  const edge = page.locator('.react-flow__edge[data-id="validator-to-canvas"]')
+  const path = edge.locator('path.react-flow__edge-path')
+  const paint = (name: string) =>
+    page.evaluate((token) => {
+      const probe = document.createElement('div')
+      probe.style.color = `var(${token})`
+      document.body.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }, name)
+  const rest = await path.evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth))
+  // A point on the line away from its label, which sits on the middle.
+  const near = await path.evaluate((el: SVGPathElement) => {
+    const point = el.getPointAtLength(el.getTotalLength() * 0.3)
+    const m = el.getScreenCTM()!
+    return { x: point.x * m.a + m.e, y: point.y * m.d + m.f }
+  })
+  await page.mouse.move(near.x, near.y)
+  await expect(path).toHaveCSS('stroke', await paint('--group-line-3'))
+  expect(await path.evaluate((el) => parseFloat(getComputedStyle(el).strokeWidth))).toBeGreaterThan(rest)
+  await page.mouse.move(2, 2)
+  await expect(path).not.toHaveCSS('stroke', await paint('--group-line-3'))
+  // The keyboard lights it the same way.
+  await page.keyboard.press('Tab')
+  await edge.evaluate((el: SVGElement) => el.focus())
+  await expect(path).toHaveCSS('stroke', await paint('--group-line-3'))
+})

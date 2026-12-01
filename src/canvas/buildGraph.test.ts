@@ -626,7 +626,7 @@ describe('the ink of a lit line', () => {
     expect(markerOf(edge)).toBe('var(--fg)')
   })
 
-  it('takes the text color when the part at the other end is a new part of the user', () => {
+  it('keeps the color of the user on a line the user reconnected to a new part, lit or not', () => {
     const { board, a, one } = litBoard()
     const rects: Record<string, Rect> = { ...placeCards(board, { positions: {}, sizes: {} }), 'part-abcdef': { x: -600, y: -400, width: 240, height: 112 } }
     const proposal = { id: 'part-abcdef', label: 'Cache', summary: '', x: -600, y: -400, width: 240, height: 112, createdAt: iso }
@@ -646,7 +646,6 @@ describe('the ink of a lit line', () => {
       undefined,
       user,
     )
-    // A line the user moved is the user's own, lit or not.
     expect(litOf(edges.find((e) => e.id === one.id))).toBe('var(--yours-ink)')
   })
 
