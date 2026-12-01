@@ -41,7 +41,7 @@
   box-shadow: none;
 }
 
-/* Header: a 20/26 title, a 13/20 goal on two lines, and one row of facts. */
+/* Header: a 20/26 title, a 13/20 goal on three lines at the reading measure, and one row of facts. */
 .head {
   display: grid;
   justify-items: start;
@@ -71,8 +71,8 @@
   text-wrap: pretty;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
 }
 

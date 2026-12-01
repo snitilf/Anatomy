@@ -889,22 +889,30 @@ test.describe('the Overview page layout', () => {
     }
   })
 
-  test('the goal is at most 80 characters wide and unclamped on Claude Code', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, EXAMPLES[0].file)
-    await tab(page, 'Overview').click()
-    const overview = page.getByTestId('overview')
-    await expect(overview.locator('header').getByRole('button', { name: 'Show more' })).toHaveCount(0)
-    const chars = await overview.locator('header p').evaluate((el) => {
-      const style = getComputedStyle(el)
-      const canvas = document.createElement('canvas')
-      const ctx = canvas.getContext('2d')!
-      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-      const zeroWidth = ctx.measureText('0').width
-      return el.getBoundingClientRect().width / zeroWidth
+  for (const example of EXAMPLES) {
+    test(`the goal is at most 68 characters wide and unclamped on ${example.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await open(page, example.file)
+      await tab(page, 'Overview').click()
+      const overview = page.getByTestId('overview')
+      for (const [width, height] of [
+        [1440, 900],
+        [1024, 768],
+      ] as const) {
+        await page.setViewportSize({ width, height })
+        await expect(overview.locator('header').getByRole('button', { name: 'Show more' }), `Show more at ${width}`).toHaveCount(0)
+        const chars = await overview.locator('header p').evaluate((el) => {
+          const style = getComputedStyle(el)
+          const canvas = document.createElement('canvas')
+          const ctx = canvas.getContext('2d')!
+          ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+          const zeroWidth = ctx.measureText('0').width
+          return el.getBoundingClientRect().width / zeroWidth
+        })
+        expect(chars, `width of the goal in characters at ${width}`).toBeLessThanOrEqual(68.5)
+      }
     })
-    expect(chars).toBeLessThanOrEqual(80.5)
-  })
+  }
 
   test('the column header aligns Lesson, Open and Yours with their figures, the longest names are whole and a summary stays on one line', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
