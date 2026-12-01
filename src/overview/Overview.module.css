@@ -342,7 +342,7 @@
   font-weight: var(--weight-medium);
 }
 
-/* The user's own new parts keep amber, and carry no hue: an amber step under the bar, an amber swatch, and the amber word. */
+/* The user's own new parts carry no group hue: they are Sky, the color of the user's own work, under the bar, in the swatch, and in the word. */
 .groupBar[data-tone='yours'] {
   --group-line: var(--yours);
   background: color-mix(in srgb, var(--yours) 14%, var(--bg));
@@ -448,7 +448,7 @@
   box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
 }
 
-/* What the user made keeps its amber bar. */
+/* What the user made keeps its Sky bar. */
 .row[data-yours]::before {
   content: '';
   position: absolute;

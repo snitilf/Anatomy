@@ -99,7 +99,7 @@ Tell the user before you change their `.gitignore`.
 - A board is data.
   Never put scripts, expressions, URLs, links, HTML, or images in it.
   Use paragraphs, lists, bold, italics, and inline code in `explanation` fields only.
-- Never add network calls, AI calls, telemetry, accounts, or API keys to Anatomy.
+- Never add a request that leaves `127.0.0.1`, AI calls, telemetry, accounts, or API keys to Anatomy.
 - Keep the dev server and the preview server on the loopback interface.
 - Never read or open files outside the material that the user authorized.
 
