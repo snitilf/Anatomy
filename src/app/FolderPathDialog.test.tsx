@@ -24,6 +24,17 @@ function shown(open: OpenPath = async () => 'missing') {
 }
 
 describe('the folder path dialog', () => {
+  it('gives focus back to the element that had it when it closes', () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    const { unmount } = render(<FolderPathDialog open={async () => 'missing'} done={vi.fn()} />)
+    expect(field()).toHaveFocus()
+    unmount()
+    expect(opener).toHaveFocus()
+    opener.remove()
+  })
+
   it('has a title, a labelled field with focus, a hint, and no spelling help', () => {
     shown()
     expect(screen.getByRole('heading', { name: 'Open folder' })).toBeInTheDocument()
