@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 4px 8px;
+  padding: 5px 8px;
   background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -16,16 +16,6 @@
   line-height: var(--leading-sm);
   white-space: nowrap;
   pointer-events: none;
-  transition: opacity 125ms var(--ease-out);
-}
-
-.tip[data-starting-style],
-.tip[data-ending-style] {
-  opacity: 0;
-}
-
-.tip[data-instant] {
-  transition: none;
 }
 
 .keys {
