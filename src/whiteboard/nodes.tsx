@@ -8,7 +8,7 @@ import { STICKY_MAX, STICKY_MIN } from './sizes'
 import { nameLines, titleLines } from '../canvas/far'
 import { YoursEdge } from '../canvas/YoursEdge'
 import { StatusGlyph } from '../status/StatusGlyph'
-import { noteBadgeLabel } from '../status/state'
+import { noteBadgeLabel, stateTextColor } from '../status/state'
 
 /** Whether the words run past the box they sit in, so the box can fade them out instead of cutting a line in half. */
 function useClipped(text: string) {
@@ -79,6 +79,7 @@ export const ProposalNode = memo(function ProposalNode({ data, selected }: NodeP
             <span
               className={cards.mine}
               data-state={data.noteState}
+              style={stateTextColor(data.noteState)}
               role="img"
               aria-label={noteBadgeLabel(data.noteCount, data.noteState, data.noteStateCount)}
             >

@@ -819,3 +819,51 @@ describe('group hues', () => {
     expect(readSource('src/app/ExamplePreview.tsx')).toContain('data-hue={g.hue}')
   })
 })
+
+// Task C3: one color per state.
+describe('Task C3: the colors of the states', () => {
+  const glyphTokens = ['--yours', '--fg-3', '--attention', '--success', '--warning'] as const
+  const wordTokens = ['--yours-text', '--fg-3', '--attention-text', '--success-text', '--warning-text'] as const
+  const surfaces = ['--bg', '--panel', '--frame', '--raised'] as const
+
+  for (const [name, block] of themes) {
+    it(`reads every state glyph at 3:1 and every state word at 4.5:1 on every surface and group wash in ${name}`, () => {
+      const failures: string[] = []
+      // A state sits on a card or the sidebar, and a count or a tab can reach the single or the overlapping wash of any group.
+      const grounds: [string, Rgba][] = surfaces.map((surface) => [surface, parseColor(token(block, surface))])
+      for (const hue of groupHues)
+        for (const share of ['--wash-share', '--wash-share-2'] as const) grounds.push([`${hue} at ${share}`, washOf(block, hue, share)])
+      for (const [surface, ground] of grounds) {
+        for (const t of glyphTokens) {
+          const ratio = contrastRatio(parseColor(token(block, t)), ground)
+          if (ratio < 3) failures.push(`${t} on ${surface} (${ratio.toFixed(2)}:1)`)
+        }
+        for (const t of wordTokens) {
+          const ratio = contrastRatio(parseColor(token(block, t)), ground)
+          if (ratio < 4.5) failures.push(`${t} on ${surface} (${ratio.toFixed(2)}:1)`)
+        }
+      }
+      expect(failures).toEqual([])
+    })
+
+    it(`has a -text step for each hue a state word uses in ${name}`, () => {
+      for (const hue of ['--yours', '--attention', '--success', '--warning']) expect(token(block, `${hue}-text`), hue).toBeTruthy()
+    })
+  }
+
+  it('keeps coral for the walkthrough and what needs the user, and sky for the user, in the tokens', () => {
+    for (const [, block] of themes) {
+      const coral = rgbToOklch(parseColor(token(block, '--attention'))).H
+      const sky = rgbToOklch(parseColor(token(block, '--yours'))).H
+      expect(coral).toBeLessThan(60)
+      expect(sky).toBeGreaterThan(220)
+      expect(sky).toBeLessThan(270)
+    }
+  })
+
+  it('draws the Changed tabs in coral and the Needs you dot in --attention', () => {
+    expect(readSource('src/canvas/CardNode.module.css')).toMatch(/\.revision\[data-revision='changed'\]\s*\{[^}]*var\(--attention\)/)
+    expect(readSource('src/canvas/RelationshipEdge.module.css')).toMatch(/\.revision\[data-edge-revision='changed'\]\s*\{[^}]*var\(--attention\)/)
+    expect(readSource('src/overview/Overview.module.css')).toMatch(/\.needsDot\s*\{[^}]*border-radius: 50%;[^}]*var\(--attention\)/)
+  })
+})

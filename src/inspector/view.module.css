@@ -405,7 +405,7 @@ ul.bleed {
   color: var(--fg-3);
 }
 
-/* Things the user made: the glyph is amber. */
+/* Things the user made: the glyph is sky. */
 .yoursIcon {
   flex: none;
   color: var(--yours);

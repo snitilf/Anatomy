@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * The shape of the Review tab.
- * Each item sits in one group only, its actions are always in view, the user's words sit beside the amber glyph of their
+ * Each item sits in one group only, its actions are always in view, the user's words sit beside the sky glyph of their
  * kind with the status on the answer's line, an action hands the focus on, and the panel's headings make an outline
  * with no skipped level.
  */
@@ -112,7 +112,7 @@ for (const size of [
       const words = row.locator('span[id]')
       const wordsBox = await box(words)
       const where = `${size.name}, item ${i + 1}`
-      // The amber glyph of the item's kind sits in the row's glyph slot on edge A, and the user's words start one lead in,
+      // The sky glyph of the item's kind sits in the row's glyph slot on edge A, and the user's words start one lead in,
       // with the whole width to the right edge: no status column at their right.
       const kind = await box(row.locator('svg'))
       expectEdge(kind.left + kind.width / 2, region.left + 6, `${where}: the kind glyph's center`)
@@ -165,7 +165,7 @@ for (const size of [
     expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge + 20, `${size.name}: the outdated note's words`)
     expectEdge(await textLeft(outdated.getByText(/changed after you wrote this/)), edge + 20, `${size.name}: the outdated note's state line`)
 
-    // A broken link in Needs relinking has the same two edges: the amber glyph of its kind on A, its words one lead in.
+    // A broken link in Needs relinking has the same two edges: the sky glyph of its kind on A, its words one lead in.
     const relinking = sidebar.getByRole('region', { name: 'Needs relinking' })
     const linkRow = relinking.getByRole('button', { name: /^Broken link/ })
     await expect(linkRow.locator('svg'), `${size.name}: the broken link's kind glyph`).toHaveCount(1)

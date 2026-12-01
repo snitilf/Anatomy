@@ -3,7 +3,7 @@ import { GraduationCap } from 'lucide-react'
 import { memo, type CSSProperties } from 'react'
 import { CARD_MAX, CARD_MIN } from '../layout/cards'
 import { StatusGlyph } from '../status/StatusGlyph'
-import { noteBadgeLabel } from '../status/state'
+import { noteBadgeLabel, stateTextColor } from '../status/state'
 import { startsLabel } from '../scenarios/starts'
 import { nameLines, titleLines } from './far'
 import { useTipClamp } from './useTipClamp'
@@ -71,7 +71,13 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
               </span>
             )}
             {mine > 0 && (
-              <span className={styles.mine} data-state={data.noteState} role="img" aria-label={noteBadgeLabel(mine, data.noteState, data.noteStateCount)}>
+              <span
+                className={styles.mine}
+                data-state={data.noteState}
+                style={stateTextColor(data.noteState)}
+                role="img"
+                aria-label={noteBadgeLabel(mine, data.noteState, data.noteStateCount)}
+              >
                 <StatusGlyph state={data.noteState} withWord />
                 <span aria-hidden="true">{mine}</span>
               </span>

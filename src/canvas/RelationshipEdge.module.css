@@ -183,7 +183,7 @@
 
 /*
  * What the open revision did to this connection, in a tab against its label: above it, or below, left, or right when a card
- * is in the way (`tabSide`). New in solid ink, Changed outlined, the same tabs the cards carry. It holds its size on screen, and goes with its label: hidden while the label has no place or its
+ * is in the way (`tabSide`). New in solid ink, Changed outlined in coral, the same tabs the cards carry. It holds its size on screen, and goes with its label: hidden while the label has no place or its
  * card moves, and stepping back with it.
  */
 .revision {
@@ -210,6 +210,11 @@
   border-color: var(--fg);
   background: var(--fg);
   color: var(--raised);
+}
+
+.revision[data-edge-revision='changed'] {
+  border-color: var(--attention);
+  color: var(--attention-text);
 }
 
 .revision[data-hidden],

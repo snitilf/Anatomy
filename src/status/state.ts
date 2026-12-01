@@ -21,6 +21,26 @@ export const STATE_WORD: Record<ItemState, string> = {
   relinking: 'Needs relinking',
 }
 
+/**
+ * The color of each state, one per state. The plain token is for the glyph and the -text token is for the word.
+ * Not sent is still only the user's, so it is sky. Sent and declined wait on nothing, so they are neutral. An answer is
+ * what needs the user, so it is coral. Kept and adopted are done, so they are sage. A part that may be out of date, or a
+ * link that lost its part, needs a check, so they are amber.
+ */
+export const STATE_TONE: Record<ItemState, { glyph: string; text: string }> = {
+  unsent: { glyph: '--yours', text: '--yours-text' },
+  sent: { glyph: '--fg-3', text: '--fg-3' },
+  answered: { glyph: '--attention', text: '--attention-text' },
+  kept: { glyph: '--success', text: '--success-text' },
+  adopted: { glyph: '--success', text: '--success-text' },
+  declined: { glyph: '--fg-3', text: '--fg-3' },
+  outdated: { glyph: '--warning', text: '--warning-text' },
+  relinking: { glyph: '--warning', text: '--warning-text' },
+}
+
+/** The color of a state's word, or of a count that sits with its glyph, as a style a component can set. */
+export const stateTextColor = (state: ItemState): { color: string } => ({ color: `var(${STATE_TONE[state].text})` })
+
 /** What each state means, in words a visitor can act on. The status key lists them next to the glyphs. */
 export const STATE_MEANING: Record<ItemState, string> = {
   unsent: 'Goes out with your next Send.',
