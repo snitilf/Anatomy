@@ -1,5 +1,7 @@
 .panel {
   position: relative;
+  /* Above the Overview page, so the grip over the left edge is whole beside it. */
+  z-index: 11;
   display: flex;
   flex-direction: column;
   min-width: 0;

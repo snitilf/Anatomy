@@ -112,6 +112,15 @@ test('the sidebar has the same left edge and width on the Map and on the Overvie
   // The page ends where the sidebar begins.
   const pageBox = await page.getByTestId('overview').boundingBox()
   expect(Math.round(pageBox!.x + pageBox!.width)).toBe(Math.round(onMap!.x))
+  // The page comes first in the document, so the tab order follows the screen.
+  expect(
+    await page
+      .getByTestId('overview')
+      .evaluate((el, aside) => Boolean(el.compareDocumentPosition(aside!) & Node.DOCUMENT_POSITION_FOLLOWING), await sidebar.elementHandle()),
+  ).toBe(true)
+  // The grip over the sidebar's left edge is whole beside the page, not half under it.
+  const grip = await page.evaluate((x) => [x - 3, x + 3].map((at) => document.elementFromPoint(at, 400)?.getAttribute('role')), onMap!.x)
+  expect(grip).toEqual(['separator', 'separator'])
   // Back on the map it has not moved.
   await page.getByRole('tab', { name: 'Map' }).click()
   expect(await sidebar.boundingBox()).toEqual(onMap)

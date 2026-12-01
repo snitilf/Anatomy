@@ -359,7 +359,7 @@ function ShellBody() {
                   </ChunkBoundary>
                   {walkthrough && <WalkthroughBar />}
                 </div>
-                <Sidebar />
+                {/* The page comes before the sidebar, so the tab order follows what the eye sees: the page at the left, then the sidebar. */}
                 {overview && (
                   <div className={styles.pageSlot}>
                     {OverviewPage ? (
@@ -371,6 +371,7 @@ function ShellBody() {
                     )}
                   </div>
                 )}
+                <Sidebar />
               </>
             ) : (
               <EmptyState />
