@@ -111,6 +111,27 @@ test('Enter on a row opens the map with that part selected', async ({ page }) =>
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Redirect handler', level: 2 })).toBeVisible()
 })
 
+test('one filter narrows the three tabs, and each tab counts the rows it shows', async ({ page }) => {
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  const count = async (name: RegExp) => Number(((await overview.getByRole('tab', { name }).innerText()) ?? '').match(/(\d+)\s*$/)?.[1])
+  const connections = await count(/^Connections/)
+  expect(connections).toBeGreaterThan(0)
+  await page.keyboard.press('/')
+  await page.keyboard.type('zzzz-nothing')
+  expect(await count(/^Parts/)).toBe(0)
+  expect(await count(/^Connections/)).toBe(0)
+  expect(await count(/^Questions/)).toBe(0)
+  await overview.getByRole('tab', { name: /^Connections/ }).click()
+  await expect(overview.getByRole('searchbox')).toHaveValue('zzzz-nothing')
+  await expect(overview.getByText('No connections match "zzzz-nothing".')).toBeVisible()
+  await overview.getByRole('tab', { name: /^Questions/ }).click()
+  await expect(overview.getByText('No questions match "zzzz-nothing".')).toBeVisible()
+  await overview.getByRole('searchbox').fill('')
+  expect(await count(/^Connections/)).toBe(connections)
+})
+
 test('1, 2 and 3 switch the tabs, and Escape clears the selection', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()

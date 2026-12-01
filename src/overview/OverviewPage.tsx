@@ -23,7 +23,7 @@ import type { ItemState } from '../status/state'
 import { useOverviewActions } from './actions'
 import { ConnectionsSection } from './ConnectionsSection'
 import { onOverviewTab, overviewMemory, rememberRow, rememberScroll } from './memory'
-import { changeCounts, changeLine, isGoalClamped, partGroups, plural, questionGroups, responseLine, type PartFilter } from './model'
+import { changeCounts, changeLine, connectionRows, isGoalClamped, partGroups, plural, questionGroups, responseLine, tabCounts, type PartFilter } from './model'
 import styles from './Overview.module.css'
 import { PartsSection } from './PartsSection'
 import { QuestionsSection } from './QuestionsSection'
@@ -149,13 +149,11 @@ export function OverviewPage() {
   ]
   const needs = wanted.filter((n): n is Need => n !== undefined)
   const showNeeds = needs.length > 0 || unsent > 0
-  const partTotal = groups.reduce((n, g) => n + g.rows.length, 0)
-  const connectionTotal = board.relationships.length + layer.links.length
-  const questionTotal = board.items.length
+  const shown = tabCounts(groups, connectionRows(board, layer), questions, filter, between)
   const tabOptions: readonly SegmentedOption<Tab>[] = [
-    { value: 'parts', label: 'Parts', count: partTotal, controls: 'ov-panel' },
-    { value: 'connections', label: 'Connections', count: connectionTotal, controls: 'ov-panel' },
-    { value: 'questions', label: 'Questions', count: questionTotal, controls: 'ov-panel' },
+    { value: 'parts', label: 'Parts', count: shown.parts, controls: 'ov-panel' },
+    { value: 'connections', label: 'Connections', count: shown.connections, controls: 'ov-panel' },
+    { value: 'questions', label: 'Questions', count: shown.questions, controls: 'ov-panel' },
   ]
 
   const select = (next: RowSelection) => dispatch({ type: 'select', selection: next })

@@ -53,7 +53,7 @@ export function showPair(boardId: string, a: string, b: string): void {
   memory.reveal = false
 }
 
-const tabListeners = new Set<(tab: Memory['tab']) => void>()
+const tabListeners = new Set<() => void>()
 
 /** Brings a table to the front, for the page that shows it. Another tab ends the narrowing to a pair, as the tab bar does. */
 export function showOverviewTab(boardId: string, tab: Memory['tab']): void {

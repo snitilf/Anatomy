@@ -301,6 +301,22 @@ export function filterQuestions(groups: readonly QuestionGroup[], query: string)
     .filter((g) => g.rows.length > 0)
 }
 
+/** What each tab shows now: the rows left by the one filter (D226), so a tab with no match counts 0 before it is opened. */
+export function tabCounts(
+  parts: readonly PartGroup[],
+  connections: readonly ConnectionRow[],
+  questions: readonly QuestionGroup[],
+  filter: PartFilter,
+  between?: Between,
+): { parts: number; connections: number; questions: number } {
+  const sum = (groups: readonly { rows: readonly unknown[] }[]) => groups.reduce((n, g) => n + g.rows.length, 0)
+  return {
+    parts: sum(filterGroups(parts, filter)),
+    connections: filterConnections(connections, filter, between).length,
+    questions: sum(filterQuestions(questions, filter.query)),
+  }
+}
+
 /** Show "Show more" on the goal only when at least one full line is hidden. */
 export function isGoalClamped(scrollHeight: number, clientHeight: number, lineHeight: number): boolean {
   return lineHeight > 0 && scrollHeight - clientHeight >= lineHeight - 1

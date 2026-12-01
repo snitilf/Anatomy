@@ -71,10 +71,10 @@ describe('the Parts table', () => {
     const page = screen.getByTestId('overview')
     const first = rows()[0]!
     act(() => first.focus())
-    act(() => showOverviewTab('', 'connections'))
+    act(() => showOverviewTab(refundBoard().id, 'connections'))
     expect(screen.getByRole('tab', { name: /^Connections/ })).toHaveAttribute('aria-selected', 'true')
     expect(page).toHaveFocus()
-    act(() => showOverviewTab('', 'parts'))
+    act(() => showOverviewTab(refundBoard().id, 'parts'))
     expect(screen.getByRole('tab', { name: /^Parts/ })).toHaveAttribute('aria-selected', 'true')
     expect(within(page).getAllByRole('listbox').length).toBeGreaterThan(0)
   })
@@ -82,5 +82,27 @@ describe('the Parts table', () => {
   it('gives each group its own listbox, named by the group', () => {
     mount()
     for (const list of screen.getAllByRole('listbox')) expect(list).toHaveAccessibleName()
+  })
+})
+
+describe('the one filter of the three tabs', () => {
+  beforeEach(() => {
+    overviewMemory('').tab = 'parts'
+  })
+
+  const tabText = (name: RegExp) => screen.getByRole('tab', { name }).textContent ?? ''
+
+  it('counts what each tab shows now, and keeps the text when the tab changes', () => {
+    mount()
+    expect(tabText(/^Connections/)).not.toMatch(/\b0$/)
+    expect(tabText(/^Questions/)).not.toMatch(/\b0$/)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzzz-nothing' } })
+    for (const name of [/^Parts/, /^Connections/, /^Questions/]) expect(tabText(name)).toMatch(/0$/)
+    expect(screen.getByText('No parts match "zzzz-nothing".')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /^Connections/ }))
+    expect(screen.getByRole('searchbox')).toHaveValue('zzzz-nothing')
+    expect(screen.getByText('No connections match "zzzz-nothing".')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /^Questions/ }))
+    expect(screen.getByText('No questions match "zzzz-nothing".')).toBeInTheDocument()
   })
 })
