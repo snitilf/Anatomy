@@ -14,9 +14,9 @@ const RGB_COLOR = /(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]/i
 
 // A token that names a hue. No shadow, edge or border may carry one: an edge or a fill says the state instead.
 const HUE = /var\(--(accent|yours|attention|line-strong|danger|warning|success|group)/
-// A token that names a state. A line or a group area reads group tokens only, so a hue can never be read as a state.
+// A token that names a state. A border says it only on a control that is named for danger, error or invalid.
 const STATE = /var\(--(attention|warning|success|danger)/
-// The states whose colors are also group hues (Amber and Sage) or mean failure. Coral is left out: it is the path of a walkthrough, and the word of a Changed tab on a line.
+// A line or a group area reads group tokens only, so Amber and Sage as a group hue can never be read as a state. Coral is left out: it is the word of a Changed tab on a line.
 const GROUP_CLASH = /var\(--(warning|success|danger)/
 
 // The files whose whole job is color: the tokens themselves, and the lesson kit, which carries its own small palette because
