@@ -10,6 +10,8 @@ import { open, settleMap, viewport } from './helpers.ts'
 
 const EXAMPLES = ['src/examples/anatomy.board.json', 'src/examples/claude-code-harness.board.json', 'src/examples/how-an-llm-works.board.json']
 const CROWDED = ['e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/sixty-parts.board.json']
+/** An example that leaves a label out of its first view at 1024x768: a label crowded by another label, not by a card. */
+const LEFT_OUT = 'src/examples/claude-code-harness.board.json'
 const SIZES = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
@@ -159,7 +161,7 @@ test.describe('labels and group names at every zoom', () => {
 
   test('a label with no room comes back when a card at one of its ends is hovered or selected', async ({ page }) => {
     await page.setViewportSize(SIZES[1]!)
-    await open(page, EXAMPLES[2]!)
+    await open(page, LEFT_OUT)
     await settle(page)
     const step = await page.locator('.react-flow').getAttribute('data-label-step')
     const left = page.locator(`[data-label][data-no-room~="${step}"]`).first()
@@ -183,19 +185,34 @@ test.describe('labels and group names at every zoom', () => {
 
   test('a label with no room stays while the pointer is on it, and comes back on keyboard focus', async ({ page }) => {
     await page.setViewportSize(SIZES[1]!)
-    await open(page, EXAMPLES[2]!)
+    await open(page, LEFT_OUT)
     await settle(page)
     const step = await page.locator('.react-flow').getAttribute('data-label-step')
     const left = page.locator(`[data-label][data-no-room~="${step}"]`).first()
     await expect(left).toHaveCSS('visibility', 'hidden')
     const edge = (await left.getAttribute('data-edge'))!
     const [from] = (await left.getAttribute('data-ends'))!.split(' ')
-    // Along its line to where the label is: the label comes back under the pointer and stays there, move after move.
+    // Onto its line where it passes nearest the label and nothing lies over it: the label comes back. Then onto the label, where it stays, move after move.
     const box = (await left.boundingBox())!
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-    await page.mouse.move(at.x - 150, at.y - 150)
-    await page.mouse.move(at.x, at.y, { steps: 10 })
+    const onLine = await page.evaluate(
+      ({ id, x, y }) => {
+        const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"] path.react-flow__edge-interaction`)!
+        const m = path.getScreenCTM()!
+        let best = { x: 0, y: 0, d: Infinity }
+        for (let l = 0; l <= path.getTotalLength(); l += 2) {
+          const p = path.getPointAtLength(l).matrixTransform(m)
+          const d = Math.hypot(p.x - x, p.y - y)
+          if (d < best.d && document.elementFromPoint(p.x, p.y) === path) best = { x: p.x, y: p.y, d }
+        }
+        return best
+      },
+      { id: edge, ...at },
+    )
+    await page.mouse.move(onLine.x - 150, onLine.y - 150)
+    await page.mouse.move(onLine.x, onLine.y, { steps: 10 })
     await expect(left).toHaveCSS('visibility', 'visible')
+    await page.mouse.move(at.x, at.y, { steps: 5 })
     const seen: string[] = []
     for (let i = 0; i < 10; i++) {
       await page.mouse.move(at.x + (i % 2), at.y)
@@ -218,7 +235,7 @@ test.describe('labels and group names at every zoom', () => {
 
   test('the line that says what the view hides counts the labels left out', async ({ page }) => {
     await page.setViewportSize(SIZES[1]!)
-    await open(page, EXAMPLES[2]!)
+    await open(page, LEFT_OUT)
     await settle(page)
     const step = await page.locator('.react-flow').getAttribute('data-label-step')
     const left = await page.locator(`[data-label][data-no-room~="${step}"]:not([data-hidden])`).count()
