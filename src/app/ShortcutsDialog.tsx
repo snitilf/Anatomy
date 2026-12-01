@@ -64,6 +64,8 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
   const { context } = useCommands()
   const dialog = useRef<HTMLDialogElement>(null)
   const [query, setQuery] = useState('')
+  // A close the sheet made itself, because `open` turned false. Its `close` event comes a task later, and by then the sheet may have been opened again.
+  const closedByProp = useRef(false)
 
   useEffect(() => {
     const el = dialog.current
@@ -72,8 +74,10 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
       if (typeof el.showModal === 'function') el.showModal()
       else el.setAttribute('open', '')
     } else if (!open && el.open) {
-      if (typeof el.close === 'function') el.close()
-      else el.removeAttribute('open')
+      if (typeof el.close === 'function') {
+        closedByProp.current = true
+        el.close()
+      } else el.removeAttribute('open')
     }
   }, [open])
 
@@ -109,7 +113,9 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
       aria-labelledby="shortcuts-title"
       onClose={() => {
         setQuery('')
-        onClose()
+        // Tell the owner only about a close it did not ask for, such as Esc. A late event for its own close must not shut a sheet that opened again.
+        if (closedByProp.current) closedByProp.current = false
+        else onClose()
       }}
       onClick={(event) => {
         if (event.target === dialog.current) onClose()
