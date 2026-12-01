@@ -13,5 +13,6 @@ A new record replaces it, and the old one gets the status `superseded`.
 | [0005](0005-local-only-no-ai-no-network-no-telemetry.md) | No AI calls, no network, no telemetry. |
 | [0006](0006-stable-ids-and-patch-revisions.md) | IDs never change, and revisions are made by patch. |
 | [0007](0007-design-tokens-and-no-color-only-meaning.md) | Design tokens, and no meaning by color alone. |
+| [0008](0008-a-loopback-bridge-opens-folders-without-the-picker.md) | A loopback bridge opens folders where the browser has no picker. |
 
 The shape of a record: Status, Context, Decision, Alternatives, Consequences.

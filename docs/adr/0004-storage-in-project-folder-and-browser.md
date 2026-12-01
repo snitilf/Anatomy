@@ -1,6 +1,6 @@
 # 0004. Work is kept in the project folder or in the browser
 
-Status: accepted
+Status: accepted. Amended by 0008.
 
 ## Context
 
