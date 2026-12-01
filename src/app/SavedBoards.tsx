@@ -13,7 +13,9 @@ export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead
       {saved.map((board) => (
         <li key={board.id} className={styles.item}>
           <span className={styles.info}>
-            <span className={styles.title}>{board.title}</span>
+            <span className={styles.title} title={board.title}>
+              {board.title}
+            </span>
             <span className={styles.meta}>{recentMeta(board)}</span>
           </span>
           <span className={styles.actions}>

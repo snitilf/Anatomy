@@ -17,6 +17,15 @@
   padding-left: calc(var(--space-2) + var(--row-lead));
 }
 
+/* In the menu a row is one line: the panel grows with its longest row up to its cap, and a longer title is cut short,
+ * with its full text on the pointer's tooltip. The start screen wraps its titles, so the rule stays inside `lead`. */
+.lead .title,
+.lead .meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .item {
   display: flex;
   align-items: center;

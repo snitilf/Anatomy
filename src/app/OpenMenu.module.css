@@ -7,8 +7,9 @@
   /* One row rhythm with the Settings menu: rows meet, and a row's own hover fill marks where it ends. */
   gap: 0;
   box-sizing: border-box;
-  width: 360px;
-  max-width: calc(100vw - 16px);
+  width: max-content;
+  min-width: 320px;
+  max-width: min(560px, calc(100vw - 16px));
   max-height: min(var(--available-height), calc(100dvh - 80px));
   overflow-y: auto;
   padding: var(--space-1);
