@@ -10,6 +10,7 @@ import {
   type ChangeEvent,
   type CSSProperties,
   type FocusEvent,
+  type KeyboardEvent,
 } from 'react'
 import { clsx } from 'clsx'
 import { toast } from 'sonner'
@@ -326,6 +327,15 @@ function ShellBody() {
     if (el) lastOnMap.current = el
   }
 
+  // Tab from the map itself, where Escape left the focus, goes back to the card or connection it came from, not to the first one.
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key !== 'Tab' || event.shiftKey || !(event.target instanceof HTMLElement) || !event.target.hasAttribute('data-map-focus')) return
+    const back = onMap()
+    if (!back || !event.target.contains(back)) return
+    event.preventDefault()
+    back.focus()
+  }
+
   const closeHowTo = useCallback(() => uiApi.setHowToOpen(false), [uiApi])
   const closeShortcuts = useCallback(() => uiApi.setShortcutsOpen(false), [uiApi])
 
@@ -348,6 +358,7 @@ function ShellBody() {
           data-view={hasBoard ? (overview ? 'overview' : 'map') : undefined}
           style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}
           onFocus={onFocus}
+          onKeyDown={onKeyDown}
         >
           <div className={styles.panel}>
             <div className={styles.notices} data-notices="">
