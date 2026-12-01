@@ -133,8 +133,12 @@ test('every request of the page goes to 127.0.0.1, and no console error is left 
   })
   const errors: string[] = []
   page.on('console', (message) => {
-    // The bridge answers 404 for a file that is not there yet, and the browser logs each one.
-    if (message.type() === 'error' && !/^Failed to load resource: .*404/.test(message.text())) errors.push(message.text())
+    if (message.type() !== 'error') return
+    // The bridge answers 404 to a stat of a file that is not there yet, and Chrome and WebKit log each one. Firefox logs none.
+    const missingFile =
+      /^Failed to load resource: the server responded with a status of 404 \(Not Found\)$/.test(message.text()) &&
+      new URL(message.location().url, 'http://127.0.0.1').pathname === '/__anatomy/bridge/stat'
+    if (!missingFile) errors.push(`${message.text()} ${message.location().url}`)
   })
   page.on('pageerror', (error) => errors.push(error.message))
   const { project } = await makeProject(testInfo)
