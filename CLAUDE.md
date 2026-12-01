@@ -15,13 +15,12 @@ You need Node.js 24 or later, which includes npm.
 1. Clone this repository and open its folder, if you are not there yet.
 2. Run `npm install`.
 3. Run `npm run dev`.
-4. Tell the user to open http://127.0.0.1:5173 in Chrome or Edge.
+4. Tell the user to open http://127.0.0.1:5173 in their browser.
 
 The server listens on the loopback interface only.
-Chrome and Edge can open a project folder.
-In other browsers, the user can open a board file or a built-in example.
+The local server has a bridge that reads and writes the `.anatomy` folder of the project, for the page it served and for nothing else.
 
-Tell the user to click **Open folder** and pick their project.
+Tell the user to click **Open folder** and pick the project, or to paste its path when the browser has no folder picker.
 The user then clicks **Copy prompt**.
 It copies the first prompt and writes the agent files into `.anatomy/` in the project: `README.md`, the topics in `guide/`, `board.schema.json`, and `anatomy.mjs`.
 When the project has no board yet, the user can click **How to make a board** to read the steps.

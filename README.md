@@ -27,8 +27,8 @@ Your agent does the thinking, and Anatomy shows it.
 
 ## How it works
 
-1. Start Anatomy (see [Quick start](#quick-start)) and open it in Chrome or Edge.
-2. Click **Open folder** and pick your project.
+1. Start Anatomy (see [Quick start](#quick-start)) and open it in your browser.
+2. Click **Open folder** and pick your project, or paste its path when your browser has no folder picker.
 3. Click **Copy prompt**.
    Anatomy writes these files into `.anatomy/` in your project:
    - `README.md`: a short page with the rules for your agent, and topics in `guide/` that it reads when it needs them.
@@ -107,8 +107,9 @@ You need Node.js 24 or later, which includes npm.
 
 3. Open http://127.0.0.1:5173.
 
-In Chrome or Edge, you can open a project folder.
-In other browsers, open a board file or a built-in example.
+Anatomy opens your project folder in any browser.
+Where the browser has a folder picker, Anatomy uses it.
+Elsewhere you paste the path of the folder, and the local server reads and writes its `.anatomy` folder.
 
 To try Anatomy without installing anything, open the [hosted copy](https://snitilf.github.io/Anatomy/).
 It is the same app.
@@ -142,7 +143,9 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 - Layout: dagre computes the layers, and a custom orthogonal edge router draws the lines (`src/layout/autoLayout.ts`, `src/canvas/routing.ts`).
 - Board format: the board is a Zod schema (`src/board/schema.ts`).
   CI fails when the checked-in JSON Schema, generated from it, is out of date.
-- No network: the built app ships a Content Security Policy (`connect-src 'none'`), so the page can load only its own files.
+- No network: no request leaves `127.0.0.1`.
+  The built app and the hosted copy ship a Content Security Policy with `connect-src 'none'`, so the page can load only its own files.
+  Only a local server with the folder bridge lets the page call that same server, and nothing else.
 - State: your marks go to IndexedDB, or to `.anatomy/layer.json` when a folder is open.
 
 ## Documentation
@@ -164,7 +167,7 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 | `npm run check` | Runs type-check, format check, lint, and unit tests. |
 | `npm run format` | Formats the code with oxfmt. |
 | `npm run test:e2e` | Builds the app in the `e2e` mode and runs the browser tests with Google Chrome. |
-| `npm run test:browsers` | Runs the journey test in WebKit and Firefox. Run `npx playwright install webkit firefox` once first. |
+| `npm run test:browsers` | Runs the journey and the folder bridge tests in WebKit and Firefox. Run `npx playwright install webkit firefox` once first. |
 | `npm run schema` | Writes `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the Zod schema. Run it after a schema change. |
 | `npm run outlines` | Writes the start screen previews, `src/app/exampleOutlines.generated.ts`, from `src/examples/*.board.json`. |
 | `npm run tokens` | Prints the size of the agent README, each guide topic, each example board, and each output of the `anatomy` tool. |
@@ -175,14 +178,14 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 
 The dev server and the preview server (`npm run preview`) listen on the loopback interface only.
 
-Each pull request and each push to `main` runs type checks, lint, unit tests, a production build, a schema freshness check, and Chrome end-to-end tests.
+Each pull request and each push to `main` runs type checks, lint, unit tests, a production build, a schema freshness check, Chrome end-to-end tests, and the folder tests in WebKit and Firefox.
 CI reports the frame-time gate but does not enforce it.
 Before you merge, run it locally: `npx playwright test e2e/performance.spec.ts --workers=1`.
 
 To cut a release, follow [the release checklist](docs/release-checklist.md).
 A tag that starts with `v` and matches `version` in `package.json` starts the release workflow.
 The workflow runs every gate and attaches a zip to the GitHub Release.
-The zip holds the built app, `serve.mjs` to run it with Node, and `README-run.txt`.
+The zip holds the built app, `serve.mjs` and `bridge.mjs` to run it with Node, and `README-run.txt`.
 
 <details>
 <summary>Stack</summary>
