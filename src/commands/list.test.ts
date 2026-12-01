@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { initialState } from '../app/state'
 import { createUi } from '../app/ui'
@@ -10,6 +11,8 @@ import { refundBoard } from '../layer/testBoards'
 import { editsText, matches } from './keys'
 import { commandById, COMMANDS, isEnabled, isListed } from './list'
 import type { CommandContext } from './types'
+
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }) }))
 
 const realMatchMedia = window.matchMedia
 const parsed = parseBoard(refundRaw)
@@ -272,5 +275,96 @@ describe('Keyboard shortcuts command', () => {
     const field = document.createElement('input')
     field.type = 'text'
     expect(editsText(field)).toBe(true)
+  })
+})
+
+describe('Cmd+X and the Delete that explains itself', () => {
+  const withSelection = (selection: NonNullable<CommandContext['state']['selection']>) => {
+    const { ctx, dispatch } = makeContext({ hasBoard: true, view: 'map' })
+    return { ctx: { ...ctx, state: { ...ctx.state, selection } }, dispatch }
+  }
+  const press = (key: string, meta: boolean) => (k: string) => matches(k, { key, code: '', metaKey: meta, ctrlKey: false, shiftKey: false, altKey: false })
+  const lastAction = () => {
+    const options = vi.mocked(toast).mock.calls.at(-1)?.[1]
+    return options?.action as { label: string; onClick: () => void }
+  }
+
+  afterEach(() => vi.mocked(toast).mockClear())
+
+  it('answers Cmd+X as well as Backspace and Delete', () => {
+    const command = commandById('selection.delete')
+    expect(command.keys).toEqual(['Backspace', 'Delete', 'Mod+X'])
+    expect(command.keys?.some(press('x', true))).toBe(true)
+    expect(command.keys?.some(press('x', false))).toBe(false)
+  })
+
+  it('deletes a link, a mark and a new part with Cmd+X, and the toast offers Undo', () => {
+    const command = commandById('selection.delete')
+    const cases = [
+      [{ type: 'link', id: 'l1' }, { type: 'linkDeleted', id: 'l1' }, 'Link deleted'],
+      [{ type: 'mark', id: 'm1' }, { type: 'markDeleted', id: 'm1' }, 'Mark deleted'],
+      [{ type: 'proposal', id: 'p1' }, { type: 'proposalDeleted', id: 'p1' }, 'Part deleted'],
+    ] as const
+    for (const [selection, action, message] of cases) {
+      const { ctx, dispatch } = withSelection(selection)
+      expect(isEnabled(command, ctx)).toBe(true)
+      expect(isEnabled(commandById('selection.cannotDelete'), ctx)).toBe(false)
+      command.run(ctx)
+      expect(dispatch).toHaveBeenCalledWith(action)
+      expect(toast).toHaveBeenLastCalledWith(message, expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }))
+    }
+  })
+
+  it('does not take Cmd+X in a text field', () => {
+    expect(commandById('selection.delete').inFields).toBeUndefined()
+    expect(commandById('selection.cannotDelete').inFields).toBeUndefined()
+    const field = document.createElement('input')
+    field.type = 'text'
+    expect(editsText(field)).toBe(true)
+  })
+
+  it('explains once why a part or a connection of the agent stays, and changes nothing', () => {
+    const explain = commandById('selection.cannotDelete')
+    const cases = [
+      [{ type: 'component', id: board.components[0]!.id }, 'Your agent made this part. Add a note to ask for a change.'],
+      [{ type: 'relationship', id: 'r1' }, 'Your agent made this connection. Add a note to ask for a change.'],
+    ] as const
+    for (const [selection, message] of cases) {
+      const { ctx, dispatch } = withSelection(selection)
+      expect(isEnabled(explain, ctx)).toBe(true)
+      expect(isEnabled(commandById('selection.delete'), ctx)).toBe(false)
+      explain.run(ctx)
+      expect(toast).toHaveBeenLastCalledWith(
+        message,
+        expect.objectContaining({ id: 'cannot-delete', action: expect.objectContaining({ label: 'Add a note' }) }),
+      )
+      expect(dispatch).not.toHaveBeenCalled()
+    }
+    expect(toast).toHaveBeenCalledTimes(2)
+  })
+
+  it('on a bundle points to a line and offers no action, because a bundle has no note field', () => {
+    const { ctx, dispatch } = withSelection({ type: 'bundle', id: 'a|b', a: 'a', b: 'b' })
+    expect(isEnabled(commandById('selection.cannotDelete'), ctx)).toBe(true)
+    commandById('selection.cannotDelete').run(ctx)
+    expect(toast).toHaveBeenLastCalledWith('Your agent made these connections. Select one to add a note.', { id: 'cannot-delete' })
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('stays quiet with nothing selected and on the Overview, and out of the menu and the sheet', () => {
+    const explain = commandById('selection.cannotDelete')
+    expect(explain.unlisted).toBe(true)
+    expect(explain.sheet).toBe(false)
+    expect(isEnabled(explain, makeContext({ hasBoard: true, view: 'map' }).ctx)).toBe(false)
+    expect(isEnabled(explain, makeContext({ hasBoard: true, view: 'overview', selectedPart: board.components[0]!.id }).ctx)).toBe(false)
+  })
+
+  it('opens the note field from the Add a note action', () => {
+    const { ctx } = withSelection({ type: 'component', id: board.components[0]!.id })
+    commandById('selection.cannotDelete').run(ctx)
+    const ask = vi.spyOn(ctx.uiApi, 'askComposer')
+    lastAction().onClick()
+    expect(ask).toHaveBeenCalled()
+    expect(ctx.uiApi.store.getState().tab).toBe('details')
   })
 })
