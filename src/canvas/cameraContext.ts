@@ -33,9 +33,10 @@ export interface Camera {
    * Keeps a fitted view fitted: while the view is still the last whole-board frame and nothing else has moved the camera
    * since, frames the whole board again when the map has a new size, or always while the board is still `opening`.
    * Returns `framed` when it framed the board again, `kept` when the view was fitted already, and nothing when the view
-   * is not fitted.
+   * is not fitted. With `drawerGone`, a view that was fitted beside the sidebar drawer is also framed again once the drawer
+   * is closed, gliding for `duration`: a walkthrough that starts closes the drawer, and plays in the whole map.
    */
-  refit(opening?: boolean): 'framed' | 'kept' | undefined
+  refit(opening?: boolean, options?: { drawerGone?: boolean; duration?: number }): 'framed' | 'kept' | undefined
   /** Frames the whole board once the map has drawn its next layout, such as after Tidy layout. */
   fitAfterLayout(): void
   /** Steps the zoom in or out, resets it to 100%, or fits the whole board. It glides when `animate` and motion is allowed. */

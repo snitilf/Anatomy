@@ -722,7 +722,7 @@ export function Canvas() {
       void flow.setViewport(frameViewport(current(), area, { box, padding, maxZoom }), { duration: 0 })
       return true
     }
-    const refit: CameraApi['refit'] = (opening = false) => {
+    const refit: CameraApi['refit'] = (opening = false, { drawerGone = false, duration = 0 } = {}) => {
       const flow = flowRef.current
       const fitted = last.fitted
       // A fit of another board is not this one's: the new board makes its own first frame.
@@ -731,8 +731,11 @@ export function Canvas() {
       if (!near(flow.getViewport(), fitted.at)) return undefined
       // A card in hand stays under the pointer: the view is not moved under it.
       if (hold.current) return 'kept'
-      if (!opening && sameSize(size(), fitted.room)) return 'kept'
-      frame(fitted.options)
+      // The drawer that the reader closes never moves the camera. One that a starting walkthrough closed is not theirs:
+      // a view fitted beside it is fitted to the whole map, where the walkthrough plays.
+      const besideGone = drawerGone && (fitted.room.right ?? 0) > 0 && (size().right ?? 0) === 0
+      if (!opening && !besideGone && sameSize(size(), fitted.room)) return 'kept'
+      frame(fitted.options, duration)
       return 'framed'
     }
     const now = (): Viewport => headingNow() ?? flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
