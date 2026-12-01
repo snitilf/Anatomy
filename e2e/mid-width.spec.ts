@@ -49,6 +49,11 @@ async function viewStill(page: Page) {
     last = now
   }
 }
+/** The pan and zoom of a viewport transform. */
+const viewOf = (transform: string) => {
+  const [x = 0, y = 0, zoom = 0] = (transform.match(/-?[\d.]+(e-?\d+)?/g) ?? []).map(Number)
+  return { x, y, zoom }
+}
 /** The drawer is at rest: a pointer open takes 200 ms to slide in. */
 const rested = (page: Page) => drawerRested(page)
 /** A point on the empty map, left of the drawer. Scanning from the right gives a point with room to drag to the left. */
@@ -325,6 +330,43 @@ for (const win of WINDOWS) {
         expect(await viewport(page)).toBe(fitted)
       })
     }
+
+    test('after a fit beside the drawer and closing it, the wheel zooms around the pointer and a swipe pans without a zoom', async ({ page }) => {
+      await open(page, HARNESS)
+      await toggle(page).click()
+      await expect(drawer(page)).toBeVisible()
+      await rested(page)
+      await page.getByRole('button', { name: 'Fit board' }).click()
+      await viewStill(page)
+      await toggle(page).click()
+      await expect(drawer(page)).toBeHidden()
+      await rested(page)
+      const map = await mapBox(page)
+      const top = await page.locator('.react-flow').evaluate((el) => el.getBoundingClientRect().top)
+      const pointer = { x: map.left + 300, y: top + 300 }
+      await page.mouse.move(pointer.x, pointer.y)
+      // The fit beside the drawer is below the lowest zoom of the whole map. A notch in zooms one step around the pointer,
+      // not to a fit of the whole map. Across, the point under the pointer stays; up and down, a board shorter than the map
+      // is kept in its middle.
+      const fitted = viewOf(await viewport(page))
+      await page.mouse.wheel(0, -100)
+      await expect.poll(async () => viewOf(await viewport(page)).zoom).toBeGreaterThan(fitted.zoom)
+      await viewStill(page)
+      const zoomed = viewOf(await viewport(page))
+      expect(zoomed.zoom).toBeGreaterThan(fitted.zoom)
+      expect(zoomed.zoom).toBeLessThan(fitted.zoom * 1.21)
+      const at = (pointer.x - map.left - fitted.x) / fitted.zoom
+      expect(Math.abs(at * zoomed.zoom + zoomed.x - (pointer.x - map.left))).toBeLessThan(1)
+      // A swipe pans: the zoom and the detail level stay.
+      const level = await page.locator('[data-detail]').first().getAttribute('data-detail')
+      await page.mouse.wheel(20, 0)
+      await expect.poll(async () => viewOf(await viewport(page)).x).toBeLessThan(zoomed.x)
+      await viewStill(page)
+      const panned = viewOf(await viewport(page))
+      expect(panned.zoom).toBe(zoomed.zoom)
+      expect(panned.y).toBe(zoomed.y)
+      expect(await page.locator('[data-detail]').first().getAttribute('data-detail')).toBe(level)
+    })
 
     test('with the drawer open, Zoom to selection frames the part left of it', async ({ page }) => {
       await open(page, HARNESS)

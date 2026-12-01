@@ -423,6 +423,11 @@ export function Canvas() {
   // view they can zoom out to. The floor holds until Fit frames the board again, the zoom goes up to where Fit would
   // put it now, or the map changes size. From then on the lowest zoom is Fit's.
   const bottomFloor = useRef(0)
+  // In the same way, when the drawer closes, the zoom limits keep the room it covered, so a view fitted beside it stays a
+  // view the reader can pan and zoom from: the lowest zoom does not jump above it, and a pan does not zoom in. The floor
+  // holds until the same events end the hint's floor. `drawerRoom` is the room the drawer covered at the last measure.
+  const rightFloor = useRef(0)
+  const drawerRoom = useRef(0)
   // Where the camera's glide in flight is going, and the latest it arrives. A step or a zoom that comes during the glide
   // goes on from there, not from halfway. A reader who takes the camera over ends it, and so does any other move.
   const heading = useRef<{ viewport: Viewport; until: number } | undefined>(undefined)
@@ -454,7 +459,11 @@ export function Canvas() {
     const el = mapBox.current
     if (!el) return
     const r = el.getBoundingClientRect()
-    if (r.width !== measuredSize.current.width || r.height !== measuredSize.current.height) bottomFloor.current = 0
+    const resized = r.width !== measuredSize.current.width || r.height !== measuredSize.current.height
+    if (resized) {
+      bottomFloor.current = 0
+      rightFloor.current = 0
+    }
     measuredSize.current = { width: r.width, height: r.height }
     publishToast()
     // The floor keeps the most room the controls and the hint have taken. An overlay such as the walkthrough bar takes its
@@ -465,8 +474,14 @@ export function Canvas() {
     // A notice that comes after the first fit covers the top of the map, so the view is framed again below it.
     const top = coveredTop(el)
     // The open drawer covers the right edge. It feeds the same room, so the view is framed again beside it.
-    // While it is open the pan extent follows the zoom, in steps of a fiftieth so that a zoom does not rebuild it at every frame.
-    const right = coveredRight()
+    // While it is open, or its floor holds, the pan extent follows the zoom, in steps of a fiftieth so that a zoom does not
+    // rebuild it at every frame.
+    const covered = coveredRight()
+    if (covered > 0) rightFloor.current = 0
+    // A drawer that stops covering the map because the window grew wide enough for the sidebar to sit beside it leaves no floor.
+    else if (drawerRoom.current > 0 && !resized) rightFloor.current = drawerRoom.current
+    drawerRoom.current = covered
+    const right = Math.max(covered, rightFloor.current)
     const zoom = right > 0 ? Math.round((flowRef.current?.getViewport().zoom ?? 1) * 50) / 50 : undefined
     setMapSize((s) =>
       s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.zoom === zoom
@@ -593,8 +608,8 @@ export function Canvas() {
   // A glide that lands is over: the camera is where it was going.
   const onMoveEnd = useCallback(
     (_event: MouseEvent | TouchEvent | null, at: Viewport) => {
-      // The drawer is open: the pan extent follows the zoom the view settled at.
-      if (coveredRight() > 0) measureMap()
+      // The drawer is open, or its floor holds: the pan extent follows the zoom the view settled at.
+      if (rightFloor.current > 0 || coveredRight() > 0) measureMap()
       const going = heading.current
       if (going && Math.abs(at.x - going.viewport.x) <= 1 && Math.abs(at.y - going.viewport.y) <= 1 && Math.abs(at.zoom - going.viewport.zoom) <= 1e-3)
         heading.current = undefined
@@ -607,22 +622,29 @@ export function Canvas() {
       const r = el?.getBoundingClientRect()
       return { width: r?.width ?? 0, height: r?.height ?? 0, top: el ? coveredTop(el) : 0, ...(el ? { bottom: coveredBottom(el), right: coveredRight() } : {}) }
     }
-    // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken.
+    // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken, and the room
+    // of a drawer that closed while its floor holds.
     const limitRoom = () => {
       const room = size()
-      return { ...room, bottom: Math.max(room.bottom ?? 0, bottomFloor.current), zoom: flowRef.current?.getViewport().zoom }
+      return {
+        ...room,
+        bottom: Math.max(room.bottom ?? 0, bottomFloor.current),
+        right: Math.max(room.right ?? 0, rightFloor.current),
+        zoom: flowRef.current?.getViewport().zoom,
+      }
     }
     const current = (): Limits => zoomLimits(boundsRef.current, limitRoom())
     const belowNow = () => (farRef.current && framedBoard.current === viewRef.current?.board.id ? FAR_EXIT : FAR_ENTER)
     // The limits with the far-view lines solved now, if the last layout's are still waiting for the browser to be idle.
     // Fit, zooming out, and the wheel ask for these. A card dropped off screen does not, so a drop never solves lines.
     const fresh = (): Limits => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(), belowNow()), limitRoom())
-    // Fit's lowest zoom now, without the room the hint took.
+    // Fit's lowest zoom now, without the room the hint or a closed drawer took.
     const liveFit = () => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, size(), belowNow()), size()).minZoom
-    /** Drops the hint's room from the zoom limits, so they agree with Fit again. */
+    /** Drops the room of the hint and of a closed drawer from the zoom limits, so they agree with Fit again. */
     const release = () => {
-      if (bottomFloor.current === 0) return
+      if (bottomFloor.current === 0 && rightFloor.current === 0) return
       bottomFloor.current = 0
+      rightFloor.current = 0
       measureMap()
     }
     const headingNow = (): Viewport | undefined => {
@@ -649,7 +671,7 @@ export function Canvas() {
       Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height) && Math.round(a.top ?? 0) === Math.round(b.top ?? 0)
     const move: CameraApi['move'] = (viewport, duration = 0, within) => {
       last.fitted = undefined
-      if (bottomFloor.current > 0 && viewport.zoom >= liveFit() - 1e-6) release()
+      if ((bottomFloor.current > 0 || rightFloor.current > 0) && viewport.zoom >= liveFit() - 1e-6) release()
       return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom()) : undefined)
     }
     /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
@@ -762,6 +784,7 @@ export function Canvas() {
   useLayoutEffect(() => {
     opening.current = { board, open: true }
     bottomFloor.current = 0
+    rightFloor.current = 0
     const end = () => {
       opening.current.open = false
     }
