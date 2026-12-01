@@ -227,13 +227,13 @@ export const cardTransform = (page: Page, id: string) =>
 export const viewport = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
 
 /**
- * Opens a part the way a person does now that the sidebar has no list: the Overview tab, then the part's row.
- * The map comes back with the part selected and the sidebar on it.
+ * Opens a part the way a person does: the Overview tab, then a double click on the part's row, which a single click
+ * only selects. The map comes back with the part selected and the sidebar on it.
  */
 export async function pickPart(page: Page, id: string) {
   const overview = page.getByTestId('overview')
   if ((await overview.count()) === 0) await page.getByRole('tab', { name: 'Overview' }).click()
-  await overview.locator(`[data-row="part:${id}"]`).click()
+  await overview.locator(`[data-row="part:${id}"]`).dblclick()
   await expect(overview).toHaveCount(0)
   await drawerRested(page)
 }

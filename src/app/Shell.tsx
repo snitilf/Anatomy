@@ -263,6 +263,8 @@ function ShellBody() {
           const active = document.activeElement
           playOrigin.current = active instanceof HTMLElement && active !== document.body ? active : null
         }
+        // A walkthrough plays on the map, so one started from the sidebar beside the Overview brings the map up.
+        showView(uiApi, store.getState().board?.id, 'map')
         dispatch({ type: 'walkthroughStarted', id })
       },
       playFirstWalkthroughOf: (id) => {
@@ -278,7 +280,7 @@ function ShellBody() {
         })
       },
     }),
-    [dispatch, store, writeFolderFile, focusIfLost],
+    [dispatch, store, uiApi, writeFolderFile, focusIfLost],
   )
 
   // Drop a .json file anywhere on the window to open it.

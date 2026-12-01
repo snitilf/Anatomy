@@ -21,7 +21,9 @@ const SEQUENCES: readonly (readonly [Keys, Keys])[] = COMMANDS.flatMap((c) =>
   }),
 )
 
-const OWN_KEYS = 'dialog, [role="dialog"], [role="menu"], [role="listbox"], [data-dismissible], [aria-expanded="true"][aria-haspopup]'
+/** The widgets that take the single keys for themselves. A listbox of the Overview's table does not: its rows have no type-ahead,
+ * so C, /, G O and the other shortcuts of the board work from a row, and the page's own keys are handled by the page. */
+const OWN_KEYS = 'dialog, [role="dialog"], [role="menu"], [role="listbox"]:not([data-shortcuts]), [data-dismissible], [aria-expanded="true"][aria-haspopup]'
 
 /**
  * Builds the context every command reads, and listens for every shortcut with one `keydown` listener.

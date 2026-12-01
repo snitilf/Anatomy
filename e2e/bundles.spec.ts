@@ -362,6 +362,10 @@ test.describe('bundles in the far view', () => {
 test('a pair on the Overview opens its bundle on the map', async ({ page }) => {
   await open(page, SIXTY)
   await page.getByRole('tab', { name: 'Overview' }).click()
+  await page
+    .getByTestId('overview')
+    .getByRole('tab', { name: /^Connections/ })
+    .click()
   const pair = page.getByTestId('overview').locator('[data-row^="between:"]').first()
   const pairName = await pair.getAttribute('aria-label')
   await pair.locator('xpath=following-sibling::*[1]').click()

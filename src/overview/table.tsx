@@ -1,0 +1,90 @@
+import { clsx } from 'clsx'
+import { ChevronRight } from 'lucide-react'
+import type { KeyboardEvent, ReactNode } from 'react'
+import styles from './Overview.module.css'
+import type { RowSelection } from './rowState'
+
+interface RowProps {
+  rowKey: string
+  selection?: RowSelection | undefined
+  selected: boolean
+  yours?: boolean | undefined
+  tabStop: boolean
+  title?: string | undefined
+  onSelect: (selection: RowSelection) => void
+  onOpen: () => void
+  onHover?: ((row: HTMLElement) => void) | undefined
+  children: ReactNode
+}
+
+/** One row of a table: a click selects it, a double click or Enter opens it on the map. */
+export function Row({ rowKey, selection, selected, yours, tabStop, title, onSelect, onOpen, onHover, children }: RowProps) {
+  return (
+    <li
+      role="option"
+      aria-selected={selected}
+      className={styles.row}
+      data-row={rowKey}
+      data-type={selection?.type}
+      data-id={selection?.id}
+      data-yours={yours || undefined}
+      title={title}
+      tabIndex={tabStop ? 0 : -1}
+      onClick={() => selection && onSelect(selection)}
+      onMouseEnter={onHover && ((event) => onHover(event.currentTarget))}
+      onDoubleClick={onOpen}
+      onKeyDown={(event: KeyboardEvent<HTMLLIElement>) => {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.target !== event.currentTarget) return
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          onOpen()
+        } else if (event.key === ' ' && selection) {
+          event.preventDefault()
+          onSelect(selection)
+        }
+      }}
+    >
+      {children}
+    </li>
+  )
+}
+
+interface GroupBarProps {
+  groupKey: string
+  label: string
+  count: number
+  closed: boolean
+  hue?: number | undefined
+  /** `yours` takes amber, `plain` a neutral fill. With neither, the hue of the group paints it. */
+  tone?: 'yours' | 'plain' | undefined
+  onToggle: () => void
+}
+
+/** The full-bleed bar over a group of rows. It sticks under the column header. */
+export function GroupBar({ groupKey, label, count, closed, hue, tone, onToggle }: GroupBarProps) {
+  return (
+    <h3 className={styles.groupBar} data-hue={hue} data-tone={tone}>
+      <button type="button" className={styles.groupToggle} data-head={groupKey} aria-expanded={!closed} onClick={onToggle}>
+        <ChevronRight className={styles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
+        {tone !== 'plain' && <span className={styles.swatch} aria-hidden="true" />}
+        <span className={styles.groupLabel} dir="auto">
+          {label}
+        </span>
+        <span className={styles.count}>{count}</span>
+      </button>
+    </h3>
+  )
+}
+
+/** The column header row of a table. Its tracks are the table's `--cols`, the same as the rows' tracks. */
+export function ColumnHeader({ labels }: { labels: readonly { text: string; right?: boolean }[] }) {
+  return (
+    <div className={styles.columnHeader} data-column-header="" aria-hidden="true">
+      {labels.map(({ text, right }) => (
+        <span key={text} className={clsx(right && styles.colRight)}>
+          {text}
+        </span>
+      ))}
+    </div>
+  )
+}

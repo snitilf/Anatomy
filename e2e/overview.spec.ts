@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { nextFrame, open, openedView, settleMap, viewport } from './helpers.ts'
+import { nextFrame, open, settleMap, viewport } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 import type { Locator, Page } from '@playwright/test'
 
@@ -78,14 +78,19 @@ test('the last view is remembered per board', async ({ page }) => {
   await expect(page.getByTestId('overview')).toBeVisible()
 })
 
-test('a part row opens the map with that part selected and the sidebar on it', async ({ page }) => {
+test('a click on a part row selects it in the sidebar and keeps the Overview, and a double click opens it on the map', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
-  await overview.getByRole('button', { name: /^Redirect handler/ }).click()
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+  const row = overview.getByRole('option', { name: /^Redirect handler/ })
+  await row.click()
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+  await expect(overview).toBeVisible()
+  await expect(sidebar.getByRole('heading', { name: 'Redirect handler', level: 2 })).toBeVisible()
+  await row.dblclick()
   await expect(overview).toHaveCount(0)
   await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true')
-  const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
   await expect(sidebar.getByRole('heading', { name: 'Redirect handler', level: 2 })).toBeVisible()
   await expect(page.locator('.react-flow__node-card[data-id="redirect-handler"]')).toHaveClass(/selected/)
   // The map is framed on the part: its card is on screen.
@@ -95,7 +100,128 @@ test('a part row opens the map with that part selected and the sidebar on it', a
   expect(box!.x + box!.width).toBeLessThan(map.x + map.width)
 })
 
-test('a summary takes two lines before it is cut, and the row tooltip adds its full text only once cut', async ({ page }) => {
+test('Enter on a row opens the map with that part selected', async ({ page }) => {
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  await overview.getByRole('option', { name: /^Redirect handler/ }).focus()
+  await page.keyboard.press('Enter')
+  await expect(overview).toHaveCount(0)
+  await expect(page.locator('.react-flow__node-card[data-id="redirect-handler"]')).toHaveClass(/selected/)
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Redirect handler', level: 2 })).toBeVisible()
+})
+
+test('1, 2 and 3 switch the tabs, and Escape clears the selection', async ({ page }) => {
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  const selected = (name: RegExp) => expect(overview.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+  await overview.getByRole('option', { name: /^Redirect handler/ }).click()
+  await page.keyboard.press('2')
+  await selected(/^Connections/)
+  await expect(overview.locator('[data-section="between"]')).toBeVisible()
+  await page.keyboard.press('3')
+  await selected(/^Questions/)
+  await expect(overview.locator('[data-section="questions"]')).toBeVisible()
+  await page.keyboard.press('1')
+  await selected(/^Parts/)
+  const row = overview.getByRole('option', { name: /^Redirect handler/ })
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Escape')
+  await expect(row).toHaveAttribute('aria-selected', 'false')
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: /Redirect handler/ })).toHaveCount(0)
+  // A digit typed into the filter stays in the filter.
+  await page.keyboard.press('/')
+  await page.keyboard.type('2')
+  await selected(/^Parts/)
+  await expect(overview.getByRole('searchbox', { name: 'Filter parts' })).toHaveValue('2')
+})
+
+test('the swatch of a group has its hue, and its bar has the hue of the area on the map', async ({ page }) => {
+  await open(page, EXAMPLES[0].file)
+  const areas = await page
+    .locator('.react-flow__node-group-area')
+    .evaluateAll((els) =>
+      els.map((el) => [el.getAttribute('data-id')!.replace('group:', ''), el.querySelector('[data-hue]')?.getAttribute('data-hue') ?? null] as const),
+    )
+  expect(areas.length).toBeGreaterThan(0)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  const bars = await overview
+    .locator('[data-head]')
+    .evaluateAll((els) => els.map((el) => [el.getAttribute('data-head')!, el.parentElement!.getAttribute('data-hue')] as const))
+  for (const [id, hue] of areas) expect(bars.find(([key]) => key === id)?.[1], `the bar of ${id}`).toBe(hue)
+  const first = overview.locator('[data-head]').first().locator('xpath=..')
+  const [swatch, token] = await first.evaluate((el) => {
+    const swatchEl = el.querySelector('span[aria-hidden="true"]')!
+    const probe = document.createElement('span')
+    probe.style.backgroundColor = 'var(--group-line-1)'
+    document.body.appendChild(probe)
+    const expected = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return [getComputedStyle(swatchEl).backgroundColor, expected]
+  })
+  expect(swatch).toBe(token)
+  // The bar itself is a neutral step: it takes no tint from the hue.
+  const barColor = await first.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(barColor).not.toBe(token)
+})
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+] as const) {
+  test(`no row is taller than 37px at ${width}px, whatever the summary says`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    for (const file of [WORST, EXAMPLES[1].file]) {
+      await open(page, file)
+      await tab(page, 'Overview').click()
+      const heights = await page
+        .getByTestId('overview')
+        .locator('[data-row^="part:"]')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+      expect(heights.length).toBeGreaterThan(5)
+      expect(Math.max(...heights)).toBeLessThanOrEqual(37)
+    }
+  })
+}
+
+test('with 60 parts the tab bar, the column header and the group bar stay at the top, and no row shows above them', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'e2e/fixtures/sixty-parts.board.json')
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  await expect(overview.locator('[data-row^="part:"]').first()).toBeVisible()
+  await overview.evaluate((el) => el.scrollTo({ top: el.scrollHeight / 2 }))
+  await expect.poll(() => overview.evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
+  const stack = await overview.evaluate((el) => {
+    const top = el.getBoundingClientRect().top
+    const at = (selector: string) => {
+      const box = el.querySelector(selector)!.getBoundingClientRect()
+      return { top: box.top - top, bottom: box.bottom - top }
+    }
+    // The bar that is stuck sits right under the column header.
+    const bar = [...el.querySelectorAll('[data-head]')].map((h) => h.parentElement!.getBoundingClientRect()).find((b) => Math.abs(b.top - top - 72) <= 1)
+    // Whatever is under each point of the stack is not a row.
+    const x = el.getBoundingClientRect().left + 400
+    const rowsUnder = [4, 20, 43, 50, 70, 80, 100].filter((y) => document.elementsFromPoint(x, top + y)[0]?.closest('[data-row]')).length
+    return {
+      tabs: at('[role="tablist"]'),
+      header: at('[data-column-header]'),
+      bar: bar ? { top: bar.top - top, bottom: bar.bottom - top } : undefined,
+      rowsUnder,
+    }
+  })
+  expect(stack.tabs.bottom).toBeLessThanOrEqual(46)
+  expect(Math.abs(stack.header.top - 44)).toBeLessThanOrEqual(1)
+  expect(Math.abs(stack.header.bottom - 72)).toBeLessThanOrEqual(1)
+  expect(stack.bar).toBeDefined()
+  expect(Math.abs(stack.bar!.top - 72)).toBeLessThanOrEqual(1)
+  expect(Math.abs(stack.bar!.bottom - 104)).toBeLessThanOrEqual(1)
+  expect(stack.rowsUnder).toBe(0)
+})
+
+test('a summary takes one line before it is cut, and the row tooltip adds its full text only once cut', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, WORST)
   await tab(page, 'Overview').click()
@@ -103,7 +229,7 @@ test('a summary takes two lines before it is cut, and the row tooltip adds its f
   const m = await overview.locator('[data-part-summary]').evaluateAll((els) =>
     els.map((el) => ({
       id: el.closest('[data-row]')!.getAttribute('data-row')!,
-      cut: el.scrollHeight > el.clientHeight,
+      cut: el.scrollWidth > el.clientWidth,
       height: el.clientHeight,
       line: Number.parseFloat(getComputedStyle(el).lineHeight),
     })),
@@ -112,7 +238,7 @@ test('a summary takes two lines before it is cut, and the row tooltip adds its f
   const whole = m.find((s) => !s.cut)
   expect(cut, 'a board with long summaries cuts one').toBeDefined()
   expect(whole, 'a short summary shows whole').toBeDefined()
-  for (const s of m) expect(s.height, `${s.id} is at most two lines`).toBeLessThanOrEqual(s.line * 2 + 0.5)
+  for (const s of m) expect(s.height, `${s.id} is one line`).toBeLessThanOrEqual(s.line + 0.5)
   const tooltip = async (id: string) => {
     const row = overview.locator(`[data-row="${id}"]`)
     await row.hover()
@@ -130,61 +256,29 @@ test('a summary takes two lines before it is cut, and the row tooltip adds its f
   expect(short.title).toBe(`${short.label} (0 in, 1 out)`)
 })
 
-test('a summary that wraps keeps the name and the Open figure on its first line', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, SHORTENER)
-  await tab(page, 'Overview').click()
-  const rows = await page
-    .getByTestId('overview')
-    .locator('[data-row^="part:"]')
-    .evaluateAll((els) =>
-      els.map((row) => {
-        const mid = (el: Element) => {
-          const r = el.getBoundingClientRect()
-          return (r.top + r.bottom) / 2
-        }
-        const summary = row.querySelector('[data-part-summary]')!
-        const line = Number.parseFloat(getComputedStyle(summary).lineHeight)
-        const first = summary.getBoundingClientRect().top + line / 2
-        const figure = row.querySelector('[data-slot="open"] svg')
-        return {
-          id: row.getAttribute('data-row')!,
-          lines: Math.round(summary.clientHeight / line),
-          name: mid(row.querySelector('[data-part-title]')!) - first,
-          figure: figure ? mid(figure) - first : 0,
-        }
-      }),
-    )
-  expect(rows.filter((r) => r.lines === 2).length, 'rows whose summary wraps').toBeGreaterThan(0)
-  for (const r of rows) {
-    expect(Math.abs(r.name), `${r.id}: name against the first summary line`).toBeLessThanOrEqual(1)
-    expect(Math.abs(r.figure), `${r.id}: Open figure against the first summary line`).toBeLessThanOrEqual(1)
-  }
-})
-
 test('back at the Overview, the scroll position returns and the row you left from has focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 600 })
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
-  const row = overview.getByRole('button', { name: /^Domain and routing/ })
+  const row = overview.getByRole('option', { name: /^Domain and routing/ })
   await row.scrollIntoViewIfNeeded()
-  await row.click()
+  await row.dblclick()
   await expect(overview).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.keyboard.press('g')
   await page.keyboard.press('o')
   await expect(overview).toBeVisible()
-  await expect(overview.getByRole('button', { name: /^Domain and routing/ })).toBeFocused()
+  await expect(overview.getByRole('option', { name: /^Domain and routing/ })).toBeFocused()
   expect(await overview.evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
   // The browser back button restores it too.
-  await overview.getByRole('button', { name: /^Web form/ }).click()
+  await overview.getByRole('option', { name: /^Web form/ }).dblclick()
   await page.goBack()
   await expect(overview).toBeVisible()
-  await expect(overview.getByRole('button', { name: /^Web form/ })).toBeFocused()
+  await expect(overview.getByRole('option', { name: /^Web form/ })).toBeFocused()
 })
 
-test('the filter narrows the parts, / focuses it, and J and K move between rows', async ({ page }) => {
+test('the filter narrows the parts, / focuses it, and J and K move between rows and select them', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
@@ -194,19 +288,23 @@ test('the filter narrows the parts, / focuses it, and J and K move between rows'
   await page.keyboard.press('/')
   await expect(filter).toBeFocused()
   await filter.fill('cache')
-  await expect(overview.getByRole('button', { name: /^Cache/ })).toBeVisible()
-  await expect(overview.getByRole('button', { name: /^Web form/ })).toHaveCount(0)
+  await expect(overview.getByRole('option', { name: /^Cache/ })).toBeVisible()
+  await expect(overview.getByRole('option', { name: /^Web form/ })).toHaveCount(0)
   await filter.fill('nothing like this')
   await expect(overview.getByText('No parts match')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(filter).toHaveValue('')
   await page.keyboard.press('Escape')
-  const first = overview.getByRole('button', { name: /^Web form/ })
+  const first = overview.getByRole('option', { name: /^Web form/ })
   await first.focus()
   await page.keyboard.press('j')
-  await expect(overview.getByRole('button', { name: /^Visitor browser/ })).toBeFocused()
+  const second = overview.getByRole('option', { name: /^Visitor browser/ })
+  await expect(second).toBeFocused()
+  await expect(second).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Visitor browser', level: 2 })).toBeVisible()
   await page.keyboard.press('k')
   await expect(first).toBeFocused()
+  await expect(first).toHaveAttribute('aria-selected', 'true')
 })
 
 test('C on a focused row opens the note field for that part on the map', async ({ page }) => {
@@ -214,7 +312,7 @@ test('C on a focused row opens the note field for that part on the map', async (
   await tab(page, 'Overview').click()
   await page
     .getByTestId('overview')
-    .getByRole('button', { name: /^Link store/ })
+    .getByRole('option', { name: /^Link store/ })
     .focus()
   await page.keyboard.press('c')
   await expect(page.getByTestId('overview')).toHaveCount(0)
@@ -222,21 +320,24 @@ test('C on a focused row opens the note field for that part on the map', async (
   await expect(page.locator('[data-composer]')).toBeFocused()
 })
 
-test('a group header collapses its rows, and a walkthrough row starts it on the map', async ({ page }) => {
+test('a group bar collapses its rows', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
-  await overview.locator('[data-head="frontend"]').click()
-  await expect(overview.getByRole('button', { name: /^Web form/ })).toHaveCount(0)
-  await overview.getByRole('button', { name: 'Play Create a short link' }).click()
-  await expect(overview).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /close/i }).first()).toBeVisible()
+  const bar = overview.locator('[data-head="frontend"]')
+  await expect(bar).toHaveAttribute('aria-expanded', 'true')
+  await bar.click()
+  await expect(bar).toHaveAttribute('aria-expanded', 'false')
+  await expect(overview.getByRole('option', { name: /^Web form/ })).toHaveCount(0)
+  await bar.click()
+  await expect(overview.getByRole('option', { name: /^Web form/ })).toBeVisible()
 })
 
 test('Between groups lists each pair, opens to its connections, and a connection opens on the map', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
+  await overview.getByRole('tab', { name: /^Connections/ }).click()
   const pair = overview.getByRole('button', { name: /^Frontend and Backend/ })
   await expect(pair).toHaveAttribute('aria-expanded', 'false')
   await pair.click()
@@ -256,10 +357,13 @@ test.describe('Open questions', () => {
     const items = await itemsOf(SHORTENER)
     await open(page, SHORTENER)
     await tab(page, 'Overview').click()
+    await page
+      .getByTestId('overview')
+      .getByRole('tab', { name: /^Questions/ })
+      .click()
     const section = page.getByTestId('overview').locator('[data-section="questions"]')
     for (const item of items) await expect(section.getByText(item.text, { exact: true })).toBeVisible()
     await expect(section.locator('[data-row^="question:"]')).toHaveCount(items.filter((i) => i.about).length)
-    await expect(section.getByRole('button', { name: /on parts/ })).toHaveCount(0)
     const link = section.getByRole('listitem').filter({ hasText: 'How are short codes made' }).getByRole('button')
     await expect(link).toHaveText('Short code generator')
     await expect(link).toHaveAccessibleName('Show Short code generator on the map')
@@ -272,6 +376,10 @@ test.describe('Open questions', () => {
   test('an item about a connection names its two ends and opens that connection, and a board-wide item has no link', async ({ page }) => {
     await open(page, EXAMPLES[0].file)
     await tab(page, 'Overview').click()
+    await page
+      .getByTestId('overview')
+      .getByRole('tab', { name: /^Questions/ })
+      .click()
     const section = page.getByTestId('overview').locator('[data-section="questions"]')
     const wide = section.getByRole('listitem').filter({ hasText: 'Claude Code changes often.' })
     await expect(wide).toBeVisible()
@@ -293,6 +401,10 @@ test.describe('Open questions', () => {
     await writeFile(file, JSON.stringify(board))
     await open(page, file)
     await tab(page, 'Overview').click()
+    await page
+      .getByTestId('overview')
+      .getByRole('tab', { name: /^Questions/ })
+      .click()
     const section = page.getByTestId('overview').locator('[data-section="questions"]')
     await expect(section.getByRole('listitem')).toHaveCount(5)
     await section.getByRole('button', { name: 'Show all 8' }).click()
@@ -308,6 +420,10 @@ test.describe('Open questions', () => {
     await writeFile(file, JSON.stringify(board))
     await open(page, file)
     await tab(page, 'Overview').click()
+    await page
+      .getByTestId('overview')
+      .getByRole('tab', { name: /^Questions/ })
+      .click()
     const overview = page.getByTestId('overview')
     const section = overview.locator('[data-section="questions"]')
     await section.getByRole('button', { name: 'Show all 8' }).click()
@@ -323,21 +439,21 @@ test.describe('Open questions', () => {
     await expect(sixth).toBeFocused()
   })
 
-  test('a board with no open items has no Open questions section and no count link', async ({ page }) => {
+  test('a board with no open items says so in the Questions tab', async ({ page }) => {
     await open(page, 'e2e/fixtures/sixteen-parts.board.json')
     await tab(page, 'Overview').click()
     const overview = page.getByTestId('overview')
     await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(overview.locator('[data-section="questions"]')).toHaveCount(0)
-    await expect(overview.getByRole('button', { name: /open question/ })).toHaveCount(0)
+    await expect(overview.getByRole('tab', { name: 'Questions' })).toBeVisible()
+    await overview.getByRole('tab', { name: 'Questions' }).click()
+    await expect(overview.getByText('No open questions.')).toBeVisible()
   })
 
-  test('the count under the goal scrolls to the list', async ({ page }) => {
+  test('the Questions tab count is the number of open items', async ({ page }) => {
+    const items = await itemsOf(SHORTENER)
     await open(page, SHORTENER)
     await tab(page, 'Overview').click()
-    const overview = page.getByTestId('overview')
-    await overview.getByRole('button', { name: /open questions?$/ }).click()
-    await expect.poll(async () => (await overview.getByRole('heading', { name: /^Open questions/ }).boundingBox())!.y).toBeLessThan(300)
+    await expect(page.getByTestId('overview').getByRole('tab', { name: `Questions ${items.length}` })).toBeVisible()
   })
 })
 
@@ -405,22 +521,24 @@ test('the Parts count is the number of rows, with the new parts the user propose
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
   await expect(overview.locator('[data-row^="part:"]')).toHaveCount(9)
-  await expect(overview.getByRole('heading', { name: /^Parts 9$/ })).toBeVisible()
+  await expect(overview.getByRole('tab', { name: /^Parts 9$/ })).toBeVisible()
   await overview.getByRole('searchbox', { name: 'Filter parts' }).fill('cache')
-  await expect(overview.getByRole('heading', { name: /^Parts 1 of 9$/ })).toBeVisible()
+  await expect(overview.locator('[data-row^="part:"]')).toHaveCount(1)
+  // The new part is in a group of its own, with the amber marker, and a click selects it in the sidebar.
+  await overview.getByRole('searchbox', { name: 'Filter parts' }).fill('')
+  const mine = overview.locator('[data-row^="part:"][data-yours]')
+  await expect(mine).toHaveCount(1)
+  await mine.click()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Rate limiter', level: 2 })).toBeVisible()
 })
 
-test('Connections lists the pairs and the inside of each group, and the rows add up to the property', async ({ page }) => {
+test('Connections lists the pairs and the inside of each group, and the rows add up to the tab count', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
-  const total = Number.parseInt(
-    (await overview
-      .locator('header')
-      .getByRole('button', { name: /^\d+ connections?$/ })
-      .textContent()) ?? '0',
-    10,
-  )
+  const connections = overview.getByRole('tab', { name: /^Connections/ })
+  const total = Number.parseInt(((await connections.textContent()) ?? '').replace(/\D/g, ''), 10)
+  await connections.click()
   const counts = await overview.locator('[data-row^="between:"] [class*="count"]').allTextContents()
   expect(counts.reduce((n, c) => n + Number(c), 0)).toBe(total)
   await expect(overview.getByRole('button', { name: /^Inside Backend/ })).toBeVisible()
@@ -428,7 +546,7 @@ test('Connections lists the pairs and the inside of each group, and the rows add
   await expect(overview.locator('[data-row^="conn:"]').first()).toBeVisible()
 })
 
-test('undo does nothing on the Overview, and the sidebar leaves the scope to the page there', async ({ page }) => {
+test('undo does nothing on the Overview, and the sidebar holds the scope beside it', async ({ page }) => {
   await open(page, SHORTENER)
   await page.locator('.react-flow__node-card').first().click()
   const composer = page.locator('[data-composer]')
@@ -441,13 +559,16 @@ test('undo does nothing on the Overview, and the sidebar leaves the scope to the
   await expect(page.getByRole('option', { name: /^Go to Map/ })).toBeVisible()
   await expect(page.getByRole('option', { name: /^Undo/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope' })).toBeVisible()
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toHaveCount(0)
+  await expect(page.getByTestId('overview').getByRole('tablist', { name: 'Overview' })).toBeVisible()
+  await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope' })).toHaveCount(0)
   await tab(page, 'Map').click()
   await expect(page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Undo' })).toBeEnabled()
   await page.keyboard.press('Escape')
-  // On the Map the page shows no scope, so the sidebar holds it.
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
+  // With nothing selected, the sidebar beside the Overview holds the scope and the page does not.
+  await tab(page, 'Overview').click()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
+  await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope' })).toHaveCount(0)
 })
 
 test('after G the next key is taken: G then R keeps Select, G G O still goes to the Overview, and G then M on the map does nothing', async ({ page }) => {
@@ -566,7 +687,7 @@ test('a walkthrough step in the far view names the tiles it highlights', async (
 test('a part opened from the Overview is spotlit: the lines that do not touch it step back', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
-  await page.getByTestId('overview').locator('[data-row="part:redirect-handler"]').click()
+  await page.getByTestId('overview').locator('[data-row="part:redirect-handler"]').dblclick()
   await expect.poll(() => page.evaluate(() => document.querySelectorAll('.react-flow__edge g[data-faded]').length)).toBeGreaterThan(0)
 })
 
@@ -601,6 +722,9 @@ test('Connections shows the busiest 8 rows, folds the rest behind Show more, and
   await open(page, 'e2e/fixtures/sixty-parts.board.json')
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
+  const connections = overview.getByRole('tab', { name: /^Connections/ })
+  const total = Number.parseInt(((await connections.textContent()) ?? '').replace(/\D/g, ''), 10)
+  await connections.click()
   const pairs = overview.locator('[data-row^="between:"]:not([data-row="between:more"]):not([data-row^="between:inside:"])')
   await expect(pairs).toHaveCount(8)
   const more = overview.getByRole('button', { name: /^Show \d+ more$/ })
@@ -608,13 +732,6 @@ test('Connections shows the busiest 8 rows, folds the rest behind Show more, and
   await page.keyboard.press('Enter')
   expect(await pairs.count()).toBeGreaterThan(8)
   await expect(overview.getByRole('button', { name: 'Show fewer' })).toBeFocused()
-  const total = Number.parseInt(
-    (await overview
-      .locator('header')
-      .getByRole('button', { name: /^\d+ connections?$/ })
-      .textContent()) ?? '0',
-    10,
-  )
   const counts = await overview.locator('[data-row^="between:"] [class*="count"]').allTextContents()
   expect(counts.reduce((n, c) => n + Number(c), 0)).toBe(total)
 })
@@ -646,6 +763,7 @@ test('a pair row shows the way its connections run', async ({ page }) => {
   const overview = page.getByTestId('overview')
   // The page loads on its own script, so wait for its content before counting its rows.
   await expect(overview).toBeVisible()
+  await overview.getByRole('tab', { name: /^Connections/ }).click()
   const pairs = overview.locator('[data-row^="between:"]:not([data-row="between:more"]):not([data-row^="between:inside:"])')
   const n = await pairs.count()
   expect(n).toBeGreaterThan(2)
@@ -664,109 +782,102 @@ test('a pair row shows the way its connections run', async ({ page }) => {
   expect(one).toBeGreaterThan(0)
 })
 
-test.describe('the Overview page order', () => {
-  test('at 1440x900 the page has two columns with Scope and Details in the rail to the right of main', async ({ page }) => {
+test.describe('the Overview page layout', () => {
+  test('at 1440x900 the table spans the page: no rail, no Scope and no Details, and the sidebar is beside it', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, SHORTENER)
     await tab(page, 'Overview').click()
     const overview = page.getByTestId('overview')
     await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
-    const main = overview.locator('[data-section="parts"]')
-    const scope = overview.locator('[data-section="scope"]')
-    const details = overview.locator('[data-section="details"]')
-    const [mainBox, scopeBox, detailsBox] = await Promise.all([main.boundingBox(), scope.boundingBox(), details.boundingBox()])
-    expect(scopeBox!.x).toBeGreaterThan(mainBox!.x + mainBox!.width)
-    expect(detailsBox!.x).toBeGreaterThan(mainBox!.x + mainBox!.width)
-    expect(scopeBox!.y).toBeLessThan(detailsBox!.y)
+    await expect(overview.locator('[data-section="scope"], [data-section="details"], [data-section="start"]')).toHaveCount(0)
+    const [pageBox, columnHeader] = await Promise.all([overview.boundingBox(), overview.locator('[data-column-header]').boundingBox()])
+    // The header of the table runs the page's width, with no capped column.
+    expect(Math.abs(columnHeader!.width - pageBox!.width)).toBeLessThanOrEqual(1)
+    expect(pageBox!.width).toBeGreaterThan(1000)
   })
-
-  for (const [width, height] of [
-    [1024, 768],
-    [390, 844],
-  ] as const) {
-    test(`at ${width}x${height} the page has one column in 8.5 order`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await openStates(page)
-      if ((await page.getByTestId('overview').count()) === 0) await tab(page, 'Overview').click()
-      const overview = page.getByTestId('overview')
-      const top = async (sel: string) => (await overview.locator(sel).boundingBox())!.y
-      const head = await top('header')
-      const needs = await top('[data-section="needs"]')
-      const start = await top('[data-section="start"]')
-      const scope = await top('[data-section="scope"]')
-      const parts = await top('[data-section="parts"]')
-      const between = await top('[data-section="between"]')
-      const questions = await top('[data-section="questions"]')
-      const details = await top('[data-section="details"]')
-      expect(head).toBeLessThan(needs)
-      expect(needs).toBeLessThan(start)
-      expect(start).toBeLessThan(scope)
-      expect(scope).toBeLessThan(parts)
-      expect(parts).toBeLessThan(between)
-      expect(between).toBeLessThan(questions)
-      expect(questions).toBeLessThan(details)
-      const [partsBox, scopeBox] = await Promise.all([
-        overview.locator('[data-section="parts"]').boundingBox(),
-        overview.locator('[data-section="scope"]').boundingBox(),
-      ])
-      expect(Math.abs(scopeBox!.x - partsBox!.x)).toBeLessThanOrEqual(2)
-    })
-  }
 
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
-    [390, 844],
   ] as const) {
-    test(`at ${width}x${height} the first walkthrough row fits in the first screen on all examples`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await page.goto('/')
-      for (const ex of EXAMPLES) {
-        await page.getByLabel('Board file', { exact: true }).setInputFiles(ex.file)
-        await expect(tab(page, 'Overview')).toBeVisible()
-        await openedView(page)
-        if ((await page.getByTestId('overview').count()) === 0) await tab(page, 'Overview').click()
-        const overview = page.getByTestId('overview')
-        const firstPlay = overview.getByRole('button', { name: /^Play / }).first()
-        await expect(firstPlay, `${ex.name} at ${width}x${height}`).toBeVisible()
-        const box = (await firstPlay.boundingBox())!
-        expect(box.y + box.height, `${ex.name} first walkthrough fits in ${height}px`).toBeLessThanOrEqual(height)
-      }
-    })
-
-    test(`at ${width}x${height} the first walkthrough row fits in the first screen on every-state with Needs you above it`, async ({ page }) => {
+    test(`at ${width}x${height} the header, Needs you, the tabs and the table follow each other`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await openStates(page)
       if ((await page.getByTestId('overview').count()) === 0) await tab(page, 'Overview').click()
       const overview = page.getByTestId('overview')
-      const needs = (await overview.getByRole('heading', { name: 'Needs you' }).boundingBox())!
-      const firstPlay = overview.getByRole('button', { name: /^Play / }).first()
-      const playBox = (await firstPlay.boundingBox())!
-      expect(needs.y).toBeLessThan(playBox.y)
-      expect(playBox.y + playBox.height, `every-state first walkthrough fits in ${height}px`).toBeLessThanOrEqual(height)
+      const top = async (sel: string) => (await overview.locator(sel).first().boundingBox())!.y
+      const head = await top('header')
+      const needs = await top('[data-section="needs"]')
+      const tabs = await top('[role="tablist"]')
+      const table = await top('[data-column-header]')
+      expect(head).toBeLessThan(needs)
+      expect(needs).toBeLessThan(tabs)
+      expect(tabs).toBeLessThan(table)
     })
   }
 
-  test('on worst-text at 1440x900 Start here starts within the first 900 px and nothing overflows horizontally', async ({ page }) => {
+  test('the dot of Needs you hangs in the gutter, is hidden from assistive technology, and is never clipped', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openStates(page)
+    if ((await page.getByTestId('overview').count()) === 0) await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    const dot = overview.locator('[data-section="needs"] h2 span[aria-hidden="true"]')
+    await expect(dot).toHaveCount(1)
+    const [pageBox, dotBox, headingBox, titleBox] = await Promise.all([
+      overview.boundingBox(),
+      dot.boundingBox(),
+      overview.getByRole('heading', { name: 'Needs you' }).boundingBox(),
+      overview.getByRole('heading', { level: 1 }).boundingBox(),
+    ])
+    expect(dotBox!.x).toBeGreaterThanOrEqual(pageBox!.x)
+    expect(dotBox!.x + dotBox!.width).toBeLessThanOrEqual(headingBox!.x)
+    expect(dotBox!.width).toBe(6)
+    // The words stay on the column edge, with the title.
+    expect(Math.abs(headingBox!.x - titleBox!.x)).toBeLessThanOrEqual(1)
+    expect(headingBox!.x - pageBox!.x).toBeGreaterThanOrEqual(24)
+    const [radius, color] = await dot.evaluate((el) => {
+      const probe = document.createElement('span')
+      probe.style.backgroundColor = 'var(--attention)'
+      document.body.appendChild(probe)
+      const expected = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return [getComputedStyle(el).borderRadius, [getComputedStyle(el).backgroundColor, expected]] as const
+    })
+    expect(radius).toBe('50%')
+    expect(color[0]).toBe(color[1])
+  })
+
+  test('the facts strip names the revision, the last send and what is undecided, and the undecided fact filters the parts', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, SHORTENER)
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    const facts = overview.locator('header')
+    await expect(facts.getByText('Revision 1')).toBeVisible()
+    await expect(facts.getByText('Not sent yet')).toBeVisible()
+    const undecided = facts.getByRole('button', { name: /^\d+ undecided$/ })
+    await expect(undecided).toBeVisible()
+    await undecided.click()
+    await expect(overview.getByRole('tab', { name: /^Parts/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(overview.getByRole('button', { name: /^Undecided/ })).toBeVisible()
+    await expect(overview.locator('[data-row^="part:"]')).toHaveCount(6)
+  })
+
+  test('on worst-text nothing overflows the page sideways', async ({ page }) => {
     for (const [width, height] of [
       [1440, 900],
       [1024, 768],
-      [390, 844],
     ] as const) {
       await page.setViewportSize({ width, height })
       await open(page, WORST)
       if ((await page.getByTestId('overview').count()) === 0) await tab(page, 'Overview').click()
       const overview = page.getByTestId('overview')
-      if (width === 1440) {
-        const startBox = (await overview.getByRole('heading', { name: 'Start here' }).boundingBox())!
-        expect(startBox.y).toBeLessThan(900)
-      }
       const overflow = await overview.evaluate((el) => el.scrollWidth - el.clientWidth)
       expect(overflow, `worst-text horizontal overflow at ${width}px`).toBeLessThanOrEqual(1)
     }
   })
 
-  test('goal width is at most 72 characters of its font and unclamped on Claude Code', async ({ page }) => {
+  test('the goal is at most 80 characters wide and unclamped on Claude Code', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, EXAMPLES[0].file)
     await tab(page, 'Overview').click()
@@ -780,48 +891,42 @@ test.describe('the Overview page order', () => {
       const zeroWidth = ctx.measureText('0').width
       return el.getBoundingClientRect().width / zeroWidth
     })
-    expect(chars).toBeLessThanOrEqual(72)
+    expect(chars).toBeLessThanOrEqual(80.5)
   })
 
-  test('Parts header row aligns Lesson, Open, and Yours within 1 px, the longest names are whole while the Agent loop summary shows whole, and part names align with group labels', async ({
-    page,
-  }) => {
+  test('the column header aligns Lesson, Open and Yours with their figures, the longest names are whole and a summary stays on one line', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, EXAMPLES[0].file)
     await tab(page, 'Overview').click()
     const overview = page.getByTestId('overview')
-    const header = overview.locator('[data-parts-header]')
+    const header = overview.locator('[data-column-header]')
+    await expect(header.getByText('Part', { exact: true })).toBeVisible()
+    await expect(header.getByText('What it does', { exact: true })).toBeVisible()
     await expect(header.getByText('Lesson', { exact: true })).toBeVisible()
     await expect(header.getByText('Open', { exact: true })).toBeVisible()
     await expect(header.getByText('Yours', { exact: true })).toBeVisible()
 
-    // Check Lesson right edge alignment on Permission check (which has a lesson).
+    // Lesson right edge, on Permission check (which has a lesson).
     const lessonHeader = (await header.getByText('Lesson', { exact: true }).boundingBox())!
     const permRow = overview.locator('[data-row="part:permission-check"]')
     const lessonSlot = (await permRow.locator('[data-slot="lesson"]').boundingBox())!
     expect(Math.abs(lessonHeader.x + lessonHeader.width - (lessonSlot.x + lessonSlot.width))).toBeLessThanOrEqual(1)
 
-    // Check Open right edge alignment on a row with an open item.
+    // Open right edge, on a row with an open item.
     const openHeader = (await header.getByText('Open', { exact: true }).boundingBox())!
     const openSlot = (await overview.locator('[data-row^="part:"] [data-slot="open"]:not(:empty)').first().boundingBox())!
     expect(Math.abs(openHeader.x + openHeader.width - (openSlot.x + openSlot.width))).toBeLessThanOrEqual(1)
 
-    // Check part row name aligns with group label.
-    const groupLabel = (await overview.locator('[data-head]').first().locator('span').first().boundingBox())!
-    const partTitle = (await overview.locator('[data-row^="part:"]').first().locator('[data-part-title]').boundingBox())!
-    expect(Math.abs(partTitle.x - groupLabel.x)).toBeLessThanOrEqual(1)
-
-    // The name column takes its room before the summary does: the longest names are whole, and the Agent loop summary
-    // shows whole, over at most two lines, at 1440px.
+    // The name column holds every name whole, and the Agent loop summary shows whole on one line.
     for (const id of ['your-files', 'context-window']) {
       const cut = await overview.locator(`[data-row="part:${id}"] [data-part-title]`).evaluate((el) => el.scrollWidth > el.clientWidth)
       expect(cut, `${id} name cut short`).toBe(false)
     }
-    const lines = await overview
+    const summary = await overview
       .locator('[data-row="part:agent-loop"] [data-part-summary]')
-      .evaluate((el) => ({ cut: el.scrollHeight > el.clientHeight, lines: Math.round(el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight)) }))
-    expect(lines.cut, 'the Agent loop summary is whole').toBe(false)
-    expect(lines.lines).toBeLessThanOrEqual(2)
+      .evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth, lines: Math.round(el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight)) }))
+    expect(summary.cut, 'the Agent loop summary is whole').toBe(false)
+    expect(summary.lines).toBe(1)
   })
 
   test('a clean board has zero raised blocks', async ({ page }) => {
@@ -840,7 +945,7 @@ test.describe('the Overview page order', () => {
     await expect(overview.locator('[data-section="needs"] [data-raised]')).toHaveCount(1)
 
     // Yours header aligns with Yours slot within 1 px.
-    const header = overview.locator('[data-parts-header]')
+    const header = overview.locator('[data-column-header]')
     const yoursHeader = (await header.getByText('Yours', { exact: true }).boundingBox())!
     const yoursSlot = (await overview.locator('[data-row="part:web-form"] [data-slot="notes"]').boundingBox())!
     expect(Math.abs(yoursHeader.x + yoursHeader.width - (yoursSlot.x + yoursSlot.width))).toBeLessThanOrEqual(1)
@@ -858,35 +963,5 @@ test.describe('the Overview page order', () => {
     expect(btnBg).toBe(accentColor)
     await sendBtn.click()
     await expect(page.getByRole('dialog', { name: 'Send to agent' })).toBeVisible()
-  })
-
-  test('reduced motion skips smooth scrolling when jumping from the meta line', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.setViewportSize({ width: 1440, height: 600 })
-    await open(page, SHORTENER)
-    await tab(page, 'Overview').click()
-    const overview = page.getByTestId('overview')
-    await overview
-      .locator('header')
-      .getByRole('button', { name: /^\d+ connections?$/ })
-      .click()
-    const scrollTop = await overview.evaluate((el) => el.scrollTop)
-    expect(scrollTop).toBeGreaterThan(0)
-    // At once, with no smooth scroll to wait for, the target section rests at its scroll margin below the page top.
-    await overview.getByRole('heading', { level: 1 }).scrollIntoViewIfNeeded()
-    await overview.evaluate((el) => el.scrollTo({ top: 0 }))
-    await overview
-      .locator('header')
-      .getByRole('button', { name: /^\d+ parts?\b/ })
-      .click()
-    const landed = await overview.evaluate((el) => {
-      const section = el.querySelector('[data-section="parts"]')!
-      return {
-        offset: section.getBoundingClientRect().top - el.getBoundingClientRect().top,
-        margin: Number.parseFloat(getComputedStyle(section).scrollMarginTop),
-      }
-    })
-    expect(landed.margin).toBeGreaterThan(0)
-    expect(Math.abs(landed.offset - landed.margin), 'the Parts section top at its scroll margin').toBeLessThanOrEqual(1)
   })
 })
