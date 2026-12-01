@@ -350,6 +350,27 @@ for (const win of WINDOWS) {
       expect(Math.abs(spread.left - map.left - (map.right - spread.right))).toBeLessThan(8)
     })
 
+    test('a walkthrough played from the drawer after Fit board plays centred in the whole map once the drawer has closed', async ({ page }) => {
+      await open(page, HARNESS)
+      await toggle(page).click()
+      await expect(drawer(page)).toBeVisible()
+      await rested(page)
+      await page.getByRole('button', { name: 'Fit board' }).click()
+      await viewStill(page)
+      await drawer(page)
+        .getByRole('button', { name: /Fix a failing test/ })
+        .first()
+        .click()
+      await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
+      await expect(drawer(page)).toBeHidden()
+      await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+      await viewStill(page)
+      // A fit made beside the drawer left the board at the left, with the drawer's width empty at the right.
+      const spread = await cardSpread(page)
+      const map = await mapBox(page)
+      expect(Math.abs(spread.left - map.left - (map.right - spread.right))).toBeLessThan(8)
+    })
+
     test('after a fit beside the drawer and closing it, the wheel zooms around the pointer and a swipe pans without a zoom', async ({ page }) => {
       await open(page, HARNESS)
       await toggle(page).click()
