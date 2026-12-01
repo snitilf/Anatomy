@@ -665,7 +665,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
 
   const save: SaveState = useMemo(() => {
     if (!board) return { kind: 'none' }
-    if (sink.kind === 'browser' && phase === 'unavailable' && unavailable) return { kind: 'error', error: unavailable }
+    if (sink.kind === 'browser' && phase === 'unavailable' && unavailable) return { kind: 'error', error: unavailable, startFailed: true }
     if (typeof queueStatus === 'object') return { kind: 'error', error: queueStatus.error }
     const clean = persisted?.sink === sink && (sink.kind === 'folder' || persisted.board === board) && persisted.json === layerJson
     return clean ? { kind: 'saved', where: sink.kind } : { kind: 'saving' }

@@ -61,7 +61,7 @@ import { hasChanges, pendingAnswers, reviewCounts, stepAnswer } from '../notes/r
 import { laidOutApart, tidyLayout } from '../layer/places'
 import { stepBack, stepForward } from '../app/history'
 import { toast } from 'sonner'
-import { canRetry, storageProblem } from '../app/workspaceContext'
+import { canRetrySave, storageProblem } from '../app/workspaceContext'
 import { currentTrail, rememberStep, walkStep, type Walk } from './walk'
 import { type Deleted, deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
@@ -260,7 +260,7 @@ export const COMMANDS: readonly Command[] = [
       }
       // A failed save is not a saved board: try it again where that can help, and say how it went.
       const problem = () => toast.error(`Not saved. ${storageProblem(save.error)}.`, { id: 'saved' })
-      if (!canRetry(save.error)) problem()
+      if (!canRetrySave(save)) problem()
       else void c.workspace.retrySave().then((ok) => (ok ? toast('Saved', { id: 'saved' }) : problem()))
     },
   },

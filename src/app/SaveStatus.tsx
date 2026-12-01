@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { useEffect, useState } from 'react'
 import { useAppStore } from './store'
 import buttons from './buttons.module.css'
-import { canRetry, storageProblem, useWorkspace } from './workspaceContext'
+import { canRetrySave, storageProblem, useWorkspace } from './workspaceContext'
 import styles from './SaveStatus.module.css'
 
 /** A write shorter than this never says "Saving". A save is not news until it is slow or has failed. */
@@ -31,7 +31,7 @@ export function SaveStatus() {
           Not saved
           <span className="sr-only">. {storageProblem(save.error)}.</span>
         </span>
-        {canRetry(save.error) && (
+        {canRetrySave(save) && (
           <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={() => void retrySave()}>
             Try again
           </button>

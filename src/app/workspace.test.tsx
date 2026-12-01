@@ -559,3 +559,37 @@ describe('How to make a board with a folder open', () => {
     await waitFor(() => expect(folder.files.get(FILES.readme)?.text).toMatch(/^<!-- Written by Anatomy/))
   })
 })
+
+describe('the save line when browser storage fails at start', () => {
+  it('names the problem and offers no Try again, because nothing was queued to write', async () => {
+    vi.spyOn(globalThis.indexedDB, 'open').mockImplementation(() => {
+      throw new Error('storage broke')
+    })
+    app(memoryFolderAccess(repo()))
+    act(() => {
+      openBoardFile(refundRaw, 'refund-approval.board.json')
+    })
+    expect(await opened()).toBeInTheDocument()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Not saved')
+    expect(alert).toHaveTextContent('The browser could not save')
+    expect(within(alert).getByRole('button', { name: 'Download a copy' })).toBeInTheDocument()
+    expect(within(alert).queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('offers Try again after a write fails that a second try can fix', async () => {
+    app(memoryFolderAccess(repo()))
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    act(() => {
+      openBoardFile(refundRaw, 'refund-approval.board.json')
+    })
+    expect(await opened()).toBeInTheDocument()
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    put.mockRestore()
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+})
