@@ -587,6 +587,8 @@ ul.bleed {
 
 /* Names that a mark touches, in a value column: running text on 20px lines, links in regular weight. */
 .factValue {
+  display: grid;
+  justify-items: start;
   min-width: 0;
   padding-block: 2px;
   line-height: var(--leading-md);
@@ -869,4 +871,8 @@ ul.bleed {
 .goTo {
   flex: none;
   color: var(--fg-3);
+}
+
+.goTo:hover {
+  color: var(--fg);
 }

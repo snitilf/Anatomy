@@ -209,24 +209,23 @@ const NAMES_SHOWN = 4
 
 function Joined({ refs }: { refs: readonly Ref[] }) {
   const [open, setOpen] = useState(false)
-  const clamped = refs.length > NAMES_SHOWN + 1 && !open
+  const cut = refs.length > NAMES_SHOWN + 1
+  const clamped = cut && !open
   const shown = clamped ? refs.slice(0, NAMES_SHOWN) : refs
   return (
     <>
-      {shown.map((ref, i) => (
-        <Fragment key={ref.id}>
-          {i > 0 && (i === shown.length - 1 && !clamped ? ' and ' : ', ')}
-          <RefName target={ref} />
-        </Fragment>
-      ))}
-      {refs.length > NAMES_SHOWN + 1 && (
-        <>
-          {clamped && ' and '}
-          {!clamped && ' '}
-          <button type="button" className={styles.partLink} aria-expanded={open} onClick={() => setOpen(!open)}>
-            {clamped ? `${refs.length - NAMES_SHOWN} more` : 'Show less'}
-          </button>
-        </>
+      <span>
+        {shown.map((ref, i) => (
+          <Fragment key={ref.id}>
+            {i > 0 && (i === shown.length - 1 && !clamped ? ' and ' : ', ')}
+            <RefName target={ref} />
+          </Fragment>
+        ))}
+      </span>
+      {cut && (
+        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Show less' : `Show ${refs.length - NAMES_SHOWN} more`}
+        </button>
       )}
     </>
   )

@@ -466,7 +466,7 @@ test.describe('the other sidebar views read as Props rows', () => {
       .click()
     const around = row(page, 'Around')
     await expect(around).toBeVisible()
-    const more = around.getByRole('button', { name: /^\d+ more$/ })
+    const more = around.getByRole('button', { name: /^Show \d+ more$/ })
     await expect(more).toBeVisible()
     const cut = await around.getByRole('button').count()
     await more.click()

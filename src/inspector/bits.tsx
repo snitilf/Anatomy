@@ -128,7 +128,7 @@ export function GoToPart({ id, name }: { id: string; name: string | undefined })
       title={`Go to ${name}`}
       onClick={() => choose({ type, id })}
     >
-      <ArrowUpRight size={12} strokeWidth={1.5} aria-hidden="true" />
+      <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
     </button>
   )
 }
