@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
-// Stages the folder of the release zip: the build, the server that runs it, and the run instructions.
+// Stages the folder of the release zip: the build, the server that runs it with its bridge, and the run instructions.
 // The release workflow zips the folder that this prints. Run `npm run build` first.
 //
 //   node scripts/package-release.ts [--dist dist] [--out release]
@@ -22,5 +22,6 @@ rmSync(folder, { recursive: true, force: true })
 mkdirSync(folder, { recursive: true })
 cpSync(dist, join(folder, 'dist'), { recursive: true })
 cpSync(join(root, 'scripts/release/serve.mjs'), join(folder, 'serve.mjs'))
+cpSync(join(root, 'scripts/release/bridge.mjs'), join(folder, 'bridge.mjs'))
 cpSync(join(root, 'scripts/release/README-run.txt'), join(folder, 'README-run.txt'))
 console.log(folder)
