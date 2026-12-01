@@ -3,11 +3,15 @@
  * Mid width (760 to 1100 px): the sidebar is a drawer over the right of the map, closed on first view.
  * The map keeps the whole panel, so opening and closing the drawer never moves it.
  */
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { drawerRested, nextFrame, open, viewport } from './helpers.ts'
 
 const HARNESS = 'src/examples/claude-code-harness.board.json'
+const ENDS = Object.fromEntries(
+  (JSON.parse(readFileSync(HARNESS, 'utf8')) as { relationships: { id: string; from: string; to: string }[] }).relationships.map((r) => [r.id, [r.from, r.to]]),
+) as Record<string, string[]>
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const WINDOWS = [
   { width: 1024, height: 768, panel: 1006 },
@@ -492,21 +496,41 @@ for (const win of WINDOWS) {
       expect(Math.abs(fixedPoint(before, after).x - middleX)).toBeLessThan(1)
     })
 
-    /** Where the drawer starts, and where the selected connection's label ends, on screen. */
-    const selectedLabel = (page: Page) =>
-      page.evaluate(() => {
-        const label = document.querySelector<HTMLElement>('[data-label][data-selected]')!
-        return {
-          edge: label.dataset.edge!,
-          right: label.getBoundingClientRect().right,
-          drawer: document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left,
-        }
-      })
+    /**
+     * Where the drawer starts, and where a connection's label and its two end cards are, on screen. `whole` is the span of the
+     * three. A span fits when it is narrower than the area left of the drawer by the 32px margin at both sides.
+     */
+    const spanOf = (page: Page, edge?: string) =>
+      page.evaluate(
+        ([edge, ends]) => {
+          const label = (
+            edge ? document.querySelector<HTMLElement>(`[data-label][data-edge="${edge}"]`) : document.querySelector<HTMLElement>('[data-label][data-selected]')
+          )!
+          const id = label.dataset.edge!
+          const rects = [label, ...(ends[id] ?? []).map((c) => document.querySelector<HTMLElement>(`.react-flow__node-card[data-id="${c}"]`)!)].map((el) =>
+            el.getBoundingClientRect(),
+          )
+          const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+          const drawer = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
+          const whole = { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)) }
+          return {
+            edge: id,
+            right: label.getBoundingClientRect().right,
+            whole,
+            drawer,
+            fits: whole.right - whole.left <= drawer - map.left - 64 + 0.5,
+            startsAt: map.left,
+          }
+        },
+        [edge, ENDS] as const,
+      )
+    const selectedLabel = (page: Page) => spanOf(page)
 
     test('a connection chosen from the list ends clear of the drawer, and one already clear does not move the map', async ({ page }) => {
       await open(page, HARNESS)
       let moved = 0
       let kept = 0
+      let wholeMoved = 0
       for (const id of ['tools', 'agent-loop']) {
         if (await drawer(page).isVisible()) {
           await toggle(page).click()
@@ -533,12 +557,9 @@ for (const win of WINDOWS) {
           }
           await viewStill(page)
           // Where every label is now, and where the drawer starts, read once.
-          const before = await page.evaluate(() => ({
-            edge: Object.fromEntries(
-              [...document.querySelectorAll('[data-label][data-edge]')].map((l) => [l.getAttribute('data-edge'), l.getBoundingClientRect().right]),
-            ),
-            left: document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left,
-          }))
+          const before = Object.fromEntries(
+            await Promise.all(Object.keys(ENDS).map(async (id) => [id, await spanOf(page, id).catch(() => undefined)] as const)),
+          )
           const view = await viewport(page)
           // Every other row by key, which moves the map at once, with no glide.
           const byKey = i % 2 === 1
@@ -553,19 +574,28 @@ for (const win of WINDOWS) {
           await viewStill(page)
           if (byKey) expect(await viewport(page)).toBe(first)
           const after = await selectedLabel(page)
-          if (before.edge[after.edge]! <= before.left + 0.5) {
+          const was = before[after.edge]!
+          // The label and both end cards clear the drawer when they fit left of it, and otherwise the label does, 32px from it.
+          const clear = was.fits ? was.whole.right <= was.drawer + 0.5 : was.right <= was.drawer + 0.5
+          if (clear) {
             expect(await viewport(page)).toBe(view)
             expect(after.right).toBeLessThanOrEqual(after.drawer + 0.5)
             kept++
           } else {
             // Panned, never zoomed, just far enough to leave the fit margin before the drawer.
             expect(viewOf(await viewport(page)).zoom).toBe(viewOf(view).zoom)
-            expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
+            if (was.fits) {
+              expect(after.whole.right).toBeLessThanOrEqual(after.drawer + 0.5)
+              expect(Math.abs(after.whole.right - (after.drawer - 32))).toBeLessThan(1)
+              expect(after.whole.left).toBeGreaterThanOrEqual(after.startsAt + 32 - 1)
+              wholeMoved++
+            } else expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
             moved++
           }
         }
       }
       expect(moved).toBeGreaterThan(0)
+      expect(wholeMoved).toBeGreaterThan(0)
       expect(kept).toBeGreaterThan(0)
     })
 
@@ -596,7 +626,11 @@ for (const win of WINDOWS) {
       await viewStill(page)
       const after = await selectedLabel(page)
       expect(after.edge).toBe(spot!.edge)
-      expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
+      // The label and both end cards clear the drawer when they fit left of it, and otherwise the label does, 32px from it.
+      if (after.fits) {
+        expect(after.whole.right).toBeLessThanOrEqual(after.drawer + 0.5)
+        expect(after.whole.left).toBeGreaterThanOrEqual(after.startsAt + 32 - 1)
+      } else expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
       expect(viewOf(await viewport(page)).zoom).toBe(view.zoom)
     })
   })
