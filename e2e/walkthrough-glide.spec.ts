@@ -681,8 +681,10 @@ test.describe('with motion', () => {
       for (const id of lines) {
         await expect(page.locator(`.react-flow__edge[data-id="${id}"] g[data-edge]`)).toHaveAttribute('data-highlighted', 'true')
         const label = page.locator(`[data-label][data-edge="${id}"]`)
+        // The label fades in as its line draws, so it is whole once the draw is done.
+        await expect(page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)).toHaveAttribute('data-drawn', 'done')
         await expect(label).toBeVisible()
-        expect(await label.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+        await expect(label).toHaveCSS('opacity', '1')
       }
     })
   }
