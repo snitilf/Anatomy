@@ -804,27 +804,29 @@ test.describe('with motion', () => {
     }
   })
 
-  test('a walkthrough that ends glides back to the whole board, even as the bar leaves the map', async ({ page }) => {
-    // The Anatomy example at 1024: step 4 of "Open a board" frames in the far view near the edge of the limits, which
-    // move when the walkthrough bar goes, so a pull back into the limits could cut the glide to the whole board short.
-    await page.setViewportSize({ width: 1024, height: 520 })
-    await open(page, 'src/examples/anatomy.board.json')
-    await expect(page.locator('[data-far]')).toHaveCount(1)
-    const whole = await zoomNow(page)
-    const bar = await play(page, 'Open a board')
-    await settled(page)
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press('ArrowRight')
-      await expect(bar.getByText(`Step ${i + 2} of 5`)).toBeVisible()
+  for (const height of [520, 576]) {
+    test(`a walkthrough that ends glides back to the whole board, even as the bar leaves the map at 1024x${height}`, async ({ page }) => {
+      // The Anatomy example at 1024: step 4 of "Open a board" frames in the far view near the edge of the limits, which
+      // move when the walkthrough bar goes, so a pull back into the limits could cut the glide to the whole board short.
+      await page.setViewportSize({ width: 1024, height })
+      await open(page, 'src/examples/anatomy.board.json')
+      await expect(page.locator('[data-far]')).toHaveCount(1)
+      const whole = await zoomNow(page)
+      const bar = await play(page, 'Open a board')
       await settled(page)
-    }
-    expect(await zoomNow(page)).toBeGreaterThan(whole + 0.01)
-    await watchCamera(page)
-    await page.keyboard.press('Escape')
-    await expect(bar).toBeHidden()
-    await expect.poll(() => cameraStates(page)).toEqual(['settled', 'gliding', 'settled'])
-    expect(Math.abs((await zoomNow(page)) - whole)).toBeLessThan(1e-3)
-  })
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press('ArrowRight')
+        await expect(bar.getByText(`Step ${i + 2} of 5`)).toBeVisible()
+        await settled(page)
+      }
+      expect(await zoomNow(page)).toBeGreaterThan(whole + 0.01)
+      await watchCamera(page)
+      await page.keyboard.press('Escape')
+      await expect(bar).toBeHidden()
+      await expect.poll(() => cameraStates(page)).toEqual(['settled', 'gliding', 'settled'])
+      expect(Math.abs((await zoomNow(page)) - whole)).toBeLessThan(1e-3)
+    })
+  }
 })
 
 test.describe('with reduced motion', () => {
