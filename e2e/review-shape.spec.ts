@@ -344,6 +344,8 @@ test('an answered link whose part left in this revision names that part, in its 
 })
 
 test('a broken link reads the same in Needs relinking as in Answers: its label, a colon, and its two parts on one line', async ({ page }) => {
+  // The words of the answered link fit one line at the width this check was written for, 360 px. The default sidebar is narrower.
+  await page.addInitScript(() => window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 360 })))
   const sidebar = await openRevisedReview(page)
   const answered = linkCard(sidebar).locator('[data-review-item]')
   await expect(answered).toHaveText(/^Warms: .+ to .+$/)
