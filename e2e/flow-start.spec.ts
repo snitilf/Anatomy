@@ -273,6 +273,8 @@ test('is reached from the keyboard, and is in its end state at once under reduce
 
 test('leads the row of badges when line labels take both top corners of a card with a lesson', async ({ page }) => {
   // Two columns of cards with a line down each, and a wide card between them whose top corners meet the two labels.
+  // The gap above the wide card is just tall enough for a label of two lines and the gap below is not, so each label sits
+  // over a top corner: placement moves a label away from a card whenever it has another place.
   const source = { kind: 'agent-explanation' }
   const part = (id: string, label: string, extra: object = {}) => ({ id, label, summary: `${label} does its one job.`, source, ...extra })
   const board = {
@@ -291,12 +293,12 @@ test('leads the row of badges when line labels take both top corners of a card w
       part('review', 'Manager review', { lesson: 'approval-gate' }),
     ],
     relationships: [
-      { id: 'intake-archive', from: 'intake', to: 'archive', kind: 'sends-data-to', label: 'every request', source },
-      { id: 'pricing-billing', from: 'pricing', to: 'billing', kind: 'sends-data-to', label: 'the price', source },
+      { id: 'intake-archive', from: 'intake', to: 'archive', kind: 'sends-data-to', label: 'every refund request a customer sends in', source },
+      { id: 'pricing-billing', from: 'pricing', to: 'billing', kind: 'sends-data-to', label: 'the final price the customer is charged', source },
     ],
     scenarios: [{ id: 'check', title: 'Check a request', steps: [{ caption: 'The manager reads the request.', highlight: ['review'] }] }],
   }
-  const positions = { intake: { x: 0, y: 0 }, archive: { x: 0, y: 400 }, pricing: { x: 380, y: 0 }, billing: { x: 380, y: 400 }, review: { x: 150, y: 228 } }
+  const positions = { intake: { x: 0, y: 60 }, archive: { x: 0, y: 390 }, pricing: { x: 380, y: 60 }, billing: { x: 380, y: 390 }, review: { x: 150, y: 228 } }
   const layer = {
     format: 'anatomy-layer',
     schemaVersion: 2,
