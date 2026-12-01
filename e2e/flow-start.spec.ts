@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { open, viewport } from './helpers.ts'
+import { open, settleMap, viewport } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -291,6 +291,7 @@ test('leads the row of badges when line labels take both top corners of a card w
       part('pricing', 'Pricing'),
       part('billing', 'Billing'),
       part('review', 'Manager review', { lesson: 'approval-gate' }),
+      part('distant', 'Distant part'),
     ],
     relationships: [
       { id: 'intake-archive', from: 'intake', to: 'archive', kind: 'sends-data-to', label: 'every request', source },
@@ -298,7 +299,14 @@ test('leads the row of badges when line labels take both top corners of a card w
     ],
     scenarios: [{ id: 'check', title: 'Check a request', steps: [{ caption: 'The manager reads the request.', highlight: ['review'] }] }],
   }
-  const positions = { intake: { x: 0, y: 0 }, archive: { x: 0, y: 300 }, pricing: { x: 416, y: 0 }, billing: { x: 416, y: 300 }, review: { x: 166, y: 160 } }
+  const positions = {
+    intake: { x: 0, y: 0 },
+    archive: { x: 0, y: 300 },
+    pricing: { x: 416, y: 0 },
+    billing: { x: 416, y: 300 },
+    review: { x: 166, y: 160 },
+    distant: { x: 166, y: 1400 },
+  }
   const layer = {
     format: 'anatomy-layer',
     schemaVersion: 2,
@@ -355,6 +363,22 @@ test('leads the row of badges when line labels take both top corners of a card w
   expect(Math.abs(row.markLeft - row.titleLeft)).toBeLessThanOrEqual(0.5)
   expect(Math.abs(row.markMiddle - row.lessonMiddle)).toBeLessThanOrEqual(0.5)
   expect(row.lessonLeft).toBeGreaterThan(row.markRight)
+  // The row is one size: at every zoom and detail level the mark is as tall on screen as the lesson icon beside it.
+  const sizes = () =>
+    page.evaluate(() => {
+      const card = document.querySelector('.react-flow__node[data-id="review"] [data-card]')!
+      const [mark, icon] = [card.querySelector('[data-flow-start]')!, card.querySelector('[class*="_lesson_"] svg')!].map((e) => e.getBoundingClientRect())
+      return { mark: mark!.height, icon: icon!.height, detail: document.querySelector('[data-detail]')!.getAttribute('data-detail') }
+    })
+  const seen: string[] = []
+  for (const key of ['ControlOrMeta+Equal', 'Shift+Digit0', 'ControlOrMeta+Minus', 'ControlOrMeta+Minus', 'ControlOrMeta+Minus']) {
+    await page.keyboard.press(key)
+    await settleMap(page)
+    const size = await sizes()
+    seen.push(size.detail!)
+    expect(Math.abs(size.mark - size.icon), `${size.detail} after ${key}`).toBeLessThanOrEqual(0.75)
+  }
+  expect(seen).toContain('title')
   await page.locator('.react-flow__node[data-id="review"] [data-flow-start]').hover()
   await expect(page.getByRole('tooltip')).toHaveText('Starts the walkthrough Check a request')
 })
