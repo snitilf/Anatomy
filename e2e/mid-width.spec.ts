@@ -331,6 +331,25 @@ for (const win of WINDOWS) {
       })
     }
 
+    test('a walkthrough started with the drawer open closes it first, and frames its first step in the whole map', async ({ page }) => {
+      await open(page, HARNESS)
+      await toggle(page).click()
+      await expect(drawer(page)).toBeVisible()
+      await rested(page)
+      await page.keyboard.press('ControlOrMeta+k')
+      const menu = page.getByRole('dialog', { name: 'Command menu' })
+      await menu.getByRole('combobox').fill('Play Fix a failing test')
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
+      await expect(drawer(page)).toBeHidden()
+      await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
+      await viewStill(page)
+      // Framed beside a drawer that then closed, the parts would sit left of the middle, with the drawer's width empty at the right.
+      const spread = await cardSpread(page)
+      const map = await mapBox(page)
+      expect(Math.abs(spread.left - map.left - (map.right - spread.right))).toBeLessThan(8)
+    })
+
     test('after a fit beside the drawer and closing it, the wheel zooms around the pointer and a swipe pans without a zoom', async ({ page }) => {
       await open(page, HARNESS)
       await toggle(page).click()

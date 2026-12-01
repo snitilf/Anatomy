@@ -174,10 +174,20 @@ function ShellBody() {
     uiApi.store.setState({ drawer: false, drawerInstant: true })
   }, [mid, uiApi])
 
-  // A walkthrough frames its steps in the whole map, so the drawer is out of the way while one starts.
-  useEffect(() => {
-    if (walkthrough && mid) uiApi.setSidebarOpen(false)
-  }, [walkthrough, mid, uiApi])
+  // A walkthrough frames its steps in the whole map, so the drawer is out of the way while one starts. It closes in the
+  // update that starts the walkthrough, not in an effect after it, so the first frame of the walkthrough already has the
+  // whole map and is not framed beside a drawer that then goes.
+  const midNow = useRef(mid)
+  useLayoutEffect(() => {
+    midNow.current = mid
+  })
+  useEffect(
+    () =>
+      store.subscribe((state, before) => {
+        if (midNow.current && state.walkthrough !== undefined && before.walkthrough === undefined) uiApi.setSidebarOpen(false)
+      }),
+    [store, uiApi],
+  )
 
   // Where focus can land on the map: the last place it was, else the selected card, else the first card. In the far view, a group button.
   const onMap = useCallback(() => {
