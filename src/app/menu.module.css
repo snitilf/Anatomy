@@ -68,6 +68,12 @@
   min-width: 0;
 }
 
+.item .keys {
+  flex: none;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+
 .check {
   display: inline-flex;
   color: var(--fg-2);

@@ -4,6 +4,7 @@ import { Check, Settings2 } from 'lucide-react'
 import { useCommand } from '../commands/context'
 import { setThemeMode, useThemeMode, type ThemeMode } from '../theme/theme'
 import buttons from './buttons.module.css'
+import { Kbd } from './Kbd'
 import menu from './menu.module.css'
 import { Tip } from './Tip'
 
@@ -26,6 +27,8 @@ function ThemeItem({ mode }: { mode: ThemeMode }) {
 /** The theme, and the guide for making a board. */
 export function SettingsMenu({ className }: { className?: string | undefined }) {
   const mode = useThemeMode()
+  const shortcuts = useCommand('shortcuts')
+  const ShortcutsIcon = shortcuts.command.icon
   const howTo = useCommand('howto')
   const HowToIcon = howTo.command.icon
   return (
@@ -47,6 +50,11 @@ export function SettingsMenu({ className }: { className?: string | undefined }) 
               </Menu.RadioGroup>
             </Menu.Group>
             <Menu.Separator className={menu.separator} />
+            <Menu.Item className={menu.item} onClick={shortcuts.run}>
+              <ShortcutsIcon className={menu.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span className={menu.itemText}>{shortcuts.label}</span>
+              {shortcuts.shortcut && <Kbd className={menu.keys}>{shortcuts.shortcut}</Kbd>}
+            </Menu.Item>
             <Menu.Item className={menu.item} onClick={howTo.run}>
               <HowToIcon className={menu.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
               <span className={menu.itemText}>{howTo.label}</span>

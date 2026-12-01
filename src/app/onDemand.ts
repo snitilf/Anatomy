@@ -1,5 +1,6 @@
 import { createElement, useEffect, useEffectEvent, useSyncExternalStore, type FunctionComponent } from 'react'
 import type { PickerListProps } from '../inspector/PickerList'
+import type { ShortcutsDialogProps } from './ShortcutsDialog'
 
 /**
  * A component on its own script, kept once the script has loaded so that every later render shows it at once.
@@ -70,11 +71,15 @@ export const commandMenuScript = onDemand<object>(() => import('../commands/Comm
 /** The searchable list inside a picker, on the same search library. */
 export const pickerListScript = onDemand<PickerListProps>(() => import('../inspector/PickerList').then((m) => m.PickerList))
 
-/** Fetches both scripts once the page is idle, so the first Cmd+K or picker shows its content in the same frame. */
+/** The keyboard shortcut sheet. */
+export const shortcutsScript = onDemand<ShortcutsDialogProps>(() => import('./ShortcutsDialog').then((m) => m.ShortcutsDialog))
+
+/** Fetches the scripts once the page is idle, so the first Cmd+K, picker, or shortcut sheet shows its content in the same frame. */
 export function preloadWhenIdle(): () => void {
   const load = () => {
     void commandMenuScript.load()
     void pickerListScript.load()
+    void shortcutsScript.load()
   }
   if (typeof window.requestIdleCallback === 'function') {
     const id = window.requestIdleCallback(load)

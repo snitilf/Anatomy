@@ -27,7 +27,7 @@ import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { LessonHost } from './LessonHost'
 import { ChunkBoundary } from './ChunkBoundary'
-import { commandMenuScript, preloadWhenIdle, useOnDemand } from './onDemand'
+import { commandMenuScript, preloadWhenIdle, shortcutsScript, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
 import { readFileText } from './openFile'
@@ -141,6 +141,14 @@ function ShellBody() {
     uiApi.setMenuOpen(false)
     setMenuSeen(false)
   })
+  const shortcuts = useUi((u) => u.shortcutsOpen)
+  const [shortcutsSeen, setShortcutsSeen] = useState(false)
+  if (shortcuts && !shortcutsSeen) setShortcutsSeen(true)
+  const shortcutsReady = useOnDemand(shortcutsScript, shortcutsSeen, () => {
+    toast.error('The shortcut sheet could not load.')
+    uiApi.setShortcutsOpen(false)
+    setShortcutsSeen(false)
+  })
   const { openText, writeFolderFile } = useWorkspace()
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -153,7 +161,7 @@ function ShellBody() {
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
 
-  // Once the page is idle, fetch the scripts of the command menu and the pickers, so the first Cmd+K opens the menu in one frame.
+  // Once the page is idle, fetch the scripts of the command menu, the pickers, and the shortcut sheet, so the first Cmd+K or ? shows it in one frame.
   // A script that fails here is tried again, and reported, when the user opens the menu or a picker.
   useEffect(preloadWhenIdle, [])
 
@@ -317,6 +325,7 @@ function ShellBody() {
   }
 
   const closeHowTo = useCallback(() => uiApi.setHowToOpen(false), [uiApi])
+  const closeShortcuts = useCallback(() => uiApi.setShortcutsOpen(false), [uiApi])
 
   return (
     <CommandsProvider shell={shell}>
@@ -396,6 +405,7 @@ function ShellBody() {
             </Suspense>
           </ChunkBoundary>
         )}
+        {shortcutsReady && <shortcutsScript.Component open={shortcuts} onClose={closeShortcuts} />}
         {menuReady && <commandMenuScript.Component />}
         {dragging && (
           <div className={styles.drop} aria-hidden="true">

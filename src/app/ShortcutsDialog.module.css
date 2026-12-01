@@ -1,0 +1,192 @@
+/* A centered sheet and not a drawer: the right side of the window holds the sidebar, which stays readable behind it. */
+.dialog {
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 24px));
+  height: min(640px, calc(100dvh - 48px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: var(--shadow-float);
+}
+
+/* A flex column only while open: a display on the closed dialog would show it. */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  height: var(--space-12);
+  padding: 0 var(--space-3) 0 var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
+}
+
+/* The same field as the Overview filter. */
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  box-sizing: border-box;
+  width: 220px;
+  height: var(--control-md);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-3);
+  transition:
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out);
+}
+
+.filter:focus-within {
+  background: var(--raised);
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+.filter svg {
+  flex: none;
+}
+
+.filter input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-md);
+  outline: none;
+}
+
+.filter input:focus-visible {
+  box-shadow: none;
+}
+
+.filter input::placeholder {
+  color: var(--fg-3);
+}
+
+.filter input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  /* Lets the columns answer the width of the dialog, not the window. */
+  container-type: inline-size;
+}
+
+/* The list touches the dialog's edges, which clip an outer ring, so its ring sits inside. */
+.scroll:focus-visible {
+  box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
+}
+
+.cols {
+  column-count: 2;
+  column-gap: var(--space-8);
+}
+
+@container (max-width: 600px) {
+  .cols {
+    column-count: 1;
+  }
+}
+
+.section {
+  break-inside: avoid;
+  margin-bottom: var(--space-5);
+}
+
+.heading {
+  margin: 0;
+  padding-block: var(--space-1);
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: var(--row-md);
+  border-bottom: 1px solid var(--border);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.label {
+  flex: none;
+  color: var(--fg);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+.keys {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.or {
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+}
+
+.hint {
+  min-width: 0;
+  padding-block: var(--space-1);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-align: right;
+  text-wrap: balance;
+}
+
+.none {
+  margin: 0;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}

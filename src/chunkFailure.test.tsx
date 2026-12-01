@@ -12,6 +12,9 @@ vi.mock('./canvas/Canvas', () => {
 vi.mock('./app/HowToDialog', () => {
   throw new Error('Failed to fetch dynamically imported module')
 })
+vi.mock('./app/ShortcutsDialog', () => {
+  throw new Error('Failed to fetch dynamically imported module')
+})
 vi.mock('./commands/CommandMenu', () => {
   throw new Error('Failed to fetch dynamically imported module')
 })
@@ -46,6 +49,17 @@ describe('a script that fails to load', () => {
     })
     expect(await screen.findByText('The command menu could not load.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Command menu' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeInTheDocument()
+  })
+
+  it('says so when the shortcut sheet cannot load, and the app stays', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(<App />)
+    act(() => {
+      fireEvent.keyDown(document.body, { key: '?', shiftKey: true })
+    })
+    expect(await screen.findByText('The shortcut sheet could not load.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeInTheDocument()
   })
 

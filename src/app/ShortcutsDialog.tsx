@@ -1,0 +1,183 @@
+import { clsx } from 'clsx'
+import { Search, X } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useCommands } from '../commands/context'
+import { formatKeys, isMac } from '../commands/keys'
+import { COMMANDS } from '../commands/list'
+import type { Command } from '../commands/types'
+import buttons from './buttons.module.css'
+import { Kbd } from './Kbd'
+import styles from './ShortcutsDialog.module.css'
+
+/** The sheet's sections, in order. A command lands in the section its group names, unless `sectionOf` says otherwise. */
+const SECTIONS = ['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Overview'] as const
+type Section = (typeof SECTIONS)[number]
+
+const BY_GROUP: Partial<Record<Command['group'], Section>> = {
+  Board: 'General',
+  Help: 'General',
+  'Go to': 'Go to',
+  View: 'Map',
+  Selection: 'Selection',
+  Tools: 'Tools',
+  Walkthrough: 'Walkthrough',
+}
+
+/** Filtering parts is the one Overview command that belongs in General. Every other `overview.` command is in Overview. */
+function sectionOf(command: Command): Section | undefined {
+  if (command.id === 'overview.filter') return 'General'
+  if (command.id.startsWith('overview.')) return 'Overview'
+  return BY_GROUP[command.group]
+}
+
+interface Row {
+  label: string
+  keys: string[]
+}
+
+/** The rows that no command owns: Escape is taken by four commands that each act in their own state, so one row speaks for them. */
+const FIXED: Partial<Record<Section, readonly Row[]>> = {
+  General: [{ label: 'Close or go back', keys: ['Esc'] }],
+}
+
+/** What the pointer does on the map. Each one is set up in the canvas: panning, wheel and pinch zoom, dragging a card, and a click on one. */
+const GESTURES: readonly { label: string; hint: string }[] = [
+  { label: 'Pan the map', hint: 'Drag the background, or hold Space and drag' },
+  { label: 'Zoom', hint: 'Scroll, or pinch' },
+  { label: 'Move a card', hint: 'Drag it' },
+  { label: 'Open a part', hint: 'Click a card' },
+]
+
+/** The keys of one command as printed for this platform. */
+const printed = (command: Command, mac: boolean) => (command.sheetKeys?.(mac) ?? command.keys ?? []).map((k) => formatKeys(k, mac))
+
+export interface ShortcutsDialogProps {
+  open: boolean
+  onClose: () => void
+}
+
+/**
+ * Every shortcut, listed from the command list, so the sheet cannot go stale.
+ * It shows the shortcuts of every context, not only the ones that work now.
+ */
+export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
+  const { context } = useCommands()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    const el = dialog.current
+    if (!el) return
+    if (open && !el.open) {
+      if (typeof el.showModal === 'function') el.showModal()
+      else el.setAttribute('open', '')
+    } else if (!open && el.open) {
+      if (typeof el.close === 'function') el.close()
+      else el.removeAttribute('open')
+    }
+  }, [open])
+
+  // The rows are built when the sheet opens: a modal dialog does not change the state under it.
+  const sections = useMemo(() => {
+    const grouped = new Map<Section, Row[]>(SECTIONS.map((s) => [s, [...(FIXED[s] ?? [])]]))
+    if (!open) return grouped
+    const ctx = context()
+    for (const command of COMMANDS) {
+      if (!command.keys?.length || command.sheet === false) continue
+      // `available` asks whether a command would do something here at all, such as a rule for phones. A walk step asks about the selection, which the sheet does not care about.
+      if (!command.id.startsWith('walk.') && command.available?.(ctx) === false) continue
+      const section = sectionOf(command)
+      if (!section) continue
+      const row = { label: command.label, keys: printed(command, isMac) }
+      // A fixed row sits after the commands of its section.
+      const rows = grouped.get(section)
+      rows?.splice(rows.length - (FIXED[section]?.length ?? 0), 0, row)
+    }
+    return grouped
+  }, [context, open])
+
+  const q = query.trim().toLowerCase()
+  const matches = (row: Row) => q === '' || row.label.toLowerCase().includes(q) || row.keys.some((k) => k.toLowerCase().includes(q))
+  const shown = SECTIONS.map((name) => ({ name, rows: (sections.get(name) ?? []).filter(matches) })).filter((s) => s.rows.length > 0)
+  const gestures = GESTURES.filter((g) => q === '' || g.label.toLowerCase().includes(q) || g.hint.toLowerCase().includes(q))
+  const none = open && shown.length === 0 && gestures.length === 0
+
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-labelledby="shortcuts-title"
+      onClose={() => {
+        setQuery('')
+        onClose()
+      }}
+      onClick={(event) => {
+        if (event.target === dialog.current) onClose()
+      }}
+    >
+      <div className={styles.head}>
+        <h2 id="shortcuts-title" className={styles.title}>
+          Keyboard shortcuts
+        </h2>
+        <label className={styles.filter}>
+          <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+          <input
+            type="search"
+            name="shortcut-search"
+            placeholder="Find a shortcut"
+            aria-label="Find a shortcut"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
+          <X size={16} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+      {/* The list scrolls, so the keyboard needs a way in to scroll it. */}
+      <div className={styles.scroll} tabIndex={0} role="region" aria-label="Shortcuts">
+        <div className={styles.cols}>
+          {shown.map(({ name, rows }) => (
+            <section key={name} className={styles.section} aria-labelledby={`shortcuts-${name}`}>
+              <h3 id={`shortcuts-${name}`} className={styles.heading}>
+                {name}
+              </h3>
+              <ul className={styles.rows}>
+                {rows.map((row) => (
+                  <li key={row.label + row.keys.join()} className={styles.row}>
+                    <span className={styles.label}>{row.label}</span>
+                    <span className={styles.keys}>
+                      {row.keys.map((k, i) => (
+                        <Fragment key={k}>
+                          {i > 0 && <span className={styles.or}>or</span>}
+                          <Kbd>{k}</Kbd>
+                        </Fragment>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {gestures.length > 0 && (
+            <section className={styles.section} aria-labelledby="shortcuts-mouse">
+              <h3 id="shortcuts-mouse" className={styles.heading}>
+                Mouse and trackpad
+              </h3>
+              <ul className={styles.rows}>
+                {gestures.map((g) => (
+                  <li key={g.label} className={styles.row}>
+                    <span className={styles.label}>{g.label}</span>
+                    <span className={styles.hint}>{g.hint}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+        {none && <p className={styles.none}>{`No shortcut matches "${query.trim()}".`}</p>}
+      </div>
+    </dialog>
+  )
+}

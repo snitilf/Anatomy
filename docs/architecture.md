@@ -269,6 +269,11 @@ One `keydown` listener, in the capture phase on the document, runs the shortcuts
 A single key does nothing while a text field, a dialog, a menu, or a popover has focus.
 Escape leaves a tool before it clears the selection.
 
+The shortcut sheet (`?`, or Cmd or Ctrl with `/`) is drawn from the same list, so it cannot go out of date.
+It shows a row for every command that has keys, in the section its group names.
+A command with `sheet: false` is left out, such as the four Escape commands that the sheet shows as one row, `Close or go back`.
+`sheetKeys` says which keys the sheet prints when they differ by platform, as for redo.
+
 ## The whiteboard
 
 The tool bar at the bottom of the map holds these tools:
@@ -526,7 +531,7 @@ These load on their own scripts, when they are needed:
 - the Overview page, after the first paint;
 - each example board, when the user opens it;
 - the map outlines of the examples, right after the start screen first paints;
-- the how-to dialog, a lesson, and the bundled `anatomy` tool, on first use;
+- the shortcut sheet, the how-to dialog, a lesson, and the bundled `anatomy` tool, on first use;
 - the text of the files written into `.anatomy/`, when the app writes them.
 
 `src/app/examples.ts` is the index of the examples.
