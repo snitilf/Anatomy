@@ -180,4 +180,54 @@ test.describe('labels and group names at every zoom', () => {
     await page.mouse.click(empty.x, empty.y)
     await expect(left).toHaveCSS('visibility', 'hidden')
   })
+
+  test('a label with no room stays while the pointer is on it, and comes back on keyboard focus', async ({ page }) => {
+    await page.setViewportSize(SIZES[1]!)
+    await open(page, EXAMPLES[2]!)
+    await settle(page)
+    const step = await page.locator('.react-flow').getAttribute('data-label-step')
+    const left = page.locator(`[data-label][data-no-room~="${step}"]`).first()
+    await expect(left).toHaveCSS('visibility', 'hidden')
+    const edge = (await left.getAttribute('data-edge'))!
+    const [from] = (await left.getAttribute('data-ends'))!.split(' ')
+    // Along its line to where the label is: the label comes back under the pointer and stays there, move after move.
+    const box = (await left.boundingBox())!
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    await page.mouse.move(at.x - 150, at.y - 150)
+    await page.mouse.move(at.x, at.y, { steps: 10 })
+    await expect(left).toHaveCSS('visibility', 'visible')
+    const seen: string[] = []
+    for (let i = 0; i < 10; i++) {
+      await page.mouse.move(at.x + (i % 2), at.y)
+      seen.push(await left.evaluate((el) => new Promise<string>((done) => requestAnimationFrame(() => done(getComputedStyle(el).visibility)))))
+    }
+    expect(
+      seen.every((v) => v === 'visible'),
+      seen.join(' '),
+    ).toBe(true)
+    await page.mouse.move(60, 400)
+    await expect(left).toHaveCSS('visibility', 'hidden')
+    // Keyboard focus on the line, then on a card at one of its ends.
+    await page.locator(`.react-flow__edge[data-id="${edge}"]`).focus()
+    await expect(left).toHaveCSS('visibility', 'visible')
+    await page.locator(`.react-flow__node-card[data-id="${from}"]`).focus()
+    await expect(left).toHaveCSS('visibility', 'visible')
+    await page.locator('.react-flow').focus()
+    await expect(left).toHaveCSS('visibility', 'hidden')
+  })
+
+  test('the line that says what the view hides counts the labels left out', async ({ page }) => {
+    await page.setViewportSize(SIZES[1]!)
+    await open(page, EXAMPLES[2]!)
+    await settle(page)
+    const step = await page.locator('.react-flow').getAttribute('data-label-step')
+    const left = await page.locator(`[data-label][data-no-room~="${step}"]:not([data-hidden])`).count()
+    expect(left).toBeGreaterThan(0)
+    await expect(page.getByTestId('hidden-detail')).toHaveText(left === 1 ? '1 label hidden' : `${left} labels hidden`)
+    // Full size has room for every label, and nothing is hidden.
+    await page.keyboard.press('Shift+Digit0')
+    await settleMap(page)
+    await expect(page.locator('.react-flow')).toHaveAttribute('data-label-step', '10')
+    await expect(page.getByTestId('hidden-detail')).toHaveCount(0)
+  })
 })
