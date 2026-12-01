@@ -45,7 +45,16 @@ function setMid(on: boolean) {
   })) as unknown as typeof window.matchMedia
 }
 
-function makeContext(overrides: { hasBoard?: boolean; view?: 'map' | 'overview'; selectedPart?: string; layer?: Layer; tab?: 'details' | 'review' } = {}): {
+function makeContext(
+  overrides: {
+    hasBoard?: boolean
+    view?: 'map' | 'overview'
+    selectedPart?: string
+    layer?: Layer
+    tab?: 'details' | 'review'
+    workspace?: Partial<WorkspaceApi>
+  } = {},
+): {
   ctx: CommandContext
   dispatch: ReturnType<typeof vi.fn>
 } {
@@ -66,7 +75,7 @@ function makeContext(overrides: { hasBoard?: boolean; view?: 'map' | 'overview';
     ui: uiApi.store.getState(),
     dispatch,
     uiApi,
-    workspace: { canOpenFolder: true } as WorkspaceApi,
+    workspace: { canOpenFolder: true, save: { kind: 'none' }, unavailable: undefined, ...overrides.workspace } as WorkspaceApi,
     shell: {
       openFile: vi.fn(),
       toBoard: vi.fn(),
@@ -443,6 +452,22 @@ describe('the key review', () => {
     expect(takes('save.note', 's')).toBe(false)
     expect(save.keys?.some((k) => matches(k, key('s', { meta: true })))).toBe(true)
     save.run(makeContext({ hasBoard: true, view: 'map' }).ctx)
+    expect(toast).toHaveBeenCalledWith('Anatomy saves every change.', { id: 'saved' })
+  })
+
+  it('tries the save again on Cmd+S when the last save failed or storage is blocked, and does not say it is saved', () => {
+    const save = commandById('save.note')
+    const failed = { kind: 'error', error: new Error('disk') } as unknown as WorkspaceApi['save']
+    const blocked = new Error('blocked') as unknown as WorkspaceApi['unavailable']
+    for (const workspace of [{ save: failed }, { unavailable: blocked }]) {
+      const retrySave = vi.fn()
+      save.run(makeContext({ hasBoard: true, view: 'map', workspace: { ...workspace, retrySave } }).ctx)
+      expect(retrySave).toHaveBeenCalledTimes(1)
+      expect(toast).not.toHaveBeenCalled()
+    }
+    const retrySave = vi.fn()
+    save.run(makeContext({ hasBoard: true, view: 'map', workspace: { retrySave } }).ctx)
+    expect(retrySave).not.toHaveBeenCalled()
     expect(toast).toHaveBeenCalledWith('Anatomy saves every change.', { id: 'saved' })
   })
 

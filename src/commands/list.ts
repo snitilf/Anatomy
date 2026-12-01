@@ -32,6 +32,7 @@ import {
   MoveUpRight,
   PanelRight,
   Pen,
+  Percent,
   Play,
   Plus,
   Redo2,
@@ -250,8 +251,10 @@ export const COMMANDS: readonly Command[] = [
     unlisted: true,
     sheet: false,
     inFields: true,
-    run: () => {
-      toast('Anatomy saves every change.', { id: 'saved' })
+    run: (c) => {
+      // A failed save, or blocked storage, is not a saved board: try again and let the save problem show.
+      if (c.workspace.save.kind === 'error' || c.workspace.unavailable) c.workspace.retrySave()
+      else toast('Anatomy saves every change.', { id: 'saved' })
     },
   },
   {
@@ -711,7 +714,7 @@ export const COMMANDS: readonly Command[] = [
     id: 'zoom.reset',
     group: 'View',
     label: 'Zoom to 100%',
-    icon: Search,
+    icon: Percent,
     keys: ['Shift+Digit0', 'Mod+0'],
     visible: (c) => hasBoard(c) && onMap(c),
     available: () => !onPhone(),
