@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { overlaps, inflate, type Rect } from '../layout/geometry'
 import { groupNameRect, nameRoom, nameScaleCap } from './bands'
-import { FAR_ENTER, labelScale } from './far'
+import { FAR_ENTER, labelScale, labelStep } from './far'
 import {
   LABEL_CLEAR,
   LABEL_STEPS,
@@ -26,7 +26,11 @@ describe('the steps of the label scale', () => {
   it('run in tenths from full size to the largest scale above the far view', () => {
     expect(LABEL_STEPS[0]).toBe(10)
     expect(LABEL_STEPS[LABEL_STEPS.length - 1]).toBe(Math.round(labelScale(FAR_ENTER, false) * 10))
-    for (let zoom = 1.2; zoom >= FAR_ENTER; zoom -= 0.01) expect(LABEL_STEPS).toContain(Math.round(labelScale(zoom, false) * 10))
+    for (let zoom = 1.2; zoom >= FAR_ENTER; zoom -= 0.01) expect(LABEL_STEPS).toContain(labelStep(zoom))
+  })
+
+  it('name the painted scale in tenths', () => {
+    for (let zoom = 1.2; zoom >= FAR_ENTER; zoom -= 0.01) expect(labelStep(zoom) / 10).toBeCloseTo(labelScale(zoom, false), 6)
   })
 
   it('each have the rule that leaves out a label with no room', () => {

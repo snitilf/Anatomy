@@ -10,7 +10,7 @@ import { clampViewport, boxInView, frameViewport, freeWidth, viewportFor, zoomAr
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
-import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
+import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, labelStep, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step whose targets are out of view. */
 const STEP_MS = 300
@@ -468,7 +468,7 @@ export function LabelScale({ detail }: { detail: DetailLevel }) {
         map.style.setProperty('--label-scale', nextLabel)
         // The scale in tenths, which says which labels have no room (see `stepsWithoutRoom`). The far view draws no labels.
         if (far) map.removeAttribute('data-label-step')
-        else map.setAttribute('data-label-step', String(Math.round(scale * 10)))
+        else map.setAttribute('data-label-step', String(labelStep(zoom)))
       }
       const nextTitle = (detail === 'title' ? titleScale(zoom, TITLE_LEVEL_PX) : titleScale(zoom)).toFixed(1)
       if (nextTitle !== lastTitle) {

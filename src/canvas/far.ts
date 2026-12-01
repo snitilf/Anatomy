@@ -69,6 +69,11 @@ export function labelScale(zoom: number, far: boolean): number {
   return Math.ceil(needed * NEAR_STEP - 1e-6) / NEAR_STEP
 }
 
+/** The near-view label scale in tenths: the step `data-label-step` names and `stepsWithoutRoom` counts in. */
+export function labelStep(zoom: number): number {
+  return Math.round(labelScale(zoom, false) * 10)
+}
+
 /**
  * How much card titles grow on the board so they never draw under `px` on screen: 11px on a full card, and
  * `TITLE_LEVEL_PX` on a title-only card.
@@ -100,11 +105,14 @@ export function titleLines(zoom: number, height: number, foot = false): number {
   return Math.max(1, Math.min(3, Math.floor(room / line)))
 }
 
-/** What the current view hides, in plain words, or undefined when all lines and labels are shown. */
-export function hiddenDetailText(detail: DetailLevel, quiet: boolean, heldBackLabels: number): string | undefined {
+/**
+ * What the current view hides, in plain words, or undefined when all lines and labels are shown. `hiddenLabels` counts
+ * the labels held back for want of a place and those with no room at the current zoom.
+ */
+export function hiddenDetailText(detail: DetailLevel, quiet: boolean, hiddenLabels: number): string | undefined {
   if (detail === 'far') return 'Lines and labels hidden'
   if (quiet) return 'Labels hidden'
-  if (heldBackLabels > 0) return heldBackLabels === 1 ? '1 label hidden' : `${heldBackLabels} labels hidden`
+  if (hiddenLabels > 0) return hiddenLabels === 1 ? '1 label hidden' : `${hiddenLabels} labels hidden`
   return undefined
 }
 
