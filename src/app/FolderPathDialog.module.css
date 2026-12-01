@@ -1,0 +1,59 @@
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-lg);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  color: var(--fg);
+  font: inherit;
+  font-family: var(--font-sans);
+}
+
+.input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* Holds the hint or the error, so the buttons do not move when one replaces the other. */
+.note {
+  min-height: calc(var(--leading-sm) * 2);
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-wrap: pretty;
+}
+
+.hint {
+  color: var(--fg-3);
+}
+
+.error {
+  color: var(--danger);
+}
+
+@media (max-width: 760px) {
+  .input {
+    font-size: 16px;
+  }
+}

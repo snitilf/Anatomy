@@ -48,7 +48,7 @@ function Lead() {
   return (
     <header className={styles.lead}>
       <h1 className={styles.title}>Open a repository to see its anatomy.</h1>
-      {!canOpenFolder && <p className={styles.hint}>This browser cannot open folders. Chrome and Edge can.</p>}
+      {!canOpenFolder && <p className={styles.hint}>To open a folder here, run Anatomy on your computer.</p>}
       {/* A folder whose board could not be read is still watched, so a fixed board opens on its own. */}
       {folder?.state === 'open' && <WatchBadge className={styles.watching} />}
       <div className={styles.actions}>
@@ -78,7 +78,7 @@ interface Step {
   body: ReactNode
 }
 
-/** What to do with your own agent. The prompt lives in the how-to dialog in every browser, and only a browser that can open folders watches one. */
+/** What to do with your own agent. The prompt lives in the how-to dialog everywhere, and only a page that can open folders watches one. */
 function Steps() {
   const { canOpenFolder } = useWorkspace()
   const howTo = useCommand('howto')
