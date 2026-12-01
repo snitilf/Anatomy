@@ -18,11 +18,11 @@ const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0')
 
 /**
  * A color as the browser computes it (`rgb()`, `rgba()`, or `color(srgb ...)`) in the form every SVG viewer reads: `#rrggbb`,
- * or `rgba()` when it is see-through. Anything else is plain black, so nothing but a color ever reaches the file.
+ * or `rgba()` when it is see-through. A value it cannot read is an error, so nothing but a color ever reaches the file.
  */
 export function cssColor(computed: string): string {
   const m = /^(rgba?|color)\(\s*(?:srgb\s+)?([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[/,]\s*([\d.]+%?))?\s*\)$/.exec(computed.trim())
-  if (!m) return '#000000'
+  if (!m) throw new Error(`a value that is not a computed color: ${JSON.stringify(computed)}`)
   const unit = m[1] === 'color' ? 255 : 1
   const [r, g, b] = [m[2], m[3], m[4]].map((v) => Math.min(255, Math.round(Number(v) * unit)))
   const alpha = m[5] === undefined ? 1 : m[5].endsWith('%') ? parseFloat(m[5]) / 100 : Number(m[5])
