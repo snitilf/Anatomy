@@ -3,8 +3,8 @@ import type { Board } from '../board/schema'
 import { MAX_WIDTH, narrowest } from '../canvas/labelPlacement'
 import { checkLines, type LineCheck } from '../canvas/crossings'
 import { measuringByTable } from '../canvas/textMeasure'
-import type { Point, Size } from './geometry'
-import { FAR_PARTS, groupPadding } from './groupArea'
+import type { Point, Rect, Size } from './geometry'
+import { areaAround, FAR_PARTS, groupPadding, LANE, offLanes, wholeLanes } from './groupArea'
 import { must } from '../util/must.ts'
 
 /** On a board too large to be drawn while it is laid out, a gap holds a track for each line through it past this many. */
@@ -29,17 +29,29 @@ interface Gaps {
 }
 
 /**
+ * The least room between two blocks: what a group's name takes above the group, drawn larger in the far view (see
+ * `NAME_ROOM` in the tests). A board read card by card sets its groups on the lanes (`onLanes`), so this is the room
+ * between their areas.
+ */
+const NAME_ROOM = 64
+/**
+ * The least room between two blocks of a board read in the far view, when it has groups. Its groups stay where the layout
+ * puts them, and each area reaches out past its padding to sit halfway between two lanes (D252), by less than a lane a
+ * side. One more lane leaves the room of the name between two areas.
+ */
+const FAR_NAME_ROOM = NAME_ROOM + LANE
+
+/**
  * The gaps of a board read card by card. Two stacked cards keep one track of lines and its margins, and more only on a
  * busy board. A column gap starts at one track either side and opens to the room its lines and labels need (`openGaps`).
  */
-const tightGaps = (load: number): Gaps => {
+const tightGaps = (load: number, between: number): Gaps => {
   const stacked = roomFor(Math.max(0, load - 2))
   return {
     inner: { nodesep: stacked, ranksep: 64 },
-    // Between blocks a group's name has room above it, drawn larger in the far view (see `NAME_ROOM` in the tests).
-    outer: { nodesep: Math.max(64, stacked), ranksep: 64 },
+    outer: { nodesep: Math.max(between, stacked), ranksep: 64 },
     member: roomFor(Math.ceil(load / 2)),
-    piece: Math.max(64, roomFor(Math.ceil(load / 2))),
+    piece: Math.max(between, roomFor(Math.ceil(load / 2))),
     row: 64,
     sharedFrom: Infinity,
   }
@@ -49,9 +61,9 @@ const tightGaps = (load: number): Gaps => {
  * The gaps of a board read in the far view (more than `FAR_PARTS` parts), roomier so the bundles between the blocks
  * run straight and apart.
  */
-const roomyGaps = (load: number): Gaps => ({
+const roomyGaps = (load: number, between: number): Gaps => ({
   inner: { nodesep: roomFor(Math.ceil(load / 2)), ranksep: 96 },
-  outer: { nodesep: Math.max(64, roomFor(Math.ceil(load / 2))), ranksep: 128 },
+  outer: { nodesep: Math.max(between, roomFor(Math.ceil(load / 2))), ranksep: 128 },
   member: roomFor(load),
   piece: Math.max(96, roomFor(load)),
   row: 96,
@@ -683,8 +695,13 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
     // shape, so smaller is better, and what its backward connections cost.
     const found = new Map<string, { out: Record<string, Point>; size: number; score: number; level: number }>()
     const careful = prep.lift
-    const consider = (group: number, map: number) => {
+    // Each layout is set on the lanes before it is scored or drawn, so what is compared is what the map shows.
+    const lay = (group: number, map: number) => {
       const laid = layoutOnce(prep, group, map)
+      return { ...laid, out: onLanes(prep, laid.out) }
+    }
+    const consider = (group: number, map: number) => {
+      const laid = lay(group, map)
       const backward = backwardOf(laid.out)
       if (backward === undefined) return
       const size = Math.log(Math.max(laid.width / WANTED_ASPECT, laid.height))
@@ -700,7 +717,7 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
     // Sorted by score, then by the order they were found in, which is fixed.
     const ranked = [...found.values()].sort((a, b) => a.score - b.score)
     // The layout with every strip kept whole always reads left to right, and is the fallback.
-    if (ranked.length === 0) return layoutOnce(prep, GROUP_SHAPES[0] as number, Infinity).out
+    if (ranked.length === 0) return lay(GROUP_SHAPES[0] as number, Infinity).out
     if (cards.length > ROUTED_PARTS) return (ranked[0] as (typeof ranked)[number]).out
     // The layouts close to the smallest are drawn, to count how tangled each one reads: its crossings, its backward
     // connections (`BACKWARD_TANGLE`), and three times each label with no place. Of those about as clean as the cleanest, the
@@ -729,10 +746,46 @@ function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<st
         }
       })
     }
-    return makeRoom(board, chosen.out, sizeOf, loops, ROOM_STEP, drawn)
+    return makeRoom(board, chosen.out, sizeOf, loops, ROOM_STEP, prep.lift && prep.groups.size > 0, drawn)
   } finally {
     dagreMemo = undefined
   }
+}
+
+/**
+ * Sets each group of a board read card by card on the lanes: all its cards rise by the same amount, less than a lane, so
+ * the top border of its area lies halfway between two lanes as it is (D252). The area then grows out at the bottom only,
+ * into the height the layout kept for it (`layoutOnce`), so the gaps of the layout are the gaps between the areas. A
+ * group that would leave a block above it less than the room of its name goes down to the next lane instead. Groups go
+ * top to bottom, so each one is measured against the blocks above it where they end up.
+ */
+function onLanes(prep: Prepared, out: Record<string, Point>): Record<string, Point> {
+  if (!prep.lift || prep.groups.size === 0) return out
+  const at = { ...out }
+  const boxOf = (ids: readonly string[]): Rect => {
+    const rects = ids.map((id) => ({ ...(at[id] as Point), ...prep.sizeOf(id) }))
+    const x = Math.min(...rects.map((r) => r.x))
+    const y = Math.min(...rects.map((r) => r.y))
+    return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y }
+  }
+  const groups = [...prep.groups.values()].map((g) => g.boxes.map((b) => b.id))
+  const loose = prep.cards.filter((c) => prep.blockOf.get(c.id) === c.id).map((c) => [c.id])
+  const order = groups.map((ids) => ({ ids, top: boxOf(ids).y })).sort((a, b) => a.top - b.top)
+  for (const { ids } of order) {
+    const box = boxOf(ids)
+    const blocks = [...groups.filter((g) => g !== ids).map((g) => areaAround(boxOf(g), prep.pad)), ...loose.map(boxOf)]
+    const named = (dy: number): boolean => {
+      const area = areaAround({ ...box, y: box.y + dy }, prep.pad)
+      return blocks.every((b) => {
+        const gap = area.y - (b.y + b.height)
+        return gap < 0 || gap >= NAME_ROOM || b.x >= area.x + area.width || area.x >= b.x + b.width
+      })
+    }
+    const rise = box.y - prep.pad.top - offLanes(box.y - prep.pad.top, -1)
+    const dy = named(-rise) ? -rise : LANE - rise
+    if (dy !== 0) for (const id of ids) at[id] = { x: (at[id] as Point).x, y: (at[id] as Point).y + dy }
+  }
+  return at
 }
 
 /** How many times room is made for labels that found no place, or no room to show when the board is fitted. */
@@ -745,7 +798,8 @@ const ROOM_STEP = 32
  * right of the left card moves right; between cards one above the other, every card that starts below the upper card
  * moves down. A label that has a place but too little room to show at the zoom that fits the board (D250) opens the gap
  * between it and the card or group name it reaches first, the same way. Nothing else moves, so no two cards get closer.
- * Repeats while labels still need room. `known` is the check of the start layout, when the caller has already drawn it.
+ * Repeats while labels still need room. With `lanes`, a gap opens down by whole lanes, so a group set on the lanes
+ * (`onLanes`) stays on them. `known` is the check of the start layout, when the caller has already drawn it.
  */
 function makeRoom(
   board: Board,
@@ -753,6 +807,7 @@ function makeRoom(
   sizeOf: (id: string) => Size,
   skip: ReadonlySet<string>,
   step: number,
+  lanes: boolean,
   known?: LineCheck,
 ): Record<string, Point> {
   let out = start
@@ -768,7 +823,7 @@ function makeRoom(
     const open = (gaps: Map<number, number>, at: number, by: number) => gaps.set(at, Math.max(gaps.get(at) ?? 0, by))
     for (const gap of check.cramped) {
       if (gap.across !== undefined) open(across, gap.across, gap.by)
-      if (gap.down !== undefined) open(down, gap.down, gap.by)
+      if (gap.down !== undefined) open(down, gap.down, lanes ? wholeLanes(gap.by) : gap.by)
     }
     for (const id of unplaced) {
       const r = board.relationships.find((x) => x.id === id)
@@ -854,7 +909,10 @@ function prepare(board: Board, sizeOf: (id: string) => Size, cards: readonly Boa
     load,
     inner: new Map(),
     lift,
-    gaps: { ...(lift ? tightGaps(load) : roomyGaps(load)), ...(cards.length > ROUTED_PARTS ? { sharedFrom: SHARED_FROM } : {}) },
+    gaps: {
+      ...(lift ? tightGaps(load, NAME_ROOM) : roomyGaps(load, members.size > 0 ? FAR_NAME_ROOM : NAME_ROOM)),
+      ...(cards.length > ROUTED_PARTS ? { sharedFrom: SHARED_FROM } : {}),
+    },
     pad: groupPadding(board),
   }
 }
@@ -894,8 +952,10 @@ function layoutOnce(prep: Prepared, groupAspect: number, mapAspect: number): { o
     if (seen.has(block)) continue
     seen.add(block)
     const placed = inner.get(block)
+    // A group set on the lanes (`onLanes`) is whole lanes high, so that is the height it gets room for.
+    const height = placed ? placed.height + prep.pad.top + prep.pad.bottom : 0
     blocks.push(
-      placed ? { id: block, width: placed.width + prep.pad.side * 2, height: placed.height + prep.pad.top + prep.pad.bottom } : { id: block, ...sizeOf(c.id) },
+      placed ? { id: block, width: placed.width + prep.pad.side * 2, height: prep.lift ? wholeLanes(height) : height } : { id: block, ...sizeOf(c.id) },
     )
   }
   const outer = flowAndPack(

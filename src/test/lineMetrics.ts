@@ -15,7 +15,11 @@ export interface Measured {
 
 /** The auto layout of a board with no saved positions, and every line and label drawn on it. */
 export function measureBoard(board: Board): Measured {
-  const rects = placeCards(board, { positions: {}, sizes: {} })
+  return measureAt(board, placeCards(board, { positions: {}, sizes: {} }))
+}
+
+/** Every line and label drawn on a board with its cards at `rects`. */
+export function measureAt(board: Board, rects: Record<string, Rect>): Measured {
   const geometry = computeGeometry(board, rects)
   return { geometry, rects, edges: [...geometry.edges.values()] }
 }
@@ -116,6 +120,27 @@ export function lineBandHits(m: Measured): string[] {
         const band = groupBand(g)
         const along = a.y === b.y && a.y > band.y && a.y < band.y + band.height && run.x < band.x + band.width && run.x + run.width > band.x
         if (inTitle || along) out.push(e.id)
+      }
+    }
+  }
+  return [...new Set(out)]
+}
+
+/** A run that lies this close to the border of a group, alongside it, reads as the outline of the group. */
+export const EDGE_CLEAR = 8
+/** Only a run alongside a border for at least this long counts: a short one is a turn. */
+export const EDGE_RUN = 24
+
+/** The lines with a run alongside the border of a group, within `EDGE_CLEAR` of it, for more than `EDGE_RUN`. A run that crosses a border is fine. */
+export function lineGroupEdgeRuns(m: Measured): string[] {
+  const out: string[] = []
+  for (const e of m.edges) {
+    for (const [a, b] of runsOf(e)) {
+      for (const g of m.geometry.groups) {
+        const along = (fixed: number, lo: number, hi: number, edges: number[], from: number, to: number) =>
+          edges.some((edge) => Math.abs(fixed - edge) < EDGE_CLEAR) && Math.min(hi, to) - Math.max(lo, from) > EDGE_RUN
+        if (a.y === b.y && along(a.y, Math.min(a.x, b.x), Math.max(a.x, b.x), [g.y, g.y + g.height], g.x, g.x + g.width)) out.push(e.id)
+        if (a.x === b.x && along(a.x, Math.min(a.y, b.y), Math.max(a.y, b.y), [g.x, g.x + g.width], g.y, g.y + g.height)) out.push(e.id)
       }
     }
   }

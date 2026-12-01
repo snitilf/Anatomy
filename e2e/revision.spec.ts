@@ -63,7 +63,8 @@ async function revise(file: string, testInfo: TestInfo, extra = 0) {
   next.scenarios = scrub(next.scenarios ?? [], gone) as unknown[]
   const anchor = next.components.find((c) => next.relationships.some((r) => r.from === c.id))!
   const line = next.relationships.find((r) => r.from !== anchor.id && r.to !== anchor.id) ?? next.relationships[0]!
-  line.label = `${line.label} again`
+  // One short word: it has room on the map at the zoom the board opens at, so its tab shows with it.
+  line.label = 'renamed'
   const summarized = next.components.find((c) => c !== anchor && c.id !== line.from && c.id !== line.to)!
   summarized.summary = `${summarized.summary} Now with a second step.`
   const { position: _p, lesson: _l, ...base } = anchor

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  backInLimits,
   boxInView,
   clampViewport,
   contentBounds,
@@ -134,6 +135,27 @@ describe('clampViewport', () => {
 
   it('leaves a view inside the limits alone', () => {
     expect(clampViewport({ x: -100, y: -50, zoom: 1 }, limits, map)).toEqual({ x: -100, y: -50, zoom: 1 })
+  })
+})
+
+describe('backInLimits', () => {
+  it('leaves a view that still shows the whole content where it is', () => {
+    const limits = zoomLimits({ x: 0, y: 0, width: 600, height: 400 }, map)
+    expect(backInLimits({ x: 100, y: 50, zoom: 1 }, limits, map)).toBeUndefined()
+  })
+
+  it('pulls a view that left the content back inside the limits', () => {
+    const limits = zoomLimits(board, map)
+    expect(backInLimits({ x: 5000, y: 0, zoom: 1 }, limits, map)).toEqual(clampViewport({ x: 5000, y: 0, zoom: 1 }, limits, map))
+  })
+
+  it('does not slide the map sideways when a drop pushes the content past the top', () => {
+    // Narrow content, centered across by the limits, with a group pushed up past the top of the map. Across, the view
+    // still shows all of it, and down the view is inside the limits, so nothing moves.
+    const limits = zoomLimits({ x: 0, y: -400, width: 600, height: 2000 }, map)
+    const now = { x: 100, y: 32, zoom: 0.5 }
+    expect(clampViewport(now, limits, map).x).not.toBeCloseTo(now.x, 0)
+    expect(backInLimits(now, limits, map)).toBeUndefined()
   })
 })
 

@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import { groupAreas } from './groupArea'
+import { groupAreas, wholeLanes } from './groupArea'
 import { inflate, overlaps, type Point, type Rect } from './geometry'
 import { pushApart } from './push'
 
@@ -57,11 +57,13 @@ export function separateGroups(board: Board, rects: Readonly<Record<string, Rect
         const room = anchor.grouped || unit.grouped ? gap : 0
         const a = anchor.area
         const u = unit.area
+        // A group moves by whole lanes, so its area moves with it unchanged and still keeps off the lanes (D252).
+        const step = unit.grouped ? wholeLanes : (d: number) => d
         const ways = [
-          { dx: a.x + a.width + room - u.x, dy: 0 },
-          { dx: a.x - room - (u.x + u.width), dy: 0 },
-          { dx: 0, dy: a.y + a.height + room - u.y },
-          { dx: 0, dy: a.y - room - (u.y + u.height) },
+          { dx: step(a.x + a.width + room - u.x), dy: 0 },
+          { dx: step(a.x - room - (u.x + u.width)), dy: 0 },
+          { dx: 0, dy: step(a.y + a.height + room - u.y) },
+          { dx: 0, dy: step(a.y - room - (u.y + u.height)) },
         ]
         let best: { dx: number; dy: number; cost: number } | undefined
         for (const way of ways) {
