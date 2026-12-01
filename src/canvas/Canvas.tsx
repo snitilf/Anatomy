@@ -106,10 +106,10 @@ const nodeTypes: NodeTypes = {
 }
 const edgeTypes: EdgeTypes = { relationship: RelationshipEdge, 'manual-link': ManualEdge }
 const ARIA_LABELS = {
-  'node.a11yDescription.keyboardDisabled': 'Press Enter to select this part. Then use the arrow keys to move it. Press Escape to go back to the overview.',
-  'node.a11yDescription.default': 'Press Enter to select this part. Press Escape to go back to the overview.',
+  'node.a11yDescription.keyboardDisabled': 'Press Enter to select this part. Then use the arrow keys to move it. Press Escape to clear the selection.',
+  'node.a11yDescription.default': 'Press Enter to select this part. Press Escape to clear the selection.',
   'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }: { direction: string; x: number; y: number }) => `Moved ${direction}. Position ${x}, ${y}.`,
-  'edge.a11yDescription.default': 'Press Enter to select this connection. Press Escape to go back to the overview.',
+  'edge.a11yDescription.default': 'Press Enter to select this connection. Press Escape to clear the selection.',
 }
 
 /** The map as it is drawn now. While a card moves, its lines are hidden. A full build follows the drop. */
@@ -1520,8 +1520,6 @@ export function Canvas() {
     <div
       ref={mapBox}
       className={styles.canvas}
-      data-map-focus=""
-      tabIndex={-1}
       onKeyDownCapture={(e) => {
         // Escape never selects. React Flow takes it as a selection key on a focused card or connection, so it stops here.
         if (e.key === 'Escape' && e.target instanceof Element && e.target.closest('.react-flow__node, .react-flow__edge')) e.stopPropagation()
@@ -1585,6 +1583,9 @@ export function Canvas() {
           ariaLabelConfig={ARIA_LABELS}
           proOptions={{ hideAttribution: true }}
           aria-label="Map of the board"
+          // Where focus rests after Escape clears the selection: the map itself, named for a screen reader.
+          tabIndex={-1}
+          data-map-focus=""
         >
           <FlowHandle onFlow={setFlow} />
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />

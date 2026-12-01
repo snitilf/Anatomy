@@ -7,7 +7,7 @@
 }
 
 /* A place for focus to rest after Escape clears the selection. It is not a control, so it shows no ring. */
-.canvas:focus {
+.canvas :global(.react-flow):focus {
   outline: none;
 }
 
