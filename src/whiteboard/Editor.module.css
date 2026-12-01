@@ -68,14 +68,24 @@
 }
 
 /* A new part is a card while it is typed, edged in the user's dash and dot in the accent, as when it is selected. */
+.editor[data-kind='part'] {
+  transform-origin: center;
+}
+
 .editor[data-kind='part'] > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
   cursor: text;
   border-color: transparent;
+  box-shadow: none;
 }
 
 .label {
   width: 100%;
   padding: 0;
+  text-align: center;
   font-size: var(--text-md) !important;
   line-height: var(--leading-md) !important;
   font-weight: var(--weight-medium) !important;
@@ -83,9 +93,10 @@
 }
 
 .summary {
-  flex: 1;
+  flex: none;
   width: 100%;
   padding: 0;
+  text-align: center;
   font-size: var(--text-sm) !important;
   line-height: 18px !important;
   color: var(--fg-2) !important;

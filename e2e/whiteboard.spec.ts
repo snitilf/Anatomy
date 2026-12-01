@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 import { settleMap } from './helpers.ts'
+import { CARD_SIZE } from '../src/layout/cards.ts'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
 const KEY = 'anatomy:test-folder'
@@ -381,4 +382,125 @@ test('a proposal uses its label as name and summary as description', async ({ pa
   await expect(proposal).toHaveAttribute('aria-label', 'Rate limiter')
   await expect(proposal).toHaveAttribute('aria-description', 'Limits incoming requests')
   await expect(proposal.locator('h3')).toHaveCount(0)
+})
+
+test.describe('the editor of a new part', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  const startPart = async (page: Page) => {
+    await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
+    const map = await boxOf(page, '.react-flow')
+    await page.keyboard.press('n')
+    await page.mouse.click(map.x + map.width - 200, map.y + map.height - 120)
+    await expect(page.getByRole('textbox', { name: 'Part name' })).toBeFocused()
+  }
+
+  test('the two fields are named for what to type', async ({ page }) => {
+    await startPart(page)
+    await expect(page.getByRole('textbox', { name: 'Part name' })).toHaveAttribute('placeholder', 'Part name')
+    await expect(page.getByRole('textbox', { name: 'What it does' })).toHaveAttribute('placeholder', 'What it does')
+  })
+
+  test('Enter in the name adds the part', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('textbox', { name: 'Part name' })).toHaveCount(0)
+    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(1)
+    await expect(page.locator('.react-flow__node-proposal')).toContainText('Cache')
+  })
+
+  test('Tab moves to what it does, and Enter there adds the part with both', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('textbox', { name: 'What it does' })).toBeFocused()
+    await page.keyboard.type('Keeps the last board in memory')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('textbox', { name: 'What it does' })).toHaveCount(0)
+    const proposal = page.locator('.react-flow__node-proposal')
+    await expect(proposal).toContainText('Cache')
+    await expect(proposal).toContainText('Keeps the last board in memory')
+  })
+
+  test('Shift and Enter in what it does starts a new line and keeps the editor open', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('First')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('Second')
+    const field = page.getByRole('textbox', { name: 'What it does' })
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue('First\nSecond')
+    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
+  })
+
+  test('Tab out of what it does adds the part', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('Keeps boards')
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('textbox', { name: 'What it does' })).toHaveCount(0)
+    await expect(page.locator('.react-flow__node-proposal')).toContainText('Keeps boards')
+  })
+
+  test('Enter with nothing typed adds nothing', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('textbox', { name: 'Part name' })).toHaveCount(0)
+    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
+  })
+
+  test('a click outside adds the part with what was typed', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    const map = await boxOf(page, '.react-flow')
+    await page.mouse.click(map.x + 60, map.y + 60)
+    await expect(page.locator('.react-flow__node-proposal')).toContainText('Cache')
+  })
+
+  test('Enter and Escape that an input method is composing do not add the part', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    const name = page.getByRole('textbox', { name: 'Part name' })
+    await name.evaluate((el) => {
+      for (const key of ['Enter', 'Escape']) el.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true }))
+    })
+    await expect(name).toBeFocused()
+    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.react-flow__node-proposal')).toContainText('Cache')
+  })
+
+  test('a click in the empty margin of the card keeps the editor open', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    const card = await boxOf(page, '[data-kind="part"]')
+    await page.mouse.click(card.x + card.width / 2, card.y + card.height - 6)
+    await expect(page.getByRole('textbox', { name: 'Part name' })).toBeFocused()
+    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
+  })
+
+  test('at the smallest zoom the editor is still the size of a card in the interface', async ({ page }) => {
+    await openFolder(page, 'e2e/fixtures/sixteen-parts.board.json')
+    const zoom = () =>
+      page.evaluate(() =>
+        Number.parseFloat(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')?.[1] ?? 'NaN'),
+      )
+    const out = page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Zoom out' })
+    while (await out.isEnabled()) {
+      await out.click()
+      await settleMap(page)
+    }
+    expect(await zoom()).toBeLessThan(0.9)
+    const map = await boxOf(page, '.react-flow')
+    await page.keyboard.press('n')
+    await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2)
+    const editor = page.getByRole('textbox', { name: 'Part name' })
+    await expect(editor).toBeFocused()
+    const width = await editor.evaluate((el) => (el.closest('[data-kind="part"]') as HTMLElement).getBoundingClientRect().width)
+    expect(Math.abs(width - CARD_SIZE.width)).toBeLessThan(1)
+  })
 })
