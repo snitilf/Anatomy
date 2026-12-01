@@ -15,8 +15,8 @@ const FIXTURES = ['url-shortener', 'refund-approval', 'sixteen-parts', 'forty-pa
   file: `e2e/fixtures/${name}.board.json`,
 }))
 
+/** Desktop and mid widths: Anatomy is used on computers, so this check makes no phone-width case (D175). */
 const SIZES = [
-  { width: 390, height: 844 },
   { width: 1024, height: 768 },
   { width: 1440, height: 900 },
 ]
@@ -161,8 +161,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
         await page.setViewportSize(size)
         await open(page, board.file)
         const far = await toFar(page)
-        // A phone always opens far. A wider window reaches the far view only when the camera may zoom out that far.
-        if (size.width === 390) expect(far).toBe(true)
+        // The window reaches the far view only when the camera may zoom out that far.
         test.skip(!far, 'the camera does not reach the far view at this size')
         const result = await expectClearNames(page, board.name)
         // On the built-in examples every group keeps its name on the map.
