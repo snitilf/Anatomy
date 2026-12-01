@@ -17,15 +17,17 @@
   composes: control from '../app/float.module.css';
 }
 
+/* The level holds the zoom percent, which changes width between "70%" and "100%": the 44px floor covers both, so the
+ * bar keeps its width, and the digits sit centered in it. */
 .level {
   composes: control from '../app/float.module.css';
   width: auto;
   min-width: 44px;
   padding: 0 4px;
+  text-align: center;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
 }
 
 .level::after {
