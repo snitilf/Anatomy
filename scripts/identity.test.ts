@@ -16,6 +16,9 @@ function token(name: string, theme: 'light' | 'dark'): string {
   return value[1]!.toLowerCase()
 }
 
+/** The color of the icon of the page: Coral 500. */
+const ICON = '#e2664b'
+
 const tags = (name: string) => [...html.matchAll(new RegExp(`<${name}\\s[^>]*>`, 'g'))].map((m) => m[0])
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1]
 
@@ -34,18 +37,17 @@ describe('the icon of the page', () => {
     expect(html).not.toContain('href="data:,"')
   })
 
-  it('draws one path in the text color of each theme, and switches with the color scheme of the browser', () => {
+  it('draws one path in one coral that reads on a light and on a dark tab bar, and an ink mark in the app', () => {
     const svg = read(`public/${attr(icon!, 'href')!.slice(1)}`)
     expect(svg).toMatch(/^<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)
     expect(svg).toMatch(/^<svg[^>]*viewBox="0 0 24 24"/)
     // One flat ink and nothing else: no tile, no background, no border, no second part.
     expect([...svg.matchAll(/<(path|rect|circle|ellipse|line|polyline|polygon|g|use)\b/g)].map((m) => m[1])).toEqual(['path'])
     expect(svg).not.toMatch(/stroke/)
-    const [light, dark] = svg.split('@media (prefers-color-scheme: dark)')
-    expect(dark, 'a rule for the dark scheme').toBeDefined()
-    const hex = (text: string) => [...new Set([...text.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toLowerCase()))]
-    expect(hex(light!)).toEqual([token('--fg', 'light')])
-    expect(hex(dark!)).toEqual([token('--fg', 'dark')])
+    // A tab bar does not always match the color scheme, so the icon has no rule for the scheme.
+    expect(svg).not.toMatch(/<style|@media/)
+    expect([...new Set([...svg.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toLowerCase()))]).toEqual([ICON])
+    expect(read('src/app/BrandMark.tsx')).toContain('fill="var(--fg)"')
     // Nothing in it reaches out: no script, no link, no external image.
     expect(svg).not.toMatch(/<script|href=|url\(|<image|<foreignObject/i)
   })

@@ -3,7 +3,7 @@ import { cssColor, svgFileName } from './saveSvg'
 
 describe('cssColor', () => {
   it('reads the colors a browser gives for a computed style', () => {
-    expect(cssColor('rgb(26, 27, 35)')).toBe('#1a1b23')
+    expect(cssColor('rgb(31, 30, 28)')).toBe('#1f1e1c')
     expect(cssColor('rgba(26, 27, 35, 0.6)')).toBe('rgba(26, 27, 35, 0.6)')
     expect(cssColor('rgb(26 27 35 / 0.5)')).toBe('rgba(26, 27, 35, 0.5)')
     expect(cssColor('color(srgb 0.1 0.2 0.3 / 0.6)')).toBe('rgba(26, 51, 77, 0.6)')

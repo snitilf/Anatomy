@@ -13,7 +13,7 @@ const PALETTE: Palette = {
   cardEdge: 'rgba(26, 27, 35, 0.52)',
   washes: ['rgba(91, 120, 250, 0.08)', 'rgba(178, 121, 1, 0.08)', 'rgba(110, 138, 106, 0.08)', 'rgba(130, 134, 142, 0.08)'],
   groupEdge: 'rgba(26, 27, 35, 0.22)',
-  text: '#1a1b23',
+  text: '#1f1e1c',
   text2: '#484b58',
   text3: '#4a4d5b',
   line: 'rgba(26, 27, 35, 0.6)',
@@ -188,7 +188,7 @@ describe('boardToSvg', () => {
     const board = urlShortenerBoard()
     const layer = busyLayer(board)
     const light = boardToSvg(board, layer, PALETTE)
-    const dark = boardToSvg(board, layer, { ...PALETTE, canvas: '#181920', card: '#2e323e', text: '#e8e9ef' })
+    const dark = boardToSvg(board, layer, { ...PALETTE, canvas: '#181920', card: '#2e323e', text: '#ecebe8' })
     expect(light).toContain(PALETTE.canvas)
     expect(light).toContain(PALETTE.card)
     expect(dark).toContain('#181920')
