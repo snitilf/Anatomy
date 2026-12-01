@@ -27,6 +27,54 @@ test('the command menu opens on the first Cmd+K after a fresh load, with the fie
   await expect(menu.getByRole('option', { name: /^Go to Map/ })).toBeVisible()
 })
 
+test('? opens the shortcut sheet with the search field focused, and Esc closes it and gives focus back', async ({ page }) => {
+  await open(page, REFUND)
+  const card = page.locator('.react-flow__node-card').first()
+  await card.focus()
+  await page.keyboard.press('?')
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByRole('searchbox', { name: 'Find a shortcut' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(card).toBeFocused()
+})
+
+test('the top bar button and Cmd+/ open the shortcut sheet, and the search narrows it', async ({ page }) => {
+  await open(page, REFUND)
+  const button = page.getByRole('banner').getByRole('button', { name: 'Keyboard shortcuts' })
+  await button.click()
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(sheet).toBeVisible()
+  await page.keyboard.type('zoom')
+  await expect(sheet.getByText('Zoom in')).toBeVisible()
+  await expect(sheet.getByText('Undo')).toHaveCount(0)
+  await page.keyboard.type('zzz')
+  await expect(sheet.getByText('No shortcut matches "zoomzzz".')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(button).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+/')
+  await expect(sheet).toBeVisible()
+})
+
+test('the shortcut sheet fits a 1024 by 768 window and scrolls to its last section without a sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await open(page, REFUND)
+  await page.keyboard.press('?')
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(sheet).toBeVisible()
+  const box = (await sheet.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(1024)
+  expect(box.y + box.height).toBeLessThanOrEqual(768)
+  const scroll = sheet.locator('[class*="scroll"]')
+  expect(await scroll.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await sheet.getByRole('heading', { name: 'Mouse and trackpad' }).scrollIntoViewIfNeeded()
+  await expect(sheet.getByText('Click a card')).toBeInViewport()
+})
+
 test('] hides the sidebar, the map takes the room and keeps its middle, and ] brings it back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, SIXTEEN)
@@ -144,8 +192,9 @@ test('the top bar is 40px high with 28px controls in three zones and three right
   const bar = page.getByRole('banner')
   const box = async (name: string | RegExp) => (await bar.getByRole('button', { name }).boundingBox())!
   const gap = (a: { x: number; width: number }, b: { x: number }) => Math.round(b.x - (a.x + a.width))
-  // On the start screen there is no Send group and no double gap between Search and Settings.
-  expect(gap(await box('Search'), await box('Settings'))).toBe(16)
+  // On the start screen there is no Send group and no double gap between Search and the keys and settings group.
+  expect(gap(await box('Search'), await box('Keyboard shortcuts'))).toBe(16)
+  expect(gap(await box('Keyboard shortcuts'), await box('Settings'))).toBe(4)
 
   await open(page, REFUND)
   const barBox = (await bar.boundingBox())!
@@ -155,16 +204,19 @@ test('the top bar is 40px high with 28px controls in three zones and three right
   const search = await box('Search')
   const send = await box(/^Send to agent/)
   const toggle = await box(/sidebar$/)
+  const keys = await box('Keyboard shortcuts')
   const settings = await box('Settings')
-  for (const control of [crumb, tabs, search, send, toggle, settings]) expect(control.height).toBe(28)
+  for (const control of [crumb, tabs, search, send, toggle, keys, settings]) expect(control.height).toBe(28)
   expect(toggle.width).toBe(28)
+  expect(keys.width).toBe(28)
   expect(settings.width).toBe(28)
   // Three zones left to right: crumb trail, centered view switch, right controls.
   expect(crumb.x + crumb.width).toBeLessThan(tabs.x)
   expect(tabs.x + tabs.width).toBeLessThan(search.x)
   expect(gap(search, send)).toBe(16)
   expect(gap(send, toggle)).toBe(16)
-  expect(gap(toggle, settings)).toBe(4)
+  expect(gap(toggle, keys)).toBe(4)
+  expect(gap(keys, settings)).toBe(4)
   // The search trigger says what it is.
   await expect(bar.getByRole('button', { name: 'Search' })).toContainText('Search')
 })
