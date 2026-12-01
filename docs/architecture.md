@@ -4,7 +4,7 @@ The glossary defines the words this page uses for the parts of Anatomy: [GLOSSAR
 
 Anatomy is a static browser app.
 It has no accounts.
-The only server code is a small bridge in the local server (see [With the bridge](#with-the-bridge)).
+The only server code is the small local server that serves the app, and the folder bridge in it (see [With the bridge](#with-the-bridge)).
 After the page loads, no request leaves `127.0.0.1`.
 All board processing happens in the browser tab.
 
@@ -488,7 +488,7 @@ A helper file that is too large is taken to be the user's own, and is kept.
 
 #### With the bridge
 
-Anatomy always runs from a small server on the user's own computer: `npm run dev`, or `node serve.mjs` from the release zip.
+A browser with no folder picker needs a small server on the user's own computer: `npm run dev`, or `node serve.mjs` from the release zip.
 That server has a bridge: a few endpoints that read and write the `.anatomy` folder of a project, for the page it serves and for nothing else.
 The code is `scripts/release/bridge.mjs`.
 `serve.mjs` and the Vite plugin in `scripts/lib/bridge.ts` (the dev server and the preview server) both use it.
@@ -499,7 +499,7 @@ Every rule below has a test in `scripts/bridge.test.ts`.
 | Rule | How |
 | --- | --- |
 | Only the page the server served can call it | Each server run makes a token of 32 random bytes (hex). The server writes it into the HTML it serves as `<meta name="anatomy-bridge" content="...">`. Every bridge request must send it in the header `X-Anatomy-Bridge`. The compare is constant-time. Another site cannot read the HTML, and a custom header makes the browser ask first (a preflight), which the bridge refuses. |
-| No other host name reaches it (DNS rebinding) | `Host` must be `127.0.0.1:<port>` or `localhost:<port>`, with the port the socket listens on. The remote address must be loopback. |
+| No other host name reaches it (DNS rebinding) | `Host` must be `127.0.0.1:<port>` or `localhost:<port>`, with the port the socket listens on. The remote address must be loopback. `serve.mjs` also answers 403 to every file request with another `Host`, so a rebound page cannot read the token in the HTML. |
 | No other site reaches it | When `Origin` is present it must be `http://127.0.0.1:<port>` or `http://localhost:<port>`. When `Sec-Fetch-Site` is present it must be `same-origin`. The bridge never sends an `Access-Control-Allow-*` header and answers `OPTIONS` with 405. |
 | The page cannot be framed | The server sends `X-Frame-Options: DENY` with the HTML. |
 | A path never leaves `.anatomy` | The page never sends a file path. It sends a root id (16 random bytes, given by `open`) and a name. The name must be in the allow list: `board.json`, `layer.json`, `layer.backup.json`, `feedback.json`, `README.md`, `anatomy.mjs`, `board.schema.json`, or `guide/<topic>.md` where the topic matches `^[a-z0-9]+(?:-[a-z0-9]+)*\.md$`. Anything else is 400. The list is written out in the bridge, not built from the request. |
@@ -509,7 +509,7 @@ Every rule below has a test in `scripts/bridge.test.ts`.
 | A write is whole or absent | The bridge writes `<name>.<random>.tmp` in the same folder and renames it. On any error it removes the temporary file. |
 | The files are data | The bridge returns bytes as `text/plain; charset=utf-8` with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. The page parses them with the same Zod schemas as today. Nothing is ever executed or served as a page. |
 | The connect rule opens only for the bridge | The built `index.html` on disk keeps `connect-src 'none'`. Only the HTML that a bridge server sends has `connect-src 'self'`. The hosted copy has no bridge and keeps `'none'`. |
-| Limits | At most 16 open roots; the oldest is dropped. Methods other than `GET`, `POST`, `PUT` are 405. |
+| Limits | At most 16 open roots; the oldest is dropped. The body of `open` is at most 65,536 bytes, and a typed path at most 4,096 characters. Methods other than `GET`, `POST`, `PUT` are 405. |
 
 What the bridge does not defend against: another program of the same user on the same computer.
 Such a program can already read the user's files, so the bridge gives it nothing new.
@@ -520,13 +520,13 @@ Errors are JSON `{ "error": "<code>" }`.
 
 | Method and path | Body | Answer |
 | --- | --- | --- |
-| `GET /__anatomy/bridge` | | 204. The page uses it to check that the token still works. |
+| `GET /__anatomy/bridge` | | 204. A check that the token is right. The app does not call it. |
 | `POST /__anatomy/bridge/open` | `{ "path": "<what the user typed>" }` | 200 `{ "root": "<id>", "name": "<folder name>" }`. The bridge trims the path, turns a leading `~` into the home folder, needs an absolute path (`400 not-absolute`), takes its real path, and needs a folder (`404 missing`, `400 not-a-folder`). |
 | `GET /__anatomy/bridge/stat?root=&name=` | | 200 `{ "lastModified": <ms>, "size": <bytes> }`, or `404 missing`. |
 | `GET /__anatomy/bridge/file?root=&name=` | | 200 with the text and the header `X-Anatomy-Modified: <ms>`, or `404 missing`, `413 too-large`. |
 | `PUT /__anatomy/bridge/file?root=&name=` | the text | 204. Creates `.anatomy` and `.anatomy/guide` when they are missing. `403 read-only` for `board.json`, `413 too-large`. |
 
-Other codes: `403 forbidden` (token, host, origin, link), `400 bad-name`, `404 no-root` (the id is unknown, for example after the server restarted).
+Other codes: `403 forbidden` (token, host, origin, link), `400 bad-name`, `400 bad-request`, `404 no-root` (the id is unknown, for example after the server restarted), `404 not-found` (no such endpoint), and `500 io`.
 When the app gets `403` or `no-root`, it says "Anatomy was restarted. Reload this page."
 
 ### The anatomy tool
@@ -634,7 +634,7 @@ The workflow unzips the result, starts the server, and checks that the page load
 A page that uses ES modules does not run from `file://`, so the zip needs a server.
 `serve.mjs` and `bridge.mjs` are two files with no packages, so the only requirement is Node.js.
 `serve.mjs` listens on `127.0.0.1` only, serves `GET` and `HEAD`, and answers 404 for any path that leaves the build folder.
-It hands every request to the bridge first, and it sends `index.html` through `page()` of the bridge, which adds the token and opens `connect-src` to `'self'`.
+It answers 403 to a request with a `Host` that is not its own, then hands the request to the bridge, and it sends `index.html` through `page()` of the bridge, which adds the token and opens `connect-src` to `'self'`.
 `docs/release-checklist.md` lists what a person checks before tagging.
 
 ## Safety
@@ -649,7 +649,8 @@ The app has these safety rules:
   Inter is bundled with the app.
 - The built app carries a Content Security Policy in a meta tag: `default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
   The build adds it (`scripts/lib/csp.ts`), and the dev server does not have it.
-  No script can run unless it is a file from the same origin, and no code can send a request.
+  A server with the bridge changes `connect-src 'none'` to `'self'` in the HTML it sends, and the file on disk keeps `'none'`.
+  No script can run unless it is a file from the same origin, and no code can send a request, except to the server that sent the page.
   `style-src` keeps `'unsafe-inline'` because the toast library and the map write style rules at run time.
   A style cannot reach the network under this policy.
   Both `src/main.tsx` and `src/board/schema.ts` import `src/cli/jitless.ts` first, which turns off the code generation of Zod, because the policy blocks `new Function` and Zod loads in a shared script that runs before the body of `main.tsx`.
