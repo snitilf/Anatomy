@@ -206,9 +206,10 @@ export function clampViewport(viewport: Viewport, limits: Pick<Limits, 'minZoom'
  * Where a view goes when the limits change under it, or `undefined` when it stays. A view that still shows the whole
  * content stays: a card dropped near the edge of a fitted map lands under the pointer, and when the hint goes from under a
  * fitted view, the view is not zoomed in. Only an empty margin is past the new limits, or the zoom is a little under the
- * lowest, and the reader's next move takes it in. At the same zoom the view moves only for an axis on which it no longer
- * shows the content, so a drop that pushes a group past the top of the map does not slide the map sideways just because
- * the content got a little narrower and is centered again.
+ * lowest, and the reader's next move takes it in. At the same zoom the view moves only when the clamp would shift it on an
+ * axis on which it no longer shows the content, and then it takes the clamped view on both axes. So a drop that pushes a
+ * group past the top of the map does not slide the map sideways just because the content got a little narrower and is
+ * centered again.
  */
 export function backInLimits(now: Viewport, limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'extent' | 'bounds'>, map: MapArea): Viewport | undefined {
   const next = clampViewport(now, limits, map)
