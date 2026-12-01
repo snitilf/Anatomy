@@ -7,6 +7,7 @@ import { solveMap } from '../feedback/build'
 import { CARD_TEXT, summaryLinesFor, wrapLines } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
 import type { Layer, Mark } from '../layer/model'
+import { GROUP_HUES } from '../board/hue'
 import { arrowEnds } from '../whiteboard/geometry'
 import { cachedStrokePath } from '../whiteboard/stroke'
 
@@ -16,7 +17,8 @@ export interface Palette {
   canvas: string
   card: string
   cardEdge: string
-  wash: string
+  /** The wash of a group area for each hue, in the order of `hueOf`: index 0 is hue 1. */
+  washes: readonly [string, string, string, string]
   groupEdge: string
   text: string
   text2: string
@@ -138,6 +140,9 @@ export function boardToSvg(board: Board, layer: Layer, palette: Palette): string
   return measuringByTable(() => draw(board, layer, palette))
 }
 
+/** The wash of the area of this hue. */
+const washOf = (p: Palette, hue: number) => p.washes[hue - 1] ?? p.washes[GROUP_HUES - 1]
+
 function draw(board: Board, layer: Layer, p: Palette): string {
   const { scene, geometry } = solveMap(board, layer)
   const { rects } = scene
@@ -149,7 +154,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     el(
       'g',
       { class: 'group', 'aria-label': g.label },
-      el('rect', { x: g.x, y: g.y, width: g.width, height: g.height, rx: 12, fill: p.wash, stroke: p.groupEdge }) +
+      el('rect', { x: g.x, y: g.y, width: g.width, height: g.height, rx: 12, fill: washOf(p, g.hue), stroke: p.groupEdge }) +
         words(wrap(g.label, g.width - 32, CHAR(12, true), 1), { x: g.x + 16, top: g.y + 12, lineHeight: 16, size: 12, weight: 500, fill: p.text3 }),
     ),
   )
@@ -196,7 +201,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
         const y1 = Math.max(box.y, g.y)
         const x2 = Math.min(box.x + box.width, g.x + g.width)
         const y2 = Math.min(box.y + box.height, g.y + g.height)
-        return x2 > x1 && y2 > y1 ? [el('rect', { x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: p.wash })] : []
+        return x2 > x1 && y2 > y1 ? [el('rect', { x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: washOf(p, g.hue) })] : []
       })
       return [el('rect', { ...box, fill: p.canvas }), ...wash]
     })

@@ -5,7 +5,7 @@ import styles from './GroupNode.module.css'
 
 export const GroupNode = memo(function GroupNode({ data }: NodeProps<Node<GroupData>>) {
   return (
-    <div className={styles.area} aria-hidden="true">
+    <div className={styles.area} data-hue={data.hue} aria-hidden="true">
       <span className={styles.label}>{data.label}</span>
     </div>
   )

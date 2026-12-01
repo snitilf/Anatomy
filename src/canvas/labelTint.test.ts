@@ -11,7 +11,12 @@ describe('labelTint', () => {
   })
 
   it('places an area from the middle of the label', () => {
-    expect(readTint(labelTint([group], 150, 40, 100, 1, false))).toEqual([{ left: -150, top: -40, width: 200, height: 100 }])
+    expect(readTint(labelTint([group], 150, 40, 100, 1, false))).toEqual([{ left: -150, top: -40, width: 200, height: 100, hue: 4 }])
+  })
+
+  it('carries the hue of each area as a fifth number', () => {
+    expect(readTint(labelTint([{ ...group, hue: 2 }], 150, 40, 100, 1, false))).toEqual([{ left: -150, top: -40, width: 200, height: 100, hue: 2 }])
+    expect(labelTint([{ ...group, hue: 3 }], 150, 40, 100, 1, false)).toBe('-150,-40,200,100,3')
   })
 
   it('keeps an area that ends inside the label, which is the straddling case', () => {

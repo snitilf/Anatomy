@@ -85,6 +85,7 @@ export function LabelCutout({ tint, children }: { tint: string; children: ReactN
               key={j}
               className={styles.tint}
               data-tint=""
+              data-hue={a.hue}
               style={{ left: centerX + a.left - line.left, top: centerY + a.top - line.top, width: a.width, height: a.height }}
             />
           ))}

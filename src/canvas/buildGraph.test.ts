@@ -547,3 +547,29 @@ describe('a hidden label after room frees up', () => {
     expect(next.edges.get('agent-writes-file')!.labelHidden).toBe(true)
   })
 })
+
+describe('the hue of a group area', () => {
+  it('follows the place of the group on the board: seven groups get 1, 2, 3, 4, 1, 2, 3', () => {
+    const board = structuredClone(anatomyBoard())
+    board.groups = Array.from({ length: 7 }, (_, i) => ({ id: `g${i}`, label: `Group ${i}` }))
+    board.components.forEach((c, i) => {
+      c.group = `g${i % 7}`
+    })
+    const positions = placeCards(board, { positions: {}, sizes: {} })
+    const geometry = computeGeometry(board, positions)
+    expect(geometry.groups.map((g) => g.hue)).toEqual([1, 2, 3, 4, 1, 2, 3])
+  })
+
+  it('keeps the hue of a group that comes after an empty one', () => {
+    const board = structuredClone(anatomyBoard())
+    board.groups = [
+      { id: 'empty', label: 'Empty' },
+      { id: 'used', label: 'Used' },
+    ]
+    board.components.forEach((c) => {
+      c.group = 'used'
+    })
+    const geometry = computeGeometry(board, placeCards(board, { positions: {}, sizes: {} }))
+    expect(geometry.groups.map((g) => [g.id, g.hue])).toEqual([['used', 2]])
+  })
+})
