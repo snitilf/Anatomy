@@ -201,6 +201,8 @@ interface DrawSample {
   duration: number
   marker: string
   camera: string
+  label: number
+  labelHidden: boolean
 }
 
 /** Records how a line looks each time its style changes while its draw runs: its dash on screen and the draw itself. */
@@ -209,6 +211,7 @@ async function watchDraw(page: Page, id: string) {
     const w = window as unknown as { __draw?: unknown[] }
     const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`)
     if (!path) return
+    const label = document.querySelector<HTMLElement>(`[data-label][data-edge="${id}"]`)
     w.__draw = []
     new MutationObserver(() => {
       const running = path.getAnimations()
@@ -224,6 +227,8 @@ async function watchDraw(page: Page, id: string) {
         duration: Number(effect.getTiming().duration),
         marker: getComputedStyle(path).markerEnd,
         camera: document.querySelector('[data-camera]')?.getAttribute('data-camera') ?? '',
+        label: Number(label ? getComputedStyle(label).opacity : 1),
+        labelHidden: label ? getComputedStyle(label).visibility === 'hidden' : false,
       })
     }).observe(path, { attributes: true, attributeFilter: ['style'] })
   }, id)
@@ -506,6 +511,23 @@ test.describe('with motion', () => {
     await expect(page.locator('[data-far]')).toHaveCount(1)
     await watchCamera(page)
     await watchDraw(page, 'agent-writes-file')
+    const label = page.locator('[data-label][data-edge="agent-writes-file"]')
+    // While the camera glides the line is hidden, and so is its label: no label floats without its line.
+    await page.evaluate(() => {
+      const w = window as unknown as { __labelDuringGlide?: boolean[] }
+      w.__labelDuringGlide = []
+      const label = document.querySelector<HTMLElement>('[data-label][data-edge="agent-writes-file"]')!
+      new MutationObserver(() => {
+        const map = document.querySelector('.react-flow')!
+        if (map.getAttribute('data-camera') === 'gliding') w.__labelDuringGlide!.push(getComputedStyle(label).visibility === 'hidden')
+      }).observe(document.querySelector('.react-flow')!, { attributes: true, attributeFilter: ['data-camera'] })
+      const tick = () => {
+        if (document.querySelector('.react-flow')!.getAttribute('data-camera') === 'gliding')
+          w.__labelDuringGlide!.push(getComputedStyle(label).visibility === 'hidden')
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
     const before = await zoomNow(page)
     await play(page, 'Open a board')
     await settled(page)
@@ -519,6 +541,17 @@ test.describe('with motion', () => {
     expect(first!.from).toBeGreaterThanOrEqual(first!.length - 1)
     // The draw starts once the camera has landed, never during the glide.
     expect(first!.camera).toBe('settled')
+    // The label arrives with its line: it is hidden during the glide, shows and fades in as the draw starts, and rests whole.
+    const during = await page.evaluate(() => (window as unknown as { __labelDuringGlide: boolean[] }).__labelDuringGlide)
+    expect(during.length).toBeGreaterThan(0)
+    expect(during.every(Boolean)).toBe(true)
+    expect(first!.labelHidden).toBe(false)
+    expect(first!.label).toBeLessThan(1)
+    const path = page.locator('.react-flow__edge[data-id="agent-writes-file"] path.react-flow__edge-path')
+    await expect(path).toHaveAttribute('data-drawn', 'done')
+    expect(await label.evaluate((el) => el.style.visibility)).toBe('')
+    expect(await label.evaluate((el) => el.getAnimations().length)).toBe(0)
+    expect(await label.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
   })
 
   test("in the far view a followed line still draws, and rests in the far view's solid ink", async ({ page }) => {
@@ -610,6 +643,11 @@ test.describe('with motion', () => {
       expect(await path.evaluate((el) => el.getAnimations().length)).toBe(0)
       expect(await path.evaluate((el) => (el as SVGPathElement).style.visibility)).toBe('')
       expect(await path.evaluate((el) => getComputedStyle(el).strokeDashoffset)).toBe('0px')
+      // Nor is the label left hidden or part way faded.
+      const label = page.locator(`[data-label][data-edge="${id}"]`)
+      expect(await label.evaluate((el) => el.style.visibility)).toBe('')
+      expect(await label.evaluate((el) => el.getAnimations().length)).toBe(0)
+      expect(await label.evaluate((el) => getComputedStyle(el).opacity)).not.toBe('0')
     }
   })
 
@@ -810,5 +848,10 @@ test.describe('with reduced motion', () => {
     const path = page.locator('.react-flow__edge[data-id="request-to-policy-check"] path.react-flow__edge-path')
     await expect(path).toHaveAttribute('data-drawn', 'still')
     expect(await path.evaluate((el) => el.getAnimations().length)).toBe(0)
+    // The label is lit at once, as the line is.
+    const label = page.locator('[data-label][data-edge="request-to-policy-check"]')
+    expect(await label.evaluate((el) => el.style.visibility)).toBe('')
+    expect(await label.evaluate((el) => el.getAnimations().length)).toBe(0)
+    await expect(label).toBeVisible()
   })
 })

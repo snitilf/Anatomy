@@ -54,6 +54,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   const flow = useStoreApi()
   const [hover, setHover] = useState(false)
   const line = useRef<SVGGElement>(null)
+  const label = useRef<HTMLDivElement>(null)
   const highlighted = data?.highlighted === true
   // The line's own dash now, which the draw hands the line back to, even when a new revision changed its kind meanwhile.
   // Kept before any passive effect runs, so the end of a draw in the same commit already reads the new one.
@@ -64,8 +65,8 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   })
 
   // A connection the step follows draws once, from its source to its target, and then rests. The camera moves first and the
-  // line draws once it has landed, so the eye follows one thing at a time; the arrowhead arrives with the tip. The end state
-  // is an attribute on the path: `done` once the draw has finished, `still` when reduced motion skipped it. No frame is sampled.
+  // line draws once it has landed, so the eye follows one thing at a time; the arrowhead arrives with the tip, and the label
+  // fades in as the line draws, so no label floats without its line. The end state is an attribute on the path: `done` once the draw has finished, `still` when reduced motion skipped it. No frame is sampled.
   useEffect(() => {
     const path = line.current?.querySelector<SVGPathElement>(':scope > .react-flow__edge-path') ?? null
     if (!path) return
@@ -76,10 +77,17 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       return
     }
     const map = path.closest('.react-flow')
+    // A line with no label on the map has none of this. The label's own opacity transition stays off until the draw ends, so
+    // the opacity the label rests at is read whole, never part way through a transition the step began.
+    const pill = label.current
     let draw: Animation | undefined
+    let fade: Animation | undefined
     let watch: MutationObserver | undefined
     let timer: number | undefined
     const rest = () => {
+      fade?.cancel()
+      pill?.style.removeProperty('visibility')
+      pill?.style.removeProperty('transition')
       path.style.removeProperty('visibility')
       path.style.removeProperty('marker-end')
       path.style.removeProperty('stroke-dasharray')
@@ -104,14 +112,22 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       const { pattern, hidden } = drawPattern(far ? '' : ownDash.current, length)
       path.style.setProperty('stroke-dasharray', pattern, 'important')
       path.style.removeProperty('visibility')
-      draw = path.animate([{ strokeDashoffset: hidden }, { strokeDashoffset: 0 }], { duration: drawMs(screen), easing: drawEase(path), fill: 'none' })
+      const timing = { duration: drawMs(screen), easing: drawEase(path), fill: 'none' } as const
+      draw = path.animate([{ strokeDashoffset: hidden }, { strokeDashoffset: 0 }], timing)
+      if (pill) {
+        pill.style.removeProperty('visibility')
+        // The label ends at its own opacity: a dimmed or faded label stays so.
+        fade = pill.animate([{ opacity: 0 }, { opacity: getComputedStyle(pill).opacity }], timing)
+      }
       draw.onfinish = () => {
         rest()
         path.dataset.drawn = 'done'
       }
     }
-    // Until the draw starts the line and its arrowhead are not shown. The arrowhead stays away until the tip reaches it.
+    // Until the draw starts the line, its arrowhead and its label are not shown. The arrowhead stays away until the tip reaches it.
     path.style.setProperty('visibility', 'hidden', 'important')
+    pill?.style.setProperty('visibility', 'hidden', 'important')
+    pill?.style.setProperty('transition', 'none')
     path.style.setProperty('marker-end', 'none', 'important')
     // One frame on, every effect of this step has run, so the map says whether its camera glides.
     const frame = requestAnimationFrame(() => {
@@ -175,6 +191,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       </g>
       <EdgeLabelRenderer>
         <div
+          ref={label}
           className={clsx(styles.pill, 'nodrag nopan')}
           data-label=""
           data-ends={ends}
