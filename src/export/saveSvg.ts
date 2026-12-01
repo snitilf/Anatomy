@@ -54,7 +54,10 @@ function currentPalette(): Palette {
     }
     const colors = Object.fromEntries(Object.entries(SOURCES).map(([name, css]) => [name, color(css)])) as Omit<Palette, 'font' | 'washes'>
     // The same mix the group area is painted with, once for each hue: `--group-ink` of an area is the `--group-N` of its hue.
-    const washes = [1, 2, 3, 4].map((hue) => color(`color-mix(in srgb, var(--group-${hue}) var(--wash-share), transparent)`)) as unknown as Palette['washes']
+    // Sage is a pale step at a larger share (`--wash-3`), so its wash reads green.
+    const washes = [1, 2, 3, 4].map((hue) =>
+      color(`color-mix(in srgb, var(--group-${hue}) var(${hue === 3 ? '--wash-3' : '--wash-share'}), transparent)`),
+    ) as unknown as Palette['washes']
     probe.style.fontFamily = 'var(--font-sans)'
     return { ...colors, washes, font: getComputedStyle(probe).fontFamily }
   } finally {

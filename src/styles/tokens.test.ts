@@ -97,6 +97,19 @@ function token(block: Record<string, string>, name: string): string {
   return value
 }
 
+/** The tokens both themes share: the last plain `:root` block, which holds `--wash-3` and `--wash-3-2`. */
+function extractSharedBlock(): Record<string, string> {
+  const open = tokensCss.indexOf('{', tokensCss.lastIndexOf('\n:root {'))
+  const close = tokensCss.indexOf('}', open)
+  const tokens: Record<string, string> = {}
+  for (const match of tokensCss.slice(open + 1, close).matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+    const [, name, value] = match
+    if (name && value) tokens[name] = value.trim()
+  }
+  return tokens
+}
+
+const shared = extractSharedBlock()
 const light = extractThemeBlock(":root[data-theme='light']")
 const dark = extractThemeBlock(":root[data-theme='dark']")
 const themes = [
@@ -127,12 +140,25 @@ function over(block: Record<string, string>, name: string, ground: Rgba): Rgba {
 const groupHues = ['--group-1', '--group-2', '--group-3', '--group-4'] as const
 const groupLines = ['--group-line-1', '--group-line-2', '--group-line-3', '--group-line-4'] as const
 
+type WashShare = '--wash-share' | '--wash-share-2'
+
 // A group wash is the hue of the group at a small share over the ground, as `GroupNode.module.css` draws it.
-// Of the five hues, this is the heaviest wash: the one furthest from the ground, where text and marks have the least contrast.
-function wash(block: Record<string, string>, share: '--wash-share' | '--wash-share-2'): Rgba {
+// Sage takes its own, larger share (`--wash-3` and `--wash-3-2`, shared by both themes), as the rule `[data-hue='3']` sets it.
+function washOf(block: Record<string, string>, hue: (typeof groupHues)[number], share: WashShare): Rgba {
   const bg = parseColor(token(block, '--bg'))
-  const alpha = Number.parseFloat(token(block, share)) / 100
-  const washes = groupHues.map((hue) => composite({ ...parseColor(token(block, hue)), a: alpha }, bg))
+  const alpha =
+    (hue === '--group-3' ? Number.parseFloat(token(shared, share === '--wash-share' ? '--wash-3' : '--wash-3-2')) : Number.parseFloat(token(block, share))) /
+    100
+  return composite({ ...parseColor(token(block, hue)), a: alpha }, bg)
+}
+
+/** The Sage wash, a ground of its own where text and marks sit. */
+const sageWash = (block: Record<string, string>, share: WashShare): Rgba => washOf(block, '--group-3', share)
+
+// Of the four hues, this is the heaviest wash: the one furthest from the ground, where text and marks have the least contrast.
+function wash(block: Record<string, string>, share: WashShare): Rgba {
+  const bg = parseColor(token(block, '--bg'))
+  const washes = groupHues.map((hue) => washOf(block, hue, share))
   return washes.reduce((worst, next) => (contrastRatio(next, bg) > contrastRatio(worst, bg) ? next : worst))
 }
 
@@ -247,7 +273,7 @@ describe('accent', () => {
     for (const [, block] of themes) {
       const bg = parseColor(token(block, '--bg'))
       for (const hue of groupHues) {
-        const area = composite({ ...parseColor(token(block, hue)), a: Number.parseFloat(token(block, '--wash-share')) / 100 }, bg)
+        const area = washOf(block, hue, '--wash-share')
         const step = contrastRatio(area, bg)
         expect(step, hue).toBeGreaterThanOrEqual(1.06)
         expect(step, hue).toBeLessThanOrEqual(1.14)
@@ -277,6 +303,8 @@ describe('accent', () => {
         ['--panel', parseColor(token(block, '--panel'))],
         ['--frame', parseColor(token(block, '--frame'))],
         ['--wash-share', wash(block, '--wash-share')],
+        ['--wash-3', sageWash(block, '--wash-share')],
+        ['--wash-3-2', sageWash(block, '--wash-share-2')],
       ]
       for (const [name, ground] of grounds) {
         const edge = contrastRatio(parseColor(token(block, '--accent')), ground)
@@ -300,8 +328,7 @@ describe('accent', () => {
         ['--raised', parseColor(token(block, '--raised'))],
       ]
       for (const hue of groupHues)
-        for (const share of ['--wash-share', '--wash-share-2'] as const)
-          grounds.push([`${hue} at ${share}`, composite({ ...parseColor(token(block, hue)), a: Number.parseFloat(token(block, share)) / 100 }, bg)])
+        for (const share of ['--wash-share', '--wash-share-2'] as const) grounds.push([`${hue} at ${share}`, washOf(block, hue, share)])
       // The lit line of a group, the path of a walkthrough, the user's line, and the line to a part with no group.
       for (const name of [...groupLines, '--line-strong', '--yours-ink', '--fg'])
         for (const [ground, color] of grounds) {
@@ -385,11 +412,15 @@ describe('contrast matrix', () => {
   it('passes 4.5:1 for every light text token on a single and an overlapping group wash', () => {
     const failures: string[] = []
     for (const share of ['--wash-share', '--wash-share-2'] as const) {
-      const ground = wash(light, share)
-      for (const fg of textTokens) {
-        const ratio = contrastRatio(parseColor(token(light, fg)), ground)
-        if (ratio < 4.5) failures.push(`${fg} on ${share} (${ratio.toFixed(2)}:1)`)
-      }
+      const grounds: Array<[string, Rgba]> = [
+        [share, wash(light, share)],
+        [`Sage at ${share}`, sageWash(light, share)],
+      ]
+      for (const [name, ground] of grounds)
+        for (const fg of textTokens) {
+          const ratio = contrastRatio(parseColor(token(light, fg)), ground)
+          if (ratio < 4.5) failures.push(`${fg} on ${name} (${ratio.toFixed(2)}:1)`)
+        }
     }
     expect(failures).toEqual([])
   })
@@ -401,6 +432,8 @@ describe('contrast matrix', () => {
       ['--panel', parseColor(token(light, '--panel'))],
       ['--raised', parseColor(token(light, '--raised'))],
       ['--wash-share', wash(light, '--wash-share')],
+      ['--wash-3', sageWash(light, '--wash-share')],
+      ['--wash-3-2', sageWash(light, '--wash-share-2')],
     ]
     const failures = grounds
       .map(([name, ground]) => [name, contrastRatio(yours, ground)] as const)
@@ -432,10 +465,13 @@ describe('contrast matrix', () => {
     // over the cutout. The cutout is the map color with the group areas under the label painted again on it,
     // so it is the ground, one group wash, or two overlapping ones. `--yours-text` fades the same way while a sidebar row is pointed at.
     const inks = ['--fg-2', '--yours-text'] as const
-    const grounds = ['--bg', '--wash-share', '--wash-share-2'] as const
+    const grounds = ['--bg', '--wash-share', '--wash-share-2', '--wash-3', '--wash-3-2'] as const
 
     function ground(block: Record<string, string>, name: (typeof grounds)[number]): Rgba {
-      return name === '--bg' ? parseColor(token(block, '--bg')) : wash(block, name)
+      if (name === '--bg') return parseColor(token(block, '--bg'))
+      if (name === '--wash-3') return sageWash(block, '--wash-share')
+      if (name === '--wash-3-2') return sageWash(block, '--wash-share-2')
+      return wash(block, name)
     }
 
     function faded(block: Record<string, string>, ink: string, under: Rgba): Rgba {
@@ -485,6 +521,8 @@ describe('contrast matrix', () => {
         const two = Number.parseFloat(token(block, '--wash-share-2')) / 100
         expect(1 - (1 - one) ** 2).toBeCloseTo(two, 3)
       }
+      const sage = Number.parseFloat(token(shared, '--wash-3')) / 100
+      expect(1 - (1 - sage) ** 2).toBeCloseTo(Number.parseFloat(token(shared, '--wash-3-2')) / 100, 3)
       const emphasis = readFileSync(resolve(process.cwd(), 'src/canvas/emphasis.ts'), 'utf8')
       expect(emphasis).toContain('color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent);')
       expect(emphasis).toContain('color: color-mix(in srgb, var(--yours-text) var(--faded-label), transparent);')
@@ -634,6 +672,8 @@ describe('the map', () => {
       ['--bg', parseColor(token(block, '--bg'))],
       ['--wash-share', wash(block, '--wash-share')],
       ['--wash-share-2', wash(block, '--wash-share-2')],
+      ['--wash-3', sageWash(block, '--wash-share')],
+      ['--wash-3-2', sageWash(block, '--wash-share-2')],
     ]
   }
 
@@ -735,10 +775,31 @@ describe('the scales', () => {
 
 // Task C2: four hues for group areas.
 describe('group hues', () => {
-  it('sets --group-ink from --group-1 to --group-4 by data-hue, and from nothing else', () => {
+  it('sets --group-ink and --group-line from the hue by data-hue, and the wash share of Sage from --wash-3', () => {
     const rules = [...tokensCss.matchAll(/\[data-hue='([^']+)'\]\s*\{([^}]*)\}/g)]
     expect(rules.map((m) => m[1])).toEqual(['1', '2', '3', '4'])
-    for (const [, hue, body] of rules) expect(body!.replace(/\s+/g, ' ').trim()).toBe(`--group-ink: var(--group-${hue});`)
+    for (const [, hue, body] of rules) {
+      const sage = hue === '3' ? ' --wash-share: var(--wash-3); --wash-share-2: var(--wash-3-2);' : ''
+      expect(body!.replace(/\s+/g, ' ').trim()).toBe(`--group-ink: var(--group-${hue}); --group-line: var(--group-line-${hue});${sage}`)
+    }
+  })
+
+  it('tells the four washes apart: any two differ by at least 1.15 (OKLab, times 100) in each theme', () => {
+    const lab = (c: Rgba) => {
+      const { L, C, H } = rgbToOklch(c)
+      return [L, C * Math.cos((H * Math.PI) / 180), C * Math.sin((H * Math.PI) / 180)] as const
+    }
+    const failures: string[] = []
+    for (const [theme, block] of themes) {
+      const labs = groupHues.map((hue) => lab(washOf(block, hue, '--wash-share')))
+      for (let i = 0; i < labs.length; i++)
+        for (let j = i + 1; j < labs.length; j++) {
+          const [a, b] = [labs[i]!, labs[j]!]
+          const distance = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * 100
+          if (distance < 1.15) failures.push(`${theme}: hue ${i + 1} and hue ${j + 1} (${distance.toFixed(2)})`)
+        }
+    }
+    expect(failures).toEqual([])
   })
 
   it('has no area, label cutout, or preview that still paints a wash from the text color', () => {
