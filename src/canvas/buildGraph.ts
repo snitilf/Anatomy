@@ -1,4 +1,5 @@
 import { MarkerType, Position, type Edge, type EdgeMarker, type Node } from '@xyflow/react'
+import { hueOf } from '../board/hue'
 import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
@@ -111,6 +112,7 @@ export interface ManualEdgeData extends Record<string, unknown> {
 }
 export interface GroupData extends Record<string, unknown> {
   label: string
+  hue: number
 }
 export interface EdgeData extends Record<string, unknown> {
   relationshipId: string
@@ -212,13 +214,15 @@ export interface GroupBox {
   y: number
   width: number
   height: number
+  /** Which of the four group hues the area takes, 1 to 4: the place of the group on the board, in turn. See `hueOf`. */
+  hue: number
 }
 
 function groupBounds(board: Board, rects: Readonly<Record<string, Rect>>): GroupBox[] {
   const areas = groupAreas(board, rects)
-  return board.groups.flatMap((g) => {
+  return board.groups.flatMap((g, i) => {
     const area = areas[g.id]
-    return area ? [{ id: g.id, label: g.label, ...area }] : []
+    return area ? [{ id: g.id, label: g.label, hue: hueOf(i), ...area }] : []
   })
 }
 
@@ -656,7 +660,7 @@ export function assembleGraph(
       position: { x: g.x, y: g.y },
       width: g.width,
       height: g.height,
-      data: { label: g.label },
+      data: { label: g.label, hue: g.hue },
       selectable: false,
       draggable: false,
       focusable: false,

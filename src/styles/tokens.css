@@ -65,7 +65,7 @@
   --wash-share-2: 15.36%;
   --group-1: #5b78fa; /* Indigo 500 */
   --group-2: #b27901; /* Amber 500 */
-  --group-3: #6e8a6a; /* Sage 500 */
+  --group-3: #cadfc6; /* Sage 200: a pale step, because 8% of Sage 500 was a grey. See --wash-3. */
   --group-4: #82868e; /* Slate 500 */
   /* A lit line takes the hue of the group it leads to. Each holds 3 to 1 on the canvas and on every wash. */
   --group-line-1: #3a4fd1; /* Indigo 600 */
@@ -146,7 +146,7 @@
   --wash-share-2: 13.51%;
   --group-1: #7e9aff; /* Indigo 400 */
   --group-2: #e0a23a; /* Amber 400 */
-  --group-3: #90aa8d; /* Sage 400 */
+  --group-3: #2e402c; /* Sage 800: a dark step, at --wash-3 */
   --group-4: #9da2a9; /* Slate 400 */
   --group-line-1: #7e9aff; /* Indigo 400 */
   --group-line-2: #e0a23a; /* Amber 400 */
@@ -196,6 +196,11 @@
 :root {
   /* The hue of a group area. `data-hue` on the area, or on anything that paints its wash again, picks one of the four. */
   --group-ink: var(--group-4);
+  --group-line: var(--group-line-4);
+  /* Sage has little chroma, so its wash is a pale step at a larger share: the area keeps the weight of the others and reads green. */
+  --wash-3: 40%;
+  /* Two areas of this hue on each other: 1 - 0.6 x 0.6. */
+  --wash-3-2: 64%;
   /* The far view: a part is a filled tile, and its group a named block. */
   --tile: color-mix(in srgb, var(--fg) 17%, var(--bg));
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -265,13 +270,19 @@
 
 [data-hue='1'] {
   --group-ink: var(--group-1);
+  --group-line: var(--group-line-1);
 }
 [data-hue='2'] {
   --group-ink: var(--group-2);
+  --group-line: var(--group-line-2);
 }
 [data-hue='3'] {
   --group-ink: var(--group-3);
+  --group-line: var(--group-line-3);
+  --wash-share: var(--wash-3);
+  --wash-share-2: var(--wash-3-2);
 }
 [data-hue='4'] {
   --group-ink: var(--group-4);
+  --group-line: var(--group-line-4);
 }

@@ -51,7 +51,7 @@ export function buildOutline(board: Board): PackedOutline {
   const boxes = Object.values(rects)
   // The same solve the map runs, so the previews cannot drift from it.
   const geometry = computeGeometry(board, rects)
-  const rawGroups: Rect[] = geometry.groups.map(({ x, y, width, height }) => ({ x, y, width, height }))
+  const rawGroups: (Rect & { hue: number })[] = geometry.groups.map(({ x, y, width, height, hue }) => ({ x, y, width, height, hue }))
   const routes = geometry.edges
 
   let minX = Infinity
@@ -95,7 +95,7 @@ export function buildOutline(board: Board): PackedOutline {
       return { x, y, w, h }
     })
 
-  const groups = toRects(rawGroups).flatMap((r) => [r.x, r.y, r.w, r.h])
+  const groups = toRects(rawGroups).flatMap((r, i) => [r.x, r.y, r.w, r.h, must(rawGroups[i]).hue])
   const cardRects = toRects(board.components.map((c) => rects[c.id]).filter((r): r is Rect => r !== undefined))
   const first = cardRects[0]
   const uniform = first !== undefined && cardRects.every((r) => r.w === first.w && r.h === first.h)

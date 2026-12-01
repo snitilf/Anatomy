@@ -18,7 +18,7 @@ export function MapPreview({ example, className }: { example: Example; className
   return (
     <svg className={className} viewBox={`0 0 ${o && o.width > 0 ? o.width : 40} ${o && o.height > 0 ? o.height : 25}`} preserveAspectRatio="xMidYMid meet">
       {o?.groups.map((g, i) => (
-        <rect key={i} data-outline-group="" x={g.x} y={g.y} width={g.w} height={g.h} rx={2.5} />
+        <rect key={i} data-outline-group="" data-hue={g.hue} x={g.x} y={g.y} width={g.w} height={g.h} rx={2.5} />
       ))}
       {o?.lines.map((d, i) => (
         <path key={i} data-outline-line="" d={d} />

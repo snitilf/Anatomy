@@ -11,7 +11,7 @@ const PALETTE: Palette = {
   canvas: '#e7e8eb',
   card: '#ffffff',
   cardEdge: 'rgba(26, 27, 35, 0.52)',
-  wash: 'rgba(26, 27, 35, 0.065)',
+  washes: ['rgba(91, 120, 250, 0.08)', 'rgba(178, 121, 1, 0.08)', 'rgba(110, 138, 106, 0.08)', 'rgba(130, 134, 142, 0.08)'],
   groupEdge: 'rgba(26, 27, 35, 0.22)',
   text: '#1a1b23',
   text2: '#484b58',
@@ -197,6 +197,16 @@ describe('boardToSvg', () => {
     expect(strip(dark)).toBe(strip(light))
   })
 
+  it('paints each group in its own hue, with no style reference left in the file', () => {
+    const board = clone(urlShortenerBoard())
+    expect(board.groups.length).toBeGreaterThanOrEqual(2)
+    const svg = boardToSvg(board, emptyLayer(board.id), PALETTE)
+    expect(svg).not.toContain('var(')
+    const fills = [...parse(svg).querySelectorAll('.group > rect')].map((r) => r.getAttribute('fill'))
+    expect(fills).toEqual(board.groups.map((_, i) => PALETTE.washes[i % 4]))
+    expect(new Set(fills).size).toBeGreaterThanOrEqual(2)
+  })
+
   it('draws a pen stroke with the same smoothing as the map, as a filled outline', () => {
     const board = urlShortenerBoard()
     const layer = busyLayer(board)
@@ -250,7 +260,7 @@ describe('boardToSvg', () => {
     for (const label of labels) {
       const rects = [...label.querySelectorAll('rect')]
       const canvas = rects.filter((r) => r.getAttribute('fill') === PALETTE.canvas).map(box)
-      const wash = rects.filter((r) => r.getAttribute('fill') === PALETTE.wash).map(box)
+      const wash = rects.filter((r) => PALETTE.washes.includes(r.getAttribute('fill') ?? '')).map(box)
       const rows = [...label.querySelectorAll('text')]
       expect(canvas.length, 'one canvas rect for each row').toBe(rows.length)
       expect(rects.length).toBe(canvas.length + wash.length)
