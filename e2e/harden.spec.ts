@@ -267,6 +267,19 @@ test('a tooltip shows with no fade, 8px from its control, and the next one opens
   await expect(tip.filter({ hasText: 'Hand' })).toBeVisible({ timeout: 250 })
 })
 
+test('a menu opens in one frame, with no fade and no scale', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'e2e/fixtures/refund-approval.board.json')
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  const style = await menu.evaluate((el) => {
+    const css = getComputedStyle(el)
+    return { transition: css.transitionDuration, opacity: css.opacity, transform: css.transform }
+  })
+  expect(style).toEqual({ transition: '0s', opacity: '1', transform: 'none' })
+})
+
 test('a collapsed note remeasures when its available width shrinks', async ({ page }) => {
   await open(page, 'e2e/fixtures/refund-approval.board.json')
   await page.locator('.react-flow__node-card').first().click({ force: true })

@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
+import { rested } from './geometry.ts'
 import { grabbable, open, openedView, pickPart } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
@@ -141,8 +142,8 @@ async function tabTo(page: Page, button: Locator, limit = 60) {
 /** The focus ring is a box shadow in the focus color. */
 const ring = (button: Locator) => button.evaluate((el) => getComputedStyle(el).boxShadow)
 
-/** A popover opens with a short scale. Its buttons are measured once it has come to rest. */
-const settled = (panel: Locator) => expect(panel).toHaveCSS('transform', 'none')
+/** A popover opens in one frame and follows its anchor, so geometry is read once its box has come to rest. */
+const settled = (panel: Locator) => rested(panel)
 
 const sendButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
 const popover = (page: Page) => page.getByRole('dialog', { name: 'Send to agent' })

@@ -79,6 +79,33 @@ export function expectGap(after: number, before: number, expected: number, what:
   expectEdge(after - before, expected, what)
 }
 
+/**
+ * Resolves once the element's border box has stayed the same for `frames` frames in a row, which it does not while a
+ * floating surface follows an anchor that is still moving. A state, not a delay: it ends on the frame that rests.
+ */
+export async function rested(locator: Locator, frames = 6): Promise<void> {
+  await locator.evaluate(
+    (el, count) =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          const r = el.getBoundingClientRect()
+          return `${r.left}|${r.top}|${r.width}|${r.height}`
+        }
+        let last = look()
+        let still = 0
+        const tick = () => {
+          const seen = look()
+          still = seen === last ? still + 1 : 0
+          last = seen
+          if (still >= count) resolve()
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+    frames,
+  )
+}
+
 /** Waits for the bundled fonts, so text is measured in the face the reader sees. */
 export async function fontsReady(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined))

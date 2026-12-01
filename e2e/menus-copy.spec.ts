@@ -4,7 +4,7 @@ import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { open } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
-import { box, fontsReady, textBox, textLeft } from './geometry.ts'
+import { box, fontsReady, rested, textBox, textLeft } from './geometry.ts'
 
 /*
  * Menus, popovers, and copy.
@@ -45,8 +45,8 @@ function expectSame(actual: number, expected: number, what: string) {
   expect(Math.abs(actual - expected), `${what}: expected ${expected}, measured ${actual}`).toBeLessThanOrEqual(0.5)
 }
 
-/** A popover opens with a short scale, so geometry is read once it stands still. */
-const settled = (panel: Locator) => expect(panel).toHaveCSS('transform', 'none')
+/** A popover opens in one frame and follows its anchor, so geometry is read once its box has come to rest. */
+const settled = (panel: Locator) => rested(panel)
 
 /**
  * Opens the Open menu and waits until the browser has kept every one of `titles`: the save lands a moment after a
