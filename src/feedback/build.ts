@@ -5,7 +5,7 @@ import { center, contains, inflate, overlaps, type Point, type Rect } from '../l
 import { fingerprintValue } from '../layer/fingerprint'
 import { userItemsOf, type UserItem, type Layer, type Mark, type MarkEnd, type Note, type Sent } from '../layer/model'
 import { noteStatus } from '../layer/status'
-import { nearestOnLine, pointAlong, type Scene as MapScene } from '../whiteboard/geometry'
+import { lineWithin, nearestOnLine, pointAlong, type Scene as MapScene } from '../whiteboard/geometry'
 import type { ConnectionRef, Feedback, FeedbackItem, MissingRef, PartRef, Pointed, Ref, SkipReason, Snapshot } from './types'
 
 export interface FeedbackDraft {
@@ -67,7 +67,7 @@ function sceneOf(board: Board, layer: Layer, map: MapScene = mapSceneOf(board, l
   return { parts, connections, part: (id) => byId.get(id)?.ref ?? { type: 'missing', id } }
 }
 
-const nearLine = (line: readonly Point[], p: Point) => (nearestOnLine(line, p)?.distance ?? Infinity) <= REACH
+const nearLine = (line: readonly Point[], p: Point) => lineWithin(line, p, REACH)
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** Points along a path, no more than SAMPLE apart, so a long straight run still meets the parts it crosses. */

@@ -55,6 +55,29 @@ export function nearestOnLine(points: readonly Point[], p: Point): OnLine | unde
   return best
 }
 
+/**
+ * Whether any part of a line lies within `reach` of `p`. The same answer as `nearestOnLine(...).distance <= reach`, without measuring the whole line or building a result.
+ * A segment far from `p` is skipped by its box. The rest are measured with the same arithmetic as `nearestOnLine`, so a point exactly at the reach gets the same answer.
+ */
+export function lineWithin(points: readonly Point[], p: Point, reach: number): boolean {
+  const first = points[0]
+  if (!first) return false
+  if (points.length === 1) return Math.hypot(p.x - first.x, p.y - first.y) <= reach
+  // The box is grown a little past the reach, so a rounding error can never skip a segment that `nearestOnLine` would accept.
+  const slack = reach + 1e-6
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1] as Point
+    const b = points[i] as Point
+    if (p.x < Math.min(a.x, b.x) - slack || p.x > Math.max(a.x, b.x) + slack || p.y < Math.min(a.y, b.y) - slack || p.y > Math.max(a.y, b.y) + slack) continue
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const span = Math.hypot(dx, dy)
+    const s = span === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (span * span)))
+    if (Math.hypot(p.x - (a.x + dx * s), p.y - (a.y + dy * s)) <= reach) return true
+  }
+  return false
+}
+
 /** The point at `t` along a line, by length. */
 export function pointAlong(points: readonly Point[], t: number): Point | undefined {
   if (points.length === 0) return undefined

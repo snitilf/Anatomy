@@ -104,6 +104,23 @@ test('the whiteboard: draw, write, propose, re-point, undo, and everything comes
   await page.mouse.up()
   await expect(page.locator('[data-mark]')).toHaveCount(1)
   await expect(toolbar.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true')
+  const firstStroke = await page.locator('[data-mark]').first().getAttribute('data-mark')
+
+  // The stroke is selected, like every other mark, so the sidebar shows it with its note field. The pen stays in hand.
+  const sidebar = page.getByRole('complementary')
+  await expect(sidebar.getByRole('heading', { name: 'Drawing' })).toBeVisible()
+  await expect(sidebar.getByRole('textbox', { name: 'Note', exact: true })).toBeVisible()
+  await expect(toolbar.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true')
+  // A second stroke that starts on the first one is a new mark, and it is the selected one.
+  await page.mouse.move(start.x + 50, start.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) await page.mouse.move(start.x + 50 + i * 5, start.y + 60 + i * 5)
+  await page.mouse.up()
+  await expect(page.locator('[data-mark]')).toHaveCount(2)
+  await expect(page.locator('[data-mark][data-selected]')).toHaveCount(1)
+  expect(await page.locator('[data-mark][data-selected]').getAttribute('data-mark')).not.toBe(firstStroke)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('[data-mark]')).toHaveCount(1)
 
   // A rectangle around two cards. The tool goes back to Select after one use.
   await toolbar.getByRole('button', { name: 'Rectangle' }).click()

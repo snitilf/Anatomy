@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mark } from '../layer/model'
-import { arrowEnds, attachAt, dragBox, markBounds, nearestOnLine, pointAlong, rectExit, sameEnd, translateMark, type Scene } from './geometry'
+import { arrowEnds, attachAt, dragBox, lineWithin, markBounds, nearestOnLine, pointAlong, rectExit, sameEnd, translateMark, type Scene } from './geometry'
 
 const iso = '2026-01-01T00:00:00.000Z'
 const scene: Scene = {
@@ -45,6 +45,84 @@ describe('points along a line', () => {
     expect(pointAlong(bent, 0.75)).toEqual({ x: 100, y: 250 })
     expect(pointAlong(bent, 2)).toEqual({ x: 100, y: 300 })
     expect(pointAlong([], 0.5)).toBeUndefined()
+  })
+
+  it('says whether a line passes within reach, as the nearest point does', () => {
+    const bent = scene.lines.get('bent')!
+    for (const p of [
+      { x: 120, y: 250 },
+      { x: 50, y: 180 },
+      { x: 50, y: 150 },
+      { x: -20, y: 200 },
+      { x: 100, y: 330 },
+      { x: 100, y: 340 },
+    ])
+      for (const reach of [0, 10, 20, 30])
+        expect(lineWithin(bent, p, reach), `${p.x},${p.y} within ${reach}`).toBe((nearestOnLine(bent, p)?.distance ?? Infinity) <= reach)
+    expect(lineWithin([], { x: 0, y: 0 }, 99)).toBe(false)
+    expect(lineWithin([{ x: 3, y: 4 }], { x: 0, y: 0 }, 5)).toBe(true)
+    expect(lineWithin([{ x: 3, y: 4 }], { x: 0, y: 0 }, 4.9)).toBe(false)
+  })
+
+  it('gives the answer of the nearest point for degenerate lines, a point at the reach, and a negative reach', () => {
+    const same = (line: { x: number; y: number }[], p: { x: number; y: number }, reach: number) =>
+      expect(lineWithin(line, p, reach), JSON.stringify({ line, p, reach })).toBe((nearestOnLine(line, p)?.distance ?? Infinity) <= reach)
+    const dot = { x: 5, y: 5 }
+    // Segments of no length, alone and inside a line.
+    same([dot, dot], { x: 5, y: 8 }, 3)
+    same([dot, dot], { x: 5, y: 8 }, 2.99)
+    same([{ x: 0, y: 0 }, dot, dot, { x: 10, y: 0 }], { x: 5, y: 9 }, 4)
+    // A point exactly at the reach, on a corner, on an end, and on the line itself.
+    same(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      { x: 5, y: 8 },
+      8,
+    )
+    same(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      { x: 13, y: 4 },
+      5,
+    )
+    same(
+      [
+        { x: 6, y: 0 },
+        { x: 28, y: 33 },
+      ],
+      { x: 22, y: 24 },
+      0,
+    )
+    same([{ x: 14.8, y: 9.4 }], { x: 10, y: 15.8 }, 8)
+    // A negative reach holds nothing, not even a point on the line.
+    same(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      { x: 5, y: 0 },
+      -1,
+    )
+    same([{ x: 5, y: 0 }], { x: 5, y: 0 }, -1)
+  })
+
+  it('agrees with the nearest point on many lines made from a fixed seed', () => {
+    let seed = 20261201
+    const next = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32
+    const whole = (n: number) => Math.floor(next() * n)
+    for (let k = 0; k < 20000; k++) {
+      // Whole numbers and tenths, so many points sit exactly at a reach.
+      const at = () => (k % 3 === 0 ? Math.round(next() * 200) / 10 : whole(40))
+      const line = Array.from({ length: whole(5) }, () => ({ x: at(), y: at() }))
+      if (line.length > 2 && k % 4 === 0) line[1] = line[0] as { x: number; y: number }
+      const p = { x: at(), y: at() }
+      const reach = k % 7 === 0 ? 0 : k % 3 === 0 ? Math.round(next() * 100) / 10 : whole(12)
+      if (lineWithin(line, p, reach) !== (nearestOnLine(line, p)?.distance ?? Infinity) <= reach) expect.fail(JSON.stringify({ line, p, reach }))
+    }
   })
 
   it('handles a line of one point', () => {
