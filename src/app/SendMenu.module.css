@@ -24,12 +24,12 @@
   }
 }
 
-/* The count: a small chip, darker than the accent so the white digit keeps its contrast. */
+/* The count: a small chip, a step off the accent fill toward the digit color, so it shows in both themes and the digit keeps its contrast. */
 .badge {
   min-width: 16px;
   padding: 0 4px;
   border-radius: var(--radius-xs);
-  background: rgb(0 0 0 / 0.2);
+  background: color-mix(in srgb, var(--on-accent) 18%, transparent);
   font-size: var(--text-xs);
   line-height: 16px;
   font-weight: var(--weight-medium);
