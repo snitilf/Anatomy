@@ -175,6 +175,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
         data-active={emphasized || undefined}
         data-ends={ends}
         data-edge={id}
+        style={{ '--lit': data.lit } as CSSProperties}
       >
         <BaseEdge
           id={id}
@@ -182,7 +183,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           {...(markerEnd ? { markerEnd } : {})}
           interactionWidth={interactionWidth ?? 28}
           style={{
-            stroke: emphasized ? 'var(--line-strong)' : ink,
+            stroke: emphasized ? 'var(--lit)' : ink,
             strokeWidth: emphasized ? Math.max(SELECTED_WIDTH, style.width) : style.width,
             strokeDasharray: style.dash || undefined,
             strokeLinecap: style.dash.startsWith('1.5') ? 'round' : 'butt',

@@ -27,7 +27,7 @@ export const ManualEdge = memo(function ManualEdge(props: EdgeProps<Edge<ManualE
         data-edge={id}
         data-mine=""
         // The far view draws the lines it shows solid. The user's link keeps its dash and dot there, at its size on screen.
-        style={{ '--far-dash': YOURS_FAR_DASH } as CSSProperties}
+        style={{ '--far-dash': YOURS_FAR_DASH, '--lit': 'var(--yours-ink)' } as CSSProperties}
       >
         <BaseEdge
           id={id}
@@ -36,7 +36,7 @@ export const ManualEdge = memo(function ManualEdge(props: EdgeProps<Edge<ManualE
           interactionWidth={interactionWidth ?? 28}
           style={{
             ...MANUAL_LINE,
-            ...(emphasized ? { stroke: 'var(--line-strong)', strokeWidth: SELECTED_WIDTH } : {}),
+            ...(emphasized ? { strokeWidth: SELECTED_WIDTH } : {}),
           }}
         />
       </g>

@@ -1,5 +1,5 @@
 import { MarkerType, Position, type Edge, type EdgeMarker, type Node } from '@xyflow/react'
-import { hueOf } from '../board/hue'
+import { hueOf, litInk } from '../board/hue'
 import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
@@ -120,6 +120,11 @@ export interface EdgeData extends Record<string, unknown> {
   kind: BoardConnection['kind']
   active: boolean
   highlighted: boolean
+  /**
+   * The ink of the line while it is lit, as the name of a token: the hue of the group at the end it leads to, the path color
+   * on a walkthrough step, or the color of the user's own line. The line takes it as `--lit`.
+   */
+  lit: string
   dimmed: boolean
   /** A part is selected and this connection is not one of its own. */
   faded: boolean
@@ -834,6 +839,9 @@ export function assembleGraph(
   // What a connection's revision tab keeps off: every card and every ghost. Worked out on the first marked connection.
   let obstacles: Rect[] | undefined
   const tabObstacles = () => (obstacles ??= [...Object.values(rects), ...revision.ghosts.map((g) => g.rect)])
+  // The hue of each part's group, by the place of the group on the board. A part with no group, and a part of the user, has none.
+  const hueOfGroup = new Map(board.groups.map((g, i) => [g.id, hueOf(i)] as const))
+  const hueOfPart = new Map(board.components.map((c) => [c.id, c.group === undefined ? undefined : hueOfGroup.get(c.group)] as const))
   const edges: Edge[] = []
   for (const r of board.relationships) {
     const original = geometry.edges.get(r.id)
@@ -846,7 +854,10 @@ export function assembleGraph(
     const selected = selection?.type === 'relationship' && selection.id === r.id
     const active = selected || bundled.has(r.id) || (selectedPart !== undefined && (from === selectedPart || to === selectedPart))
     const highlighted = playing && highlight.has(r.id)
-    const color = active || highlighted ? 'var(--line-strong)' : moved ? 'var(--yours-ink)' : LINE_INK
+    // A lit line takes the color of where it leads, seen from the selected part: the far end of one of its lines, else the target.
+    // The path of a walkthrough wins over every other case, and the user's own line keeps the user's color.
+    const lit = highlighted ? 'var(--line-strong)' : moved ? 'var(--yours-ink)' : litInk(hueOfPart.get(to === selectedPart ? from : to))
+    const color = active || highlighted ? lit : moved ? 'var(--yours-ink)' : LINE_INK
     const marked = revision.lines.get(r.id)
     edges.push(
       stable(cache.edges, {
@@ -869,6 +880,7 @@ export function assembleGraph(
           kind: r.kind,
           active,
           highlighted,
+          lit,
           dimmed: playing && !highlighted,
           faded: softening && !active,
           path: shape.path,
@@ -910,7 +922,7 @@ export function assembleGraph(
         deletable: false,
         hidden: shape.cheap === true,
         interactionWidth: 28,
-        markerEnd: markerFor(active ? 'var(--line-strong)' : 'var(--yours-ink)'),
+        markerEnd: markerFor('var(--yours-ink)'),
         ariaLabel: `Your link from ${names.get(l.from) ?? l.from} to ${names.get(l.to) ?? l.to}${l.label === '' ? '' : `: ${l.label}`}`,
         data: {
           linkId: l.id,

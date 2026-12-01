@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
-import { open, settleMap } from './helpers.ts'
+import { open, pickPart, settleMap } from './helpers.ts'
 
 const BOARDS = [
   { name: 'anatomy', file: 'src/examples/anatomy.board.json' },
@@ -118,3 +118,34 @@ for (const board of BOARDS) {
     if (board.name !== 'forty parts') expect(found.labels.length).toBeGreaterThan(0)
   })
 }
+
+test('a lit line takes the hue of the group it leads to: Validator selected, the line to Review is in the fourth hue and wider than a line at rest', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'src/examples/anatomy.board.json')
+  await pickPart(page, 'validator')
+  const stroke = (id: string) =>
+    page.locator(`.react-flow__edge[data-id="${id}"] path.react-flow__edge-path`).evaluate((el) => {
+      const style = getComputedStyle(el)
+      return { stroke: style.stroke, width: parseFloat(style.strokeWidth) }
+    })
+  const paint = (name: string) =>
+    page.evaluate((token) => {
+      const probe = document.createElement('div')
+      probe.style.color = `var(${token})`
+      document.body.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }, name)
+  // The groups of the example take the hues in order: Project files, Opening a board, Reading the map, Marking and answering.
+  const toReview = await stroke('validator-to-review')
+  expect(toReview.stroke).toBe(await paint('--group-line-4'))
+  // The line to Map is in Reading the map, the third hue. The line from Folder access is in Opening a board, the second hue.
+  expect((await stroke('validator-to-canvas')).stroke).toBe(await paint('--group-line-3'))
+  expect((await stroke('file-to-validator')).stroke).toBe(await paint('--group-line-2'))
+  // A line that does not touch the part is at rest: narrower, and not in a hue.
+  const rest = await stroke('agent-writes-file')
+  expect(toReview.width).toBeGreaterThan(rest.width)
+})

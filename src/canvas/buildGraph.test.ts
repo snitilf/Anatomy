@@ -573,3 +573,113 @@ describe('the hue of a group area', () => {
     expect(geometry.groups.map((g) => [g.id, g.hue])).toEqual([['used', 2]])
   })
 })
+
+// Task C6: a lit line takes the hue of the group it leads to.
+describe('the ink of a lit line', () => {
+  const iso = '2026-01-01T00:00:00.000Z'
+  /** Seven groups; part A in the first, part B in the third. Line 1 runs A to B, line 2 runs C to A. */
+  function litBoard() {
+    const board = structuredClone(anatomyBoard())
+    board.groups = Array.from({ length: 7 }, (_, i) => ({ id: `g${i}`, label: `Group ${i}` }))
+    const [a, b, c] = board.components as [Board['components'][number], Board['components'][number], Board['components'][number]]
+    for (const part of board.components) part.group = 'g0'
+    b.group = 'g2'
+    const [one, two] = board.relationships as [Board['relationships'][number], Board['relationships'][number]]
+    one.from = a.id
+    one.to = b.id
+    two.from = c.id
+    two.to = a.id
+    return { board, a, b, c, one, two }
+  }
+  const draw = (
+    board: Board,
+    selection: Parameters<typeof assembleGraph>[3],
+    options: { highlight?: ReadonlySet<string>; links?: Parameters<typeof assembleGraph>[5] } = {},
+  ) => {
+    const positions = placeCards(board, { positions: {}, sizes: {} })
+    const geometry = computeGeometry(board, positions, options.links ?? [])
+    const { edges } = assembleGraph(board, positions, geometry, selection, options.highlight, options.links ?? [], new Map(), new GraphCache())
+    return new Map(edges.map((e) => [e.id, e]))
+  }
+  const litOf = (edge: { data?: unknown } | undefined) => (edge!.data as EdgeData).lit
+  const markerOf = (edge: { markerEnd?: unknown } | undefined) => (edge!.markerEnd as { color: string }).color
+
+  it('takes the hue of the part at the far end of a line of the selected part, and the arrowhead the same', () => {
+    const { board, a, one } = litBoard()
+    const edge = draw(board, { type: 'component', id: a.id }).get(one.id)
+    expect(litOf(edge)).toBe('var(--group-line-3)')
+    expect(markerOf(edge)).toBe('var(--group-line-3)')
+  })
+
+  it('takes the hue of the part a line comes from when the line runs into the selected part', () => {
+    const { board, a, two } = litBoard()
+    const edge = draw(board, { type: 'component', id: a.id }).get(two.id)
+    expect(litOf(edge)).toBe('var(--group-line-1)')
+    expect(markerOf(edge)).toBe('var(--group-line-1)')
+  })
+
+  it('takes the text color when the part at the other end has no group', () => {
+    const { board, a, b, one } = litBoard()
+    delete b.group
+    const edge = draw(board, { type: 'component', id: a.id }).get(one.id)
+    expect(litOf(edge)).toBe('var(--fg)')
+    expect(markerOf(edge)).toBe('var(--fg)')
+  })
+
+  it('takes the text color when the part at the other end is a new part of the user', () => {
+    const { board, a, one } = litBoard()
+    const rects: Record<string, Rect> = { ...placeCards(board, { positions: {}, sizes: {} }), 'part-abcdef': { x: -600, y: -400, width: 240, height: 112 } }
+    const proposal = { id: 'part-abcdef', label: 'Cache', summary: '', x: -600, y: -400, width: 240, height: 112, createdAt: iso }
+    const reconnect = { id: 'edit-abcdef', relationshipId: one.id, to: proposal.id, createdAt: iso }
+    const geometry = computeGeometry(board, rects, [], undefined, [reconnect])
+    const user = { proposals: [proposal], reconnects: [reconnect], marks: [] }
+    const { edges } = assembleGraph(
+      board,
+      rects,
+      geometry,
+      { type: 'component', id: a.id },
+      undefined,
+      [],
+      new Map(),
+      new GraphCache(),
+      undefined,
+      undefined,
+      user,
+    )
+    // A line the user moved is the user's own, lit or not.
+    expect(litOf(edges.find((e) => e.id === one.id))).toBe('var(--yours-ink)')
+  })
+
+  it('takes the hue of the target for a selected connection', () => {
+    const { board, one, two } = litBoard()
+    expect(litOf(draw(board, { type: 'relationship', id: one.id }).get(one.id))).toBe('var(--group-line-3)')
+    expect(litOf(draw(board, { type: 'relationship', id: two.id }).get(two.id))).toBe('var(--group-line-1)')
+  })
+
+  it('takes the path color on a step of a walkthrough, even with a part selected', () => {
+    const { board, a, one, two } = litBoard()
+    const edges = draw(board, { type: 'component', id: a.id }, { highlight: new Set([one.id]) })
+    expect(litOf(edges.get(one.id))).toBe('var(--line-strong)')
+    expect(markerOf(edges.get(one.id))).toBe('var(--line-strong)')
+    // A line off the step still reads as the line of the selected part.
+    expect(litOf(edges.get(two.id))).toBe('var(--group-line-1)')
+  })
+
+  it('leaves a line at rest in the ink of every line', () => {
+    const { board, one } = litBoard()
+    expect(markerOf(draw(board, undefined).get(one.id))).toBe('var(--line)')
+  })
+
+  it('keeps the arrowhead of a lit link of the user in the color of the user', () => {
+    const { board, a, b } = litBoard()
+    const link = { id: 'link-abcdef', from: a.id, to: b.id, label: '', createdAt: iso }
+    const edge = draw(board, { type: 'component', id: a.id }, { links: [link] }).get('manual:link-abcdef')
+    expect(markerOf(edge)).toBe('var(--yours-ink)')
+  })
+
+  it('gives a part in the fifth of seven groups the first hue', () => {
+    const { board, a, b, one } = litBoard()
+    b.group = 'g4'
+    expect(litOf(draw(board, { type: 'component', id: a.id }).get(one.id))).toBe('var(--group-line-1)')
+  })
+})
