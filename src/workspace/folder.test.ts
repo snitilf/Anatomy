@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { browserFolderAccess, FILES, filePath, type FileName, type Folder } from './folder'
+import { browserFolderAccess, detectFolderAccess, FILES, filePath, type FileName, type Folder } from './folder'
 import { createMemoryFolder } from './memoryFolder'
 import { TEST_FOLDER_KEY, testFolderAccess } from './testFolder'
 
@@ -209,5 +209,34 @@ describe('the end-to-end test folder', () => {
     const folder = (await testFolderAccess()!.pick())!
     await expect(folder.write(name as FileName, 'x')).rejects.toThrow()
     expect((JSON.parse(localStorage.getItem(TEST_FOLDER_KEY)!) as { files: object }).files).toEqual({})
+  })
+})
+
+describe('detectFolderAccess', () => {
+  const ask = async () => undefined
+  const pickerWindow = { showDirectoryPicker: () => Promise.reject(new DOMException('x', 'AbortError')) } as unknown as Window
+  const bare = {} as Window
+  const withToken = () => {
+    const doc = document.implementation.createHTMLDocument('x')
+    doc.head.innerHTML = '<meta name="anatomy-bridge" content="abc">'
+    return doc
+  }
+  const without = () => document.implementation.createHTMLDocument('x')
+
+  it('uses the picker when the browser has one, even when the page has a bridge', async () => {
+    const access = detectFolderAccess(ask, pickerWindow, withToken())
+    expect(await access?.pick()).toBeUndefined()
+    expect(access).toBeDefined()
+  })
+
+  it('uses the bridge when there is no picker and the page has the token', async () => {
+    const asked = vi.fn(async () => undefined)
+    const access = detectFolderAccess(asked, bare, withToken())
+    await access?.pick()
+    expect(asked).toHaveBeenCalledOnce()
+  })
+
+  it('has no folder access with neither', () => {
+    expect(detectFolderAccess(ask, bare, without())).toBeUndefined()
   })
 })
