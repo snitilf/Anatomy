@@ -10,9 +10,9 @@ describe('cssColor', () => {
     expect(cssColor('color(srgb 1 1 1)')).toBe('#ffffff')
   })
 
-  it('falls back to a plain ink for anything it cannot read, never to the raw text', () => {
-    expect(cssColor('url(https://evil.example/x)')).toBe('#000000')
-    expect(cssColor('')).toBe('#000000')
+  it('refuses anything it cannot read, so no foreign text can reach the file', () => {
+    expect(() => cssColor('url(https://evil.example/x)')).toThrow()
+    expect(() => cssColor('')).toThrow()
   })
 })
 
