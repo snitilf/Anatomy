@@ -628,20 +628,20 @@ export function Canvas() {
     }
     // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken, and the room
     // of a drawer that closed while its floor holds.
-    const limitRoom = () => {
+    const limitRoom = (zoom?: number) => {
       const room = size()
       return {
         ...room,
         bottom: Math.max(room.bottom ?? 0, bottomFloor.current),
         right: Math.max(room.right ?? 0, rightFloor.current),
-        zoom: flowRef.current?.getViewport().zoom,
+        zoom: zoom ?? flowRef.current?.getViewport().zoom,
       }
     }
-    const current = (): Limits => zoomLimits(boundsRef.current, limitRoom())
+    const current = (zoom?: number): Limits => zoomLimits(boundsRef.current, limitRoom(zoom))
     const belowNow = () => (farRef.current && framedBoard.current === viewRef.current?.board.id ? FAR_EXIT : FAR_ENTER)
     // The limits with the far-view lines solved now, if the last layout's are still waiting for the browser to be idle.
     // Fit, zooming out, and the wheel ask for these. A card dropped off screen does not, so a drop never solves lines.
-    const fresh = (): Limits => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(), belowNow()), limitRoom())
+    const fresh = (zoom?: number): Limits => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, limitRoom(zoom), belowNow()), limitRoom(zoom))
     // Fit's lowest zoom now, without the room the hint or a closed drawer took.
     const liveFit = () => zoomLimits(fitBounds(baseBoundsRef.current, resolveNowRef.current, size(), belowNow()), size()).minZoom
     /** Drops the room of the hint and of a closed drawer from the zoom limits, so they agree with Fit again. */
@@ -673,11 +673,12 @@ export function Canvas() {
     // bottom does not: dismissing the hint keeps the view where it is.
     const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
       Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height) && Math.round(a.top ?? 0) === Math.round(b.top ?? 0)
-    const move: CameraApi['move'] = (viewport, duration = 0, within) => {
+    const moveIn = (viewport: Viewport, duration: number, within?: Rect, limits?: Limits) => {
       last.fitted = undefined
       if ((bottomFloor.current > 0 || rightFloor.current > 0) && viewport.zoom >= liveFit() - 1e-6) release()
-      return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom()) : undefined)
+      return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom()) : limits)
     }
+    const move: CameraApi['move'] = (viewport, duration = 0, within) => moveIn(viewport, duration, within)
     /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
     const framing = (options: Frame) => {
       const below = belowNow()
@@ -744,7 +745,11 @@ export function Canvas() {
       const step = stepZoom(now().zoom, command === 'in' ? 1 : -1, limits)
       // Zoomed all the way out, the whole board is in view, wherever the view was before.
       if (command === 'fit' || (command === 'out' && step <= limits.minZoom + 1e-6)) frame({}, duration)
-      else move(zoomAround(now(), command === 'reset' ? 1 : step, middle), duration)
+      else {
+        // The pan limits are those of the zoom the step lands on, so they hold the view back only where the new zoom needs it.
+        const target = command === 'reset' ? 1 : step
+        moveIn(zoomAround(now(), target, middle), duration, undefined, command === 'out' ? fresh(target) : current(target))
+      }
     }
     const rectOf = (id: string) => viewRef.current?.rects[id]
     return {

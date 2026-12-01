@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, settleMap, pickPart, viewport } from './helpers.ts'
+import { open, settleMap, pickPart, showSidebar, viewport } from './helpers.ts'
 
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
@@ -377,5 +377,48 @@ test.describe('the opening view', () => {
     await page.setViewportSize({ width: 1300, height: 820 })
     await settled(page)
     expect(await zoomOf(page)).toBeCloseTo(zoom, 4)
+  })
+
+  test('a zoom step keeps the middle of the uncovered area still, also when the view is panned near the edge of the pan limits', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await open(page, REFUND)
+    await showSidebar(page)
+    await page.keyboard.press('Shift+Digit1')
+    await settled(page)
+    /** The point of the map that a step left where it was, read from the two views. */
+    const read = async () => {
+      const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(await viewport(page))!
+      return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) }
+    }
+    const step = async (key: string) => {
+      const before = await read()
+      await page.keyboard.press(key)
+      await settled(page)
+      const after = await read()
+      const ratio = after.zoom / before.zoom
+      return { zoom: after.zoom, x: (after.x - before.x * ratio) / (1 - ratio), y: (after.y - before.y * ratio) / (1 - ratio) }
+    }
+    const middle = await step('ControlOrMeta+Equal')
+    while ((await read()).zoom < 2 - 1e-3) await page.keyboard.press('ControlOrMeta+Equal')
+    await settled(page)
+    // Pan to the right edge of what the limits allow, then back a little. The limits of the zoom of the step are looser than those
+    // of the zoom it starts from, so the view has room to keep the middle still.
+    const box = (await page.locator('.react-flow__pane').boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 - 3000, box.y + box.height / 2, { steps: 8 })
+    await page.mouse.up()
+    await settled(page)
+    await page.mouse.move(box.x + box.width / 2 - 100, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 70, box.y + box.height / 2, { steps: 4 })
+    await page.mouse.up()
+    await settled(page)
+    for (const zoom of [1.5]) {
+      const seen = await step('ControlOrMeta+Minus')
+      expect(seen.zoom).toBeCloseTo(zoom, 3)
+      expect(Math.abs(seen.x - middle.x), `across, zooming out to ${zoom}`).toBeLessThanOrEqual(1)
+      expect(Math.abs(seen.y - middle.y), `down, zooming out to ${zoom}`).toBeLessThanOrEqual(1)
+    }
   })
 })
