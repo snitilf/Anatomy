@@ -53,7 +53,7 @@
 
 .ink[data-interactive] .hit {
   pointer-events: stroke;
-  cursor: grab;
+  cursor: default;
 }
 
 .mark:focus {
@@ -90,7 +90,8 @@
 .handleHit {
   fill: transparent;
   pointer-events: all;
-  cursor: grab;
+  /* The same crosshair as drawing a link: the drag moves an end of a line. */
+  cursor: crosshair;
   touch-action: none;
 }
 

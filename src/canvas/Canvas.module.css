@@ -28,6 +28,16 @@
   cursor: default;
 }
 
+/* Select: an arrow over everything that can be moved, at rest and while it moves. A hand means the map itself moves. */
+.canvas :global(.react-flow__node.draggable),
+.canvas :global(.react-flow__node.draggable.dragging) {
+  cursor: default;
+}
+
+.canvas :global(.react-flow__pane.dragging) {
+  cursor: grabbing;
+}
+
 .dots {
   opacity: 1;
 }
