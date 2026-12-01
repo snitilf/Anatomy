@@ -270,8 +270,13 @@ describe('agent files on open', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     expect(await opened()).toBeInTheDocument()
     await waitFor(() => expect(asked).toHaveBeenCalledWith(false))
+    // The refresh stops at the answer to that check, so what it would have written comes right after it.
+    await asked.mock.results[0]!.value
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(read.mock.calls.some(([name]) => name === FILES.script)).toBe(false)
-    expect(write).not.toHaveBeenCalled()
+    // Opening a board with no saved layer saves its layer after a short pause. That is not an agent file, and it comes
+    // whenever the pause ends, so only the agent files are counted.
+    expect(helperWrites(write)).toEqual([])
   })
 
   it('keeps a README whose first line the user deleted, on open and on Copy prompt', async () => {
