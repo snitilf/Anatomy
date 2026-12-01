@@ -514,9 +514,9 @@ test.describe('with motion', () => {
     expect(after).toBeGreaterThan(before)
     const [first] = await drawSamples(page)
     expect(first, 'the draw ran').toBeDefined()
-    // The part the draw shows covers the line at the zoom the glide lands on, so the line never stops short.
-    const drawn = first!.from
-    expect(drawn).toBeGreaterThanOrEqual(first!.length * after - 1)
+    // The part the draw hides covers the whole line, in the path's own units: the map zooms with a CSS transform, which
+    // the dash does not follow, so a pattern measured at the zoom would leave the end of the line showing before the draw.
+    expect(first!.from).toBeGreaterThanOrEqual(first!.length - 1)
     // The draw starts once the camera has landed, never during the glide.
     expect(first!.camera).toBe('settled')
   })

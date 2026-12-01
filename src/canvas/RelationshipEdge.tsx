@@ -26,16 +26,16 @@ const dashLengths = (dash: string) =>
     .filter((n) => n > 0)
 
 /**
- * The dash that draws a line of `screen` pixels from its start, and the offset that hides all of it. The line's own dash
+ * The dash that draws a line of `length` units from its start, and the offset that hides all of it. The line's own dash
  * repeats over its whole length and is followed by a gap as long as the line, so moving the offset from `hidden` to 0
  * shows the line from its source in its own dash, and at 0 the pattern is exactly the line's own: nothing snaps at the end.
  */
-function drawPattern(dash: string, screen: number): { pattern: string; hidden: number } {
+function drawPattern(dash: string, length: number): { pattern: string; hidden: number } {
   const unit = dashLengths(dash)
   const period = unit.reduce((sum, n) => sum + n, 0)
-  if (period === 0) return { pattern: `${screen} ${screen}`, hidden: screen }
-  const reps = Math.ceil(screen / period)
-  return { pattern: [...Array.from({ length: reps }, () => unit).flat(), 0, screen].join(' '), hidden: reps * period }
+  if (period === 0) return { pattern: `${length} ${length}`, hidden: length }
+  const reps = Math.ceil(length / period)
+  return { pattern: [...Array.from({ length: reps }, () => unit).flat(), 0, length].join(' '), hidden: reps * period }
 }
 
 /** Puts a revision tab against one side of its label, 2 units off it, at the label's scale. */
@@ -88,10 +88,11 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
     const start = () => {
       watch?.disconnect()
       window.clearTimeout(timer)
-      // The stroke is drawn at its size on screen (`vector-effect: non-scaling-stroke`), so the dash is measured there, at
-      // the zoom the camera landed on.
+      // The map zooms with a CSS transform on the viewport, which `vector-effect: non-scaling-stroke` does not see: the dash
+      // is measured in the path's own units, and the zoom the camera landed on only sets how long the line is on screen.
       const zoom = flow.getState().transform[2]
-      const screen = path.getTotalLength() * zoom
+      const length = path.getTotalLength()
+      const screen = length * zoom
       if (!(screen > 0)) {
         rest()
         path.dataset.drawn = 'done'
@@ -100,7 +101,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       // The dash the line rests in: its kind's, or solid in the far view, which draws the agent's lines solid. It is set
       // as important for the draw, so the far view's own solid rule does not hide the draw.
       const far = nextFar(path.closest('[data-far]') !== null, zoom)
-      const { pattern, hidden } = drawPattern(far ? '' : ownDash.current, screen)
+      const { pattern, hidden } = drawPattern(far ? '' : ownDash.current, length)
       path.style.setProperty('stroke-dasharray', pattern, 'important')
       path.style.removeProperty('visibility')
       draw = path.animate([{ strokeDashoffset: hidden }, { strokeDashoffset: 0 }], { duration: drawMs(screen), easing: drawEase(path), fill: 'none' })
