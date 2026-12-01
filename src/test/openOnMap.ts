@@ -3,19 +3,19 @@ import { expect } from 'vitest'
 import { press } from './press'
 import { must } from '../util/must.ts'
 
-/** The way a person gets from the board to one part now that the sidebar has no list: the Overview page, then the row.
- * The page loads on its own script, so it appears a moment after the tab is pressed. */
+/** The way a person gets from the board to one part: the Overview page, then a double click on the row. A single click
+ * only selects it. The page loads on its own script, so it appears a moment after the tab is pressed. */
 export async function openPart(label: string | RegExp): Promise<HTMLElement> {
   press(screen.getByRole('tab', { name: 'Overview' }))
   const page = await screen.findByTestId('overview')
   const name = typeof label === 'string' ? new RegExp(`^${label}`) : label
   const row = must(
     within(page)
-      .getAllByRole('button', { name })
+      .getAllByRole('option', { name })
       .find((b) => b.dataset.row?.startsWith('part:')),
   )
   row.focus()
-  fireEvent.click(row)
+  fireEvent.doubleClick(row)
   return row
 }
 

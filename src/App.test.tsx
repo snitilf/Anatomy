@@ -66,21 +66,28 @@ describe('App', () => {
     expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Example' })).toBeInTheDocument()
   })
 
-  it('opens the Overview page on the goal, then Start here, then Scope, Parts, and Details', async () => {
+  it('opens the Overview page on the goal, the facts, Needs you when it has content, and the tabs over the parts', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: /How the Claude Code harness works/ }))
     await screen.findByTestId('inspector')
     press(screen.getByRole('tab', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
     const goal = page.getByRole('heading', { level: 1 }).nextElementSibling!
-    const start = page.getByRole('heading', { name: 'Start here' })
-    const scope = page.getByRole('heading', { name: 'Scope' })
-    const parts = page.getByRole('heading', { name: /^Parts/ })
-    const details = page.getByRole('heading', { name: 'Details' })
+    const tabs = page.getByRole('tablist', { name: 'Overview' })
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(before(goal, start)).toBe(true)
-    expect(before(start, parts)).toBe(true)
-    expect(before(scope, details)).toBe(true)
+    expect(before(goal, tabs)).toBe(true)
+    expect(
+      within(tabs)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Parts 10', 'Connections 13', 'Questions 6'])
+    expect(before(tabs, page.getAllByRole('listbox')[0]!)).toBe(true)
+    // Scope and Start here live in the sidebar now, not on the page.
+    expect(page.queryByRole('heading', { name: 'Scope' })).not.toBeInTheDocument()
+    expect(page.queryByRole('heading', { name: 'Start here' })).not.toBeInTheDocument()
+    expect(page.queryByRole('heading', { name: 'Details' })).not.toBeInTheDocument()
+    expect(page.getByText('Revision 1')).toBeInTheDocument()
+    expect(page.getByText('Not sent yet')).toBeInTheDocument()
   })
 
   it('draws the line key button as a key, not a question mark', async () => {

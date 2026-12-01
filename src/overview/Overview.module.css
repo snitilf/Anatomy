@@ -1,173 +1,78 @@
 /*
- * The Overview page. Main column plus a sticky 280px rail when the container reaches 960px, one column below that.
- * Hierarchy comes from scale, weight, and spacing -- no hairlines between sections, and one raised block only for
- * "Needs you" when something waits. Shared controls come from buttons.module.css and rows.module.css.
+ * The Overview page: a dense list, like a project view. It fills the map's column, and the sidebar stays where it is on
+ * the map. Top to bottom: a header (title, goal, a strip of facts), Needs you when something waits, a sticky tab bar, and
+ * one table at a time under a sticky column header.
  *
- * One rule per kind of space, each value in one place:
- * - sections (the header too) are `--section-gap` apart in every column, as the `gap` of their column;
- * - a section heading is one control-high box at its section's top, whether or not it holds a control;
- * - content starts `--heading-gap` under that box, plus `--label-gap` when it starts with text instead of rows;
- * - sub-groups ("Covers", "Does not cover") are `--subgroup-gap` apart, each sub-label `--label-gap` above its list;
- * - a section's last line sits as far above its box as a row's text does, whatever the section ends with: a row
- *   carries that air inside it, so text, the Needs you card, and a link get the rest as `--end-air-text` or `--end-air-link`.
- * Two left edges per column: the column edge (A), and one row lead in (B) for row and bullet text. Two right edges:
- * the column edge, and one row trail in for figures.
+ * The page scrolls, and its 24px side padding is what the full-bleed bars and rows give back with a negative margin, so a
+ * bar, a header, and a hovered row run edge to edge while their text stays on the page's left edge.
+ * Sticky stack, top down: the tab bar (44), the column header (28), a group bar (32).
  */
 .page {
-  --section-gap: var(--space-10);
-  --heading-gap: var(--space-1);
-  --label-gap: var(--space-1);
-  --subgroup-gap: var(--space-4);
-  --end-air-text: calc((var(--row-md) - var(--leading-md)) / 2);
-  --end-air-link: calc((var(--row-md) - var(--control-sm)) / 2);
+  --bleed: var(--space-6);
+  --tab-bar: 44px;
+  --column-header: 28px;
+  --group-bar: 32px;
   position: absolute;
   inset: 0;
-  z-index: 10;
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
-  padding-inline: var(--space-6);
-  container: overview / inline-size;
+  /* No top padding: a sticky bar sticks below its scroll container's padding, so the page's top air is the header's. */
+  padding: 0 var(--bleed) var(--space-12);
   background: var(--bg);
   color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-}
-
-/* The page root takes focus only to hold the keys. It shows no ring, which would run as a line along the sidebar's edge. The rows
- * inside it keep theirs. */
-.page:focus,
-.page:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-.layout {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--section-gap);
-  max-width: 720px;
-  margin: 0 auto;
-  padding: var(--space-12) 0 96px;
   /* A long word wraps instead of widening the page. */
   overflow-wrap: anywhere;
 }
 
-.main,
-.rail {
-  display: contents;
-}
-
-/* A board.json that could not be opened: a quiet notice in the page, a block of the flow above the title, so it never
- * covers the title or the goal. */
-.layout > .problem {
-  order: 0;
-  grid-column: 1 / -1;
-  width: 100%;
+.page:focus,
+.page:focus-visible {
+  outline: none;
+  /* The page takes focus so keys reach it. Its ring would draw on the side where the sidebar is. */
   box-shadow: none;
 }
 
-/* Narrow and phone order: Head, Needs you, Start here, Scope, Parts, Connections, Open questions, Details. */
-.head {
-  order: 1;
+/* A board.json that could not be opened: a quiet notice above the title, so it never covers the title or the goal. */
+.problem {
+  width: 100%;
+  margin-top: var(--space-5);
+  box-shadow: none;
 }
 
-.section[data-section='needs'] {
-  order: 2;
-}
-
-.section[data-section='start'] {
-  order: 3;
-}
-
-.section[data-section='scope'] {
-  order: 4;
-}
-
-.section[data-section='parts'] {
-  order: 5;
-}
-
-.section[data-section='between'] {
-  order: 6;
-}
-
-.section[data-section='questions'] {
-  order: 7;
-}
-
-.section[data-section='details'] {
-  order: 8;
-}
-
-@container overview (min-width: 960px) {
-  .layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    column-gap: var(--space-12);
-    align-items: start;
-    max-width: 1040px;
-  }
-
-  .main,
-  .rail {
-    display: flex;
-    flex-direction: column;
-    gap: var(--section-gap);
-    min-width: 0;
-  }
-
-  /* The rail's first heading and the title start on one line, and the title's capitals sit 2px higher in its taller
-   * line (24/30 against 15/22 in a 28px box), so the main column steps down by that much to put both on one cap line. */
-  .main {
-    padding-top: 2px;
-  }
-
-  .rail {
-    position: sticky;
-    top: var(--space-12);
-  }
-}
-
-@media (max-width: 760px) {
-  .page {
-    padding-inline: var(--space-4);
-  }
-
-  .layout {
-    padding: var(--space-6) 0 96px;
-  }
-}
-
-/* Header: 24/30 title, 15/22 goal capped at 68ch and four lines, quiet meta line of jump links. */
+/* Header: a 20/26 title, a 13/20 goal on two lines, and one row of facts. */
 .head {
   display: grid;
   justify-items: start;
-  gap: var(--space-2);
+  padding-top: var(--space-5);
+}
+
+.problem + .head {
+  padding-top: var(--space-4);
 }
 
 .title {
   margin: 0;
   color: var(--fg);
-  font-size: var(--text-2xl);
-  line-height: var(--leading-2xl);
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-title);
   text-wrap: balance;
 }
 
 .goal {
-  margin: 0;
-  max-width: var(--measure);
+  margin: var(--space-1) 0 0;
+  max-width: 80ch;
   color: var(--fg-2);
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
   text-wrap: pretty;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
 }
 
@@ -177,68 +82,79 @@
   line-clamp: unset;
 }
 
-.metaLine {
+.more {
+  margin-left: calc(var(--space-1) * -1);
+}
+
+.props {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  padding-bottom: var(--end-air-link);
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-2);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
 
-.metaLink {
-  margin-inline: calc(var(--space-1) * -1);
+.prop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--leading-sm);
+}
+
+.prop > svg {
+  flex: none;
+  color: var(--icon);
+}
+
+.props .propLink {
+  height: auto;
+  min-height: 0;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  font-size: inherit;
+  line-height: inherit;
   font-weight: var(--weight-regular);
-}
-
-.sep {
-  margin-inline: var(--space-1);
-  color: var(--fg-3);
-}
-
-.more {
-  margin-top: var(--space-1);
-  margin-left: calc(var(--space-1) * -1);
-}
-
-/* A link carries its own air, as a row does, so a section that starts with one starts it right under the heading. */
-.heading + .more {
-  margin-top: 0;
-}
-
-.num {
 }
 
 .quiet {
   color: var(--fg-3);
 }
 
-/* Sections: the gap of their column keeps them apart, so a section has no outer margin. */
-.section {
-  scroll-margin-top: var(--space-4);
+.count {
+  color: var(--fg-3);
+  font-weight: var(--weight-regular);
 }
 
-/* A section heading: 15/22 semibold, centered in a box as high as a medium control, so the Parts heading, which holds
- * the filter, sits exactly where every other heading does. */
-.heading {
-  box-sizing: border-box;
-  min-height: var(--control-md);
-  margin: 0 0 var(--heading-gap);
-  padding-block: calc((var(--control-md) - var(--leading-lg)) / 2);
-  color: var(--fg);
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-heading);
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Needs you: one raised block, only when something waits. */
+.needs {
+  margin-top: var(--space-4);
 }
 
 /* Needs you leads with a coral dot: what waits for the user. The dot hangs in the margin so the words stay on the column edge,
- * and it is round, so it never reads as a square group swatch. */
+ * and it is round, so it never reads as a square group swatch. The page's 24px side gutter keeps it from being clipped. */
 .needsHeading {
   position: relative;
+  margin: 0 0 var(--space-1);
+  color: var(--fg);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-semibold);
 }
 
 .needsDot {
@@ -252,39 +168,6 @@
   background: var(--attention);
 }
 
-.count {
-  color: var(--fg-3);
-  font-weight: var(--weight-regular);
-}
-
-.sub {
-  margin: 0 0 var(--label-gap);
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-}
-
-/* A track that can shrink, so a long name ends in an ellipsis. */
-.list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Rows outside the raised card bleed 8px outward so row text aligns with the column edge. A row's text keeps the air
- * of a one-line row above and below it, so a title that wraps to two lines is not pressed against its neighbors. */
-.bleedRow {
-  width: calc(100% + var(--space-4));
-  margin-inline: calc(var(--space-2) * -1);
-  padding-block: calc((var(--size) - var(--leading-md)) / 2);
-}
-
-/* The one raised block on the page: Needs you, only when something waits. Inside a box the box is the edge: the ring
- * takes no room, so the card's padding plus the row's puts every glyph and word 12 in from it. */
 .needsCard {
   padding: var(--space-1);
   border-radius: var(--radius-md);
@@ -292,28 +175,9 @@
   box-shadow: inset 0 0 0 1px var(--border);
 }
 
-/* The ring is drawn ink, so a section that ends with the card keeps a row's air under it. */
-.needsCard:last-child {
-  margin-bottom: var(--end-air-text);
-}
-
 /* A state glyph takes the row's 12px glyph slot, as a row icon does. */
 .needsCard svg[data-state] {
   margin-inline: -1px;
-}
-
-.icon {
-  flex: none;
-  color: var(--fg-3);
-}
-
-.yoursIcon {
-  color: var(--yours);
-}
-
-.grow {
-  flex: 1;
-  min-width: 0;
 }
 
 .lineStatic {
@@ -337,65 +201,35 @@
 
 .note {
   margin: var(--space-2) 0 0;
-  padding-bottom: var(--end-air-text);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   text-wrap: pretty;
 }
 
-/* Details rows in the rail (or at the bottom on narrow windows): a line of text with 4px of air above and below, at
- * every pointer, since a row of facts is not a control. A row that holds a link is as tall as the link. */
-.details {
-  display: grid;
-  margin: 0;
-}
-
-.detail {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--space-2);
-  min-height: calc(var(--leading-md) + 2 * var(--space-1));
-}
-
-.detail dt {
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  letter-spacing: var(--tracking-label);
-}
-
-.detail dd {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-2);
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-}
-
-/* Parts: the heading row holds the quiet filter, which is as high as the heading box, so the row is too. */
-.headRow {
+/* The tab bar: sticks to the top of the page, with the tabs on the left and the filter on the right. */
+.tabBar {
+  position: sticky;
+  z-index: 4;
+  top: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--heading-gap);
-}
-
-.headRow .heading {
-  flex: 1;
-  margin: 0;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  height: var(--tab-bar);
+  margin: var(--space-4) calc(var(--bleed) * -1) 0;
+  padding-inline: var(--bleed);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 
 .filter {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  flex: 0 1 200px;
+  flex: 0 1 220px;
   min-width: 0;
+  margin-left: auto;
   height: var(--control-md);
   padding: 0 var(--space-2);
   border: 1px solid var(--border-strong);
@@ -451,109 +285,128 @@
   }
 }
 
-@media (max-width: 760px) {
-  .filter input {
-    font-size: 16px;
-  }
-}
-
 .empty {
   margin: 0;
-  padding-block: var(--label-gap) var(--end-air-text);
+  padding: var(--space-3) 0;
   color: var(--fg-3);
 }
 
 /*
- * The Parts table: the column header and every row are separate grids on one set of tracks, so each column keeps one
- * left and one right edge from the header down. The name track is 200 on every board, wide enough for a long name,
- * so the summary yields before a name does, and a name cell keeps one gap of air on its right, so a name ends 16
- * before its summary while every other column is 8 apart. Each figure column holds an icon and three digits and its
- * header word with room to spare, and the trailing slot after them puts the last figure one trail inside the column
- * edge (R - 20).
- * The column header sticks to the top of the page, and each group head sticks under it.
+ * A table: the column header and every row are grids on the same tracks (`--cols`, set by the table), so a column keeps
+ * its edges from the header down. The header, the group bars, and the rows are full-bleed.
  */
-.parts {
-  --parts-name: 200px;
-  --parts-figure: 40px;
-  --parts-lesson: 44px;
-  --parts-columns: var(--parts-name) minmax(0, 1fr) var(--parts-lesson) var(--parts-figure) var(--parts-figure) calc(var(--row-trail) - var(--space-2));
-  --parts-header: var(--space-6);
+.table {
+  --gap: var(--space-3);
 }
 
-.partsHeader,
-.part {
+.columnHeader,
+.row {
   display: grid;
-  grid-template-columns: var(--parts-columns);
-  column-gap: var(--space-2);
+  grid-template-columns: var(--cols);
+  column-gap: var(--gap);
   align-items: center;
-  padding-left: calc(var(--space-2) + var(--row-lead));
-  padding-right: var(--space-2);
+  box-sizing: border-box;
+  margin-inline: calc(var(--bleed) * -1);
+  padding-inline: var(--bleed);
 }
 
-/* Both sticky heads span the rows that pass under them, and cover the side overhang of a focused row's ring too. */
-.partsHeader,
-.groupHead {
-  box-shadow:
-    calc(var(--ring-width) * -1) 0 var(--bg),
-    var(--ring-width) 0 var(--bg);
-}
-
-.partsHeader {
+.columnHeader {
   position: sticky;
   z-index: 3;
-  top: 0;
-  width: calc(100% + var(--space-4));
-  margin-inline: calc(var(--space-2) * -1);
-  box-sizing: border-box;
-  min-height: var(--parts-header);
+  top: var(--tab-bar);
+  height: var(--column-header);
   background: var(--bg);
+  border-bottom: 1px solid var(--border);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
+  font-weight: var(--weight-regular);
   white-space: nowrap;
-}
-
-/* A row brought into view by a key or by focus lands below the two sticky heads, and above the page bottom, with
- * room for its focus ring on both sides. */
-.part {
-  scroll-margin-block: calc(var(--parts-header) + var(--row-md) + var(--space-1)) var(--space-1);
-  /* A summary that wraps grows the row, and the name, the figures, and the arrow stay on its first line. */
-  align-items: start;
-}
-
-.part > svg:last-of-type {
-  margin-top: calc((var(--leading-md) - 12px) / 2);
 }
 
 .colRight {
   text-align: right;
 }
 
-/* A group: its header sticks to the top of the page while its rows scroll under it. */
 .group {
   position: relative;
 }
 
-.groupHead {
+/* A group bar: a neutral step under the label, and the hue of the group in its swatch only. It sticks under the column header while its rows pass. */
+.groupBar {
   position: sticky;
   z-index: 2;
-  top: var(--parts-header);
-  margin: 0 calc(var(--space-2) * -1);
-  padding-inline: var(--space-2);
-  background: var(--bg);
+  top: calc(var(--tab-bar) + var(--column-header));
+  height: var(--group-bar);
+  box-sizing: border-box;
+  margin: 0 calc(var(--bleed) * -1);
+  padding: 0;
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
   font-size: var(--text-md);
+  line-height: var(--leading-md);
   font-weight: var(--weight-medium);
 }
 
-.groupToggle {
-  scroll-margin-block: calc(var(--parts-header) + var(--space-1)) var(--space-1);
-  color: var(--fg-2);
+/* The user's own new parts keep amber, and carry no hue: an amber step under the bar, an amber swatch, and the amber word. */
+.groupBar[data-tone='yours'] {
+  --group-line: var(--yours);
+  background: color-mix(in srgb, var(--yours) 14%, var(--bg));
+  color: var(--yours-text);
 }
 
-.group[data-yours] .groupToggle {
-  color: var(--yours-text);
+/* Parts with no group have no hue: their swatch is an outline. */
+.groupBar:not([data-hue], [data-tone]) .swatch {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--fg-4);
+}
+
+/* Opaque, so rows do not show through the bar as they pass under it. */
+.groupBar[data-tone='plain'] {
+  background: linear-gradient(var(--hover), var(--hover)), var(--bg);
+}
+
+.groupToggle {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--bleed);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-margin-block: calc(var(--tab-bar) + var(--column-header)) var(--space-1);
+}
+
+.groupToggle:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
+}
+
+.groupBar:not([data-tone='yours']) .groupToggle {
+  color: var(--fg);
+}
+
+.chevron {
+  flex: none;
+  color: var(--fg-3);
+}
+
+.groupToggle[aria-expanded='true'] .chevron {
+  rotate: 90deg;
+}
+
+.swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--group-line);
 }
 
 .groupLabel {
@@ -567,35 +420,84 @@
   flex: none;
 }
 
-.partName {
-  display: flex;
-  align-items: center;
-  min-height: var(--leading-md);
-  gap: var(--space-1);
-  min-width: 0;
-  padding-right: var(--space-2);
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.partTitle {
+/* A row is one line, with a hairline under it. Hover fills it across the page; a selected row takes the accent tint. */
+.row {
+  position: relative;
+  min-height: 36px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg);
+  cursor: default;
+  scroll-margin-block: calc(var(--tab-bar) + var(--column-header) + var(--group-bar) + var(--space-1)) var(--space-1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--hover);
+  }
+}
+
+.row[aria-selected='true'],
+.row[aria-selected='true']:hover {
+  background: var(--accent-tint);
+}
+
+.row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
+}
+
+/* What the user made keeps its amber bar. */
+.row[data-yours]::before {
+  content: '';
+  position: absolute;
+  inset-block: 4px;
+  left: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--yours);
+}
+
+.cellName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+
+.ellipsis,
+.cellSummary,
+.cellText,
+.cellKind {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A summary takes the room of its column over two lines before it is cut, and its row grows to fit. */
-.partSummary {
-  min-width: 0;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  /* The small first line sits centered in the name's line. */
-  margin-block: calc((var(--leading-md) - var(--leading-sm)) / 2);
+.cellSummary,
+.cellText {
+  color: var(--fg-2);
+}
+
+.cellText {
+  color: var(--fg);
+}
+
+.cellKind {
   color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+}
+
+.cellKind[data-yours] {
+  color: var(--yours-text);
 }
 
 .sourceMark {
@@ -607,9 +509,8 @@
 .slot {
   display: inline-flex;
   align-items: center;
-  min-height: var(--leading-md);
   justify-content: flex-end;
-  gap: 2px;
+  gap: var(--space-1);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -620,59 +521,67 @@
   color: var(--yours-text);
 }
 
-.figure {
+/*
+ * Interim, until redesign task O3: the Connections and Questions tabs still show the old lists in one 720px column.
+ * O3 replaces them with tables and deletes this block.
+ */
+.interim {
+  --section-gap: var(--space-10);
+  --heading-gap: var(--space-1);
+  --label-gap: var(--space-1);
+  --subgroup-gap: var(--space-4);
+  --end-air-text: calc((var(--row-md) - var(--leading-md)) / 2);
+  --end-air-link: calc((var(--row-md) - var(--control-sm)) / 2);
+  max-width: 720px;
+  padding-top: var(--space-6);
 }
 
-/* On a phone the summary drops under the name, and the column header hides, so the group heads stick to the top. */
-@media (max-width: 760px) {
-  .parts {
-    --parts-header: 0px;
-  }
-
-  .partsHeader {
-    display: none;
-  }
-
-  .part {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'title notes'
-      'summary summary';
-    align-content: center;
-    row-gap: 0;
-    padding-block: var(--space-2);
-  }
-
-  .partName {
-    grid-area: title;
-    padding-right: 0;
-  }
-
-  .partSummary {
-    grid-area: summary;
-    margin-block: 0;
-  }
-
-  .slot[data-slot='notes'] {
-    grid-area: notes;
-  }
-
-  .slot[data-slot='lesson'],
-  .slot[data-slot='open'],
-  .part > svg:last-of-type {
-    display: none;
-  }
+/* Sections: the gap of their column keeps them apart, so a section has no outer margin. */
+.section {
+  scroll-margin-top: var(--space-4);
 }
-
+/* A section heading: 15/22 semibold, centered in a box as high as a medium control, so the Parts heading, which holds
+ * the filter, sits exactly where every other heading does. */
+.heading {
+  box-sizing: border-box;
+  min-height: var(--control-md);
+  margin: 0 0 var(--heading-gap);
+  padding-block: calc((var(--control-md) - var(--leading-lg)) / 2);
+  color: var(--fg);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
+}
+.sub {
+  margin: 0 0 var(--label-gap);
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+}
+/* Rows outside the raised card bleed 8px outward so row text aligns with the column edge. A row's text keeps the air
+ * of a one-line row above and below it, so a title that wraps to two lines is not pressed against its neighbors. */
+.bleedRow {
+  width: calc(100% + var(--space-4));
+  margin-inline: calc(var(--space-2) * -1);
+  padding-block: calc((var(--size) - var(--leading-md)) / 2);
+}
+.icon {
+  flex: none;
+  color: var(--fg-3);
+}
+.yoursIcon {
+  color: var(--yours);
+}
 /* Between groups. */
 .pair {
   gap: var(--space-2);
 }
-
 .pairItem {
   position: relative;
 }
-
 /* The button that shows a pair on the map sits centered on its row's trailing slot, which the row holds empty, so the
  * pair's count ends on the same edge as every other figure. */
 .mapButton {
@@ -680,7 +589,6 @@
   top: calc((var(--row-md) - var(--control-sm)) / 2);
   right: calc((var(--row-trail) - var(--space-2)) / 2 - var(--control-sm) / 2);
 }
-
 .pairEnds {
   display: flex;
   align-items: center;
@@ -688,18 +596,15 @@
   flex: 1;
   min-width: 0;
 }
-
 .pairEnds > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .connection {
   padding-left: calc(var(--space-2) + var(--row-lead));
 }
-
 .connMeta {
   flex: none;
   max-width: 50%;
@@ -710,20 +615,16 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
-
 .pair[data-yours] .count {
   color: var(--yours-text);
 }
-
 /* A list's own link puts its text on the column edge, like every other link on the page. */
 .showMoreRow > button {
   margin-inline: calc(var(--space-1) * -1);
 }
-
 .showMoreRow:last-child {
   padding-bottom: var(--end-air-link);
 }
-
 /* Sub-groups of Scope and Open questions. */
 .subgroups {
   display: grid;
@@ -732,7 +633,6 @@
   /* Padding, not margin: a margin would collapse into the heading's. */
   padding-top: var(--label-gap);
 }
-
 /* Bullet text starts one row lead in, and the dot sits centered in the glyph slot, like a row's icon, on the x-height
  * of the first line. The list keeps the goal's reading measure. */
 .bullets {
@@ -746,21 +646,13 @@
   color: var(--fg-2);
   text-wrap: pretty;
 }
-
 .bullets li {
   position: relative;
 }
-
 /* The end of a section, when it ends with a list or a list's own link: the air a row would have under its text. */
 .subgroups:last-child > :last-child > .bullets:last-child {
   padding-bottom: var(--end-air-text);
 }
-
-.subgroups:last-child > :last-child > .more:last-child,
-.section > .more:last-child {
-  margin-bottom: var(--end-air-link);
-}
-
 /* The part an item is about sits under its text, a link to that part on the map, on the bullet text's edge. */
 .about {
   display: flex;
@@ -768,7 +660,6 @@
   margin-left: calc(var(--space-1) * -1);
   color: var(--fg-3);
 }
-
 /* A long name is cut inside the link, so the link never widens the page. */
 .aboutLabel {
   min-width: 0;
@@ -776,12 +667,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* A section that ends with an item's link keeps the air a link has under it, in place of the air of a last line of text. */
-.subgroups:last-child > :last-child > .bullets:last-child:has(> li:last-child > .about) {
-  padding-bottom: var(--end-air-link);
-}
-
 .bullets li::before {
   content: '';
   position: absolute;
@@ -791,4 +676,17 @@
   height: 4px;
   border-radius: 50%;
   background: var(--fg-3);
+}
+
+.interim .more {
+  margin-top: var(--space-1);
+}
+
+.subgroups:last-child > :last-child > .more:last-child,
+.section > .more:last-child {
+  margin-bottom: var(--end-air-link);
+}
+
+.subgroups:last-child > :last-child > .bullets:last-child:has(> li:last-child > .about) {
+  padding-bottom: var(--end-air-link);
 }
