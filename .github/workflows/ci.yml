@@ -100,9 +100,16 @@ jobs:
           if-no-files-found: ignore
 
   # WebKit and Firefox run the journey and the folder bridge tests. It starts at once, next to the shards, so it is not on the critical path.
+  # It runs in the Playwright image, which holds WebKit, Firefox and their system packages, so nothing is installed from the Ubuntu mirror or the browser CDN.
+  # A stalled mirror download used to use up the whole job limit. Keep the image tag equal to the @playwright/test version in package.json.
   e2e-browsers:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -110,31 +117,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The browser files depend only on the Playwright version, so they are cached by it. A cache hit installs the system packages only.
-      - name: Read the Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
-      - name: Cache WebKit and Firefox
-        id: browsers
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-webkit-firefox
-      # A download that stalls is stopped after 90 seconds and tried again, so it cannot use up the whole job limit.
-      # The system packages come from the Ubuntu mirror, so a stalled apt-get is stopped too, or the second try would wait on its lock.
-      - name: Install WebKit and Firefox
-        env:
-          CACHE_HIT: ${{ steps.browsers.outputs.cache-hit }}
-        run: |
-          if [ "$CACHE_HIT" = true ]; then install='npx playwright install-deps webkit firefox'; else install='npx playwright install --with-deps webkit firefox'; fi
-          for attempt in 1 2; do
-            timeout -k 5 90 $install && exit 0
-            echo "::warning::Attempt $attempt of '$install' failed or stalled."
-            sudo pkill -x apt-get || true
-            sudo pkill -f /usr/lib/apt/methods || true
-            sudo dpkg --configure -a || true
-          done
-          exit 1
       - name: Browser tests
         run: npm run test:browsers
       - name: Upload browser results

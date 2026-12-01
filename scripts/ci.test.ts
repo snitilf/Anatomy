@@ -69,15 +69,11 @@ describe('the CI workflow', () => {
     for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
   })
 
-  it('caches the WebKit and Firefox install by Playwright version, and retries a stalled download', () => {
+  it('runs WebKit and Firefox in the Playwright image of the installed version, so no download can stall the job', () => {
     const text = job('e2e-browsers')
-    expect(text).toMatch(/uses: actions\/cache@[0-9a-f]{40}/)
-    expect(text).toMatch(/path: ~\/\.cache\/ms-playwright/)
-    expect(text).toMatch(/key: playwright-.*steps\.playwright\.outputs\.version/)
-    expect(text).toMatch(/npx playwright install-deps webkit firefox/)
-    expect(text).toMatch(/timeout -k 5 90 \$install/)
-    expect(text).toMatch(/sudo pkill -x apt-get/)
-    expect(text).toMatch(/for attempt in 1 2/)
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> }
+    expect(text).toContain(`image: mcr.microsoft.com/playwright:v${pkg.devDependencies['@playwright/test']}-noble`)
+    expect(text).not.toMatch(/playwright install/)
     expect(text).toMatch(/^ {4}timeout-minutes: 5$/m)
   })
 })
