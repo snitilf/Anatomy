@@ -545,10 +545,12 @@ export const COMMANDS: readonly Command[] = [
         c.dispatch({ type: 'select', selection: row })
         showView(c.uiApi, c.state.board?.id, 'map')
       }
+      // A sidebar that was shut, or on another tab, has no note field yet: the ask comes after it mounts.
+      const ready = (onMid() ? c.ui.drawer : c.ui.sidebar.open) && c.ui.tab === 'details'
       c.uiApi.setSidebarOpen(true)
       c.uiApi.setTab('details')
       // After the map is in front and the note field is there for the part.
-      if (row) requestAnimationFrame(() => c.uiApi.askComposer())
+      if (row || !ready) requestAnimationFrame(() => c.uiApi.askComposer())
       else c.uiApi.askComposer()
     },
   },
