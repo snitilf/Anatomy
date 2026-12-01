@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { lastInputWasKeyboard } from '../app/inputMode'
+import { Kbd } from '../app/Kbd'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
 import { useCommand, useCommands, type CommandView } from '../commands/context'
 import { currentStep } from './step'
 import styles from './WalkthroughBar.module.css'
 
-/** Previous and Close: quiet icon buttons. A button that is off keeps its place and its focus. */
+/** Previous: a quiet icon button. A button that is off keeps its place and its focus. */
 function IconStep({ view, label, disabled }: { view: CommandView; label: string; disabled?: boolean }) {
   const Icon = view.command.icon
   return (
@@ -123,10 +124,26 @@ export function WalkthroughBar() {
         ) : (
           <p className={styles.title}>{step.scenario.title}</p>
         )}
-        <IconStep view={previous} label="Previous" disabled={step.index === 0} />
         <p className={styles.count} aria-live="polite">
-          Step {step.index + 1} of {total}
+          <span className="sr-only">
+            Step {step.index + 1} of {total}
+          </span>
+          <span aria-hidden="true">
+            {step.index + 1} / {total}
+          </span>
         </p>
+        {/* The key cap is the button: it shows the key that does the same. */}
+        <Tip label="Close walkthrough" side="top">
+          <button
+            type="button"
+            className={clsx(buttons.button, buttons.quiet, buttons.small, styles.esc)}
+            aria-label="Close walkthrough"
+            onClick={() => close.run()}
+          >
+            <Kbd hidden>Esc</Kbd>
+          </button>
+        </Tip>
+        <IconStep view={previous} label="Previous" disabled={step.index === 0} />
         {/* One button for the main action, so it keeps its place and its focus from the first step to the last. */}
         <Tip label={last ? 'Done' : 'Next'} keys={(last ? close : next).shortcut} side="top" consumeReturnFocus={quietFocus}>
           <button
@@ -145,7 +162,6 @@ export function WalkthroughBar() {
             )}
           </button>
         </Tip>
-        <IconStep view={close} label="Close" />
       </div>
     </section>
   )
