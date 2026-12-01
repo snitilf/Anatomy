@@ -162,6 +162,19 @@ for (const win of WINDOWS) {
       await expect(drawer(page)).toHaveAttribute('inert')
     })
 
+    test('Escape closes the drawer over the Overview and gives focus back to the page', async ({ page }) => {
+      await open(page, HARNESS)
+      await page.getByRole('tab', { name: 'Overview' }).click()
+      await expect(page.getByTestId('overview')).toBeVisible()
+      await page.keyboard.press(']')
+      await expect(drawer(page)).toBeVisible()
+      await rested(page)
+      await expect(drawer(page).getByRole('heading', { level: 2 })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(drawer(page)).toBeHidden()
+      await expect(page.getByTestId('overview')).toBeFocused()
+    })
+
     test('Escape closes the drawer and keeps the part, then clears it, and focus goes back to the toggle', async ({ page }) => {
       await open(page, HARNESS)
       await card(page, 'you').click()

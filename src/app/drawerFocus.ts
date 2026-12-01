@@ -34,8 +34,8 @@ export function takeQuiet(key: string) {
 /** Call before the drawer closes, while it is still in reach: focus inside it goes back to the opener, the selected card, or the toggle. */
 export function leaveDrawer() {
   if (!document.activeElement?.closest(DRAWER)) return
-  const target = opener?.isConnected
-    ? opener
-    : (document.querySelector<HTMLElement>('.react-flow__node.selected') ?? document.querySelector<HTMLElement>('button[aria-controls="sidebar"]'))
+  // The map is inert under the Overview, so a selected card there is no place to send focus.
+  const card = document.querySelector<HTMLElement>('.react-flow__node.selected')
+  const target = opener?.isConnected ? opener : card && !card.closest('[inert]') ? card : document.querySelector<HTMLElement>('button[aria-controls="sidebar"]')
   target?.focus({ preventScroll: true })
 }

@@ -355,14 +355,14 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   {
-    // At mid width Escape closes the drawer first, and clears the selection on the next press.
+    // At mid width Escape closes the drawer first, and clears the selection on the next press. The drawer is the same on the Overview.
     id: 'sidebar.close',
     group: 'View',
     label: 'Hide sidebar',
     icon: PanelRight,
     keys: ['Escape'],
     unlisted: true,
-    enabled: (c) => onMap(c) && onMid() && c.ui.drawer && !playing(c),
+    enabled: (c) => hasBoard(c) && onMid() && c.ui.drawer && !playing(c),
     run: (c) => {
       leaveDrawer()
       c.uiApi.setSidebarOpen(false)
