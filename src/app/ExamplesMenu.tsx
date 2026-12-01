@@ -21,7 +21,9 @@ export function ExampleList({ onChosen }: { onChosen?: () => void }) {
             }}
           >
             <BookOpen className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-            <span className={styles.itemTitle}>{example.title}</span>
+            <span className={styles.itemTitle} title={example.title}>
+              {example.title}
+            </span>
           </button>
         </li>
       ))}
