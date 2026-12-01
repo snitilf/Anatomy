@@ -52,3 +52,19 @@ export function showPair(boardId: string, a: string, b: string): void {
   memory.scroll = 0
   memory.reveal = false
 }
+
+const tabListeners = new Set<(tab: Memory['tab']) => void>()
+
+/** Brings a table to the front, for the page that shows it. Another tab ends the narrowing to a pair, as the tab bar does. */
+export function showOverviewTab(boardId: string, tab: Memory['tab']): void {
+  const memory = overviewMemory(boardId)
+  if (memory.tab !== tab) memory.between = undefined
+  memory.tab = tab
+  for (const listener of tabListeners) listener()
+}
+
+/** Calls `listener` after a command brought a table to the front, so the page reads the tab from memory. Returns the way to stop. */
+export function onOverviewTab(listener: () => void): () => void {
+  tabListeners.add(listener)
+  return () => void tabListeners.delete(listener)
+}

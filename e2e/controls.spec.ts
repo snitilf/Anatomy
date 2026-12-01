@@ -535,7 +535,10 @@ test.describe('with a fine pointer', () => {
     await expect(menu).toBeVisible()
     const input = menu.getByRole('combobox')
     await input.fill('Go to')
-    await expect(menu.getByRole('option', { name: /^Go to Board/ })).toBeVisible()
+    await expect(menu.getByRole('option', { name: /^Go to Overview/ })).toBeVisible()
+    await input.fill('Clear')
+    await expect(menu.getByRole('option', { name: /^Clear selection/ })).toBeVisible()
+    await input.fill('Go to')
     await expect(menu.getByRole('option', { name: /^Go to Overview/ })).toBeVisible()
     await page.keyboard.press('Escape')
 

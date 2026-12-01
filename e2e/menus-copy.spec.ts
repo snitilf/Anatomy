@@ -370,3 +370,44 @@ test('under reduced motion the Open menu opens at its end state', async ({ page 
     'the recent title at the shared edge',
   )
 })
+
+test.describe('the key review', () => {
+  test('Cmd+S says everything is saved, and no browser dialog or download opens', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, BOARDS[0].file)
+    const opened: string[] = []
+    page.on('download', () => opened.push('download'))
+    page.on('dialog', (dialog) => {
+      opened.push('dialog')
+      void dialog.dismiss()
+    })
+    await page.keyboard.press('ControlOrMeta+s')
+    await expect(page.getByText('Anatomy saves every change.')).toBeVisible()
+    // The same from a text field.
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('dialog', { name: 'Command menu' }).getByRole('combobox').press('ControlOrMeta+s')
+    expect(opened).toEqual([])
+  })
+
+  test('/ opens the command menu on the map, and types a slash in a field', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, BOARDS[0].file)
+    const menu = page.getByRole('dialog', { name: 'Command menu' })
+    await page.keyboard.press('/')
+    await expect(menu).toBeVisible()
+    await menu.getByRole('combobox').press('/')
+    await expect(menu.getByRole('combobox')).toHaveValue('/')
+  })
+
+  test('the command menu names the way back Clear selection', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, BOARDS[0].file)
+    await page.locator('.react-flow__node-card').first().click()
+    await page.keyboard.press('ControlOrMeta+k')
+    const menu = page.getByRole('dialog', { name: 'Command menu' })
+    await menu.getByRole('combobox').fill('Clear')
+    await expect(menu.getByRole('option', { name: /^Clear selection/ })).toBeVisible()
+    await menu.getByRole('combobox').fill('Go to Board')
+    await expect(menu.getByRole('option', { name: /^Go to Board/ })).toHaveCount(0)
+  })
+})

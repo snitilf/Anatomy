@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight, CircleDashed, Diff, Eye, GitCommitHorizontal, Search, Send, X } from 'lucide-react'
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { WatchedPath } from '../app/WatchBadge'
 import { useWatched } from '../app/watched'
@@ -22,7 +22,7 @@ import { StatusGlyph } from '../status/StatusGlyph'
 import type { ItemState } from '../status/state'
 import { useOverviewActions } from './actions'
 import { ConnectionsSection } from './ConnectionsSection'
-import { overviewMemory, rememberRow, rememberScroll } from './memory'
+import { onOverviewTab, overviewMemory, rememberRow, rememberScroll } from './memory'
 import { changeCounts, changeLine, isGoalClamped, partGroups, plural, questionGroups, responseLine, type PartFilter } from './model'
 import styles from './Overview.module.css'
 import { PartsSection } from './PartsSection'
@@ -39,7 +39,6 @@ interface Need {
 
 type Tab = 'parts' | 'connections' | 'questions'
 
-const TABS: readonly Tab[] = ['parts', 'connections', 'questions']
 const LESSON_SET: ReadonlySet<string> = new Set(LESSON_IDS)
 const SELECTABLE: ReadonlySet<string> = new Set(['component', 'proposal', 'relationship', 'link'])
 
@@ -88,6 +87,18 @@ export function OverviewPage() {
     overviewMemory(boardId).tab = next
     setTabState(next)
   }
+
+  // The tab commands (keys 1, 2, 3) bring a table to the front. The row that had focus is about to go, so the page keeps it for the next key.
+  useEffect(
+    () =>
+      onOverviewTab(() => {
+        const memory = overviewMemory(boardId)
+        setTabState(memory.tab)
+        setBetweenState(memory.between)
+        page.current?.focus({ preventScroll: true })
+      }),
+    [boardId],
+  )
 
   // Back at the page: the scroll position returns, and focus goes to the row the user left from.
   useLayoutEffect(() => {
@@ -159,15 +170,6 @@ export function OverviewPage() {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const target = event.target as HTMLElement
     if (target.matches('input, textarea, [contenteditable="true"]')) return
-    const index = ['1', '2', '3'].indexOf(event.key)
-    if (index >= 0 && !event.shiftKey) {
-      const next = TABS[index]
-      if (!next) return
-      setTab(next)
-      // The row that had focus is about to go, so the page keeps it for the next key.
-      page.current?.focus({ preventScroll: true })
-      return
-    }
     if (event.key === 'Escape') {
       if (selection) dispatch({ type: 'select', selection: undefined })
       return

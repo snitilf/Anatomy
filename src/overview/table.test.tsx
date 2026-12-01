@@ -4,7 +4,7 @@ import { AppStoreContext, createAppStore, type AppStoreApi } from '../app/store'
 import { refundBoard } from '../layer/testBoards'
 import { Shellless } from '../test/Shellless'
 import { OverviewPage } from './OverviewPage'
-import { overviewMemory } from './memory'
+import { overviewMemory, showOverviewTab } from './memory'
 
 function mount(): AppStoreApi {
   const store = createAppStore()
@@ -66,15 +66,15 @@ describe('the Parts table', () => {
     expect(rows().filter((r) => r.getAttribute('aria-selected') === 'true')).toHaveLength(0)
   })
 
-  it('switches tabs with 1, 2 and 3 and gives the page the focus', () => {
+  it('switches tabs from the tab commands (keys 1, 2, 3) and gives the page the focus', () => {
     mount()
     const page = screen.getByTestId('overview')
     const first = rows()[0]!
     act(() => first.focus())
-    fireEvent.keyDown(first, { key: '2' })
+    act(() => showOverviewTab('', 'connections'))
     expect(screen.getByRole('tab', { name: /^Connections/ })).toHaveAttribute('aria-selected', 'true')
     expect(page).toHaveFocus()
-    fireEvent.keyDown(page, { key: '1' })
+    act(() => showOverviewTab('', 'parts'))
     expect(screen.getByRole('tab', { name: /^Parts/ })).toHaveAttribute('aria-selected', 'true')
     expect(within(page).getAllByRole('listbox').length).toBeGreaterThan(0)
   })

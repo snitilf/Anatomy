@@ -237,6 +237,36 @@ test('a mark is selected, moved, and deleted, and undo brings it back', async ({
   await expect(mark).toHaveCount(1)
 })
 
+test('C puts the cursor in the Note field of a mark, also while the pen is in hand', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openFolder(page, 'e2e/fixtures/url-shortener.board.json')
+  const map = await boxOf(page, '.react-flow')
+  const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
+  await page.keyboard.press('o')
+  await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
+  await expect(page.locator('[data-mark]')).toHaveAttribute('data-selected', 'true')
+  await expect(note).not.toBeFocused()
+  await page.keyboard.press('c')
+  await expect(note).toBeFocused()
+  await page.keyboard.type('check this')
+  await page.keyboard.press('Tab')
+  await expect(note).toHaveValue('check this')
+  await expect(page.locator('[data-mark]')).toHaveCount(1)
+
+  // With the pen still active, the stroke is selected and C reaches its note.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('p')
+  const start = { x: map.x + 300, y: map.y + map.height - 150 }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 20; i++) await page.mouse.move(start.x + i * 5, start.y + Math.sin(i / 3) * 15)
+  await page.mouse.up()
+  await expect(page.locator('[data-mark]')).toHaveCount(2)
+  await page.keyboard.press('c')
+  await expect(note).toBeFocused()
+  await expect(page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('Escape and V return to Select, Space pans with any tool, and the tool bar is gone while a walkthrough plays', async ({ page }) => {
   await openFolder(page, 'src/examples/anatomy.board.json')
   const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })

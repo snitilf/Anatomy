@@ -358,7 +358,7 @@ UI: Details.
 **Board view**:
 What the Details tab shows when nothing is selected: the title, the goal, where to start, and the user's items.
 File: -.
-UI: Board ("Go to Board").
+UI: Board ("Clear selection" leads back to it).
 Code: `BoardView`.
 _Avoid_: Overview (that is the page)
 

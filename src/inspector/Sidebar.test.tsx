@@ -6,6 +6,7 @@ import { useUiApi, type UiApi } from '../app/ui'
 import { refundBoard } from '../layer/testBoards'
 import { Shellless } from '../test/Shellless'
 import { Sidebar } from './Sidebar'
+import type { Mark } from '../layer/model'
 
 const real = window.matchMedia
 const layout = (mid: boolean) => {
@@ -111,5 +112,25 @@ describe('the sidebar at mid width', () => {
     const aside = document.querySelector('aside[data-drawer]')!
     expect(aside).toHaveAttribute('data-open')
     expect(aside).not.toHaveAttribute('inert')
+  })
+})
+
+describe('the Note field of a mark', () => {
+  const mark: Mark = { id: 'mark-notefocus', kind: 'sticky', createdAt: '2026-11-28T10:00:00.000Z', x: 0, y: 0, width: 160, height: 96, text: 'Who owns this?' }
+  afterEach(() => {
+    window.matchMedia = real
+  })
+
+  it('takes focus when the note is asked for, and not on mount', () => {
+    layout(false)
+    const store = mount()
+    act(() => {
+      store.dispatch({ type: 'markAdded', mark })
+      store.dispatch({ type: 'select', selection: { type: 'mark', id: mark.id } })
+    })
+    const field = screen.getByRole('textbox', { name: 'Note' })
+    expect(field).not.toHaveFocus()
+    act(() => ui.askComposer())
+    expect(field).toHaveFocus()
   })
 })
