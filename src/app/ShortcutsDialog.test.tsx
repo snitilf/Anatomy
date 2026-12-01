@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Shellless } from '../test/Shellless'
 import { AppStoreProvider } from './AppStoreProvider'
 import { COMMANDS } from '../commands/list'
+import { GESTURES } from './gestures'
 import { ShortcutsDialog } from './ShortcutsDialog'
 
 function renderSheet() {
@@ -41,7 +42,26 @@ describe('the shortcut sheet', () => {
   it('names the sections in order and ends with the mouse', () => {
     const sheet = renderSheet()
     const headings = sheet.getAllByRole('heading', { level: 3, hidden: true }).map((h) => h.textContent)
-    expect(headings).toEqual(['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Overview', 'Mouse and trackpad'])
+    expect(headings).toEqual(['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Review', 'Overview', 'Mouse and trackpad'])
+  })
+
+  it('puts J and K for the answers in Review, and the row keys in Overview', () => {
+    const sheet = renderSheet()
+    const section = (name: string) => sheet.getByRole('heading', { level: 3, name, hidden: true }).parentElement!
+    const rows = (name: string) =>
+      within(section(name))
+        .getAllByRole('listitem', { hidden: true })
+        .map((row) => row.textContent)
+    expect(rows('Review')).toEqual(['Next answerJ', 'Previous answerK'])
+    expect(within(section('Go to')).queryByText('Next answer')).not.toBeInTheDocument()
+    expect(rows('Overview')).toEqual(expect.arrayContaining(['Next rowJor↓', 'Previous rowKor↑', 'Open on the map↵']))
+  })
+
+  it('says what the pointer does, with the platform key for zooming', () => {
+    const hint = (label: string, mac: boolean) => GESTURES.find((g) => g.label === label)!.hint(mac)
+    expect(hint('Pan the map', true)).toBe('Drag the background, hold Space and drag, or swipe with two fingers')
+    expect(hint('Zoom', true)).toBe('Pinch, turn the mouse wheel, or hold ⌘ and scroll')
+    expect(hint('Zoom', false)).toBe('Pinch, turn the mouse wheel, or hold Ctrl and scroll')
   })
 
   it('shows one redo key for this platform, never both', () => {
