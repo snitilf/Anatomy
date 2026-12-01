@@ -49,14 +49,20 @@ const helps = (now: Viewport, framed: Viewport, rects: readonly Rect[]) => legib
 /**
  * The viewport that pans a selected connection clear of the sidebar drawer, or undefined when its label (or its line, when
  * it has no label) is in the uncovered rectangle already. The two rects are read once, from the page.
+ * A label held back for want of room (`data-hidden`, `data-no-room`) still has its place, and selection shows it there.
  */
 function viewportBesideDrawer(view: Viewport, area: Parameters<typeof uncoveredArea>[0], id: string): Viewport | undefined {
   const map = document.querySelector('.react-flow')?.getBoundingClientRect()
   if (!map) return undefined
   const key = CSS.escape(id)
-  const label = document.querySelector(`[data-label][data-edge="${key}"]:not([data-hidden])`)
-  const target = (label ?? document.querySelector(`g[data-edge="${key}"] .react-flow__edge-path`))?.getBoundingClientRect()
-  if (!target || (target.width === 0 && target.height === 0)) return undefined
+  const drawn = (el: Element | null) => {
+    const r = el?.getBoundingClientRect()
+    return r && (r.width > 0 || r.height > 0) ? r : undefined
+  }
+  // A connection with no label, or none laid out, is found by its line.
+  const target =
+    drawn(document.querySelector(`[data-label][data-edge="${key}"]`)) ?? drawn(document.querySelector(`g[data-edge="${key}"] .react-flow__edge-path`))
+  if (!target) return undefined
   const dx = shiftBesideDrawer({ left: target.left - map.left, right: target.right - map.left }, uncoveredArea(area))
   return dx === 0 ? undefined : { ...view, x: view.x + dx }
 }
