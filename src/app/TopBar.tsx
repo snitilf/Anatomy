@@ -115,7 +115,7 @@ export function TopBar() {
           <Tip label="Keyboard shortcuts" keys={shortcuts.shortcut}>
             <button
               type="button"
-              className={clsx(buttons.button, buttons.quiet, buttons.icon)}
+              className={clsx(buttons.button, buttons.quiet, buttons.icon, styles.shortcuts)}
               onClick={shortcuts.run}
               aria-label="Keyboard shortcuts"
               aria-haspopup="dialog"

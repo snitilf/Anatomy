@@ -227,6 +227,7 @@
   .segment,
   .title,
   .toggle,
+  .shortcuts,
   .keys {
     display: none;
   }
