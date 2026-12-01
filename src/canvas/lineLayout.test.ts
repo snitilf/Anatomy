@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { allBoards } from '../layer/testBoards'
-import { labelCollisions, layoutAspect, lineBandHits, maxLabelGap, measureBoard, minParallel, shown, slopedRuns } from '../test/lineMetrics'
+import type { Rect } from '../layout/geometry'
+import { settleMoves } from '../layout/groups'
+import {
+  labelCollisions,
+  layoutAspect,
+  lineBandHits,
+  lineGroupEdgeRuns,
+  maxLabelGap,
+  measureAt,
+  measureBoard,
+  minParallel,
+  shown,
+  slopedRuns,
+} from '../test/lineMetrics'
 import { LABEL_REACH } from './labelPlacement'
 import { TRACK } from './routing'
 
@@ -20,6 +33,24 @@ describe.each(boards)('lines and labels on $title', ({ board, measured }) => {
 
   it('keeps every run out of the name of every group', () => {
     expect(lineBandHits(measured)).toEqual([])
+  })
+
+  it('keeps every run off the border of every group, so no line reads as a group outline (D252)', () => {
+    expect(lineGroupEdgeRuns(measured)).toEqual([])
+  })
+
+  it('keeps every run off the borders after a card is dropped off the grid or resized', () => {
+    const mover = board.components.find((c) => c.group !== undefined)
+    if (!mover) return
+    const at = measured.rects[mover.id] as Rect
+    for (const changed of [
+      { ...at, x: at.x + 37, y: at.y + 23 },
+      { ...at, width: 480, height: 320 },
+    ]) {
+      const rects = { ...measured.rects, [mover.id]: changed }
+      for (const [id, p] of Object.entries(settleMoves(board, rects, [mover.id]))) rects[id] = { ...(rects[id] as Rect), ...p }
+      expect(lineGroupEdgeRuns(measureAt(board, rects))).toEqual([])
+    }
   })
 
   it('puts each shown label within a few pixels of its own line', () => {
