@@ -55,7 +55,7 @@
 .danger {
   background: var(--danger-fill);
   border-color: transparent;
-  color: var(--on-accent);
+  color: var(--on-danger);
 }
 
 .danger:hover {

@@ -60,13 +60,11 @@ test.describe('the icon of the page', () => {
         return {
           seen: [...seen],
           corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]),
-          accent: rgb(root.getPropertyValue('--accent')),
           ink: rgb(root.getPropertyValue('--fg')),
         }
       }, svg)
-      // One flat ink, the text color of the theme, on no tile: every solid pixel is the ink, and there is no accent.
+      // One flat ink, the text color of the theme, on no tile: every solid pixel is the ink.
       expect(result.seen).toEqual([result.ink])
-      expect(result.ink).not.toBe(result.accent)
       expect(result.corners).toEqual([0, 0, 0, 0])
     })
   }
@@ -124,7 +122,6 @@ const markColors = (mark: Locator) =>
     return {
       shapes: shapes.map((s) => ({ tag: s.tagName, fill: hex(getComputedStyle(s).fill), stroke: getComputedStyle(s).stroke })),
       fg: hex(root.getPropertyValue('--fg')),
-      accent: hex(root.getPropertyValue('--accent')),
     }
   })
 
@@ -147,10 +144,9 @@ test.describe('the mark beside the word Anatomy', () => {
       // Left of the word, 4 px from it (the drawing keeps 2 px of air, so the stem ends 6 px from the word), centred on the line.
       expect(w.x - (m.x + m.width)).toBeCloseTo(4, 0)
       expect(Math.abs(m.y + m.height / 2 - (w.y + w.height / 2))).toBeLessThanOrEqual(1)
-      // One flat ink, the text color of the theme: never the accent, never a second part.
+      // One flat ink, the text color of the theme: never a second part.
       const colors = await markColors(mark)
       expect(colors.shapes).toEqual([{ tag: 'path', fill: colors.fg, stroke: 'none' }])
-      expect(colors.fg).not.toBe(colors.accent)
       // A picture beside a word: the screen reader says "Anatomy" once.
       await expect(mark).toHaveAttribute('aria-hidden', 'true')
     })

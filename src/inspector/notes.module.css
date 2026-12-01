@@ -291,7 +291,7 @@
 }
 
 .textarea::placeholder {
-  color: var(--fg-3);
+  color: var(--fg-4);
 }
 
 .textarea:focus-visible {
@@ -339,7 +339,7 @@
 }
 
 .compose::placeholder {
-  color: var(--fg-3);
+  color: var(--fg-4);
 }
 
 .compose:focus-visible {

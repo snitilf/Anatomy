@@ -71,7 +71,6 @@
 .editor[data-kind='part'] > div {
   cursor: text;
   border-color: transparent;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .label {

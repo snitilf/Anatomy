@@ -409,8 +409,16 @@ test.describe('with a fine pointer', () => {
     for (const name of ['Open folder', 'Open file']) {
       const button = page.getByRole('button', { name })
       await tabTo(page, button)
-      expect(await ring(button), `${name} has no ring`).not.toBe('none')
-      expect(await ring(button)).toContain('rgba(')
+      if (name === 'Open folder') {
+        // A filled button stands its ring off by a gap, so the ink ring never joins the ink fill.
+        const outline = await button.evaluate((el) => {
+          const s = getComputedStyle(el)
+          return { style: s.outlineStyle, width: s.outlineWidth, offset: s.outlineOffset, shadow: s.boxShadow }
+        })
+        expect(outline, `${name} has no ring`).toEqual({ style: 'solid', width: '2px', offset: '2px', shadow: 'none' })
+      } else {
+        expect(await ring(button), `${name} has no ring`).toContain('0px 0px 0px 2px')
+      }
     }
   })
 
@@ -419,7 +427,7 @@ test.describe('with a fine pointer', () => {
     const bar = await startWalkthrough(page)
     const close = bar.getByRole('button', { name: 'Close' })
     await tabTo(page, close)
-    expect(await ring(close)).toContain('rgba(')
+    expect(await ring(close)).toContain('0px 0px 0px 2px')
   })
 
   test('Tab reaches the link variant and shows the ring', async ({ page }) => {

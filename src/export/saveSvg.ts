@@ -34,7 +34,7 @@ const SOURCES: Record<Exclude<keyof Palette, 'font'>, string> = {
   canvas: 'var(--bg)',
   card: 'var(--raised)',
   cardEdge: 'var(--card-edge)',
-  wash: 'color-mix(in srgb, var(--fg) var(--wash-share), transparent)',
+  wash: 'color-mix(in srgb, var(--group-ink) var(--wash-share), transparent)',
   groupEdge: 'var(--group-edge)',
   text: 'var(--fg)',
   text2: 'var(--fg-2)',

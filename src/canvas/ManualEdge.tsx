@@ -36,7 +36,7 @@ export const ManualEdge = memo(function ManualEdge(props: EdgeProps<Edge<ManualE
           interactionWidth={interactionWidth ?? 28}
           style={{
             ...MANUAL_LINE,
-            ...(emphasized ? { stroke: 'var(--accent-line)', strokeWidth: SELECTED_WIDTH } : {}),
+            ...(emphasized ? { stroke: 'var(--line-strong)', strokeWidth: SELECTED_WIDTH } : {}),
           }}
         />
       </g>

@@ -38,13 +38,13 @@ export function partRules(parts: readonly string[]): string {
   // A tile in the far view has no edge to speak of, so it takes a tint of the accent.
   const tiles = parts.map((id) => `[data-hover-scope][data-far] .react-flow__node[data-id="${CSS.escape(id)}"] [data-card]:not([data-selected])`)
   return `${tiles.join(',\n')} { background: color-mix(in srgb, var(--accent) 60%, var(--bg)); }
-${nodes.join(',\n')} { border-color: color-mix(in srgb, var(--accent-line) 75%, transparent); border-style: solid; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent); opacity: 1; }`
+${nodes.join(',\n')} { border-color: color-mix(in srgb, var(--accent) 85%, transparent); border-style: solid; opacity: 1; }`
 }
 
 /** An area in the far view, lifted the way the pointer on it lifts it, with a firmer edge. */
 function groupRules(groups: readonly string[]): string {
   const areas = groups.map((id) => `[data-hover-scope][data-far] .react-flow__node[data-id="${CSS.escape(id)}"] > div`)
-  return `${areas.join(',\n')} { background: color-mix(in srgb, var(--fg) var(--wash-share-2), transparent); border-color: var(--border-strong); }`
+  return `${areas.join(',\n')} { background: color-mix(in srgb, var(--group-ink) var(--wash-share-2), transparent); border-color: var(--border-strong); }`
 }
 
 function edgeRules(edges: readonly string[]): string {
@@ -54,10 +54,10 @@ function edgeRules(edges: readonly string[]): string {
   const quiet = '[data-hover-scope][data-labels="quiet"]'
   return `${stepBackRules(keep)}
 ${each(ids, '[data-hover-scope]', 'g')} { opacity: 1; }
-${each(ids, '[data-hover-scope]', 'g', ' .react-flow__edge-path')} { stroke: var(--accent-line) !important; stroke-width: 1.75px !important; }
+${each(ids, '[data-hover-scope]', 'g', ' .react-flow__edge-path')} { stroke: var(--line-strong) !important; stroke-width: 1.75px !important; }
 ${each(ids, far, 'g')} { opacity: 1 !important; }
 ${each(ids, far, 'g', ' .react-flow__edge-path')} { stroke-dasharray: var(--far-dash, none) !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
-${each(ids, '[data-hover-scope]', '[data-label]')} { color: var(--accent-line); }
+${each(ids, '[data-hover-scope]', '[data-label]')} { color: var(--line-strong); }
 ${each(ids, quiet, '[data-label]')} { visibility: visible !important; opacity: 1 !important; }`
 }
 

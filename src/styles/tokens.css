@@ -12,6 +12,8 @@
   --control-sm: 24px;
   --control-md: 28px;
   --control-lg: 32px;
+  /* The side of a keycap: one key of a shortcut, drawn by Kbd. */
+  --keycap: 18px;
   --row-sm: 28px;
   --row-md: 32px;
   /*
@@ -23,26 +25,31 @@
 }
 
 /*
- * Every neutral is a cool grey at low chroma. The light theme steps up from the frame to the canvas, the shell, and the cards.
- * The dark theme steps up from the frame to the shell, the canvas, and the cards.
+ * The palette is ten scales of ten steps, 50 to 900: Paper, Stone, Slate, Graphite, Indigo, Sky, Coral, Amber, Sage and Crimson.
+ * docs/design.md lists every step. A token here names the scale step it takes, and a value with no step is derived for one job.
+ * The neutrals are warm: the light theme steps up from the frame (Stone) to the canvas (Paper), the shell, and the cards.
+ * The dark theme steps up from the frame to the shell, the canvas (Graphite), and the cards.
+ * Ink comes first: buttons, focus and selection are Graphite, and most of a screen is Paper, Stone and Graphite.
+ * Color is rare, so it carries meaning: coral is the walkthrough path and what needs the user, sky is what the user made,
+ * amber is a warning, sage is done, and crimson is danger.
  */
 :root,
 :root[data-theme='light'] {
-  /* Surfaces: the canvas is the work surface, the shell (panel) is paper beside it, cards and floating bars are the highest plane. Each step is wide enough to see without a border. */
-  --bg: #e7e8eb;
-  --panel: #f6f7f9;
+  /* Surfaces: the canvas is the work surface, the shell (panel) is paper beside it, cards and floating bars are the highest plane. */
+  --bg: #f3f1ec; /* Paper 50 */
+  --panel: #edebe6; /* Paper 100 */
   /* The frame around the content panel: the darkest ground. The top bar sits on it. */
-  --frame: #dadce0;
-  --raised: #ffffff;
-  --hover: rgb(26 27 35 / 0.06);
-  --active: rgb(26 27 35 / 0.09);
-  --border: rgb(26 27 35 / 0.12);
-  --border-strong: rgb(26 27 35 / 0.2);
+  --frame: #dad6cd; /* Stone 200 */
+  --raised: #fbf6ed; /* Stone 50 */
+  --hover: rgb(31 30 28 / 0.06);
+  --active: rgb(31 30 28 / 0.1);
+  --border: rgb(31 30 28 / 0.14);
+  --border-strong: rgb(31 30 28 / 0.24);
   /* The outline of a card: a real edge against the canvas and the group wash. */
-  --card-edge: rgb(26 27 35 / 0.52);
-  /* The hairline around a group area. */
-  --group-edge: color-mix(in srgb, var(--fg) 22%, transparent);
-  --card-shadow: 0 1px 2px rgb(20 22 30 / 0.07);
+  --card-edge: rgb(31 30 28 / 0.5);
+  /* The hairline around a group area: neutral, so the area reads as an area and not as a colored box. */
+  --group-edge: rgb(31 30 28 / 0.14);
+  --card-shadow: 0 1px 2px rgb(31 30 28 / 0.08);
   /* How much of the label color a faded label keeps. A faded label still passes 4.5 to 1 on the ground and on one or two group washes, and stays well behind a lit label in --fg. */
   --faded-label: 92%;
   /* How much of a line is left when it steps back (a part is selected, a card is hovered, a walkthrough plays). Every agent line has one ink, so one share serves them all. */
@@ -53,98 +60,142 @@
   --spot-card: 0.5;
   /* Connection ink: a share of the text color, never a hue. */
   --line: color-mix(in srgb, var(--fg) 60%, transparent);
-  /* The wash of a group area, and of two that overlap. */
-  --wash-share: 6.5%;
-  --wash-share-2: 12.6%;
+  /* The wash of a group area, and of two that overlap: this share of the group's hue. A board has up to 12 groups, and they take the four hues in turn. Coral and Sky are never a group: coral is the path and what needs the user, and sky is the user's. */
+  --wash-share: 8%;
+  --wash-share-2: 15.36%;
+  --group-1: #5b78fa; /* Indigo 500 */
+  --group-2: #b27901; /* Amber 500 */
+  --group-3: #6e8a6a; /* Sage 500 */
+  --group-4: #82868e; /* Slate 500 */
+  /* A lit line takes the hue of the group it leads to. Each holds 3 to 1 on the canvas and on every wash. */
+  --group-line-1: #3a4fd1; /* Indigo 600 */
+  --group-line-2: #906102; /* Amber 600 */
+  --group-line-3: #5b7457; /* Sage 600 */
+  --group-line-4: #4f5359; /* Slate 700 */
   /* How much amber a sticky note takes from the card color. */
   --sticky-mix: 22%;
 
   /* Text. Every text token passes 4.5 to 1 on every surface it sits on: canvas, shell, frame and card, each with the hover or active fill and the accent, amber or danger tint, and the two together. */
-  --fg: #1a1b23;
-  --fg-2: #484b58;
-  --fg-3: #4a4d5b;
+  --fg: #1f1e1c; /* Graphite 900 */
+  --fg-2: #3b3a38; /* Graphite 800 */
+  --fg-3: #4f5359; /* Slate 700 */
+  /* The fourth tier: a placeholder, a disabled word, and glyphs with no words. 3 to 1 is enough, so it is never the only carrier of a fact. */
+  --fg-4: #6b6f76; /* Slate 600 */
+  --icon: var(--fg-4);
 
-  /* The accent marks the agent's content in focus: selection, focus, the primary action. One blue, opposite the amber of the user. */
-  --accent: #0863dc;
-  --accent-text: #0046a4;
-  /* The ink of selection on the map: a selected or hovered connection (stroke, arrowhead, label) and the edge of a selected card. Stronger than every rest line, and 3 to 1 on a card and on two group washes in both themes. */
-  --accent-line: #0051bc;
-  --accent-tint: rgb(8 99 220 / 0.1);
-  --on-accent: #ffffff;
+  /* The accent is ink: selection, focus and the primary action are Graphite, never a hue. */
+  --accent: #1f1e1c; /* Graphite 900 */
+  --accent-fill: #1f1e1c; /* Graphite 900 */
+  --accent-text: #1f1e1c; /* Graphite 900 */
+  /* The ink of the walkthrough path: its lines, its arrowheads and the edge of its cards. 3 to 1 on a card and on two group washes in both themes. */
+  --line-strong: #8d2e1a; /* Coral 700 */
+  /* The fill of a selected row: twice the hover fill. */
+  --accent-tint: rgb(31 30 28 / 0.12);
+  --on-accent: #f8f7f4; /* Graphite 50 */
 
-  /* The alignment guides while a card moves: a faint teal, in no other use. */
-  --guide: rgb(0 150 136 / 0.7);
+  /* The alignment guides while a card moves: a faint sky, in no other use. */
+  --guide: rgb(48 113 161 / 0.7);
 
-  /* Yours: everything the user made. Amber is used for nothing else. */
-  --yours: #ae6e00;
-  --yours-text: #6d4500;
-  /* The amber of a line or a mark: the user's links, edges, dots and drawings on the map, and the not-sent glyph. Darker than --yours so a mark holds 3 to 1 on two group washes and a 1.5px ring holds 3.5 to 1 on the shell and the cards. --yours stays for fills. */
-  --yours-ink: #9c6400;
-  --yours-tint: rgb(232 166 28 / 0.14);
+  /* Yours: everything the user made. Sky is used for nothing else. */
+  --yours: #3071a1; /* Sky 600 */
+  --yours-text: #0a3e60; /* Sky 800 */
+  /* The sky of a line or a mark: the user's links, edges, dots and drawings on the map, and the not-sent glyph. */
+  --yours-ink: #3071a1; /* Sky 600 */
+  --yours-tint: rgb(76 147 201 / 0.14);
 
-  --danger: #961c24;
-  --danger-tint: rgb(179 34 43 / 0.08);
-  --danger-fill: #b3222b;
+  --danger: #912727; /* Crimson 700 */
+  --danger-tint: rgb(194 59 59 / 0.08);
+  --danger-fill: #c23b3b; /* Crimson 600 */
+  --on-danger: #f8f7f4; /* Graphite 50 */
 
-  --focus: rgb(8 99 220 / 0.9);
-  --scrim: rgb(26 27 35 / 0.32);
-  --shadow-float: 0 1px 2px rgb(20 22 30 / 0.08), 0 8px 24px -4px rgb(20 22 30 / 0.14);
+  /* Signals: one hue per meaning, on a glyph, a dot or a count, always next to a word. The -text step is for words. */
+  --attention: #b1432c; /* Coral 600: something waits for the user */
+  --attention-text: #8d2e1a; /* Coral 700 */
+  --attention-tint: rgb(226 102 75 / 0.12);
+  --success: #5b7457; /* Sage 600: done, used by the agent */
+  --success-text: #445941; /* Sage 700 */
+  --warning: #906102; /* Amber 600: check this, it may be out of date */
+  --warning-text: #6f4a03; /* Amber 700 */
+
+  --focus: #1f1e1c; /* Graphite 900 */
+  --scrim: rgb(31 30 28 / 0.32);
+  --shadow-float: 0 1px 2px rgb(31 30 28 / 0.08), 0 8px 24px -4px rgb(31 30 28 / 0.16);
 
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --bg: #181920;
-  --panel: #12131a;
-  --frame: #0b0c11;
-  /* A cool slate with little chroma, so a card does not read violet next to the blue accent. */
-  --raised: #2e323e;
-  --hover: rgb(232 233 239 / 0.05);
-  --active: rgb(232 233 239 / 0.08);
-  --border: rgb(232 233 239 / 0.08);
-  --border-strong: rgb(232 233 239 / 0.14);
-  --card-edge: rgb(232 233 239 / 0.4);
-  --group-edge: color-mix(in srgb, var(--fg) 14%, transparent);
-  --card-shadow: 0 1px 2px rgb(6 6 12 / 0.3);
+  --bg: #252420; /* Paper 900 */
+  --panel: #1f1e1c; /* Graphite 900 */
+  --frame: #1f1e1c; /* Graphite 900 */
+  --raised: #3c3a36; /* Paper 800 */
+  --hover: rgb(236 235 232 / 0.05);
+  --active: rgb(236 235 232 / 0.07);
+  --border: rgb(236 235 232 / 0.09);
+  --border-strong: rgb(236 235 232 / 0.16);
+  --card-edge: rgb(236 235 232 / 0.4);
+  --group-edge: rgb(236 235 232 / 0.12);
+  --card-shadow: 0 1px 2px rgb(31 30 28 / 0.3);
   --faded-label: 75%;
   --fade-line: 0.54;
   --spot-line: 0.22;
   --spot-label: 0.38;
   --spot-card: 0.45;
   --line: color-mix(in srgb, var(--fg) 52%, transparent);
-  --wash-share: 5.8%;
-  --wash-share-2: 11.3%;
+  --wash-share: 7%;
+  --wash-share-2: 13.51%;
+  --group-1: #7e9aff; /* Indigo 400 */
+  --group-2: #e0a23a; /* Amber 400 */
+  --group-3: #90aa8d; /* Sage 400 */
+  --group-4: #9da2a9; /* Slate 400 */
+  --group-line-1: #7e9aff; /* Indigo 400 */
+  --group-line-2: #e0a23a; /* Amber 400 */
+  --group-line-3: #90aa8d; /* Sage 400 */
+  --group-line-4: #b9bec6; /* Slate 300 */
   --sticky-mix: 18%;
 
-  --fg: #e8e9ef;
-  --fg-2: #c8cbd5;
-  --fg-3: #b7bac4;
+  --fg: #ecebe8; /* Graphite 100 */
+  --fg-2: #d3d8e0; /* Slate 200 */
+  --fg-3: #b9bec6; /* Slate 300 */
+  --fg-4: #9da2a9; /* Slate 400 */
 
-  --accent: #1f6fe6;
-  --accent-text: #92c1ff;
-  --accent-line: #77b0ff;
-  --accent-tint: rgb(53 129 246 / 0.16);
-  --on-accent: #ffffff;
+  --accent: #ecebe8; /* Graphite 100 */
+  --accent-fill: #ecebe8; /* Graphite 100 */
+  --accent-text: #ecebe8; /* Graphite 100 */
+  --line-strong: #ffa28c; /* Coral 300 */
+  --accent-tint: rgb(236 235 232 / 0.09);
+  --on-accent: #1f1e1c; /* Graphite 900 */
 
-  --guide: rgb(46 170 156 / 0.6);
+  --guide: rgb(107 168 217 / 0.6);
 
-  --yours: #e8a33d;
-  --yours-text: #f0b45a;
-  --yours-ink: #e8a33d;
-  --yours-tint: rgb(232 163 61 / 0.13);
+  --yours: #6ba8d9; /* Sky 400 */
+  --yours-text: #b5ddff; /* Sky 200 */
+  --yours-ink: #6ba8d9; /* Sky 400 */
+  --yours-tint: rgb(107 168 217 / 0.14);
 
-  --danger: #fe9fa2;
-  --danger-tint: rgb(242 115 123 / 0.1);
-  --danger-fill: #c42f3a;
+  --danger: #ffa099; /* Crimson 300 */
+  --danger-tint: rgb(241 119 113 / 0.1);
+  --danger-fill: #c23b3b; /* Crimson 600 */
+  --on-danger: #f8f7f4; /* Graphite 50 */
 
-  --focus: rgb(92 158 255 / 0.85);
-  --scrim: rgb(8 8 14 / 0.6);
-  --shadow-float: 0 1px 2px rgb(6 6 12 / 0.35), 0 12px 32px -6px rgb(6 6 12 / 0.5);
+  --attention: #ec7e65; /* Coral 400 */
+  --attention-text: #ffa28c; /* Coral 300 */
+  --attention-tint: rgb(236 126 101 / 0.14);
+  --success: #90aa8d; /* Sage 400 */
+  --success-text: #aec5ab; /* Sage 300 */
+  --warning: #e0a23a; /* Amber 400 */
+  --warning-text: #fcd090; /* Amber 200 */
+
+  --focus: #ecebe8; /* Graphite 100 */
+  --scrim: rgb(31 30 28 / 0.6);
+  --shadow-float: 0 1px 2px rgb(31 30 28 / 0.35), 0 12px 32px -6px rgb(31 30 28 / 0.5);
 
   color-scheme: dark;
 }
 
 :root {
+  /* The hue of a group area. `data-hue` on the area, or on anything that paints its wash again, picks one of the four. */
+  --group-ink: var(--group-4);
   /* The far view: a part is a filled tile, and its group a named block. */
   --tile: color-mix(in srgb, var(--fg) 17%, var(--bg));
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -194,7 +245,10 @@
 
   --ring-width: 2px;
   --ring: 0 0 0 var(--ring-width) var(--focus);
+  /* The gap between an ink fill and its focus ring, so the ring never joins the fill. */
+  --ring-gap: 2px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-hover: 150ms;
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -207,4 +261,17 @@
     --row-sm: 44px;
     --row-md: 44px;
   }
+}
+
+[data-hue='1'] {
+  --group-ink: var(--group-1);
+}
+[data-hue='2'] {
+  --group-ink: var(--group-2);
+}
+[data-hue='3'] {
+  --group-ink: var(--group-3);
+}
+[data-hue='4'] {
+  --group-ink: var(--group-4);
 }

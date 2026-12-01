@@ -5,11 +5,11 @@ import { open, pickPart, settleMap } from './helpers.ts'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 
-/** The ring a card on the map shows, or '' when it has none. */
-const ring = (page: Page, id: string) =>
+/** The edge a card on the map shows, or '' when it has no card. A part related to the selection draws its edge in ink. */
+const edge = (page: Page, id: string) =>
   page.evaluate((id) => {
     const card = document.querySelector(`.react-flow__node[data-id="${id}"] [data-card]`)
-    return card ? getComputedStyle(card).boxShadow : ''
+    return card ? getComputedStyle(card).borderTopColor : ''
   }, id)
 
 async function firstRow(page: Page) {
@@ -44,7 +44,7 @@ for (const [name, file] of [
     })
     await row!.hover()
     const lit = await page.evaluate(() =>
-      [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('--accent-line') && s.textContent.includes('data-edge')),
+      [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('--line-strong') && s.textContent.includes('data-edge')),
     )
     expect(lit).toBe(true)
     // Moving off the row clears it.
@@ -70,9 +70,11 @@ test('keyboard focus on a row spotlights the other part, and blur clears it', as
     return /data-id="([^"]+)"/.exec(rule ?? '')?.[1] ?? ''
   })
   expect(other).not.toBe('')
-  expect(await ring(page, other)).toContain('0px 0px 0px 2px')
+  // The related part takes an ink edge at 85%, and when the focus leaves it goes back to the edge of a card at rest.
+  // The edge eases in, so the value is read once it has landed.
+  await expect.poll(() => edge(page, other)).toContain('/ 0.85)')
   await button.blur()
-  expect(await ring(page, other)).not.toContain('0px 0px 0px 2px')
+  await expect.poll(() => edge(page, other)).not.toContain('/ 0.85)')
 })
 
 test('a spotlight does not move the camera, even for a part out of view', async ({ page }) => {

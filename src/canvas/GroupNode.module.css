@@ -3,7 +3,7 @@
   height: 100%;
   border-radius: var(--radius-lg);
   /* A light wash, so two areas that overlap show a darker patch where they do. */
-  background: color-mix(in srgb, var(--fg) var(--wash-share), transparent);
+  background: color-mix(in srgb, var(--group-ink) var(--wash-share), transparent);
   border: 1px solid var(--group-edge);
   box-sizing: border-box;
   pointer-events: none;
@@ -46,5 +46,5 @@
 }
 
 :global([data-far]) .area:hover {
-  background: color-mix(in srgb, var(--fg) var(--wash-share-2), transparent);
+  background: color-mix(in srgb, var(--group-ink) var(--wash-share-2), transparent);
 }
