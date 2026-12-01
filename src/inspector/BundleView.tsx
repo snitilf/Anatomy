@@ -17,7 +17,7 @@ import { itemState, STATE_WORD, type ItemState } from '../status/state'
 import { Tip } from '../app/Tip'
 import type { Selection } from '../app/state'
 import type { Layer } from '../layer/model'
-import { Heading } from './bits'
+import { Heading, Prop, Props } from './bits'
 import { endsOf } from './flowRows'
 import { partName } from './names'
 import { usePanel } from './panelContext'
@@ -91,8 +91,10 @@ export function BundleView({ board, a, b }: { board: Board; a: string; b: string
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading>{words.title}</Heading>
-        <p className={styles.lead}>{pair.count === 1 ? '1 connection' : `${pair.count} connections`}</p>
       </div>
+      <Props>
+        <Prop label="Connections">{pair.count}</Prop>
+      </Props>
       <ul className={styles.rows}>
         {rows.map((row) => (
           <li key={row.id} {...spotProps({ parts: [row.from, row.to], edges: [row.edge] })}>

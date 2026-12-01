@@ -47,8 +47,8 @@ function Takes({ plain }: { plain: ReturnType<typeof usePlainInputsOutputs> }) {
       ).map(([label, list]) =>
         list.length === 0 ? null : (
           <div key={label} className={styles.takes}>
-            <p className={styles.takesLabel}>{label}</p>
-            <ul className={styles.plainList}>
+            <h4 className={styles.takesLabel}>{label}</h4>
+            <ul className={styles.bullets}>
               {list.map((text, i) => (
                 <li key={i}>{text}</li>
               ))}

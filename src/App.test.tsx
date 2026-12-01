@@ -139,7 +139,7 @@ describe('App', () => {
     const panel = screen.getByTestId('inspector')
     await openConnection(rel.label)
     expect(within(panel).getByRole('heading', { name: rel.label })).toBeInTheDocument()
-    expect(within(panel).getByText(/sends data to/)).toBeInTheDocument()
+    expect(within(panel).getByText('Kind').closest('div')).toHaveTextContent('Sends data to')
   })
 
   it('returns to the overview when Escape is pressed', async () => {

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowRight, Circle, Link2, MoveUpRight, Pen, Square, SquarePlus, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { Circle, Link2, MoveUpRight, Pen, Square, SquarePlus, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react'
 import { Fragment, useContext, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -13,7 +13,7 @@ import { linkStatus } from '../layer/status'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
 import { deletedToast } from '../notes/undoToast'
-import { DangerButton, Group, Heading, PartLink, PickerValue, Prop, Props } from './bits'
+import { DangerButton, GoToPart, Group, Heading, PartLink, PickerValue, Prop, Props } from './bits'
 import { ConnectionsBlock } from './ConnectionsBlock'
 import { partName } from './names'
 import { answerFor } from './answers'
@@ -146,6 +146,7 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
           items={partItems(board, proposals, other)}
           onPick={(part) => dispatch({ type: 'linkEdited', id: link.id, change: { [which]: part } })}
         />
+        <GoToPart id={link[which]} name={name(link[which])} />
       </Prop>
     )
   }
@@ -153,12 +154,6 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading icon={Link2}>{link.label || 'Link'}</Heading>
-        <p className={styles.route}>
-          <PartLink id={link.from} name={name(link.from)} />
-          <ArrowRight className={styles.inlineArrow} size={14} strokeWidth={1.5} aria-hidden="true" />
-          <span className="sr-only">to </span>
-          <PartLink id={link.to} name={name(link.to)} />
-        </p>
       </div>
       <Props>
         <Prop label="Label">
@@ -209,13 +204,31 @@ function RefName({ target }: { target: Ref | MissingRef | Pointed }) {
   return <PartLink id={target.id} name={target.label} />
 }
 
-function joined(refs: readonly Ref[]): ReactNode {
-  return refs.map((ref, i) => (
-    <Fragment key={ref.id}>
-      {i > 0 && (i === refs.length - 1 ? ' and ' : ', ')}
-      <RefName target={ref} />
-    </Fragment>
-  ))
+/** Names in running text. A long list shows the first few, with a button for the rest. */
+const NAMES_SHOWN = 4
+
+function Joined({ refs }: { refs: readonly Ref[] }) {
+  const [open, setOpen] = useState(false)
+  const cut = refs.length > NAMES_SHOWN + 1
+  const clamped = cut && !open
+  const shown = clamped ? refs.slice(0, NAMES_SHOWN) : refs
+  return (
+    <>
+      <span>
+        {shown.map((ref, i) => (
+          <Fragment key={ref.id}>
+            {i > 0 && (i === shown.length - 1 && !clamped ? ' and ' : ', ')}
+            <RefName target={ref} />
+          </Fragment>
+        ))}
+      </span>
+      {cut && (
+        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Show less' : `Show ${refs.length - NAMES_SHOWN} more`}
+        </button>
+      )}
+    </>
+  )
 }
 
 /** Something drawn on the whiteboard, and what the agent will be told about it. */
@@ -227,18 +240,14 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const { word, icon } = MARK[mark.kind]
   // Read against the lines the map draws now, as the feedback will be.
   const told = describeMarkFor(board, layer, mark, camera.get()?.scene())
-  const sentence: ReactNode[] = []
+  const facts: { label: string; value: ReactNode }[] = []
   if (told && (told.type === 'drawing' || told.type === 'shape')) {
-    if (told.encloses.length > 0) sentence.push(<Fragment key="a">Around {joined(told.encloses)}.</Fragment>)
-    if (told.touches.length > 0) sentence.push(<Fragment key="t">Touches {joined(told.touches)}.</Fragment>)
+    if (told.encloses.length > 0) facts.push({ label: 'Around', value: <Joined refs={told.encloses} /> })
+    if (told.touches.length > 0) facts.push({ label: 'Touches', value: <Joined refs={told.touches} /> })
   } else if (told?.type === 'arrow') {
-    sentence.push(
-      <Fragment key="f">
-        From <RefName target={told.from} /> to <RefName target={told.to} />.
-      </Fragment>,
-    )
+    facts.push({ label: 'From', value: <RefName target={told.from} /> }, { label: 'To', value: <RefName target={told.to} /> })
   } else if (told && (told.type === 'text' || told.type === 'sticky') && told.on.length > 0) {
-    sentence.push(<Fragment key="o">On {joined(told.on)}.</Fragment>)
+    facts.push({ label: 'On', value: <Joined refs={told.on} /> })
   }
   const change = (next: Partial<Mark>) => dispatch({ type: 'markChanged', id: mark.id, mark: { ...mark, ...next } as Mark })
   const remove = () => {
@@ -249,9 +258,13 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading icon={icon}>{word}</Heading>
-        {sentence.length > 0 && <p className={styles.route}>{sentence.flatMap((s, i) => (i > 0 ? [' ', s] : [s]))}</p>}
       </div>
       <Props>
+        {facts.map((f) => (
+          <Prop key={f.label} label={f.label}>
+            <span className={styles.factValue}>{f.value}</span>
+          </Prop>
+        ))}
         <Status board={board} entry={{ type: 'mark', item: mark }} />
       </Props>
       {(mark.kind === 'text' || mark.kind === 'sticky') && (
@@ -298,7 +311,9 @@ export function ProposalView({ board, proposal }: { board: Board; proposal: Prop
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading icon={SquarePlus}>{proposal.label}</Heading>
-        <p className={styles.lead}>New part</p>
+        <p className={styles.eyebrow}>
+          <span>New part</span>
+        </p>
       </div>
       <Props>
         <Prop label="Name">
