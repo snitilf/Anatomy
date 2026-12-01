@@ -6,6 +6,7 @@ import { StatusGlyph } from '../status/StatusGlyph'
 import { noteBadgeLabel, stateTextColor } from '../status/state'
 import { startsLabel } from '../scenarios/starts'
 import { nameLines, titleLines } from './far'
+import { Tip } from '../app/Tip'
 import { useTipClamp } from './useTipClamp'
 import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, SIDE_POSITION, type CardData, type GhostData, type Side } from './buildGraph'
 import styles from './CardNode.module.css'
@@ -48,11 +49,13 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         {data.far && mine > 0 && <span className={styles.dot} aria-hidden="true" />}
         {/* Where a walkthrough starts: a small outlined play mark inside the card, in the ink of the other icons. A shape, not a color. */}
         {data.starts.length > 0 && !data.far && (
-          <span className={styles.start} data-flow-start="" data-corner={data.startCorner} title={startsLabel(data.starts)} aria-hidden="true">
-            <svg viewBox="0 0 16 16" width="100%" height="100%">
-              <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
-            </svg>
-          </span>
+          <Tip label={startsLabel(data.starts)} side="top">
+            <span className={styles.start} data-flow-start="" data-corner={data.startCorner} aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="100%" height="100%">
+                <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
+              </svg>
+            </span>
+          </Tip>
         )}
         {lines > 0 && (
           <div className={styles.tileName} data-lines={lines} aria-hidden="true">
@@ -66,9 +69,11 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         {foot && (
           <div className={styles.foot}>
             {data.hasLesson && (
-              <span className={styles.lesson} role="img" aria-label="Has a lesson" title="Has a lesson">
-                <GraduationCap size={14} strokeWidth={1.5} aria-hidden="true" />
-              </span>
+              <Tip label="Has a lesson" side="top">
+                <span className={styles.lesson} role="img" aria-label="Has a lesson">
+                  <GraduationCap size={14} strokeWidth={1.5} aria-hidden="true" />
+                </span>
+              </Tip>
             )}
             {mine > 0 && (
               <span

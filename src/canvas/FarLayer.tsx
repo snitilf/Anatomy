@@ -10,6 +10,7 @@ import { farNames, isMixed, placeCounts, tagRect, type FarName } from './farLabe
 import { farMark } from './startMarks'
 import { startsLabel } from '../scenarios/starts'
 import { declutterTags } from './tagDeclutter'
+import { Tip } from '../app/Tip'
 import { clampTip, TIP_SETTLE } from './useTipClamp'
 import styles from './FarLayer.module.css'
 
@@ -276,20 +277,20 @@ export const FarLayer = memo(function FarLayer({
           )
         })}
         {marks.map((m) => (
-          <span
-            key={m.id}
-            className={styles.start}
-            data-flow-start=""
-            data-for={m.id}
-            data-lit={m.lit || undefined}
-            title={startsLabel(m.titles)}
-            aria-hidden="true"
-            style={{ left: m.box.x, top: m.box.y, width: m.box.width, height: m.box.height, borderWidth: scale }}
-          >
-            <svg viewBox="0 0 16 16" width="100%" height="100%">
-              <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
-            </svg>
-          </span>
+          <Tip key={m.id} label={startsLabel(m.titles)} side="top">
+            <span
+              className={styles.start}
+              data-flow-start=""
+              data-for={m.id}
+              data-lit={m.lit || undefined}
+              aria-hidden="true"
+              style={{ left: m.box.x, top: m.box.y, width: m.box.width, height: m.box.height, borderWidth: scale }}
+            >
+              <svg viewBox="0 0 16 16" width="100%" height="100%">
+                <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
+              </svg>
+            </span>
+          </Tip>
         ))}
         {bundles.map((b) => {
           const at = placed.get(b.id)
