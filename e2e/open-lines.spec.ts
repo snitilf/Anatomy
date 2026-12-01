@@ -22,6 +22,7 @@ test('a board of 13 parts opens at 1024x768 with every line drawn', async ({ pag
   expect(zoom).toBeGreaterThanOrEqual(FAR_ENTER)
   expect(zoom).toBeLessThan(FAR_EXIT)
   await expect(page.locator('[data-detail]').first()).not.toHaveAttribute('data-detail', 'far')
-  await expect(page.getByTestId('hidden-detail')).toBeHidden()
+  // A label with no room at this zoom may be left out, and the map says so, but no line is.
+  await expect(page.getByTestId('hidden-detail')).not.toContainText(/line/i)
   await expect(page.locator('.react-flow__edge')).toHaveCount(raw.relationships.length)
 })
