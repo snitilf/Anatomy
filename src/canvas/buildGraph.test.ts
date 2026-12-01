@@ -486,6 +486,19 @@ describe('the user layer on the map', () => {
     expect(nodes.find((n) => n.id === 'part-abcdef')).toMatchObject({ type: 'proposal', position: { x: -600, y: -400 } })
     expect(nodes.find((n) => n.id === 'mark:mark-abcdef')).toMatchObject({ type: 'mark-sticky', position: { x: 50, y: 60 }, selected: true })
   })
+
+  it('marks a proposed part that the playing step lights, and no other', () => {
+    const geometry = computeGeometry(board, rects)
+    const build = (lit: string[]) =>
+      assembleGraph(board, rects, geometry, undefined, new Set(lit), [], new Map(), new GraphCache(), undefined, undefined, {
+        proposals: [proposal],
+        reconnects: [],
+        marks: [],
+      }).nodes.find((n) => n.id === 'part-abcdef')
+    expect(build(['part-abcdef'])).toMatchObject({ data: { highlighted: true } })
+    expect(build([third])).toMatchObject({ data: { highlighted: false } })
+    expect(build([])).toMatchObject({ data: { highlighted: false } })
+  })
 })
 
 describe('a kept line after another card moves', () => {
