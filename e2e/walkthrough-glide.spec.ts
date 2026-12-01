@@ -860,3 +860,48 @@ test.describe('with reduced motion', () => {
     await expect(label).toHaveCSS('opacity', '1')
   })
 })
+
+test.describe('a tile in the far view', () => {
+  /** The computed color a token paints, as the browser reports it. */
+  const paint = (page: Page, token: string) =>
+    page.evaluate((name) => {
+      const probe = document.createElement('div')
+      probe.style.background = `var(${name})`
+      document.body.append(probe)
+      const color = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return color
+    }, token)
+  const tile = (page: Page, state: 'highlighted' | 'selected') => page.locator(`.react-flow__node-card [data-card][data-${state}]`)
+
+  test('is filled Coral on a step of a walkthrough, filled ink when selected, and Coral when both', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 576 })
+    await open(page, CLAUDE)
+    await expect(page.locator('[data-far]')).toHaveCount(1)
+    const coral = await paint(page, '--line-strong')
+    const ink = await paint(page, '--accent')
+    expect(coral).not.toBe(ink)
+
+    const bar = await play(page, 'Fix a failing test')
+    await settled(page)
+    const lit = tile(page, 'highlighted').first()
+    await expect(lit).toBeVisible()
+    await expect(lit).toHaveCSS('background-color', coral)
+    const id = await lit.evaluate((el) => el.closest<HTMLElement>('.react-flow__node')!.dataset.id!)
+
+    // Leave the walkthrough, then pick that tile: it is filled ink.
+    await bar.getByRole('button', { name: /^(Close|Exit|Stop)/ }).click()
+    await expect(bar).toBeHidden()
+    await page.locator(`.react-flow__node-card[data-id="${id}"] [data-card]`).click()
+    const picked = tile(page, 'selected')
+    await expect(picked).toHaveCount(1)
+    await expect(picked).toHaveCSS('background-color', ink)
+
+    // Play again with the tile still selected: where the step lights it, the path wins.
+    await play(page, 'Fix a failing test')
+    await settled(page)
+    const both = page.locator(`.react-flow__node-card[data-id="${id}"] [data-card][data-highlighted][data-selected]`)
+    await expect(both).toHaveCount(1)
+    await expect(both).toHaveCSS('background-color', coral)
+  })
+})
