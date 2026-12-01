@@ -659,6 +659,19 @@ function* findPathSteps(
     best[state] = d === startDir ? 0 : TURN_COST
     push([best[state] + guess(si, sj), state])
   }
+  // A search whose first or last step is shut on every side finds nothing, and would look at every spot before it gave up.
+  const stepOpen = (i: number, j: number, ni: number, nj: number): boolean => {
+    const nx = xs[ni]
+    const ny = ys[nj]
+    if (nx === undefined || ny === undefined || !spotFree(ni, nj)) return false
+    const here = { x: xs[i] as number, y: ys[j] as number }
+    const there = { x: nx, y: ny }
+    return !obstacles.blocksRun(here, there) && !(strict && drawn.tight(here, there))
+  }
+  if (strict && (si !== ei || sj !== ej)) {
+    if (!DIRS.some(([dx, dy]) => stepOpen(si, sj, si + dx, sj + dy))) return undefined
+    if (!DIRS.some(([dx, dy]) => stepOpen(ei - dx, ej - dy, ei, ej))) return undefined
+  }
   let goal = -1
   let goalCost = Infinity
   let guard = 0
