@@ -270,3 +270,86 @@ test('is reached from the keyboard, and is in its end state at once under reduce
   // The app's reduced-motion rule leaves fades of opacity only: nothing on the marker moves or scales.
   expect(state.transition).toBe('opacity')
 })
+
+test('leads the row of badges when line labels take both top corners of a card with a lesson', async ({ page }) => {
+  // Two columns of cards with a line down each, and a wide card between them whose top corners meet the two labels.
+  const source = { kind: 'agent-explanation' }
+  const part = (id: string, label: string, extra: object = {}) => ({ id, label, summary: `${label} does its one job.`, source, ...extra })
+  const board = {
+    format: 'anatomy-board',
+    schemaVersion: 1,
+    id: 'corner-test',
+    revision: 1,
+    title: 'Corners',
+    goal: 'See where a start mark goes.',
+    scope: { includes: ['The corners of a card'], excludes: ['Everything else'] },
+    components: [
+      part('intake', 'Intake'),
+      part('archive', 'Archive'),
+      part('pricing', 'Pricing'),
+      part('billing', 'Billing'),
+      part('review', 'Manager review', { lesson: 'approval-gate' }),
+    ],
+    relationships: [
+      { id: 'intake-archive', from: 'intake', to: 'archive', kind: 'sends-data-to', label: 'every request', source },
+      { id: 'pricing-billing', from: 'pricing', to: 'billing', kind: 'sends-data-to', label: 'the price', source },
+    ],
+    scenarios: [{ id: 'check', title: 'Check a request', steps: [{ caption: 'The manager reads the request.', highlight: ['review'] }] }],
+  }
+  const positions = { intake: { x: 0, y: 0 }, archive: { x: 0, y: 400 }, pricing: { x: 380, y: 0 }, billing: { x: 380, y: 400 }, review: { x: 150, y: 228 } }
+  const layer = {
+    format: 'anatomy-layer',
+    schemaVersion: 2,
+    boardId: board.id,
+    positions,
+    sizes: { review: { width: 330, height: 128 } },
+    notes: [],
+    links: [],
+    marks: [],
+    proposals: [],
+    reconnects: [],
+    archive: [],
+    answers: [],
+  }
+  await page.addInitScript(
+    ([body, saved]) => {
+      localStorage.setItem(
+        'anatomy:test-folder',
+        JSON.stringify({
+          name: 'project',
+          files: { 'board.json': { text: body, lastModified: 1 }, 'layer.json': { text: saved, lastModified: 1 } },
+          remembered: false,
+        }),
+      )
+    },
+    [JSON.stringify(board), JSON.stringify(layer)] as const,
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  await page.keyboard.press('Shift+Digit0')
+  await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'full')
+  const [found] = await markers(page)
+  expect(found!.corner).toBe('bl')
+  expectQuietMark(found!, 'the bottom left')
+  // The mark is the first badge of the row: on the left edge of the title, and centred on the lesson badge.
+  const row = await page.evaluate(() => {
+    const card = document.querySelector('.react-flow__node[data-id="review"] [data-card]')!
+    const box = (selector: string) => card.querySelector(selector)!.getBoundingClientRect()
+    const [mark, title, lesson] = [box('[data-flow-start]'), box('[class*="_label_"]'), box('[class*="_lesson_"]')]
+    return {
+      markLeft: mark.left,
+      titleLeft: title.left,
+      markMiddle: mark.top + mark.height / 2,
+      lessonMiddle: lesson.top + lesson.height / 2,
+      lessonLeft: lesson.left,
+      markRight: mark.right,
+    }
+  })
+  expect(Math.abs(row.markLeft - row.titleLeft)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(row.markMiddle - row.lessonMiddle)).toBeLessThanOrEqual(0.5)
+  expect(row.lessonLeft).toBeGreaterThan(row.markRight)
+  await page.locator('.react-flow__node[data-id="review"] [data-flow-start]').hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Starts the walkthrough Check a request')
+})

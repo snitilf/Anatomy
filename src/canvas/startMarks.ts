@@ -11,7 +11,7 @@ export type Corner = 'tr' | 'tl' | 'br' | 'bl'
 
 /**
  * The corners to try on a card, in order. The bottom right is the resize control, which covers the mark and its tooltip, so the
- * mark never takes it. The bottom left shares its row with the lesson and note badges, which move aside for the mark (`data-start`).
+ * mark never takes it. On a card with a lesson the bottom left is the row of badges, and the mark leads that row (`CardNode`).
  */
 export const CARD_CORNERS: readonly Corner[] = ['tr', 'tl', 'bl']
 const NO_TOP_RIGHT: readonly Corner[] = ['tl', 'bl']

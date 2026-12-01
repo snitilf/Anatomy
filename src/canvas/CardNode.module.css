@@ -189,9 +189,22 @@
   left: calc(4px * var(--label-scale, 1));
 }
 
-/* A mark at the bottom left keeps its place: the row of the lesson and note badges moves past it. At the title level that row is centred. */
-:global([data-detail='full']) .card[data-start='bl']:not([data-count-corner]) .foot {
-  margin-left: calc(20px * var(--label-scale, 1) - 14px);
+/*
+ * A mark at the bottom left of a card with a lesson is the first badge of the row (`CardNode`), on the left edge of the text,
+ * centred on the 16px row without making it taller. At the title level the row grows with the title (`zoom`), so the mark
+ * takes its plain size there.
+ */
+.foot > .start {
+  position: static;
+  flex: none;
+  margin-block: calc(8px - 7px * var(--label-scale, 1));
+}
+
+:global([data-detail='title']) .foot > .start {
+  width: 14px;
+  height: 14px;
+  border-width: 1px;
+  margin-block: 1px;
 }
 
 .start svg {
