@@ -1349,7 +1349,8 @@ export function Canvas() {
     }
     style.textContent = `${stepBackRules(`[data-ends~="${id}"]`)}
 [data-hover-scope] [data-ends~="${id}"] { opacity: 1; --line-ink: var(--fg-2); }
-[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"] { visibility: visible !important; }`
+[data-hover-scope][data-labels="quiet"] [data-label][data-ends~="${id}"],
+[data-hover-scope] [data-no-room][data-ends~="${id}"] { visibility: visible !important; }`
   }, [])
   const onNodeMouseLeave = useCallback(() => {
     if (hoverStyle.current) hoverStyle.current.textContent = ''

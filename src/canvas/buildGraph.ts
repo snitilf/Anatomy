@@ -7,9 +7,20 @@ import { groupAreas, GROUP_PADDING, summaryLinesFor } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { MARK_WORDS } from '../layer/markWords'
 import type { Link, Mark, Proposal, Reconnect } from '../layer/model'
-import { groupBand, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
+import { groupBand, groupNameRect, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
 import { clusterOf, linesOf, countPairs } from './bundles'
-import { LABEL_GROWTH, LABEL_ROOM, labelFits, pillHeight, pillRect, placeLabel, RunIndex, textArea, type LabelContext } from './labelPlacement'
+import {
+  stepsWithoutRoom,
+  LABEL_GROWTH,
+  LABEL_ROOM,
+  labelFits,
+  pillHeight,
+  pillRect,
+  placeLabel,
+  RunIndex,
+  textArea,
+  type LabelContext,
+} from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
 import { cardCorners, freeCorner, type Corner } from './startMarks'
 import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnectionSteps, type EdgeEnds, type Route, type Side } from './routing'
@@ -110,6 +121,8 @@ export interface ManualEdgeData extends Record<string, unknown> {
   moving: boolean
   /** The group areas under the label, so its cutout can match their tint on every side of an edge. See `labelTint`. */
   tint: string
+  /** The label scales, in tenths, at which the label has no room and is not drawn. See `stepsWithoutRoom`. */
+  noRoom: string
 }
 export interface GroupData extends Record<string, unknown> {
   label: string
@@ -148,6 +161,8 @@ export interface EdgeData extends Record<string, unknown> {
   moving: boolean
   /** The group areas under the label, so its cutout can match their tint on every side of an edge. See `labelTint`. */
   tint: string
+  /** The label scales, in tenths, at which the label has no room and is not drawn. See `stepsWithoutRoom`. */
+  noRoom: string
   /** The user moved an end: the line is drawn where the user wants it, and `ghost` is the original, dimmed. */
   edited: boolean
   ghost?: string
@@ -269,6 +284,11 @@ export interface Geometry {
   ends: readonly EdgeEnds[]
   /** Where the cards were when the lines were last fully solved. A card that has since moved or changed size is the one that changes the picture. */
   solved: Readonly<Record<string, Rect>>
+  /**
+   * The label scales, in tenths, at which each label has no room, by edge ID, as a list split by spaces: the map leaves
+   * the label out at those scales. A label with room at every scale has no entry.
+   */
+  noRoom?: ReadonlyMap<string, string>
 }
 
 export { LABEL_GROWTH }
@@ -517,7 +537,26 @@ export function* geometrySteps(
     place(routes[i] as (typeof routes)[number], i)
     yield
   }
-  return { edges, groups, ends, solved: rects }
+  return { edges, groups, ends, solved: rects, noRoom: noRoomOf(edges, boxes, groups) }
+}
+
+/**
+ * The scales at which each shown label has no room, from `stepsWithoutRoom`. Labels held back or with no words have none, and
+ * neither has the original of a line whose end the user moved: the map draws its label on the moved line.
+ */
+function noRoomOf(edges: ReadonlyMap<string, EdgeShape>, cards: readonly Rect[], groups: readonly GroupBox[]): Map<string, string> {
+  const shown = [...edges.values()].filter((e) => !e.labelHidden && e.labelWidth > 0 && !edges.has(editedId(e.id)))
+  const steps = stepsWithoutRoom(
+    shown.map((e) => ({ x: e.labelX, y: e.labelY, width: e.labelWidth, lines: e.labelLines })),
+    cards,
+    groups.map((g) => (scale: number) => groupNameRect(g, scale)),
+  )
+  const out = new Map<string, string>()
+  shown.forEach((e, i) => {
+    const list = steps[i] as number[]
+    if (list.length > 0) out.set(e.id, list.join(' '))
+  })
+  return out
 }
 
 /**
@@ -539,7 +578,7 @@ export function moveCard(board: Board, geometry: Geometry, rects: Readonly<Recor
     const area = groupAreas({ ...board, groups: board.groups.filter((g) => g.id === group), components: members }, rects)[group]
     if (area) groups = geometry.groups.map((g) => (g.id === group ? { ...g, ...area } : g))
   }
-  return { edges: edges ?? geometry.edges, groups, ends: geometry.ends, solved: geometry.solved }
+  return { edges: edges ?? geometry.edges, groups, ends: geometry.ends, solved: geometry.solved, ...(geometry.noRoom ? { noRoom: geometry.noRoom } : {}) }
 }
 
 /** Reuses the previous object when nothing in it changed, so React and React Flow skip the work. */
@@ -904,6 +943,7 @@ export function assembleGraph(
           labelHidden: shape.labelHidden === true,
           moving: shape.cheap === true,
           tint: labelTint(geometry.groups, shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, shape.labelHidden === true, far && selected),
+          noRoom: geometry.noRoom?.get(shape.id) ?? '',
           edited: moved !== undefined,
           ...(moved ? { ghost: original.path } : {}),
           ...(marked
@@ -951,6 +991,7 @@ export function assembleGraph(
           labelHidden: shape.labelHidden === true,
           moving: shape.cheap === true,
           tint: labelTint(geometry.groups, shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, shape.labelHidden === true, far && selected),
+          noRoom: geometry.noRoom?.get(shape.id) ?? '',
         },
       } satisfies Edge<ManualEdgeData>),
     )

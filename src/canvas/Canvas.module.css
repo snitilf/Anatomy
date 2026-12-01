@@ -94,6 +94,29 @@
   visibility: hidden;
 }
 
+/*
+ * A label that has no room at the scale it is drawn at is not drawn, and the line stays (D241). The map gives that scale
+ * in tenths in `data-label-step`, and each label lists the tenths at which it has no room in `data-no-room`, worked out
+ * once per build. It comes back when its line, or a card at one of its ends, is hovered or selected. Steps 10 to 23 are
+ * `LABEL_STEPS` in labelPlacement.ts.
+ */
+.canvas [data-label-step='10'] [data-no-room~='10']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='11'] [data-no-room~='11']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='12'] [data-no-room~='12']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='13'] [data-no-room~='13']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='14'] [data-no-room~='14']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='15'] [data-no-room~='15']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='16'] [data-no-room~='16']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='17'] [data-no-room~='17']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='18'] [data-no-room~='18']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='19'] [data-no-room~='19']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='20'] [data-no-room~='20']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='21'] [data-no-room~='21']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='22'] [data-no-room~='22']:not([data-hover], [data-selected], [data-active], [data-highlighted]),
+.canvas [data-label-step='23'] [data-no-room~='23']:not([data-hover], [data-selected], [data-active], [data-highlighted]) {
+  visibility: hidden;
+}
+
 /* The far view reads groups: the tabs of a revision leave it with the labels. */
 .canvas[data-far] [data-edge-revision] {
   display: none;

@@ -53,6 +53,7 @@ export const ManualEdge = memo(function ManualEdge(props: EdgeProps<Edge<ManualE
           data-moving={data.moving || undefined}
           data-hidden={data.labelHidden || undefined}
           data-hover={hover || undefined}
+          data-no-room={data.noRoom || undefined}
           style={
             {
               transform: `translate(-50%, -50%) translate(${data.labelX}px, ${data.labelY}px)`,

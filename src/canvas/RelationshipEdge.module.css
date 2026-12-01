@@ -130,6 +130,15 @@
   pointer-events: all;
 }
 
+/*
+ * A label with no room at this zoom is left out, and comes back when its line or a card at one of its ends is hovered or
+ * selected (see Canvas.module.css). It may then lie over a card, so it is lifted above the cards, as a held-back label is.
+ */
+.pill[data-no-room],
+.revision[data-no-room] {
+  z-index: 2;
+}
+
 /* A faded label keeps its cutout. Only the words step back, so the line never shows through them. */
 .pill[data-dimmed] {
   color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent);

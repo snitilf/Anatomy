@@ -302,12 +302,23 @@ function placeSized(runs: readonly Run[], size: { lines: number; width: number }
           Math.abs(mid - total / 2) / 12 +
           (k === runs.length - 1 ? 6 : 0) +
           (side === 0 ? 0 : overhang(t, len, along) / 4) +
-          crowding(box, ctx)
+          crowding(box, ctx) +
+          lostScale(roomAmongCards({ x: cx, y: cy, width: size.width, lines: size.lines }, ctx.cards))
         if (!best || cost < best.cost) best = { spot: { x: cx, y: cy, width: size.width, lines: size.lines }, cost }
       }
     }
   })
   return best?.spot
+}
+
+/**
+ * What a place costs for the zoom levels at which its label would cover a card and so is not drawn: each tenth of scale
+ * lost below `LABEL_ROOM` costs as much as a few steps away from the middle of the line, so of two places on a line the
+ * one that shows at more zoom levels wins, but a label does not leave its line for a tenth.
+ */
+const LOST_TENTH = 12
+function lostScale(room: number): number {
+  return Math.max(0, LABEL_ROOM - Math.max(1, room)) * 10 * LOST_TENTH
 }
 
 /**
@@ -335,4 +346,92 @@ function reaching(box: Rect, x: number, y: number): Rect {
 
 function length(run: Run): number {
   return Math.abs(run[1].x - run[0].x) + Math.abs(run[1].y - run[0].y)
+}
+
+/**
+ * The scales a label is drawn at away from the far view, in tenths: `labelScale` gives 1 at full size and grows in
+ * tenths as the map zooms out, up to `LABEL_ROOM` just above the far view.
+ */
+export const LABEL_STEPS: readonly number[] = Array.from({ length: Math.round(LABEL_ROOM * 10) - 9 }, (_, i) => 10 + i)
+
+/** The room a painted label keeps from a card, a group name, and another label, in pixels on screen. */
+export const LABEL_CLEAR = 4
+/** The height of a line of words at 11px in the interface font, before the cutout's padding: its content area. */
+const WORDS_HEIGHT = 11 * 1.22
+/** The cutout pads the words this much on the left and right, and `CUT_Y` above and below (`.cutout` in RelationshipEdge.module.css). */
+const CUT_X = 4
+const CUT_Y = 2
+
+/**
+ * What a label paints at a scale: its words on their cutout, about the middle of the pill. The pill's own padding is not
+ * scaled and paints nothing, so a label takes less room than its pill.
+ */
+export function paintedRect(spot: { x: number; y: number; width: number; lines: number }, scale: number): Rect {
+  const width = Math.max(0, spot.width - PAD_X * 2 - 2) * scale + CUT_X * 2
+  const height = ((spot.lines - 1) * LINE_HEIGHT + WORDS_HEIGHT) * scale + CUT_Y * 2
+  return { x: spot.x - width / 2, y: spot.y - height / 2, width, height }
+}
+
+/**
+ * The largest scale at which a label painted at this spot keeps `LABEL_CLEAR` from every card. A card at a gap `g` from
+ * the middle of the label is reached when half the painted label and its clear room grow past `g`, on both axes at once.
+ */
+export function roomAmongCards(spot: { x: number; y: number; width: number; lines: number }, cards: readonly Rect[]): number {
+  const words = Math.max(0, spot.width - PAD_X * 2 - 2)
+  // Half the painted label and its clear room, as `k * scale + c`.
+  const kx = words / 2 + LABEL_CLEAR
+  const ky = ((spot.lines - 1) * LINE_HEIGHT + WORDS_HEIGHT) / 2 + LABEL_CLEAR
+  let room = Infinity
+  for (const c of cards) {
+    const gapX = Math.abs(spot.x - (c.x + c.width / 2)) - c.width / 2
+    const gapY = Math.abs(spot.y - (c.y + c.height / 2)) - c.height / 2
+    room = Math.min(room, Math.max((gapX - CUT_X) / kx, (gapY - CUT_Y) / ky))
+  }
+  return room
+}
+
+/** One shown label, for `stepsWithoutRoom`. */
+export interface ShownLabel {
+  x: number
+  y: number
+  width: number
+  lines: number
+}
+
+/**
+ * The scales, in tenths (`LABEL_STEPS`), at which each label has no room: its painted words, with `LABEL_CLEAR` around
+ * them, would cover a card, a group name, or a label shown before it. A label is checked against the ones before it in
+ * the list, so of two that would touch, the first one shows. `names` gives the painted name of each group at a scale.
+ * The labels and names are all drawn about fixed points, so this is worked out once per build, never per frame.
+ */
+export function stepsWithoutRoom(labels: readonly ShownLabel[], cards: readonly Rect[], names: readonly ((scale: number) => Rect)[]): number[][] {
+  const top = (LABEL_STEPS[LABEL_STEPS.length - 1] as number) / 10
+  const clear = LABEL_CLEAR * top
+  const widest = labels.map((l) => inflate(paintedRect(l, top), clear))
+  const nameMost = names.map((n) => n(top))
+  // What each label could reach at the largest scale, so each step reads only those.
+  const near = labels.map((_, i) => {
+    const box = widest[i] as Rect
+    return {
+      cards: cards.filter((c) => overlaps(box, c)),
+      names: names.filter((_, j) => overlaps(box, nameMost[j] as Rect)),
+      labels: widest.flatMap((other, j) => (j < i && overlaps(box, other) ? [j] : [])),
+    }
+  })
+  const out: number[][] = labels.map(() => [])
+  for (const step of LABEL_STEPS) {
+    const scale = step / 10
+    const painted = labels.map((l) => paintedRect(l, scale))
+    const shown = labels.map(() => false)
+    for (const [i, around] of near.entries()) {
+      const box = inflate(painted[i] as Rect, LABEL_CLEAR * scale)
+      const free =
+        !around.cards.some((c) => overlaps(box, c)) &&
+        !around.names.some((n) => overlaps(box, n(scale))) &&
+        !around.labels.some((j) => shown[j] && overlaps(box, painted[j] as Rect))
+      if (free) shown[i] = true
+      else (out[i] as number[]).push(step)
+    }
+  }
+  return out
 }
