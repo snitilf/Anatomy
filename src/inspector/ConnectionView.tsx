@@ -1,12 +1,11 @@
 import { clsx } from 'clsx'
-import { ArrowRight } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { KIND_WORDS } from '../app/labels'
 import { useAppDispatch, useAppStore } from '../app/store'
 import type { Board, BoardConnection } from '../board/schema'
 import { newId } from '../layer/edits'
-import { Cited, Explanation, Heading, OpenItems, PartLink, PickerValue, Prop, Props, SourceLine } from './bits'
+import { Cited, Explanation, Heading, OpenItems, PickerValue, Prop, Props, SourceLine } from './bits'
 import { endsOf } from './flowRows'
 import { partName } from './names'
 import { NotesSection } from './notes'
@@ -62,18 +61,6 @@ export function ConnectionView({ board, relationship: r }: { board: Board; relat
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading>{r.label}</Heading>
-        <p className={styles.route}>
-          <PartLink id={r.from} name={name(r.from)} />{' '}
-          {unknown ? (
-            <>
-              <ArrowRight className={styles.inlineArrow} size={14} strokeWidth={1.5} aria-hidden="true" />
-              <span className="sr-only">to</span>
-            </>
-          ) : (
-            KIND_WORDS[r.kind]
-          )}{' '}
-          <PartLink id={r.to} name={name(r.to)} />
-        </p>
       </div>
       <RevisionChange target={{ type: 'relationship', id: r.id }} />
       <Props>

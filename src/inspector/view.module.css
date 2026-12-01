@@ -500,6 +500,7 @@ ul.bleed {
   margin-bottom: 0;
 }
 
+/* Takes in and Gives out: a quiet label over the same bullet list as Scope. */
 .takes {
   display: grid;
   gap: var(--space-1);
@@ -556,13 +557,6 @@ ul.bleed {
   line-height: var(--leading-sm);
 }
 
-/* A route sentence: part names as inline link buttons, the kind as words. */
-.route {
-  margin: 0;
-  color: var(--fg-2);
-  text-wrap: pretty;
-}
-
 .partLink {
   display: inline;
   padding: 0;
@@ -589,6 +583,18 @@ ul.bleed {
 .gone {
   color: var(--fg-3);
   text-decoration: line-through;
+}
+
+/* Names that a mark touches, in a value column: running text on 20px lines, links in regular weight. */
+.factValue {
+  min-width: 0;
+  padding-block: 2px;
+  line-height: var(--leading-md);
+  text-wrap: pretty;
+}
+
+.factValue .partLink {
+  font-weight: var(--weight-regular);
 }
 
 /* Fields and actions. */
@@ -848,4 +854,13 @@ ul.bleed {
   height: 4px;
   border-radius: 50%;
   background: var(--icon);
+}
+
+/* A value that runs over several lines keeps its label on the first line. */
+.prop:has(.factValue) {
+  align-items: start;
+}
+
+.prop:has(.factValue) dt {
+  padding-block: 4px;
 }

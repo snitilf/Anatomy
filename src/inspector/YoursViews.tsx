@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowRight, Circle, Link2, MoveUpRight, Pen, Square, SquarePlus, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { Circle, Link2, MoveUpRight, Pen, Square, SquarePlus, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react'
 import { Fragment, useContext, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -153,12 +153,6 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading icon={Link2}>{link.label || 'Link'}</Heading>
-        <p className={styles.route}>
-          <PartLink id={link.from} name={name(link.from)} />
-          <ArrowRight className={styles.inlineArrow} size={14} strokeWidth={1.5} aria-hidden="true" />
-          <span className="sr-only">to </span>
-          <PartLink id={link.to} name={name(link.to)} />
-        </p>
       </div>
       <Props>
         <Prop label="Label">
@@ -227,18 +221,14 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const { word, icon } = MARK[mark.kind]
   // Read against the lines the map draws now, as the feedback will be.
   const told = describeMarkFor(board, layer, mark, camera.get()?.scene())
-  const sentence: ReactNode[] = []
+  const facts: { label: string; value: ReactNode }[] = []
   if (told && (told.type === 'drawing' || told.type === 'shape')) {
-    if (told.encloses.length > 0) sentence.push(<Fragment key="a">Around {joined(told.encloses)}.</Fragment>)
-    if (told.touches.length > 0) sentence.push(<Fragment key="t">Touches {joined(told.touches)}.</Fragment>)
+    if (told.encloses.length > 0) facts.push({ label: 'Around', value: joined(told.encloses) })
+    if (told.touches.length > 0) facts.push({ label: 'Touches', value: joined(told.touches) })
   } else if (told?.type === 'arrow') {
-    sentence.push(
-      <Fragment key="f">
-        From <RefName target={told.from} /> to <RefName target={told.to} />.
-      </Fragment>,
-    )
+    facts.push({ label: 'From', value: <RefName target={told.from} /> }, { label: 'To', value: <RefName target={told.to} /> })
   } else if (told && (told.type === 'text' || told.type === 'sticky') && told.on.length > 0) {
-    sentence.push(<Fragment key="o">On {joined(told.on)}.</Fragment>)
+    facts.push({ label: 'On', value: joined(told.on) })
   }
   const change = (next: Partial<Mark>) => dispatch({ type: 'markChanged', id: mark.id, mark: { ...mark, ...next } as Mark })
   const remove = () => {
@@ -249,9 +239,13 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading icon={icon}>{word}</Heading>
-        {sentence.length > 0 && <p className={styles.route}>{sentence.flatMap((s, i) => (i > 0 ? [' ', s] : [s]))}</p>}
       </div>
       <Props>
+        {facts.map((f) => (
+          <Prop key={f.label} label={f.label}>
+            <span className={styles.factValue}>{f.value}</span>
+          </Prop>
+        ))}
         <Status board={board} entry={{ type: 'mark', item: mark }} />
       </Props>
       {(mark.kind === 'text' || mark.kind === 'sticky') && (
@@ -298,7 +292,9 @@ export function ProposalView({ board, proposal }: { board: Board; proposal: Prop
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading icon={SquarePlus}>{proposal.label}</Heading>
-        <p className={styles.lead}>New part</p>
+        <p className={styles.eyebrow}>
+          <span>New part</span>
+        </p>
       </div>
       <Props>
         <Prop label="Name">
