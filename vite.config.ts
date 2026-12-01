@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { anatomyBridge } from './scripts/lib/bridge.ts'
 import { anatomyCli } from './scripts/lib/cliBundle.ts'
 import { contentSecurityPolicy } from './scripts/lib/csp.ts'
 
@@ -28,9 +29,11 @@ export default defineConfig({
   // The dev server ignores this value and serves from the root.
   base: './',
   // anatomyCli bundles the `anatomy` tool that the app writes into a project as `.anatomy/anatomy.mjs`.
-  plugins: [react(), anatomyCli(), contentSecurityPolicy()],
-  server: { host: '127.0.0.1', strictPort: true },
-  preview: { host: '127.0.0.1', strictPort: true },
+  plugins: [react(), anatomyCli(), contentSecurityPolicy(), anatomyBridge()],
+  // `cors: false` turns off the CORS middleware of Vite. By default it answers a preflight and sends `Access-Control-Allow-Origin` to any
+  // localhost origin, and the bridge must never send an `Access-Control-*` header (see scripts/release/bridge.mjs).
+  server: { host: '127.0.0.1', strictPort: true, cors: false },
+  preview: { host: '127.0.0.1', strictPort: true, cors: false },
   // The first script and the shared script beside it hold React, Base UI, Zod, the layout and routing code, and React Flow's
   // core, which the sidebar also uses. The map view, the Overview page, the example boards, the how-to dialog, the text of
   // the files written into `.anatomy/`, the lessons, and the command line tool load on their own scripts.
