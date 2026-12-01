@@ -54,7 +54,7 @@ import { copyText } from '../app/clipboard'
 import { trailOf } from '../app/crumbs'
 import { frameBundle } from '../canvas/bundleFrame'
 import { showView } from '../app/viewActions'
-import { overviewMemory, revealRow } from '../overview/memory'
+import { revealRow, showPair } from '../overview/memory'
 import { setThemeMode, getThemeMode, type ThemeMode } from '../theme/theme'
 import { hasChanges, pendingAnswers, reviewCounts, stepAnswer } from '../notes/review'
 import { laidOutApart, tidyLayout } from '../layer/places'
@@ -527,9 +527,8 @@ export const COMMANDS: readonly Command[] = [
         revealRow(board.id, `part:${selection.id}`, group)
       } else if (selection.type === 'relationship' || selection.type === 'link') revealRow(board.id, `conn:${selection.id}`)
       else if (selection.type === 'bundle') {
-        // The pair's row, open, and not folded away behind Show more.
-        overviewMemory(board.id).expanded.add('more').add(selection.id)
-        revealRow(board.id, `between:${selection.id}`)
+        // The Connections table, narrowed to the connections between the two ends.
+        showPair(board.id, selection.a, selection.b)
       }
       showView(c.uiApi, board.id, 'overview')
     },

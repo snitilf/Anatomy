@@ -42,8 +42,6 @@ for (const width of [1440, 390]) {
       // The page loads on its own script, so wait for its content before walking its rows.
       await expect(overview).toBeVisible()
       await overview.getByRole('tab', { name: /^Connections/ }).click()
-      // Open every pair under Between groups, so the longest names are on screen.
-      for (const pair of await overview.locator('[data-row^="between:"]').all()) await pair.click()
       await expect(overview.locator('[data-row^="conn:"]').first()).toBeVisible()
       expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
     })

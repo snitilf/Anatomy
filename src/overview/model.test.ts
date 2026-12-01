@@ -1,22 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayer } from '../layer/model'
 import { allBoards, claudeCodeBoard, urlShortenerBoard } from '../layer/testBoards'
-import { bundleGroups } from '../canvas/bundles'
-import { innerConnections } from './innerConnections'
-import {
-  boardMeta,
-  changeCounts,
-  changeLine,
-  filterGroups,
-  isGoalClamped,
-  partGroups,
-  questionGroups,
-  responseLine,
-  rowSlots,
-  scopeSlice,
-  showRowSource,
-  type PartRow,
-} from './model'
+import { changeCounts, changeLine, filterGroups, isGoalClamped, partGroups, questionGroups, responseLine, rowSlots, showRowSource, type PartRow } from './model'
 
 const none: ReadonlySet<string> = new Set()
 
@@ -97,40 +82,6 @@ describe('the Needs you lines', () => {
   })
 })
 
-describe('the Connections rows', () => {
-  it('count a link to a part the user proposed as one more connection, between that part and its neighbour', () => {
-    const board = urlShortenerBoard()
-    const link = { id: 'link-abc123', from: 'part-abc123', to: board.components[0]!.id, label: '', createdAt: '2026-11-01T00:00:00.000Z' }
-    const proposals = [{ id: 'part-abc123' }]
-    const rows = [...innerConnections(board, [link], []), ...bundleGroups(board, [link], [], proposals)]
-    expect(rows.reduce((n, b) => n + b.count, 0)).toBe(board.relationships.length + 1)
-    expect(bundleGroups(board, [link], [], proposals).some((b) => b.a === 'part-abc123' || b.b === 'part-abc123')).toBe(true)
-  })
-})
-
-describe('innerConnections', () => {
-  it('counts what stays inside a group, so the rows add up to every connection', () => {
-    for (const board of allBoards()) {
-      const inner = innerConnections(board, [], [])
-      const between = bundleGroups(board, [], [])
-      const group = new Map(board.components.map((c) => [c.id, c.group]))
-      const selfLoops = board.relationships.filter((r) => r.from === r.to && group.get(r.from) === undefined).length
-      expect([...inner, ...between].reduce((n, b) => n + b.count, 0)).toBe(board.relationships.length - selfLoops)
-      for (const b of inner) expect(b.a).toBe(b.b)
-    }
-  })
-
-  it('names the group and lists the connection IDs', () => {
-    const board = urlShortenerBoard()
-    const group = board.groups[1]!.id
-    const inside = board.relationships.filter(
-      (r) => board.components.find((c) => c.id === r.from)?.group === group && board.components.find((c) => c.id === r.to)?.group === group,
-    )
-    const found = innerConnections(board, [], []).find((b) => b.a === `group:${group}`)
-    expect(found?.connectionIds.sort()).toEqual(inside.map((r) => r.id).sort())
-  })
-})
-
 describe('questionGroups', () => {
   it('lists every open item once on every board, by kind, each with the part it is about', () => {
     for (const board of allBoards()) {
@@ -178,26 +129,6 @@ describe('questionGroups', () => {
   })
 })
 
-describe('boardMeta', () => {
-  it('formats 0, 1, and many of each count and omits missing groups or open questions', () => {
-    expect(boardMeta({ parts: 0, groups: 0, connections: 0, questions: 0 })).toEqual([{ section: 'parts', text: '0 parts' }])
-    expect(boardMeta({ parts: 1, groups: 1, connections: 1, questions: 1 })).toEqual([
-      { section: 'parts', text: '1 part in 1 group' },
-      { section: 'between', text: '1 connection' },
-      { section: 'questions', text: '1 open question' },
-    ])
-    expect(boardMeta({ parts: 10, groups: 3, connections: 13, questions: 6 })).toEqual([
-      { section: 'parts', text: '10 parts in 3 groups' },
-      { section: 'between', text: '13 connections' },
-      { section: 'questions', text: '6 open questions' },
-    ])
-    expect(boardMeta({ parts: 5, groups: 0, connections: 2, questions: 0 })).toEqual([
-      { section: 'parts', text: '5 parts' },
-      { section: 'between', text: '2 connections' },
-    ])
-  })
-})
-
 describe('rowSlots and showRowSource', () => {
   const base: PartRow = {
     id: 'p1',
@@ -228,30 +159,6 @@ describe('rowSlots and showRowSource', () => {
     expect(showRowSource({ type: 'component', source: 'documented-intent' })).toBe(false)
     expect(showRowSource({ type: 'component', source: 'user-stated' })).toBe(false)
     expect(showRowSource({ type: 'proposal', source: 'agent-proposal' })).toBe(false)
-  })
-})
-
-describe('scopeSlice', () => {
-  const twelve = Array.from({ length: 12 }, (_, i) => `Item ${i + 1}`)
-
-  it('caps a list of 12 at 5 items with Show all 12, and expands to all 12 with Show less', () => {
-    const collapsed = scopeSlice(twelve, 5, false)
-    expect(collapsed.items).toHaveLength(5)
-    expect(collapsed.moreLabel).toBe('Show all 12')
-
-    const expanded = scopeSlice(twelve, 5, true)
-    expect(expanded.items).toHaveLength(12)
-    expect(expanded.moreLabel).toBe('Show less')
-  })
-
-  it('caps at 3 on narrow layouts and adds no toggle when the list fits', () => {
-    const narrow = scopeSlice(twelve, 3, false)
-    expect(narrow.items).toHaveLength(3)
-    expect(narrow.moreLabel).toBe('Show all 12')
-
-    const short = scopeSlice(twelve.slice(0, 5), 5, false)
-    expect(short.items).toHaveLength(5)
-    expect(short.moreLabel).toBeUndefined()
   })
 })
 

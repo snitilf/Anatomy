@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowRight, CircleDashed, Diff, Eye, GitCommitHorizontal, Search, Send } from 'lucide-react'
+import { ArrowRight, CircleDashed, Diff, Eye, GitCommitHorizontal, Search, Send, X } from 'lucide-react'
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { WatchedPath } from '../app/WatchBadge'
@@ -12,6 +12,7 @@ import { Segmented, type SegmentedOption } from '../app/Segmented'
 import { selectQuietly } from '../app/drawerFocus'
 import { useAppDispatch, useAppStore } from '../app/store'
 import { useUiApi } from '../app/ui'
+import { endName } from '../canvas/bundleWords'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { buildFeedback, unsentCount } from '../feedback/build'
 import { shortDate } from '../inspector/names'
@@ -20,12 +21,12 @@ import { hasChanges, reviewCounts } from '../notes/review'
 import { StatusGlyph } from '../status/StatusGlyph'
 import type { ItemState } from '../status/state'
 import { useOverviewActions } from './actions'
-import { BetweenSection } from './BetweenSection'
+import { ConnectionsSection } from './ConnectionsSection'
 import { overviewMemory, rememberRow, rememberScroll } from './memory'
 import { changeCounts, changeLine, isGoalClamped, partGroups, plural, questionGroups, responseLine, type PartFilter } from './model'
 import styles from './Overview.module.css'
-import { InterimQuestions } from './InterimQuestions'
 import { PartsSection } from './PartsSection'
+import { QuestionsSection } from './QuestionsSection'
 import type { RowSelection } from './rowState'
 
 /** One line of Needs you. A line with no state is not about the user's own items. */
@@ -62,6 +63,8 @@ export function OverviewPage() {
   const actions = useOverviewActions(boardId)
   const [tab, setTabState] = useState<Tab>(() => overviewMemory(boardId).tab)
   const [filter, setFilter] = useState<PartFilter>({ query: '', mode: 'all' })
+  // Set when a bundle on the map sent the user here. It stays until the user clears it or opens another row.
+  const [between, setBetweenState] = useState(() => overviewMemory(boardId).between)
   const [goalOpen, setGoalOpen] = useState(false)
   const [goalLong, setGoalLong] = useState(false)
   const goal = useRef<HTMLParagraphElement>(null)
@@ -74,7 +77,14 @@ export function OverviewPage() {
     return unsentCount(buildFeedback(board, layer, { id: 'feedback-preview', now: new Date(0), scene: camera.get()?.scene() }))
   }, [board, layer, camera])
 
+  const setBetween = (next: typeof between) => {
+    overviewMemory(boardId).between = next
+    setBetweenState(next)
+  }
+
   const setTab = (next: Tab) => {
+    // The pair narrows the Connections tab only: another tab ends it.
+    if (next !== tab) setBetween(undefined)
     overviewMemory(boardId).tab = next
     setTabState(next)
   }
@@ -277,35 +287,36 @@ export function OverviewPage() {
   const tabBar = (
     <div className={styles.tabBar}>
       <Segmented kind="tabs" label="Overview" value={tab} options={tabOptions} onChange={setTab} />
-      {filter.mode !== 'all' && tab === 'parts' && (
+      {between && tab === 'connections' && (
+        <PairChip a={endName(board, layer.proposals, between.a)} b={endName(board, layer.proposals, between.b)} onClear={() => setBetween(undefined)} />
+      )}
+      {filter.mode !== 'all' && tab !== 'questions' && (
         <button type="button" className={clsx(buttons.button, buttons.small)} onClick={() => setFilter({ ...filter, mode: 'all' })}>
           Undecided
           <span aria-hidden="true"> ×</span>
           <span className="sr-only">, clear</span>
         </button>
       )}
-      {tab === 'parts' && (
-        <label className={styles.filter}>
-          <Search size={14} strokeWidth={1.5} aria-hidden="true" />
-          <input
-            type="search"
-            name="filter"
-            data-overview-filter=""
-            placeholder="Filter"
-            aria-label="Filter parts"
-            aria-keyshortcuts="/"
-            value={filter.query}
-            onChange={(e) => setFilter({ ...filter, query: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key !== 'Escape') return
-              e.stopPropagation()
-              if (filter.query !== '') setFilter({ ...filter, query: '' })
-              else (e.target as HTMLElement).blur()
-            }}
-          />
-          {filter.query === '' && <Kbd className={styles.kbd}>/</Kbd>}
-        </label>
-      )}
+      <label className={styles.filter}>
+        <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+        <input
+          type="search"
+          name="filter"
+          data-overview-filter=""
+          placeholder="Filter"
+          aria-label={`Filter ${tab}`}
+          aria-keyshortcuts="/"
+          value={filter.query}
+          onChange={(e) => setFilter({ ...filter, query: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return
+            e.stopPropagation()
+            if (filter.query !== '') setFilter({ ...filter, query: '' })
+            else (e.target as HTMLElement).blur()
+          }}
+        />
+        {filter.query === '' && <Kbd className={styles.kbd}>/</Kbd>}
+      </label>
     </div>
   )
 
@@ -342,18 +353,27 @@ export function OverviewPage() {
             open={(row, key) => openOnMap({ type: row.type, id: row.id }, key)}
           />
         )}
-        {/* Interim until redesign task O3 brings the Connections and Questions tables. */}
         {tab === 'connections' && (
-          <div className={styles.interim}>
-            <BetweenSection board={board} layer={layer} actions={actions} />
-          </div>
+          <ConnectionsSection board={board} layer={layer} filter={filter} between={between} selection={selection} onSelect={select} open={openOnMap} />
         )}
         {tab === 'questions' && (
-          <div className={styles.interim}>
-            <InterimQuestions groups={questions} boardId={board.id} actions={actions} />
-          </div>
+          <QuestionsSection groups={questions} query={filter.query} boardId={board.id} selection={selection} onSelect={select} open={openOnMap} />
         )}
       </div>
     </div>
+  )
+}
+
+/** The pair of ends the Connections tab is narrowed to. Only its button, another tab, or another "Show on Overview" ends it. */
+function PairChip({ a, b, onClear }: { a: string; b: string; onClear: () => void }) {
+  return (
+    <span className={styles.pair} data-between="" title={`${a} and ${b}`}>
+      <span className={styles.pairName}>{a}</span>
+      <span className={styles.pairAnd}>and</span>
+      <span className={styles.pairName}>{b}</span>
+      <button type="button" className={styles.pairClear} aria-label="Show all connections" title="Show all connections" onClick={onClear}>
+        <X size={12} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </span>
   )
 }

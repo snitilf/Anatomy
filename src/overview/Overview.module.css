@@ -119,10 +119,6 @@
   font-weight: var(--weight-regular);
 }
 
-.quiet {
-  color: var(--fg-3);
-}
-
 .count {
   color: var(--fg-3);
   font-weight: var(--weight-regular);
@@ -520,172 +516,55 @@
   color: var(--yours-text);
 }
 
-/*
- * Interim, until redesign task O3: the Connections and Questions tabs still show the old lists in one 720px column.
- * O3 replaces them with tables and deletes this block.
- */
-.interim {
-  --section-gap: var(--space-10);
-  --heading-gap: var(--space-1);
-  --label-gap: var(--space-1);
-  --subgroup-gap: var(--space-4);
-  --end-air-text: calc((var(--row-md) - var(--leading-md)) / 2);
-  --end-air-link: calc((var(--row-md) - var(--control-sm)) / 2);
-  max-width: 720px;
-  padding-top: var(--space-6);
+/* A table with no group bars: the rows clear only the tab bar and the column header. */
+.table[data-flat] {
+  --group-bar: 0px;
 }
 
-/* Sections: the gap of their column keeps them apart, so a section has no outer margin. */
-.section {
-  scroll-margin-top: var(--space-4);
-}
-/* A section heading: 15/22 semibold, centered in a box as high as a medium control, so the Parts heading, which holds
- * the filter, sits exactly where every other heading does. */
-.heading {
-  box-sizing: border-box;
-  min-height: var(--control-md);
-  margin: 0 0 var(--heading-gap);
-  padding-block: calc((var(--control-md) - var(--leading-lg)) / 2);
-  color: var(--fg);
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-heading);
-}
-.sub {
-  margin: 0 0 var(--label-gap);
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-}
-/* Rows outside the raised card bleed 8px outward so row text aligns with the column edge. A row's text keeps the air
- * of a one-line row above and below it, so a title that wraps to two lines is not pressed against its neighbors. */
-.bleedRow {
-  width: calc(100% + var(--space-4));
-  margin-inline: calc(var(--space-2) * -1);
-  padding-block: calc((var(--size) - var(--leading-md)) / 2);
-}
-.icon {
-  flex: none;
-  color: var(--fg-3);
-}
-.yoursIcon {
-  color: var(--yours);
-}
-/* Between groups. */
+/* The pair of ends the Connections tab is narrowed to: names cut with an ellipsis, and a button that shows every connection. */
 .pair {
-  gap: var(--space-2);
-}
-.pairItem {
-  position: relative;
-}
-/* The button that shows a pair on the map sits centered on its row's trailing slot, which the row holds empty, so the
- * pair's count ends on the same edge as every other figure. */
-.mapButton {
-  position: absolute;
-  top: calc((var(--row-md) - var(--control-sm)) / 2);
-  right: calc((var(--row-trail) - var(--space-2)) / 2 - var(--control-sm) / 2);
-}
-.pairEnds {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  flex: 1;
-  min-width: 0;
-}
-.pairEnds > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.connection {
-  padding-left: calc(var(--space-2) + var(--row-lead));
-}
-.connMeta {
-  flex: none;
-  max-width: 50%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-.pair[data-yours] .count {
-  color: var(--yours-text);
-}
-/* A list's own link puts its text on the column edge, like every other link on the page. */
-.showMoreRow > button {
-  margin-inline: calc(var(--space-1) * -1);
-}
-.showMoreRow:last-child {
-  padding-bottom: var(--end-air-link);
-}
-/* Sub-groups of Scope and Open questions. */
-.subgroups {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--subgroup-gap);
-  /* Padding, not margin: a margin would collapse into the heading's. */
-  padding-top: var(--label-gap);
-}
-/* Bullet text starts one row lead in, and the dot sits centered in the glyph slot, like a row's icon, on the x-height
- * of the first line. The list keeps the goal's reading measure. */
-.bullets {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
-  max-width: var(--measure);
-  margin: 0;
-  padding-left: var(--row-lead);
-  list-style: none;
-  color: var(--fg-2);
-  text-wrap: pretty;
+  box-sizing: border-box;
+  max-width: 320px;
+  min-width: 0;
+  height: var(--control-sm);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  font-size: var(--text-sm);
 }
-.bullets li {
-  position: relative;
-}
-/* The end of a section, when it ends with a list or a list's own link: the air a row would have under its text. */
-.subgroups:last-child > :last-child > .bullets:last-child {
-  padding-bottom: var(--end-air-text);
-}
-/* The part an item is about sits under its text, a link to that part on the map, on the bullet text's edge. */
-.about {
-  display: flex;
-  max-width: 100%;
-  margin-left: calc(var(--space-1) * -1);
-  color: var(--fg-3);
-}
-/* A long name is cut inside the link, so the link never widens the page. */
-.aboutLabel {
+
+.pairName {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bullets li::before {
-  content: '';
-  position: absolute;
-  top: calc(var(--leading-md) / 2 - 1px);
-  left: calc(var(--row-lead) * -1 + (var(--row-lead) - var(--space-2) - 4px) / 2);
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--fg-3);
+
+.pairAnd {
+  flex: none;
+  color: var(--fg-3);
 }
 
-.interim .more {
-  margin-top: var(--space-1);
+.pairClear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-3);
+  cursor: pointer;
 }
 
-.subgroups:last-child > :last-child > .more:last-child,
-.section > .more:last-child {
-  margin-bottom: var(--end-air-link);
-}
-
-.subgroups:last-child > :last-child > .bullets:last-child:has(> li:last-child > .about) {
-  padding-bottom: var(--end-air-link);
+.pairClear:hover {
+  background: var(--hover);
+  color: var(--fg);
 }
