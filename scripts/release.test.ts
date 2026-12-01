@@ -171,6 +171,8 @@ describe('scripts/release/serve.mjs', () => {
   async function start() {
     const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd: base })
     let out = ''
+    let problem = ''
+    child.stderr.on('data', (chunk: Buffer) => (problem += chunk.toString()))
     const url = await new Promise<string>((resolve, reject) => {
       child.stdout.on('data', (chunk: Buffer) => {
         out += chunk.toString()
@@ -178,7 +180,7 @@ describe('scripts/release/serve.mjs', () => {
         if (found) resolve(found[0])
       })
       child.once('error', reject)
-      child.once('exit', () => reject(new Error(`the server stopped: ${out}`)))
+      child.once('exit', () => reject(new Error(`the server stopped: ${out}${problem}`)))
     })
     return { url, stop: () => void child.kill() }
   }
@@ -296,6 +298,8 @@ describe('scripts/release/serve.mjs', () => {
       const others = Object.values(networkInterfaces())
         .flat()
         .filter((entry) => entry && entry.family === 'IPv4' && !entry.internal)
+      // The IPv6 loopback address is another address too: a server bound to 127.0.0.1 only does not answer there. This holds on every computer.
+      await expect(fetch(`http://[::1]:${port}/`, { signal: AbortSignal.timeout(3000) })).rejects.toThrow()
       for (const entry of others) {
         await expect(fetch(`http://${entry?.address}:${port}/`, { signal: AbortSignal.timeout(3000) })).rejects.toThrow()
       }
