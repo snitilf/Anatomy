@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { request } from 'node:http'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -25,6 +25,7 @@ describe('the files of a release', () => {
       'docs/release-checklist.md',
       'scripts/package-release.ts',
       'scripts/release/serve.mjs',
+      'scripts/release/bridge.mjs',
       'scripts/release/README-run.txt',
     ]
     expect(files.filter((file) => !existsSync(join(root, file)))).toEqual([])
@@ -114,10 +115,14 @@ describe('the release checklist', () => {
 const scratch = mkdtempSync(join(tmpdir(), 'anatomy-release-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
+/** The page of a fake build: a head, and the policy that the real build writes (its quotes are escaped as the build writes them). */
+const PAGE =
+  '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; connect-src &#39;none&#39;"><title>Anatomy</title></head><body></body></html>'
+
 /** A build folder with a page, an asset in a folder, and a file that sits outside it. */
 function fakeBuild(parent: string) {
   mkdirSync(join(parent, 'dist', 'assets'), { recursive: true })
-  writeFileSync(join(parent, 'dist', 'index.html'), '<!doctype html><title>Anatomy</title>')
+  writeFileSync(join(parent, 'dist', 'index.html'), PAGE)
   writeFileSync(join(parent, 'dist', 'assets', 'app.js'), 'export {}')
   writeFileSync(join(parent, 'dist', 'assets', 'font.woff2'), 'font')
   writeFileSync(join(parent, 'secret.txt'), 'outside the build')
@@ -127,7 +132,7 @@ describe('scripts/package-release.ts', () => {
   const run = (dist: string, out: string) =>
     execFileSync(process.execPath, [join(root, 'scripts/package-release.ts'), '--dist', dist, '--out', out], { encoding: 'utf8', cwd: scratch, stdio: 'pipe' })
 
-  it('puts the build, the server, and the instructions in one folder named for the version', () => {
+  it('puts the build, the server with its bridge, and the instructions in one folder named for the version', () => {
     const base = join(scratch, 'package')
     fakeBuild(base)
     run(join(base, 'dist'), join(base, 'out'))
@@ -135,6 +140,7 @@ describe('scripts/package-release.ts', () => {
     expect(existsSync(join(folder, 'dist', 'index.html'))).toBe(true)
     expect(existsSync(join(folder, 'dist', 'assets', 'app.js'))).toBe(true)
     expect(readFileSync(join(folder, 'serve.mjs'), 'utf8')).toBe(text('scripts/release/serve.mjs'))
+    expect(readFileSync(join(folder, 'bridge.mjs'), 'utf8')).toBe(text('scripts/release/bridge.mjs'))
     expect(readFileSync(join(folder, 'README-run.txt'), 'utf8')).toBe(text('scripts/release/README-run.txt'))
   })
 
@@ -156,7 +162,9 @@ describe('scripts/release/serve.mjs', () => {
   const base = join(scratch, 'serve')
   beforeAll(() => {
     fakeBuild(base)
-    if (existsSync(join(root, 'scripts/release/serve.mjs'))) cpSync(join(root, 'scripts/release/serve.mjs'), join(base, 'serve.mjs'))
+    for (const file of ['serve.mjs', 'bridge.mjs']) {
+      if (existsSync(join(root, 'scripts/release', file))) cpSync(join(root, 'scripts/release', file), join(base, file))
+    }
   })
 
   /** Starts the server the way the instructions do, on a free port, and waits for the address it prints. */
@@ -184,6 +192,86 @@ describe('scripts/release/serve.mjs', () => {
       expect(await page.text()).toContain('<title>Anatomy</title>')
       expect((await fetch(`${server.url}/assets/app.js`)).headers.get('content-type')).toContain('text/javascript')
       expect((await fetch(`${server.url}/assets/font.woff2`)).headers.get('content-type')).toBe('font/woff2')
+    } finally {
+      server.stop()
+    }
+  })
+
+  it('serves the page with the token of the bridge and a policy that lets it call its own server, and the file on disk keeps connect-src none', async () => {
+    const server = await start()
+    try {
+      const page = await fetch(`${server.url}/`)
+      const html = await page.text()
+      expect(html.match(/<meta name="anatomy-bridge" content="[0-9a-f]{64}">/g)).toHaveLength(1)
+      expect(html).toContain('connect-src &#39;self&#39;')
+      expect(html).not.toContain('&#39;none&#39;; ')
+      expect(page.headers.get('x-frame-options')).toBe('DENY')
+      expect(page.headers.get('cache-control')).toBe('no-store')
+      // The same file asked for by its own name is the same page, and no other file carries the token.
+      expect(await (await fetch(`${server.url}/index.html`)).text()).toContain('anatomy-bridge')
+      expect(await (await fetch(`${server.url}/assets/app.js`)).text()).toBe('export {}')
+      // The build on disk is never changed.
+      const disk = readFileSync(join(base, 'dist', 'index.html'), 'utf8')
+      expect(disk).toBe(PAGE)
+      expect(disk).toContain('&#39;none&#39;')
+      expect(disk).not.toContain('anatomy-bridge')
+    } finally {
+      server.stop()
+    }
+  })
+
+  it('answers the bridge with the token of the page it served, and refuses the bridge without it', async () => {
+    const server = await start()
+    try {
+      const token = /name="anatomy-bridge" content="([0-9a-f]{64})"/.exec(await (await fetch(`${server.url}/`)).text())?.[1]
+      expect(token).toBeDefined()
+      expect((await fetch(`${server.url}/__anatomy/bridge`)).status).toBe(403)
+      expect((await fetch(`${server.url}/__anatomy/bridge`, { headers: { 'x-anatomy-bridge': 'wrong' } })).status).toBe(403)
+      expect((await fetch(`${server.url}/__anatomy/bridge`, { headers: { 'x-anatomy-bridge': token as string } })).status).toBe(204)
+      // The bridge answers before the method check of the file server.
+      expect((await fetch(`${server.url}/__anatomy/bridge`, { method: 'OPTIONS' })).status).toBe(405)
+    } finally {
+      server.stop()
+    }
+  })
+
+  it('does not serve a page that cannot take the token', async () => {
+    const broken = join(scratch, 'broken')
+    mkdirSync(join(broken, 'dist'), { recursive: true })
+    writeFileSync(
+      join(broken, 'dist', 'index.html'),
+      '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'"><meta http-equiv="Content-Security-Policy" content="connect-src https://x.example"></head></html>',
+    )
+    cpSync(join(root, 'scripts/release/serve.mjs'), join(broken, 'serve.mjs'))
+    cpSync(join(root, 'scripts/release/bridge.mjs'), join(broken, 'bridge.mjs'))
+    const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd: broken })
+    let out = ''
+    const url = await new Promise<string>((resolve, reject) => {
+      child.stdout.on('data', (chunk: Buffer) => {
+        out += chunk.toString()
+        const found = /http:\/\/127\.0\.0\.1:\d+/.exec(out)
+        if (found) resolve(found[0])
+      })
+      child.once('exit', () => reject(new Error(`the server stopped: ${out}`)))
+    })
+    try {
+      expect((await fetch(`${url}/`)).status).toBe(500)
+    } finally {
+      child.kill()
+    }
+  })
+
+  it('listens on the loopback address only, so another address of this computer is refused', async () => {
+    const server = await start()
+    try {
+      const { port } = new URL(server.url)
+      const others = Object.values(networkInterfaces())
+        .flat()
+        .filter((entry) => entry && entry.family === 'IPv4' && !entry.internal)
+      for (const entry of others) {
+        await expect(fetch(`http://${entry?.address}:${port}/`, { signal: AbortSignal.timeout(3000) })).rejects.toThrow()
+      }
+      expect(text('scripts/release/serve.mjs')).toContain("const HOST = '127.0.0.1'")
     } finally {
       server.stop()
     }
