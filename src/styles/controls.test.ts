@@ -120,11 +120,14 @@ describe('surfaces that open at once', () => {
     expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
   })
 
-  it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css'])('fades %s in by opacity only, with no scale', (file) => {
-    const css = read(file)
-    expect(css).not.toMatch(/scale\(/)
-    expect(css).toMatch(/transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
-  })
+  it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css', 'src/app/ShortcutsDialog.module.css'])(
+    'fades %s in by opacity only, with no scale',
+    (file) => {
+      const css = read(file)
+      expect(css).not.toMatch(/scale\(/)
+      expect(css).toMatch(/transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
+    },
+  )
 
   it('takes the duration of every hover color change from one token', () => {
     const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')

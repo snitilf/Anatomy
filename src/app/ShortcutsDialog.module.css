@@ -19,6 +19,17 @@
   flex-direction: column;
 }
 
+/* The sheet fades in by opacity only, as the other dialogs do. */
+.dialog[open] {
+  transition: opacity var(--dur-dialog) var(--ease-out);
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+  }
+}
+
 .dialog::backdrop {
   background: var(--scrim);
 }
@@ -124,6 +135,12 @@
 .section {
   break-inside: avoid;
   margin-bottom: var(--space-5);
+}
+
+/* The pointer hints are whole sentences: across both columns they stay on one line. */
+.wide {
+  column-span: all;
+  margin-top: var(--space-5);
 }
 
 .heading {
