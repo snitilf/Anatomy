@@ -284,6 +284,12 @@ const SHARE_COST = 2.5
 const CROSS_COST = 30
 /** Extra cost per unit of a run inside a group area that neither end belongs to. */
 const GROUP_COST = 0.6
+/**
+ * Extra cost per unit of such a run when it lies in the first lane inside a border of that area, alongside the border.
+ * A line there reads as a second outline of the group, so it costs as much as lying along another line. The path
+ * search leans toward the goal (`GREED`), so the plain `GROUP_COST` alone does not keep a long line out of that lane.
+ */
+const GROUP_EDGE_COST = SHARE_COST
 /** Parallel runs of different lines that lie alongside each other are at least this far apart. */
 export const TRACK = 16
 /** A search gives the way back to its caller after this many expansions, so a caller that works in slices of a frame can stop between them. */
@@ -555,11 +561,20 @@ export class Obstacles {
     return false
   }
 
-  /** The cost of the part of a run inside group areas other than the ones the connection belongs to. */
+  /** The cost of the part of a run inside group areas other than the ones the connection belongs to. The lane along a border of such an area costs more. */
   groupCost(p: Point, q: Point, own: readonly Rect[]): number {
     let total = 0
-    for (const g of this.groups) if (!own.includes(g)) total += lengthInside(p, q, g)
-    return total * GROUP_COST
+    const flat = p.y === q.y
+    const at = flat ? p.y : p.x
+    for (const g of this.groups) {
+      if (own.includes(g)) continue
+      const inside = lengthInside(p, q, g)
+      if (inside === 0) continue
+      const lo = flat ? g.y : g.x
+      const hi = lo + (flat ? g.height : g.width)
+      total += inside * (at - lo < TRACK || hi - at < TRACK ? GROUP_COST + GROUP_EDGE_COST : GROUP_COST)
+    }
+    return total
   }
 
   lanes(extraX: number[], extraY: number[]): [number[], number[]] {

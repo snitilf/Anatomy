@@ -52,6 +52,7 @@ const THRESHOLDS: { window: Window; parts: number; zoom: number; level: string }
  * One moved again, on purpose: every group border sits halfway between two lanes (D252), so a group grows by less than a
  * lane on each side across, and by less than a lane down. The 13-part board covers 0.215 (0.222 before) and fits at 0.606
  * and 0.524 on the two wider windows (0.626 and 0.542 before), and its wider groups cost it 2 crossings (23 before).
+ * The 13-part board is back at 23 crossings: a line no longer runs in the lane along the border of a group it does not belong to.
  */
 interface Recorded {
   coverage: number
@@ -68,7 +69,7 @@ const RECORDED: Record<string, Recorded> = {
   'sixteen-parts.board.json': { coverage: 0.155, fit: { '1440x900': 0.453, '1280x800': 0.391, '1024x768': 0.342 }, backward: 5, crossings: 45 },
   'sixty-parts-walkthrough.board.json': { coverage: 0.077, fit: { '1440x900': 0.181, '1280x800': 0.152, '1024x768': 0.106 }, backward: 22, crossings: 840 },
   'sixty-parts.board.json': { coverage: 0.077, fit: { '1440x900': 0.181, '1280x800': 0.152, '1024x768': 0.106 }, backward: 22, crossings: 840 },
-  'thirteen-parts.board.json': { coverage: 0.215, fit: { '1440x900': 0.606, '1280x800': 0.524, '1024x768': 0.463 }, backward: 5, crossings: 25 },
+  'thirteen-parts.board.json': { coverage: 0.215, fit: { '1440x900': 0.606, '1280x800': 0.524, '1024x768': 0.463 }, backward: 5, crossings: 23 },
   'url-shortener.board.json': { coverage: 0.166, fit: { '1440x900': 0.689, '1280x800': 0.596, '1024x768': 0.482 }, backward: 1, crossings: 9 },
   'worst-text.board.json': { coverage: 0.219, fit: { '1440x900': 0.584, '1280x800': 0.49, '1024x768': 0.34 }, backward: 1, crossings: 0 },
   'rp-group-loop.board.json': { coverage: 0.437, fit: { '1440x900': 0.985, '1280x800': 0.827, '1024x768': 0.575 }, backward: 1, crossings: 1 },

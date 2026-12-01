@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { parseBoard } from '../board/validate'
 import { allBoards } from '../layer/testBoards'
 import type { Rect } from '../layout/geometry'
 import { settleMoves } from '../layout/groups'
+import { boardSources, fileName, GENERATED_BOARDS, generatedBoard } from '../test/boards'
 import {
   labelCollisions,
   layoutAspect,
   lineBandHits,
   lineGroupEdgeRuns,
+  lineGroupInnerRuns,
   maxLabelGap,
   measureAt,
   measureBoard,
@@ -73,5 +76,27 @@ describe.each(boards)('lines and labels on $title', ({ board, measured }) => {
     const aspect = layoutAspect(measured)
     expect(aspect).toBeGreaterThanOrEqual(1)
     expect(aspect).toBeLessThanOrEqual(1.8)
+  })
+})
+
+describe('a line keeps out of the lane along the border of a group it does not belong to', () => {
+  // The lane is 8px inside the border, which is under 5px on a fitted board: a long run there reads as a second outline.
+  it('on every board file', () => {
+    const found: string[] = []
+    for (const [path, text] of Object.entries(boardSources)) {
+      const parsed = parseBoard(text)
+      if (!parsed.ok) continue
+      for (const id of lineGroupInnerRuns(measureBoard(parsed.board), parsed.board)) found.push(`${fileName(path)}: ${id}`)
+    }
+    expect(found).toEqual([])
+  })
+
+  it('on the generated boards', { timeout: 120_000 }, () => {
+    const found: string[] = []
+    for (let seed = 1; seed <= GENERATED_BOARDS; seed++) {
+      const board = generatedBoard(seed)
+      for (const id of lineGroupInnerRuns(measureBoard(board), board)) found.push(`generated ${seed}: ${id}`)
+    }
+    expect(found).toEqual([])
   })
 })

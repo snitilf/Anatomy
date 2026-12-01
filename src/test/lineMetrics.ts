@@ -4,6 +4,7 @@ import { computeGeometry, type EdgeShape, type Geometry } from '../canvas/buildG
 import { pillHeight, textArea } from '../canvas/labelPlacement'
 import { placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
+import { LANE } from '../layout/groupArea'
 
 type Run = readonly [Point, Point]
 
@@ -141,6 +142,28 @@ export function lineGroupEdgeRuns(m: Measured): string[] {
           edges.some((edge) => Math.abs(fixed - edge) < EDGE_CLEAR) && Math.min(hi, to) - Math.max(lo, from) > EDGE_RUN
         if (a.y === b.y && along(a.y, Math.min(a.x, b.x), Math.max(a.x, b.x), [g.y, g.y + g.height], g.x, g.x + g.width)) out.push(e.id)
         if (a.x === b.x && along(a.x, Math.min(a.y, b.y), Math.max(a.y, b.y), [g.x, g.x + g.width], g.y, g.y + g.height)) out.push(e.id)
+      }
+    }
+  }
+  return [...new Set(out)]
+}
+
+/**
+ * The lines with a run in the first lane inside a border of a group that neither end belongs to, alongside that border
+ * for more than `EDGE_RUN`. Such a run reads as a second outline of the group. A run that crosses the group, or lies
+ * deeper inside it, is fine.
+ */
+export function lineGroupInnerRuns(m: Measured, board: Pick<Board, 'components'>): string[] {
+  const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
+  const out: string[] = []
+  for (const e of m.edges) {
+    for (const g of m.geometry.groups) {
+      if (groupOf.get(e.from) === g.id || groupOf.get(e.to) === g.id) continue
+      for (const [a, b] of runsOf(e)) {
+        const inner = (fixed: number, lo: number, hi: number, first: number, last: number, from: number, to: number) =>
+          ((fixed > first && fixed - first < LANE) || (fixed < last && last - fixed < LANE)) && Math.min(hi, to) - Math.max(lo, from) > EDGE_RUN
+        if (a.y === b.y && inner(a.y, Math.min(a.x, b.x), Math.max(a.x, b.x), g.y, g.y + g.height, g.x, g.x + g.width)) out.push(e.id)
+        if (a.x === b.x && inner(a.x, Math.min(a.y, b.y), Math.max(a.y, b.y), g.x, g.x + g.width, g.y, g.y + g.height)) out.push(e.id)
       }
     }
   }

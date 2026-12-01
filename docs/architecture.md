@@ -152,6 +152,7 @@ The router picks the first of three shapes that fits:
 3. A path that A* finds around the cards.
 
 The search adds a cost for each turn, for a run along or across a line that is already drawn, and for a run through a group area that neither end belongs to.
+In such an area, the lane along a border costs more, because a line there reads as a second outline of the group.
 Tracks are 16 units apart, so parallel lines do not run on top of each other.
 Labels keep off every card, every line, and every other label.
 A label that has no place on one line tries two lines.
