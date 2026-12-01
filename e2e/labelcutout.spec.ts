@@ -98,4 +98,27 @@ test.describe.serial('the cutout under a label', () => {
     const counts = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-label]')].map((l) => l.querySelectorAll('[data-cutout]').length))
     expect(Math.max(...counts)).toBeGreaterThan(1)
   })
+
+  test('paints each piece in the color of the group area it repeats, and each area takes the next of four hues', async ({ page }) => {
+    await open(page, BOARDS[1] as string)
+    await settle(page)
+    const seen = await page.evaluate(() => {
+      const areas = [...document.querySelectorAll<HTMLElement>('.react-flow__node-group-area > div')]
+      const fills = areas.map((a) => ({ hue: a.dataset.hue, fill: getComputedStyle(a).backgroundColor, box: a.getBoundingClientRect() }))
+      const pieces = [...document.querySelectorAll<HTMLElement>('[data-label] [data-tint]')].map((t) => {
+        const r = t.getBoundingClientRect()
+        const area = fills.find((f) => Math.abs(f.box.left - r.left) < 1.5 && Math.abs(f.box.top - r.top) < 1.5 && Math.abs(f.box.width - r.width) < 1.5)
+        return { hue: t.dataset.hue, fill: getComputedStyle(t).backgroundColor, area }
+      })
+      return { fills, pieces }
+    })
+    expect(seen.fills.map((f) => f.hue)).toEqual(seen.fills.map((_, i) => String((i % 4) + 1)))
+    // Four groups, four hues, four different washes.
+    expect(new Set(seen.fills.map((f) => f.fill)).size).toBe(Math.min(4, seen.fills.length))
+    for (const p of seen.pieces) {
+      expect(p.area, 'a piece lies on an area').toBeDefined()
+      expect(p.hue).toBe(p.area!.hue)
+      expect(p.fill).toBe(p.area!.fill)
+    }
+  })
 })

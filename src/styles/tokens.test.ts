@@ -732,3 +732,29 @@ describe('the scales', () => {
     expect(strays).toEqual([])
   })
 })
+
+// Task C2: four hues for group areas.
+describe('group hues', () => {
+  it('sets --group-ink from --group-1 to --group-4 by data-hue, and from nothing else', () => {
+    const rules = [...tokensCss.matchAll(/\[data-hue='([^']+)'\]\s*\{([^}]*)\}/g)]
+    expect(rules.map((m) => m[1])).toEqual(['1', '2', '3', '4'])
+    for (const [, hue, body] of rules) expect(body!.replace(/\s+/g, ' ').trim()).toBe(`--group-ink: var(--group-${hue});`)
+  })
+
+  it('has no area, label cutout, or preview that still paints a wash from the text color', () => {
+    for (const file of [
+      'src/canvas/GroupNode.module.css',
+      'src/canvas/RelationshipEdge.module.css',
+      'src/app/EmptyState.module.css',
+      'src/canvas/emphasis.ts',
+      'src/export/saveSvg.ts',
+    ])
+      expect(readSource(file), file).not.toContain('var(--fg) var(--wash-share')
+  })
+
+  it('puts the hue on the area, on each piece of a label cutout that paints it again, and on the preview', () => {
+    expect(readSource('src/canvas/GroupNode.tsx')).toContain('data-hue={data.hue}')
+    expect(readSource('src/canvas/LabelCutout.tsx')).toContain('data-hue={a.hue}')
+    expect(readSource('src/app/ExamplePreview.tsx')).toContain('data-hue={g.hue}')
+  })
+})
