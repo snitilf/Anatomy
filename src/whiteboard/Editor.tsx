@@ -12,6 +12,9 @@ import styles from './Editor.module.css'
 /** Room added to the measured width of text, so rounding never wraps its last word. */
 const TEXT_SLACK = 2
 
+/** A key that an input method is still composing: Enter confirms the candidate and Escape cancels it, so neither is the editor's. */
+const composing = (event: KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229
+
 export interface Typed {
   text: string
   label: string
@@ -70,6 +73,7 @@ export function Editor({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Keys typed here are the field's own. None of them reach the map or the commands.
     event.stopPropagation()
+    if (composing(event)) return
     if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
       event.preventDefault()
       finish()
@@ -93,7 +97,14 @@ export function Editor({
       >
         {editing.kind === 'part' ? (
           <>
-            <div className={cards.card} data-yours="">
+            {/* The empty margin of the card is part of the field: a click there keeps the focus instead of adding the part. */}
+            <div
+              className={cards.card}
+              data-yours=""
+              onMouseDown={(e) => {
+                if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault()
+              }}
+            >
               <input
                 ref={first}
                 className={styles.label}
@@ -105,7 +116,7 @@ export function Editor({
                 onChange={(e) => setLabel(e.target.value)}
                 onKeyDown={(e) => {
                   // Enter adds the part, as Cmd or Ctrl and Enter does. Shift and Enter does nothing. Tab moves on to what it does.
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !composing(e)) {
                     e.preventDefault()
                     if (!e.shiftKey) finish()
                   }
@@ -122,7 +133,7 @@ export function Editor({
                 onChange={(e) => setSummary(e.target.value)}
                 onKeyDown={(e) => {
                   // Enter adds the part here too. Shift and Enter starts a new line.
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === 'Enter' && !e.shiftKey && !composing(e)) {
                     e.preventDefault()
                     finish()
                   }

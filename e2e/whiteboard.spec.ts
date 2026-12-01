@@ -461,6 +461,28 @@ test.describe('the editor of a new part', () => {
     await expect(page.locator('.react-flow__node-proposal')).toContainText('Cache')
   })
 
+  test('Enter and Escape that an input method is composing do not add the part', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    const name = page.getByRole('textbox', { name: 'Part name' })
+    await name.evaluate((el) => {
+      for (const key of ['Enter', 'Escape']) el.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true }))
+    })
+    await expect(name).toBeFocused()
+    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.react-flow__node-proposal')).toContainText('Cache')
+  })
+
+  test('a click in the empty margin of the card keeps the editor open', async ({ page }) => {
+    await startPart(page)
+    await page.keyboard.type('Cache')
+    const card = await boxOf(page, '[data-kind="part"]')
+    await page.mouse.click(card.x + card.width / 2, card.y + card.height - 6)
+    await expect(page.getByRole('textbox', { name: 'Part name' })).toBeFocused()
+    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
+  })
+
   test('at the smallest zoom the editor is still the size of a card in the interface', async ({ page }) => {
     await openFolder(page, 'e2e/fixtures/sixteen-parts.board.json')
     const zoom = () =>
