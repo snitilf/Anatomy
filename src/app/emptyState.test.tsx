@@ -10,6 +10,7 @@ import { commandById } from '../commands/list'
 import { EXAMPLE_OUTLINES } from './exampleOutlines.generated'
 import { EXAMPLES } from './examples'
 import { unpackOutline } from './outline'
+import { mapLoaded } from '../test/mapLoaded'
 
 interface OutlineRect {
   x: number
@@ -188,7 +189,7 @@ describe('the first example', () => {
       expect(await screen.findByText('Could not load that example.')).toBeInTheDocument()
       fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: first.title }))
       await screen.findByTestId('inspector')
-      await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+      await mapLoaded()
       expect(screen.queryByRole('region', { name: /^Walkthrough:/ })).not.toBeInTheDocument()
     } finally {
       load.mockRestore()
@@ -201,7 +202,7 @@ describe('the first example', () => {
     fireEvent.click(main.getByRole('button', { name: 'Play the first walkthrough' }))
     fireEvent.click(main.getByRole('button', { name: first.title }))
     await screen.findByTestId('inspector')
-    await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+    await mapLoaded()
     expect(screen.queryByRole('region', { name: /^Walkthrough:/ })).not.toBeInTheDocument()
   })
 

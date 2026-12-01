@@ -4,6 +4,7 @@ import App from '../App'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { openPart } from '../test/openOnMap'
 import { openBoardFile } from '../test/openFile'
+import { mapLoaded } from '../test/mapLoaded'
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
@@ -24,8 +25,7 @@ const walk = refund.scenarios[0]!
 async function loadRefund() {
   openBoardFile(refundRaw, 'refund-approval.board.json')
   await screen.findByTestId('inspector')
-  // The map loads on its own script, a moment after the sidebar.
-  await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+  await mapLoaded()
 }
 
 function play() {

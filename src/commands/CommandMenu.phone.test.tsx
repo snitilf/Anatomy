@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import App from '../App'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { openBoardFile } from '../test/openFile'
+import { mapLoaded } from '../test/mapLoaded'
 
 const realMatchMedia = window.matchMedia
 
@@ -57,7 +58,7 @@ afterEach(() => {
 async function openMenu() {
   openBoardFile(refundRaw, 'refund-approval.board.json')
   await screen.findByTestId('inspector')
-  await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+  await mapLoaded()
   act(() => {
     fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
   })
@@ -99,7 +100,7 @@ describe('the command menu at phone width', () => {
     render(<App />)
     openBoardFile(refundRaw, 'refund-approval.board.json')
     await screen.findByTestId('inspector')
-    await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+    await mapLoaded()
     act(() => {
       fireEvent.keyDown(document.body, { key: 'p' })
     })
@@ -128,7 +129,7 @@ describe('the command menu at phone width', () => {
     render(<App />)
     openBoardFile(refundRaw, 'refund-approval.board.json')
     await screen.findByTestId('inspector')
-    await waitFor(() => expect(document.querySelector('.react-flow__node-card')).not.toBeNull())
+    await mapLoaded()
     const closed = viewport.listening
     act(() => {
       fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
