@@ -1390,10 +1390,9 @@ export function Canvas() {
       if (drawn.mark) {
         const id = newId('mark')
         dispatch({ type: 'markAdded', mark: { ...drawn.mark, id, createdAt: new Date().toISOString() } as Mark })
-        if (used !== 'pen') {
-          selectQuietly('mark', id)
-          dispatch({ type: 'select', selection: { type: 'mark', id } })
-        }
+        // Every mark is selected once it is drawn, a pen stroke too, so the sidebar offers its note at once. The pen stays in hand.
+        selectQuietly('mark', id)
+        dispatch({ type: 'select', selection: { type: 'mark', id } })
       } else if (drawn.place) {
         const kind = used === 'text' ? 'text' : used === 'sticky' ? 'sticky' : 'part'
         const size = kind === 'sticky' ? STICKY_SIZE : kind === 'part' ? CARD_SIZE : undefined
