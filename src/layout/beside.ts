@@ -2,7 +2,7 @@ import type { Board } from '../board/schema'
 import { narrowest } from '../canvas/labelPlacement'
 import { measuringByTable } from '../canvas/textMeasure'
 import { inflate, overlaps, type Point, type Rect, type Size } from './geometry'
-import { groupAreas, groupPadding } from './groupArea'
+import { areaAround, groupAreas, groupPadding } from './groupArea'
 
 /** The clear room a card that a revision adds keeps from every other card: one track of lines and its margins. */
 const CLEAR = 48
@@ -116,7 +116,7 @@ function place(
     for (const [g, area] of Object.entries(areas)) if (g !== group && overlaps(near, area)) return false
     if (group === undefined) return true
     const was = areas[group]
-    const own = { x: r.x - pad.side, y: r.y - pad.top, width: r.width + pad.side * 2, height: r.height + pad.top + pad.bottom }
+    const own = areaAround(r, pad)
     const grown = inflate(was ? union(was, own) : own, GROUP_GAP / 2)
     for (const [other, o] of Object.entries(rects)) {
       if (other === id || groupOf.get(other) === group) continue
