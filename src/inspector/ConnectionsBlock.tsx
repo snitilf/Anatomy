@@ -19,14 +19,14 @@ import { Group } from './bits'
 import { spotProps } from './spotlight'
 
 /**
- * The whole label as a tooltip, only while the button cuts it short, so a label shown whole has no tooltip that repeats it.
+ * The whole text as a tooltip, only while the button cuts it short (the element marked `data-cut`), so a text shown whole has no tooltip that repeats it.
  * It follows the width of the panel and the arrival of the fonts.
  */
 function useCutTitle(text: string) {
   const ref = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     const button = ref.current
-    const label = button?.firstElementChild
+    const label = button?.querySelector('[data-cut]')
     if (!button || !(label instanceof HTMLElement)) return
     const update = () => {
       if (label.scrollWidth > label.clientWidth) button.title = text
@@ -56,6 +56,7 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
   const name = names(row.part)
   const what = row.unlabeled ? 'Link' : row.what
   const whatRef = useCutTitle(what)
+  const nameRef = useCutTitle(name ?? row.part)
   const select = row.select
   return (
     <li className={styles.row} data-yours={row.yours} data-side={row.side} {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}>
@@ -68,11 +69,13 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
         <button
           type="button"
           className={clsx(rowsCss.row, rowsCss.sm, styles.part)}
-          title={row.side === 'in' ? `Incoming from ${name}` : `Outgoing to ${name}`}
+          ref={nameRef}
           onClick={() => choose({ type: row.part.startsWith('part-') ? 'proposal' : 'component', id: row.part })}
         >
           <Glyph className={styles.arrow} size={14} strokeWidth={1.5} aria-hidden="true" />
-          <span className={styles.name}>{name}</span>
+          <span className={styles.name} data-cut>
+            {name}
+          </span>
           {row.was !== undefined && (
             <>
               <s className={styles.was}>{names(row.was) ?? row.was}</s>
@@ -89,7 +92,9 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
           ref={whatRef}
           onClick={() => choose(select)}
         >
-          <span className={styles.whatText}>{what}</span>
+          <span className={styles.whatText} data-cut>
+            {what}
+          </span>
         </button>
       )}
     </li>
