@@ -58,6 +58,18 @@ test('the top bar button and Cmd+/ open the shortcut sheet, and the search narro
   await expect(sheet).toBeVisible()
 })
 
+test('Cmd+/ opens the shortcut sheet again right after Close, without waiting for it to hide', async ({ page }) => {
+  await open(page, REFUND)
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await page.keyboard.press('ControlOrMeta+/')
+  await expect(sheet).toBeVisible()
+  for (let round = 0; round < 8; round++) {
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await page.keyboard.press('ControlOrMeta+/')
+    await expect(sheet, `round ${round}`).toBeVisible()
+  }
+})
+
 test('the shortcut sheet fits a 1024 by 768 window and scrolls to its last section without a sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await open(page, REFUND)
