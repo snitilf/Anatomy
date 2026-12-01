@@ -9,13 +9,14 @@ import { box, fontsReady, textBox, textLeft } from './geometry.ts'
 /*
  * Menus, popovers, and copy.
  * The Open menu holds one row rhythm, the Settings menu's, and one title edge across every group (D-3, D-4);
- * a Recent entry names its revision and the day it was saved, without this year's noise; Delete sits below Open and
- * says its consequence on hover; the Send popover's caption and button share one footer row, centers aligned (D-7);
- * and a connection in the command menu is titled by the connection, with the two parts it joins at the right, so the
- * row never reads "may this tool call run?: Agent loop to Permission check".
+ * it takes the width of its longest row, between 320 and 560 px, so a Recent title keeps one line and is cut with an
+ * ellipsis when it cannot (Map 5); a Recent entry names its revision and the day it was saved, without this year's
+ * noise; Delete sits below Open and says its consequence on hover; the Send popover's caption and button share one footer
+ * row, centers aligned (D-7); and a connection in the command menu is titled by the connection, with the two parts it
+ * joins at the right, so the row never reads "may this tool call run?: Agent loop to Permission check".
  *
- * One shipped example and the longest-text board, at a wide and a one-column width, with 1 px of tolerance: the panels
- * are a fixed width, so what must not be able to break the rules is the boards, not the viewport.
+ * One shipped example and the longest-text board, at a wide and a one-column width, with 1 px of tolerance: what must
+ * not be able to break the rules is the boards, not the viewport, whatever width the menu takes from its longest row.
  */
 
 const BOARDS = [
@@ -146,6 +147,43 @@ test('a recent board names its revision and the day it was saved, and leaves thi
   const menu = await openMenu(page, BOARDS[0].file)
   const meta = menu.locator(RECENT).getByText(/^Revision \d+/)
   await expect(meta).toHaveText(/^Revision \d+ · saved [A-Z][a-z]{2} \d{1,2}$/)
+})
+
+/** A board whose title reaches the 120 character limit of the format, so the Open menu meets its widest row. */
+const LONG_TITLE_FILE = 'e2e/fixtures/worst-text.board.json'
+
+/** The leading every row's text takes, read from the element itself: one line of a title is exactly this tall. */
+const leading = (el: Locator) => el.evaluate((node) => Number.parseFloat(getComputedStyle(node).lineHeight))
+
+test('a recent title keeps one line, with Open and Delete beside it on the row', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const menu = await openMenu(page, 'src/examples/anatomy.board.json')
+  const recent = menu.locator(RECENT)
+  const title = recent.getByText('Anatomy: how a board becomes a map', { exact: true })
+  expectSame((await box(title)).height, await leading(title), 'the title is one line')
+  expectSame(
+    (await box(recent.getByRole('button', { name: /^Open / }))).top,
+    (await box(recent.getByRole('button', { name: /^Delete / }))).top,
+    'Open and Delete on the title row',
+  )
+})
+
+test('a title at the format limit caps the menu at 560 px, cut with an ellipsis and whole on the tooltip', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { title } = JSON.parse(await readFile(LONG_TITLE_FILE, 'utf8')) as BoardFile
+  expect(title.length, 'the fixture reaches the 120 character limit of the format').toBe(120)
+  const menu = await openMenu(page, LONG_TITLE_FILE)
+  expectNear((await box(menu)).width, 560, 'the menu at its width cap')
+  const row = menu.locator(RECENT).getByText(title, { exact: true })
+  expectSame((await box(row)).height, await leading(row), 'the longest title is one line')
+  expect(await ellipsized(row), 'the longest title is cut short').toBe(true)
+  await expect(row).toHaveAttribute('title', title)
+})
+
+test('at a middle width the menu does not leave the window', async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 900 })
+  const menu = await openMenu(page, LONG_TITLE_FILE)
+  expect((await box(menu)).right, 'the menu stays inside the window').toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth))
 })
 
 test('Delete in Recent sits below Open, and says its consequence on hover and on keyboard focus', async ({ page }) => {
