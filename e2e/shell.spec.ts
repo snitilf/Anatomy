@@ -16,6 +16,17 @@ test('the command menu finds a part by name and opens it', async ({ page }) => {
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Redirect handler', level: 2 })).toBeVisible()
 })
 
+test('the command menu opens on the first Cmd+K after a fresh load, with the field focused', async ({ page }) => {
+  await open(page, REFUND)
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.keyboard.press('ControlOrMeta+k')
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  const field = menu.getByRole('combobox')
+  await expect(field).toBeFocused()
+  await page.keyboard.type('map')
+  await expect(menu.getByRole('option', { name: /^Go to Map/ })).toBeVisible()
+})
+
 test('] hides the sidebar, the map takes the room and keeps its middle, and ] brings it back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, SIXTEEN)
