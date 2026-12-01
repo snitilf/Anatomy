@@ -34,9 +34,12 @@
   line-height: var(--leading-md);
 }
 
+/* The page root takes focus only to hold the keys. It shows no ring, which would run as a line along the sidebar's edge. The rows
+ * inside it keep theirs. */
 .page:focus,
 .page:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .layout {

@@ -97,23 +97,20 @@ export function TopBar() {
           </div>
         )}
         <div className={styles.group}>
-          {hasBoard &&
-            (view === 'map' ? (
-              <Tip label={open ? 'Hide sidebar' : 'Show sidebar'} keys={sidebar.shortcut}>
-                <button
-                  type="button"
-                  className={clsx(buttons.button, buttons.quiet, buttons.icon, styles.toggle)}
-                  onClick={sidebar.run}
-                  aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
-                  aria-pressed={open}
-                  aria-controls={open ? 'sidebar' : undefined}
-                >
-                  <PanelRight size={16} strokeWidth={1.5} aria-hidden="true" />
-                </button>
-              </Tip>
-            ) : (
-              <span className={styles.toggleSlot} aria-hidden="true" />
-            ))}
+          {hasBoard && (
+            <Tip label={open ? 'Hide sidebar' : 'Show sidebar'} keys={sidebar.shortcut}>
+              <button
+                type="button"
+                className={clsx(buttons.button, buttons.quiet, buttons.icon, styles.toggle)}
+                onClick={sidebar.run}
+                aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
+                aria-pressed={open}
+                aria-controls={open ? 'sidebar' : undefined}
+              >
+                <PanelRight size={16} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </Tip>
+          )}
           <SettingsMenu className={styles.settings} />
         </div>
       </div>

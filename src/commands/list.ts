@@ -568,7 +568,7 @@ export const COMMANDS: readonly Command[] = [
     icon: PanelRight,
     keys: [']'],
     keywords: ['panel', 'details'],
-    visible: (c) => hasBoard(c) && onMap(c),
+    visible: hasBoard,
     available: () => !onPhone(),
     run: (c) => {
       if (onMid()) (c.ui.drawer ? leaveDrawer : enterDrawer)()

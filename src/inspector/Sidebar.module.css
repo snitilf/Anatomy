@@ -108,7 +108,7 @@
   padding-bottom: calc(var(--space-6) + 104px);
 }
 
-/* The Overview page covers the map and takes the sidebar's place. */
+/* A panel that is out of reach is out of sight. */
 .panel[inert] {
   visibility: hidden;
 }

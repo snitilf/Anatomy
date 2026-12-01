@@ -332,7 +332,7 @@ function ShellBody() {
           className={styles.main}
           data-empty={hasBoard ? undefined : ''}
           data-sidebar={hasBoard && !mid && sidebar.open ? '' : undefined}
-          data-drawer-open={hasBoard && mid && drawer && !overview ? '' : undefined}
+          data-drawer-open={hasBoard && mid && drawer ? '' : undefined}
           data-playing={walkthrough ? '' : undefined}
           data-view={hasBoard ? (overview ? 'overview' : 'map') : undefined}
           style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}
@@ -360,14 +360,17 @@ function ShellBody() {
                   {walkthrough && <WalkthroughBar />}
                 </div>
                 <Sidebar />
-                {overview &&
-                  (OverviewPage ? (
-                    <OverviewPage />
-                  ) : (
-                    <p className={`${styles.mapFailed} ${styles.pageFailed}`} role="alert">
-                      The page could not load.
-                    </p>
-                  ))}
+                {overview && (
+                  <div className={styles.pageSlot}>
+                    {OverviewPage ? (
+                      <OverviewPage />
+                    ) : (
+                      <p className={`${styles.mapFailed} ${styles.pageFailed}`} role="alert">
+                        The page could not load.
+                      </p>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <EmptyState />

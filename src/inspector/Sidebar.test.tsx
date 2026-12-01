@@ -93,4 +93,23 @@ describe('the sidebar at mid width', () => {
     act(() => ui.setSidebarOpen(false))
     expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull()
   })
+
+  it('is live on the Overview when wide', () => {
+    layout(false)
+    mount()
+    act(() => ui.setViewState('overview'))
+    expect(screen.getByRole('complementary', { name: 'Sidebar' })).not.toHaveAttribute('inert')
+    act(() => ui.setViewState('map'))
+    expect(screen.getByRole('complementary', { name: 'Sidebar' })).not.toHaveAttribute('inert')
+  })
+
+  it('keeps the drawer open and live over the Overview at mid width', () => {
+    layout(true)
+    mount()
+    act(() => ui.setSidebarOpen(true))
+    act(() => ui.setViewState('overview'))
+    const aside = document.querySelector('aside[data-drawer]')!
+    expect(aside).toHaveAttribute('data-open')
+    expect(aside).not.toHaveAttribute('inert')
+  })
 })
