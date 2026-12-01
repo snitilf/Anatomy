@@ -70,9 +70,11 @@ test('keyboard focus on a row spotlights the other part, and blur clears it', as
     return /data-id="([^"]+)"/.exec(rule ?? '')?.[1] ?? ''
   })
   expect(other).not.toBe('')
-  const spotlit = await edge(page, other)
+  // The related part takes an ink edge at 85%, and when the focus leaves it goes back to the edge of a card at rest.
+  // The edge eases in, so the value is read once it has landed.
+  await expect.poll(() => edge(page, other)).toContain('/ 0.85)')
   await button.blur()
-  expect(await edge(page, other)).not.toBe(spotlit)
+  await expect.poll(() => edge(page, other)).not.toContain('/ 0.85)')
 })
 
 test('a spotlight does not move the camera, even for a part out of view', async ({ page }) => {
