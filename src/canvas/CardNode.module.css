@@ -16,7 +16,7 @@
   contain: layout paint style;
   transition:
     opacity 120ms var(--ease-out),
-    border-color 120ms var(--ease-out);
+    border-color var(--dur-hover) var(--ease-out);
 }
 
 /* A proposal is not decided yet. A dashed edge says so without a label. */

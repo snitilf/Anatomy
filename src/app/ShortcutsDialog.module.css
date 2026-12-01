@@ -57,8 +57,8 @@
   background: transparent;
   color: var(--fg-3);
   transition:
-    background-color 120ms var(--ease-out),
-    border-color 120ms var(--ease-out);
+    background-color var(--dur-hover) var(--ease-out),
+    border-color var(--dur-hover) var(--ease-out);
 }
 
 .filter:focus-within {

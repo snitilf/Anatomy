@@ -29,9 +29,9 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 120ms var(--ease-out),
-    border-color 120ms var(--ease-out),
-    color 120ms var(--ease-out),
+    background-color var(--dur-hover) var(--ease-out),
+    border-color var(--dur-hover) var(--ease-out),
+    color var(--dur-hover) var(--ease-out),
     transform 120ms var(--ease-out);
 }
 

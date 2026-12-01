@@ -30,7 +30,7 @@
   left: 3px;
   width: 2px;
   background: transparent;
-  transition: background-color 120ms var(--ease-out);
+  transition: background-color var(--dur-hover) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {

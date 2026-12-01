@@ -150,8 +150,8 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 120ms var(--ease-out),
-    border-color 120ms var(--ease-out);
+    background-color var(--dur-hover) var(--ease-out),
+    border-color var(--dur-hover) var(--ease-out);
 }
 
 .lessonCard:focus-visible {
@@ -577,7 +577,7 @@ ul.bleed {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   cursor: pointer;
-  transition: text-decoration-color 120ms var(--ease-out);
+  transition: text-decoration-color var(--dur-hover) var(--ease-out);
 }
 
 .partLink:focus-visible {

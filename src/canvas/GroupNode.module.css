@@ -42,7 +42,7 @@
 :global([data-far]) .area {
   pointer-events: auto;
   cursor: zoom-in;
-  transition: background-color 120ms var(--ease-out);
+  transition: background-color var(--dur-hover) var(--ease-out);
 }
 
 :global([data-far]) .area:hover {
