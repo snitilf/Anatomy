@@ -581,6 +581,11 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => {
       const s = selected(c)
       if (!s) return
+      // A bundle has no note field, so its message points to a line and offers no action.
+      if (s.type === 'bundle') {
+        toast('Your agent made these connections. Select one to add a note.', { id: 'cannot-delete' })
+        return
+      }
       const what = s.type === 'component' ? 'part' : 'connection'
       toast(`Your agent made this ${what}. Add a note to ask for a change.`, {
         id: 'cannot-delete',

@@ -328,7 +328,6 @@ describe('Cmd+X and the Delete that explains itself', () => {
     const cases = [
       [{ type: 'component', id: board.components[0]!.id }, 'Your agent made this part. Add a note to ask for a change.'],
       [{ type: 'relationship', id: 'r1' }, 'Your agent made this connection. Add a note to ask for a change.'],
-      [{ type: 'bundle', id: 'a|b', a: 'a', b: 'b' }, 'Your agent made this connection. Add a note to ask for a change.'],
     ] as const
     for (const [selection, message] of cases) {
       const { ctx, dispatch } = withSelection(selection)
@@ -341,7 +340,15 @@ describe('Cmd+X and the Delete that explains itself', () => {
       )
       expect(dispatch).not.toHaveBeenCalled()
     }
-    expect(toast).toHaveBeenCalledTimes(3)
+    expect(toast).toHaveBeenCalledTimes(2)
+  })
+
+  it('on a bundle points to a line and offers no action, because a bundle has no note field', () => {
+    const { ctx, dispatch } = withSelection({ type: 'bundle', id: 'a|b', a: 'a', b: 'b' })
+    expect(isEnabled(commandById('selection.cannotDelete'), ctx)).toBe(true)
+    commandById('selection.cannotDelete').run(ctx)
+    expect(toast).toHaveBeenLastCalledWith('Your agent made these connections. Select one to add a note.', { id: 'cannot-delete' })
+    expect(dispatch).not.toHaveBeenCalled()
   })
 
   it('stays quiet with nothing selected and on the Overview, and out of the menu and the sheet', () => {
