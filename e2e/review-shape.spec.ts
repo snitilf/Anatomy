@@ -271,6 +271,8 @@ test("Attach to on a note whose part left keeps the focus on the card's Keep", a
   const card = itemOf(sidebar, RELINK_TEXT)
   await card.getByRole('button', { name: 'Attach to' }).focus()
   await page.keyboard.press('Enter')
+  // The list loads on demand: type once its search field has focus.
+  await expect(page.getByRole('combobox', { name: 'Attach to' })).toBeFocused()
   await page.keyboard.type('Link store')
   await page.keyboard.press('Enter')
   await expect(card.getByRole('button', { name: 'Attach to' })).toHaveCount(0)
@@ -371,6 +373,8 @@ test("Attach to on an answered link whose part left keeps the focus on the card'
   const card = linkCard(sidebar)
   await card.getByRole('button', { name: 'Attach to' }).focus()
   await page.keyboard.press('Enter')
+  // The list loads on demand: type once its search field has focus.
+  await expect(page.getByRole('combobox', { name: 'Attach to' })).toBeFocused()
   await page.keyboard.type('Link store')
   await page.keyboard.press('Enter')
   await expect(card.getByRole('button', { name: 'Attach to' })).toHaveCount(0)
