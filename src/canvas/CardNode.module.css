@@ -34,17 +34,17 @@
   box-shadow: var(--shadow-float);
 }
 
-/* A part on the path of a walkthrough takes the path color. A selected part takes the ink of selection. Both are a 2px edge with no halo: the border and one more pixel of the same ink. */
-.card[data-highlighted] {
-  border-color: var(--line-strong);
-  border-style: solid;
-  box-shadow: 0 0 0 1px var(--line-strong);
-}
-
+/* A selected part takes the ink of selection. A part on the path of a walkthrough takes the path color. Both are a 2px edge with no halo: the border and one more pixel of the same ink. The path rule comes last, so a part that is both takes the path color (D228). */
 .card[data-selected] {
   border-color: var(--accent);
   border-style: solid;
   box-shadow: 0 0 0 1px var(--accent);
+}
+
+.card[data-highlighted] {
+  border-color: var(--line-strong);
+  border-style: solid;
+  box-shadow: 0 0 0 1px var(--line-strong);
 }
 
 .card[data-dimmed] {
