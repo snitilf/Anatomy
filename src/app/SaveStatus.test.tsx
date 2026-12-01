@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { StorageError } from '../workspace/db'
 import { refundBoard } from '../layer/testBoards'
 import { SaveStatus } from './SaveStatus'
 import { AppStoreContext, createAppStore } from './store'
@@ -58,5 +59,22 @@ describe('the save status', () => {
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     view.unmount()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('offers Try again only when a retry can write something, and always keeps the reason and the download', () => {
+    const tree = app()
+    const failed = (kind: StorageError['kind'], startFailed?: true): SaveState => ({ kind: 'error', error: new StorageError(kind, 'x'), startFailed })
+    const view = render(tree(failed('failed')))
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+
+    // Storage that failed at start has nothing queued, so the button would never work.
+    view.rerender(tree(failed('failed', true)))
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved. The browser could not save.')
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Download a copy' })).toBeInTheDocument()
+
+    // A failure that needs the person first.
+    view.rerender(tree(failed('restarted')))
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })

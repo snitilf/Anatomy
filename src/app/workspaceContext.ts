@@ -6,7 +6,11 @@ import type { FileName, GuideFile } from '../workspace/folder'
 import type { Action } from './state'
 
 /** What the toolbar says about saving. It says "saved" only after the write was confirmed. */
-export type SaveState = { kind: 'none' } | { kind: 'saving' } | { kind: 'saved'; where: 'folder' | 'browser' } | { kind: 'error'; error: StorageError }
+export type SaveState =
+  | { kind: 'none' }
+  | { kind: 'saving' }
+  | { kind: 'saved'; where: 'folder' | 'browser' }
+  | { kind: 'error'; error: StorageError; startFailed?: true | undefined }
 
 /** A file that carries its own notes, opened while this browser already has notes for the board. */
 export interface FileChoice {
@@ -98,6 +102,14 @@ export function useWorkspace(): WorkspaceApi {
 /** True when trying the save again can help. Blocked storage and a restarted server need the user to act first. */
 export function canRetry(error: StorageError): boolean {
   return error.kind !== 'unavailable' && error.kind !== 'restarted'
+}
+
+/**
+ * True when a retry can write something: the save failed, the failure is one a second try can fix,
+ * and a write is waiting. Browser storage that failed at start has no write waiting, and never connects again.
+ */
+export function canRetrySave(save: SaveState): boolean {
+  return save.kind === 'error' && !save.startFailed && canRetry(save.error)
 }
 
 /** The reason a save failed, in plain words. */

@@ -488,6 +488,13 @@ describe('the key review', () => {
       vi.mocked(toast.error).mockClear()
     }
 
+    // Browser storage that failed at start has nothing queued, so a second try cannot write: the keys say the problem at once.
+    const startRetry = vi.fn(async () => true)
+    press({ save: { kind: 'error', error: new StorageError('failed', 'x'), startFailed: true }, retrySave: startRetry })
+    expect(startRetry).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Not saved. The browser could not save.', { id: 'saved' })
+    vi.mocked(toast.error).mockClear()
+
     // Storage blocked while a folder holds the saves: the board is saved, and the keys say so.
     const retrySave = vi.fn(async () => true)
     press({ save: { kind: 'saved', where: 'folder' }, unavailable: new StorageError('unavailable', 'x'), retrySave })
