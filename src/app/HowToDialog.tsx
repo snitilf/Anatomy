@@ -9,6 +9,7 @@ import guideText from '../../docs/authoring-guide.md?raw'
 import schemaText from '../../schema/board.v1.schema.json?raw'
 import buttons from './buttons.module.css'
 import styles from './HowToDialog.module.css'
+import { Tip } from './Tip'
 import { useWorkspace } from './workspaceContext'
 
 const DIALOG_TOASTER = 'how-to'
@@ -95,9 +96,11 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
           <h2 id="howto-title" className={styles.title}>
             How to make a board
           </h2>
-          <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close" title="Close">
-            <X size={16} strokeWidth={1.5} aria-hidden="true" />
-          </button>
+          <Tip label="Close" container={dialog}>
+            <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </Tip>
         </div>
 
         {inFolder ? (

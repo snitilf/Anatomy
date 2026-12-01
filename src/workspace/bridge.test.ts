@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { bridgeFolder, bridgeFolderAccess, bridgeToken, RESTARTED_MESSAGE, type AskPath, type OpenPath } from './bridge'
+import { bridgeFolder, bridgeFolderAccess, bridgeToken, LINK_MESSAGE, RESTARTED_MESSAGE, type AskPath, type OpenPath } from './bridge'
 import { FILES, FileTooLargeError, readLimit, type Folder } from './folder'
 
 const TOKEN = 'a'.repeat(64)
@@ -14,7 +14,7 @@ interface Call {
 }
 
 /** A stand-in for the server: files by name, one root, and a log of every request. */
-function fakeServer(files: Record<string, string> = {}, options: { sizes?: Record<string, number>; refuse?: number } = {}) {
+function fakeServer(files: Record<string, string> = {}, options: { sizes?: Record<string, number>; refuse?: number; code?: string | null } = {}) {
   const calls: Call[] = []
   const store = new Map(Object.entries(files))
   const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
@@ -23,7 +23,10 @@ function fakeServer(files: Record<string, string> = {}, options: { sizes?: Recor
     const body = typeof init?.body === 'string' ? init.body : ''
     const headers = new Headers(init?.headers)
     calls.push({ url, method: init?.method ?? 'GET', token: headers.get('X-Anatomy-Bridge'), body: body === '' ? undefined : body })
-    if (options.refuse) return json(options.refuse, { error: options.refuse === 403 ? 'forbidden' : 'no-root' })
+    if (options.refuse) {
+      if (options.code === null) return new Response('nope', { status: options.refuse })
+      return json(options.refuse, { error: options.code ?? (options.refuse === 403 ? 'bad-token' : 'no-root') })
+    }
     const name = url.searchParams.get('name') ?? ''
     if (url.pathname === '/__anatomy/bridge/open') {
       const path = (JSON.parse(body) as { path: string }).path
@@ -104,20 +107,68 @@ describe('the bridge folder', () => {
     expect(server.calls[0]!.url.searchParams.get('name')).toBe('guide/ask.md')
   })
 
-  it.each([403, 404])('turns a %s answer into the restart message', async (status) => {
+  it.each([403, 404])('turns a %s answer of an unknown token or root into the restart message', async (status) => {
     const folder = folderOf(fakeServer({ [FILES.layer]: '{}' }, { refuse: status }))
-    await expect(folder.stat(FILES.layer)).rejects.toThrow(RESTARTED_MESSAGE)
-    await expect(folder.read(FILES.layer)).rejects.toThrow(RESTARTED_MESSAGE)
-    await expect(folder.write(FILES.layer, '{}')).rejects.toThrow(RESTARTED_MESSAGE)
+    await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'restarted', message: RESTARTED_MESSAGE })
+    await expect(folder.read(FILES.layer)).rejects.toMatchObject({ kind: 'restarted', message: RESTARTED_MESSAGE })
+    await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'restarted', message: RESTARTED_MESSAGE })
+  })
+
+  it("takes an answer that is not the bridge's as a restart", async () => {
+    const folder = folderOf(fakeServer({ [FILES.layer]: '{}' }, { refuse: 403, code: null }))
+    await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'restarted' })
+  })
+
+  it('says a refused link is a link, not a restart', async () => {
+    const folder = folderOf(fakeServer({ [FILES.layer]: '{}' }, { refuse: 403, code: 'forbidden' }))
+    for (const failing of [folder.stat(FILES.layer), folder.read(FILES.layer), folder.write(FILES.layer, '{}')]) {
+      await expect(failing).rejects.toMatchObject({ kind: 'folder', message: LINK_MESSAGE })
+    }
+  })
+
+  it.each([
+    [403, 'read-only'],
+    [413, 'too-large'],
+    [500, 'io'],
+    [404, 'not-found'],
+  ])('keeps a %s %s answer a plain folder error', async (status, code) => {
+    const folder = folderOf(fakeServer({ [FILES.layer]: '{}' }, { refuse: status, code }))
+    const error = await folder.write(FILES.layer, '{}').catch((e: unknown) => e)
+    expect(error).toMatchObject({ kind: 'folder', message: 'Anatomy could not write to the folder.' })
+  })
+
+  it('tells the page once about a restart, however many requests fail', async () => {
+    const live = fakeServer({ [FILES.layer]: '{}' })
+    let restarted = false
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      restarted ? new Response(JSON.stringify({ error: 'bad-token' }), { status: 403 }) : live.fetcher(input, init)) as typeof fetch
+    let told = 0
+    const access = bridgeFolderAccess(
+      TOKEN,
+      async (open) => {
+        const folder = await open('/home/me/shop')
+        return typeof folder === 'string' ? undefined : folder
+      },
+      fetcher,
+      () => told++,
+    )
+    const folder = (await access.pick())!
+    await folder.write(FILES.layer, '{}')
+    expect(told).toBe(0)
+    restarted = true
+    await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'restarted' })
+    await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'restarted' })
+    await expect(folder.read(FILES.layer)).rejects.toMatchObject({ kind: 'restarted' })
+    expect(told).toBe(1)
   })
 })
+
+const never: AskPath = async () => undefined
 
 describe('the bridge folder access', () => {
   beforeEach(() => {
     globalThis.indexedDB = new IDBFactory()
   })
-
-  const never: AskPath = async () => undefined
 
   it('pick hands the opener to the dialog and returns what the dialog returns', async () => {
     const server = fakeServer()

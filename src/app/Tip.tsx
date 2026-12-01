@@ -1,6 +1,6 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import { useRender } from '@base-ui/react/use-render'
-import { useEffect, useState, type ReactElement, type Ref } from 'react'
+import { useEffect, useState, type ReactElement, type Ref, type RefObject } from 'react'
 import { Kbd } from './Kbd'
 import styles from './Tip.module.css'
 
@@ -15,6 +15,7 @@ export function Tip({
   side = 'bottom',
   holdWhile = false,
   consumeReturnFocus,
+  container,
   children,
 }: {
   label: string
@@ -23,6 +24,8 @@ export function Tip({
   /** True while a popup from this control is open. The tooltip stays shut then, and does not open again when focus comes back. */
   holdWhile?: boolean
   consumeReturnFocus?: () => boolean
+  /** Where the tooltip is drawn. A control inside a modal dialog needs the dialog, or the tooltip sits behind it. */
+  container?: RefObject<HTMLElement | null>
   children: ReactElement
 }) {
   const [open, setOpen] = useState(false)
@@ -55,7 +58,7 @@ export function Tip({
           consumeReturnFocus?.()
         }}
       />
-      <Tooltip.Portal>
+      <Tooltip.Portal container={container}>
         <Tooltip.Positioner className={styles.positioner} side={side} sideOffset={8} collisionPadding={8}>
           <Tooltip.Popup className={styles.tip} role="tooltip">
             {label}

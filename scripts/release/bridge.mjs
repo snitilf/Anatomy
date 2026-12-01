@@ -173,16 +173,20 @@ export function createBridge() {
   /** Root id to the real path of a project folder. A Map keeps the order of insertion, so the first key is the oldest. */
   const roots = new Map()
 
-  /** The checks that every request passes before anything else: where it comes from, and the token. */
+  /**
+   * The checks that every request passes before anything else: where it comes from, and the token.
+   * Returns the reason for a refusal, or undefined. The token is checked last, so `bad-token` is said only to a request that
+   * is otherwise the page of this server: a page that was served before the server restarted.
+   */
   function gate(req) {
-    if (typeof req.socket.remoteAddress !== 'string' || !LOOPBACK.test(req.socket.remoteAddress)) return false
-    if (!isOwnHost(req)) return false
+    if (typeof req.socket.remoteAddress !== 'string' || !LOOPBACK.test(req.socket.remoteAddress)) return 'forbidden'
+    if (!isOwnHost(req)) return 'forbidden'
     const origin = req.headers.origin
-    if (origin !== undefined && !ownHosts(req).some((host) => origin === `http://${host}`)) return false
+    if (origin !== undefined && !ownHosts(req).some((host) => origin === `http://${host}`)) return 'forbidden'
     const site = req.headers['sec-fetch-site']
-    if (site !== undefined && site !== 'same-origin') return false
+    if (site !== undefined && site !== 'same-origin') return 'forbidden'
     const sent = req.headers[TOKEN_HEADER]
-    return typeof sent === 'string' && timingSafeEqual(sha256(sent), tokenDigest)
+    return typeof sent === 'string' && timingSafeEqual(sha256(sent), tokenDigest) ? undefined : 'bad-token'
   }
 
   function rootPath(query) {
@@ -298,7 +302,8 @@ export function createBridge() {
       send(res, 405, { allow: METHODS.join(', ') })
       return
     }
-    if (!gate(req)) throw new Refusal(403, 'forbidden')
+    const refused = gate(req)
+    if (refused) throw new Refusal(403, refused)
     let url
     try {
       url = new URL(req.url ?? '', 'http://bridge.invalid')

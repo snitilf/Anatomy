@@ -149,3 +149,37 @@ test('every request of the page goes to 127.0.0.1, and no console error is left 
   expect([...hosts]).toEqual(['127.0.0.1'])
   expect(errors).toEqual([])
 })
+
+test.describe('a server that restarted', () => {
+  /** The server makes a new token when it starts, so a page served before that sends a token it no longer knows. */
+  async function restartServer(page: Page) {
+    await page.route('**/__anatomy/bridge/**', (route) =>
+      route.continue({ headers: { ...route.request().headers(), 'x-anatomy-bridge': 'a-token-of-the-old-run' } }),
+    )
+  }
+
+  test('the next save tells the user once to reload, and Send says the same', async ({ page }, testInfo) => {
+    const { project } = await makeProject(testInfo)
+    await openByPath(page, project)
+    await opened(page)
+    await addNote(page, 'Saved before the restart')
+    await expect.poll(() => diskText(join(project, '.anatomy', 'layer.json'))).toContain('Saved before the restart')
+    await restartServer(page)
+    await addNote(page, 'Written after the restart')
+    const notice = page.getByRole('status', { name: 'Notice' })
+    await expect(notice).toHaveText(/Anatomy was restarted\. Reload this page\./)
+    await expect(page.getByRole('alert').filter({ hasText: 'Not saved' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+    // Dismissed once, it stays dismissed: the failed Send below does not bring it back.
+    await notice.getByRole('button', { name: 'Dismiss' }).click()
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: /^Send to agent/ })
+      .click()
+    const popover = page.getByRole('dialog', { name: 'Send to agent' })
+    await popover.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(popover.getByRole('alert')).toHaveText('Anatomy was restarted. Reload this page.')
+    await expect(notice).toHaveCount(0)
+    expect(await diskText(join(project, '.anatomy', 'layer.json'))).not.toContain('Written after the restart')
+  })
+})

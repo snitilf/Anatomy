@@ -49,7 +49,13 @@ test.describe('the empty screen', () => {
     await expect(steps.nth(2)).toContainText('.anatomy/board.json')
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
-    await expect(page.getByRole('dialog', { name: 'How to make a board' }).getByRole('button', { name: 'Copy prompt' })).toBeVisible()
+    const howTo = page.getByRole('dialog', { name: 'How to make a board' })
+    await expect(howTo.getByRole('button', { name: 'Copy prompt' })).toBeVisible()
+    // Close has the app's tooltip, drawn inside the modal dialog so that it is not behind it, and no native title.
+    const close = howTo.getByRole('button', { name: 'Close' })
+    await expect(close).not.toHaveAttribute('title', /.+/)
+    await close.hover()
+    await expect(howTo.getByRole('tooltip')).toHaveText('Close')
   })
 
   test('opens an example using only the keyboard', async ({ page }) => {

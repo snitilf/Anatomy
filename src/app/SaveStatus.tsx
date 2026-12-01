@@ -31,7 +31,7 @@ export function SaveStatus() {
           Not saved
           <span className="sr-only">. {storageProblem(save.error)}.</span>
         </span>
-        {save.error.kind !== 'unavailable' && (
+        {save.error.kind !== 'unavailable' && save.error.kind !== 'restarted' && (
           <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={retrySave}>
             Try again
           </button>

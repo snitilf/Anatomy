@@ -526,8 +526,10 @@ Errors are JSON `{ "error": "<code>" }`.
 | `GET /__anatomy/bridge/file?root=&name=` | | 200 with the text and the header `X-Anatomy-Modified: <ms>`, or `404 missing`, `413 too-large`. |
 | `PUT /__anatomy/bridge/file?root=&name=` | the text | 204. Creates `.anatomy` and `.anatomy/guide` when they are missing. `403 read-only` for `board.json`, `413 too-large`. |
 
-Other codes: `403 forbidden` (token, host, origin, link), `400 bad-name`, `400 bad-request`, `404 no-root` (the id is unknown, for example after the server restarted), `404 not-found` (no such endpoint), and `500 io`.
-When the app gets `403` or `no-root`, it says "Anatomy was restarted. Reload this page."
+Other codes: `403 bad-token` (the token is not this server's, which happens when the server restarted), `403 forbidden` (host, origin, or a link in `.anatomy`), `400 bad-name`, `400 bad-request`, `404 no-root` (the id is unknown, for example after the server restarted), `404 not-found` (no such endpoint), and `500 io`.
+When the app gets `bad-token` or `no-root`, it says "Anatomy was restarted. Reload this page." once, in the notice card.
+The save indicator and the Send menu say it too, and Try again is not offered.
+A `403 forbidden` for a link gets its own message: "Anatomy cannot use that file. It is a link, or it is outside the folder."
 
 ### The anatomy tool
 

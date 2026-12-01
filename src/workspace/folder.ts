@@ -228,8 +228,8 @@ export function browserFolderAccess(win: Window = window): FolderAccess {
  * How this page opens a folder, chosen by what exists and never by the name of a browser: the picker when the browser has
  * one, else the bridge of the server that served the page (`ask` shows the user where to type the path), else nothing.
  */
-export function detectFolderAccess(ask: AskPath, win: Window = window, doc: Document = document): FolderAccess | undefined {
+export function detectFolderAccess(ask: AskPath, win: Window = window, doc: Document = document, onRestarted?: () => void): FolderAccess | undefined {
   if (canPickFolders(win)) return browserFolderAccess(win)
   const token = bridgeToken(doc)
-  return token === undefined ? undefined : bridgeFolderAccess(token, ask)
+  return token === undefined ? undefined : bridgeFolderAccess(token, ask, fetch, onRestarted)
 }
