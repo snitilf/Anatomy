@@ -867,3 +867,22 @@ describe('Task C3: the colors of the states', () => {
     expect(readSource('src/overview/Overview.module.css')).toMatch(/\.needsDot\s*\{[^}]*border-radius: 50%;[^}]*var\(--attention\)/)
   })
 })
+
+describe('the line tones of the lesson kit', () => {
+  // The kit keeps its own small palette, because a lesson also renders outside the app. Its three line tones are steps of the
+  // Crimson, Sage and Indigo scales: the 400 step in dark and the 600 step in light, the same weight as the signal colors.
+  const TONES = ['--anatomy-red', '--anatomy-green', '--anatomy-blue']
+  const DARK = ['#f17771', '#90aa8d', '#7e9aff']
+  const LIGHT = ['#c23b3b', '#5b7457', '#3a4fd1']
+
+  // iso.css is the source the app imports, and ISO_CSS in iso-kit.ts is the copy that ships inside an exported lesson.
+  for (const path of ['src/lessons/kit/iso.css', 'src/lessons/kit/iso-kit.ts']) {
+    it(`sets the tones in ${path} to scale steps, dark first and light second`, () => {
+      const source = readSource(path)
+      const found = TONES.map((tone) => [...source.matchAll(new RegExp(`${tone}:(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1]!.toLowerCase()))
+      expect(found.map((values) => values[0])).toEqual(DARK)
+      expect(found.map((values) => values[1])).toEqual(LIGHT)
+      expect(found.map((values) => values.length)).toEqual([2, 2, 2])
+    })
+  }
+})
