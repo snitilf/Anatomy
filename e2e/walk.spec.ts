@@ -140,5 +140,8 @@ test('Alt+ArrowRight on a part with no outgoing line is still taken, and the sel
   await expect(here(page)).toHaveText('Payout ledger')
   // The menu does not offer a step there.
   await page.keyboard.press('ControlOrMeta+k')
-  await expect(page.getByRole('dialog', { name: 'Command menu' }).getByRole('option', { name: /^Go to target/ })).toHaveCount(0)
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  // The menu loads on demand: wait for it before reading what it lacks.
+  await expect(menu.getByRole('option').first()).toBeVisible()
+  await expect(menu.getByRole('option', { name: /^Go to target/ })).toHaveCount(0)
 })

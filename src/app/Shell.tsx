@@ -14,7 +14,6 @@ import {
 import { clsx } from 'clsx'
 import { toast } from 'sonner'
 import { CameraSlotContext, createCameraSlot } from '../canvas/cameraContext'
-import { CommandMenu } from '../commands/CommandMenu'
 import { CommandsProvider } from '../commands/CommandsProvider'
 import type { ShellActions } from '../commands/types'
 import { Sidebar } from '../inspector/Sidebar'
@@ -28,6 +27,7 @@ import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { LessonHost } from './LessonHost'
 import { ChunkBoundary } from './ChunkBoundary'
+import { commandMenuScript, preloadWhenIdle, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
 import { readFileText } from './openFile'
@@ -132,6 +132,15 @@ function ShellBody() {
   const howTo = useUi((u) => u.howToOpen)
   const [howToSeen, setHowToSeen] = useState(false)
   if (howTo && !howToSeen) setHowToSeen(true)
+  const menuOpen = useUi((u) => u.menuOpen)
+  const [menuSeen, setMenuSeen] = useState(false)
+  if (menuOpen && !menuSeen) setMenuSeen(true)
+  // The command menu and the search library under it load when the browser is idle, or the first time the user opens the menu.
+  const menuReady = useOnDemand(commandMenuScript, menuSeen, () => {
+    toast.error('The command menu could not load.')
+    uiApi.setMenuOpen(false)
+    setMenuSeen(false)
+  })
   const { openText, writeFolderFile } = useWorkspace()
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -143,6 +152,10 @@ function ShellBody() {
   const restoreFocus = useRef(false)
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
+
+  // Once the page is idle, fetch the scripts of the command menu and the pickers, so the first Cmd+K opens the menu in one frame.
+  // A script that fails here is tried again, and reported, when the user opens the menu or a picker.
+  useEffect(preloadWhenIdle, [])
 
   // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room. It closes before the first
   // paint and at once, so the drawer that was open at wide never shows or slides out.
@@ -379,7 +392,7 @@ function ShellBody() {
             </Suspense>
           </ChunkBoundary>
         )}
-        <CommandMenu />
+        {menuReady && <commandMenuScript.Component />}
         {dragging && (
           <div className={styles.drop} aria-hidden="true">
             <p>Drop to open</p>

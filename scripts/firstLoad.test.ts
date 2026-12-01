@@ -7,12 +7,16 @@ const root = process.cwd()
 
 /**
  * The most that the page may load at start, minified, before compression: the first script and every script it imports
- * statically, because a shared script the bundler splits off still loads before the first paint. Today's build loads
- * about 1,014,600 bytes that way: the first script, the shared script it imports (React, Base UI, Zod, React Flow's
- * core), and three small ones; the budget leaves about 15,000 bytes for the rest of the control work.
+ * statically, because a shared script the bundler splits off still loads before the first paint.
+ * `cmdk` and what it needs are only used after the user opens the command menu or a picker, so they load on demand.
  * `chunkSizeWarningLimit` in `vite.config.ts` warns on the first script alone.
+ *
+ * | Build                         | First load (bytes) | Budget    |
+ * | ----------------------------- | ------------------ | --------- |
+ * | before the command menu split | 1,027,042          | 1,030,000 |
+ * | after the command menu split  | 974,756            | 1,000,000 |
  */
-const FIRST_SCRIPT_BUDGET = 1_030_000
+const FIRST_SCRIPT_BUDGET = 1_000_000
 
 let entry: Rolldown.OutputChunk
 let chunks: Rolldown.OutputChunk[]

@@ -436,6 +436,8 @@ test('undo does nothing on the Overview, and the sidebar no longer holds the sco
   await tab(page, 'Overview').click()
   await page.keyboard.press('ControlOrMeta+z')
   await page.keyboard.press('ControlOrMeta+k')
+  // The menu loads on demand: wait for it before reading what it lacks.
+  await expect(page.getByRole('option', { name: /^Go to Map/ })).toBeVisible()
   await expect(page.getByRole('option', { name: /^Undo/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope' })).toBeVisible()
