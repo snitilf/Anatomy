@@ -417,3 +417,10 @@ File: `.anatomy/README.md`, `guide/`, `board.schema.json`, `anatomy.mjs`.
 UI: -.
 Code: `agentFiles`.
 _Avoid_: Instructions, config
+
+**Bridge**:
+The part of the local server that reads and writes the Anatomy folder for a browser with no folder picker.
+File: `scripts/release/bridge.mjs`.
+UI: Open folder (the user pastes the path of the project).
+Code: `createBridge`, `bridgeFolder`.
+_Avoid_: Proxy, backend, API

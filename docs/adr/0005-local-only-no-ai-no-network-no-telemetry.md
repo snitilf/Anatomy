@@ -1,6 +1,6 @@
 # 0005. Local only: no AI calls, no network, no telemetry
 
-Status: accepted
+Status: accepted. Amended by 0008.
 
 ## Context
 
