@@ -99,9 +99,32 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
-  # Required status check. Merges the shard reports and passes only when every shard passed.
+  # WebKit and Firefox run the journey and the folder bridge tests. It starts at once, next to the shards, so it is not on the critical path.
+  e2e-browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install WebKit and Firefox
+        run: npx playwright install --with-deps webkit firefox
+      - name: Browser tests
+        run: npm run test:browsers
+      - name: Upload browser results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results-browsers
+          path: test-results/
+          if-no-files-found: ignore
+
+  # Required status check. Merges the shard reports and passes only when every shard and the WebKit and Firefox job passed.
   e2e:
-    needs: e2e-shard
+    needs: [e2e-shard, e2e-browsers]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -132,12 +155,13 @@ jobs:
           name: playwright-report
           path: playwright-report/
           if-no-files-found: ignore
-      - name: Require every shard
+      - name: Require every shard and the other browsers
         env:
           SHARDS: ${{ needs.e2e-shard.result }}
+          BROWSERS: ${{ needs.e2e-browsers.result }}
         run: |
-          echo "e2e-shard: $SHARDS"
-          test "$SHARDS" = success
+          echo "e2e-shard: $SHARDS, e2e-browsers: $BROWSERS"
+          test "$SHARDS" = success && test "$BROWSERS" = success
 
   performance:
     runs-on: ubuntu-latest
