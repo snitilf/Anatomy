@@ -3,6 +3,7 @@ import { clsx } from 'clsx'
 import { FileUp, FolderOpen } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
 import { useCommand } from '../commands/context'
+import { Kbd } from './Kbd'
 import { ExampleList } from './ExamplesMenu'
 import styles from './OpenMenu.module.css'
 import rows from './rows.module.css'
@@ -42,7 +43,7 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
               >
                 <FolderOpen className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
                 {folder.label}
-                <kbd className={clsx(rows.meta, styles.keys)}>{folder.shortcut}</kbd>
+                {folder.shortcut && <Kbd className={clsx(rows.meta, styles.keys)}>{folder.shortcut}</Kbd>}
               </button>
             )}
             <button

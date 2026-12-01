@@ -3,6 +3,7 @@ import { CircleHelp, Pencil, StickyNote, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
+import { Kbd } from '../app/Kbd'
 import { Segmented, type SegmentedOption } from '../app/Segmented'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { Tip } from '../app/Tip'
@@ -471,9 +472,9 @@ export function Composer({ target }: { target: Target }) {
             }}
           />
           {!active && (
-            <kbd className={styles.hint} aria-hidden="true">
+            <Kbd className={styles.hint} hidden>
               C
-            </kbd>
+            </Kbd>
           )}
         </div>
         {active && (
@@ -499,9 +500,9 @@ export function Composer({ target }: { target: Target }) {
               }}
             >
               Add
-              <kbd className={styles.addHint} aria-hidden="true">
+              <Kbd className={styles.addHint} hidden>
                 {formatKeys('Mod+Enter')}
-              </kbd>
+              </Kbd>
             </button>
           </div>
         )}

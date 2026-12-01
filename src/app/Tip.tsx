@@ -1,6 +1,7 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import { useRender } from '@base-ui/react/use-render'
 import { useEffect, useState, type ReactElement, type Ref } from 'react'
+import { Kbd } from './Kbd'
 import styles from './Tip.module.css'
 
 /**
@@ -57,7 +58,7 @@ export function Tip({
         <Tooltip.Positioner className={styles.positioner} side={side} sideOffset={6} collisionPadding={8}>
           <Tooltip.Popup className={styles.tip} role="tooltip">
             {label}
-            {keys && <kbd className={styles.keys}>{keys}</kbd>}
+            {keys && <Kbd className={styles.keys}>{keys}</Kbd>}
           </Tooltip.Popup>
         </Tooltip.Positioner>
       </Tooltip.Portal>

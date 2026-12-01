@@ -237,7 +237,7 @@ test('a whiteboard tool shows its name and key on hover and on keyboard focus', 
   await pen.hover()
   const tip = page.getByRole('tooltip')
   await expect(tip).toContainText('Pen')
-  await expect(tip.locator('kbd')).toHaveText('P')
+  await expect(tip.locator('kbd kbd')).toHaveText('P')
   await page.mouse.move(700, 300)
   await expect(tip).toHaveCount(0)
   await page.keyboard.press('Shift')

@@ -126,6 +126,21 @@ export function formatKeys(keys: Keys, mac = isMac): string {
   return mac ? names.join('') : names.join(' ')
 }
 
+const MODIFIERS = new Set(['Ctrl', 'Shift', 'Alt'])
+
+/**
+ * The keycaps of a printed shortcut, one name per cap. `⌘⇧Z` gives `⌘`, `⇧`, `Z`, and `Ctrl Shift Z` gives `Ctrl`, `Shift`, `Z`.
+ * A sequence such as `G O` gives `G`, `then`, `O`: the keys are pressed one after the other.
+ */
+export function capsOf(printed: string): string[] {
+  const words = printed.split(' ').filter((w) => w !== '')
+  if (words.length > 1) {
+    const chord = MODIFIERS.has(words[0] ?? '')
+    return chord ? words : words.flatMap((w, i) => (i === 0 ? [w] : ['then', w]))
+  }
+  return printed.match(/[⌘⌃⇧⌥]|[^⌘⌃⇧⌥]+/g) ?? []
+}
+
 /**
  * Single keys the whiteboard tools take: Select, Hand, Pen, Rectangle, Ellipse, Arrow, Text, Sticky note, and New part.
  * No other command may use them.

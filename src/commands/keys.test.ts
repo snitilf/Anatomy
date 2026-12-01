@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editsText, formatKeys, isSingleKey, matches, sequenceOf, stepSequence, TOOL_KEYS } from './keys'
+import { capsOf, editsText, formatKeys, isSingleKey, matches, sequenceOf, stepSequence, TOOL_KEYS } from './keys'
 import { COMMANDS } from './list'
 
 const press = (key: string, mods: { meta?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean } = {}, code = '') => ({
@@ -122,5 +122,24 @@ describe('stepSequence', () => {
   it('lets a second G start the sequence again, so G G O works', () => {
     expect(stepSequence('g', 'g', sequences)).toEqual({ action: 'arm', key: 'g' })
     expect(stepSequence('g', 'o', sequences).action).toBe('run')
+  })
+})
+
+describe('capsOf', () => {
+  it('splits a printed Mac chord into one cap per key', () => {
+    expect(capsOf('⌘⇧Z')).toEqual(['⌘', '⇧', 'Z'])
+  })
+
+  it('splits a printed chord of words into one cap per word', () => {
+    expect(capsOf('Ctrl Shift Z')).toEqual(['Ctrl', 'Shift', 'Z'])
+  })
+
+  it('puts "then" between the steps of a sequence', () => {
+    expect(capsOf('G O')).toEqual(['G', 'then', 'O'])
+  })
+
+  it('keeps a single key as one cap', () => {
+    expect(capsOf(']')).toEqual([']'])
+    expect(capsOf('Esc')).toEqual(['Esc'])
   })
 })
