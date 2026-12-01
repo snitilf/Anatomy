@@ -44,7 +44,7 @@ export interface Limits {
   bounds: Rect
 }
 
-function union(rects: readonly Rect[]): Rect | undefined {
+export function union(rects: readonly Rect[]): Rect | undefined {
   if (rects.length === 0) return undefined
   let minX = Infinity
   let minY = Infinity

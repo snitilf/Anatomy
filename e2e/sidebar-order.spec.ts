@@ -141,6 +141,45 @@ test.describe('sidebar header and Review switch', () => {
   })
 })
 
+test.describe('the board view as a navigator', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  for (const title of EXAMPLES) {
+    test(`"${title}" leaves under 120 px between the last section and the note field`, async ({ page }) => {
+      await openExample(page, title)
+      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+      await expect(sidebar.getByRole('region', { name: 'Parts' })).toBeVisible()
+      const gap = await sidebar.evaluate((panel) => {
+        const scroller = panel.querySelector('[data-scroll]')!
+        const form = panel.querySelector('form')!
+        const last = [...scroller.querySelectorAll('section[aria-label]')].at(-1)!
+        return Math.round(form.getBoundingClientRect().top - last.getBoundingClientRect().bottom)
+      })
+      expect(gap).toBeLessThan(120)
+    })
+  }
+
+  test('a click on an outline row selects that part on the map', async ({ page }) => {
+    await openExample(page, EXAMPLES[0])
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    const outline = sidebar.getByRole('region', { name: 'Parts' })
+    await outline.getByRole('button', { name: /^Permission check/ }).click()
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
+    await expect(page.locator('.react-flow__node[data-id="permission-check"]')).toHaveClass(/selected/)
+  })
+
+  test('the outline follows the order of the groups on the board', async ({ page }) => {
+    await openExample(page, EXAMPLES[0])
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    const hues = await sidebar
+      .getByRole('region', { name: 'Parts' })
+      .locator('[data-hue]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-hue')))
+    expect(hues.length).toBeGreaterThan(1)
+    hues.forEach((hue, i) => expect(hue).toBe(String((i % 4) + 1)))
+  })
+})
+
 test.describe('part reading order and above-the-fold visibility', () => {
   test('part sections appear in order: Lesson, Explanation, Connections, Open items, Cited, Notes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -293,12 +332,12 @@ test.describe('new note visibility and reduced motion', () => {
 test.describe('two left edges across sidebar views', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('part, board, connection, and Review each use at most two distinct text left edges', async ({ page }) => {
+  test('part, connection, and Review each use at most two distinct text left edges, and the board view three', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
 
-    // Board view
-    expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(2)
+    // Board view: the panel edge, the lead of the outline and the scope, and the value column of the facts.
+    expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(3)
 
     // Part view (with lesson, explanation, connections, open items, notes)
     await pickPart(page, 'permission-check')

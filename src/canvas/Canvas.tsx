@@ -64,6 +64,7 @@ import {
   moveCamera,
   stepZoom,
   toastPlace,
+  union,
   viewportShowing,
   zoomAround,
   zoomLimits,
@@ -646,10 +647,10 @@ export function Canvas() {
     // bottom does not: dismissing the hint keeps the view where it is.
     const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
       Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height) && Math.round(a.top ?? 0) === Math.round(b.top ?? 0)
-    const move: CameraApi['move'] = (viewport, duration = 0) => {
+    const move: CameraApi['move'] = (viewport, duration = 0, within) => {
       last.fitted = undefined
       if (bottomFloor.current > 0 && viewport.zoom >= liveFit() - 1e-6) release()
-      return place(viewport, duration)
+      return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom()) : undefined)
     }
     /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
     const framing = (options: Frame) => {
@@ -1268,7 +1269,7 @@ export function Canvas() {
       // The card is not held back while it moves. After the drop, a card that landed out of sight is brought back.
       const flow = flowRef.current
       const next = flow ? viewportShowing(flow.getViewport(), camera.size(), rect) : undefined
-      if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS)
+      if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS, rect)
     },
     [dispatch, letGo, showPushed, camera, store, openIfClicked],
   )

@@ -137,7 +137,7 @@ test('] hides the sidebar, the map takes the room and keeps its middle, and ] br
 
 test('widening the map clamps zoom to its new fit minimum', async ({ page }) => {
   // The refund board is wider than the map beside the sidebar, so its fit is set by width and rises when the sidebar hides.
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.setViewportSize({ width: 1280, height: 960 })
   await open(page, REFUND)
   const zoom = async () => Number(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1])
   // A zoom that reads the same twice in a row has finished gliding.

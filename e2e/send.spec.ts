@@ -210,7 +210,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   )
 
   // The poll picks it up. The adopted move leaves the map, and the agent's own line now has the new end.
-  await expect(page.getByRole('complementary').getByText(/revision 2/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('complementary').getByText('Revision', { exact: true }).locator('xpath=following-sibling::dd')).toHaveText('2', {
+    timeout: 15_000,
+  })
   await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toHaveCount(0)
   await expect(page.locator(`[data-label][data-edge="${line.id}"]`)).toHaveAttribute('data-ends', `${line.ends[0]} ${other.id}`)
 
