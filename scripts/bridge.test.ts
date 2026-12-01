@@ -3,6 +3,7 @@ import { connect, type AddressInfo } from 'node:net'
 import {
   chmodSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -545,6 +546,21 @@ describe('rule: a link on disk cannot lead out', () => {
     expect((await call('PUT', `${BRIDGE}/file?${query(root, 'README.md')}`, { body: 'owned' })).status).toBe(403)
     expect(readFileSync(secret, 'utf8')).toBe('SECRET text')
     expect(listing(join(dir, '.anatomy')).filter((n) => n.endsWith('.tmp'))).toEqual([])
+  })
+
+  it('refuses a file that is a hard link, which can be another name of a file outside, to read it and to write it', async () => {
+    const dir = project()
+    const secret = join(scratch, `secret-${counter++}.txt`)
+    writeFileSync(secret, 'SECRET hard')
+    linkSync(secret, join(dir, '.anatomy', 'layer.json'))
+    const root = await open(dir)
+    const read = await call('GET', `${BRIDGE}/file?${query(root, 'layer.json')}`)
+    expect(read.status).toBe(403)
+    expect(read.text).not.toContain('SECRET')
+    expect((await call('GET', `${BRIDGE}/stat?${query(root, 'layer.json')}`)).status).toBe(403)
+    expect((await call('PUT', `${BRIDGE}/file?${query(root, 'layer.json')}`, { body: 'owned' })).status).toBe(403)
+    expect(readFileSync(secret, 'utf8')).toBe('SECRET hard')
+    expect(statSync(secret).nlink).toBe(2)
   })
 
   it('refuses a file that is a link to a file inside the project too, and a file that is a folder', async () => {

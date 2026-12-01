@@ -52,6 +52,12 @@ function parseName(name) {
   return undefined
 }
 
+/**
+ * A plain file with one name. A hard link is another name of a file that may live outside the project,
+ * so a file with more than one name is refused like a symbolic link.
+ */
+const isPlainFile = (info) => !info.isSymbolicLink() && info.isFile() && info.nlink === 1
+
 const lstatOrUndefined = (path) =>
   lstat(path).catch((error) => {
     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return undefined
@@ -87,7 +93,7 @@ async function reach(rootPath, { folder, base }, create) {
   if (!(realDir + sep).startsWith(prefix)) throw new Refusal(403, 'forbidden')
   const file = join(dir, base)
   const info = await lstatOrUndefined(file)
-  if (info && (info.isSymbolicLink() || !info.isFile())) throw new Refusal(403, 'forbidden')
+  if (info && !isPlainFile(info)) throw new Refusal(403, 'forbidden')
   return { dir, file }
 }
 
@@ -235,15 +241,17 @@ export function createBridge() {
     let handle
     try {
       // The file is opened without following a link, so a link made after the check above is still refused.
-      handle = await open(reached.file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+      // It is opened without waiting, so a pipe swapped in after the check cannot hold the server.
+      handle = await open(reached.file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
     } catch (error) {
       if (error?.code === 'ENOENT') throw new Refusal(404, 'missing')
       if (error?.code === 'ELOOP') throw new Refusal(403, 'forbidden')
       throw error
     }
     try {
+      // The checks again, on the file that is open, so a file swapped in after the check above is still refused.
       const info = await handle.stat()
-      if (!info.isFile()) throw new Refusal(403, 'forbidden')
+      if (!isPlainFile(info)) throw new Refusal(403, 'forbidden')
       // The size is checked before any byte is read.
       if (info.size > MAX_BYTES) throw new Refusal(413, 'too-large')
       const bytes = Buffer.alloc(info.size)
