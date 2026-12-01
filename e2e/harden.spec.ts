@@ -245,6 +245,27 @@ test('a whiteboard tool shows its name and key on hover and on keyboard focus', 
   await expect(page.getByRole('tooltip').filter({ hasText: 'Hand' })).toBeVisible()
 })
 
+test('a tooltip shows with no fade, 8px from its control, and the next one opens at once', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'e2e/fixtures/refund-approval.board.json')
+  const pen = page.getByRole('button', { name: 'Pen', exact: true })
+  const hand = page.getByRole('button', { name: 'Hand', exact: true })
+  await pen.hover()
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toContainText('Pen')
+  const style = await tip.evaluate((el) => {
+    const css = getComputedStyle(el)
+    return { transition: css.transitionDuration, animation: css.animationName, padding: css.padding, gap: css.columnGap }
+  })
+  expect(style).toEqual({ transition: '0s', animation: 'none', padding: '5px 8px', gap: '8px' })
+  const control = (await pen.boundingBox())!
+  const popup = (await tip.boundingBox())!
+  expect(Math.round(control.y - (popup.y + popup.height))).toBe(8)
+  // One tooltip is open, so the next control's tooltip skips the 450 ms wait (a cold one would take longer than this).
+  await hand.hover()
+  await expect(tip.filter({ hasText: 'Hand' })).toBeVisible({ timeout: 250 })
+})
+
 test('a collapsed note remeasures when its available width shrinks', async ({ page }) => {
   await open(page, 'e2e/fixtures/refund-approval.board.json')
   await page.locator('.react-flow__node-card').first().click({ force: true })

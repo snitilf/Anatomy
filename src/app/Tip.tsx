@@ -6,7 +6,8 @@ import styles from './Tip.module.css'
 
 /**
  * A short hint for a control, with its shortcut. The control keeps its own accessible name.
- * The first tooltip waits 400 ms (set on the provider); the next ones open at once while one is open.
+ * The first tooltip waits 450 ms (set on the provider); the next ones open at once while one is open.
+ * A tooltip opens and closes in one frame, with no transition (D209).
  */
 export function Tip({
   label,
@@ -55,7 +56,7 @@ export function Tip({
         }}
       />
       <Tooltip.Portal>
-        <Tooltip.Positioner className={styles.positioner} side={side} sideOffset={6} collisionPadding={8}>
+        <Tooltip.Positioner className={styles.positioner} side={side} sideOffset={8} collisionPadding={8}>
           <Tooltip.Popup className={styles.tip} role="tooltip">
             {label}
             {keys && <Kbd className={styles.keys}>{keys}</Kbd>}
@@ -81,5 +82,5 @@ function Bare({
 }
 
 export function TipProvider({ children }: { children: ReactElement }) {
-  return <Tooltip.Provider delay={400}>{children}</Tooltip.Provider>
+  return <Tooltip.Provider delay={450}>{children}</Tooltip.Provider>
 }
