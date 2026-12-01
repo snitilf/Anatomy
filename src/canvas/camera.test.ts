@@ -13,6 +13,7 @@ import {
   SELECT_ROOM,
   PAN_MARGIN,
   stepZoom,
+  uncoveredArea,
   viewportFor,
   viewportShowing,
   zoomLimits,
@@ -411,11 +412,13 @@ describe('a drawer over the right of the map', () => {
     expect(viewportFor(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBeUndefined()
   })
 
-  it('widens the pan extent at the right by the covered width, and leaves the zoom limits alone', () => {
+  it('widens the pan extent at the right by the covered width, and lets the zoom go as low as a fit left of the drawer', () => {
     const content = { x: 0, y: 0, width: 1500, height: 600 }
     const open = zoomLimits(content, covered)
     const shut = zoomLimits(content, { ...covered, right: 0 })
-    expect(open.minZoom).toBe(shut.minZoom)
+    // The board fits by its width, so the lowest zoom is the one that fits it into the free width.
+    expect(shut.minZoom).toBeCloseTo((1006 - 64) / 1500, 6)
+    expect(open.minZoom).toBeCloseTo((646 - 64) / 1500, 6)
     expect(open.extent[0]).toEqual(shut.extent[0])
     expect(open.extent[1][0] - shut.extent[1][0]).toBeCloseTo(360 / open.minZoom, 6)
     expect(open.extent[1][1]).toBe(shut.extent[1][1])
@@ -432,7 +435,9 @@ describe('a drawer over the right of the map', () => {
 
   it('keeps a view whose right edge of the content stands clear of the drawer, with the same extent React Flow gets', () => {
     const limits = zoomLimits({ x: 0, y: 0, width: 1500, height: 600 }, covered)
-    const zoom = limits.minZoom * 1.5
+    // Zoomed in far enough that the board is taller than the map, so only the right edge is in question.
+    const zoom = 0.94
+    expect(zoom).toBeGreaterThan(limits.minZoom)
     const clear = { x: 646 - 1500 * zoom, y: 40, zoom }
     expect(clampViewport(clear, limits, covered)).toEqual(clear)
     // The extent alone says how far the view may go: past it, the view is pulled back to it.
@@ -443,5 +448,36 @@ describe('a drawer over the right of the map', () => {
   it('does not count a box under the drawer as in view', () => {
     expect(boxInView(view, covered, { x: 820, y: 300, width: 160, height: 80 })).toBe(false)
     expect(boxInView(view, covered, { x: 100, y: 300, width: 160, height: 80 })).toBe(true)
+  })
+
+  it('gives the uncovered rectangle: below the notices, above the bottom room, and left of the drawer', () => {
+    expect(uncoveredArea({ ...covered, top: 40, bottom: 94 })).toEqual({ x: 0, y: 40, width: 646, height: 718 - 40 - 94 })
+    expect(uncoveredArea({ width: 1006, height: 718, top: 0, bottom: 94 })).toEqual({ x: 0, y: 0, width: 1006, height: 624 })
+  })
+
+  // Fit board, a whole-board step, and the frame of a board that fits at 100 percent: the whole board, centered left of the drawer.
+  for (const [name, content] of [
+    ['a board wider than the map', { x: 0, y: 0, width: 1500, height: 600 }],
+    ['a board taller than the map', { x: 0, y: 0, width: 600, height: 1500 }],
+    ['a small board', { x: 200, y: 100, width: 300, height: 200 }],
+  ] as const) {
+    it(`fits ${name} whole into the free width, centered in it`, () => {
+      const area = { ...covered, bottom: 94 }
+      const fitted = frameViewport(zoomLimits(content, area), area)
+      expect(boxInView(fitted, area, content)).toBe(true)
+      const left = content.x * fitted.zoom + fitted.x
+      const right = (content.x + content.width) * fitted.zoom + fitted.x
+      expect(left).toBeCloseTo(646 - right, 6)
+    })
+  }
+
+  it('frames a selection left of the drawer, as Zoom to selection does', () => {
+    const area = { ...covered, bottom: 94 }
+    const content = { x: 0, y: 0, width: 1500, height: 600 }
+    const card = { x: 1300, y: 300, width: 200, height: 80 }
+    const framed = frameViewport(zoomLimits(content, area), area, { box: card, padding: 0.25, maxZoom: 1 })
+    expect(framed.zoom).toBe(1)
+    expect(boxInView(framed, area, card)).toBe(true)
+    expect((card.x + card.width / 2) * framed.zoom + framed.x).toBeCloseTo(646 / 2, 6)
   })
 })
