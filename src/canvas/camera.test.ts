@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   backInLimits,
+  boardFitZoom,
   boxInView,
   clampViewport,
   contentBounds,
@@ -22,7 +23,7 @@ import {
   viewportShowing,
   zoomLimits,
 } from './camera'
-import { FAR_EXIT } from './far'
+import { FAR_ENTER, FAR_EXIT } from './far'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }
@@ -534,5 +535,53 @@ describe('a drawer over the right of the map', () => {
     expect(framed.zoom).toBe(1)
     expect(boxInView(framed, area, card)).toBe(true)
     expect((card.x + card.width / 2) * framed.zoom + framed.x).toBeCloseTo(646 / 2, 6)
+  })
+})
+
+describe('boardFitZoom', () => {
+  // The map is 1000 by 700 with 48px at the bottom. A notice takes 200px at the top, and the drawer covers 360 at the right.
+  const squeezed = { x: 0, y: 0, width: 1000, height: 1000 }
+  const notice = { width: 1000, height: 700, top: 200 }
+  const drawerOpen = { width: 1006, height: 718, right: 360 }
+
+  it('fits as before when nothing covers the map', () => {
+    // 936 / 2150 is under the far-view zoom, and a plain window keeps it.
+    const small = { x: 0, y: 0, width: 2150, height: 500 }
+    expect(boardFitZoom(small, { width: 1000, height: 700 })).toBeCloseTo((1000 - 64) / 2150, 6)
+  })
+
+  it('keeps a fit that is in the near view already', () => {
+    const board = { x: 0, y: 0, width: 1000, height: 600 }
+    expect(boardFitZoom(board, notice)).toBeCloseTo((700 - 200 - 48 - 64) / 600, 6)
+  })
+
+  it('holds at the far-view zoom when a notice squeezes a board that fits an open map', () => {
+    expect(boardFitZoom(squeezed, notice)).toBe(FAR_ENTER)
+  })
+
+  it('holds at the far-view zoom beside the open drawer when the board fits the uncovered width with 4px at its sides', () => {
+    const board = { x: 0, y: 0, width: 1400, height: 400 }
+    expect(boardFitZoom(board, drawerOpen)).toBe(FAR_ENTER)
+    expect(zoomLimits(board, drawerOpen).minZoom).toBe(FAR_ENTER)
+  })
+
+  it('gives way when the board needs more than the 4px at its sides', () => {
+    // Beside the drawer, 638px of width are left for 1450px of board: 0.44 with 4px at the sides.
+    const tooWide = { x: 0, y: 0, width: 1450, height: 400 }
+    expect(boardFitZoom(tooWide, drawerOpen)).toBeCloseTo((646 - 64) / 1450, 6)
+  })
+
+  it('gives way when the board does not fit the near view of an open map either', () => {
+    const huge = { x: 0, y: 0, width: 3000, height: 500 }
+    expect(boardFitZoom(huge, drawerOpen)).toBeCloseTo((646 - 64) / 3000, 6)
+  })
+
+  it('has no floor while the map is in the far view already', () => {
+    expect(boardFitZoom(squeezed, notice, FAR_EXIT)).toBeCloseTo((700 - 200 - 48 - 64) / 1000, 6)
+  })
+
+  it('gives way when the height does not fit the near view', () => {
+    const tall = { x: 0, y: 0, width: 1400, height: 1500 }
+    expect(boardFitZoom(tall, drawerOpen)).toBeCloseTo((718 - 48 - 64) / 1500, 6)
   })
 })

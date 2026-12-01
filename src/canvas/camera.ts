@@ -9,6 +9,8 @@ export const MAX_ZOOM = 2
 export const FIT_MAX_ZOOM = 1
 /** Room around the content when it is fitted, in screen pixels. */
 const FIT_ROOM = 32
+/** The least room at the sides of a fitted board: a notice or the drawer squeezes the room down to this before the map leaves the near view. */
+const FIT_ROOM_LEAST = 4
 /** How far past the content the map can be panned, in board pixels. */
 export const PAN_MARGIN = 320
 /** Keeps the zoom bar off the bottom row of cards when no taller overlay is measured. */
@@ -147,14 +149,30 @@ const fitArea = (map: MapArea): Size => {
  * far view stays there up to `FAR_EXIT`, so a frame of the board made then passes that threshold as `below`.
  */
 export function mayReachFar(base: Rect | undefined, map: MapArea, below = FAR_ENTER): boolean {
-  return base !== undefined && map.width > 0 && map.height > 0 && fitZoomFor(base, fitArea(map)) < below
+  return base !== undefined && map.width > 0 && map.height > 0 && boardFitZoom(base, map, below) < below
 }
 
 /** The zoom that shows the whole box in an area, with some room around it. */
-export function fitZoomFor(bounds: Rect, area: Size): number {
-  const width = Math.max(1, area.width - FIT_ROOM * 2)
-  const height = Math.max(1, area.height - FIT_ROOM * 2)
+export function fitZoomFor(bounds: Rect, area: Size, room = { x: FIT_ROOM, y: FIT_ROOM }): number {
+  const width = Math.max(1, area.width - room.x * 2)
+  const height = Math.max(1, area.height - room.y * 2)
   return Math.min(width / Math.max(1, bounds.width), height / Math.max(1, bounds.height))
+}
+
+/**
+ * The zoom of a fit of the whole board. A notice or the open drawer never takes a board out of the near view while the board
+ * still fits beside them: the room around the board gives way first. So a fit that lands under `FAR_ENTER` only because of
+ * what a notice and the drawer cover stays at `FAR_ENTER` while the board fits the uncovered area with `FIT_ROOM_LEAST` at
+ * its sides, and nothing of the board goes under either. The top and the bottom need no room of their own there: the
+ * covered strips end 8px or more clear of what covers them. A map with no notice and no drawer fits as before, and so
+ * does a map that is in the far view already (`below` is `FAR_EXIT`): its fit frames the far-view lines.
+ */
+export function boardFitZoom(bounds: Rect, map: MapArea, below = FAR_ENTER): number {
+  const area = fitArea(map)
+  const roomy = fitZoomFor(bounds, area)
+  if (roomy >= FAR_ENTER || below > FAR_ENTER) return roomy
+  const open = fitZoomFor(bounds, fitArea({ ...map, top: 0, right: 0 }))
+  return open >= FAR_ENTER && fitZoomFor(bounds, area, { x: FIT_ROOM_LEAST, y: 0 }) >= FAR_ENTER ? FAR_ENTER : roomy
 }
 
 /**
@@ -162,10 +180,10 @@ export function fitZoomFor(bounds: Rect, area: Size): number {
  * would be needed for a small board, so the map never shows more than its content needs. Panning stops a margin past
  * the content.
  */
-export function zoomLimits(bounds: Rect | undefined, map: MapArea): Limits {
+export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_ENTER): Limits {
   const box = bounds ?? { x: 0, y: 0, width: 1, height: 1 }
   // The zoom bar and any bottom overlays take the bottom strip, so the fit leaves room for them.
-  const fitZoom = map.width > 0 && map.height > 0 ? fitZoomFor(box, fitArea(map)) : 1
+  const fitZoom = map.width > 0 && map.height > 0 ? boardFitZoom(box, map, below) : 1
   const minZoom = Math.max(0.02, Math.min(fitZoom, 1))
   return {
     minZoom,
@@ -230,6 +248,8 @@ export interface Frame {
   readable?: boolean
   /** Never frame below this zoom: a box too big for it shows its top left corner, so text stays readable. */
   floorZoom?: number
+  /** A frame of the whole board in the near view: a notice or the drawer takes its room before its lines and labels (`boardFitZoom`). */
+  holdNear?: boolean
 }
 
 /** The room at the top of the map that notices cover. */
@@ -331,7 +351,7 @@ export function frameViewport(limits: Limits, map: Size & { top: number; bottom?
     width: box.width * (1 + padding * 2),
     height: box.height * (1 + padding * 2),
   }
-  let zoom = Math.min(maxZoom, fitZoomFor(inflated, area))
+  let zoom = Math.min(maxZoom, options.holdNear ? boardFitZoom(inflated, map) : fitZoomFor(inflated, area))
   zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, zoom))
   if (floorZoom !== undefined && zoom < floorZoom) {
     zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, floorZoom))

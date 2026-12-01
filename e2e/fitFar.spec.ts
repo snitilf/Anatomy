@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, openStandInFolder, settleMap, viewport, writeStandInFile } from './helpers.ts'
+import { open, openStandInFolder, settleMap, showSidebar, viewport, writeStandInFile } from './helpers.ts'
 import { FAR_ENTER } from '../src/canvas/far.ts'
 
 const RP_LOOP = 'src/canvas/fixtures/rp-loop.board.json'
@@ -125,4 +125,46 @@ test('Fit after a revision keeps the far view with its lines inside the map, whe
   await page.keyboard.press('Shift+1')
   await still(page)
   await farWithLinesInside(page)
+})
+
+const zoomNow = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
+
+test('a revision banner leaves thirteen parts in the near view at 0.45, below the banner, and Dismiss refits to 0.452', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  const board = await openStandInFolder(page, THIRTEEN)
+  await settleMap(page)
+  expect((await insideMap(page)).far).toBe(false)
+  const next = structuredClone(board)
+  next.revision += 1
+  next.components[0]!.summary = `${next.components[0]!.summary} Changed in this revision.`
+  await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
+  const banner = page.getByRole('status', { name: 'Revision update' })
+  await expect(banner).toContainText(`Revision ${next.revision}:`, { timeout: 15_000 })
+  await settleMap(page)
+  await page.keyboard.press('Shift+1')
+  await still(page)
+  expect(await zoomNow(page)).toBeCloseTo(0.45, 3)
+  const shown = await page.evaluate(() => {
+    const banner = document.querySelector('[role="status"][aria-label="Revision update"]')!.getBoundingClientRect()
+    const tops = [...document.querySelectorAll('.react-flow__node-card')].map((n) => n.getBoundingClientRect().top)
+    return { far: document.querySelector('[data-hover-scope][data-far]') !== null, bannerBottom: banner.bottom, top: Math.min(...tops) }
+  })
+  expect(shown.far).toBe(false)
+  expect(shown.top).toBeGreaterThanOrEqual(shown.bannerBottom)
+  await banner.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(banner).toBeHidden()
+  await page.keyboard.press('Shift+1')
+  await still(page)
+  expect(await zoomNow(page)).toBeCloseTo(0.452, 3)
+  expect((await insideMap(page)).far).toBe(false)
+})
+
+test('Fit board beside the open drawer holds the harness example at 0.45 in the near view', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await open(page, 'src/examples/claude-code-harness.board.json')
+  await showSidebar(page)
+  await page.getByRole('button', { name: 'Fit board' }).click()
+  await still(page)
+  expect(await zoomNow(page)).toBeCloseTo(0.45, 3)
+  expect((await insideMap(page)).far).toBe(false)
 })
