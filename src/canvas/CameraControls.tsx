@@ -51,7 +51,7 @@ const helps = (now: Viewport, framed: Viewport, rects: readonly Rect[]) => legib
  * it has no label) is in the uncovered rectangle already. The two rects are read once, from the page.
  * A label held back for want of room (`data-hidden`, `data-no-room`) still has its place, and selection shows it there.
  */
-function viewportBesideDrawer(view: Viewport, area: Parameters<typeof uncoveredArea>[0], id: string): Viewport | undefined {
+function viewportBesideDrawer(view: Viewport, area: Parameters<typeof uncoveredArea>[0], id: string, ends?: Rect): Viewport | undefined {
   const map = document.querySelector('.react-flow')?.getBoundingClientRect()
   if (!map) return undefined
   const key = CSS.escape(id)
@@ -63,7 +63,9 @@ function viewportBesideDrawer(view: Viewport, area: Parameters<typeof uncoveredA
   const target =
     drawn(document.querySelector(`[data-label][data-edge="${key}"]`)) ?? drawn(document.querySelector(`g[data-edge="${key}"] .react-flow__edge-path`))
   if (!target) return undefined
-  const dx = shiftBesideDrawer({ left: target.left - map.left, right: target.right - map.left }, uncoveredArea(area))
+  // The cards at both ends, where they are on screen now. They clear the drawer with the label when the zoom leaves room for all three.
+  const whole = ends && { left: ends.x * view.zoom + view.x, right: (ends.x + ends.width) * view.zoom + view.x }
+  const dx = shiftBesideDrawer({ left: target.left - map.left, right: target.right - map.left }, uncoveredArea(area), whole)
   return dx === 0 ? undefined : { ...view, x: view.x + dx }
 }
 
@@ -114,7 +116,7 @@ export function KeepSelectionInView({
         if (!ends) return
         if (!narrow) {
           // At mid width the open drawer may lie over the line or its label: pan, never zoom, just clear of it.
-          const next = area.right ? viewportBesideDrawer(flow.getViewport(), area, selection.id) : undefined
+          const next = area.right ? viewportBesideDrawer(flow.getViewport(), area, selection.id, camera.boxOf(selection) ?? ends) : undefined
           if (next) camera.move(next, prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
           return
         }

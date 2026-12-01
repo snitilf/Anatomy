@@ -131,9 +131,16 @@ export function uncoveredMiddle(map: MapArea): { x: number; y: number } {
  * How far, in screen pixels, to pan left so a span on screen (a line or its label, as map coordinates) clears the drawer.
  * A span inside the uncovered width stays. Otherwise its far end goes `FIT_ROOM` left of the drawer, as a fit leaves room,
  * and the near end never goes closer than `FIT_ROOM` to the left edge. Never pans right.
+ * `whole` is a wider span around it, the label with the cards at both ends of its line. When that fits in the uncovered
+ * width with the same room, it is the span that clears the drawer, so neither end is left under it. When it does not, at a
+ * zoom too close for both cards, only `span` clears.
  */
-export function shiftBesideDrawer(span: { left: number; right: number }, area: Rect): number {
+export function shiftBesideDrawer(span: { left: number; right: number }, area: Rect, whole?: { left: number; right: number }): number {
   const edge = area.x + area.width
+  if (whole) {
+    const all = { left: Math.min(span.left, whole.left), right: Math.max(span.right, whole.right) }
+    if (all.right - all.left <= area.width - FIT_ROOM * 2 + 0.5) span = all
+  }
   if (span.right <= edge + 0.5) return 0
   const shift = Math.max(edge - FIT_ROOM - span.right, area.x + FIT_ROOM - span.left)
   return Math.min(0, shift)
