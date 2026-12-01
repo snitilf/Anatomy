@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ChevronDown, PanelRight, Search } from 'lucide-react'
+import { ChevronDown, Keyboard, PanelRight, Search } from 'lucide-react'
 import { useRef } from 'react'
 import { useCommand } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
@@ -42,6 +42,7 @@ export function TopBar() {
   const view = useUi((u) => u.view)
   const menu = useCommand('menu')
   const sidebar = useCommand('sidebar.toggle')
+  const shortcuts = useCommand('shortcuts')
   const hasBoard = title !== undefined
   const nav = useRef<HTMLElement>(null)
   const room = useCrumbRoom(nav)
@@ -111,6 +112,18 @@ export function TopBar() {
               </button>
             </Tip>
           )}
+          <Tip label="Keyboard shortcuts" keys={shortcuts.shortcut}>
+            <button
+              type="button"
+              className={clsx(buttons.button, buttons.quiet, buttons.icon, styles.shortcuts)}
+              onClick={shortcuts.run}
+              aria-label="Keyboard shortcuts"
+              aria-haspopup="dialog"
+              aria-keyshortcuts={ariaShortcut(shortcuts.command.keys?.[0])}
+            >
+              <Keyboard size={16} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </Tip>
           <SettingsMenu className={styles.settings} />
         </div>
       </div>

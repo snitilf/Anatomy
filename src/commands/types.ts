@@ -64,6 +64,10 @@ export interface Command {
   checked?(ctx: CommandContext): boolean
   /** Not listed in the menu at all, such as the key that opens the menu. */
   unlisted?: boolean
+  /** Left out of the shortcut sheet, such as the Escape commands that the sheet shows as one row. */
+  sheet?: false
+  /** The keys the shortcut sheet prints, when they differ by platform. By default it prints `keys`. */
+  sheetKeys?(mac: boolean): readonly Keys[]
   /** Listed only once something is typed, such as every part of the board. */
   searchOnly?: boolean
   /** The keys work in a text field too. */

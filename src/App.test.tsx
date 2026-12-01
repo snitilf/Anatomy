@@ -208,6 +208,36 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Copy prompt', hidden: true })).toBeInTheDocument()
   })
 
+  it('opens the shortcut sheet from the top bar, the settings menu, and the ? key', async () => {
+    render(<App />)
+    const sheet = () => screen.queryByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })
+    fireEvent.click(within(document.querySelector('header')!).getByRole('button', { name: 'Keyboard shortcuts' }))
+    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close', hidden: true }))
+    await waitFor(() => expect(sheet()).not.toBeInTheDocument())
+    fireEvent.click(await screen.findByRole('button', { name: 'Keyboard shortcuts' }))
+    // Close ended at the button, so the next opening starts from the settings menu.
+    fireEvent.click(screen.getByRole('button', { name: 'Close', hidden: true }))
+    press(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Keyboard shortcuts/ }))
+    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).toBeInTheDocument()
+  })
+
+  it('opens the shortcut sheet with ? and Cmd+/, but not while a text field has the focus', async () => {
+    render(<App />)
+    await loadRefund()
+    const field = document.createElement('input')
+    field.type = 'text'
+    document.body.append(field)
+    field.focus()
+    key('?', { shift: true }, field)
+    key('/', { meta: true }, field)
+    expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).not.toBeInTheDocument()
+    field.remove()
+    key('?', { shift: true })
+    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).toBeInTheDocument()
+  })
+
   it('says Copied in a toast after the prompt is copied', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })

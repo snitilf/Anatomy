@@ -77,6 +77,13 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await scan(page, 'review')).toEqual([])
     })
 
+    test(`axe finds no violation on the shortcut sheet, ${scheme} at ${size.width}`, async ({ page }) => {
+      await openEveryState(page, scheme, size)
+      await page.keyboard.press('?')
+      await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+      expect(await scan(page, 'shortcuts')).toEqual([])
+    })
+
     test(`axe finds no violation on the Overview, ${scheme} at ${size.width}`, async ({ page }) => {
       await openEveryState(page, scheme, size)
       await page.getByRole('tab', { name: 'Overview' }).click()
