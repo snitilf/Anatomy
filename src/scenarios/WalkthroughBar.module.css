@@ -74,15 +74,17 @@
   line-height: var(--leading-sm);
 }
 
+/* The count gets a floor because its digits are proportional: "2 / 5" and "6 / 6" both fit in 5ch, so the bar does not
+ * move between steps. */
 .count {
   margin: 0;
   padding-inline: var(--space-1);
+  min-width: 5ch;
   white-space: nowrap;
   text-align: center;
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 .main {
