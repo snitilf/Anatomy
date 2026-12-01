@@ -206,7 +206,7 @@
     {
       "id": "workspace",
       "label": "Folder access",
-      "summary": "Opens your project with Open folder in Chrome or Edge, or one board file in other browsers. With a folder open, it watches the board file and opens each new revision.",
+      "summary": "Opens your project with Open folder, by the folder picker of the browser or by its path. With a folder open, it watches the board file and opens each new revision.",
       "explanation": "The browser remembers the folder, so the next visit asks only for permission again. While the tab is visible, Anatomy looks at the board file every 2 seconds, and every 10 seconds while the tab is hidden. It reads the file once the file has stayed the same for two looks. A single file that you open is read once and is not watched.\n\nAnatomy writes only inside `.anatomy/` and its `guide/` folder, and refuses any other file name.",
       "group": "opening",
       "inputs": [
@@ -679,7 +679,7 @@
     {
       "id": "a-folder-access",
       "kind": "assumption",
-      "text": "Opening a folder needs Chrome or Edge. Other browsers open a board file, read it once without watching it, and download the feedback file.",
+      "text": "Opening a folder needs Anatomy to run on your computer. The hosted copy opens a folder only where the browser has a folder picker, and otherwise opens one board file.",
       "about": "workspace"
     },
     {

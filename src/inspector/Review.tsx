@@ -483,7 +483,7 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
         g.parts.length + g.lines.length === 0 ? null : (
           <div key={g.title}>
             <SubHead count={g.parts.length + g.lines.length}>{g.title}</SubHead>
-            {/* A list with no markers loses its list role in Safari; the role keeps the number of entries read. */}
+            {/* A list with no markers loses its list role in some browsers; the role keeps the number of entries read. */}
             <ul className={styles.rows} role="list">
               {g.parts.map((id) => (
                 <li key={`c-${id}`}>
