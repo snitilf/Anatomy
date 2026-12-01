@@ -235,6 +235,23 @@
   letter-spacing: var(--tracking-heading);
 }
 
+/* Needs you leads with a coral dot: what waits for the user. The dot hangs in the margin so the words stay on the column edge,
+ * and it is round, so it never reads as a square group swatch. */
+.needsHeading {
+  position: relative;
+}
+
+.needsDot {
+  position: absolute;
+  top: 50%;
+  left: calc((6px + var(--space-2)) * -1);
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--attention);
+}
+
 .count {
   color: var(--fg-3);
   font-weight: var(--weight-regular);

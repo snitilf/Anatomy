@@ -134,7 +134,7 @@
   box-shadow: none;
 }
 
-/* The user's own work stays in view from far away: a part with notes or questions carries an amber dot. */
+/* The user's own work stays in view from far away: a part with notes or questions carries a sky dot. */
 .dot {
   display: none;
 }
@@ -369,7 +369,7 @@
   display: inline-flex;
 }
 
-/* How many of the user's own notes sit on this part, in the user's color. */
+/* How many of the user's own notes sit on this part. The count takes the -text tone of the state of the notes (`stateTextColor`). */
 .mine {
   display: inline-flex;
   align-items: center;
@@ -378,26 +378,6 @@
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: var(--weight-medium);
-}
-
-/* The count takes the tone of the glyph beside it. */
-.mine[data-state='sent'],
-.mine[data-state='kept'],
-.mine[data-state='declined'] {
-  color: var(--fg-3);
-}
-
-.mine[data-state='outdated'] {
-  color: var(--fg-2);
-}
-
-.mine[data-state='answered'],
-.mine[data-state='adopted'] {
-  color: var(--accent-text);
-}
-
-.mine[data-state='relinking'] {
-  color: var(--danger);
 }
 
 .handle {
@@ -564,7 +544,7 @@
 /*
  * What the open revision did to a part: a tab across the top edge of the card with one word, New, Changed, or Removed.
  * The word carries the meaning, so it reads without color, and the three tabs differ in fill as well: New is solid ink,
- * Changed and Removed are outlined. Like a label it holds its size on screen (`--label-scale`). It sits beside the card,
+ * Changed and Removed are outlined, and Changed is coral. Like a label it holds its size on screen (`--label-scale`). It sits beside the card,
  * which clips its own paint, and steps back with the card when another part is selected.
  */
 .revision {
@@ -600,6 +580,12 @@
   border-color: var(--fg);
   background: var(--fg);
   color: var(--raised);
+}
+
+/* Changed since the last revision: coral, the color of what needs a look. The word still carries it, and the tab is outlined. */
+.revision[data-revision='changed'] {
+  border-color: var(--attention);
+  color: var(--attention-text);
 }
 
 .card[data-dimmed] ~ .revision {

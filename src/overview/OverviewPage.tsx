@@ -223,7 +223,8 @@ export function OverviewPage() {
 
   const needsSection = showNeeds && (
     <section className={styles.section} aria-labelledby="ov-needs" data-section="needs">
-      <h2 id="ov-needs" className={styles.heading}>
+      <h2 id="ov-needs" className={clsx(styles.heading, styles.needsHeading)}>
+        <span className={styles.needsDot} aria-hidden="true" />
         Needs you
       </h2>
       <div className={styles.needsCard} data-raised="">

@@ -3,7 +3,7 @@ import { clsx } from 'clsx'
 import { KeyRound } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
 import { StatusGlyph } from './StatusGlyph'
-import { ITEM_STATES, STATE_MEANING, STATE_WORD } from './state'
+import { ITEM_STATES, STATE_MEANING, STATE_WORD, stateTextColor } from './state'
 import styles from './StatusKey.module.css'
 
 /** A small button that opens the status glyphs, each with its word and what it means. */
@@ -21,7 +21,9 @@ export function StatusKey() {
               {ITEM_STATES.map((state) => (
                 <li key={state} className={styles.row}>
                   <StatusGlyph state={state} withWord />
-                  <span className={styles.word}>{STATE_WORD[state]}</span>
+                  <span className={styles.word} style={stateTextColor(state)}>
+                    {STATE_WORD[state]}
+                  </span>
                   <span className={styles.meaning}>{STATE_MEANING[state]}</span>
                 </li>
               ))}

@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { STATE_WORD, type ItemState } from './state'
+import { STATE_TONE, STATE_WORD, stateTextColor, type ItemState } from './state'
 import styles from './StatusGlyph.module.css'
 
 /** The inside of each glyph. All share one 14px circle, drawn with a 1.5px line. */
@@ -73,6 +73,7 @@ export function StatusGlyph({ state, size = 14, withWord = false }: { state: Ite
     <svg
       className={styles.glyph}
       data-state={state}
+      style={{ color: `var(${STATE_TONE[state].glyph})` }}
       width={size}
       height={size}
       viewBox="0 0 14 14"
@@ -91,7 +92,7 @@ export function StatusGlyph({ state, size = 14, withWord = false }: { state: Ite
 /** The glyph and its word, the glyph first. */
 export function StatusWord({ state, size = 14 }: { state: ItemState; size?: number }) {
   return (
-    <span className={styles.word}>
+    <span className={styles.word} style={stateTextColor(state)}>
       <StatusGlyph state={state} size={size} withWord />
       {STATE_WORD[state]}
     </span>

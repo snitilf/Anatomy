@@ -149,7 +149,7 @@ test.describe('the far view of a crowded board', () => {
     await expect.poll(() => page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => getComputedStyle(g).opacity !== '0').length)).toBe(0)
   })
 
-  test('a part with a note from the user carries an amber dot on its tile', async ({ page }) => {
+  test('a part with a note from the user carries a sky dot on its tile', async ({ page }) => {
     await open(page, SIXTY)
     await page.locator('.react-flow__node-card').nth(20).click({ force: true })
     const panel = page.getByRole('complementary', { name: 'Sidebar' })
