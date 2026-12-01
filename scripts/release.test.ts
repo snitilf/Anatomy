@@ -235,6 +235,34 @@ describe('scripts/release/serve.mjs', () => {
     }
   })
 
+  it('serves nothing to another host name, so a page that rebinds its name to 127.0.0.1 never reads the token', async () => {
+    const server = await start()
+    const { port } = new URL(server.url)
+    const get = (host: string, path = '/') =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        request({ host: '127.0.0.1', port, path, headers: { host }, setHost: false }, (res) => {
+          let body = ''
+          res.on('data', (chunk: Buffer) => (body += chunk.toString()))
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, body }))
+        })
+          .once('error', reject)
+          .end()
+      })
+    try {
+      for (const host of [`evil.example:${port}`, `localhost.:${port}`, `[::1]:${port}`, `127.0.0.1:${Number(port) + 1}`, '127.0.0.1']) {
+        for (const path of ['/', '/index.html', '/assets/app.js']) {
+          const reply = await get(host, path)
+          expect(reply.status, `${host} ${path}`).toBe(403)
+          expect(reply.body).not.toContain('anatomy-bridge')
+        }
+      }
+      expect((await get(`localhost:${port}`)).body).toContain('anatomy-bridge')
+      expect((await get(`127.0.0.1:${port}`)).body).toContain('anatomy-bridge')
+    } finally {
+      server.stop()
+    }
+  })
+
   it('does not serve a page that cannot take the token', async () => {
     const broken = join(scratch, 'broken')
     mkdirSync(join(broken, 'dist'), { recursive: true })

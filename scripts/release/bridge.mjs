@@ -158,6 +158,15 @@ function send(res, status, headers = {}, body) {
 const sendJson = (res, status, value) => send(res, status, { 'content-type': 'application/json; charset=utf-8' }, JSON.stringify(value))
 const sendError = (res, refusal) => sendJson(res, refusal.status, { error: refusal.code })
 
+/** The two names of this server, with the port its socket listens on. */
+const ownHosts = (req) => [`127.0.0.1:${req.socket.localPort}`, `localhost:${req.socket.localPort}`]
+
+/**
+ * Whether a request names this server in `Host`. Any other name is a page that rebound its own host name to 127.0.0.1 (DNS rebinding).
+ * The bridge checks it on every request, and the release server on every file, so that a rebound page cannot read the token in the page.
+ */
+export const isOwnHost = (req) => typeof req.headers.host === 'string' && ownHosts(req).includes(req.headers.host)
+
 export function createBridge() {
   const token = randomBytes(32).toString('hex')
   const tokenDigest = sha256(token)
@@ -166,12 +175,10 @@ export function createBridge() {
 
   /** The checks that every request passes before anything else: where it comes from, and the token. */
   function gate(req) {
-    const port = req.socket.localPort
     if (typeof req.socket.remoteAddress !== 'string' || !LOOPBACK.test(req.socket.remoteAddress)) return false
-    const origins = [`127.0.0.1:${port}`, `localhost:${port}`]
-    if (typeof req.headers.host !== 'string' || !origins.includes(req.headers.host)) return false
+    if (!isOwnHost(req)) return false
     const origin = req.headers.origin
-    if (origin !== undefined && !origins.some((host) => origin === `http://${host}`)) return false
+    if (origin !== undefined && !ownHosts(req).some((host) => origin === `http://${host}`)) return false
     const site = req.headers['sec-fetch-site']
     if (site !== undefined && site !== 'same-origin') return false
     const sent = req.headers[TOKEN_HEADER]

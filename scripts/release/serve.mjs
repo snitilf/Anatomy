@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createBridge } from './bridge.mjs'
+import { createBridge, isOwnHost } from './bridge.mjs'
 
 const HOST = '127.0.0.1'
 const DEFAULT_PORT = 4173
@@ -48,6 +48,11 @@ function fileFor(rawUrl) {
 const bridge = createBridge()
 
 const server = createServer(async (req, res) => {
+  // A page of another host name that points to 127.0.0.1 (DNS rebinding) gets nothing, so it never reads the token in the page.
+  if (!isOwnHost(req)) {
+    res.writeHead(403).end('Forbidden')
+    return
+  }
   if (await bridge.handle(req, res)) return
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { allow: 'GET, HEAD' }).end('Method not allowed')
