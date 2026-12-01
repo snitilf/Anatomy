@@ -141,22 +141,22 @@ test.describe('the bar', () => {
     { width: 1024, height: 768 },
     { width: 390, height: 844 },
   ]) {
-    test(`at ${size.width} wide it says the step in words, uses two type sizes, and keeps even edges`, async ({ page }) => {
+    test(`at ${size.width} wide it shows the step beside the title, uses two type sizes, and keeps even edges`, async ({ page }) => {
       await page.setViewportSize(size)
       await open(page, REFUND)
       const bar = await play(page, 'Approve and pay')
       // With reduced motion the bar is at rest at once.
       await expect(bar).toHaveCSS('opacity', '1')
-      const count = bar.getByText('Step 1 of 5', { exact: true })
+      const count = bar.getByText('1 / 5', { exact: true })
       await expect(count).toBeVisible()
-      // Shown to everyone, at full size: not a screen reader copy beside a "1 / 5".
-      expect((await count.boundingBox())!.width).toBeGreaterThan(40)
-      await expect(bar.getByText('1 / 5')).toHaveCount(0)
+      // The words are for a screen reader. The step sits beside the title, not beside the buttons.
+      await expect(bar.getByText('Step 1 of 5', { exact: true })).toHaveClass('sr-only')
       await expect(bar.getByText('Teaching sequence. Nothing runs.')).toHaveCount(0)
       const look = await bar.evaluate((el) => {
         const style = getComputedStyle(el)
         const sizes = new Set<string>()
-        for (const node of el.querySelectorAll('*')) {
+        // A key cap is drawn by Kbd, with its own size.
+        for (const node of el.querySelectorAll('*:not(kbd, kbd *)')) {
           const own = [...node.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && (c.textContent ?? '').trim() !== '')
           const box = node.getBoundingClientRect()
           if (own && box.width > 1 && box.height > 1) sizes.add(`${getComputedStyle(node).fontSize}/${getComputedStyle(node).lineHeight}`)
@@ -170,10 +170,10 @@ test.describe('the bar', () => {
       })
       expect(look.padding).toEqual(['12px', '12px', '12px', '12px'])
       expect(look.controls).toEqual(['-2px', '-2px'])
-      // The caption at 13/20, and everything else at 12/16.
+      // The caption at 13/20, and everything else at 12/16, apart from the key cap.
       expect(look.sizes).toEqual(['12px/16px', '13px/20px'])
       await page.keyboard.press('ArrowRight')
-      await expect(bar.getByText('Step 2 of 5', { exact: true })).toBeVisible()
+      await expect(bar.getByText('2 / 5', { exact: true })).toBeVisible()
     })
   }
 })
@@ -191,8 +191,9 @@ test.describe('the next walkthrough', () => {
     await expect(bar.getByText(`Step ${first!.steps.length} of ${first!.steps.length}`)).toBeVisible()
     const offer = bar.getByRole('button', { name: `Play next: ${second!.title}` })
     await expect(offer).toBeVisible()
-    // Done keeps the focus Next had. The offer is two stops back, before Previous.
+    // Done keeps the focus Next had. The offer is three stops back, before Esc and Previous.
     await expect(bar.getByRole('button', { name: 'Done' })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Shift+Tab')
     await expect(offer).toBeFocused()
@@ -221,9 +222,9 @@ test.describe('the next walkthrough', () => {
       const label = offer.getByText(`Play next: ${second!.title}`, { exact: true })
       const fit = await label.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
       expect(fit.scroll, 'the label is not cut').toBeLessThanOrEqual(fit.client)
-      // Previous, the count, Done, and Close keep the right edge of the bar.
+      // Esc, Previous, and Done keep the right edge of the bar, Done last.
       const edges = await bar.evaluate((el) => {
-        const close = el.querySelector('button[aria-label="Close"]')!.getBoundingClientRect()
+        const close = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Done')!.getBoundingClientRect()
         const box = el.getBoundingClientRect()
         return { close: close.right, bar: box.right - parseFloat(getComputedStyle(el).paddingRight) - parseFloat(getComputedStyle(el).borderRightWidth) }
       })
@@ -330,7 +331,7 @@ test.describe('the first example', () => {
     await bar.getByRole('button', { name: 'Next' }).click()
     await expect(bar.getByText(/^Step 2 of/)).toBeVisible()
     await expect(hint).toBeHidden()
-    await bar.getByRole('button', { name: 'Close' }).click()
+    await bar.getByRole('button', { name: 'Close walkthrough' }).click()
     await expect(bar).toBeHidden()
     await expect(page.getByRole('note')).toBeVisible()
   })

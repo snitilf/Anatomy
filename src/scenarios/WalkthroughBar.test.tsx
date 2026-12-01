@@ -58,19 +58,28 @@ describe('walkthroughs', () => {
     expect(player.getByRole('button', { name: 'Previous' })).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('says which step it is in words on screen, once, and no line about nothing running', async () => {
+  it('shows the step as "1 / 5", says it in words to a screen reader, and has no line about nothing running', async () => {
     render(<App />)
     await loadRefund()
     play()
     const player = within(bar())
-    // One indicator, read the same on screen and by a screen reader: no hidden copy beside a "1 / 5".
-    const count = player.getByText(`Step 1 of ${walk.steps.length}`)
-    expect(count.closest('.sr-only')).toBeNull()
-    expect(count.closest('[aria-hidden="true"]')).toBeNull()
-    expect(player.queryByText(`1 / ${walk.steps.length}`)).not.toBeInTheDocument()
+    const total = walk.steps.length
+    expect(player.getByText(`1 / ${total}`)).toHaveAttribute('aria-hidden', 'true')
+    expect(player.getByText(`Step 1 of ${total}`)).toHaveClass('sr-only')
     expect(player.queryByText('Teaching sequence. Nothing runs.')).not.toBeInTheDocument()
     fireEvent.click(player.getByRole('button', { name: 'Next' }))
-    expect(player.getByText(`Step 2 of ${walk.steps.length}`)).toBeInTheDocument()
+    expect(player.getByText(`2 / ${total}`)).toBeInTheDocument()
+    expect(player.getByText(`Step 2 of ${total}`)).toBeInTheDocument()
+  })
+
+  it('has no button named Close, and closes from Close walkthrough', async () => {
+    render(<App />)
+    await loadRefund()
+    play()
+    const player = within(bar())
+    expect(player.queryByRole('button', { name: /^Close$/ })).not.toBeInTheDocument()
+    fireEvent.click(player.getByRole('button', { name: 'Close walkthrough' }))
+    expect(screen.queryByRole('region', { name: /^Walkthrough:/ })).not.toBeInTheDocument()
   })
 
   it('tells the map it covers the bottom of it, so the camera keeps the parts of a step above it', async () => {
@@ -99,7 +108,7 @@ describe('walkthroughs', () => {
     expect(within(next).getByText(after.steps[0]!.caption)).toBeInTheDocument()
     await waitFor(() => expect(within(next).getByRole('button', { name: 'Next' })).toHaveFocus())
     // Closing it gives focus back to where the first walkthrough started, not to the gone offer.
-    fireEvent.click(within(next).getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(next).getByRole('button', { name: 'Close walkthrough' }))
     await waitFor(() => expect(start).toHaveFocus())
   })
 
@@ -116,16 +125,16 @@ describe('walkthroughs', () => {
     fireEvent.click(player.getByRole('button', { name: `Play next: ${after.title}` }))
     const next = screen.getByRole('region', { name: `Walkthrough: ${after.title}` })
     await waitFor(() => expect(within(next).getByRole('button', { name: 'Next' })).toHaveFocus())
-    fireEvent.click(within(next).getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(next).getByRole('button', { name: 'Close walkthrough' }))
     await waitFor(() => expect(start).toHaveFocus())
   })
 
-  it('announces the step number when it changes, from the one line on screen', async () => {
+  it('announces the step number when it changes, from the step beside the title', async () => {
     render(<App />)
     await loadRefund()
     play()
     const count = within(bar()).getByText(`Step 1 of ${walk.steps.length}`)
-    expect(count).toHaveAttribute('aria-live', 'polite')
+    expect(count.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite')
   })
 
   it('offers nothing after the last walkthrough of the board', async () => {
@@ -195,7 +204,7 @@ describe('walkthroughs', () => {
     render(<App />)
     await loadRefund()
     play()
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Close walkthrough' }))
     expect(screen.queryByRole('region', { name: /^Walkthrough:/ })).not.toBeInTheDocument()
   })
 
@@ -236,13 +245,13 @@ describe('walkthroughs', () => {
     expect(within(bar()).getByRole('button', { name: 'Done' })).toBeInTheDocument()
   })
 
-  it('keeps Previous and Close as icon buttons that name themselves', async () => {
+  it('keeps Previous as an icon button and Close as the Esc key cap, and both name themselves', async () => {
     render(<App />)
     await loadRefund()
     play()
     const player = within(bar())
     expect(player.getByRole('button', { name: 'Previous' })).toHaveTextContent('')
-    expect(player.getByRole('button', { name: 'Close' })).toHaveTextContent('')
+    expect(player.getByRole('button', { name: 'Close walkthrough' })).toHaveTextContent('Esc')
     // Moving forward turns Previous on.
     fireEvent.click(player.getByRole('button', { name: 'Next' }))
     expect(player.getByRole('button', { name: 'Previous' })).not.toHaveAttribute('aria-disabled')
@@ -277,7 +286,7 @@ describe('walkthroughs', () => {
       const card = el.querySelector('[data-highlighted], [data-dimmed]')
       expect(card?.hasAttribute('data-highlighted')).toBe(next.has(el.dataset.id ?? ''))
     }
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Close walkthrough' }))
     expect(container.querySelector('[data-highlighted]')).toBeNull()
   })
 })

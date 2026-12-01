@@ -50,7 +50,7 @@
 /* The next walkthrough, in the place of the title on the last step. The ink of its icon, which starts 2px into the
  * icon's box, lines up with the caption's left edge. */
 .following {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   justify-content: flex-start;
   margin-inline-start: calc(var(--space-2) * -1 - var(--space-1) / 2);
@@ -63,7 +63,7 @@
 }
 
 .title {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   margin: 0;
   overflow: hidden;
@@ -74,21 +74,27 @@
   line-height: var(--leading-sm);
 }
 
-/* The count gets a floor because its digits are proportional: "2 / 5" and "6 / 6" both fit in 5ch, so the bar does not
- * move between steps. */
+/* The step sits beside the title, so Esc, Previous and the main button stay in one place on every step. Its auto right
+ * margin pushes them to the right edge. The count gets a floor because its digits are proportional: "2 / 5" and "6 / 6"
+ * both fit in 5ch, so the bar does not move between steps. */
 .count {
-  margin: 0;
-  padding-inline: var(--space-1);
-  min-width: 5ch;
+  margin: 0 auto 0 0;
+  padding-inline: var(--space-2);
   white-space: nowrap;
-  text-align: center;
-  color: var(--fg-2);
+  color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+  min-width: 5ch;
 }
 
 .main {
   min-width: 64px;
+}
+
+/* Close, drawn as the key that closes. The shared quiet button gives it every state. */
+.esc {
+  padding-inline: var(--space-1);
+  margin-inline-end: var(--space-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

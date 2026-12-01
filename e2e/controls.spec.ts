@@ -304,16 +304,19 @@ test.describe('with a fine pointer', () => {
     await expectSizes(menu)
   })
 
-  test('the walkthrough bar: Previous and Close are small icon buttons, Next is a small primary button, and the last step says Done', async ({ page }) => {
+  test('the walkthrough bar: Previous is a small icon button, Close is the Esc key cap, Next is a small primary button, and the last step says Done', async ({
+    page,
+  }) => {
     await open(page, REFUND)
     const bar = await startWalkthrough(page)
     const next = bar.getByRole('button', { name: 'Next' })
     await expect(next).toHaveText('Next')
     expect((await next.boundingBox())!.height).toBe(24)
-    for (const name of ['Previous', 'Close']) {
-      const box = (await bar.getByRole('button', { name }).boundingBox())!
-      expect([box.height, box.width]).toEqual([24, 24])
-    }
+    const previous = (await bar.getByRole('button', { name: 'Previous' }).boundingBox())!
+    expect([previous.height, previous.width]).toEqual([24, 24])
+    const esc = bar.getByRole('button', { name: 'Close walkthrough' })
+    await expect(esc).toContainText('Esc')
+    expect((await esc.boundingBox())!.height).toBe(24)
     await expectSizes(page)
     // Next is the labelled one and takes the focus, so Enter walks on.
     await expect(next).toBeFocused()
@@ -388,7 +391,7 @@ test.describe('with a fine pointer', () => {
     expect(hover).not.toBe(active)
     const bar = await startWalkthrough(page)
     // Close has a tooltip and nothing else. Settings has a tooltip and opens a menu.
-    for (const button of [bar.getByRole('button', { name: 'Close' }), page.getByRole('banner').getByRole('button', { name: 'Settings' })]) {
+    for (const button of [bar.getByRole('button', { name: 'Close walkthrough' }), page.getByRole('banner').getByRole('button', { name: 'Settings' })]) {
       const box = (await button.boundingBox())!
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await expect(page.getByRole('tooltip')).toBeVisible()
@@ -425,7 +428,7 @@ test.describe('with a fine pointer', () => {
   test('a press on the quiet variant changes its fill and does not scale it', async ({ page }) => {
     await open(page, REFUND)
     const bar = await startWalkthrough(page)
-    const { rest, held } = await press(page, bar.getByRole('button', { name: 'Close' }))
+    const { rest, held } = await press(page, bar.getByRole('button', { name: 'Close walkthrough' }))
     expect(held.background).not.toBe(rest.background)
     expect(held.transform).toBe('none')
   })
@@ -465,7 +468,7 @@ test.describe('with a fine pointer', () => {
   test('Tab reaches the quiet variant and shows the ring', async ({ page }) => {
     await open(page, REFUND)
     const bar = await startWalkthrough(page)
-    const close = bar.getByRole('button', { name: 'Close' })
+    const close = bar.getByRole('button', { name: 'Close walkthrough' })
     await tabTo(page, close)
     expect(await ring(close)).toContain('0px 0px 0px 2px')
   })

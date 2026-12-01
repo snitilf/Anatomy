@@ -45,7 +45,7 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
   await player.getByRole('button', { name: 'Next' }).click()
   await expect(player.getByText('Step 2 of 5')).toBeVisible()
   await expect(player.getByText('The policy check finds that the policy allows the refund and proposes a payout.')).toBeVisible()
-  await player.getByRole('button', { name: 'Close' }).click()
+  await player.getByRole('button', { name: 'Close walkthrough' }).click()
   await expect(player).toBeHidden()
 
   // Open the lesson from the Manager approval part. A second send of the same approved version is blocked.
