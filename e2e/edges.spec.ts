@@ -30,7 +30,7 @@ async function expectBorderlessLinks(root: Locator, where: string) {
   for (const width of borders) expect(width, `link border on ${where}`).toBe('0px')
 }
 
-test('the sidebar Start here rows put icons on the panel edge, text one lead in, and figures one trail in', async ({ page }) => {
+test('the sidebar Start here rows put icons on the panel edge, text one lead in, and figures on the right edge', async ({ page }) => {
   // The example board has both a walkthrough and a lesson, so the list holds both row kinds.
   for (const size of WIDTHS) {
     await page.setViewportSize(size)
@@ -54,8 +54,13 @@ test('the sidebar Start here rows put icons on the panel edge, text one lead in,
       expectEdge((icon.left + icon.right) / 2, content.left + 6, `${size.name}: ${kind} row icon center`)
       expectEdge(await textLeft(row.locator('span').first()), content.left + 20, `${size.name}: ${kind} row text`)
       const meta = kind === 'walk' ? row.getByText(/\d+ steps?/) : row.getByText(/^on /)
-      expectEdge(await textRight(meta), content.right - 20, `${size.name}: ${kind} row figure`)
+      // A sidebar row has no arrow and no empty slot after its figure, so the figure ends on the edge the part counts end on.
+      expectEdge(await textRight(meta), content.right, `${size.name}: ${kind} row figure`)
+      await expect(row.locator('svg'), `${size.name}: ${kind} row has only its glyph`).toHaveCount(1)
     }
+    // The example has groups, so the Parts list has a group count to line up with.
+    const groupCount = sidebar.getByRole('region', { name: 'Parts' }).locator('[class*="outlineCount"]').first()
+    expectEdge(await textRight(groupCount), content.right, `${size.name}: a Parts group count on the same right edge`)
   }
 })
 
@@ -96,22 +101,22 @@ test('a link in the sidebar puts its text on the panel content edge', async ({ p
   await expectBorderlessLinks(sidebar, 'the sidebar with notes')
 })
 
-test('Tab reaches a Start here row, its arrow shows, and its text does not move', async ({ page }) => {
+test('Tab reaches a Start here row, its focus ring shows, and its text does not move', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, EXAMPLE)
   await showSidebar(page)
   const overview = page.getByRole('complementary', { name: 'Sidebar' })
   const row = overview.locator('[data-row^="walk:"]').first()
   const before = await textLeft(row.locator('span').first())
-  const arrow = row.locator('svg').last()
-  expect(await arrow.evaluate((el) => getComputedStyle(el).opacity), 'the arrow at rest').toBe('0')
+  expect(await row.evaluate((el) => getComputedStyle(el).boxShadow), 'no ring at rest').toBe('none')
   let focused = false
   for (let i = 0; i < 80 && !focused; i++) {
     await page.keyboard.press('Tab')
     focused = await row.evaluate((el) => el === document.activeElement)
   }
   expect(focused, 'Tab reached the first Start here walk row').toBe(true)
-  expect(await arrow.evaluate((el) => getComputedStyle(el).opacity), 'the arrow on focus').toBe('1')
+  // The sidebar row has no arrow to show, so the ring is what marks the focus.
+  expect(await row.evaluate((el) => getComputedStyle(el).boxShadow), 'the ring on focus').not.toBe('none')
   expectEdge(await textLeft(row.locator('span').first()), before, 'the row text after focus')
 })
 
@@ -133,15 +138,8 @@ test('under reduced motion the hint and a focused row sit at their end states at
     focused = await row.evaluate((el) => el === document.activeElement)
   }
   expect(focused, 'Tab reached the first Start here walk row').toBe(true)
-  // Less motion keeps fades, capped at 120ms (src/index.css), so the end state arrives shortly after the key.
-  await expect
-    .poll(() =>
-      row
-        .locator('svg')
-        .last()
-        .evaluate((el) => getComputedStyle(el).opacity),
-    )
-    .toBe('1')
+  // The sidebar row shows its focus with the ring, which has no fade to wait for.
+  expect(await row.evaluate((el) => getComputedStyle(el).boxShadow), 'the ring on focus').not.toBe('none')
   expectEdge(await textLeft(row.locator('span').first()), before, 'the row text after focus')
 })
 
@@ -177,67 +175,70 @@ test('the Open menu rows keep one lead, with every row icon drawn at the size of
 })
 
 /*
- * A Start here title that wraps: the glyph, the figure, and the arrow stay on its first line, and the row keeps the
- * air of a one-line row above and below its text in the sidebar.
+ * A row in the sidebar is one line: a Start here title too long for the panel is cut with an ellipsis, its row keeps the
+ * one-line height, its figure stays whole on the right edge, and the whole title is the native title only while it is cut.
  */
 const WORST = 'e2e/fixtures/worst-text.board.json'
 
-/** For every Start here row under `scope` whose title wraps: its lines, the glyph, figure, and arrow offsets from the first
- * line's middle, and the air above and below the text against a one-line row's. */
-function wrappedStartRows(page: Page, scope: string) {
+/** Every Start here row in the sidebar: its lines, height, whether the title is cut, the figure, and the native title. */
+function startRows(page: Page) {
   return page
-    .locator(scope)
+    .locator('[aria-label="Sidebar"]')
     .first()
-    .evaluate((root) => {
-      const middle = (el: Element) => {
+    .evaluate((root) =>
+      [...root.querySelectorAll<HTMLElement>('[data-row^="walk:"], [data-row^="lesson:"]')].map((row) => {
+        const title = row.querySelector<HTMLElement>('span')!
         const range = document.createRange()
-        range.selectNodeContents(el)
-        const first = [...range.getClientRects()].find((r) => r.width > 0)!
-        const lh = Number.parseFloat(getComputedStyle(el).lineHeight)
+        range.selectNodeContents(title)
         const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size
-        return { mid: (first.top + first.bottom) / 2, top: first.top + first.height / 2 - lh / 2, lines, lh }
-      }
-      return [...root.querySelectorAll('[data-row^="walk:"], [data-row^="lesson:"]')]
-        .filter((row) => row.getClientRects().length > 0)
-        .map((row) => {
-          const box = row.getBoundingClientRect()
-          const title = middle(row.querySelector('span')!)
-          const glyph = row.querySelector('svg')!.getBoundingClientRect()
-          const meta = middle(row.querySelector('[class*="meta"]')!)
-          // The arrow, on a row that has one: the last of its icons, after the glyph.
-          const icons = row.querySelectorAll('svg')
-          const go = icons.length > 1 ? icons[icons.length - 1]!.getBoundingClientRect() : undefined
-          const text = row.querySelector('span')!.getBoundingClientRect()
-          const size = Number.parseFloat(getComputedStyle(row).minHeight)
-          return {
-            id: row.getAttribute('data-row')!,
-            lines: title.lines,
-            glyph: (glyph.top + glyph.bottom) / 2 - title.mid,
-            meta: meta.mid - title.mid,
-            go: go ? (go.top + go.bottom) / 2 - title.mid : undefined,
-            above: text.top - box.top,
-            below: box.bottom - text.bottom,
-            air: (size - title.lh) / 2,
-          }
-        })
-        .filter((r) => r.lines > 1)
-    })
+        const meta = row.querySelector<HTMLElement>('[class*="meta"]')!
+        return {
+          id: row.getAttribute('data-row')!,
+          text: title.textContent ?? '',
+          lines,
+          height: row.getBoundingClientRect().height,
+          size: Number.parseFloat(getComputedStyle(row).minHeight),
+          cut: title.scrollWidth > title.clientWidth,
+          metaCut: meta.scrollWidth > meta.clientWidth,
+          native: row.getAttribute('title'),
+        }
+      }),
+    )
 }
 
-function expectFirstLine(rows: Awaited<ReturnType<typeof wrappedStartRows>>, where: string) {
-  expect(rows.length, `${where}: Start here rows that wrap`).toBeGreaterThan(0)
-  expect(rows.filter((r) => r.go !== undefined).length, `${where}: wrapping rows with an arrow`).toBeGreaterThan(0)
-  for (const r of rows) {
-    if (r.go !== undefined) expect(Math.abs(r.go), `${where}: ${r.id} (${r.lines} lines) arrow from its first line's middle, ${r.go}`).toBeLessThanOrEqual(1)
-    expect(Math.abs(r.glyph), `${where}: ${r.id} (${r.lines} lines) glyph from its first line's middle, ${r.glyph}`).toBeLessThanOrEqual(1)
-    expect(Math.abs(r.meta), `${where}: ${r.id} (${r.lines} lines) figure from its first line's middle, ${r.meta}`).toBeLessThanOrEqual(1)
-    expect(Math.abs(r.above - r.air), `${where}: ${r.id} air above the text, ${r.above} against ${r.air}`).toBeLessThanOrEqual(1)
-    expect(Math.abs(r.below - r.air), `${where}: ${r.id} air below the text, ${r.below} against ${r.air}`).toBeLessThanOrEqual(1)
-  }
+for (const size of WIDTHS) {
+  test(`a Start here title too long for the sidebar is cut on one line, at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await open(page, WORST)
+    await showSidebar(page)
+    await fontsReady(page)
+    const rows = await startRows(page)
+    expect(rows.filter((r) => r.cut).length, 'worst-text: Start here titles cut short').toBeGreaterThan(0)
+    for (const r of rows) {
+      expect(r.lines, `${r.id}: lines`).toBe(1)
+      expect(r.height, `${r.id}: row height`).toBeCloseTo(r.size, 0)
+      expect(r.metaCut, `${r.id}: figure is whole`).toBe(false)
+      expect(r.native, `${r.id}: native title only while cut`).toBe(r.cut ? r.text : null)
+    }
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    const content = await box(sidebar.getByRole('heading', { level: 2 }))
+    const meta = sidebar
+      .locator('[data-row^="walk:"]')
+      .first()
+      .getByText(/\d+ steps?/)
+    expectEdge(await textRight(meta), content.right, `worst-text at ${size.width}: figure on the right edge`)
+  })
 }
 
-test('a Start here title that wraps keeps its glyph and figure on its first line, in the sidebar', async ({ page }) => {
+test('a Start here title that fits has no native title', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, WORST)
-  expectFirstLine(await wrappedStartRows(page, '[aria-label="Sidebar"]'), 'worst-text sidebar at 1440')
+  await open(page, EXAMPLE)
+  await showSidebar(page)
+  await fontsReady(page)
+  const rows = await startRows(page)
+  expect(rows.length, 'example: Start here rows').toBeGreaterThan(0)
+  for (const r of rows) {
+    expect(r.cut, `${r.id}: cut`).toBe(false)
+    expect(r.native, `${r.id}: native title`).toBeNull()
+  }
 })
