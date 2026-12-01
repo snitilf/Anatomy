@@ -77,6 +77,8 @@ Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
 - Every color comes from `src/styles/tokens.css`.
   No literal color in a component or a style sheet.
   Use the type, spacing, radius, and shadow tokens before a literal size ([ADR 0007](docs/adr/0007-design-tokens-and-no-color-only-meaning.md)).
+- Each color has one job ([ADR 0009](docs/adr/0009-ink-on-paper-and-one-job-per-color.md)).
+  The jobs and the scales are in [docs/design.md](docs/design.md).
 - Never carry meaning by color alone.
   Add a shape, a glyph, a dash, or a word.
 - Use the shared control classes in `src/app/buttons.module.css`, `rows.module.css`, and `Segmented.tsx`.
@@ -105,7 +107,8 @@ Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
 ## Safety
 
 - The app and the dev server listen on `127.0.0.1` only.
-- No network calls, no AI calls, no telemetry, no accounts, and no API keys ([ADR 0005](docs/adr/0005-local-only-no-ai-no-network-no-telemetry.md)).
+- No request leaves `127.0.0.1`: the page calls only the server that served it ([ADR 0005](docs/adr/0005-local-only-no-ai-no-network-no-telemetry.md), [ADR 0008](docs/adr/0008-a-loopback-bridge-opens-folders-without-the-picker.md)).
+  No AI calls, no telemetry, no accounts, and no API keys.
 - Do not read or write outside what the user opened.
 - A new dependency needs a reason in the pull request.
   Pin an exact version.
