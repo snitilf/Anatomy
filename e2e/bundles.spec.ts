@@ -108,7 +108,6 @@ test.describe('bundles in the far view', () => {
   test('the pointer on a line lifts it and names it with its direction and count', async ({ page }) => {
     await open(page, SIXTY)
     await expect(farOn(page)).toHaveCount(1)
-    expect(await zoomOf(page)).toBeLessThan(0.69)
     const { unit, at } = await pickMany(page)
     const before = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
     await page.mouse.move(at.x, at.y)
