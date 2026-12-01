@@ -371,7 +371,6 @@
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
 }
 
 /* The count takes the tone of the glyph beside it. */

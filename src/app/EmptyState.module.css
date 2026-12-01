@@ -265,7 +265,6 @@
   line-height: var(--leading-xs);
   min-height: var(--leading-xs);
   color: var(--fg-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .steps {
@@ -304,7 +303,6 @@
   font-size: var(--text-xs);
   line-height: 1;
   font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
 }
 
 .step > span:last-child {

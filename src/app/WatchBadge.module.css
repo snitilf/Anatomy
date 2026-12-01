@@ -14,13 +14,11 @@
   flex: none;
 }
 
-/* One line: the folder name is cut with an ellipsis, never the file after it. A path is text, not a figure, so it keeps
- * the hyphens of a row of tabular figures from spreading it. */
+/* One line: the folder name is cut with an ellipsis, never the file after it. */
 .path {
   display: flex;
   min-width: 0;
   white-space: nowrap;
-  font-variant-numeric: normal;
 }
 
 .name {
