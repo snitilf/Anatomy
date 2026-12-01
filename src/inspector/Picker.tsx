@@ -1,10 +1,14 @@
 import { Popover } from '@base-ui/react/popover'
 import { clsx } from 'clsx'
-import { Command as Cmdk } from 'cmdk'
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import { ChunkBoundary } from '../app/ChunkBoundary'
 import buttons from '../app/buttons.module.css'
 import styles from './Picker.module.css'
 import type { PickerItem } from './pickerItems'
+
+/** The search library loads when the browser is idle, or the first time a picker opens. */
+const PickerList = lazy(() => import('./PickerList').then((m) => ({ default: m.PickerList })))
 
 /**
  * A button that opens a searchable list in a popover. Picking a row calls `onPick` and closes it.
@@ -38,7 +42,6 @@ export function Picker({
     setOwn(next)
     onOpenChange?.(next)
   }
-  const groups = [...new Set(items.map((i) => i.group ?? ''))]
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger className={className ?? clsx(buttons.button, buttons.small)} aria-label={label} title={title}>
@@ -47,32 +50,25 @@ export function Picker({
       <Popover.Portal>
         <Popover.Positioner className={styles.positioner} side="bottom" align="start" sideOffset={4} collisionPadding={8}>
           <Popover.Popup className={styles.popup} aria-label={label} data-dismissible>
-            <Cmdk label={label} loop className={styles.root}>
-              <Cmdk.Input className={styles.input} name="picker-search" placeholder={placeholder} autoFocus />
-              <Cmdk.List className={styles.list}>
-                <Cmdk.Empty className={styles.empty}>No match.</Cmdk.Empty>
-                {groups.map((group) => (
-                  <Cmdk.Group key={group} heading={group || undefined} className={styles.group}>
-                    {items
-                      .filter((i) => (i.group ?? '') === group)
-                      .map((item) => (
-                        <Cmdk.Item
-                          key={item.value}
-                          value={item.value}
-                          keywords={[item.label]}
-                          className={styles.item}
-                          onSelect={() => {
-                            setOpen(false)
-                            onPick(item.value)
-                          }}
-                        >
-                          {item.label}
-                        </Cmdk.Item>
-                      ))}
-                  </Cmdk.Group>
-                ))}
-              </Cmdk.List>
-            </Cmdk>
+            <ChunkBoundary
+              fallback={null}
+              onError={() => {
+                toast.error('The list could not load.')
+                setOpen(false)
+              }}
+            >
+              <Suspense fallback={null}>
+                <PickerList
+                  label={label}
+                  items={items}
+                  placeholder={placeholder}
+                  onPick={(value) => {
+                    setOpen(false)
+                    onPick(value)
+                  }}
+                />
+              </Suspense>
+            </ChunkBoundary>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

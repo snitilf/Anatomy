@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import refundRaw from '../e2e/fixtures/refund-approval.board.json?raw'
 import App from './App'
@@ -10,6 +10,9 @@ vi.mock('./canvas/Canvas', () => {
   throw new Error('Failed to fetch dynamically imported module')
 })
 vi.mock('./app/HowToDialog', () => {
+  throw new Error('Failed to fetch dynamically imported module')
+})
+vi.mock('./commands/CommandMenu', () => {
   throw new Error('Failed to fetch dynamically imported module')
 })
 vi.mock('./overview/OverviewPage', () => {
@@ -33,6 +36,17 @@ describe('a script that fails to load', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     expect(await screen.findByText('The dialog could not load.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeInTheDocument())
+  })
+
+  it('says so when the command menu cannot load, and the app stays', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(<App />)
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    })
+    expect(await screen.findByText('The command menu could not load.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Command menu' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeInTheDocument()
   })
 
   it('says so in place of the Overview page when it cannot load, and the map is one tab away', async () => {
