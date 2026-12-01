@@ -6,6 +6,11 @@
   background: var(--bg);
 }
 
+/* A place for focus to rest after Escape clears the selection. It is not a control, so it shows no ring. */
+.canvas:focus {
+  outline: none;
+}
+
 /* React Flow reads these to style its own parts. */
 .canvas :global(.react-flow) {
   --xy-background-color: var(--bg);

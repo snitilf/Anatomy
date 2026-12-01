@@ -1520,6 +1520,12 @@ export function Canvas() {
     <div
       ref={mapBox}
       className={styles.canvas}
+      data-map-focus=""
+      tabIndex={-1}
+      onKeyDownCapture={(e) => {
+        // Escape never selects. React Flow takes it as a selection key on a focused card or connection, so it stops here.
+        if (e.key === 'Escape' && e.target instanceof Element && e.target.closest('.react-flow__node, .react-flow__edge')) e.stopPropagation()
+      }}
       data-connecting={connecting || undefined}
       data-labels={quiet || far ? 'quiet' : undefined}
       data-detail={detail}

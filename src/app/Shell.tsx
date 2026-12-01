@@ -390,7 +390,16 @@ function ShellBody() {
           </div>
         </main>
         <input ref={input} type="file" name="board-file" accept=".json,application/json" hidden onChange={onPicked} aria-label="Board file" />
-        <RestoreFocus pendingRef={restoreFocus} restore={() => focusIfLost(lastOnMap.current)} />
+        <RestoreFocus
+          pendingRef={restoreFocus}
+          restore={() => {
+            // Focus on a card or connection would let the next Escape select it again, so it moves to the map itself.
+            const active = document.activeElement
+            if (active?.closest('.react-flow__node, .react-flow__edge'))
+              main.current?.querySelector<HTMLElement>('[data-map-focus]')?.focus({ preventScroll: true })
+            else focusIfLost(lastOnMap.current)
+          }}
+        />
         <Dialogs />
         <LessonHost />
         {howToSeen && (
