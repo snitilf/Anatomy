@@ -56,6 +56,14 @@ describe('README.md', () => {
     for (const path of cited) expect(existsSync(join(root, path)), `${path} does not exist`).toBe(true)
   })
 
+  it('names the version of each package that package.json pins', () => {
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>
+    const pinned: Record<string, string> = { ...pkg['dependencies'], ...pkg['devDependencies'] }
+    const rows = [...readme.matchAll(/^\| `([^`]+)` \| ([^ |]+) \|/gm)].filter((m) => pinned[m[1] ?? ''] !== undefined)
+    expect(rows.length).toBeGreaterThan(10)
+    for (const [, name = '', version] of rows) expect(version, `${name} in README.md`).toBe(pinned[name]?.replace(/^[\^~]/, ''))
+  })
+
   it('has no em dash', () => {
     expect(readme).not.toContain('\u2014')
   })
