@@ -4,7 +4,7 @@
   grid-template-columns: minmax(0, 1fr);
   display: grid;
   align-content: start;
-  gap: var(--space-5);
+  gap: var(--space-4);
   /* A word with no spaces wraps instead of widening the panel. */
   overflow-wrap: anywhere;
 }
@@ -77,11 +77,26 @@
   text-wrap: pretty;
 }
 
-.boardMeta {
-  margin: var(--space-1) 0 0;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+/* The goal: three lines, then a Show more button. */
+.goal {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  color: var(--fg-2);
+  text-wrap: pretty;
+}
+
+.goal[data-open] {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.head .props {
+  margin-top: var(--space-2);
 }
 
 .watching {
@@ -179,7 +194,7 @@
   grid-template-columns: 72px minmax(0, 1fr);
   align-items: center;
   column-gap: var(--space-2);
-  min-height: var(--row-sm);
+  min-height: 24px;
 }
 
 .prop dt {
@@ -226,7 +241,7 @@
   color: var(--fg-3);
 }
 
-/* Collapsible sections: 13/20 semibold heading on edge A, 6px to content, trailing 12px chevron. */
+/* Collapsible sections: a quiet 12px label on edge A, 6px to content, trailing 12px chevron. */
 .group {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
@@ -245,14 +260,14 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
 }
 
 .groupToggle {
   gap: 6px;
-  color: var(--fg);
+  color: var(--fg-3);
 }
 
 .groupTitle {
@@ -711,4 +726,126 @@ ul.bleed {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
+}
+
+/* The board view's outline: a group row, then its parts. Swatches sit on edge A, names 16px in. */
+.outline {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.outlineGroup {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+}
+
+.outlineHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--row-sm);
+}
+
+.swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--group-line);
+}
+
+/* Parts with no group have no hue: their swatch is an outline. */
+.swatch:not([data-hue]) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--fg-4);
+}
+
+/* The user's own new parts carry no hue: amber, which is also what marks everything the user made. */
+.outlineGroup[data-yours] .swatch {
+  background: var(--yours);
+  box-shadow: none;
+}
+
+.outlineLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.outlineGroup[data-yours] .outlineLabel {
+  color: var(--yours-text);
+}
+
+.outlineCount {
+  margin-left: auto;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+
+/* The row bleeds 8px, so 24px of padding puts the name 16px past the swatch's edge. */
+.outlineRow {
+  padding-left: calc(var(--space-2) + var(--space-4));
+}
+
+.outlineName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+}
+
+.signal {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.scope {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.scope .subHead {
+  padding-top: 0;
+  padding-bottom: var(--space-1);
+  font-weight: var(--weight-medium);
+}
+
+.bullets {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-2);
+  text-wrap: pretty;
+}
+
+/* 13px on a 20px line, the bullet in a 16px column. */
+.bullets li {
+  position: relative;
+  padding-left: var(--space-4);
+}
+
+.bullets li::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--icon);
 }

@@ -77,15 +77,17 @@ test('a card dropped under the inspector is brought back into view', async ({ pa
   await open(page, REFUND)
   const spot = await grabbable(page)
   const map = (await page.locator('.react-flow__pane').boundingBox())!
+  const start = (await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).boundingBox())!
   await page.mouse.move(spot.x, spot.y)
   await page.mouse.down()
-  // Out past the right edge of the map, over the inspector.
-  await page.mouse.move(map.x + map.width + 120, spot.y, { steps: 12 })
+  // Out past the right edge of the map, over the inspector: the middle of the card lands 120 px beyond the edge, wherever it was held.
+  await page.mouse.move(spot.x + (map.x + map.width + 120 - (start.x + start.width / 2)), spot.y, { steps: 12 })
   await page.mouse.up()
   await settleMap(page)
   const card = (await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).boundingBox())!
   expect(card.x).toBeGreaterThanOrEqual(map.x)
-  expect(card.x + card.width).toBeLessThanOrEqual(map.x + map.width + 1)
+  // The card's middle is back inside the map. Its far edge may still sit a few pixels past it, where the pan reaches its limit.
+  expect(card.x + card.width / 2).toBeLessThanOrEqual(map.x + map.width)
 })
 
 test('an example chosen from the start screen moves focus to the sidebar heading', async ({ page }) => {

@@ -54,7 +54,7 @@ for (const win of WINDOWS) {
       await expect(drawer(page)).toBeVisible()
       await rested(page)
       const box = await drawer(page).boundingBox()
-      expect(box?.width).toBe(360)
+      expect(box?.width).toBe(320)
       expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(Math.round(before.box.right))
       await expect(page.getByRole('button', { name: 'Hide sidebar' })).toHaveAttribute('aria-pressed', 'true')
       await expect(drawer(page).locator('h2').first()).toBeFocused()

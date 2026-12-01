@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
-import type { LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { CircleHelp, type LucideIcon } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
@@ -8,6 +8,7 @@ import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
 import { WatchBadge } from '../app/WatchBadge'
 import { useUi, useUiApi } from '../app/ui'
+import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
 import { useCommands } from '../commands/context'
 import type { Layer } from '../layer/model'
@@ -16,11 +17,11 @@ import { StatusKey } from '../status/StatusKey'
 import { itemState, STATE_WORD, type ItemState } from '../status/state'
 import { targetName } from '../notes/targets'
 import { StartHere } from '../overview/StartHere'
-import { startHereCount } from '../overview/model'
-import { Group, Heading } from './bits'
-import { boardMeta } from './boardMeta'
+import { isGoalClamped, partGroups, rowSlots, startHereCount } from '../overview/model'
+import { LESSON_IDS } from '../lessons/catalog'
+import { Group, Heading, Prop, Props, SubHead } from './bits'
 import { itemIcon } from './itemGlyph'
-import { partName } from './names'
+import { partName, shortDate } from './names'
 import { NotesSection } from './notes'
 import { RevisionChange } from './RevisionChange'
 import { spotOf, spotProps } from './spotlight'
@@ -29,6 +30,7 @@ import type { Selection } from '../app/state'
 import styles from './view.module.css'
 
 const YOURS_SHOWN = 5
+const LESSON_SET: ReadonlySet<string> = new Set(LESSON_IDS)
 
 const MARK_WORD = { stroke: 'Drawing', rect: 'Rectangle', ellipse: 'Ellipse', arrow: 'Arrow', text: 'Text', sticky: 'Sticky note' } as const
 
@@ -165,20 +167,160 @@ function StartHereSection({ board }: { board: Board }) {
   )
 }
 
-/** What the sidebar shows with nothing selected. The parts and connections are on the Overview page. */
+/** The goal, cut to three lines with a button for the rest when the cut hides at least a line. */
+function Goal({ text }: { text: string }) {
+  const el = useRef<HTMLParagraphElement>(null)
+  const [open, setOpen] = useState(false)
+  const [long, setLong] = useState(false)
+  useLayoutEffect(() => {
+    const p = el.current
+    if (!p || open) return
+    const check = () => {
+      const lineHeight = Number.parseFloat(getComputedStyle(p).lineHeight) || 20
+      setLong(isGoalClamped(p.scrollHeight, p.clientHeight, lineHeight))
+    }
+    check()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(check)
+    ro.observe(p)
+    return () => ro.disconnect()
+  }, [text, open])
+  return (
+    <>
+      <p ref={el} className={styles.goal} data-open={open || undefined}>
+        {text}
+      </p>
+      {(long || open) && (
+        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** Every part, under its group: a navigator. A click selects the part, and the map centers it. */
+function Outline({ board, layer }: { board: Board; layer: Layer }) {
+  const { choose } = usePanel()
+  const groups = useMemo(() => partGroups(board, layer, LESSON_SET), [board, layer])
+  const total = groups.reduce((n, g) => n + g.rows.length, 0)
+  if (total === 0) return null
+  return (
+    <Group name="outline" title="Parts" count={total}>
+      <div className={styles.outline}>
+        {groups.map((g) => {
+          const at = board.groups.findIndex((x) => x.id === g.key)
+          const label = g.key === 'other' && board.groups.length > 0 ? 'Ungrouped' : g.label
+          return (
+            <div key={g.key} className={styles.outlineGroup} data-yours={g.yours || undefined}>
+              <div className={styles.outlineHead}>
+                <span className={styles.swatch} data-hue={at >= 0 ? hueOf(at) : undefined} aria-hidden="true" />
+                <span className={styles.outlineLabel}>{label}</span>
+                <span className={styles.outlineCount}>{g.rows.length}</span>
+              </div>
+              <ul className={styles.rows}>
+                {g.rows.map((r) => {
+                  const slots = rowSlots(r)
+                  const select: Selection = { type: r.type, id: r.id }
+                  return (
+                    <li key={r.id} {...spotProps(spotOf(select))}>
+                      <button
+                        type="button"
+                        className={clsx(rowsCss.row, rowsCss.sm, r.type === 'proposal' && rowsCss.yours, styles.outlineRow)}
+                        onClick={() => choose(select)}
+                      >
+                        <span className={styles.outlineName}>{r.label}</span>
+                        {slots.open !== undefined && (
+                          <span className={styles.signal}>
+                            <CircleHelp size={12} strokeWidth={1.5} aria-hidden="true" />
+                            {slots.open}
+                            <span className="sr-only">{slots.open === 1 ? 'open item' : 'open items'}</span>
+                          </span>
+                        )}
+                        {slots.yours && (
+                          <span className={styles.signal}>
+                            <StatusGlyph state={slots.yours.state} />
+                            {slots.yours.count}
+                            <span className="sr-only">{slots.yours.count === 1 ? 'note of yours' : 'notes of yours'}</span>
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )
+        })}
+      </div>
+    </Group>
+  )
+}
+
+function ScopeSection({ board }: { board: Board }) {
+  const { includes, excludes } = board.scope
+  if (includes.length === 0 && excludes.length === 0) return null
+  return (
+    <Group name="scope" title="Scope">
+      <div className={styles.scope}>
+        {includes.length > 0 && (
+          <div>
+            <SubHead>Covers</SubHead>
+            <ul className={styles.bullets} role="list">
+              {includes.map((t, i) => (
+                <li key={i}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {excludes.length > 0 && (
+          <div>
+            <SubHead>Does not cover</SubHead>
+            <ul className={styles.bullets} role="list">
+              {excludes.map((t, i) => (
+                <li key={i}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Group>
+  )
+}
+
+/**
+ * What the sidebar shows with nothing selected: the board's facts, a way into each part, the scope, then what the user made.
+ * On the Overview the page beside it already shows the title, the goal, the facts and every part, so those stay out.
+ */
 export function BoardView({ board }: { board: Board }) {
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
+  const overview = useUi((u) => u.view === 'overview')
   const groups = board.groups.filter((g) => board.components.some((c) => c.group === g.id)).length
+  const lastSent = layer?.sent
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <Heading>{board.title}</Heading>
-        <p className={styles.lead}>{board.goal}</p>
-        <p className={styles.boardMeta}>{boardMeta(board.components.length, groups, board.relationships.length, board.revision)}</p>
-        <WatchBadge className={styles.watching} />
-      </div>
+      {overview ? (
+        // The page beside the sidebar shows the title. The heading stays for screen readers and for focus, which the drawer moves to it.
+        <div className="sr-only">
+          <Heading>{board.title}</Heading>
+        </div>
+      ) : (
+        <div className={styles.head}>
+          <Heading>{board.title}</Heading>
+          <Goal text={board.goal} />
+          <Props>
+            <Prop label="Revision">{board.revision}</Prop>
+            <Prop label="Parts">{groups > 0 ? `${board.components.length} in ${groups} ${groups === 1 ? 'group' : 'groups'}` : board.components.length}</Prop>
+            <Prop label="Connections">{board.relationships.length}</Prop>
+            <Prop label="Last sent">{lastSent ? `${shortDate(lastSent.at)}, revision ${lastSent.baseRevision}` : 'Not sent yet'}</Prop>
+          </Props>
+          <WatchBadge className={styles.watching} />
+        </div>
+      )}
       <RevisionChange target={{ type: 'board' }} />
       <StartHereSection board={board} />
+      {layer && !overview && <Outline board={board} layer={layer} />}
+      <ScopeSection board={board} />
       {layer && <Yours board={board} layer={layer} />}
       <NotesSection target={{ type: 'board' }} />
     </div>

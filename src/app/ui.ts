@@ -50,7 +50,7 @@ export interface UiState {
   editing?: Editing | undefined
 }
 
-export const SIDEBAR = { width: 360, min: 300, max: 520 } as const
+export const SIDEBAR = { width: 320, min: 280, max: 520 } as const
 const KEY = 'anatomy:sidebar'
 
 const clampWidth = (w: number) => Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, w)))

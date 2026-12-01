@@ -27,7 +27,7 @@ const MIN_TEXT = 11
 /** A board with more parts than this may show less than every label, as long as it says so. */
 const READABLE_PARTS = 12
 /** The narrowest docked sidebar, `SIDEBAR.min` in `src/app/ui.ts`. */
-const SIDEBAR_MIN = 300
+const SIDEBAR_MIN = 280
 /** Windows where the sidebar stays docked beside the map. */
 const DOCKED = new Set(['1440x900', '1280x800'])
 /** At 1024x768 and 900x700 the sidebar is a drawer over the map, closed on first view (21.1). */
