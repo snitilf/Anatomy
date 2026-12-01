@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { deletedMessage, MARK_WORDS } from './deletedName'
 
@@ -22,5 +24,15 @@ describe('deletedMessage', () => {
     for (const [kind, message] of Object.entries(expected)) {
       expect(deletedMessage({ type: 'mark', kind: kind as keyof typeof expected })).toBe(message)
     }
+  })
+})
+
+describe('the toast of every delete', () => {
+  // A toast that spells its own `... deleted` drifts from the others. Every delete names its kind through deletedMessage.
+  it('comes from deletedMessage in every file of the app', () => {
+    const root = join(process.cwd(), 'src')
+    const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+    const spelled = files.filter((f) => /deletedToast\(\s*[`'"][^`'"]* deleted[`'"]/.test(readFileSync(join(root, f), 'utf8')))
+    expect(spelled).toEqual([])
   })
 })

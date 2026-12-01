@@ -357,7 +357,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
                     onClick={() => {
                       const after = handOn()
                       dispatch({ type: 'noteDeleted', id: note.id })
-                      deletedToast(`${kind} deleted`, dispatch, store)
+                      deletedToast(deletedMessage({ type: note.kind }), dispatch, store)
                       after()
                     }}
                   >
