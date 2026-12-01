@@ -139,7 +139,6 @@
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(var(--label-scale, 1));
@@ -307,7 +306,6 @@
   flex: none;
   color: var(--fg-3);
   font-weight: var(--weight-regular);
-  font-variant-numeric: tabular-nums;
 }
 
 /* A bundle is selected: the names of its two groups keep full ink and the others step back. */

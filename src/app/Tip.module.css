@@ -31,5 +31,4 @@
 .keys {
   font: inherit;
   color: var(--fg-3);
-  font-variant-numeric: tabular-nums;
 }

@@ -46,7 +46,6 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 .actions {

@@ -184,13 +184,11 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 .metaLink {
   margin-inline: calc(var(--space-1) * -1);
   font-weight: var(--weight-regular);
-  font-variant-numeric: tabular-nums;
 }
 
 .sep {
@@ -209,7 +207,6 @@
 }
 
 .num {
-  font-variant-numeric: tabular-nums;
 }
 
 .quiet {
@@ -238,7 +235,6 @@
 .count {
   color: var(--fg-3);
   font-weight: var(--weight-regular);
-  font-variant-numeric: tabular-nums;
 }
 
 .sub {
@@ -359,7 +355,6 @@
   margin: 0;
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Parts: the heading row holds the quiet filter, which is as high as the heading box, so the row is too. */
@@ -598,7 +593,6 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -607,7 +601,6 @@
 }
 
 .figure {
-  font-variant-numeric: tabular-nums;
 }
 
 /* On a phone the summary drops under the name, and the column header hides, so the group heads stick to the top. */

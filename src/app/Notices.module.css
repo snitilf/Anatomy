@@ -45,7 +45,6 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-md);
-  font-variant-numeric: tabular-nums;
 }
 
 .head {

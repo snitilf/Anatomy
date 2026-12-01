@@ -33,7 +33,6 @@
   font-size: var(--text-xs);
   line-height: 16px;
   font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -109,7 +108,6 @@
 
 .count {
   color: var(--fg-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .line,

@@ -86,7 +86,6 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 .on {
@@ -389,7 +388,6 @@
 .counter {
   color: var(--fg-3);
   font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -451,7 +449,6 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 .footerAction {

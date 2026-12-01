@@ -134,7 +134,6 @@
   font: inherit;
   font-size: var(--text-sm);
   color: var(--fg-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .empty {
