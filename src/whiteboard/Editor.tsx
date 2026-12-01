@@ -1,4 +1,4 @@
-import { ViewportPortal } from '@xyflow/react'
+import { ViewportPortal, useStore } from '@xyflow/react'
 import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { CARD_SIZE } from '../layout/cards'
 import type { Size } from '../layout/geometry'
@@ -41,6 +41,9 @@ export function Editor({
   const root = useRef<HTMLDivElement>(null)
   const first = useRef<HTMLTextAreaElement & HTMLInputElement>(null)
   const done = useRef(false)
+  // A new part is typed at the size of the interface, never smaller: far out, the editor grows about its middle and the saved card settles back.
+  const zoom = useStore((s) => s.transform[2])
+  const grow = editing.kind === 'part' ? Math.max(1, 1 / zoom) : 1
 
   useLayoutEffect(() => {
     const el = first.current
@@ -80,7 +83,10 @@ export function Editor({
         ref={root}
         className={`${styles.editor} nopan nodrag nowheel`}
         data-kind={editing.kind}
-        style={{ transform: `translate(${editing.x}px, ${editing.y}px)`, ...(box ? { width: box.width, height: box.height } : {}) }}
+        style={{
+          transform: `translate(${editing.x}px, ${editing.y}px)${grow > 1 ? ` scale(${grow})` : ''}`,
+          ...(box ? { width: box.width, height: box.height } : {}),
+        }}
         onBlur={onBlur}
         onKeyDown={onKeyDown}
         onPointerDown={(e) => e.stopPropagation()}
@@ -92,26 +98,35 @@ export function Editor({
                 ref={first}
                 className={styles.label}
                 name="part-name"
-                aria-label="Name"
-                placeholder="Name"
+                aria-label="Part name"
+                placeholder="Part name"
                 value={label}
                 maxLength={LAYER_LIMITS.partLabel}
                 onChange={(e) => setLabel(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                  // Enter adds the part, as Cmd or Ctrl and Enter does. Shift and Enter does nothing. Tab moves on to what it does.
+                  if (e.key === 'Enter') {
                     e.preventDefault()
-                    root.current?.querySelector('textarea')?.focus()
+                    if (!e.shiftKey) finish()
                   }
                 }}
               />
               <textarea
                 className={styles.summary}
                 name="part-summary"
-                aria-label="Summary"
-                placeholder="Summary"
+                aria-label="What it does"
+                placeholder="What it does"
+                rows={2}
                 value={summary}
                 maxLength={LAYER_LIMITS.partSummary}
                 onChange={(e) => setSummary(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter adds the part here too. Shift and Enter starts a new line.
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    finish()
+                  }
+                }}
               />
             </div>
             <YoursEdge selected />
