@@ -102,7 +102,11 @@ export function PartsSection({ groups, filter, setFilter, total, boardId, open }
               else (e.target as HTMLElement).blur()
             }}
           />
-          {filter.query === '' && <Kbd className={styles.kbd}>/</Kbd>}
+          {filter.query === '' && (
+            <Kbd className={styles.kbd} hidden>
+              /
+            </Kbd>
+          )}
         </label>
       </div>
       {count > 0 && (
