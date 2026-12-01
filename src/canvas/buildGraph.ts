@@ -24,7 +24,7 @@ import {
 } from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
 import { cardCorners, freeCorner, type Corner } from './startMarks'
-import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnectionSteps, type EdgeEnds, type Route, type Side } from './routing'
+import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnectionSteps, type EdgeEnds, type Route, type Side, type Sides } from './routing'
 import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
 import { walkthroughStartsOf, startsLabel } from '../scenarios/starts'
@@ -308,6 +308,15 @@ function frameOf(rects: readonly Rect[]): Rect {
 const manualId = (id: string) => `${MANUAL_PREFIX}${id}`
 export const editedId = (id: string) => `${EDITED_PREFIX}${id}`
 
+/** The side of a card that a point on its edge lies on. */
+function sideAt(card: Rect | undefined, p: Point | undefined): Side | undefined {
+  if (!card || !p) return undefined
+  if (p.x === card.x) return 'left'
+  if (p.x === card.x + card.width) return 'right'
+  if (p.y === card.y) return 'top'
+  return p.y === card.y + card.height ? 'bottom' : undefined
+}
+
 /**
  * Routes every line, then places every label so it keeps off all of them.
  *
@@ -375,7 +384,6 @@ export function* geometrySteps(
     } else texts.set(r.id, text)
   }
   for (const l of drawn) ends.push({ id: manualId(l.id), from: l.from, to: l.to })
-  const plans = planEdges(rects, ends)
   // The chip adds a few characters, so the width is measured with them.
   for (const l of drawn) texts.set(manualId(l.id), l.label === '' ? 'Your link' : `You ${l.label}`)
 
@@ -391,6 +399,17 @@ export function* geometrySteps(
       }
     }
   }
+  // A line whose cards did not move, and that is still clear of the moved cards, leaves and arrives on the sides it had.
+  const held = new Map<string, Sides>()
+  for (const end of ends) {
+    const shape = previous?.edges.get(end.id)
+    if (!shape || shape.cheap || shape.from !== end.from || shape.to !== end.to) continue
+    if (movedIds.has(end.from) || movedIds.has(end.to) || lineHitsCards(shape.points, movedBoxes)) continue
+    const out = sideAt(boxOf.get(end.from), shape.points[0])
+    const into = sideAt(boxOf.get(end.to), shape.points[shape.points.length - 1])
+    if (out && into) held.set(end.id, { out, in: into })
+  }
+  const plans = planEdges(rects, ends, obstacles, held)
   const kept = (end: EdgeEnds): EdgeShape | undefined => {
     const shape = previous?.edges.get(end.id)
     if (!shape || shape.cheap || shape.from !== end.from || shape.to !== end.to) return undefined

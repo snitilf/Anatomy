@@ -57,6 +57,103 @@ describe('pickSides', () => {
     expect(pickSides(at(0, 0), at(0, 180))).toEqual({ out: 'bottom', in: 'top' })
     expect(pickSides(at(0, 180), at(0, 0))).toEqual({ out: 'top', in: 'bottom' })
   })
+
+  describe('to a card behind and on another row', () => {
+    const upper = at(640, 0)
+    const lower = at(0, 400)
+    const underUpper = at(640, 400)
+    const overLower = at(0, 0)
+
+    it('takes one bend from the bottom or the top when that bend is free', () => {
+      const obstacles = new Obstacles([upper, lower])
+      expect(pickSides(upper, lower, obstacles)).toEqual({ out: 'bottom', in: 'right' })
+      expect(pickSides(at(640, 400), at(0, 0), new Obstacles([at(640, 400), at(0, 0)]))).toEqual({ out: 'top', in: 'right' })
+    })
+
+    it('takes the bend at the other corner when a card stands in the first one', () => {
+      expect(pickSides(upper, lower, new Obstacles([upper, lower, underUpper]))).toEqual({ out: 'left', in: 'top' })
+      expect(pickSides(underUpper, overLower, new Obstacles([underUpper, overLower, upper]))).toEqual({ out: 'left', in: 'bottom' })
+    })
+
+    it('stays side to side when a card stands in both corners', () => {
+      expect(pickSides(upper, lower, new Obstacles([upper, lower, underUpper, overLower]))).toEqual({ out: 'left', in: 'right' })
+    })
+
+    it('stays side to side when the bend goes through a group of neither card', () => {
+      const other = { x: 648, y: 264, width: 304, height: 304, label: 'Other' }
+      const both = { x: 8, y: 328, width: 304, height: 304, label: 'Other' }
+      expect(pickSides(upper, lower, new Obstacles([upper, lower, overLower], [other]))).toEqual({ out: 'left', in: 'right' })
+      // The group of the card it arrives at is its own.
+      expect(pickSides(upper, lower, new Obstacles([upper, lower], [{ ...both, x: -24, y: 360, height: 240 }]))).toEqual({ out: 'bottom', in: 'right' })
+    })
+
+    it('stays side to side when the bend runs along the border of a group', () => {
+      // The drop from the middle of the upper card runs 4 outside the left border of this group.
+      const beside = { x: 640 + CARD_WIDTH / 2 + 4, y: 200, width: 304, height: 160, label: 'Other' }
+      expect(pickSides(upper, lower, new Obstacles([upper, lower, overLower], [beside]))).toEqual({ out: 'left', in: 'right' })
+      expect(pickSides(upper, lower, new Obstacles([upper, lower, overLower], [{ ...beside, x: beside.x + 8 }]))).toEqual({ out: 'bottom', in: 'right' })
+    })
+
+    it('keeps the sides it had in the build before, so a card that moves elsewhere does not turn the line', () => {
+      // The bend was blocked, and the card in its way has gone: the line stays side to side.
+      expect(pickSides(upper, lower, new Obstacles([upper, lower]), { out: 'left', in: 'right' })).toEqual({ out: 'left', in: 'right' })
+      // The bend was free, and a card now stands elsewhere: the line keeps its bend.
+      expect(pickSides(upper, lower, new Obstacles([upper, lower, overLower]), { out: 'left', in: 'top' })).toEqual({ out: 'left', in: 'top' })
+      // Sides that the two cards no longer allow are not kept.
+      expect(pickSides(upper, lower, new Obstacles([upper, lower]), { out: 'top', in: 'right' })).toEqual({ out: 'bottom', in: 'right' })
+      expect(pickSides(at(0, 0), at(320, 0), new Obstacles([]), { out: 'left', in: 'right' })).toEqual({ out: 'right', in: 'left' })
+    })
+
+    it('stays side to side without the obstacles of the map, as the bundles of the far view do', () => {
+      expect(pickSides(upper, lower)).toEqual({ out: 'left', in: 'right' })
+    })
+
+    it('draws two connections to it side by side: they do not cross at the bend', () => {
+      for (const [from, to] of [
+        [upper, lower],
+        [at(640, 400), at(0, 0)],
+        [underUpper, overLower],
+      ] as const) {
+        const cards = from === underUpper ? [from, to, upper] : [from, to]
+        const obstacles = new Obstacles(cards)
+        const ends = ['one', 'two'].map((id) => ({ id, from: 'from', to: 'to' }))
+        const plans = planEdges({ from, to }, ends, obstacles)
+        const drawn = new Drawn()
+        const one = routeConnection(plans.get('one')!, cards, drawn, obstacles)
+        drawn.add(one.runs!)
+        const two = routeConnection(plans.get('two')!, cards, drawn, obstacles)
+        expect(one.runs).toHaveLength(2)
+        expect(two.runs).toHaveLength(2)
+        expect(two.runs!.reduce((sum, [p, q]) => sum + drawn.crossings(p, q), 0)).toBe(0)
+      }
+    })
+
+    it('keeps its one bend where it crosses other lines, rather than go round them with more bends', () => {
+      const obstacles = new Obstacles([upper, lower])
+      const [plan] = [...planEdges({ upper, lower }, [{ id: 'e', from: 'upper', to: 'lower' }], obstacles).values()]
+      const drawn = new Drawn()
+      // Three lines already cross the way down from the upper card.
+      for (const y of [208, 240, 272])
+        drawn.add([
+          [
+            { x: 400, y },
+            { x: 1200, y },
+          ],
+        ])
+      const route = routeConnection(plan!, [upper, lower], drawn, obstacles)
+      expect(route.runs).toHaveLength(2)
+      expect(route.crowded).toBeUndefined()
+    })
+
+    it('is drawn as one bend', () => {
+      const obstacles = new Obstacles([upper, lower])
+      const [plan] = [...planEdges({ upper, lower }, [{ id: 'e', from: 'upper', to: 'lower' }], obstacles).values()]
+      const route = routeConnection(plan!, [upper, lower], new Drawn(), obstacles)
+      expect(route.runs).toHaveLength(2)
+      expect(route.runs![0]![0]).toEqual({ x: 640 + CARD_WIDTH / 2, y: CARD_HEIGHT })
+      expect(route.runs![1]![1]).toEqual({ x: CARD_WIDTH, y: 400 + CARD_HEIGHT / 2 })
+    })
+  })
 })
 
 describe('planEdges', () => {
