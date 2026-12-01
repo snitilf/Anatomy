@@ -428,7 +428,7 @@ test('Connections lists the pairs and the inside of each group, and the rows add
   await expect(overview.locator('[data-row^="conn:"]').first()).toBeVisible()
 })
 
-test('undo does nothing on the Overview, and the sidebar no longer holds the scope', async ({ page }) => {
+test('undo does nothing on the Overview, and the sidebar leaves the scope to the page there', async ({ page }) => {
   await open(page, SHORTENER)
   await page.locator('.react-flow__node-card').first().click()
   const composer = page.locator('[data-composer]')
@@ -442,10 +442,12 @@ test('undo does nothing on the Overview, and the sidebar no longer holds the sco
   await expect(page.getByRole('option', { name: /^Undo/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toHaveCount(0)
   await tab(page, 'Map').click()
   await expect(page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Undo' })).toBeEnabled()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toHaveCount(0)
+  // On the Map the page shows no scope, so the sidebar holds it.
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
 })
 
 test('after G the next key is taken: G then R keeps Select, G G O still goes to the Overview, and G then M on the map does nothing', async ({ page }) => {

@@ -259,7 +259,10 @@ function Outline({ board, layer }: { board: Board; layer: Layer }) {
 
 function ScopeSection({ board }: { board: Board }) {
   const { includes, excludes } = board.scope
-  if (includes.length === 0 && excludes.length === 0) return null
+  // The Overview page beside the sidebar shows the scope in its rail, so only one of them keeps the landmark.
+  // Redesign task O2 takes the rail off the page: delete this check and the `useUi` read with it.
+  const onOverview = useUi((u) => u.view === 'overview')
+  if ((includes.length === 0 && excludes.length === 0) || onOverview) return null
   return (
     <Group name="scope" title="Scope">
       <div className={styles.scope}>
