@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mark } from '../layer/model'
-import { arrowEnds, attachAt, dragBox, markBounds, nearestOnLine, pointAlong, rectExit, sameEnd, translateMark, type Scene } from './geometry'
+import { arrowEnds, attachAt, dragBox, lineWithin, markBounds, nearestOnLine, pointAlong, rectExit, sameEnd, translateMark, type Scene } from './geometry'
 
 const iso = '2026-01-01T00:00:00.000Z'
 const scene: Scene = {
@@ -45,6 +45,23 @@ describe('points along a line', () => {
     expect(pointAlong(bent, 0.75)).toEqual({ x: 100, y: 250 })
     expect(pointAlong(bent, 2)).toEqual({ x: 100, y: 300 })
     expect(pointAlong([], 0.5)).toBeUndefined()
+  })
+
+  it('says whether a line passes within reach, as the nearest point does', () => {
+    const bent = scene.lines.get('bent')!
+    for (const p of [
+      { x: 120, y: 250 },
+      { x: 50, y: 180 },
+      { x: 50, y: 150 },
+      { x: -20, y: 200 },
+      { x: 100, y: 330 },
+      { x: 100, y: 340 },
+    ])
+      for (const reach of [0, 10, 20, 30])
+        expect(lineWithin(bent, p, reach), `${p.x},${p.y} within ${reach}`).toBe((nearestOnLine(bent, p)?.distance ?? Infinity) <= reach)
+    expect(lineWithin([], { x: 0, y: 0 }, 99)).toBe(false)
+    expect(lineWithin([{ x: 3, y: 4 }], { x: 0, y: 0 }, 5)).toBe(true)
+    expect(lineWithin([{ x: 3, y: 4 }], { x: 0, y: 0 }, 4.9)).toBe(false)
   })
 
   it('handles a line of one point', () => {
