@@ -154,6 +154,7 @@ test.describe('zoom bar', () => {
       'Stores or reads data',
       'Depends on, not known',
       'Proposal, not decided',
+      'Walkthrough step',
     ])
     await expect(key.getByRole('list').nth(1).getByRole('listitem')).toHaveText(['Your link', 'Your new part'])
     await expect(key.getByRole('listitem').nth(1)).toHaveAttribute('title', 'stores data in; reads data from')

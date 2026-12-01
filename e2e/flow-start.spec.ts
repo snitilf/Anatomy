@@ -149,11 +149,12 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(named['refund-request']!.name).toContain('Starts the walkthrough Approve and pay.')
       expect(named['payout-ledger']!.name).toContain('Starts the walkthrough A repeated payout is blocked.')
       for (const m of found) expectQuietMark(m, '100%')
-      // The title is the name of the walkthrough, for the pointer.
-      await expect(page.locator('.react-flow__node[data-id="refund-request"] [data-flow-start]')).toHaveAttribute(
-        'title',
-        'Starts the walkthrough Approve and pay',
-      )
+      // The app tooltip names the walkthrough for the pointer, and the mark has no native title and is not a Tab stop.
+      const mark = page.locator('.react-flow__node[data-id="refund-request"] [data-flow-start]')
+      await expect(mark).not.toHaveAttribute('title', /.+/)
+      await expect(mark).not.toHaveAttribute('tabindex', /.*/)
+      await mark.hover()
+      await expect(page.getByRole('tooltip')).toHaveText('Starts the walkthrough Approve and pay')
       // A part that no walkthrough starts at carries none.
       await expect(page.locator('.react-flow__node[data-id="policy-check"] [data-flow-start]')).toHaveCount(0)
     })

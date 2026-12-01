@@ -120,7 +120,7 @@ describe('surfaces that open at once', () => {
     expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
   })
 
-  it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css', 'src/app/ShortcutsDialog.module.css'])(
+  it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css', 'src/app/ShortcutsDialog.module.css', 'src/lessons/LessonDialog.module.css'])(
     'fades %s in by opacity only, with no scale',
     (file) => {
       const css = read(file)
@@ -128,6 +128,12 @@ describe('surfaces that open at once', () => {
       expect(css).toMatch(/transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
     },
   )
+
+  it('draws the path edge of a card after its selected edge, so a selected card on a walkthrough step keeps the path color', () => {
+    const css = read('src/canvas/CardNode.module.css')
+    expect(css.indexOf('.card[data-selected] {')).toBeGreaterThan(-1)
+    expect(css.indexOf('.card[data-highlighted] {')).toBeGreaterThan(css.indexOf('.card[data-selected] {'))
+  })
 
   it('takes the duration of every hover color change from one token', () => {
     const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')

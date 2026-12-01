@@ -279,6 +279,7 @@ describe('your links', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Line key' }))
     const key = await screen.findByRole('dialog', { name: 'Line key' })
     expect(within(key).getByText('Your link')).toBeInTheDocument()
+    expect(within(key).getByText('Walkthrough step')).toBeInTheDocument()
 
     fireEvent.click(panel().getByRole('button', { name: 'Delete' }))
     expect(panel().getByRole('heading', { name: refund.title })).toBeInTheDocument()

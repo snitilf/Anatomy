@@ -3,7 +3,7 @@ import { KeyRound } from 'lucide-react'
 import { Tip } from '../app/Tip'
 import { SOURCE_LABEL } from '../app/labels'
 import { useUi, useUiApi } from '../app/ui'
-import { MANUAL_STYLE, LINE_INK, YOURS_DASH } from './kinds'
+import { MANUAL_STYLE, LINE_INK, SELECTED_WIDTH, YOURS_DASH } from './kinds'
 import { lineKeyRows } from './lineKey'
 import styles from './Legend.module.css'
 
@@ -47,6 +47,13 @@ export function LineKey() {
                   <rect className={styles.proposal} x="6.5" y="0.5" width="19" height="11" rx="1.5" />
                 </svg>
                 <span>{SOURCE_LABEL['agent-proposal']}</span>
+              </li>
+              {/* The path of a walkthrough step: the line the map lights in Coral while a walkthrough plays (D234). */}
+              <li className={styles.row} data-walkthrough="">
+                <svg width="32" height="12" viewBox="0 0 32 12" aria-hidden="true">
+                  <line x1="2" y1="6" x2="30" y2="6" stroke="var(--line-strong)" strokeWidth={SELECTED_WIDTH} strokeLinecap="butt" />
+                </svg>
+                <span>Walkthrough step</span>
               </li>
             </ul>
             {/* What the user added, apart from what the agent drew: their links and their parts share one dash and dot. */}

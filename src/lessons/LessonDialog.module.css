@@ -15,6 +15,16 @@
   background: var(--scrim);
 }
 
+.dialog[open] {
+  transition: opacity var(--dur-dialog) var(--ease-out);
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+  }
+}
+
 .head {
   display: flex;
   align-items: center;

@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useRef, type ComponentType, type LazyExoticC
 import { clsx } from 'clsx'
 import { X } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
+import { Tip } from '../app/Tip'
 import { findLesson, type LessonEntry } from './catalog'
 import styles from './LessonDialog.module.css'
 
@@ -50,9 +51,11 @@ export function LessonDialog({ lessonId, onClose }: Props) {
     >
       <div className={styles.head}>
         <h2 className={styles.title}>{entry?.title ?? 'Lesson'}</h2>
-        <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close" title="Close">
-          <X size={16} strokeWidth={1.5} aria-hidden="true" />
-        </button>
+        <Tip label="Close" container={ref}>
+          <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </Tip>
       </div>
       {Lesson ? (
         <Suspense fallback={<p>Loading lesson</p>}>

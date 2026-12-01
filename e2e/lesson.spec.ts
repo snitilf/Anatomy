@@ -142,6 +142,14 @@ test('the keys on the plate work as soon as the lesson opens, without a click in
   await expect(lesson.getByText('v2 undecided · old key v1 · sent none', { exact: true })).toBeVisible()
 })
 
+test('the lesson Close button has the app tooltip, inside the dialog, and no native title', async ({ page }) => {
+  const lesson = await openLesson(page)
+  const close = lesson.getByRole('button', { name: 'Close', exact: true })
+  await expect(close).not.toHaveAttribute('title', /.+/)
+  await close.hover()
+  await expect(lesson.getByRole('tooltip')).toHaveText('Close')
+})
+
 test('opening the lesson a second time never shows the loading text', async ({ page }) => {
   const lesson = await openLesson(page)
   await lesson.getByRole('button', { name: 'Close', exact: true }).click()

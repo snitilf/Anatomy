@@ -30,6 +30,8 @@ export function Tip({
 }) {
   const [open, setOpen] = useState(false)
   useEffect(() => {
+    // Only a control that gets focus back from a popup listens. A map holds a tooltip on every mark, and those stay idle.
+    if (!consumeReturnFocus) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Tab') consumeReturnFocus?.()
     }
