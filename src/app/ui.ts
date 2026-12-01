@@ -26,6 +26,8 @@ export interface UiState {
   /** The Send to agent popover. */
   sendOpen: boolean
   howToOpen: boolean
+  /** The keyboard shortcut sheet. */
+  shortcutsOpen: boolean
   /**
    * The lesson dialog that is open. It is held here, not in the row that opened it, so it survives the sidebar becoming the phone sheet.
    * `opener` names the row to give focus back to when it closes: the id of the part the lesson belongs to.
@@ -107,6 +109,7 @@ export interface UiApi {
   setMenuOpen(open: boolean): void
   setSendOpen(open: boolean): void
   setHowToOpen(open: boolean): void
+  setShortcutsOpen(open: boolean): void
   openLesson(id: string, opener: string): void
   closeLesson(): void
   setLineKeyOpen(open: boolean): void
@@ -130,6 +133,7 @@ export function createUi(): UiApi {
     menuOpen: false,
     sendOpen: false,
     howToOpen: false,
+    shortcutsOpen: false,
     lineKeyOpen: false,
     sheet: 0,
     linkPicker: 0,
@@ -160,6 +164,7 @@ export function createUi(): UiApi {
     setMenuOpen: (menuOpen) => store.setState({ menuOpen }),
     setSendOpen: (sendOpen) => store.setState({ sendOpen }),
     setHowToOpen: (howToOpen) => store.setState({ howToOpen }),
+    setShortcutsOpen: (shortcutsOpen) => store.setState({ shortcutsOpen }),
     openLesson: (id, opener) => store.setState({ lesson: { id, opener } }),
     closeLesson: () => store.setState((s) => (s.lesson === undefined ? s : { lesson: undefined })),
     setLineKeyOpen: (lineKeyOpen) => store.setState({ lineKeyOpen }),

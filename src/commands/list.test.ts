@@ -7,6 +7,7 @@ import { parseBoard } from '../board/validate'
 import { addNote } from '../layer/edits'
 import { emptyLayer, type Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
+import { editsText, matches } from './keys'
 import { commandById, COMMANDS, isEnabled, isListed } from './list'
 import type { CommandContext } from './types'
 
@@ -233,5 +234,43 @@ describe('Escape', () => {
     const { ctx } = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id })
     expect(commandById('sidebar.close').enabled?.(ctx)).toBe(false)
     expect(escapeRuns(ctx)).toBe('goto.board')
+  })
+})
+
+describe('Keyboard shortcuts command', () => {
+  const event = (key: string, mods: { meta?: boolean; shift?: boolean } = {}) => ({
+    key,
+    code: '',
+    metaKey: mods.meta ?? false,
+    ctrlKey: false,
+    shiftKey: mods.shift ?? false,
+    altKey: false,
+  })
+
+  it('answers ? and Cmd+/, with or without a board, and opens the sheet', () => {
+    const command = commandById('shortcuts')
+    expect(command.keys).toEqual(['?', 'Mod+/'])
+    expect(command.keys?.some((k) => matches(k, event('?', { shift: true })))).toBe(true)
+    expect(command.keys?.some((k) => matches(k, event('/', { meta: true })))).toBe(true)
+    // The slash alone is the Overview filter, and Cmd+? is nothing.
+    expect(command.keys?.some((k) => matches(k, event('/')))).toBe(false)
+    for (const hasBoard of [false, true]) {
+      const { ctx } = makeContext({ hasBoard })
+      expect(isEnabled(command, ctx)).toBe(true)
+      command.run(ctx)
+      expect(ctx.uiApi.store.getState().shortcutsOpen).toBe(true)
+    }
+  })
+
+  it('is in the Help group, listed in the command menu, and does not ask to work in a text field', () => {
+    const command = commandById('shortcuts')
+    expect(command.group).toBe('Help')
+    expect(command.label).toBe('Keyboard shortcuts')
+    expect(command.unlisted).toBeUndefined()
+    expect(command.inFields).toBeUndefined()
+    // A text field keeps its keys, so ? types a question mark there.
+    const field = document.createElement('input')
+    field.type = 'text'
+    expect(editsText(field)).toBe(true)
   })
 })
