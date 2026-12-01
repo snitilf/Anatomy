@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { open } from './helpers.ts'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
@@ -10,11 +10,11 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
 const policy = async (page: Page) => page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
 
-test('the built page carries the policy, and it names no frame-ancestors', async ({ page }) => {
+test('the served page carries the policy, and it names no frame-ancestors', async ({ page }) => {
   await page.goto('/')
   const content = await policy(page)
   expect(content).toBe(
-    "default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
   )
   expect(content).not.toContain('frame-ancestors')
 })
@@ -32,16 +32,34 @@ test('a request to another origin from the page is blocked', async ({ page, viol
   expect(result).toBe('blocked')
   await expect.poll(() => violations.list.length).toBeGreaterThan(0)
   expect(violations.take().map((v) => v.directive)).toContain('connect-src')
-  // A request to the page's own origin is blocked too: nothing in the app needs `fetch`.
-  const same = await page.evaluate(() =>
-    fetch('/').then(
-      () => 'sent',
-      () => 'blocked',
-    ),
-  )
-  expect(same).toBe('blocked')
-  await expect.poll(() => violations.list.length).toBeGreaterThan(0)
-  expect(violations.take().map((v) => v.directive)).toContain('connect-src')
+})
+
+test("the built file keeps connect-src 'none'", () => {
+  const built = readFileSync('dist/index.html', 'utf8')
+  expect(built).toContain('connect-src &#39;none&#39;')
+  expect(built).not.toContain('anatomy-bridge')
+})
+
+test('a bridge call with no token is refused', async ({ page }) => {
+  await page.goto('/')
+  expect(await page.evaluate(() => fetch('/__anatomy/bridge').then((r) => r.status))).toBe(403)
+})
+
+test('the bridge sends no cross-origin permission, and the server of the page does not either', async ({ page, request }) => {
+  await page.goto('/')
+  const token = await page.locator('meta[name="anatomy-bridge"]').getAttribute('content')
+  expect(token).toMatch(/^[0-9a-f]{64}$/)
+  const origin = { origin: 'http://localhost:9' }
+  for (const reply of [
+    await request.fetch('/__anatomy/bridge', { method: 'OPTIONS', headers: origin }),
+    await request.fetch('/__anatomy/bridge', { headers: origin }),
+    await request.fetch('/', { headers: origin }),
+  ]) {
+    expect(Object.keys(reply.headers()).filter((name) => name.startsWith('access-control-'))).toEqual([])
+  }
+  expect((await request.fetch('/__anatomy/bridge', { method: 'OPTIONS', headers: origin })).status()).toBe(405)
+  expect((await request.fetch('/__anatomy/bridge', { headers: { ...origin, 'x-anatomy-bridge': token ?? '' } })).status()).toBe(403)
+  expect((await request.fetch('/')).headers()['x-frame-options']).toBe('DENY')
 })
 
 test('an inline script is blocked', async ({ page, violations }) => {

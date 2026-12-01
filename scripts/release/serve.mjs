@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createBridge, isOwnHost } from './bridge.mjs'
 
 const HOST = '127.0.0.1'
 const DEFAULT_PORT = 4173
@@ -43,7 +44,16 @@ function fileFor(rawUrl) {
   return resolve(folder, file).startsWith(folder + sep) ? file : undefined
 }
 
-const server = createServer((req, res) => {
+// One bridge per server run. It answers the page that this server serves, and nothing else (see bridge.mjs).
+const bridge = createBridge()
+
+const server = createServer(async (req, res) => {
+  // A page of another host name that points to 127.0.0.1 (DNS rebinding) gets nothing, so it never reads the token in the page.
+  if (!isOwnHost(req)) {
+    res.writeHead(403).end('Forbidden')
+    return
+  }
+  if (await bridge.handle(req, res)) return
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { allow: 'GET, HEAD' }).end('Method not allowed')
     return
@@ -55,7 +65,22 @@ const server = createServer((req, res) => {
   }
   readFile(join(folder, file)).then(
     (body) => {
-      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff' })
+      const headers = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff' }
+      // The page carries the token of the bridge, and it cannot be framed.
+      if (file === 'index.html') {
+        let page
+        try {
+          page = bridge.page(body.toString('utf8'))
+        } catch {
+          // A page that cannot take the token is not served: it would run with no bridge or with the wrong policy.
+          res.writeHead(500).end('The page cannot be prepared.')
+          return
+        }
+        res.writeHead(200, { ...headers, 'x-frame-options': 'DENY', 'cache-control': 'no-store' })
+        res.end(req.method === 'HEAD' ? undefined : page)
+        return
+      }
+      res.writeHead(200, headers)
       res.end(req.method === 'HEAD' ? undefined : body)
     },
     () => res.writeHead(404).end('Not found'),

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { type Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 
-// The release zip is one folder: the build, `serve.mjs`, and `README-run.txt`.
+// The release zip is one folder: the build, `serve.mjs`, `bridge.mjs`, and `README-run.txt`.
 // This spec stages that folder the way the release workflow does, starts the server the way the instructions say, and opens an example.
 // The same build is served under /Anatomy/ by `e2e/pages.spec.ts`, so one build serves both.
 const VERSION = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version
@@ -58,9 +58,9 @@ function watch(page: Page) {
   return { requests, failed, errors }
 }
 
-test('the folder holds the build, the server, and the instructions, and nothing else', () => {
+test('the folder holds the build, the server and its bridge, and the instructions, and nothing else', () => {
   const listing = readdirSync(FOLDER).sort()
-  expect(listing).toEqual(['README-run.txt', 'dist', 'serve.mjs'])
+  expect(listing).toEqual(['README-run.txt', 'bridge.mjs', 'dist', 'serve.mjs'])
 })
 
 test('the page loads from the folder server, with its own files only', async ({ page }) => {
@@ -69,10 +69,23 @@ test('the page loads from the folder server, with its own files only', async ({ 
   await expect(page.locator('html')).toHaveAttribute('data-theme', /^(light|dark)$/)
   await expect(page.getByText('Open a repository to see its anatomy.')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'none'")
+  expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'self'")
   expect(seen.errors).toEqual([])
   expect(seen.failed).toEqual([])
   expect(seen.requests.filter((u) => !u.startsWith('data:') && !u.startsWith(`${origin}/`))).toEqual([])
+})
+
+test('the page of the folder server has one bridge token, and the bridge answers it', async ({ page, request }) => {
+  await page.goto(origin)
+  const meta = page.locator('meta[name="anatomy-bridge"]')
+  await expect(meta).toHaveCount(1)
+  const token = (await meta.getAttribute('content')) ?? ''
+  expect(token).toMatch(/^[0-9a-f]{64}$/)
+  expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'self'")
+  expect((await request.get(`${origin}/__anatomy/bridge`)).status()).toBe(403)
+  expect((await request.get(`${origin}/__anatomy/bridge`, { headers: { 'x-anatomy-bridge': token } })).status()).toBe(204)
+  // The file on disk is the build, with no token and the closed policy.
+  expect(readFileSync(join(FOLDER, 'dist', 'index.html'), 'utf8')).not.toContain('anatomy-bridge')
 })
 
 test('a built-in example opens from the folder server with no error, no violation, and no outside request', async ({ page }) => {
