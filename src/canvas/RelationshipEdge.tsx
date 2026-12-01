@@ -4,17 +4,18 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties 
 import { BaseEdge, EdgeLabelRenderer, useStoreApi, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
 import type { EdgeData, TabSide } from './buildGraph'
-import { prefersStillness, useCamera } from './cameraContext'
+import { prefersStillness } from './cameraContext'
+import { drawMs } from './drawTiming'
 import { nextFar } from './far'
 import { KIND_STYLE, SELECTED_WIDTH, LINE_INK } from './kinds'
 import { LabelCutout } from './LabelCutout'
 import { pillHeight } from './labelPlacement'
 import styles from './RelationshipEdge.module.css'
 
-/** How long a followed line takes to draw once, while the camera glides the same length of time. */
-const DRAW_MS = 300
-/** A line coming in is an entrance, so it draws on the interface's ease-out (`--ease-out` in the tokens). */
-const drawEase = (el: Element) => getComputedStyle(el).getPropertyValue('--ease-out').trim() || 'ease-out'
+/** The tip of a line moves across the map, so it starts and lands softly (`--ease-in-out` in the tokens). */
+const drawEase = (el: Element) => getComputedStyle(el).getPropertyValue('--ease-in-out').trim() || 'ease-in-out'
+/** The longest a draw waits for the camera to land. The map says when it has; this only backs that up. */
+const WAIT_MS = 600
 
 /** The lengths of an SVG dash pattern such as `6 4`. Empty for a solid line. */
 const dashLengths = (dash: string) =>
@@ -51,7 +52,6 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   const { id, data, selected, markerEnd, interactionWidth, source, target } = props
   const dispatch = useAppDispatch()
   const flow = useStoreApi()
-  const camera = useCamera()
   const [hover, setHover] = useState(false)
   const line = useRef<SVGGElement>(null)
   const highlighted = data?.highlighted === true
@@ -63,8 +63,9 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
     ownDash.current = dash
   })
 
-  // A connection the step follows draws once, from its source to its target, and then rests. The end state is an
-  // attribute on the path: `done` once the draw has finished, `still` when reduced motion skipped it. No frame is sampled.
+  // A connection the step follows draws once, from its source to its target, and then rests. The camera moves first and the
+  // line draws once it has landed, so the eye follows one thing at a time; the arrowhead arrives with the tip. The end state
+  // is an attribute on the path: `done` once the draw has finished, `still` when reduced motion skipped it. No frame is sampled.
   useEffect(() => {
     const path = line.current?.querySelector<SVGPathElement>(':scope > .react-flow__edge-path') ?? null
     if (!path) return
@@ -74,34 +75,61 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       path.dataset.drawn = 'still'
       return
     }
-    // The stroke is drawn at its size on screen (`vector-effect: non-scaling-stroke`), so the dash is measured there, at
-    // the zoom the camera lands on when it glides in: the line is whole at both ends of the glide, and lands with it.
-    const zoom = Math.max(flow.getState().transform[2], camera.heading()?.zoom ?? 0)
-    const screen = path.getTotalLength() * zoom
-    if (!(screen > 0)) {
-      path.dataset.drawn = 'done'
-      return
-    }
-    // The dash the line rests in where the draw lands: its kind's, or solid in the far view, which draws the agent's lines
-    // solid. It is set as important for the draw, so the far view's own solid rule does not hide the draw.
-    const far = nextFar(path.closest('[data-far]') !== null, zoom)
-    const { pattern, hidden } = drawPattern(far ? '' : ownDash.current, screen)
+    const map = path.closest('.react-flow')
+    let draw: Animation | undefined
+    let watch: MutationObserver | undefined
+    let timer: number | undefined
     const rest = () => {
+      path.style.removeProperty('visibility')
+      path.style.removeProperty('marker-end')
       path.style.removeProperty('stroke-dasharray')
       if (ownDash.current) path.style.setProperty('stroke-dasharray', ownDash.current)
     }
-    path.style.setProperty('stroke-dasharray', pattern, 'important')
-    const draw = path.animate([{ strokeDashoffset: hidden }, { strokeDashoffset: 0 }], { duration: DRAW_MS, easing: drawEase(path), fill: 'none' })
-    draw.onfinish = () => {
-      rest()
-      path.dataset.drawn = 'done'
+    const start = () => {
+      watch?.disconnect()
+      window.clearTimeout(timer)
+      // The stroke is drawn at its size on screen (`vector-effect: non-scaling-stroke`), so the dash is measured there, at
+      // the zoom the camera landed on.
+      const zoom = flow.getState().transform[2]
+      const screen = path.getTotalLength() * zoom
+      if (!(screen > 0)) {
+        rest()
+        path.dataset.drawn = 'done'
+        return
+      }
+      // The dash the line rests in: its kind's, or solid in the far view, which draws the agent's lines solid. It is set
+      // as important for the draw, so the far view's own solid rule does not hide the draw.
+      const far = nextFar(path.closest('[data-far]') !== null, zoom)
+      const { pattern, hidden } = drawPattern(far ? '' : ownDash.current, screen)
+      path.style.setProperty('stroke-dasharray', pattern, 'important')
+      path.style.removeProperty('visibility')
+      draw = path.animate([{ strokeDashoffset: hidden }, { strokeDashoffset: 0 }], { duration: drawMs(screen), easing: drawEase(path), fill: 'none' })
+      draw.onfinish = () => {
+        rest()
+        path.dataset.drawn = 'done'
+      }
     }
+    // Until the draw starts the line and its arrowhead are not shown. The arrowhead stays away until the tip reaches it.
+    path.style.setProperty('visibility', 'hidden', 'important')
+    path.style.setProperty('marker-end', 'none', 'important')
+    // One frame on, every effect of this step has run, so the map says whether its camera glides.
+    const frame = requestAnimationFrame(() => {
+      if (!map || map.getAttribute('data-camera') !== 'gliding') return start()
+      watch = new MutationObserver(() => {
+        if (map.getAttribute('data-camera') !== 'gliding') start()
+      })
+      watch.observe(map, { attributes: true, attributeFilter: ['data-camera'] })
+      timer = window.setTimeout(start, WAIT_MS)
+    })
     return () => {
       // A new step ends this draw: the line goes back to its own dash.
-      draw.cancel()
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+      watch?.disconnect()
+      draw?.cancel()
       rest()
     }
-  }, [highlighted, flow, camera])
+  }, [highlighted, flow])
   if (!data) return null
   const unknown = data.kind === 'unknown'
   const text = unknown ? `Meaning unknown: ${data.label}` : data.label
