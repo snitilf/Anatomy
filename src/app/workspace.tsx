@@ -8,6 +8,7 @@ import { emptyLayer, hasUserWork, serializeLayer, type Layer } from '../layer/mo
 import { diffBoards } from '../layer/diff'
 import { readLayer } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
+import { RESTARTED_MESSAGE } from '../workspace/bridge'
 import { detectFolderAccess, FILES, FileTooLargeError, type FileName, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
 import type { AskPath, OpenPath } from '../workspace/bridge'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
@@ -163,7 +164,16 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   const [pathAsk, setPathAsk] = useState<PathAsk | undefined>()
   /** Shows the dialog where the user types a folder path. */
   const askPath = useCallback<AskPath>((open) => new Promise((resolve) => setPathAsk({ open, resolve })), [])
-  const [access] = useState<FolderAccess | undefined>(() => folderAccess ?? detectFolderAccess(askPath))
+  const [restarted, setRestarted] = useState(false)
+  const [access] = useState<FolderAccess | undefined>(
+    () =>
+      folderAccess ??
+      detectFolderAccess(askPath, window, document, () => {
+        // The bridge tells the page once. The notice says it where the user is looking, whatever failed first.
+        setRestarted(true)
+        dispatch({ type: 'noticeShown', message: RESTARTED_MESSAGE })
+      }),
+  )
   const openFolderLater = useRef<(folder: Folder) => Promise<void>>(async () => {})
 
   useEffect(() => {
@@ -655,6 +665,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       starting: phase === 'starting',
       unavailable,
       save,
+      restarted,
       saved,
       deleting,
       choice,
@@ -678,6 +689,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       phase,
       unavailable,
       save,
+      restarted,
       saved,
       deleting,
       choice,

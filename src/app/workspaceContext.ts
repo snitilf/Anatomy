@@ -37,6 +37,8 @@ export interface WorkspaceApi {
   /** Set when browser storage cannot be used at all. The app still works in memory. */
   unavailable: StorageError | undefined
   save: SaveState
+  /** True once the server of the folder bridge no longer knows this page, which happens after it restarts. */
+  restarted: boolean
   saved: readonly BoardSummary[]
   deleting: BoardSummary | undefined
   choice: FileChoice | undefined
@@ -71,6 +73,7 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   starting: false,
   unavailable: undefined,
   save: { kind: 'none' },
+  restarted: false,
   saved: [],
   deleting: undefined,
   choice: undefined,
@@ -104,5 +107,7 @@ export function storageProblem(error: StorageError): string {
       return 'The browser could not save'
     case 'folder':
       return 'Anatomy could not write to the folder'
+    case 'restarted':
+      return 'Anatomy was restarted. Reload this page'
   }
 }
