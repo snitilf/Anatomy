@@ -13,6 +13,8 @@ import { LAYER_LIMITS, type UserItem, type Link, type Mark, type Proposal } from
 import { linkStatus } from '../layer/status'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
+import { MARK_WORDS } from '../layer/markWords'
+import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { DangerButton, GoToPart, Group, Heading, PartLink, PickerValue, Prop, Props } from './bits'
 import { ConnectionsBlock } from './ConnectionsBlock'
@@ -143,7 +145,7 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
   const missing = name(link.from) === undefined ? 'from' : 'to'
   const remove = () => {
     dispatch({ type: 'linkDeleted', id: link.id })
-    deletedToast('Link deleted', dispatch)
+    deletedToast(deletedMessage({ type: 'link' }), dispatch)
   }
   const end = (which: 'from' | 'to') => {
     const label = which === 'from' ? 'From' : 'To'
@@ -195,13 +197,13 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
   )
 }
 
-const MARK: Record<Mark['kind'], { word: string; icon: LucideIcon }> = {
-  stroke: { word: 'Drawing', icon: Pen },
-  rect: { word: 'Rectangle', icon: Square },
-  ellipse: { word: 'Ellipse', icon: Circle },
-  arrow: { word: 'Arrow', icon: MoveUpRight },
-  text: { word: 'Text', icon: Type },
-  sticky: { word: 'Sticky note', icon: StickyNote },
+const MARK_ICONS: Record<Mark['kind'], LucideIcon> = {
+  stroke: Pen,
+  rect: Square,
+  ellipse: Circle,
+  arrow: MoveUpRight,
+  text: Type,
+  sticky: StickyNote,
 }
 
 function RefName({ target }: { target: Ref | MissingRef | Pointed }) {
@@ -250,7 +252,8 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const camera = useContext(CameraSlotContext)
   if (!layer) return null
-  const { word, icon } = MARK[mark.kind]
+  const word = MARK_WORDS[mark.kind]
+  const icon = MARK_ICONS[mark.kind]
   // Read against the lines the map draws now, as the feedback will be.
   const told = describeMarkFor(board, layer, mark, camera.get()?.scene())
   const facts: { label: string; value: ReactNode }[] = []
@@ -265,7 +268,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const change = (next: Partial<Mark>) => dispatch({ type: 'markChanged', id: mark.id, mark: { ...mark, ...next } as Mark })
   const remove = () => {
     dispatch({ type: 'markDeleted', id: mark.id })
-    deletedToast(`${word} deleted`, dispatch)
+    deletedToast(deletedMessage({ type: 'mark', kind: mark.kind }), dispatch)
   }
   return (
     <div className={styles.view}>
@@ -319,7 +322,7 @@ export function ProposalView({ board, proposal }: { board: Board; proposal: Prop
   const dispatch = useAppDispatch()
   const remove = () => {
     dispatch({ type: 'proposalDeleted', id: proposal.id })
-    deletedToast('Part deleted', dispatch)
+    deletedToast(deletedMessage({ type: 'proposal' }), dispatch)
   }
   return (
     <div className={styles.view}>

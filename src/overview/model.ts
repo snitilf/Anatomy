@@ -55,7 +55,12 @@ function degrees(board: Board, layer: Layer): Map<string, { in: number; out: num
   return out
 }
 
-/** Every part as one row of the list, grouped in the board's order. Parts with no group come last under Other. */
+/** The name of the parts with no group: `Ungrouped` beside groups, and `All parts` on a board that has none. */
+export function ungroupedLabel(board: Pick<Board, 'groups'>): string {
+  return board.groups.length > 0 ? 'Ungrouped' : 'All parts'
+}
+
+/** Every part as one row of the list, grouped in the board's order. Parts with no group come last under `ungroupedLabel`. */
 export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<string>): PartGroup[] {
   const flow = degrees(board, layer)
   const states = partStates(board, layer)
@@ -87,7 +92,7 @@ export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<stri
     yours: false,
   }))
   const other = board.components.filter((c) => c.group === undefined || !known.has(c.group)).map(row)
-  if (other.length > 0) groups.push({ key: 'other', label: board.groups.length > 0 ? 'Other' : 'All parts', rows: other, yours: false })
+  if (other.length > 0) groups.push({ key: 'other', label: ungroupedLabel(board), rows: other, yours: false })
   const proposed = layer.proposals.map<PartRow>((p) => ({
     id: p.id,
     type: 'proposal',

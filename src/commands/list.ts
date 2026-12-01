@@ -61,6 +61,7 @@ import { laidOutApart, tidyLayout } from '../layer/places'
 import { stepBack, stepForward } from '../app/history'
 import { toast } from 'sonner'
 import { currentTrail, rememberStep, walkStep, type Walk } from './walk'
+import { type Deleted, deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { enterDrawer, leaveDrawer } from '../app/drawerFocus'
 import { sidebarShown } from '../app/ui'
@@ -80,6 +81,12 @@ const selected = (c: CommandContext) => (c.state.selection && c.state.selection.
 const deletable = (c: CommandContext) => {
   const s = selected(c)
   return s && (s.type === 'link' || s.type === 'mark' || s.type === 'proposal') ? s : undefined
+}
+
+/** A selected mark, as the toast of its delete names it. */
+const markDeleted = (c: CommandContext, id: string): Deleted | undefined => {
+  const mark = c.state.layer?.marks.find((m) => m.id === id)
+  return mark && { type: 'mark', kind: mark.kind }
 }
 
 /** Selections with no note field in the sidebar: a bundle, a link of the user, and a new part of the user. */
@@ -619,10 +626,12 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => {
       const s = deletable(c)
       if (!s) return
+      const deleted: Deleted | undefined = s.type === 'mark' ? markDeleted(c, s.id) : s.type === 'link' ? { type: 'link' } : { type: 'proposal' }
+      if (!deleted) return
       if (s.type === 'link') c.dispatch({ type: 'linkDeleted', id: s.id })
       else if (s.type === 'mark') c.dispatch({ type: 'markDeleted', id: s.id })
       else c.dispatch({ type: 'proposalDeleted', id: s.id })
-      deletedToast(s.type === 'link' ? 'Link deleted' : s.type === 'mark' ? 'Mark deleted' : 'Part deleted', c.dispatch)
+      deletedToast(deletedMessage(deleted), c.dispatch)
     },
   },
   {

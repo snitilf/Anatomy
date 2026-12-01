@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayer } from '../layer/model'
 import { allBoards, claudeCodeBoard, urlShortenerBoard } from '../layer/testBoards'
-import { changeCounts, changeLine, filterGroups, isGoalClamped, partGroups, questionGroups, responseLine, rowSlots, showRowSource, type PartRow } from './model'
+import {
+  changeCounts,
+  changeLine,
+  filterGroups,
+  isGoalClamped,
+  partGroups,
+  questionGroups,
+  responseLine,
+  rowSlots,
+  showRowSource,
+  type PartRow,
+  ungroupedLabel,
+} from './model'
 
 const none: ReadonlySet<string> = new Set()
 
@@ -170,5 +182,21 @@ describe('isGoalClamped', () => {
     expect(isGoalClamped(110, 88, 22)).toBe(true)
     expect(isGoalClamped(132, 88, 22)).toBe(true)
     expect(isGoalClamped(110, 88, 0)).toBe(false)
+  })
+})
+
+describe('ungroupedLabel', () => {
+  it('is Ungrouped beside groups and All parts on a board with none', () => {
+    expect(ungroupedLabel({ groups: [{ id: 'a', label: 'A' }] })).toBe('Ungrouped')
+    expect(ungroupedLabel({ groups: [] })).toBe('All parts')
+  })
+
+  it('names the parts with no group in the list by the same function', () => {
+    const board = urlShortenerBoard()
+    const loose = { ...board.components[0]!, id: 'loose', group: undefined }
+    const withGroups = { ...board, components: [...board.components, loose] }
+    expect(partGroups(withGroups, emptyLayer(board.id), none).at(-1)?.label).toBe(ungroupedLabel(withGroups))
+    const bare = { ...board, groups: [], components: [loose] }
+    expect(partGroups(bare, emptyLayer(board.id), none).at(-1)?.label).toBe('All parts')
   })
 })

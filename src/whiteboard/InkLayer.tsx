@@ -1,6 +1,7 @@
 import { useReactFlow, ViewportPortal } from '@xyflow/react'
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { inflate, type Point } from '../layout/geometry'
+import { MARK_WORDS } from '../layer/markWords'
 import type { Mark } from '../layer/model'
 import { arrowEnds, markBounds, translateMark, type Scene } from './geometry'
 import { cachedStrokePath, centerLine } from './stroke'
@@ -8,8 +9,6 @@ import styles from './whiteboard.module.css'
 
 type Ink = Exclude<Mark, { kind: 'text' | 'sticky' }>
 type Arrow = Extract<Mark, { kind: 'arrow' }>
-
-const WORD: Record<Ink['kind'], string> = { stroke: 'Drawing', rect: 'Rectangle', ellipse: 'Ellipse', arrow: 'Arrow' }
 
 /** How far the pointer must travel before a press on a mark becomes a move. */
 const MOVE_SLOP = 3
@@ -64,7 +63,7 @@ const InkMark = memo(function InkMark({
       transform={offset ? `translate(${offset.x} ${offset.y})` : undefined}
       tabIndex={handlers.interactive ? 0 : -1}
       role="button"
-      aria-label={WORD[mark.kind]}
+      aria-label={MARK_WORDS[mark.kind]}
       aria-pressed={selected}
       onPointerDown={(e) => handlers.onPress(e, mark)}
       onKeyDown={(e) => handlers.onKey(e, mark)}
@@ -86,7 +85,7 @@ const ArrowMark = memo(function ArrowMark({ mark, scene, selected, handlers }: {
       data-selected={selected || undefined}
       tabIndex={handlers.interactive ? 0 : -1}
       role="button"
-      aria-label={WORD.arrow}
+      aria-label={MARK_WORDS.arrow}
       aria-pressed={selected}
       onPointerDown={(e) => handlers.onPress(e, mark)}
       onKeyDown={(e) => handlers.onKey(e, mark)}

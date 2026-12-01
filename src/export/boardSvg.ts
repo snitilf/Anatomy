@@ -6,6 +6,7 @@ import { measuringByTable, textWidth } from '../canvas/textMeasure'
 import { solveMap } from '../feedback/build'
 import { CARD_TEXT, summaryLinesFor, wrapLines } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
+import { MARK_WORDS } from '../layer/markWords'
 import type { Layer, Mark } from '../layer/model'
 import { GROUP_HUES } from '../board/hue'
 import { arrowEnds } from '../whiteboard/geometry'
@@ -29,8 +30,6 @@ export interface Palette {
   sticky: string
 }
 
-/** What the map calls each kind of drawing, for the title of its group. */
-const WORD: Record<Mark['kind'], string> = { stroke: 'Drawing', rect: 'Rectangle', ellipse: 'Ellipse', arrow: 'Arrow', text: 'Text', sticky: 'Sticky note' }
 const MARGIN = 32
 const ARROW = { length: 9, half: 4 }
 
@@ -276,7 +275,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
 
   const ink = { fill: 'none', stroke: p.yoursInk, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
   const mark = (m: Mark): string => {
-    const g = (inner: string) => el('g', { class: 'mark', 'data-kind': m.kind }, el('title', {}, WORD[m.kind]) + inner)
+    const g = (inner: string) => el('g', { class: 'mark', 'data-kind': m.kind }, el('title', {}, MARK_WORDS[m.kind]) + inner)
     switch (m.kind) {
       case 'stroke':
         return g(el('path', { d: cachedStrokePath(m), fill: p.yoursInk }))

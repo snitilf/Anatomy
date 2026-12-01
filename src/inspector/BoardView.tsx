@@ -11,6 +11,7 @@ import { useUi, useUiApi } from '../app/ui'
 import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
 import { useCommands } from '../commands/context'
+import { MARK_WORDS } from '../layer/markWords'
 import type { Layer } from '../layer/model'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { StatusKey } from '../status/StatusKey'
@@ -31,8 +32,6 @@ import styles from './view.module.css'
 
 const YOURS_SHOWN = 5
 const LESSON_SET: ReadonlySet<string> = new Set(LESSON_IDS)
-
-const MARK_WORD = { stroke: 'Drawing', rect: 'Rectangle', ellipse: 'Ellipse', arrow: 'Arrow', text: 'Text', sticky: 'Sticky note' } as const
 
 interface YoursRow {
   key: string
@@ -79,12 +78,12 @@ function yoursRows(board: Board, layer: Layer): YoursRow[] {
     })
   }
   for (const m of layer.marks) {
-    const text = m.kind === 'text' || m.kind === 'sticky' ? m.text || MARK_WORD[m.kind] : (m.note ?? MARK_WORD[m.kind])
+    const text = m.kind === 'text' || m.kind === 'sticky' ? m.text || MARK_WORDS[m.kind] : (m.note ?? MARK_WORDS[m.kind])
     rows.push({
       key: m.id,
       icon: itemIcon({ type: 'mark', item: m }),
       text,
-      where: MARK_WORD[m.kind],
+      where: MARK_WORDS[m.kind],
       state: itemState(board, layer, { type: 'mark', item: m }),
       select: { type: 'mark', id: m.id },
     })
@@ -207,12 +206,11 @@ function Outline({ board, layer }: { board: Board; layer: Layer }) {
       <div className={styles.outline}>
         {groups.map((g) => {
           const at = board.groups.findIndex((x) => x.id === g.key)
-          const label = g.key === 'other' && board.groups.length > 0 ? 'Ungrouped' : g.label
           return (
             <div key={g.key} className={styles.outlineGroup} data-yours={g.yours || undefined}>
               <div className={styles.outlineHead}>
                 <span className={styles.swatch} data-hue={at >= 0 ? hueOf(at) : undefined} aria-hidden="true" />
-                <span className={styles.outlineLabel}>{label}</span>
+                <span className={styles.outlineLabel}>{g.label}</span>
                 <span className={styles.outlineCount}>{g.rows.length}</span>
               </div>
               <ul className={styles.rows}>

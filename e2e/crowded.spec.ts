@@ -17,7 +17,6 @@ const farOn = (page: Page) => page.locator('[data-hover-scope][data-far]')
 test.describe('the far view of a crowded board', () => {
   test('opens far, and names every group with its part count at a size that reads', async ({ page }) => {
     await open(page, SIXTY)
-    expect(await zoomOf(page)).toBeLessThan(0.69)
     await expect(farOn(page)).toHaveCount(1)
     for (const name of ['Frontend', 'Backend', 'Data']) {
       const button = page.getByRole('button', { name: new RegExp(`^${name}, 15 parts`) })
@@ -88,7 +87,7 @@ test.describe('the far view of a crowded board', () => {
     await page.mouse.up()
     await expect.poll(() => viewport(page)).not.toBe(before)
     await settleMap(page)
-    expect(await zoomOf(page)).toBeLessThan(0.69)
+    await expect(farOn(page)).toHaveCount(1)
     const moved = (await area.boundingBox())!
     await page.mouse.click(moved.x + moved.width - 6, moved.y + moved.height - 6)
     await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)

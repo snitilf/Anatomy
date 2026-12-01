@@ -186,7 +186,7 @@ test('Cmd+X deletes the selected rectangle, and Cmd+Z brings it back', async ({ 
   await expect(mark).toHaveAttribute('data-selected', 'true')
   await page.keyboard.press('ControlOrMeta+x')
   await expect(mark).toHaveCount(0)
-  await expect(page.getByText('Mark deleted')).toBeVisible()
+  await expect(page.getByText('Rectangle deleted')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+z')
   await expect(mark).toHaveCount(1)
 })
