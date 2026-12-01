@@ -68,6 +68,17 @@ describe('the CI workflow', () => {
     expect(uses.length).toBeGreaterThan(5)
     for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
   })
+
+  it('caches the WebKit and Firefox install by Playwright version, and retries a stalled download', () => {
+    const text = job('e2e-browsers')
+    expect(text).toMatch(/uses: actions\/cache@[0-9a-f]{40}/)
+    expect(text).toMatch(/path: ~\/\.cache\/ms-playwright/)
+    expect(text).toMatch(/key: playwright-.*steps\.playwright\.outputs\.version/)
+    expect(text).toMatch(/npx playwright install-deps webkit firefox/)
+    expect(text).toMatch(/timeout 75 \$install/)
+    expect(text).toMatch(/for attempt in 1 2/)
+    expect(text).toMatch(/^ {4}timeout-minutes: 5$/m)
+  })
 })
 
 describe('the CodeQL workflow', () => {
