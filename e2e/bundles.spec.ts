@@ -360,21 +360,21 @@ test.describe('bundles in the far view', () => {
   })
 })
 
-test('a pair on the Overview opens its bundle on the map', async ({ page }) => {
+test('Show on Overview for a bundle opens the Connections tab narrowed to that pair', async ({ page }) => {
   await open(page, SIXTY)
-  await page.getByRole('tab', { name: 'Overview' }).click()
-  await page
-    .getByTestId('overview')
-    .getByRole('tab', { name: /^Connections/ })
-    .click()
-  const pair = page.getByTestId('overview').locator('[data-row^="between:"]').first()
-  const pairName = await pair.getAttribute('aria-label')
-  await pair.locator('xpath=following-sibling::*[1]').click()
-  await expect(page.getByTestId('overview')).toHaveCount(0)
-  await expect(page.locator('[data-unit][data-on]')).toHaveCount(1)
-  const heading = page.getByTestId('inspector').getByRole('heading', { level: 2 })
-  await expect(heading).toHaveText(/ (→|←|↔) /)
-  expect(pairName).toBeTruthy()
+  const { unit, at } = await pickMany(page)
+  await page.mouse.click(at.x, at.y)
+  await expect(unit).toHaveAttribute('data-on', 'true')
+  const panel = page.getByTestId('inspector')
+  const count = Number.parseInt((await panel.getByText(/^\d+ connections$/).textContent()) ?? '0', 10)
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('option', { name: /^Show on Overview/ }).click()
+  const overview = page.getByTestId('overview')
+  await expect(overview.getByRole('tab', { name: /^Connections/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
+  // The chip names the pair and clears the narrowing.
+  await overview.locator('[data-between]').click()
+  expect(await overview.locator('[data-row^="conn:"]').count()).toBeGreaterThan(count)
 })
 
 test.describe('on a phone', () => {

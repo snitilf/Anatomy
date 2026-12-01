@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
-import { initialState } from '../app/state'
+import { bundleSelection, initialState } from '../app/state'
 import { createUi } from '../app/ui'
 import type { WorkspaceApi } from '../app/workspaceContext'
 import { parseBoard } from '../board/validate'
 import { addNote } from '../layer/edits'
 import { emptyLayer, type Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
+import { overviewMemory, showPair } from '../overview/memory'
 import { editsText, matches } from './keys'
 import { commandById, COMMANDS, isEnabled, isListed } from './list'
 import type { CommandContext } from './types'
@@ -366,5 +367,24 @@ describe('Cmd+X and the Delete that explains itself', () => {
     lastAction().onClick()
     expect(ask).toHaveBeenCalled()
     expect(ctx.uiApi.store.getState().tab).toBe('details')
+  })
+})
+
+describe('Show on Overview for a bundle', () => {
+  it('opens the Connections tab narrowed to the pair of ends', () => {
+    const { ctx } = makeContext({ hasBoard: true })
+    ctx.state = { ...ctx.state, selection: bundleSelection('group:a', 'group:b') }
+    commandById('selection.overview').run(ctx)
+    const memory = overviewMemory(board.id)
+    expect(memory.tab).toBe('connections')
+    expect(memory.between).toEqual({ a: 'group:a', b: 'group:b' })
+  })
+
+  it('drops the narrowing when another row is shown', () => {
+    const { ctx } = makeContext({ hasBoard: true, selectedPart: 'policy-check' })
+    showPair(board.id, 'group:a', 'group:b')
+    commandById('selection.overview').run(ctx)
+    expect(overviewMemory(board.id).between).toBeUndefined()
+    expect(overviewMemory(board.id).tab).toBe('parts')
   })
 })

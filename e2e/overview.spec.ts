@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { nextFrame, open, settleMap, viewport } from './helpers.ts'
+import { nextFrame, open, pickPart, settleMap, viewport } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 import type { Locator, Page } from '@playwright/test'
 
@@ -119,10 +119,10 @@ test('1, 2 and 3 switch the tabs, and Escape clears the selection', async ({ pag
   await overview.getByRole('option', { name: /^Redirect handler/ }).click()
   await page.keyboard.press('2')
   await selected(/^Connections/)
-  await expect(overview.locator('[data-section="between"]')).toBeVisible()
+  await expect(overview.locator('[data-table="connections"]')).toBeVisible()
   await page.keyboard.press('3')
   await selected(/^Questions/)
-  await expect(overview.locator('[data-section="questions"]')).toBeVisible()
+  await expect(overview.locator('[data-table="questions"]')).toBeVisible()
   await page.keyboard.press('1')
   await selected(/^Parts/)
   const row = overview.getByRole('option', { name: /^Redirect handler/ })
@@ -333,18 +333,18 @@ test('a group bar collapses its rows', async ({ page }) => {
   await expect(overview.getByRole('option', { name: /^Web form/ })).toBeVisible()
 })
 
-test('Between groups lists each pair, opens to its connections, and a connection opens on the map', async ({ page }) => {
+test('Connections lists one row per connection, a click shows it in the sidebar, and Enter opens it on the map', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
   await overview.getByRole('tab', { name: /^Connections/ }).click()
-  const pair = overview.getByRole('button', { name: /^Frontend and Backend/ })
-  await expect(pair).toHaveAttribute('aria-expanded', 'false')
-  await pair.click()
-  await expect(pair).toHaveAttribute('aria-expanded', 'true')
   const connection = overview.locator('[data-row^="conn:"]').first()
-  const label = (await connection.locator('span').first().textContent())!
+  const label = (await connection.locator(':scope > span').nth(2).textContent())!
   await connection.click()
+  await expect(overview).toBeVisible()
+  await expect(connection).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: label, level: 2 })).toBeVisible()
+  await page.keyboard.press('Enter')
   await expect(overview).toHaveCount(0)
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: label, level: 2 })).toBeVisible()
 })
@@ -353,89 +353,91 @@ test.describe('Open questions', () => {
   type Item = { id: string; kind: string; text: string; about?: string }
   const itemsOf = async (file: string) => (JSON.parse(await readFile(file, 'utf8')) as { items: Item[] }).items
 
-  test('each open item shows its text, and the part it is about opens on the map', async ({ page }) => {
+  const questionsTab = async (page: Page) => {
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    await overview.getByRole('tab', { name: /^Questions/ }).click()
+    return overview
+  }
+
+  test('each open item is one row with its text, and a click selects the part it is about', async ({ page }) => {
     const items = await itemsOf(SHORTENER)
     await open(page, SHORTENER)
-    await tab(page, 'Overview').click()
-    await page
-      .getByTestId('overview')
-      .getByRole('tab', { name: /^Questions/ })
-      .click()
-    const section = page.getByTestId('overview').locator('[data-section="questions"]')
-    for (const item of items) await expect(section.getByText(item.text, { exact: true })).toBeVisible()
-    await expect(section.locator('[data-row^="question:"]')).toHaveCount(items.filter((i) => i.about).length)
-    const link = section.getByRole('listitem').filter({ hasText: 'How are short codes made' }).getByRole('button')
-    await expect(link).toHaveText('Short code generator')
-    await expect(link).toHaveAccessibleName('Show Short code generator on the map')
-    await link.click()
-    await expect(page.getByTestId('overview')).toHaveCount(0)
+    const overview = await questionsTab(page)
+    const table = overview.locator('[data-table="questions"]')
+    for (const item of items) await expect(table.getByText(item.text, { exact: true })).toBeVisible()
+    await expect(table.locator('[data-row^="question:"]')).toHaveCount(items.length)
+    const row = table.getByRole('option').filter({ hasText: 'How are short codes made' })
+    await expect(row).toContainText('Short code generator')
+    await row.click()
+    await expect(overview).toBeVisible()
+    await expect(row).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Short code generator', level: 2 })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(overview).toHaveCount(0)
     await expect(page.locator('.react-flow__node-card[data-id="code-generator"]')).toHaveClass(/selected/)
   })
 
-  test('an item about a connection names its two ends and opens that connection, and a board-wide item has no link', async ({ page }) => {
+  test('an item about a connection names its two ends and selects that connection, and a board-wide item selects nothing', async ({ page }) => {
     await open(page, EXAMPLES[0].file)
-    await tab(page, 'Overview').click()
-    await page
-      .getByTestId('overview')
-      .getByRole('tab', { name: /^Questions/ })
-      .click()
-    const section = page.getByTestId('overview').locator('[data-section="questions"]')
-    const wide = section.getByRole('listitem').filter({ hasText: 'Claude Code changes often.' })
+    const overview = await questionsTab(page)
+    const table = overview.locator('[data-table="questions"]')
+    const wide = table.getByRole('option').filter({ hasText: 'Claude Code changes often.' })
     await expect(wide).toBeVisible()
-    await expect(wide.getByRole('button')).toHaveCount(0)
-    const line = section.getByRole('button', { name: 'Show the connection from Context and memory files to Agent loop on the map' })
+    await expect(wide).toHaveCSS('cursor', 'default')
+    await wide.click()
+    await expect(wide).toHaveAttribute('aria-selected', 'false')
+    const line = table.getByRole('option').filter({ hasText: 'Context and memory files to Agent loop' }).first()
     await line.click()
     await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'compaction when nearly full', level: 2 })).toBeVisible()
   })
 
-  test('a kind with more than five items folds the rest behind Show all, and Show less folds them again', async ({ page }, testInfo) => {
+  test('every open item is listed, with no limit, and the tab count equals the rows', async ({ page }, testInfo) => {
     const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { items: Item[] }
     board.items = Array.from({ length: 8 }, (_, i) => ({
       id: `q-fold-${i}`,
       kind: 'question',
-      text: `Folded question ${i + 1}.`,
+      text: `Listed question ${i + 1}.`,
       ...(i % 2 ? { about: 'web-form' } : {}),
     }))
-    const file = testInfo.outputPath('fold.board.json')
+    const file = testInfo.outputPath('many.board.json')
     await writeFile(file, JSON.stringify(board))
     await open(page, file)
-    await tab(page, 'Overview').click()
-    await page
-      .getByTestId('overview')
-      .getByRole('tab', { name: /^Questions/ })
-      .click()
-    const section = page.getByTestId('overview').locator('[data-section="questions"]')
-    await expect(section.getByRole('listitem')).toHaveCount(5)
-    await section.getByRole('button', { name: 'Show all 8' }).click()
-    await expect(section.getByRole('listitem')).toHaveCount(8)
-    await section.getByRole('button', { name: 'Show less' }).click()
-    await expect(section.getByRole('listitem')).toHaveCount(5)
+    const overview = await questionsTab(page)
+    await expect(overview.locator('[data-table="questions"] [data-row^="question:"]')).toHaveCount(8)
+    await expect(overview.getByRole('tab', { name: 'Questions 8' })).toBeVisible()
+    await expect(overview.getByRole('button', { name: /^Show all/ })).toHaveCount(0)
   })
 
-  test('a list left open stays open when the page comes back, with focus on the link you left from', async ({ page }, testInfo) => {
+  test('the filter narrows the rows by their text and by what they are about, and the Undecided chip is not on this tab', async ({ page }) => {
+    await open(page, SHORTENER)
+    const overview = await questionsTab(page)
+    const rows = overview.locator('[data-row^="question:"]')
+    const all = await rows.count()
+    await overview.getByRole('searchbox', { name: 'Filter questions' }).fill('Short code generator')
+    const some = await rows.count()
+    expect(some).toBeGreaterThan(0)
+    expect(some).toBeLessThan(all)
+    await overview.getByRole('searchbox', { name: 'Filter questions' }).fill('zzzz')
+    await expect(overview.getByText('No questions match "zzzz".')).toBeVisible()
+  })
+
+  test('a list that was scrolled comes back with focus on the row you left from', async ({ page }, testInfo) => {
     const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { items: Item[] }
     board.items = Array.from({ length: 8 }, (_, i) => ({ id: `q-back-${i}`, kind: 'question', text: `Returning question ${i + 1}.`, about: 'web-form' }))
     const file = testInfo.outputPath('back.board.json')
     await writeFile(file, JSON.stringify(board))
     await open(page, file)
-    await tab(page, 'Overview').click()
-    await page
-      .getByTestId('overview')
-      .getByRole('tab', { name: /^Questions/ })
-      .click()
-    const overview = page.getByTestId('overview')
-    const section = overview.locator('[data-section="questions"]')
-    await section.getByRole('button', { name: 'Show all 8' }).click()
-    const sixth = section.locator('[data-row="question:q-back-5"]')
-    await sixth.click()
+    const overview = await questionsTab(page)
+    const sixth = overview.locator('[data-row="question:q-back-5"]')
+    await sixth.focus()
+    await page.keyboard.press('Enter')
     await expect(overview).toHaveCount(0)
     await page.keyboard.press('Escape')
     await page.keyboard.press('g')
     await page.keyboard.press('o')
     await expect(overview).toBeVisible()
-    await expect(section.getByRole('listitem')).toHaveCount(8)
-    await expect(section.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+    await expect(overview.getByRole('tab', { name: /^Questions/ })).toHaveAttribute('aria-selected', 'true')
     await expect(sixth).toBeFocused()
   })
 
@@ -532,18 +534,33 @@ test('the Parts count is the number of rows, with the new parts the user propose
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Rate limiter', level: 2 })).toBeVisible()
 })
 
-test('Connections lists the pairs and the inside of each group, and the rows add up to the tab count', async ({ page }) => {
+for (const file of [SHORTENER, ...EXAMPLES.map((e) => e.file)]) {
+  test(`the Connections rows are the tab count: ${file}`, async ({ page }) => {
+    await open(page, file)
+    await tab(page, 'Overview').click()
+    const overview = page.getByTestId('overview')
+    const connections = overview.getByRole('tab', { name: /^Connections/ })
+    const total = Number.parseInt(((await connections.textContent()) ?? '').replace(/\D/g, ''), 10)
+    await connections.click()
+    await expect(overview.locator('[data-table="connections"] [data-row^="conn:"]')).toHaveCount(total)
+  })
+}
+
+test('a link the user drew shows Your link in its kind column, with the amber marker', async ({ page }) => {
   await open(page, SHORTENER)
+  await pickPart(page, 'web-form')
+  await page.keyboard.press('l')
+  await page.getByPlaceholder('Search parts').fill('Link store')
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Label', { exact: true }).fill('my link')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2 })).toHaveText('my link')
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
-  const connections = overview.getByRole('tab', { name: /^Connections/ })
-  const total = Number.parseInt(((await connections.textContent()) ?? '').replace(/\D/g, ''), 10)
-  await connections.click()
-  const counts = await overview.locator('[data-row^="between:"] [class*="count"]').allTextContents()
-  expect(counts.reduce((n, c) => n + Number(c), 0)).toBe(total)
-  await expect(overview.getByRole('button', { name: /^Inside Backend/ })).toBeVisible()
-  await overview.getByRole('button', { name: /^Inside Backend/ }).click()
-  await expect(overview.locator('[data-row^="conn:"]').first()).toBeVisible()
+  await overview.getByRole('tab', { name: /^Connections/ }).click()
+  const mine = overview.locator('[data-row^="conn:"][data-yours]')
+  await expect(mine).toHaveCount(1)
+  await expect(mine).toContainText('Your link')
 })
 
 test('undo does nothing on the Overview, and the sidebar holds the scope beside it', async ({ page }) => {
@@ -718,22 +735,21 @@ for (const [width, height] of [
   })
 }
 
-test('Connections shows the busiest 8 rows, folds the rest behind Show more, and counts still add up', async ({ page }) => {
+test('with sixty parts, Connections lists every row and its column header stays under the tab bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
   await open(page, 'e2e/fixtures/sixty-parts.board.json')
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
   const connections = overview.getByRole('tab', { name: /^Connections/ })
   const total = Number.parseInt(((await connections.textContent()) ?? '').replace(/\D/g, ''), 10)
   await connections.click()
-  const pairs = overview.locator('[data-row^="between:"]:not([data-row="between:more"]):not([data-row^="between:inside:"])')
-  await expect(pairs).toHaveCount(8)
-  const more = overview.getByRole('button', { name: /^Show \d+ more$/ })
-  await more.focus()
-  await page.keyboard.press('Enter')
-  expect(await pairs.count()).toBeGreaterThan(8)
-  await expect(overview.getByRole('button', { name: 'Show fewer' })).toBeFocused()
-  const counts = await overview.locator('[data-row^="between:"] [class*="count"]').allTextContents()
-  expect(counts.reduce((n, c) => n + Number(c), 0)).toBe(total)
+  const rows = overview.locator('[data-table="connections"] [data-row^="conn:"]')
+  await expect(rows).toHaveCount(total)
+  await rows.last().scrollIntoViewIfNeeded()
+  const [header, bar] = await Promise.all([overview.locator('[data-column-header]').boundingBox(), overview.getByRole('tablist').locator('..').boundingBox()])
+  expect(Math.abs(header!.y - (bar!.y + bar!.height))).toBeLessThanOrEqual(1.5)
+  const tallest = await rows.evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().height)))
+  expect(tallest).toBeLessThanOrEqual(37)
 })
 
 test.describe('first open on a phone', () => {
@@ -755,31 +771,6 @@ test.describe('first open on a phone', () => {
     await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('overview')).toHaveCount(0)
   })
-})
-
-test('a pair row shows the way its connections run', async ({ page }) => {
-  await open(page, 'e2e/fixtures/sixty-parts.board.json')
-  await tab(page, 'Overview').click()
-  const overview = page.getByTestId('overview')
-  // The page loads on its own script, so wait for its content before counting its rows.
-  await expect(overview).toBeVisible()
-  await overview.getByRole('tab', { name: /^Connections/ }).click()
-  const pairs = overview.locator('[data-row^="between:"]:not([data-row="between:more"]):not([data-row^="between:inside:"])')
-  const n = await pairs.count()
-  expect(n).toBeGreaterThan(2)
-  let one = 0
-  for (let i = 0; i < n; i++) {
-    const pair = pairs.nth(i)
-    const label = (await pair.getAttribute('aria-label')) ?? ''
-    const both = (await pair.locator('.lucide-arrow-left-right').count()) === 1
-    expect(both).toBe(label.includes(' and '))
-    if (!both) {
-      one++
-      await expect(pair.locator('.lucide-arrow-right, .lucide-arrow-left')).toHaveCount(1)
-      expect(label).toMatch(/ to /)
-    }
-  }
-  expect(one).toBeGreaterThan(0)
 })
 
 test.describe('the Overview page layout', () => {

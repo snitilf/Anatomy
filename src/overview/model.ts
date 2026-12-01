@@ -1,4 +1,7 @@
+import { KIND_WORDS } from '../app/labels'
 import type { Board, BoardItem, BoardPart } from '../board/schema'
+import { clusterOf } from '../canvas/bundles'
+import type { RowSelection } from './rowState'
 import type { BoardDiff } from '../layer/diff'
 import { endsOf } from '../inspector/flowRows'
 import { partName } from '../inspector/names'
@@ -155,25 +158,6 @@ export function responseLine(board: Board, layer: Layer): string | undefined {
   return `Revision ${board.revision} answered ${plural(responses.items.length, 'item', 'items')}: ${parts.join(', ')}.`
 }
 
-export interface MetaItem {
-  section: 'parts' | 'between' | 'questions'
-  text: string
-}
-
-/** One quiet line under the goal: parts (and groups when present), connections, and open questions. */
-export function boardMeta(counts: { parts: number; groups: number; connections: number; questions: number }): MetaItem[] {
-  const items: MetaItem[] = [
-    {
-      section: 'parts',
-      text:
-        counts.groups > 0 ? `${plural(counts.parts, 'part', 'parts')} in ${plural(counts.groups, 'group', 'groups')}` : plural(counts.parts, 'part', 'parts'),
-    },
-  ]
-  if (counts.connections > 0) items.push({ section: 'between', text: plural(counts.connections, 'connection', 'connections') })
-  if (counts.questions > 0) items.push({ section: 'questions', text: plural(counts.questions, 'open question', 'open questions') })
-  return items
-}
-
 /** The source icon shows on a part row only when the part is an undecided agent proposal. */
 export function showRowSource(row: Pick<PartRow, 'type' | 'source'>): boolean {
   return row.type === 'component' && row.source === 'agent-proposal'
@@ -199,19 +183,6 @@ export function rowSlots(row: PartRow): RowSlots {
 /** Flow counts moved off the desktop row into its accessible name and tooltip. */
 export function partRowFlowText(row: Pick<PartRow, 'in' | 'out'>): string {
   return row.in + row.out > 0 ? `${row.in} in, ${row.out} out` : ''
-}
-
-export interface ScopeSlice<T = string> {
-  items: readonly T[]
-  moreLabel: string | undefined
-}
-
-/** Caps a list (the scope, the open questions of one kind) to `limit` items unless expanded, with a "Show all N" or "Show less" label. */
-export function scopeSlice<T>(items: readonly T[], limit: number, expanded: boolean): ScopeSlice<T> {
-  if (expanded || items.length <= limit) {
-    return { items, moreLabel: items.length > limit ? 'Show less' : undefined }
-  }
-  return { items: items.slice(0, limit), moreLabel: `Show all ${items.length}` }
 }
 
 export interface QuestionRow {
@@ -248,6 +219,86 @@ export function questionGroups(board: Board, layer: Layer): QuestionGroup[] {
         return { id: i.id, text: i.text, ...(target ? { about: target } : {}) }
       }),
   })).filter((g) => g.rows.length > 0)
+}
+
+export interface ConnectionRow {
+  id: string
+  key: string
+  from: string
+  to: string
+  /** The ends as the map bundles them: a group, or a part with no group. */
+  ends: readonly [string, string]
+  label: string
+  kind: string
+  mine: boolean
+  /** The agent proposed it and the user has not decided. */
+  undecided: boolean
+  selection: RowSelection
+}
+
+/** Two bundle ends, as `bundleGroups` names them. A connection between these two groups or parts is in the pair. */
+export interface Between {
+  a: string
+  b: string
+}
+
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** Every connection of the board, then the links the user drew, one row each, with its ends as they are now. */
+export function connectionRows(board: Board, layer: Layer): ConnectionRow[] {
+  const name = (id: string) => partName(board, id, layer.proposals) ?? id
+  const clusters = clusterOf(board, layer.proposals)
+  const end = (id: string) => clusters.get(id) ?? id
+  return [
+    ...board.relationships.map((r): ConnectionRow => {
+      const now = endsOf(layer, r)
+      return {
+        id: r.id,
+        key: `conn:${r.id}`,
+        from: name(now.from),
+        to: name(now.to),
+        ends: [end(now.from), end(now.to)],
+        label: r.label,
+        kind: sentence(KIND_WORDS[r.kind]),
+        mine: false,
+        undecided: r.source.kind === 'agent-proposal',
+        selection: { type: 'relationship', id: r.id },
+      }
+    }),
+    ...layer.links.map((l): ConnectionRow => ({
+      id: l.id,
+      key: `conn:${l.id}`,
+      from: name(l.from),
+      to: name(l.to),
+      ends: [end(l.from), end(l.to)],
+      label: l.label || 'Link',
+      kind: 'Your link',
+      mine: true,
+      undecided: false,
+      selection: { type: 'link', id: l.id },
+    })),
+  ]
+}
+
+export function filterConnections(rows: readonly ConnectionRow[], filter: PartFilter, between?: Between): ConnectionRow[] {
+  const q = filter.query.trim().toLowerCase()
+  return rows.filter((r) => {
+    if (filter.mode === 'undecided' && !r.undecided) return false
+    if (between) {
+      const [x, y] = r.ends
+      if (!((x === between.a && y === between.b) || (x === between.b && y === between.a))) return false
+    }
+    return q === '' || [r.from, r.to, r.label, r.kind].join(' ').toLowerCase().includes(q)
+  })
+}
+
+/** The groups with the rows that hold the query in their text or in the name of what they are about. */
+export function filterQuestions(groups: readonly QuestionGroup[], query: string): QuestionGroup[] {
+  const q = query.trim().toLowerCase()
+  if (q === '') return [...groups]
+  return groups
+    .map((g) => ({ ...g, rows: g.rows.filter((r) => `${r.text} ${r.about?.label ?? ''}`.toLowerCase().includes(q)) }))
+    .filter((g) => g.rows.length > 0)
 }
 
 /** Show "Show more" on the goal only when at least one full line is hidden. */

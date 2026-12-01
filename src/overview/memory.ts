@@ -7,18 +7,18 @@ interface Memory {
   scroll: number
   row: string | undefined
   closed: Set<string>
-  /** Open pair rows of the Between list and the folded-away items of Open questions. Task O3 removes it. */
-  expanded: Set<string>
+  /** The pair of groups or parts the Connections table is narrowed to, when a bundle on the map sent the user here. */
+  between: { a: string; b: string } | undefined
   /** The table in front: parts, connections, or questions. */
   tab: 'parts' | 'connections' | 'questions'
   /** The page scrolls this row into view when it opens, once. */
   reveal: boolean
 }
 
-let memory: Memory = { boardId: '', scroll: 0, row: undefined, closed: new Set(), expanded: new Set(), tab: 'parts', reveal: false }
+let memory: Memory = { boardId: '', scroll: 0, row: undefined, closed: new Set(), between: undefined, tab: 'parts', reveal: false }
 
 export function overviewMemory(boardId: string): Memory {
-  if (memory.boardId !== boardId) memory = { boardId, scroll: 0, row: undefined, closed: new Set(), expanded: new Set(), tab: 'parts', reveal: false }
+  if (memory.boardId !== boardId) memory = { boardId, scroll: 0, row: undefined, closed: new Set(), between: undefined, tab: 'parts', reveal: false }
   return memory
 }
 
@@ -27,8 +27,9 @@ export function revealRow(boardId: string, row: string, group?: string): void {
   const memory = overviewMemory(boardId)
   memory.row = row
   memory.reveal = true
-  // The table that holds the row comes to the front.
-  memory.tab = row.startsWith('conn:') || row.startsWith('between:') ? 'connections' : row.startsWith('question:') ? 'questions' : 'parts'
+  // The table that holds the row comes to the front, whole, so the row is there.
+  memory.between = undefined
+  memory.tab = row.startsWith('conn:') ? 'connections' : row.startsWith('question:') ? 'questions' : 'parts'
   if (group !== undefined) memory.closed.delete(group)
 }
 
@@ -40,4 +41,14 @@ export function rememberScroll(boardId: string, scroll: number): void {
 /** Notes the row that focus last sat in. */
 export function rememberRow(boardId: string, row: string): void {
   overviewMemory(boardId).row = row
+}
+
+/** Leaves the page to open on the Connections table, narrowed to the connections between two bundle ends. */
+export function showPair(boardId: string, a: string, b: string): void {
+  const memory = overviewMemory(boardId)
+  memory.between = { a, b }
+  memory.tab = 'connections'
+  memory.row = undefined
+  memory.scroll = 0
+  memory.reveal = false
 }
