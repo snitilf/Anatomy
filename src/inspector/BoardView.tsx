@@ -140,7 +140,8 @@ function Yours({ board, layer }: { board: Board; layer: Layer }) {
                 </span>
                 <Tip label={row.reason || STATE_WORD[row.state]}>
                   <span className={styles.rowEnd}>
-                    <StatusGlyph state={row.state} />
+                    {/* A left out row says it in its second line, so the glyph does not repeat it to a screen reader. */}
+                    <StatusGlyph state={row.state} withWord={row.state === 'skipped'} />
                   </span>
                 </Tip>
               </button>

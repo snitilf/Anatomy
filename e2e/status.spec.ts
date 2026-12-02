@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { settleMap } from './helpers.ts'
 import type { Locator, Page } from '@playwright/test'
@@ -72,13 +73,21 @@ test('a note whose part was removed, and a broken link, show the relink glyph in
 test('a mark that Send leaves out reads Left out, and the sidebar, Send and Overview numbers agree', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const AT = '2026-11-14T00:00:00.000Z'
-  const { text, layer } = await everyState('e2e/fixtures/refund-approval.board.json')
+  const text = await readFile('e2e/fixtures/refund-approval.board.json', 'utf8')
   const board = JSON.parse(text) as Parameters<typeof fingerprintPart>[0]
   const part = board.components[0]!.id
-  const own = layer as unknown as Record<string, unknown>
-  own.answers = []
-  own.links = []
-  own.sent = undefined
+  const own: Record<string, unknown> = {
+    format: 'anatomy-layer',
+    schemaVersion: 2,
+    boardId: board.id,
+    positions: {},
+    sizes: {},
+    links: [],
+    proposals: [],
+    reconnects: [],
+    archive: [],
+    answers: [],
+  }
   own.notes = [
     {
       id: 'note-left0001',
@@ -111,7 +120,7 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   const sidebar = page.getByRole('complementary')
   const send = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
   const overview = () => page.getByTestId('overview')
-  await expect(sidebar.getByRole('heading', { name: /^Yours\s*2$/ })).toBeVisible()
+  await expect(sidebar.getByRole('button', { name: 'Yours 2' })).toBeVisible()
   await expect(send).toHaveAccessibleName('Send to agent, 2 new')
 
   const row = sidebar.getByRole('button', { name: /Drawing/ })
@@ -127,7 +136,7 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
     return { got: getComputedStyle(el).color, want }
   })
   expect(colors.got).toBe(colors.want)
-  await row.locator('svg').hover()
+  await glyph.hover()
   await expect(page.getByRole('tooltip')).toHaveText('It has no note and touches nothing.')
 
   await send.click()
@@ -148,7 +157,7 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
     .getByRole('button', { name: /^Board|Back/ })
     .first()
     .click()
-  await expect(sidebar.getByRole('heading', { name: /^Yours\s*3$/ })).toBeVisible()
+  await expect(sidebar.getByRole('button', { name: 'Yours 3' })).toBeVisible()
   await expect(sidebar.getByRole('button', { name: /A sketch of a cache/ }).locator('svg[data-state="unsent"]')).toHaveCount(1)
   await page.getByRole('tab', { name: 'Overview' }).click()
   await expect(overview()).toContainText('3 items not sent')
