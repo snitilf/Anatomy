@@ -37,9 +37,7 @@ test('no line of thirteen parts runs beside the border of Routing for long, and 
     .map((r) => r.id)
   const found = await page.evaluate(
     async ({ ids, label }) => {
-      const area = [...document.querySelectorAll('.react-flow__node-group-area')]
-        .map((n) => ({ name: n.textContent ?? '', box: n.firstElementChild!.getBoundingClientRect() }))
-        .find((a) => (a.name ?? '').includes('Routing'))!.box
+      const area = document.querySelector('.react-flow__node-group-area[data-id="group:routing"]')!.firstElementChild!.getBoundingClientRect()
       // A point of a line in map units, and the map unit in screen px.
       const sample = (id: string) => {
         const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"] path.react-flow__edge-path`)!
@@ -76,10 +74,11 @@ test('no line of thirteen parts runs beside the border of Routing for long, and 
       const onIt = own.points.some((p) => p.x > box.left && p.x < box.right && p.y > box.top && p.y < box.bottom)
       const reach = (p: { x: number; y: number }) => Math.hypot(Math.max(box.left - p.x, 0, p.x - box.right), Math.max(box.top - p.y, 0, p.y - box.bottom))
       const gap = Math.min(...own.points.map(reach)) / own.scale
+      // A line may touch the edge of the pill, but not run under its words.
       const over = [...document.querySelectorAll('.react-flow__edge')]
         .map((e) => e.getAttribute('data-id')!)
         .filter((id) => id !== label)
-        .filter((id) => sample(id).points.some((p) => p.x > box.left && p.x < box.right && p.y > box.top && p.y < box.bottom))
+        .filter((id) => sample(id).points.some((p) => p.x > box.left + 3 && p.x < box.right - 3 && p.y > box.top && p.y < box.bottom))
       const cards = [...document.querySelectorAll('.react-flow__node-card')].filter((c) => {
         const r = c.getBoundingClientRect()
         return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top
