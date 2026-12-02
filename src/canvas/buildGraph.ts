@@ -648,8 +648,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 function stable<T extends Node | Edge>(cache: Map<string, T>, next: T): T {
   const prev = cache.get(next.id)
   if (prev) {
-    const a = prev as unknown as Record<string, unknown>
-    const b = next as unknown as Record<string, unknown>
+    const a: Record<string, unknown> = prev
+    const b: Record<string, unknown> = next
     const keys = Object.keys(b)
     if (keys.length === Object.keys(a).length && keys.every((k) => sameValue(a[k], b[k]))) return prev
   }
