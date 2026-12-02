@@ -416,8 +416,17 @@ function laneValues(edges: { lo: number; hi: number }[]): number[] {
  * asked for are kept, and the lanes near them give way, so a run can start and end where it must.
  */
 function mergeLanes(exact: readonly number[], sorted: readonly number[]): number[] {
-  const kept = sorted.filter((v) => !exact.some((e) => Math.abs(e - v) <= 3))
-  return [...new Set([...kept, ...exact])].sort((a, b) => a - b)
+  const own = [...new Set(exact)].sort((a, b) => a - b)
+  const out: number[] = []
+  let next = 0
+  for (const v of sorted) {
+    while (next < own.length && (own[next] as number) < v) out.push(own[next++] as number)
+    let near = false
+    for (const e of own) if (Math.abs(e - v) <= 3) near = true
+    if (!near) out.push(v)
+  }
+  while (next < own.length) out.push(own[next++] as number)
+  return out
 }
 
 /** A run already drawn, kept by direction so the cost of a new run reads only the runs that matter. */
@@ -425,11 +434,46 @@ type Run = readonly [Point, Point]
 
 const LINE_BUCKET = 8
 const SPAN_BUCKET = 64
+/** The buckets on each side of a line that hold every run closer than `TRACK` to it. */
+const NEAR_BUCKETS = Math.ceil(TRACK / LINE_BUCKET) + 1
 
-function file<K>(map: Map<K, Run[]>, key: K, run: Run): void {
+/** Runs that lie the same way, three numbers for each: the line it lies on, where it starts and where it ends. */
+type Runs = readonly number[]
+const NO_RUNS: Runs = []
+
+function file(map: Map<number, number[]>, key: number, at: number, lo: number, hi: number): void {
   const list = map.get(key)
-  if (list) list.push(run)
-  else map.set(key, [run])
+  if (list) list.push(at, lo, hi)
+  else map.set(key, [at, lo, hi])
+}
+
+/** `total`, and how much of the stretch from `lo` to `hi` of the line `at` lies along these runs, within a few pixels. */
+function addShared(total: number, runs: Runs, at: number, lo: number, hi: number): number {
+  for (let n = 0; n < runs.length; n += 3) {
+    if (Math.abs((runs[n] as number) - at) > 4) continue
+    total += Math.max(0, Math.min(hi, runs[n + 2] as number) - Math.max(lo, runs[n + 1] as number))
+  }
+  return total
+}
+
+/** True when a line and a run lie closer than `TRACK` to each other. */
+const isNear = (run: number, at: number): boolean => Math.abs(run - at) <= TRACK - 0.5
+/** True when the stretch from `lo` to `hi` of the line `at` lies alongside one of these runs, closer than `TRACK`, for any length. */
+function anyTight(runs: Runs, at: number, lo: number, hi: number): boolean {
+  for (let n = 0; n < runs.length; n += 3) {
+    if (isNear(runs[n] as number, at) && Math.min(hi, runs[n + 2] as number) - Math.max(lo, runs[n + 1] as number) > 0) return true
+  }
+  return false
+}
+
+/** How many of these runs, which lie the other way, the stretch from `lo` to `hi` of the line `at` crosses, inside both. */
+function countCrossings(runs: Runs, at: number, lo: number, hi: number): number {
+  let count = 0
+  for (let n = 0; n < runs.length; n += 3) {
+    const across = runs[n] as number
+    if (across > lo && across < hi && at > (runs[n + 1] as number) && at < (runs[n + 2] as number)) count++
+  }
+  return count
 }
 
 /**
@@ -437,22 +481,22 @@ function file<K>(map: Map<K, Run[]>, key: K, run: Run): void {
  * stretch they cover, to find runs across. A query reads only the buckets it touches.
  */
 export class Drawn {
-  private readonly rows = new Map<number, Run[]>()
-  private readonly columns = new Map<number, Run[]>()
+  private readonly rows = new Map<number, number[]>()
+  private readonly columns = new Map<number, number[]>()
   /** Vertical runs by the rows of buckets they span, and horizontal runs by the columns. */
-  private readonly verticalSpan = new Map<number, Run[]>()
-  private readonly horizontalSpan = new Map<number, Run[]>()
+  private readonly verticalSpan = new Map<number, number[]>()
+  private readonly horizontalSpan = new Map<number, number[]>()
 
   add(runs: readonly Run[]): void {
-    for (const r of runs) {
-      const [u, v] = r
-      if (u.y === v.y && u.x !== v.x) {
-        file(this.rows, Math.floor(u.y / LINE_BUCKET), r)
-        for (let k = Math.floor(Math.min(u.x, v.x) / SPAN_BUCKET); k <= Math.floor(Math.max(u.x, v.x) / SPAN_BUCKET); k++) file(this.horizontalSpan, k, r)
-      } else if (u.x === v.x && u.y !== v.y) {
-        file(this.columns, Math.floor(u.x / LINE_BUCKET), r)
-        for (let k = Math.floor(Math.min(u.y, v.y) / SPAN_BUCKET); k <= Math.floor(Math.max(u.y, v.y) / SPAN_BUCKET); k++) file(this.verticalSpan, k, r)
-      }
+    for (const [u, v] of runs) {
+      const flat = u.y === v.y
+      if (flat === (u.x === v.x)) continue
+      const at = flat ? u.y : u.x
+      const lo = flat ? Math.min(u.x, v.x) : Math.min(u.y, v.y)
+      const hi = flat ? Math.max(u.x, v.x) : Math.max(u.y, v.y)
+      file(flat ? this.rows : this.columns, Math.floor(at / LINE_BUCKET), at, lo, hi)
+      const span = flat ? this.horizontalSpan : this.verticalSpan
+      for (let k = Math.floor(lo / SPAN_BUCKET); k <= Math.floor(hi / SPAN_BUCKET); k++) file(span, k, at, lo, hi)
     }
   }
 
@@ -465,14 +509,7 @@ export class Drawn {
     const hi = flat ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
     const index = flat ? this.rows : this.columns
     const key = Math.floor(at / LINE_BUCKET)
-    for (let k = key - 1; k <= key + 1; k++) {
-      for (const [u, v] of index.get(k) ?? []) {
-        if (Math.abs((flat ? u.y : u.x) - at) > 4) continue
-        const ulo = flat ? Math.min(u.x, v.x) : Math.min(u.y, v.y)
-        const uhi = flat ? Math.max(u.x, v.x) : Math.max(u.y, v.y)
-        total += Math.max(0, Math.min(hi, uhi) - Math.max(lo, ulo))
-      }
-    }
+    for (let k = key - 1; k <= key + 1; k++) total = addShared(total, index.get(k) ?? NO_RUNS, at, lo, hi)
     return total
   }
 
@@ -485,39 +522,194 @@ export class Drawn {
     const hi = flat ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
     const index = flat ? this.rows : this.columns
     const key = Math.floor(at / LINE_BUCKET)
-    const reach = Math.ceil(TRACK / LINE_BUCKET) + 1
-    for (let k = key - reach; k <= key + reach; k++) {
-      for (const [u, v] of index.get(k) ?? []) {
-        if (Math.abs((flat ? u.y : u.x) - at) > TRACK - 0.5) continue
-        const ulo = flat ? Math.min(u.x, v.x) : Math.min(u.y, v.y)
-        const uhi = flat ? Math.max(u.x, v.x) : Math.max(u.y, v.y)
-        if (Math.min(hi, uhi) - Math.max(lo, ulo) > 0) return true
-      }
-    }
+    for (let k = key - NEAR_BUCKETS; k <= key + NEAR_BUCKETS; k++) if (anyTight(index.get(k) ?? NO_RUNS, at, lo, hi)) return true
     return false
   }
 
   /** How many runs already drawn the run crosses at a right angle. */
   crossings(p: Point, q: Point): number {
-    let count = 0
-    if (p.y === q.y) {
-      const lo = Math.min(p.x, q.x)
-      const hi = Math.max(p.x, q.x)
-      for (const [u, v] of this.verticalSpan.get(Math.floor(p.y / SPAN_BUCKET)) ?? []) {
-        if (u.x > lo && u.x < hi && p.y > Math.min(u.y, v.y) && p.y < Math.max(u.y, v.y)) count++
-      }
-    } else {
-      const lo = Math.min(p.y, q.y)
-      const hi = Math.max(p.y, q.y)
-      for (const [u, v] of this.horizontalSpan.get(Math.floor(p.x / SPAN_BUCKET)) ?? []) {
-        if (u.y > lo && u.y < hi && p.x > Math.min(u.x, v.x) && p.x < Math.max(u.x, v.x)) count++
-      }
+    const flat = p.y === q.y
+    const at = flat ? p.y : p.x
+    const lo = flat ? Math.min(p.x, q.x) : Math.min(p.y, q.y)
+    const hi = flat ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
+    return countCrossings(this.across(flat, at), at, lo, hi)
+  }
+
+  /** The runs across a line, and others of the same bucket. */
+  across(flat: boolean, at: number): Runs {
+    return (flat ? this.verticalSpan : this.horizontalSpan).get(Math.floor(at / SPAN_BUCKET)) ?? NO_RUNS
+  }
+
+  /** The runs alongside a line, closer than `TRACK` to it, in the order `shared` reads them. */
+  near(flat: boolean, at: number): Runs {
+    const index = flat ? this.rows : this.columns
+    const key = Math.floor(at / LINE_BUCKET)
+    const found: number[] = []
+    for (let k = key - NEAR_BUCKETS; k <= key + NEAR_BUCKETS; k++) {
+      const runs = index.get(k) ?? NO_RUNS
+      for (let n = 0; n < runs.length; n += 3) if (isNear(runs[n] as number, at)) found.push(runs[n] as number, runs[n + 1] as number, runs[n + 2] as number)
     }
-    return count
+    return found
   }
 
   cost(p: Point, q: Point): number {
     return this.shared(p, q) * SHARE_COST + this.crossings(p, q) * CROSS_COST
+  }
+}
+
+/**
+ * The runs of a `Drawn` as one search sees them: every step lies on a lane of its grid, so the runs near a lane and the
+ * runs across it are picked out the first time a step on it is looked at, and kept for the next ones. The answers are
+ * the same as those of the `Drawn`. Nothing may be added to it during the search.
+ */
+export class LaneRuns {
+  private readonly drawn: Drawn
+  private readonly xs: readonly number[]
+  private readonly ys: readonly number[]
+  private readonly nearRows: (Runs | undefined)[] = []
+  private readonly nearColumns: (Runs | undefined)[] = []
+  private readonly acrossRows: (Runs | undefined)[] = []
+  private readonly acrossColumns: (Runs | undefined)[] = []
+
+  constructor(drawn: Drawn, xs: readonly number[], ys: readonly number[]) {
+    this.drawn = drawn
+    this.xs = xs
+    this.ys = ys
+  }
+
+  private near(flat: boolean, lane: number, at: number): Runs {
+    return ((flat ? this.nearRows : this.nearColumns)[lane] ??= this.drawn.near(flat, at))
+  }
+
+  private across(flat: boolean, lane: number, at: number): Runs {
+    const known = flat ? this.acrossRows : this.acrossColumns
+    let found = known[lane]
+    if (found) return found
+    const kept: number[] = []
+    const runs = this.drawn.across(flat, at)
+    for (let n = 0; n < runs.length; n += 3) {
+      const lo = runs[n + 1] as number
+      const hi = runs[n + 2] as number
+      if (at > lo && at < hi) kept.push(runs[n] as number, lo, hi)
+    }
+    found = kept
+    known[lane] = found
+    return found
+  }
+
+  /** `Drawn.tight` of the stretch from `lo` to `hi` of a lane: of a row when `flat`, and of a column otherwise. */
+  tight(flat: boolean, lane: number, lo: number, hi: number): boolean {
+    const at = (flat ? this.ys : this.xs)[lane] as number
+    return anyTight(this.near(flat, lane, at), at, lo, hi)
+  }
+
+  /** `Drawn.cost` of the same stretch. */
+  cost(flat: boolean, lane: number, lo: number, hi: number): number {
+    const at = (flat ? this.ys : this.xs)[lane] as number
+    const shared = addShared(0, this.near(flat, lane, at), at, lo, hi)
+    return shared * SHARE_COST + countCrossings(this.across(flat, lane, at), at, lo, hi) * CROSS_COST
+  }
+}
+
+/**
+ * What one search knows about each spot of its grid, in one set of arrays that the searches of a build take turns with.
+ * A spot is cleared the first time a search looks at it, so a search pays for the spots it looks at and not for the
+ * whole grid.
+ */
+class SearchRoom {
+  private turn = 0
+  private turns = new Int32Array(0)
+  /** 0 means not looked at yet, 1 free and 2 blocked. */
+  spots = new Uint8Array(0)
+  /** The same for the step that leaves a spot in each direction, and what it costs. */
+  steps = new Uint8Array(0)
+  stepCost = new Float64Array(0)
+  best = new Float64Array(0)
+  from = new Int32Array(0)
+
+  start(spots: number): void {
+    this.turn++
+    if (this.turns.length >= spots) return
+    this.turns = new Int32Array(spots)
+    this.spots = new Uint8Array(spots)
+    this.steps = new Uint8Array(spots * 4)
+    this.stepCost = new Float64Array(spots * 4)
+    this.best = new Float64Array(spots * 4)
+    this.from = new Int32Array(spots * 4)
+  }
+
+  /** Must come before a spot is read or written. */
+  look(spot: number): void {
+    if (this.turns[spot] === this.turn) return
+    this.turns[spot] = this.turn
+    this.spots[spot] = 0
+    for (let k = spot * 4; k < spot * 4 + 4; k++) {
+      this.steps[k] = 0
+      this.best[k] = Infinity
+      this.from[k] = -1
+    }
+  }
+}
+
+/** A small binary heap of states, the one with the lowest estimate first. */
+class Heap {
+  private readonly estimates: number[] = []
+  private readonly states: number[] = []
+
+  get size(): number {
+    return this.states.length
+  }
+
+  get estimate(): number {
+    return this.estimates[0] as number
+  }
+
+  push(estimate: number, state: number): void {
+    const { estimates, states } = this
+    let n = states.length
+    estimates.push(estimate)
+    states.push(state)
+    while (n > 0) {
+      const parent = (n - 1) >> 1
+      if ((estimates[parent] as number) <= estimate) break
+      estimates[n] = estimates[parent] as number
+      states[n] = states[parent] as number
+      n = parent
+    }
+    estimates[n] = estimate
+    states[n] = state
+  }
+
+  /** Takes the first state off. The heap must not be empty. */
+  pop(): number {
+    const { estimates, states } = this
+    const top = states[0] as number
+    const estimate = estimates.pop() as number
+    const state = states.pop() as number
+    const size = states.length
+    if (size === 0) return top
+    let n = 0
+    for (;;) {
+      const l = n * 2 + 1
+      const r = l + 1
+      let m = n
+      let least = estimate
+      if (l < size && (estimates[l] as number) < least) {
+        m = l
+        least = estimates[l] as number
+      }
+      if (r < size && (estimates[r] as number) < least) {
+        m = r
+        least = estimates[r] as number
+      }
+      if (m === n) break
+      estimates[n] = least
+      states[n] = states[m] as number
+      n = m
+    }
+    estimates[n] = estimate
+    states[n] = state
+    return top
   }
 }
 
@@ -538,6 +730,8 @@ export class Obstacles {
   /** The lanes of the cards, sorted and thinned the first time a search asks, and kept for every search after it. */
   private sortedX: number[] | undefined
   private sortedY: number[] | undefined
+  /** The arrays of a search that has ended, for the next one. */
+  private room: SearchRoom | undefined
 
   constructor(cards: readonly Rect[], groups: readonly (Rect & { label?: string })[] = []) {
     this.cards = cards
@@ -593,7 +787,8 @@ export class Obstacles {
   /** True when a point lies inside the keep-out zone of any card. */
   blocksPoint(p: Point): boolean {
     const list = this.buckets.get(bucketKey(Math.floor(p.x / BUCKET), Math.floor(p.y / BUCKET)))
-    return list !== undefined && list.some((i) => inside(this.boxes[i] as Rect, p))
+    if (list) for (const i of list) if (inside(this.boxes[i] as Rect, p)) return true
+    return false
   }
 
   /** True when a straight run crosses the name of a group, or a level run lies in the band that holds it. */
@@ -616,7 +811,7 @@ export class Obstacles {
     for (let bx = x0; bx <= x1; bx++) {
       for (let by = y0; by <= y1; by++) {
         const list = this.buckets.get(bucketKey(bx, by))
-        if (list?.some((i) => crosses(p, q, this.boxes[i] as Rect))) return true
+        if (list) for (const i of list) if (crosses(p, q, this.boxes[i] as Rect)) return true
       }
     }
     return false
@@ -676,6 +871,18 @@ export class Obstacles {
     return total
   }
 
+  /** The arrays for one search. A search that starts before another has ended gets its own. */
+  takeRoom(spots: number): SearchRoom {
+    const room = this.room ?? new SearchRoom()
+    this.room = undefined
+    room.start(spots)
+    return room
+  }
+
+  giveRoom(room: SearchRoom): void {
+    this.room = room
+  }
+
   lanes(extraX: number[], extraY: number[]): [number[], number[]] {
     this.sortedX ??= uniqueSorted(this.rawX)
     this.sortedY ??= uniqueSorted(this.rawY)
@@ -718,82 +925,73 @@ function* findPathSteps(
   const ey = ys[ej] as number
   const guess = (i: number, j: number) => GREED * (Math.abs((xs[i] as number) - ex) + Math.abs((ys[j] as number) - ey))
 
-  // Worked out the first time a spot or a step is looked at. 0 means not yet.
-  const spotState = new Uint8Array(width * height)
-  const stepState = new Uint8Array(width * height * 4)
-  const stepCost = new Float64Array(width * height * 4)
-  const best = new Float64Array(width * height * 4).fill(Infinity)
-  const from = new Int32Array(width * height * 4).fill(-1)
+  const room = obstacles.takeRoom(width * height)
+  const { spots, steps, stepCost, best, from } = room
+  const runs = new LaneRuns(drawn, xs, ys)
+  // The one point and the one step that are looked at, so a look makes no objects.
+  const spot = { x: 0, y: 0 }
+  const here = { x: 0, y: 0 }
+  const there = { x: 0, y: 0 }
   const spotFree = (i: number, j: number): boolean => {
     const at = j * width + i
-    let state = spotState[at] as number
+    room.look(at)
+    let state = spots[at] as number
     if (state === 0) {
-      state = obstacles.blocksPoint({ x: xs[i] as number, y: ys[j] as number }) ? 2 : 1
-      spotState[at] = state
+      spot.x = xs[i] as number
+      spot.y = ys[j] as number
+      state = obstacles.blocksPoint(spot) ? 2 : 1
+      spots[at] = state
     }
     return state === 1
   }
-
-  // A small binary heap of [estimate, state].
-  const heap: [number, number][] = []
-  const push = (item: [number, number]) => {
-    heap.push(item)
-    let n = heap.length - 1
-    while (n > 0) {
-      const parent = (n - 1) >> 1
-      if ((heap[parent] as [number, number])[0] <= (heap[n] as [number, number])[0]) break
-      ;[heap[parent], heap[n]] = [heap[n] as [number, number], heap[parent] as [number, number]]
-      n = parent
-    }
-  }
-  const pop = (): [number, number] | undefined => {
-    const top = heap[0]
-    const last = heap.pop()
-    if (top === undefined || last === undefined) return undefined
-    if (heap.length > 0) {
-      heap[0] = last
-      let n = 0
-      for (;;) {
-        const l = n * 2 + 1
-        const r = l + 1
-        let m = n
-        if (l < heap.length && (heap[l] as [number, number])[0] < (heap[m] as [number, number])[0]) m = l
-        if (r < heap.length && (heap[r] as [number, number])[0] < (heap[m] as [number, number])[0]) m = r
-        if (m === n) break
-        ;[heap[m], heap[n]] = [heap[n] as [number, number], heap[m] as [number, number]]
-        n = m
-      }
-    }
-    return top
+  /** What the step from one spot to the next costs, or -1 when it is shut. */
+  const lookAtStep = (i: number, j: number, ni: number, nj: number): number => {
+    if (!spotFree(ni, nj)) return -1
+    const hx = xs[i] as number
+    const hy = ys[j] as number
+    const nx = xs[ni] as number
+    const ny = ys[nj] as number
+    const flat = j === nj
+    const lane = flat ? j : i
+    const lo = flat ? Math.min(hx, nx) : Math.min(hy, ny)
+    const hi = flat ? Math.max(hx, nx) : Math.max(hy, ny)
+    if (strict && runs.tight(flat, lane, lo, hi)) return -1
+    here.x = hx
+    here.y = hy
+    there.x = nx
+    there.y = ny
+    if (obstacles.blocksRun(here, there)) return -1
+    return hi - lo + runs.cost(flat, lane, lo, hi) + obstacles.groupCost(here, there, ownGroups)
   }
 
+  const heap = new Heap()
   // Leaving in any direction but straight out of the card is a turn, and so is arriving any way but straight in.
   for (let d = 0; d < 4; d++) {
     const state = (sj * width + si) * 4 + d
-    best[state] = d === startDir ? 0 : TURN_COST
-    push([best[state] + guess(si, sj), state])
+    const cost = d === startDir ? 0 : TURN_COST
+    room.look(sj * width + si)
+    best[state] = cost
+    heap.push(cost + guess(si, sj), state)
   }
   // A search whose first or last step is shut on every side finds nothing, and would look at every spot before it gave up.
-  const stepOpen = (i: number, j: number, ni: number, nj: number): boolean => {
-    const nx = xs[ni]
-    const ny = ys[nj]
-    if (nx === undefined || ny === undefined || !spotFree(ni, nj)) return false
-    const here = { x: xs[i] as number, y: ys[j] as number }
-    const there = { x: nx, y: ny }
-    return !obstacles.blocksRun(here, there) && !(strict && drawn.tight(here, there))
-  }
+  const stepOpen = (i: number, j: number, ni: number, nj: number): boolean => ni >= 0 && nj >= 0 && ni < width && nj < height && !(lookAtStep(i, j, ni, nj) < 0)
   if (strict && (si !== ei || sj !== ej)) {
-    if (!DIRS.some(([dx, dy]) => stepOpen(si, sj, si + dx, sj + dy))) return undefined
-    if (!DIRS.some(([dx, dy]) => stepOpen(ei - dx, ej - dy, ei, ej))) return undefined
+    const out = DIRS.some(([dx, dy]) => stepOpen(si, sj, si + dx, sj + dy))
+    if (!out || !DIRS.some(([dx, dy]) => stepOpen(ei - dx, ej - dy, ei, ej))) {
+      obstacles.giveRoom(room)
+      return undefined
+    }
   }
   let goal = -1
   let goalCost = Infinity
   let guard = 0
   routeStats.searches++
-  for (let item = pop(); item && guard < (strict ? STRICT_LIMIT : SEARCH_LIMIT); item = pop(), guard++) {
+  const limit = strict ? STRICT_LIMIT : SEARCH_LIMIT
+  for (; heap.size > 0 && guard < limit; guard++) {
     if (guard > 0 && guard % SEARCH_SLICE === 0) yield
     routeStats.expansions++
-    const [estimate, state] = item
+    const estimate = heap.estimate
+    const state = heap.pop()
     if (estimate >= goalCost) break
     const d = state % 4
     const cell = (state - d) / 4
@@ -813,38 +1011,32 @@ function* findPathSteps(
       const dir = DIRS[nd] as readonly [number, number]
       const ni = i + dir[0]
       const nj = j + dir[1]
-      const nx = xs[ni]
-      const ny = ys[nj]
-      if (nx === undefined || ny === undefined) continue
+      if (ni < 0 || nj < 0 || ni >= width || nj >= height) continue
       if (nd !== d && nd === (d + 2) % 4) continue
       const move = cell * 4 + nd
-      if (stepState[move] === 0) {
-        const here = { x: xs[i] as number, y: ys[j] as number }
-        const there = { x: nx, y: ny }
-        if (!spotFree(ni, nj) || obstacles.blocksRun(here, there) || (strict && drawn.tight(here, there))) stepState[move] = 2
-        else {
-          stepState[move] = 1
-          stepCost[move] = Math.abs(nx - here.x) + Math.abs(ny - here.y) + drawn.cost(here, there) + obstacles.groupCost(here, there, ownGroups)
-        }
+      if (steps[move] === 0) {
+        const price = lookAtStep(i, j, ni, nj)
+        steps[move] = price < 0 ? 2 : 1
+        stepCost[move] = price
       }
-      if (stepState[move] === 2) continue
+      if (steps[move] === 2) continue
       const next = cost + (stepCost[move] as number) + (nd === d ? 0 : TURN_COST)
       const key = (nj * width + ni) * 4 + nd
       if (next < (best[key] as number)) {
         best[key] = next
         from[key] = state
-        push([next + guess(ni, nj), key])
+        heap.push(next + guess(ni, nj), key)
       }
     }
   }
-  if (goal < 0) return undefined
-
   const cells: Point[] = []
   for (let s = goal; s >= 0; s = from[s] as number) {
     const cell = (s - (s % 4)) / 4
     const i = cell % width
     cells.push({ x: xs[i] as number, y: ys[(cell - i) / width] as number })
   }
+  obstacles.giveRoom(room)
+  if (goal < 0) return undefined
   cells.reverse()
   return { points: corners(cells), cost: goalCost }
 }
