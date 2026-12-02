@@ -189,6 +189,11 @@ for (const scheme of ['light', 'dark'] as const) {
       await node.locator('[data-flow-start]').click()
       await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toBeVisible()
       await expect(node.locator('[data-card][data-selected]')).toHaveCount(0)
+      // Escape closes the walkthrough, and focus is on the card: the mark is hidden from the screen reader.
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toHaveCount(0)
+      await expect(node).toBeFocused()
+      await expect(node.locator('[data-card][data-selected]')).toHaveCount(0)
     })
 
     test('plays the first walkthrough named when several start at the part', async ({ page }) => {

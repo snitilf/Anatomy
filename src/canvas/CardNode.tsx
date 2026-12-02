@@ -36,6 +36,8 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
     event.stopPropagation()
     if (data.startId === undefined) return
     if (Math.hypot(event.clientX - pressed.current.x, event.clientY - pressed.current.y) >= PRESS_SLOP) return
+    // Focus goes back to the card when the walkthrough closes, never to the mark, which the screen reader does not see.
+    event.currentTarget.closest<HTMLElement>('.react-flow__node')?.focus({ preventScroll: true })
     context().shell.playWalkthrough(data.startId)
   }
   // Where a walkthrough starts: a small outlined play mark inside the card, in the ink of the other icons. A shape, not a color.
