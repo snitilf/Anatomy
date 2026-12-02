@@ -37,6 +37,19 @@ describe('the CI workflow', () => {
     }
   })
 
+  it('does no work in the e2e gate when every shard passed, and always runs the step that requires success', () => {
+    const text = job('e2e')
+    const at = text.indexOf('- name: Require every shard')
+    expect(at, 'the e2e gate needs the step "Require every shard"').toBeGreaterThan(-1)
+    // The step that decides the result and every step after it have no condition, so the gate cannot be skipped into a pass.
+    expect(text.slice(at)).not.toMatch(/\bif:/)
+    // The checkout, the install, the download, the merge and the upload only matter when a shard failed.
+    const condition = "if: ${{ needs.e2e-shard.result != 'success' }}"
+    expect(text.slice(0, at).split(condition).length - 1).toBe(6)
+    // The only other condition before that step is the one of the job itself, `if: always()`.
+    expect(text.slice(0, at).match(/\bif:/g)?.length).toBe(7)
+  })
+
   it('splits the browser tests and the unit tests into shards', () => {
     expect(job('e2e-shard')).toMatch(/shardIndex: \[1, 2, 3, 4, 5, 6, 7, 8\]/)
     expect(job('e2e-shard')).toMatch(/shardTotal: \[8\]/)
