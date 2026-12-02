@@ -3,6 +3,7 @@ import { CircleAlert, Copy, Info } from 'lucide-react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { copyText } from './clipboard'
+import { focusInstead } from './drawerFocus'
 import { problemsForAgent } from './problemsText'
 import { useAppDispatch, useAppStore } from './store'
 import buttons from './buttons.module.css'
@@ -34,7 +35,7 @@ export function Notices() {
   return (
     <>
       {openErrors && (
-        <section className={clsx(styles.panel, styles.error)} role="alert" aria-labelledby="open-error-title">
+        <section className={clsx(styles.panel, styles.error)} role="alert" aria-labelledby="open-error-title" data-notice="">
           <div className={styles.top}>
             <div className={styles.head}>
               <CircleAlert className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -44,7 +45,14 @@ export function Notices() {
               <span className={styles.count}>
                 {problems} {problems === 1 ? 'problem' : 'problems'}
               </span>
-              <button type="button" className={clsx(buttons.button, buttons.quiet)} onClick={() => dispatch({ type: 'dismissErrors' })}>
+              <button
+                type="button"
+                className={clsx(buttons.button, buttons.quiet)}
+                onClick={(event) => {
+                  focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                  dispatch({ type: 'dismissErrors' })
+                }}
+              >
                 Dismiss
               </button>
             </div>
@@ -66,7 +74,7 @@ export function Notices() {
         </section>
       )}
       {warnings.length > 0 && (
-        <section className={clsx(styles.panel, styles.warning)} role="status" aria-label="Notice">
+        <section className={clsx(styles.panel, styles.warning)} role="status" aria-label="Notice" data-notice="">
           <div className={styles.head}>
             <Info className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
             <ul className={styles.list}>
@@ -76,7 +84,14 @@ export function Notices() {
                 </li>
               ))}
             </ul>
-            <button type="button" className={clsx(buttons.button, buttons.quiet)} onClick={() => dispatch({ type: 'dismissWarnings' })}>
+            <button
+              type="button"
+              className={clsx(buttons.button, buttons.quiet)}
+              onClick={(event) => {
+                focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                dispatch({ type: 'dismissWarnings' })
+              }}
+            >
               Dismiss
             </button>
           </div>
