@@ -7,8 +7,8 @@ const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(sel
 
 /**
  * Where focus can go when a lesson closes, best first:
- * the row that opened it, as it stands now (the Overview's row before the sidebar's), then the panel heading, then the first control of the panel
- *, then the Overview page, then the control that shows a hidden sidebar, then Search.
+ * the row that opened it, as it stands now (the Overview's row before the sidebar's), then the panel heading, then the first control of the panel,
+ * then the Overview page, then the control that shows a hidden sidebar, then Search.
  * A row below the fold of a scrolling panel counts: focus scrolls to it.
  */
 export function focusTargets(part: string): HTMLElement[] {

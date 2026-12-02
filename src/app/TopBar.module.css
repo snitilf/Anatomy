@@ -201,12 +201,19 @@
   }
 }
 
+/* The narrowest window needs the room of the key caps for the first crumb. The tooltip still names the keys. */
+@media (max-width: 700px) {
+  .keys {
+    display: none;
+  }
+}
+
 .toggle[aria-pressed='true'] {
   color: var(--fg);
 }
 
 /* A small window keeps only the crumb that opens the Open menu: the board's name would show a letter or two between it and the view switch. */
-@media (max-width: 700px) {
+@media (max-width: 800px) {
   .trail > :not(:first-child) {
     display: none;
   }

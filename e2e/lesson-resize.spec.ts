@@ -75,6 +75,8 @@ test('Escape after a resize closes the lesson, and the lesson row is in the draw
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
+  // The row is in the closed drawer, so focus goes to the control that shows it.
+  await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeFocused()
   await showSidebar(page)
   await expect(page.getByTestId('inspector').getByRole('button', { name: /^Approval gate/ })).toBeVisible()
 })

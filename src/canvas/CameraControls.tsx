@@ -69,7 +69,7 @@ function viewportBesideDrawer(view: Viewport, area: Parameters<typeof uncoveredA
 }
 
 /**
- * Keeps the selected part in view. On a narrow screen the whole map is tiny, so it zooms in on the part.
+ * Keeps the selected part in view. On a narrow map every card is tiny, so it zooms in on the part.
  * A part picked on the map itself (a click, or the start of a drag) is under the pointer already, so the view stays put.
  */
 export function KeepSelectionInView({

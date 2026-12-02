@@ -162,10 +162,6 @@ test('small controls answer the pointer in a larger area than they look', async 
   expect(await pressesButton(page, 'Settings', 8)).toBe(false)
 })
 
-test.describe('on a touch screen', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-})
-
 test('every form field has a name or an id', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'e2e/fixtures/refund-approval.board.json')

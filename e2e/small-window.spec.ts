@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, settleMap } from './helpers.ts'
+import { drawerRested, open, settleMap } from './helpers.ts'
 
 /*
  * A small desktop window, and a window at 200% browser zoom, which is 720 px wide on a 1440 px screen.
@@ -70,6 +70,42 @@ for (const size of SMALL) {
     await page.keyboard.press('ControlOrMeta+k')
     await expect(page.getByRole('dialog', { name: 'Command menu' })).toBeVisible()
     await expectNoSideScroll(page, 'the command menu')
+  })
+}
+
+for (const touch of [false, true]) {
+  test.describe(touch ? 'with a touch screen' : 'with a mouse', () => {
+    test.use({ hasTouch: touch })
+
+    for (const size of SMALL) {
+      test(`at ${size.width}x${size.height} with the drawer open, the controls of the map cover each other nowhere and stay left of the drawer`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size)
+        // Sixty parts open in the far view, which adds the notice of what the zoom hides.
+        await open(page, 'e2e/fixtures/sixty-parts.board.json')
+        await settleMap(page)
+        await page.getByRole('button', { name: 'Show sidebar' }).click()
+        await drawerRested(page)
+        const clashes = await page.evaluate(() => {
+          const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+          const side = document.querySelector('aside[data-drawer]')!.getBoundingClientRect()
+          const floating = [...document.querySelectorAll('[role="toolbar"], [data-testid="hidden-detail"], [role="note"]')]
+            .filter((el) => !el.closest('.react-flow__viewport'))
+            .map((el) => ({ name: el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? el.tagName, box: el.getBoundingClientRect() }))
+            .filter(({ box }) => box.width > 0)
+          const out = floating.filter(({ box }) => box.left < map.left || box.right > side.left).map(({ name }) => `${name} is cut`)
+          floating.forEach((a, i) => {
+            for (const b of floating.slice(i + 1))
+              if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom)
+                out.push(`${a.name} on ${b.name}`)
+          })
+          return { out, count: floating.length }
+        })
+        expect(clashes.out).toEqual([])
+        expect(clashes.count).toBeGreaterThanOrEqual(2)
+      })
+    }
   })
 }
 

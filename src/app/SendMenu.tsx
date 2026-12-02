@@ -289,8 +289,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
               aria-keyshortcuts={ariaShortcut('Mod+Enter')}
             >
               {waiting && <StatusGlyph state="sent" />}
-              <span className={styles.long}>{waiting ? 'Waiting for the agent' : view.label}</span>
-              <span className={styles.short}>{waiting ? 'Waiting' : 'Send'}</span>
+              {waiting ? 'Waiting for the agent' : view.label}
               {count > 0 && ' '}
               {count > 0 && <span className={styles.badge}>{count}</span>}
             </button>

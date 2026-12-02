@@ -205,7 +205,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     expect(checked).toBeGreaterThan(0)
   })
 
-  test('on a phone, a narrow group at the right edge slides left to show its whole name when room to its left is open', async ({ page }) => {
+  test('in a window 390 wide, a narrow group at the right edge slides left to show its whole name when room to its left is open', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await open(page, 'e2e/fixtures/url-shortener.board.json')
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')

@@ -89,6 +89,14 @@
     bottom: 70px;
   }
 
+  /* In a small window the tools are wider than what an open drawer leaves, so they take two rows. */
+  @container map (max-width: 699px) {
+    :global([data-drawer-open]) .bar {
+      flex-wrap: wrap;
+      max-width: calc(100% - var(--cover-right) - 24px);
+    }
+  }
+
   /* The zoom bar is 52px high and 44px buttons make it wide, so the tool bar goes above it on any map up to 1180px. */
   @container map (max-width: 1180px) {
     .bar {

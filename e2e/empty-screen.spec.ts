@@ -115,7 +115,7 @@ test.describe('the empty screen', () => {
     })
   })
 
-  test.describe('on a phone (390x844)', () => {
+  test.describe('in a window 390 wide, as at 400% zoom', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
     test('keeps previews, steps, and buttons inside the viewport without horizontal scroll', async ({ page }) => {

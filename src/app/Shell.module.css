@@ -49,8 +49,8 @@
   grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
 }
 
-/* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. The 440px is the least room
- * that holds the zoom bar, the "hidden" pill, and their gaps. */
+/* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. It leaves 440px, the least room
+ * that holds the zoom bar, the "hidden" pill, and their gaps, until the drawer is at its least width. */
 .main[data-drawer-open] {
   --cover-right: var(--drawer-width);
 }
