@@ -39,7 +39,7 @@ export function frameBundle(camera: Camera, board: Board, a: string, b: string):
  * Frames one connection so its text reads. Both ends when they fit at a zoom that leaves the far view, else the part it
  * leaves from, at a readable zoom.
  */
-export function frameConnection(camera: Camera, from: Rect | undefined, to: Rect | undefined): void {
+export function frameConnection(camera: Pick<Camera, 'limits' | 'size' | 'frame'>, from: Rect | undefined, to: Rect | undefined): void {
   const both = boundsOf([from, to])
   const show = (options: Frame) => camera.frame(options, glide())
   const wide: Frame = { padding: 0.25, maxZoom: 1 }
