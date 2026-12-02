@@ -213,7 +213,7 @@
 }
 
 /* A small window keeps only the crumb that opens the Open menu: the board's name would show a letter or two between it and the view switch. */
-@media (max-width: 800px) {
+@media (max-width: 760px) {
   .trail > :not(:first-child) {
     display: none;
   }
