@@ -10,10 +10,12 @@ import {
   paintedRect,
   pillRect,
   placeLabel,
+  Pills,
   roomAmongCards,
   roomAt,
   RunIndex,
   stepsWithoutRoom,
+  textArea,
   wrap,
   wraps,
   type LabelContext,
@@ -115,7 +117,7 @@ describe('placeLabel and the scale', () => {
     const cards = [card(300, -76), card(300, 26)]
     const lines = new RunIndex()
     lines.add(0, [run])
-    const ctx: LabelContext = { cards, bands: [], taken: [], lines, own: 0 }
+    const ctx: LabelContext = { cards, areas: cards.map(textArea), bands: [], taken: new Pills(), lines, own: 0 }
     const text = 'the last layer of vectors'
     const placed = placeLabel([run], text, ctx)
     expect(placed.hidden).toBeUndefined()
@@ -188,7 +190,7 @@ describe('the wrap of a label and the scale', () => {
     const lines = new RunIndex()
     lines.add(0, [run])
     const text = 'what should happen next?'
-    const placed = placeLabel([run], text, { cards, bands: [], taken: [], lines, own: 0 })
+    const placed = placeLabel([run], text, { cards, areas: cards.map(textArea), bands: [], taken: new Pills(), lines, own: 0 })
     expect(wrap(text)!.lines).toBe(1)
     expect(placed.lines).toBe(2)
     expect(roomAmongCards(placed, cards)).toBeGreaterThan(roomAmongCards({ ...placed, ...wrap(text)! }, cards))
@@ -202,7 +204,7 @@ describe('the wrap of a label and the scale', () => {
     const cards = [card(0, 0), card(0, 130)]
     const lines = new RunIndex()
     lines.add(0, [run])
-    const placed = placeLabel([run], 'vectors with context mixed in', { cards, bands: [], taken: [], lines, own: 0 })
+    const placed = placeLabel([run], 'vectors with context mixed in', { cards, areas: cards.map(textArea), bands: [], taken: new Pills(), lines, own: 0 })
     expect(placed.hidden).toBeUndefined()
     expect(placed.lines).toBe(1)
   })

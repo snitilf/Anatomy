@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { allBoards } from '../layer/testBoards'
 import { CARD_SIZE, placeCards } from '../layout/cards'
 import { computeGeometry } from './buildGraph'
-import { pillHeight, placeLabel, RunIndex, wrap, type LabelContext } from './labelPlacement'
+import { pillHeight, placeLabel, Pills, RunIndex, textArea, wrap, type LabelContext } from './labelPlacement'
 import {
   Drawn,
   hitsAnyCard,
@@ -49,7 +49,14 @@ const MOVED_LIMIT = 6
 const CARD_WIDTH = CARD_SIZE.width
 const CARD_HEIGHT = CARD_SIZE.height
 const at = (x: number, y: number, width = CARD_WIDTH, height = CARD_HEIGHT): Rect => ({ x, y, width, height })
-const context = (cards: Rect[], lines: RunIndex = new RunIndex(), taken: Rect[] = [], own = -1): LabelContext => ({ cards, bands: [], taken, lines, own })
+const context = (cards: Rect[], lines: RunIndex = new RunIndex(), taken: Pills = new Pills(), own = -1): LabelContext => ({
+  cards,
+  areas: cards.map(textArea),
+  bands: [],
+  taken,
+  lines,
+  own,
+})
 
 describe('pickSides', () => {
   it('uses right and left for cards side by side', () => {
@@ -310,7 +317,7 @@ describe('labels', () => {
     const route = routeConnection(plan!, [a, b])
     const lines = new RunIndex()
     lines.add(0, route.runs!)
-    const spot = placeLabel(route.runs!, 'exact amount and bank account', context([a, b], lines, [], 0))
+    const spot = placeLabel(route.runs!, 'exact amount and bank account', context([a, b], lines, new Pills(), 0))
     expect(spot.hidden).toBeUndefined()
     const top = spot.y - pillHeight(spot.lines) / 2
     const bottom = spot.y + pillHeight(spot.lines) / 2
@@ -325,7 +332,7 @@ describe('labels', () => {
     const route = routeConnection(plan!, [a, b])
     const lines = new RunIndex()
     lines.add(0, route.runs!)
-    const spot = placeLabel(route.runs!, 'exact amount and bank account', context([a, b], lines, [], 0))
+    const spot = placeLabel(route.runs!, 'exact amount and bank account', context([a, b], lines, new Pills(), 0))
     expect(spot.hidden).toBe(true)
     expect(spot.width).toBe(0)
   })
@@ -360,18 +367,18 @@ describe('connections between the same two cards', () => {
   })
 
   it('get labels that never overlap each other, nor any line', () => {
-    const taken: Rect[] = []
+    const taken = new Pills()
     const lines = new RunIndex()
     routes.forEach((r, i) => lines.add(i, r.runs!))
     routes.forEach((route, i) => {
       const spot = placeLabel(route.runs!, 'was this already paid?', context([a, b], lines, taken, i))
       if (spot.hidden) return
       const box = { x: spot.x - spot.width / 2, y: spot.y - pillHeight(spot.lines) / 2, width: spot.width, height: pillHeight(spot.lines) }
-      for (const t of taken) {
+      for (const t of taken.boxes) {
         const apart = box.x >= t.x + t.width || t.x >= box.x + box.width || box.y >= t.y + t.height || t.y >= box.y + box.height
         expect(apart).toBe(true)
       }
-      taken.push(box)
+      taken.add(box)
     })
   })
 })
