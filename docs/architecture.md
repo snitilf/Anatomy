@@ -447,7 +447,7 @@ The app uses these files in the folder:
 | --- | --- | --- |
 | `.anatomy/board.json` | The agent | The board. The app only reads it. |
 | `.anatomy/layer.json` | The app | The user layer, saved a moment after each change. |
-| `.anatomy/layer.backup.json` | The app | A layer file that the app cannot read, kept before a new one starts. |
+| `.anatomy/layer.backup.json` | The app | A layer file that the app cannot read, kept before a new one starts, or one that changed while the app could not save. |
 | `.anatomy/feedback.json` | The app | What the user sends to the agent. |
 | `.anatomy/README.md` | The app | The short core for agents: the files, the commands, the rules an agent must keep, and the topic index. |
 | `.anatomy/guide/<topic>.md` | The app | One topic of the authoring guide, read on demand. |
@@ -460,6 +460,14 @@ After a reload, the app opens the folder again if the browser still allows it.
 Otherwise, it shows "Reopen" with the folder name, because the browser needs a click to ask again.
 With the bridge, no click is needed: the app opens the typed path again.
 When that folder is gone, the app shows the start screen.
+
+When the page closes or reloads while a save waits or failed, the browser asks the user first (`beforeunload`), and the app tries the save once more.
+Browser storage that failed at start saves nothing, so there the browser asks only when the user has work on the board.
+After a save to the folder failed, the next save reads `layer.json` first.
+If its text is not the text that the app last read or wrote, the app keeps it as `layer.backup.json`, says so in a notice, and then saves.
+If it cannot be read or kept, the save fails again and nothing is overwritten.
+An ordinary save does not read the file first.
+
 If `board.json` is missing, the app says so and offers **Copy prompt** and **How to make a board**.
 
 While the page is visible, the app looks at `board.json` every 2 seconds, and while the page is hidden, every 10 seconds.
@@ -535,8 +543,13 @@ Errors are JSON `{ "error": "<code>" }`.
 | `PUT /__anatomy/bridge/file?root=&name=` | the text | 204. Creates `.anatomy` and `.anatomy/guide` when they are missing. `403 read-only` for `board.json`, `413 too-large`. |
 
 Other codes: `403 bad-token` (the token is not this server's, which happens when the server restarted), `403 forbidden` (host, origin, or a link in `.anatomy`), `400 bad-name`, `400 bad-request`, `404 no-root` (the id is unknown, for example after the server restarted), `404 not-found` (no such endpoint), and `500 io`.
-When the app gets `bad-token` or `no-root`, it says "Anatomy was restarted. Reload this page." once, in the notice card.
-The save indicator and the Send menu say it too, and Try again is not offered.
+When the app gets `bad-token` or `no-root`, or no answer, it joins the run that answers now.
+It reads its own page (`GET /`) again for the new token, opens the typed path again, and repeats the request once.
+A restart that the app never saw as a stop is silent.
+When the page does not answer, or has no token, Anatomy stopped.
+A notice says so once, the save indicator and the Send menu say it too, and Try again is offered.
+While it is stopped, each call makes one request, for the page.
+The watcher calls every 2 seconds, so the app joins by itself when Anatomy is back, and then writes the save that waits and drops the notice.
 A `403 forbidden` for a link gets its own message: "Anatomy cannot use that file. It is a link, or it is outside the folder."
 
 ### The anatomy tool

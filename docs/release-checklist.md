@@ -66,8 +66,9 @@ cp e2e/fixtures/refund-approval.board.json /tmp/refund-board.json
   Click **Open folder**, paste the path of /tmp/anatomy-check, and do steps 2 to 7 again.
 - [ ] 10. Brave has no CI runner.
   In Brave, check: Open folder by path, a note is saved to `.anatomy/layer.json`, a new revision of the board opens, Send to agent writes `.anatomy/feedback.json`.
-- [ ] 11. Stop the server and start it again.
-  The open page says "Anatomy was restarted. Reload this page." on the next save, and a reload opens the folder again.
+- [ ] 11. Stop the server, add a note, and start the server again.
+  The open page says that Anatomy stopped, and says that it is back within a few seconds.
+  The note is in `.anatomy/layer.json`, with no reload.
 
 Clean up with `rm -rf /tmp/anatomy-check /tmp/refund-board.json`.
 

@@ -23,6 +23,7 @@ The built page keeps `connect-src 'none'`; only a server with a bridge sends `co
 - "No network" (0005) now reads: no request leaves `127.0.0.1`. The page may call the server that served it, and nothing else.
 - The hosted copy has no bridge. There a browser with no picker opens a single file.
 - The release folder has two server files, `serve.mjs` and `bridge.mjs`.
+- A page from an earlier server run reads its own page again to get the new token. The server and its checks do not change.
 - The bridge is the only code that turns a typed path into file access, so its tests are a release gate.
 
 ## Alternatives rejected
