@@ -28,6 +28,7 @@ jobs:
       - name: Look up the tree
         id: lookup
         continue-on-error: true
+        timeout-minutes: 1
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY_ID: ${{ github.repository_id }}

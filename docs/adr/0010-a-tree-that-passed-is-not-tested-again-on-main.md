@@ -19,6 +19,7 @@ The job `known` of `main.yml` asks whether the tree of the pushed commit already
 A mark is an artifact named `green-<tree hash>`, with a life of 7 days.
 The last job of `ci.yml`, `mark`, uploads it after `check` and `e2e` passed.
 It has no condition, so a run in which one of them failed writes none.
+The job never fails the run, because a release waits for it: a mark that could not be written costs one more run on main.
 
 `.github/scripts/known-tree.sh` counts a mark only when all of this holds:
 

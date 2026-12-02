@@ -53,7 +53,6 @@ interface Artifact {
 interface Job {
   name: string
   conclusion: string | null
-  run_id?: number
   head_sha?: string
 }
 
@@ -64,7 +63,7 @@ function world() {
     expired: false,
     workflow_run: { id: RUN, repository_id: REPO_ID, head_repository_id: REPO_ID, head_sha: HEAD },
   }
-  const jobs = (): Job[] => ['static', 'check', 'e2e', 'performance', 'mark'].map((name) => ({ name, conclusion: 'success', run_id: RUN, head_sha: HEAD }))
+  const jobs = (): Job[] => ['static', 'check', 'e2e', 'performance', 'mark'].map((name) => ({ name, conclusion: 'success', head_sha: HEAD }))
   return {
     mainTree: TREE as string,
     headTree: TREE as string,
@@ -148,7 +147,7 @@ describe('known-tree.sh', () => {
     const badRun = { ...w.good, workflow_run: { ...w.good.workflow_run, id: 777 } }
     w.jobsOf.set(
       '777',
-      w.fresh().map((job) => ({ ...job, run_id: 777, conclusion: job.name === 'e2e' ? 'failure' : 'success' })),
+      w.fresh().map((job) => ({ ...job, conclusion: job.name === 'e2e' ? 'failure' : 'success' })),
     )
     w.artifacts = [badRun, w.good]
     expect(run(w).green).toBe(true)
@@ -227,7 +226,7 @@ describe('known-tree.sh', () => {
 
     it('when two jobs are named like a required job, so a job of that name cannot stand in for it', () => {
       const w = world()
-      w.jobs = [...w.fresh(), { name: 'e2e', conclusion: 'success', run_id: RUN, head_sha: HEAD }]
+      w.jobs = [...w.fresh(), { name: 'e2e', conclusion: 'success', head_sha: HEAD }]
       expect(run(w).green).toBe(false)
     })
 

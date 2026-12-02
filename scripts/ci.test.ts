@@ -194,10 +194,26 @@ describe('the workflow for main', () => {
     expect(job('mark')).toMatch(/retention-days: 7\n/)
   })
 
+  it('names the tree that the run tested, which is the tree of the commit that every job checked out', () => {
+    // On a pull request GITHUB_SHA is the merge of the branch and main. The head of the branch holds another tree when the branch is behind.
+    expect(job('mark')).toContain('git/commits/$GITHUB_SHA" --jq .tree.sha')
+    expect(job('mark')).not.toMatch(/pull_request/)
+    expect(ci).not.toMatch(/^\s*ref:/m)
+  })
+
+  it('does not fail the run when the mark cannot be written, because a release waits for this workflow', () => {
+    expect(job('mark')).toMatch(/^ {4}continue-on-error: true$/m)
+  })
+
+  it('lets no other job fail without failing the run', () => {
+    const lenient = [...jobs.keys()].filter((name) => /^ {4}continue-on-error:/m.test(job(name)))
+    expect(lenient).toEqual(['mark'])
+  })
+
   it('looks for the mark with the script, which fails closed, and runs CI when the lookup did not say green', () => {
     expect(known).toMatch(/- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n/)
     expect(known.indexOf('actions/checkout')).toBeLessThan(known.indexOf('known-tree.sh'))
-    expect(known).toMatch(/id: lookup\n {8}continue-on-error: true\n/)
+    expect(known).toMatch(/id: lookup\n {8}continue-on-error: true\n {8}timeout-minutes: 1\n/)
     expect(known).toMatch(/run: bash \.github\/scripts\/known-tree\.sh\n/)
     expect(known).toMatch(/REPOSITORY_ID: \$\{\{ github\.repository_id \}\}/)
     expect(known).toMatch(/green: \$\{\{ steps\.lookup\.outputs\.green \}\}/)

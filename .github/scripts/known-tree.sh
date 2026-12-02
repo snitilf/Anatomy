@@ -44,8 +44,7 @@ while read -r run head extra; do
 
   passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100&filter=latest" --jq "
     def passed(\$name): [.jobs[] | select(.name | test(\"^(.* / )?\" + \$name + \"\$\"))] | length == 1 and .[0].conclusion == \"success\";
-    (.jobs | length) > 0
-    and all(.jobs[]; .head_sha == \"$head\" and .run_id == $run)
+    all(.jobs[]; .head_sha == \"$head\")
     and passed(\"check\")
     and passed(\"e2e\")")
   if [ "$passed" != "true" ]; then echo "Run $run did not pass its check and e2e jobs on $head."; continue; fi

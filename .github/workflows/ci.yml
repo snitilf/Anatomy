@@ -213,11 +213,13 @@ jobs:
 
   # Writes a mark that names the tree this run tested, after both required checks passed.
   # The workflow for main looks for the mark, so a commit on main whose tree already passed as a pull request is not tested twice.
-  # It has no condition, so it runs only when check and e2e both passed. A run of a fork writes one too, and main never counts it (.github/scripts/known-tree.sh).
+  # It has no condition, so it runs only when check and e2e both passed. A mark that could not be written costs one more run on main and
+  # nothing else, so this job never fails the run: a release waits for it. A run of a fork writes one too, and main never counts it (.github/scripts/known-tree.sh).
   mark:
     needs: [check, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    continue-on-error: true
     steps:
       - name: Read the tree of the tested commit
         env:
