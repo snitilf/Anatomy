@@ -380,6 +380,32 @@ describe('group names', () => {
   })
 })
 
+describe('group areas', () => {
+  // The borders lie halfway between two lanes, as the layout puts them (D252).
+  const area = { x: 392, y: 152, width: 304, height: 336 }
+  const obstacles = new Obstacles([], [area])
+  const down = (x: number, own: readonly Rect[] = []) => obstacles.groupCost({ x, y: area.y - 8 }, { x, y: area.y + area.height + 8 }, own)
+
+  it('charges a run along the border of a group the line does not belong to more than one deeper inside', () => {
+    const deep = down(area.x + 24)
+    expect(deep).toBeGreaterThan(0)
+    expect(down(area.x + 8)).toBeGreaterThan(deep * 3)
+    expect(down(area.x + area.width - 8)).toBe(down(area.x + 8))
+    const level = (y: number) => obstacles.groupCost({ x: area.x - 8, y }, { x: area.x + area.width + 8, y }, [])
+    expect(level(area.y + area.height - 8)).toBeCloseTo((down(area.x + 8) / area.height) * area.width)
+  })
+
+  it('charges a run that crosses the border the same as one deeper inside', () => {
+    const across = obstacles.groupCost({ x: area.x - 8, y: 320 }, { x: area.x + 40, y: 320 }, [])
+    expect(across).toBeCloseTo((down(area.x + 24) / area.height) * 40)
+  })
+
+  it('charges nothing outside the area, and nothing in the group of the line', () => {
+    expect(down(area.x - 8)).toBe(0)
+    expect(down(area.x + 8, [area])).toBe(0)
+  })
+})
+
 describe('right angles', () => {
   it('squares up two points that miss by a pixel without moving the two ends', () => {
     const route = rounded([
