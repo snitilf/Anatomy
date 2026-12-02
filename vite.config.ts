@@ -12,6 +12,7 @@ const domTests: string[] = [
   'src/app/drawerFocus.test.ts',
   'src/app/idle.test.ts',
   'src/app/ui.test.ts',
+  'src/canvas/bundleFrame.test.ts',
   'src/canvas/camera.test.ts',
   'src/canvas/textMeasure.test.ts',
   'src/canvas/useRouteBox.test.ts',
