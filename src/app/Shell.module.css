@@ -27,8 +27,8 @@
   min-height: 0;
   padding: 0 var(--space-2) var(--space-2);
   background: var(--frame);
-  /* What the drawer takes at mid width, in its own panel's room. */
-  --drawer-width: min(var(--sidebar-width), calc(100% - 440px));
+  /* What the drawer takes below the wide layout, in its own panel's room. In a small window it keeps the least width the sidebar has. */
+  --drawer-width: min(var(--sidebar-width), max(280px, calc(100% - 440px)));
 }
 
 .panel {

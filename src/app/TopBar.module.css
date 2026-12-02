@@ -205,6 +205,13 @@
   color: var(--fg);
 }
 
+/* A small window keeps only the crumb that opens the Open menu: the board's name would show a letter or two between it and the view switch. */
+@media (max-width: 700px) {
+  .trail > :not(:first-child) {
+    display: none;
+  }
+}
+
 /* A failed save and its two ways out leave the names a letter or two, so the folder stays alone until the work is saved. */
 @media (max-width: 1240px) {
   .start:has(.save [role='alert']) .trail > :not(:first-child) {
