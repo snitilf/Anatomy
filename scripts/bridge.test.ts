@@ -20,6 +20,7 @@ import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createBridge } from './release/bridge.mjs'
+import { bridgeFolderAccess } from '../src/workspace/bridge'
 
 // Lets one test make the last step of a write fail, to prove that the temporary file is removed.
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -975,6 +976,64 @@ describe('createBridge().page', () => {
 
   it('throws when the page has no head', () => {
     expect(() => createBridge().page('<p>no head</p>')).toThrow(/head/)
+  })
+})
+
+describe('a page whose server restarted', () => {
+  /** One run of the server: the page with the token at `/`, and the bridge. */
+  async function run(on: number): Promise<{ port: number; token: string; stop: () => Promise<void> }> {
+    const own = createBridge()
+    const server = createServer((req, res) => {
+      void own.handle(req, res).then((answered) => {
+        if (!answered) res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(own.page('<!doctype html><html><head></head></html>'))
+      })
+    })
+    await new Promise<void>((resolve) => server.listen(on, '127.0.0.1', resolve))
+    return {
+      port: (server.address() as AddressInfo).port,
+      token: own.token,
+      stop: () =>
+        new Promise((resolve) => {
+          server.close(() => resolve())
+          server.closeAllConnections()
+        }),
+    }
+  }
+
+  it('says stopped, joins the new run on the same port, and writes to the disk again', async () => {
+    const dir = project()
+    const onDisk = () => readFileSync(join(dir, '.anatomy', 'layer.json'), 'utf8')
+    const heard: string[] = []
+    const first = await run(0)
+    const here = ((input: string, init?: RequestInit) => fetch(`http://127.0.0.1:${first.port}${input}`, init)) as typeof fetch
+    const access = bridgeFolderAccess(
+      first.token,
+      async (open) => {
+        const folder = await open(dir)
+        return typeof folder === 'string' ? undefined : folder
+      },
+      here,
+      { stopped: () => heard.push('stopped'), back: () => heard.push('back') },
+      () => '/',
+    )
+    const folder = (await access.pick())!
+    await folder.write('layer.json', '{"run":"A"}')
+    expect(onDisk()).toBe('{"run":"A"}')
+
+    await first.stop()
+    await expect(folder.write('layer.json', '{"run":"none"}')).rejects.toMatchObject({ kind: 'stopped' })
+    expect(heard).toEqual(['stopped'])
+    expect(onDisk()).toBe('{"run":"A"}')
+
+    const second = await run(first.port)
+    try {
+      expect(second.token).not.toBe(first.token)
+      await folder.write('layer.json', '{"run":"B"}')
+      expect(onDisk()).toBe('{"run":"B"}')
+      expect(heard).toEqual(['stopped', 'back'])
+    } finally {
+      await second.stop()
+    }
   })
 })
 

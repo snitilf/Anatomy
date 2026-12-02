@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { RESTARTED_MESSAGE, type OpenFailure, type OpenPath } from '../workspace/bridge'
+import { STOPPED_MESSAGE, type OpenFailure, type OpenPath } from '../workspace/bridge'
 import type { Folder } from '../workspace/folder'
 import buttons from './buttons.module.css'
 import styles from './FolderPathDialog.module.css'
@@ -11,7 +11,7 @@ const MESSAGES: Record<OpenFailure, string> = {
   missing: 'No folder at that path.',
   'not-a-folder': 'That path is a file, not a folder.',
   'not-absolute': 'Type the full path.',
-  restarted: RESTARTED_MESSAGE,
+  stopped: STOPPED_MESSAGE,
 }
 
 /**

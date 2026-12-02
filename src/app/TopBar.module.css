@@ -205,6 +205,13 @@
   color: var(--fg);
 }
 
+/* A failed save and its two ways out leave the names a letter or two, so the folder stays alone until the work is saved. */
+@media (max-width: 1240px) {
+  .start:has(.save [role='alert']) .trail > :not(:first-child) {
+    display: none;
+  }
+}
+
 /* Phone: mark + chevron at the left, centered view switch, Search + Send + Settings at the right. */
 @media (max-width: 760px) {
   .bar {

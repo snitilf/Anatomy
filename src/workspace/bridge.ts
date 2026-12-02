@@ -12,11 +12,11 @@ const BASE = '/__anatomy/bridge'
 const TOKEN_HEADER = 'X-Anatomy-Bridge'
 const TOKEN_META = 'meta[name="anatomy-bridge"]'
 
-/** What a user sees when the token or the root id is no longer known to the server, which happens after it restarts. */
-export const RESTARTED_MESSAGE = 'Anatomy was restarted. Reload this page.'
+/** What a user sees when the server does not answer, or something else answers in its place. */
+export const STOPPED_MESSAGE = 'Anatomy stopped. Start it again.'
 
-/** Why a typed path did not open. `restarted` also covers a server that no longer answers. */
-export type OpenFailure = 'missing' | 'not-a-folder' | 'not-absolute' | 'restarted'
+/** Why a typed path did not open. `stopped` also covers an answer that is not the bridge's. */
+export type OpenFailure = 'missing' | 'not-a-folder' | 'not-absolute' | 'stopped'
 /** Asks the bridge to open the folder at a path the user typed. */
 export type OpenPath = (path: string) => Promise<Folder | OpenFailure>
 /** Shows the user a place to type a path. Resolves with the folder `open` returned, or with `undefined` when the user cancels. */
@@ -26,6 +26,14 @@ export type AskPath = (open: OpenPath) => Promise<Folder | undefined>
 export function bridgeToken(doc: Document = document): string | undefined {
   const token = doc.querySelector(TOKEN_META)?.getAttribute('content')
   return token ? token : undefined
+}
+
+/**
+ * The token in the HTML of a page the server served, or undefined when it has none. The text is never parsed into a document:
+ * one pattern takes 64 hex characters, and anything else is not a page of Anatomy.
+ */
+export function tokenInPage(html: string): string | undefined {
+  return /<meta\s+name="anatomy-bridge"\s+content="([0-9a-f]{64})"\s*\/?>/.exec(html)?.[1]
 }
 
 const opened = z.object({ root: z.string(), name: z.string() })
@@ -47,42 +55,173 @@ export const LINK_MESSAGE = 'Anatomy cannot use that file. It is a link, or it i
 
 /**
  * Whether the server no longer knows this page. Its new token (`bad-token`) or a root id it does not have (`no-root`) means it
- * restarted. An answer that is not one of the bridge's, from a 403 or a 404, is not the server this page came from.
+ * restarted, or dropped the folder after many others. An answer that is not one of the bridge's, from a 403 or a 404, is not
+ * the server this page came from.
  */
 export function isRestart(status: number, code: string | undefined): boolean {
   if (code === 'bad-token' || code === 'no-root') return true
   return code === undefined && (status === 403 || status === 404)
 }
 
-/**
- * The error for a refused request: the restart message when the server no longer knows this page, a plain message for a
- * link or a place outside the folder, else a folder error. `restarted` is told once to the page.
- */
-async function refusal(res: Response, message: string, restarted: () => void): Promise<StorageError> {
-  const code = await codeOf(res)
-  if (isRestart(res.status, code)) {
-    restarted()
-    return new StorageError('restarted', RESTARTED_MESSAGE)
-  }
-  if (res.status === 403 && code === 'forbidden') return new StorageError('folder', LINK_MESSAGE)
+/** The error for a refused request: a plain message for a link or a place outside the folder, else a folder error. */
+async function refusal(res: Response, message: string): Promise<StorageError> {
+  if (res.status === 403 && (await codeOf(res)) === 'forbidden') return new StorageError('folder', LINK_MESSAGE)
   return new StorageError('folder', message)
 }
 
-/** One folder the bridge has open. `root` is the id the server gave for it. */
-export function bridgeFolder(token: string, root: string, name: string, fetcher: typeof fetch = fetch, restarted: () => void = () => {}): Folder {
-  const url = (endpoint: string, file: FileName) => `${BASE}/${endpoint}?${new URLSearchParams({ root, name: file }).toString()}`
-  const headers = { [TOKEN_HEADER]: token }
+/** What the page is told about the server: once when it stops, and once when it answers again. */
+export interface BridgeEvents {
+  stopped(): void
+  back(): void
+}
+
+const READ_FAILED = 'Anatomy could not read the folder.'
+const WRITE_FAILED = 'Anatomy could not write to the folder.'
+
+/** The server of this page, as the page knows it: the token of the run it talks to, and whether it answers. */
+export interface BridgeServer {
+  /** One request to the bridge, with the token of the run the page talks to now. */
+  call(endpoint: string, init?: RequestInit): Promise<Response>
+  /**
+   * Runs `attempt`, and once more after `join` when the server did not answer or no longer knows the page. While the server
+   * is down, `join` comes first. There is never more than one join and one repeat.
+   */
+  send(attempt: () => Promise<Response>, join: () => Promise<unknown>): Promise<Response>
+  /** Reads the token of the run that answers now in the page it serves. Calls that fail together make one request. */
+  renew(): Promise<void>
+  /** Joins the run that answers now, and opens the path in it. Resolves with the new root id. */
+  join(path: string, message: string): Promise<string>
+}
+
+/** `pagePath` is where the server serves this page, with the token in it. */
+export function bridgeServer(
+  token: string,
+  fetcher: typeof fetch = fetch,
+  events: BridgeEvents = { stopped() {}, back() {} },
+  pagePath: () => string = () => location.pathname,
+): BridgeServer {
+  let current = token
+  let down = false
+  let renewing: Promise<void> | undefined
+
+  const stopped = (cause?: unknown) => {
+    if (!down) {
+      down = true
+      events.stopped()
+    }
+    return new StorageError('stopped', STOPPED_MESSAGE, { cause })
+  }
+  const answered = () => {
+    if (!down) return
+    down = false
+    events.back()
+  }
+
+  const call: BridgeServer['call'] = (endpoint, init = {}) => {
+    const headers = new Headers(init.headers)
+    headers.set(TOKEN_HEADER, current)
+    return fetcher(`${BASE}/${endpoint}`, { ...init, headers })
+  }
+
+  /** The answer of one attempt. A `failed` one had no answer, or an answer of a server that does not know this page. */
+  const attemptOnce = async (attempt: () => Promise<Response>): Promise<{ res: Response } | { failed: unknown }> => {
+    try {
+      const res = await attempt()
+      if (!res.ok) {
+        const code = await codeOf(res.clone())
+        if (isRestart(res.status, code)) return { failed: code }
+      }
+      return { res }
+    } catch (error) {
+      return { failed: error }
+    }
+  }
+
+  const probe = async () => {
+    let html = ''
+    try {
+      const res = await fetcher(pagePath(), { cache: 'no-store' })
+      if (res.ok && res.headers.get('Content-Type')?.startsWith('text/html')) html = await res.text()
+    } catch (error) {
+      throw stopped(error)
+    }
+    const next = tokenInPage(html)
+    if (next === undefined) throw stopped()
+    current = next
+  }
+
+  const server: BridgeServer = {
+    call,
+    async send(attempt, join) {
+      const joinFirst = down
+      if (joinFirst) await join()
+      let result = await attemptOnce(attempt)
+      if ('failed' in result && !joinFirst) {
+        await join()
+        result = await attemptOnce(attempt)
+      }
+      if ('failed' in result) throw stopped(result.failed)
+      answered()
+      return result.res
+    },
+    renew() {
+      renewing ??= probe().finally(() => {
+        renewing = undefined
+      })
+      return renewing
+    },
+    async join(path, message) {
+      await server.renew()
+      let res: Response
+      try {
+        res = await call('open', openRequest(path))
+      } catch (error) {
+        throw stopped(error)
+      }
+      if (!res.ok) {
+        const code = await codeOf(res)
+        if (code !== 'missing' && code !== 'not-a-folder') throw stopped()
+        answered()
+        throw new StorageError('folder', message)
+      }
+      const parsed = opened.safeParse(await res.json().catch(() => undefined))
+      if (!parsed.success) throw stopped()
+      return parsed.data.root
+    },
+  }
+  return server
+}
+
+const openRequest = (path: string): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ path }),
+})
+
+/**
+ * One folder the bridge has open. `path` is what the user typed, and `first` is what the server answered. When the server
+ * restarts, the folder opens its path in the new run by itself.
+ */
+export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<typeof opened>): Folder {
+  let root = first.root
+  const send = (endpoint: string, file: FileName, message: string, init?: RequestInit) =>
+    server.send(
+      () => server.call(`${endpoint}?${new URLSearchParams({ root, name: file }).toString()}`, init),
+      async () => {
+        root = await server.join(path, message)
+      },
+    )
   return {
-    name,
+    name: first.name,
     async permission() {
       return 'granted'
     },
     async stat(file) {
-      const res = await fetcher(url('stat', file), { headers })
+      const res = await send('stat', file, READ_FAILED)
       if (res.status === 404 && (await codeOf(res.clone())) === 'missing') return undefined
-      if (!res.ok) throw await refusal(res, 'Anatomy could not read the folder.', restarted)
+      if (!res.ok) throw await refusal(res, READ_FAILED)
       const parsed = stamped.safeParse(await res.json())
-      if (!parsed.success) throw new StorageError('folder', 'Anatomy could not read the folder.')
+      if (!parsed.success) throw new StorageError('folder', READ_FAILED)
       return parsed.data
     },
     async read(file) {
@@ -90,21 +229,16 @@ export function bridgeFolder(token: string, root: string, name: string, fetcher:
       const before = await this.stat(file)
       if (!before) return undefined
       checkReadSize(file, before.size)
-      const res = await fetcher(url('file', file), { headers })
+      const res = await send('file', file, READ_FAILED)
       if (res.status === 404 && (await codeOf(res.clone())) === 'missing') return undefined
-      if (!res.ok) throw await refusal(res, 'Anatomy could not read the folder.', restarted)
+      if (!res.ok) throw await refusal(res, READ_FAILED)
       const bytes = await res.arrayBuffer()
       const stamp: FileStamp = { lastModified: Number(res.headers.get('X-Anatomy-Modified') ?? before.lastModified), size: bytes.byteLength }
       return { text: new TextDecoder().decode(bytes), stamp }
     },
     async write(file, text) {
-      let res: Response
-      try {
-        res = await fetcher(url('file', file), { method: 'PUT', headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' }, body: text })
-      } catch (error) {
-        throw new StorageError('folder', 'Anatomy could not write to the folder.', { cause: error })
-      }
-      if (!res.ok) throw await refusal(res, 'Anatomy could not write to the folder.', restarted)
+      const res = await send('file', file, WRITE_FAILED, { method: 'PUT', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: text })
+      if (!res.ok) throw await refusal(res, WRITE_FAILED)
     },
   }
 }
@@ -116,36 +250,26 @@ const remembered = z.object({ bridgePath: z.string() })
  * Folders through the bridge. `ask` shows the user where to type a path. The path is kept in the browser database, so a
  * reload opens the same folder again without a question.
  */
-export function bridgeFolderAccess(token: string, ask: AskPath, fetcher: typeof fetch = fetch, onRestarted: () => void = () => {}): FolderAccess {
+export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: typeof fetch, events?: BridgeEvents, pagePath?: () => string): FolderAccess {
   const paths = new WeakMap<Folder, string>()
-  // The page is told once, however many requests fail after the restart.
-  let told = false
-  const restarted = () => {
-    if (told) return
-    told = true
-    onRestarted()
-  }
+  const server = bridgeServer(token, fetcher, events, pagePath)
 
   const open: OpenPath = async (path) => {
     let res: Response
     try {
-      res = await fetcher(`${BASE}/open`, {
-        method: 'POST',
-        headers: { [TOKEN_HEADER]: token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path }),
-      })
+      res = await server.send(() => server.call('open', openRequest(path)), server.renew)
     } catch {
-      return 'restarted'
+      return 'stopped'
     }
     if (!res.ok) {
       const code = await codeOf(res)
       // A path the server cannot take at all (a NUL byte, far too long) is no folder. Anything else it says means it is not the server this page came from.
       if (code === 'bad-request') return 'missing'
-      return code === 'missing' || code === 'not-a-folder' || code === 'not-absolute' ? code : 'restarted'
+      return code === 'missing' || code === 'not-a-folder' || code === 'not-absolute' ? code : 'stopped'
     }
     const parsed = opened.safeParse(await res.json().catch(() => undefined))
-    if (!parsed.success) return 'restarted'
-    const folder = bridgeFolder(token, parsed.data.root, parsed.data.name, fetcher, restarted)
+    if (!parsed.success) return 'stopped'
+    const folder = bridgeFolder(server, path, parsed.data)
     paths.set(folder, path)
     return folder
   }

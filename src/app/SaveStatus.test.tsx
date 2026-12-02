@@ -74,7 +74,12 @@ describe('the save status', () => {
     expect(screen.getByRole('button', { name: 'Download a copy' })).toBeInTheDocument()
 
     // A failure that needs the person first.
-    view.rerender(tree(failed('restarted')))
+    view.rerender(tree(failed('unavailable')))
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+
+    // A server that stopped may be back by now, so the button is there.
+    view.rerender(tree(failed('stopped')))
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Anatomy stopped. Start it again.')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 })

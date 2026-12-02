@@ -151,35 +151,97 @@ test('every request of the page goes to 127.0.0.1, and no console error is left 
 })
 
 test.describe('a server that restarted', () => {
-  /** The server makes a new token when it starts, so a page served before that sends a token it no longer knows. */
-  async function restartServer(page: Page) {
-    await page.route('**/__anatomy/bridge/**', (route) =>
-      route.continue({ headers: { ...route.request().headers(), 'x-anatomy-bridge': 'a-token-of-the-old-run' } }),
-    )
+  /** A token of a later run. It is as long as a real one. */
+  const NEXT = 'b'.repeat(64)
+  const STOPPED = 'Anatomy stopped. Start it again and keep this page open.'
+
+  /** The server as this page sees it. It stays up for the tests that run next to this one, so a stop and a restart are played. */
+  async function server(page: Page) {
+    const token = (await page.locator('meta[name="anatomy-bridge"]').getAttribute('content'))!
+    let run: 'first' | 'stopped' | 'second' = 'first'
+    await page.route('**/__anatomy/bridge/**', async (route) => {
+      if (run === 'first') return route.continue()
+      if (run === 'stopped') return route.abort()
+      const sent = route.request().headers()['x-anatomy-bridge']
+      // The second run knows only its own token, which is the real one behind another name.
+      const known = sent === NEXT ? token : 'a-token-of-the-first-run'
+      return route.continue({ headers: { ...route.request().headers(), 'x-anatomy-bridge': known } })
+    })
+    await page.route('/', async (route) => {
+      if (run === 'first' || route.request().resourceType() !== 'fetch') return route.continue()
+      if (run === 'stopped') return route.abort()
+      const response = await route.fetch()
+      return route.fulfill({ response, body: (await response.text()).replace(token, NEXT) })
+    })
+    return {
+      stop: () => void (run = 'stopped'),
+      restart: () => void (run = 'second'),
+    }
   }
 
-  test('the next save tells the user once to reload, and Send says the same', async ({ page }, testInfo) => {
+  async function withServer(page: Page, testInfo: TestInfo) {
     const { project } = await makeProject(testInfo)
     await openByPath(page, project)
     await opened(page)
-    await addNote(page, 'Saved before the restart')
-    await expect.poll(() => diskText(join(project, '.anatomy', 'layer.json'))).toContain('Saved before the restart')
-    await restartServer(page)
-    await addNote(page, 'Written after the restart')
-    const notice = page.getByRole('status', { name: 'Notice' })
-    await expect(notice).toHaveText(/Anatomy was restarted\. Reload this page\./)
-    await expect(page.getByRole('alert').filter({ hasText: 'Not saved' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
-    // Dismissed once, it stays dismissed: the failed Send below does not bring it back.
-    await notice.getByRole('button', { name: 'Dismiss' }).click()
-    await page
-      .getByRole('banner')
-      .getByRole('button', { name: /^Send to agent/ })
-      .click()
-    const popover = page.getByRole('dialog', { name: 'Send to agent' })
-    await popover.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(popover.getByRole('alert')).toHaveText('Anatomy was restarted. Reload this page.')
-    await expect(notice).toHaveCount(0)
-    expect(await diskText(join(project, '.anatomy', 'layer.json'))).not.toContain('Written after the restart')
+    const layer = join(project, '.anatomy', 'layer.json')
+    await addNote(page, 'ALPHA before')
+    await expect.poll(() => diskText(layer)).toContain('ALPHA before')
+    return { layer, run: await server(page) }
+  }
+  const notice = (page: Page) => page.getByRole('status', { name: 'Notice' })
+  const notSaved = (page: Page) => page.getByRole('alert').filter({ hasText: 'Not saved' })
+
+  test('what the user adds while the server is stopped is written when it is back, with no reload', async ({ page }, testInfo) => {
+    const { layer, run } = await withServer(page, testInfo)
+    run.stop()
+    await addNote(page, 'BRAVO while stopped')
+    await expect(notice(page)).toContainText(STOPPED)
+    await expect(notSaved(page).getByRole('button', { name: 'Try again' })).toBeVisible()
+    expect(await diskText(layer)).not.toContain('BRAVO while stopped')
+    run.restart()
+    await expect.poll(() => diskText(layer)).toContain('BRAVO while stopped')
+    await expect(page.getByText('Anatomy is back. Your work is saved.')).toBeVisible()
+    await expect(notice(page)).toHaveCount(0)
+    await expect(notSaved(page)).toHaveCount(0)
+    await page.reload()
+    await opened(page)
+    await expect(page.getByRole('complementary').getByText('BRAVO while stopped').first()).toBeVisible()
+  })
+
+  test('a restart that the page never saw is silent', async ({ page }, testInfo) => {
+    const { layer, run } = await withServer(page, testInfo)
+    run.restart()
+    await addNote(page, 'BRAVO after')
+    await expect.poll(() => diskText(layer)).toContain('BRAVO after')
+    await expect(notice(page)).toHaveCount(0)
+    await expect(notSaved(page)).toHaveCount(0)
+  })
+
+  test('a failed save has room in a narrow top bar', async ({ page }, testInfo) => {
+    const { run } = await withServer(page, testInfo)
+    run.stop()
+    await addNote(page, 'BRAVO while stopped')
+    await expect(notSaved(page)).toBeVisible()
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const trail = page.getByRole('navigation', { name: 'Breadcrumb' })
+    await expect(trail.getByText('URL shortener: create and open a short link')).toBeHidden()
+    const left = (await trail.boundingBox())!
+    const right = (await notSaved(page).boundingBox())!
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x)
+    run.restart()
+    await expect(trail.getByText('URL shortener: create and open a short link')).toBeVisible()
+  })
+
+  test('a page that closes with unsaved work asks first', async ({ page }, testInfo) => {
+    const { run } = await withServer(page, testInfo)
+    run.stop()
+    await addNote(page, 'BRAVO while stopped')
+    await expect(notSaved(page)).toBeVisible()
+    const asked = page.waitForEvent('dialog')
+    await page.close({ runBeforeUnload: true })
+    const dialog = await asked
+    expect(dialog.type()).toBe('beforeunload')
+    await dialog.dismiss()
+    await expect(page.getByRole('complementary').getByText('BRAVO while stopped').first()).toBeVisible()
   })
 })
