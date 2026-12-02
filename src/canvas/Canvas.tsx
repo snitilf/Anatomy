@@ -80,7 +80,7 @@ import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, Label
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { forgetOpener, selectQuietly } from '../app/drawerFocus'
 import { bundleSelection } from '../app/state'
-import { onMid, usePhone } from '../app/usePhone'
+import { onMid } from '../app/useMid'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
 import { bundleWords, type BundleWords } from './bundleWords'
 import { bundleGroups, linesOf } from './bundles'
@@ -732,16 +732,15 @@ export function Canvas() {
       const { limits, room, viewport } = framing(options)
       return clampViewport(viewport, limits, room)
     }
-    const show: CameraApi['show'] = (box, { padding = 0.25, maxZoom = 1, upper = false } = {}) => {
+    const show: CameraApi['show'] = (box, { padding = 0.25, maxZoom = 1 } = {}) => {
       const flow = flowRef.current
       if (!flow) return false
-      const room = size()
-      const area = upper ? { ...room, height: room.height / 2, bottom: 0 } : room
+      const area = size()
       if (boxInView(flow.getViewport(), area, box)) return false
       release()
       last.fitted = undefined
       heading.current = undefined
-      // Set directly: placing it would center a board that fits the map on the whole map, under the sheet.
+      // Set directly: placing it would center a board that fits the map on the whole map, under the drawer.
       void flow.setViewport(frameViewport(current(), area, { box, padding, maxZoom }), { duration: 0 })
       return true
     }
@@ -1073,9 +1072,8 @@ export function Canvas() {
     (b: Bundle): BundleWords => (board ? bundleWords(board, proposals ?? [], b) : { first: '', second: '', way: 'both', title: '', tag: '', spoken: '' }),
     [board, proposals],
   )
-  const phone = usePhone()
-  // A walkthrough and a phone show the map as it is: the phone has no tool bar to put a tool down with.
-  const activeTool = step || phone ? 'select' : tool
+  // A walkthrough shows the map as it is.
+  const activeTool = step ? 'select' : tool
   /** A bundle opens as a bundle, and one that holds a single connection opens that connection, at a zoom where it reads. */
   const openBundle = useCallback(
     (b: Bundle) => {
@@ -1086,10 +1084,9 @@ export function Canvas() {
         return
       }
       dispatch({ type: 'select', selection: { type: only.mine ? 'link' : 'relationship', id: only.id } })
-      // The sheet of a phone covers the lower half of the map.
-      requestAnimationFrame(() => frameConnection(camera, camera.rectOf(only.from), camera.rectOf(only.to), phone ? 0.5 : 0))
+      requestAnimationFrame(() => frameConnection(camera, camera.rectOf(only.from), camera.rectOf(only.to)))
     },
-    [board, links, reconnects, dispatch, camera, phone],
+    [board, links, reconnects, dispatch, camera],
   )
   const lineCount = (board?.relationships.length ?? 0) + (links?.length ?? 0)
   const crowded = lineCount > CROWDED_LINES || (board !== undefined && lineCount > board.components.length * CROWDED_RATIO)
@@ -1165,10 +1162,10 @@ export function Canvas() {
     },
     [saveKeyMoves],
   )
-  // Tools come back to Select when a walkthrough starts, and when the window becomes a phone.
+  // Tools come back to Select when a walkthrough starts.
   useEffect(() => {
-    if ((step || phone) && chosenTool !== 'select') uiApi.setTool('select')
-  }, [step, phone, chosenTool, uiApi])
+    if (step && chosenTool !== 'select') uiApi.setTool('select')
+  }, [step, chosenTool, uiApi])
 
   const [connecting, setConnecting] = useState(false)
   const connectEndedAt = useRef(-Infinity)
@@ -1721,7 +1718,7 @@ export function Canvas() {
               onDone={onTyped}
             />
           )}
-          {!step && !phone && <Toolbar />}
+          {!step && <Toolbar />}
           <SpaceHand />
           <ZoomBar />
           <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />

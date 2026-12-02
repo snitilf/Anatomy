@@ -87,7 +87,7 @@
   box-shadow: none;
 }
 
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse) {
   .top {
     min-height: 44px;
   }

@@ -124,9 +124,3 @@
   color: var(--danger);
   font-size: var(--text-sm);
 }
-
-@media (max-width: 760px) {
-  .body {
-    padding: var(--space-3) var(--space-4) var(--space-4);
-  }
-}

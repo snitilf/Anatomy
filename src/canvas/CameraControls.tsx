@@ -3,14 +3,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
-import { hasRememberedView, writeHash } from '../app/view'
-import { usePhone } from '../app/usePhone'
+import { hasRememberedView } from '../app/view'
 import type { Rect } from '../layout/geometry'
-import { backInLimits, boxInView, frameViewport, freeWidth, shiftBesideDrawer, uncoveredArea, viewportFor, zoomAround, type Limits } from './camera'
+import { backInLimits, boxInView, freeWidth, shiftBesideDrawer, uncoveredArea, viewportFor, zoomAround, type Limits } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
-import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, labelStep, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
+import { detailFor, FAR_EXIT, labelScale, labelStep, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step whose targets are out of view. */
 const STEP_MS = 300
@@ -82,13 +81,10 @@ export function KeepSelectionInView({
   rectOf: (id: string) => Rect | undefined
   held: boolean
 }) {
-  const { selection, board, playing } = useAppStore(useShallow((s) => ({ selection: s.selection, board: s.board, playing: s.walkthrough !== undefined })))
+  const { selection, board } = useAppStore(useShallow((s) => ({ selection: s.selection, board: s.board })))
   const flow = useReactFlow()
   const camera = useCamera()
   const width = useStore((s) => s.width)
-  const height = useStore((s) => s.height)
-  const phone = usePhone()
-  const stop = useUi((u) => u.sheet)
   const drawer = useUi((u) => u.drawer)
   const previous = useRef<string | undefined>(undefined)
   // Moving the view under a card in hand would move it away from the pointer.
@@ -96,19 +92,15 @@ export function KeepSelectionInView({
   useLayoutEffect(() => {
     holding.current = held
   }, [held])
-  /** The selection that was picked on the map, which the sheet coming up does not move the view for. */
+  /** The selection that was picked on the map, which the drawer opening does not move the view for. */
   const pickedKey = useRef<string | undefined>(undefined)
   const key = selection && selection.type !== 'board' ? `${selection.type}:${selection.id}` : undefined
-  // On a phone the sheet covers the lower half of the map once a selection raises it, so the part has to sit in the upper half.
-  const covered = phone && !playing && stop !== 2
 
-  /** Moves the camera so the selection shows in the part of the map that is not under the sheet. */
+  /** Moves the camera so the selection shows in the part of the map that is not under the drawer. */
   const reveal = useCallback(
     (picked: boolean) => {
       if (!selection || selection.type === 'board' || !board || holding.current) return
-      const size = camera.size()
-      // The controls at the bottom of the map sit under the sheet, so the half above it has none.
-      const area = covered ? { ...size, height: size.height / 2, bottom: 0 } : size
+      const area = camera.size()
       const narrow = width > 0 && width < 600
       if (selection.type === 'relationship') {
         const r = board.relationships.find((x) => x.id === selection.id)
@@ -120,34 +112,26 @@ export function KeepSelectionInView({
           if (next) camera.move(next, prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
           return
         }
-        if (!covered) {
-          camera.frame({ box: ends, padding: 0.25, maxZoom: 0.9 })
-          return
-        }
-        // Both ends fit in the part of the map above the sheet, at any zoom the limits allow.
-        // Set directly: `move` would center a board that fits in the map on the whole map, under the sheet.
-        void flow.setViewport(frameViewport(camera.limits(), area, { box: ends, padding: 0.25, maxZoom: 0.9 }), { duration: 0 })
+        camera.frame({ box: ends, padding: 0.25, maxZoom: 0.9 })
         return
       }
       if (selection.type === 'bundle') {
         const ends = box([blockRect(board, rectOf, selection.a), blockRect(board, rectOf, selection.b)].filter((x): x is Rect => x !== undefined))
         if (!ends || !narrow) return
-        // Both ends in the part of the map above the sheet, as for a connection.
-        if (!covered) camera.frame({ box: ends, padding: 0.12, maxZoom: 1 })
-        else void flow.setViewport(frameViewport(camera.limits(), area, { box: ends, padding: 0.12, maxZoom: 1 }), { duration: 0 })
+        camera.frame({ box: ends, padding: 0.12, maxZoom: 1 })
         return
       }
       const node = rectOf(selection.id)
       if (!node) return
       const { x, zoom } = flow.getViewport()
-      // A card picked on the map is under the pointer already, so the view stays put, even where the sheet covers it.
+      // A card picked on the map is under the pointer already, so the view stays put.
       // Only a card under the sidebar drawer moves.
       if (selection.type === 'component' && picked && (node.x + node.width) * zoom + x <= freeWidth(area)) return
       const next = viewportFor(flow.getViewport(), area, node, narrow)
       // The card glides left as the drawer slides in, one motion for the two.
       if (next) camera.move(next, !area.right || prefersStillness() || lastInputWasKeyboard() ? 0 : DRAWER_MS)
     },
-    [selection, board, camera, flow, width, covered, rectOf],
+    [selection, board, camera, flow, width, rectOf],
   )
 
   useEffect(() => {
@@ -159,12 +143,6 @@ export function KeepSelectionInView({
     reveal(picked)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `reveal` follows the size of the map, which does not start a reveal of its own
   }, [key, selection, takePicked])
-
-  // The sheet coming up to half over a part that is already selected.
-  useEffect(() => {
-    if (phone && stop === 1 && pickedKey.current !== key) reveal(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new reveal starts only when the sheet stop or its height changes
-  }, [phone, stop, height])
 
   // The sidebar drawer opening over a part that is already selected.
   useEffect(() => {
@@ -202,7 +180,6 @@ export function Camera({
   const camera = useCamera()
   const flow = useReactFlow()
   const ui = useUiApi()
-  const phone = usePhone()
   const boardId = useAppStore((s) => s.board?.id)
   const map = useStore((s) => s.domNode)
   const width = useStore((s) => s.width)
@@ -295,15 +272,8 @@ export function Camera({
     // A walkthrough that started with the board, before the map had a size, is framed now, at once: the opening has no glide.
     shown.current = latest.current.stepKey
     if (shown.current !== undefined) fit(false, true)
-    // On a phone, a board opened for the first time whose whole is in the far view opens on the Overview, which lists
-    // everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
-    const overview = phone && boardId !== undefined && stepKey === undefined && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
-    if (overview) {
-      ui.setViewState('overview')
-      writeHash('overview', false, boardId)
-    }
     // Says which view the first frame chose, so a test waits on that and never on a clock.
-    if (!map.hasAttribute('data-opened')) map.setAttribute('data-opened', overview ? 'overview' : ui.store.getState().view)
+    if (!map.hasAttribute('data-opened')) map.setAttribute('data-opened', ui.store.getState().view)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the first frame decides
   }, [map, width, height, fit])
 

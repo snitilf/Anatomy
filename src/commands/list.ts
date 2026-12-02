@@ -67,7 +67,7 @@ import { type Deleted, deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { enterDrawer, leaveDrawer } from '../app/drawerFocus'
 import { sidebarShown } from '../app/ui'
-import { onMid, onPhone } from '../app/usePhone'
+import { onMid } from '../app/useMid'
 import type { Tool } from '../whiteboard/tools'
 import type { Command, CommandContext } from './types'
 
@@ -119,11 +119,9 @@ export const reviewRow = (id: string) => document.querySelector<HTMLElement>(`[d
  * as both ends of a connection on a wide screen, or a drawing, is then framed.
  */
 export function frontReviewCard(c: CommandContext, id: string) {
-  // A closed sidebar opens for the step, and so do an Answers group the user closed and a lowered phone sheet, so the
-  // card is shown and can take the focus.
+  // A closed sidebar opens for the step, and so does an Answers group the user closed, so the card is shown and can take the focus.
   if (!sidebarShown(c.ui, onMid())) c.uiApi.setSidebarOpen(true)
   if (c.ui.groups.answers === false) c.uiApi.setGroup('answers', true)
-  if (!c.ui.sheet && onPhone()) c.uiApi.setSheet(1)
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       const row = reviewRow(id)
@@ -134,9 +132,7 @@ export function frontReviewCard(c: CommandContext, id: string) {
       requestAnimationFrame(() => {
         const { selection } = c.store?.getState() ?? c.state
         const box = selection && c.camera?.boxOf(selection)
-        // On a phone the sheet covers the lower half of the map, unless it is pulled all the way up. No walkthrough
-        // plays while the step is on, so the sheet is not lowered for one.
-        if (box) c.camera?.show(box, { upper: onPhone() && c.uiApi.store.getState().sheet !== 2 })
+        if (box) c.camera?.show(box)
       })
     }),
   )
@@ -196,8 +192,7 @@ const tool = (id: Tool, label: string, icon: Command['icon'], key: string, keywo
   icon,
   keys: [key],
   keywords: ['whiteboard', 'draw', ...keywords],
-  // A phone is for reading and answering: it has no tool bar, so a tool picked there could not be put down again.
-  visible: (c) => hasBoard(c) && !playing(c) && onMap(c) && !onPhone(),
+  visible: (c) => hasBoard(c) && !playing(c) && onMap(c),
   checked: (c) => c.ui.tool === id,
   run: (c) => {
     c.uiApi.setEditing(undefined)
@@ -677,7 +672,6 @@ export const COMMANDS: readonly Command[] = [
     keys: [']'],
     keywords: ['panel', 'details'],
     visible: hasBoard,
-    available: () => !onPhone(),
     run: (c) => {
       if (onMid()) (c.ui.drawer ? leaveDrawer : enterDrawer)()
       c.uiApi.toggleSidebar()
@@ -724,7 +718,6 @@ export const COMMANDS: readonly Command[] = [
     icon: Percent,
     keys: ['Shift+Digit0', 'Mod+0'],
     visible: (c) => hasBoard(c) && onMap(c),
-    available: () => !onPhone(),
     run: (c) => c.camera?.zoom('reset'),
   },
   {
@@ -734,7 +727,6 @@ export const COMMANDS: readonly Command[] = [
     icon: Plus,
     keys: ['+', 'Mod+='],
     visible: (c) => hasBoard(c) && onMap(c),
-    available: () => !onPhone(),
     run: (c) => c.camera?.zoom('in'),
   },
   {
@@ -744,7 +736,6 @@ export const COMMANDS: readonly Command[] = [
     icon: Minus,
     keys: ['-', 'Mod+-'],
     visible: (c) => hasBoard(c) && onMap(c),
-    available: () => !onPhone(),
     run: (c) => c.camera?.zoom('out'),
   },
   {
@@ -754,7 +745,6 @@ export const COMMANDS: readonly Command[] = [
     icon: Spline,
     keywords: ['legend'],
     visible: (c) => hasBoard(c) && onMap(c),
-    available: () => !onPhone(),
     run: (c) => c.uiApi.setLineKeyOpen(true),
   },
   ...TOOLS,

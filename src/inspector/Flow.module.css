@@ -119,9 +119,3 @@
   border-color: var(--accent);
   box-shadow: var(--ring);
 }
-
-@media (max-width: 760px) {
-  .input {
-    font-size: 16px;
-  }
-}

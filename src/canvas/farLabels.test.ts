@@ -223,7 +223,7 @@ describe('where a group name goes in the far view', () => {
   })
 
   it('keeps a hidden name at least as wide as a cut name while it has focus', () => {
-    // The boxed-in group of the test above, as narrow as a group of one column, at a phone's scale.
+    // The boxed-in group of the test above, as narrow as a group of one column, at a high scale.
     for (const scale of [5, 6]) {
       const groups = [group('top', 0, 0, 'Group', 272), group('g', 0, 320, 'A long name for a group of parts', 272), group('under', 0, 640, 'Group', 272)]
       const tiles = [{ x: 0, y: 322, width: 272, height: 296 }]

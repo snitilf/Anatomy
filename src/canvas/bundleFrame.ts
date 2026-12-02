@@ -37,19 +37,13 @@ export function frameBundle(camera: Camera, board: Board, a: string, b: string):
 
 /**
  * Frames one connection so its text reads. Both ends when they fit at a zoom that leaves the far view, else the part it
- * leaves from, at a readable zoom. `covered` is the share of the map's height that a sheet hides from the bottom.
+ * leaves from, at a readable zoom.
  */
-export function frameConnection(camera: Camera, from: Rect | undefined, to: Rect | undefined, covered = 0): void {
+export function frameConnection(camera: Camera, from: Rect | undefined, to: Rect | undefined): void {
   const both = boundsOf([from, to])
-  const size = camera.size()
-  // Above a sheet, the controls at the bottom of the map are under the sheet.
-  const area = { ...size, height: size.height * (1 - covered), ...(covered > 0 ? { bottom: 0 } : {}) }
-  const show = (options: Frame) => {
-    if (covered === 0) camera.frame(options, glide())
-    else camera.move(frameViewport(camera.limits(), area, options), glide())
-  }
+  const show = (options: Frame) => camera.frame(options, glide())
   const wide: Frame = { padding: 0.25, maxZoom: 1 }
-  if (both && frameViewport(camera.limits(), area, { ...wide, box: both }).zoom >= FAR_EXIT) {
+  if (both && frameViewport(camera.limits(), camera.size(), { ...wide, box: both }).zoom >= FAR_EXIT) {
     show({ ...wide, box: both })
     return
   }

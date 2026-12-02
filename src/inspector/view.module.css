@@ -718,13 +718,6 @@ ul.bleed {
   }
 }
 
-@media (max-width: 760px) {
-  .input,
-  .textarea {
-    font-size: 16px;
-  }
-}
-
 .clip {
   display: block;
   min-width: 0;

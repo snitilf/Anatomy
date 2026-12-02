@@ -159,15 +159,12 @@ describe('where focus goes when the lesson closes', () => {
     expect(landed).toHaveTextContent('overview row')
   })
 
-  it('skips a row in the phone sheet at its lowest stop, a hidden row, and a row with no box', async () => {
+  it('skips a hidden row and a row with no box', async () => {
     const { ui, wrap } = setup()
     const landed = await closeAndLand(
       wrap,
       ui,
       <>
-        <section data-stop="0">
-          <button data-lesson-opener={PART}>low sheet row</button>
-        </section>
         <div hidden>
           <button data-lesson-opener={PART}>hidden row</button>
         </div>
@@ -177,12 +174,12 @@ describe('where focus goes when the lesson closes', () => {
         <div data-nobox="">
           <button data-lesson-opener={PART}>no box row</button>
         </div>
-        <section data-stop="1">
-          <button data-lesson-opener={PART}>half sheet row</button>
+        <section>
+          <button data-lesson-opener={PART}>shown row</button>
         </section>
       </>,
     )
-    expect(landed).toHaveTextContent('half sheet row')
+    expect(landed).toHaveTextContent('shown row')
   })
 
   it('takes the panel heading, not the Details tab, when the row is gone', async () => {
@@ -196,19 +193,6 @@ describe('where focus goes when the lesson closes', () => {
       </aside>,
     )
     expect(landed.tagName).toBe('H2')
-  })
-
-  it('takes the sheet header when the sheet is at its lowest stop and the row is gone', async () => {
-    const { ui, wrap } = setup()
-    const landed = await closeAndLand(
-      wrap,
-      ui,
-      <section data-testid="inspector" data-stop="0">
-        <button>Sheet header</button>
-        <h2 tabIndex={-1}>Permission check</h2>
-      </section>,
-    )
-    expect(landed).toHaveTextContent('Sheet header')
   })
 
   it('skips an inert sidebar and goes to the Overview', async () => {

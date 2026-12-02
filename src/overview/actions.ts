@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStoreApi } from '../app/store'
 import { useUiApi } from '../app/ui'
-import { usePhone } from '../app/usePhone'
 import { showView } from '../app/viewActions'
 import { commandById } from '../commands/list'
 import { useCommands } from '../commands/context'
@@ -23,7 +22,6 @@ export function useOverviewActions(boardId: string): OverviewActions {
   const store = useAppStoreApi()
   const ui = useUiApi()
   const { run, context } = useCommands()
-  const phone = usePhone()
   return useMemo(() => {
     const leave = (row: string) => {
       overviewMemory(boardId).row = row
@@ -35,8 +33,6 @@ export function useOverviewActions(boardId: string): OverviewActions {
         dispatch({ type: 'select', selection })
         ui.setSidebarOpen(true)
         ui.setTab('details')
-        // On a phone the map's own framing keeps the selection above the sheet, so it is left to do that.
-        if (phone) return
         // After the map is in front and has drawn the selection.
         requestAnimationFrame(() => {
           if (store.getState().selection) run(commandById(selection.type === 'bundle' ? 'zoom.bundle' : 'zoom.selection'))
@@ -46,7 +42,6 @@ export function useOverviewActions(boardId: string): OverviewActions {
         leave(row)
         ui.setSidebarOpen(true)
         ui.setTab('review')
-        if (ui.store.getState().sheet === 0) ui.setSheet(1)
         requestAnimationFrame(() => {
           const groups = document.querySelectorAll<HTMLElement>('[data-scroll] section[aria-label]')
           for (const g of groups) if (g.getAttribute('aria-label') === groupTitle) g.scrollIntoView({ block: 'start' })
@@ -57,5 +52,5 @@ export function useOverviewActions(boardId: string): OverviewActions {
         context().shell.playWalkthrough(id)
       },
     }
-  }, [boardId, dispatch, store, ui, run, context, phone])
+  }, [boardId, dispatch, store, ui, run, context])
 }

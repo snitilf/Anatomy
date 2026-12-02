@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ChevronLeft } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { forgetOpener, takeQuiet } from '../app/drawerFocus'
@@ -8,7 +8,7 @@ import { Segmented, type SegmentedOption } from '../app/Segmented'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { SIDEBAR, useUi, useUiApi } from '../app/ui'
-import { useMid, usePhone } from '../app/usePhone'
+import { useMid } from '../app/useMid'
 import { findItem } from '../layer/edits'
 import type { Layer, Target } from '../layer/model'
 import type { Board } from '../board/schema'
@@ -20,7 +20,6 @@ import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
 import { Composer } from './notes'
 import { Review, ReviewFooter } from './Review'
-import { Sheet } from './Sheet'
 import { useSpotlightReset } from './spotlight'
 import styles from './Sidebar.module.css'
 import { LinkView, MarkView, ProposalView } from './YoursViews'
@@ -69,7 +68,7 @@ function Details() {
 }
 
 /** The pinned header row (40px), the scrollable content, and the pinned composer or review footer. */
-function Body({ header }: { header?: ReactNode }) {
+function Body() {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const ui = useUiApi()
@@ -161,7 +160,6 @@ function Body({ header }: { header?: ReactNode }) {
   )
   return (
     <PanelContext.Provider value={panel}>
-      {header}
       <div className={styles.top}>
         <div className={styles.where}>
           {canBack ? (
@@ -275,16 +273,12 @@ function DrawerFollowsSelection() {
   return null
 }
 
-/** The right sidebar on a wide screen, a drawer over the map at mid width, and a bottom sheet on a phone. It is the same on the Map and on the Overview. */
+/** The right sidebar on a wide screen, and a drawer over the map below it. It is the same on the Map and on the Overview. */
 export function Sidebar() {
   const open = useUi((u) => u.sidebar.open)
   const drawer = useUi((u) => u.drawer)
   const instant = useUi((u) => u.drawerInstant)
-  const phone = usePhone()
   const mid = useMid()
-  // On a phone the Overview still covers the screen, so the sheet stays mounted but out of reach.
-  const behindSheet = useUi((u) => u.view === 'overview')
-  if (phone) return <Sheet renderBody={(header) => <Body header={header} />} inert={behindSheet} />
   if (mid)
     return (
       <aside

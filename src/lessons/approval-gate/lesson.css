@@ -203,22 +203,3 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-
-@media (max-width: 560px) {
-  .ag-map > div {
-    grid-template-columns: 1fr;
-  }
-
-  .ag-controls .ag-spacer {
-    display: none;
-  }
-
-  .ag .iso-svg {
-    width: 118%;
-    margin-left: -9%;
-  }
-
-  .ag .iso-stage {
-    overflow: hidden;
-  }
-}

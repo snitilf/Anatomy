@@ -5,7 +5,7 @@ import { useAppStore } from './store'
 import { useUi, useUiApi } from './ui'
 
 /**
- * The one place a lesson dialog is drawn. The open lesson lives in the UI state, so the sidebar turning into the phone sheet,
+ * The one place a lesson dialog is drawn. The open lesson lives in the UI state, so the sidebar turning into a drawer,
  * or the page changing, does not close it or start its run again.
  * It stays open while the current board still has the part that opened it, with that lesson.
  * When it closes, focus goes back to the row that opened it as that row stands now, or to the best place that can take it.

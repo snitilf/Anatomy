@@ -4,8 +4,6 @@ import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
-import { useUi } from '../app/ui'
-import { usePhone } from '../app/usePhone'
 import type { Board } from '../board/schema'
 import { MANUAL_PREFIX } from '../canvas/buildGraph'
 import { frameConnection } from '../canvas/bundleFrame'
@@ -65,8 +63,6 @@ export function BundleView({ board, a, b }: { board: Board; a: string; b: string
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const { choose } = usePanel()
   const { context } = useCommands()
-  const phone = usePhone()
-  const stop = useUi((u) => u.sheet)
   const links = layer?.links
   const reconnects = layer?.reconnects
   const made = layer?.proposals
@@ -79,12 +75,12 @@ export function BundleView({ board, a, b }: { board: Board; a: string; b: string
   const words = bundleWords(board, proposals, pair)
   const rows = rowsOf(board, layer, pair.connectionIds)
   const name = (id: string) => partName(board, id, proposals) ?? id
-  /** Opens the connection: selects it and frames it so its text reads. On a phone the sheet hides the lower half. */
+  /** Opens the connection: selects it and frames it so its text reads. */
   const open = (row: Row) => {
     choose(row.select)
     requestAnimationFrame(() => {
       const camera = context().camera
-      if (camera) frameConnection(camera, camera.rectOf(row.from), camera.rectOf(row.to), phone && stop === 1 ? 0.5 : 0)
+      if (camera) frameConnection(camera, camera.rectOf(row.from), camera.rectOf(row.to))
     })
   }
   return (

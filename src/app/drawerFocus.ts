@@ -1,4 +1,4 @@
-import { onMid } from './usePhone'
+import { onMid } from './useMid'
 
 /** The control that opened the drawer, so Escape can give focus back to it. */
 let opener: HTMLElement | null = null

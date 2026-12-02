@@ -195,28 +195,3 @@
   top: 4px;
   right: 4px;
 }
-
-@media (max-width: 760px) {
-  .trigger {
-    gap: 4px;
-    min-width: 66px;
-    padding: 0 6px;
-  }
-
-  .long {
-    display: none;
-  }
-
-  /* The word says it, and the narrow button keeps its room for the top bar's other controls. */
-  .trigger[data-waiting] svg {
-    display: none;
-  }
-
-  .short {
-    display: inline;
-  }
-
-  .panel {
-    width: calc(100vw - 16px);
-  }
-}

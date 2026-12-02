@@ -26,9 +26,9 @@ export interface Camera {
   heading(): Viewport | undefined
   /**
    * Frames a box at once when any of it is off the free part of the map, and leaves a box that shows whole alone.
-   * `upper` frames it in the upper half, above a phone's sheet. Returns whether the camera moved.
+   * Returns whether the camera moved.
    */
-  show(box: Rect, options?: { padding?: number; maxZoom?: number; upper?: boolean }): boolean
+  show(box: Rect, options?: { padding?: number; maxZoom?: number }): boolean
   /**
    * Keeps a fitted view fitted: while the view is still the last whole-board frame and nothing else has moved the camera
    * since, frames the whole board again when the map has a new size, or always while the board is still `opening`.

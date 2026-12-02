@@ -44,27 +44,9 @@
   display: contents;
 }
 
-/* A touch screen with the drawer open: the 44px buttons leave room for the zoom steps only by dropping them, as on a phone. */
+/* A touch screen with the drawer open: the 44px buttons leave room for the zoom steps only by dropping them. */
 @media (pointer: coarse) {
   :global([data-drawer-open]) .steps {
-    display: none;
-  }
-}
-
-/* Phone: the sheet covers the bottom of the map, so the bar sits above its lowest stop and shows undo, redo, and fit. */
-@media (max-width: 760px) {
-  .dock {
-    left: 8px;
-    bottom: calc(var(--sheet-peek, 64px) + 8px);
-  }
-
-  .steps,
-  .key {
-    display: none;
-  }
-
-  /* The walkthrough bar takes the bottom of the map while it plays. */
-  :global([data-playing]) .dock {
     display: none;
   }
 }

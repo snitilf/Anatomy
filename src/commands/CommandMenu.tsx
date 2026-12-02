@@ -5,7 +5,6 @@ import { focusInstead } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
 import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
-import { usePhone } from '../app/usePhone'
 import { formatKeys } from './keys'
 import { boardCommands, COMMANDS, isEnabled, isListed } from './list'
 import { useCommands } from './context'
@@ -13,22 +12,9 @@ import styles from './CommandMenu.module.css'
 import { SELECTION_COMMANDS, selectionName } from './selectionSection'
 import { GROUP_ORDER, type Command, type CommandContext } from './types'
 
-function Row({
-  command,
-  ctx,
-  onRun,
-  phone,
-  inContext = false,
-}: {
-  command: Command
-  ctx: CommandContext
-  onRun: (c: Command) => void
-  phone: boolean
-  inContext?: boolean
-}) {
+function Row({ command, ctx, onRun, inContext = false }: { command: Command; ctx: CommandContext; onRun: (c: Command) => void; inContext?: boolean }) {
   const Icon = command.icon
-  // A phone has no keys to press.
-  const keys = phone ? undefined : command.keys?.[0]
+  const keys = command.keys?.[0]
   const checked = command.checked?.(ctx) ?? false
   return (
     <Cmdk.Item
@@ -68,15 +54,14 @@ function filter(_value: string, search: string, keywords?: string[]): number {
 const FOCUS_WAIT_MS = 600
 
 /**
- * After a part or a connection is picked by name, focus goes to what now describes it: the heading of the sidebar (the
- * sheet on a phone), or the item on the map when that heading does not come on screen. A menu opened from the keyboard
- * has no control to give focus back to, so focus would otherwise fall to the page and the next Tab would start from the top.
- * The panel renders the new selection a few frames later, and a phone raises its sheet, so the heading is waited for.
+ * After a part or a connection is picked by name, focus goes to what now describes it: the heading of the sidebar, or the item on the map when that heading does not come on screen.
+ * A menu opened from the keyboard has no control to give focus back to, so focus would otherwise fall to the page and the next Tab would start from the top.
+ * The panel renders the new selection a few frames later, so the heading is waited for.
  */
 function focusChosen(id: string | undefined, since = performance.now()) {
   const active = document.activeElement
   if (active && active !== document.body) return
-  // The sidebar is an aside on a wide screen and the sheet on a phone. Its heading counts only while it is on screen.
+  // The sidebar is an aside, or a drawer that may be shut. Its heading counts only while it is on screen.
   const heading = document.querySelector<HTMLElement>('[aria-label="Sidebar"]:not([inert]) h2[tabindex="-1"]')
   const box = heading?.getBoundingClientRect()
   const shown = box !== undefined && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight
@@ -118,8 +103,6 @@ function MenuBody({ onClose }: { onClose: () => void }) {
   const { context, run } = useCommands()
   const store = useAppStoreApi()
   const [search, setSearch] = useState('')
-  // Read here, once for the menu, so a resize across phone width while it is open lists the commands again.
-  const phone = usePhone()
   // The menu reads the state as it opens, and again when it changes under it, such as a command that was run a frame ago.
   const state = useAppStore((s) => s)
   const ctx = useMemo(() => ({ ...context(), state }), [context, state])
@@ -152,7 +135,7 @@ function MenuBody({ onClose }: { onClose: () => void }) {
         {name !== undefined && here.length > 0 && (
           <Cmdk.Group heading={name} className={styles.group} data-selection="">
             {here.map((c) => (
-              <Row key={c.id} command={c} ctx={ctx} onRun={go} phone={phone} inContext />
+              <Row key={c.id} command={c} ctx={ctx} onRun={go} inContext />
             ))}
           </Cmdk.Group>
         )}
@@ -162,7 +145,7 @@ function MenuBody({ onClose }: { onClose: () => void }) {
           return (
             <Cmdk.Group key={group} heading={group} className={styles.group}>
               {rows.map((c) => (
-                <Row key={c.id} command={c} ctx={ctx} onRun={go} phone={phone} />
+                <Row key={c.id} command={c} ctx={ctx} onRun={go} />
               ))}
             </Cmdk.Group>
           )

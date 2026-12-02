@@ -274,7 +274,7 @@
   color: var(--fg-3);
 }
 
-@media (hover: none), (max-width: 760px) {
+@media (hover: none) {
   .kbd {
     display: none;
   }

@@ -220,14 +220,3 @@
   white-space: nowrap;
   pointer-events: none;
 }
-
-@media (max-width: 760px) {
-  .hiddenDetail {
-    right: 8px;
-    bottom: calc(var(--sheet-peek, 64px) + 8px);
-  }
-
-  :global([data-playing]) .hiddenDetail {
-    display: none;
-  }
-}

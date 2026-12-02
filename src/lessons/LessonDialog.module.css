@@ -46,9 +46,3 @@
   line-height: var(--leading-lg);
   font-weight: var(--weight-semibold);
 }
-
-@media (max-width: 560px) {
-  .dialog {
-    padding: var(--space-3);
-  }
-}

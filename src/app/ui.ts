@@ -4,7 +4,7 @@ import { createStore } from 'zustand/vanilla'
 import type { Note } from '../layer/model'
 import type { Editing, Tool } from '../whiteboard/tools'
 import { lastInputWasKeyboard } from './inputMode'
-import { onMid, useMid } from './usePhone'
+import { onMid, useMid } from './useMid'
 import { viewFromHash, type View } from './view'
 
 /**
@@ -29,13 +29,11 @@ export interface UiState {
   /** The keyboard shortcut sheet. */
   shortcutsOpen: boolean
   /**
-   * The lesson dialog that is open. It is held here, not in the row that opened it, so it survives the sidebar becoming the phone sheet.
+   * The lesson dialog that is open. It is held here, not in the row that opened it, so it survives the sidebar turning into a drawer.
    * `opener` names the row to give focus back to when it closes: the id of the part the lesson belongs to.
    */
   lesson?: { id: string; opener: string } | undefined
   lineKeyOpen: boolean
-  /** The phone bottom sheet: 0 shows only its header, 1 half the screen, 2 the full height. */
-  sheet: 0 | 1 | 2
   /** Set when a command asks the part view for its link picker. Counts up so the same request twice still opens it. */
   linkPicker: number
   /** Set when a command asks for the note composer. */
@@ -89,7 +87,7 @@ function writeSidebar(sidebar: UiState['sidebar'], groups: UiState['groups']) {
   }
 }
 
-/** Whether the sidebar is on the screen: the drawer at mid width, the docked sidebar otherwise. */
+/** Whether the sidebar is on the screen: the drawer below the wide layout, the docked sidebar otherwise. */
 export const sidebarShown = (u: UiState, mid: boolean) => (mid ? u.drawer : u.sidebar.open)
 
 export function useSidebarShown(): boolean {
@@ -113,7 +111,6 @@ export interface UiApi {
   openLesson(id: string, opener: string): void
   closeLesson(): void
   setLineKeyOpen(open: boolean): void
-  setSheet(stop: UiState['sheet']): void
   askLinkPicker(): void
   /** Opens the note composer. A reply sets the kind it starts as, unless the user has words in it already. */
   askComposer(draft?: { kind: Note['kind'] }): void
@@ -135,7 +132,6 @@ export function createUi(): UiApi {
     howToOpen: false,
     shortcutsOpen: false,
     lineKeyOpen: false,
-    sheet: 0,
     linkPicker: 0,
     composer: 0,
     tool: 'select',
@@ -168,7 +164,6 @@ export function createUi(): UiApi {
     openLesson: (id, opener) => store.setState({ lesson: { id, opener } }),
     closeLesson: () => store.setState((s) => (s.lesson === undefined ? s : { lesson: undefined })),
     setLineKeyOpen: (lineKeyOpen) => store.setState({ lineKeyOpen }),
-    setSheet: (sheet) => store.setState({ sheet }),
     askLinkPicker: () => store.setState((s) => ({ linkPicker: s.linkPicker + 1 })),
     askComposer: (draft) => store.setState((s) => ({ composer: s.composer + 1, composerDraft: draft })),
     setTool: (tool) => store.setState({ tool }),

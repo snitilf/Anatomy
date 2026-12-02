@@ -72,13 +72,6 @@
   bottom: 56px;
 }
 
-/* Phones only view the map. */
-@media (max-width: 760px) {
-  .bar {
-    display: none;
-  }
-}
-
 /* A touch screen gets 44px tools that own their edges. The selectors are doubled to outrank the shared control. */
 @media (pointer: coarse) {
   .bar .button,
