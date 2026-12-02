@@ -11,7 +11,7 @@ const EXAMPLES = ['How the Claude Code harness works', 'Anatomy itself', 'How a 
 
 async function openExample(page: Page, title: string) {
   await page.goto('/')
-  await page.getByRole('button', { name: new RegExp(title) }).click()
+  await page.getByRole('button', { name: title, exact: true }).click()
   await expect(page.locator('[data-detail]')).toBeAttached()
   const overview = page.getByTestId('overview')
   if (await overview.isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
