@@ -5,6 +5,9 @@ Run `npm run check` before you push.
 It runs the type check, the format check, lint, the unused code check, and the unit tests.
 `npm install` also sets up a pre-commit hook that runs the type check, the format check on the staged files, lint, and the unit test next to each staged file.
 CI runs every test.
+CI splits the browser tests by seconds, and `npm run shard-weights` prints the split.
+Run it after a Playwright upgrade, and when one shard is much slower than the others, then put its line in `.github/workflows/ci.yml`.
+The shard count is `shardTotal` there: change it with `shardIndex` and the line, and set `SHARDS` in `scripts/ci.test.ts`.
 Set `SKIP_SIMPLE_GIT_HOOKS=1` to skip the hook for one commit.
 Run `npm run format` to fix formatting ([oxfmt](https://oxc.rs/docs/guide/usage/formatter), configured in `.oxfmtrc.json`).
 Markdown, JSON, HTML, and generated files are not formatted.

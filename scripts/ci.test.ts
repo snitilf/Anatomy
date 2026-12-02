@@ -22,6 +22,15 @@ const job = (name: string) => jobs.get(name) ?? `MISSING JOB ${name}`
  */
 const FIXED_WAITS = 12
 
+/**
+ * The number of shards of the browser tests. The workflow holds the number in `shardTotal`, and `npm run shard-weights` reads it from there.
+ * To change it, change this number, `shardIndex`, `shardTotal` and the weights line in ci.yml, and run `npm run shard-weights -- --verify`.
+ */
+const SHARDS = 14
+
+/** The version of `@playwright/test` that the weights were checked with. `PWTEST_SHARD_WEIGHTS` is an internal variable of Playwright. */
+const SHARD_WEIGHTS_CHECKED_WITH = '1.65.1'
+
 describe('the CI workflow', () => {
   it('has the jobs that the required checks and the shards need', () => {
     expect([...jobs.keys()].sort()).toEqual(['check', 'e2e', 'e2e-browsers', 'e2e-shard', 'performance', 'static', 'unit'])
@@ -37,11 +46,66 @@ describe('the CI workflow', () => {
     }
   })
 
+  it('does no work in the e2e gate when every shard passed, and always runs the step that requires success', () => {
+    const text = job('e2e')
+    const at = text.indexOf('- name: Require every shard')
+    expect(at, 'the e2e gate needs the step "Require every shard"').toBeGreaterThan(-1)
+    // The step that decides the result and every step after it have no condition, so the gate cannot be skipped into a pass.
+    expect(text.slice(at)).not.toMatch(/\bif:/)
+    // The checkout, the install, the download, the merge and the upload only matter when a shard failed.
+    const condition = "if: ${{ needs.e2e-shard.result != 'success' }}"
+    expect(text.slice(0, at).split(condition).length - 1).toBe(6)
+    // The only other condition before that step is the one of the job itself, `if: always()`.
+    expect(text.slice(0, at).match(/\bif:/g)?.length).toBe(7)
+  })
+
   it('splits the browser tests and the unit tests into shards', () => {
-    expect(job('e2e-shard')).toMatch(/shardIndex: \[1, 2, 3, 4, 5, 6, 7, 8\]/)
-    expect(job('e2e-shard')).toMatch(/shardTotal: \[8\]/)
+    const indexes = Array.from({ length: SHARDS }, (_, i) => i + 1).join(', ')
+    expect(job('e2e-shard')).toContain(`shardIndex: [${indexes}]\n`)
+    expect(job('e2e-shard')).toContain(`shardTotal: [${SHARDS}]\n`)
     expect(job('e2e-shard')).toMatch(/--shard=\$\{\{ matrix\.shardIndex \}\}\/\$\{\{ matrix\.shardTotal \}\}/)
     expect(job('unit')).toMatch(/--shard=\$\{\{ matrix\.shard \}\}\/2/)
+  })
+
+  it('gives every browser shard its share of the test seconds, with one positive whole weight per shard', () => {
+    const line = /^ {6}PWTEST_SHARD_WEIGHTS: '([^']*)'$/m.exec(job('e2e-shard'))?.[1]
+    expect(line, 'the e2e-shard job needs env PWTEST_SHARD_WEIGHTS, printed by npm run shard-weights').toBeDefined()
+    const weights = (line ?? '').split(':')
+    expect(weights).toHaveLength(SHARDS)
+    for (const weight of weights) expect(weight).toMatch(/^[1-9]\d*$/)
+  })
+
+  it('checks the shard weights again after a Playwright upgrade, because the variable is internal to Playwright', () => {
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { devDependencies: Record<string, string>; scripts: Record<string, string> }
+    expect(
+      pkg.devDependencies['@playwright/test'],
+      'Playwright changed. Run npm run shard-weights -- --verify, then set SHARD_WEIGHTS_CHECKED_WITH in scripts/ci.test.ts to the new version',
+    ).toBe(SHARD_WEIGHTS_CHECKED_WITH)
+    expect(pkg.scripts['shard-weights']).toBe('node scripts/shard-weights.ts')
+  })
+
+  it('holds the seconds of every browser spec file in e2e/shard-timings.json, and of no file that is gone', () => {
+    const timings = Object.keys(JSON.parse(readFileSync(join(root, 'e2e/shard-timings.json'), 'utf8')) as Record<string, number>)
+    const specs = readdirSync(join(root, 'e2e'))
+      .filter((file) => file.endsWith('.spec.ts') && file !== 'performance.spec.ts')
+      .map((file) => `e2e/${file}`)
+    expect(
+      specs.filter((spec) => !timings.includes(spec)),
+      'add the new spec files: npm run shard-weights -- --timings <log of a green run>',
+    ).toEqual([])
+    expect(
+      timings.filter((spec) => !specs.includes(spec)),
+      'drop the spec files that are gone from e2e/shard-timings.json',
+    ).toEqual([])
+  })
+
+  it('starts no more jobs at once than the 20 runner slots of the plan, so one run never waits for its own jobs', () => {
+    const listOf = (jobName: string, key: string) =>
+      (new RegExp(`^ {8}${key}: \\[([^\\]]*)\\]$`, 'm').exec(job(jobName))?.[1] ?? '').split(',').filter((item) => item.trim() !== '')
+    const slots = (name: string, key?: string) => (key ? listOf(name, key).length : 1)
+    // The gates (check, e2e) wait for these jobs, so they hold no slot while the others run.
+    const atOnce = slots('static') + slots('unit', 'shard') + slots('e2e-shard', 'shardIndex') + slots('e2e-browsers', 'browser') + slots('performance')
+    expect(atOnce, 'a run starts more jobs at once than the plan runs, so a shard waits for a slot').toBeLessThanOrEqual(20)
   })
 
   it('starts the performance job at once, and never lets it block a merge', () => {
@@ -81,6 +145,17 @@ describe('the CI workflow', () => {
     const uses = [...ci.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
     expect(uses.length).toBeGreaterThan(5)
     for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+  })
+
+  it('runs WebKit and Firefox as one job each, and names exactly the projects of the browser config', () => {
+    const text = job('e2e-browsers')
+    expect(text).toMatch(/^ {8}browser: \[webkit, firefox\]$/m)
+    expect(text).toMatch(/^ {6}fail-fast: false$/m)
+    expect(text).toContain('run: npm run test:browsers -- --project=${{ matrix.browser }}\n')
+    expect(text).toContain('name: playwright-results-browsers-${{ matrix.browser }}\n')
+    const config = readFileSync(join(root, 'playwright.browsers.config.ts'), 'utf8')
+    const projects = [...config.matchAll(/\{ name: '(\w+)'/g)].map((match) => match[1])
+    expect(projects).toEqual(['webkit', 'firefox'])
   })
 
   it('runs WebKit and Firefox in the Playwright image of the installed version, so no download can stall the job', () => {

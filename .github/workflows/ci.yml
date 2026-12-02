@@ -71,8 +71,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shardIndex: [1, 2, 3, 4, 5, 6, 7, 8]
-        shardTotal: [8]
+        shardIndex: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        shardTotal: [14]
+    # The shard count is shardTotal. At 14 shards one run starts 20 jobs at once, which is every runner slot of the plan (scripts/ci.test.ts counts them).
+    # The weights are the number of tests each shard takes, so every shard holds the same test seconds. `npm run shard-weights` prints the line
+    # from e2e/shard-timings.json and the shardTotal above, and `npm run shard-weights -- --verify` checks that every test is in exactly one shard.
+    env:
+      PWTEST_SHARD_WEIGHTS: '60:60:74:66:92:85:70:72:73:76:60:68:43:57'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -100,12 +105,16 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
-  # WebKit and Firefox run the journey and the folder bridge tests. It starts at once, next to the shards, so it is not on the critical path.
-  # It runs in the Playwright image, which holds WebKit, Firefox and their system packages, so nothing is installed from the Ubuntu mirror or the browser CDN.
+  # WebKit and Firefox run the journey and the folder bridge tests, one job each. They start at once, next to the shards, so they are not on the critical path.
+  # They run in the Playwright image, which holds WebKit, Firefox and their system packages, so nothing is installed from the Ubuntu mirror or the browser CDN.
   # A stalled mirror download used to use up the whole job limit. Keep the image tag equal to the @playwright/test version in package.json.
   e2e-browsers:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, firefox]
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --ipc=host
@@ -119,12 +128,12 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Browser tests
-        run: npm run test:browsers
+        run: npm run test:browsers -- --project=${{ matrix.browser }}
       - name: Upload browser results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-results-browsers
+          name: playwright-results-browsers-${{ matrix.browser }}
           path: test-results/
           if-no-files-found: ignore
 
@@ -135,13 +144,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      # The merged report is only read when a shard failed, so a green run skips the checkout, the install and the merge.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ needs.e2e-shard.result != 'success' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ needs.e2e-shard.result != 'success' }}
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+        if: ${{ needs.e2e-shard.result != 'success' }}
       - name: Download blob reports
+        if: ${{ needs.e2e-shard.result != 'success' }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -149,6 +163,7 @@ jobs:
           merge-multiple: true
           path: all-blob-reports
       - name: Merge reports
+        if: ${{ needs.e2e-shard.result != 'success' }}
         continue-on-error: true
         run: |
           if [ -d all-blob-reports ]; then

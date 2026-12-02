@@ -8,8 +8,8 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   retries: 0,
-  // Two workers on the hosted runner; every core locally.
-  ...(process.env.CI ? { workers: 2 } : {}),
+  // Four workers on the hosted runner, which has four cores; every core locally.
+  ...(process.env.CI ? { workers: 4 } : {}),
   reporter: 'list',
   projects: [{ name: 'chrome', use: { channel: 'chrome' } }],
   webServer: {
