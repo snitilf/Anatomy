@@ -545,7 +545,7 @@ describe('How to make a board with a folder open', () => {
     // The same prompt as Copy prompt on the screen behind it.
     const field = dialog.getByRole('textbox', { name: 'Prompt for your agent', hidden: true })
     expect(field).toHaveValue(FIRST_BOARD_PROMPT)
-    // The short prompt is one line, two on a phone: the field is that tall, not a well around it.
+    // The short prompt is one line, two in a narrow dialog: the field is that tall, not a well around it.
     expect(field).toHaveAttribute('rows', '2')
     expect(dialog.queryByRole('button', { name: /^Download/, hidden: true })).not.toBeInTheDocument()
     const steps = dialog.getAllByRole('listitem', { hidden: true }).map((li) => li.textContent ?? '')

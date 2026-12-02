@@ -27,8 +27,8 @@
   min-height: 0;
   padding: 0 var(--space-2) var(--space-2);
   background: var(--frame);
-  /* What the drawer takes at mid width, in its own panel's room. */
-  --drawer-width: min(var(--sidebar-width), calc(100% - 440px));
+  /* What the drawer takes below the wide layout, in its own panel's room. In a small window it keeps the least width the sidebar has. */
+  --drawer-width: min(var(--sidebar-width), max(280px, calc(100% - 440px)));
 }
 
 .panel {
@@ -49,8 +49,8 @@
   grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
 }
 
-/* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. The 440px is the least room
- * that holds the zoom bar, the "hidden" pill, and their gaps. */
+/* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. It leaves 440px, the least room
+ * that holds the zoom bar, the "hidden" pill, and their gaps, until the drawer is at its least width. */
 .main[data-drawer-open] {
   --cover-right: var(--drawer-width);
 }
@@ -110,29 +110,6 @@
   color: var(--fg);
 }
 
-/* Phone: the map takes the screen and the sidebar becomes a sheet over it. */
-@media (max-width: 760px) {
-  .main {
-    padding: 0;
-  }
-
-  /* No frame around the content on a phone, only a line where it meets the top bar: the frame and the canvas are too close in light to meet without one. */
-  .panel {
-    border: 0;
-    border-top: 1px solid var(--border-strong);
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .main[data-sidebar] .panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .main[data-sidebar] .notices {
-    right: 12px;
-  }
-}
-
 .mapFailed {
   display: grid;
   place-items: center;
@@ -143,7 +120,7 @@
 }
 
 /* The Overview page covers the map and leaves the sidebar's column free, so the sidebar is the same on both views. The page
- * is placed by its own box, not by a grid cell. At mid width the sidebar is a drawer over the page, and on a phone it is a sheet. */
+ * is placed by its own box, not by a grid cell. Below the wide layout the sidebar is a drawer over the page. */
 .pageSlot {
   position: absolute;
   inset: 0;
@@ -153,12 +130,6 @@
 
 .main[data-sidebar] .pageSlot {
   right: var(--sidebar-width);
-}
-
-@media (max-width: 760px) {
-  .main[data-sidebar] .pageSlot {
-    right: 0;
-  }
 }
 
 /* The Overview's own failure fills the slot, where the page would be. */

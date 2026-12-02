@@ -325,21 +325,8 @@
   color: var(--fg-2);
 }
 
-@media (max-width: 760px) {
-  .empty {
-    padding: var(--space-5) var(--space-4);
-  }
-
-  .column {
-    gap: var(--space-5);
-    margin-block: 0;
-  }
-
-  .title {
-    font-size: var(--text-xl);
-    line-height: var(--leading-xl);
-  }
-
+/* A window that narrow is a desktop window at 400% zoom: one column keeps the previews and steps readable. */
+@media (width < 600px) {
   .examples,
   .stepList {
     grid-template-columns: minmax(0, 1fr);

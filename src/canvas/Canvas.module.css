@@ -221,13 +221,9 @@
   pointer-events: none;
 }
 
-@media (max-width: 760px) {
-  .hiddenDetail {
-    right: 8px;
-    bottom: calc(var(--sheet-peek, 64px) + 8px);
-  }
-
-  :global([data-playing]) .hiddenDetail {
+/* In a small window an open drawer leaves no room beside the zoom bar, so the notice waits until the drawer closes. */
+@container map (max-width: 699px) {
+  :global([data-drawer-open]) .hiddenDetail {
     display: none;
   }
 }

@@ -88,7 +88,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
     const ctx = context()
     for (const command of COMMANDS) {
       if (!command.keys?.length || command.sheet === false) continue
-      // `available` asks whether a command would do something here at all, such as a rule for phones. A walk step asks about the selection, which the sheet does not care about.
+      // `available` asks whether a command would do something here at all, such as a walk step with nowhere to go. A walk step asks about the selection, which the sheet does not care about.
       if (!command.id.startsWith('walk.') && command.available?.(ctx) === false) continue
       const section = sectionOf(command)
       if (!section) continue

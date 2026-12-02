@@ -155,8 +155,8 @@ test.describe('copy the problems', () => {
 for (const size of [
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'tablet', width: 1024, height: 768 },
-  { name: 'phone', width: 390, height: 844 },
-  { name: 'narrow phone', width: 320, height: 640 },
+  { name: 'narrow', width: 390, height: 844 },
+  { name: 'narrowest', width: 320, height: 640 },
 ]) {
   test(`${size.name}: the button does not cover the headline, the count, or Dismiss, with one problem, many, and long names`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height })
@@ -189,7 +189,7 @@ for (const size of [
   })
 }
 
-test('at phone width the file name in the headline breaks after a slash, not inside a word', async ({ page }) => {
+test('at 390 wide the file name in the headline breaks after a slash, not inside a word', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openAsFolder(page, await brokenBoard())
   const title = page.getByRole('alert').getByRole('heading')

@@ -56,7 +56,7 @@ describe('where focus goes when the drawer closes', () => {
       window.matchMedia = real
     })
     const layout = (mid: boolean) => {
-      window.matchMedia = stubMatchMedia((query) => mid && query === '(760px < width < 1100px)').matchMedia
+      window.matchMedia = stubMatchMedia((query) => mid && query === '(width < 1100px)').matchMedia
     }
 
     it('is kept at mid width until the next selection reads it', () => {

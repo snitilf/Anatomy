@@ -281,8 +281,8 @@ test('the Map tab left edge stays pixel-identical across selections, views, exam
 for (const [width, height] of [
   [1440, 900],
   [1024, 768],
-  [390, 844],
 ] as const) {
+  // Below 1100px the right zone keeps its width and the switch moves left instead (the next test), so only these widths hold the middle.
   test(`the view switch is centered within 1 px of the bar center at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await open(page, REFUND)
@@ -295,12 +295,7 @@ for (const [width, height] of [
     }
     await checkCentered()
     // Adding a note puts a count badge on Send; the switch must still stay centered.
-    if (width <= 760) {
-      await page.locator('.react-flow__node-card').first().click()
-      await expect(page.getByRole('region', { name: 'Sidebar' })).toHaveAttribute('data-stop', '1')
-    } else {
-      await page.keyboard.press('c')
-    }
+    await page.keyboard.press('c')
     const composer = page.locator('[data-composer]')
     await composer.fill('Count check')
     await composer.press('ControlOrMeta+Enter')
@@ -309,8 +304,8 @@ for (const [width, height] of [
   })
 }
 
-for (const width of [360, 390]) {
-  test(`on a phone ${width} px wide, the view switch keeps its gap from Search`, async ({ page }) => {
+for (const width of [720, 640]) {
+  test(`in a window ${width} px wide, the view switch keeps its gap from Search`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 })
     await open(page, REFUND)
     const tabs = (await page.getByRole('tablist', { name: 'View' }).boundingBox())!

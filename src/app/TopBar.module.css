@@ -201,67 +201,27 @@
   }
 }
 
+/* The narrowest window needs the room of the key caps for the first crumb. The tooltip still names the keys. */
+@media (max-width: 700px) {
+  .keys {
+    display: none;
+  }
+}
+
 .toggle[aria-pressed='true'] {
   color: var(--fg);
+}
+
+/* A small window keeps only the crumb that opens the Open menu: the board's name would show a letter or two between it and the view switch. */
+@media (max-width: 760px) {
+  .trail > :not(:first-child) {
+    display: none;
+  }
 }
 
 /* A failed save and its two ways out leave the names a letter or two, so the folder stays alone until the work is saved. */
 @media (max-width: 1240px) {
   .start:has(.save [role='alert']) .trail > :not(:first-child) {
     display: none;
-  }
-}
-
-/* Phone: mark + chevron at the left, centered view switch, Search + Send + Settings at the right. */
-@media (max-width: 760px) {
-  .bar {
-    padding: 0 var(--space-1);
-    column-gap: var(--space-1);
-    overflow-x: clip;
-  }
-
-  .crumb {
-    padding: 0 var(--space-1);
-    justify-content: center;
-  }
-
-  .crumb::after {
-    inset-inline: min(-1px, calc((100% - var(--hit)) / 2 - 1px));
-  }
-
-  .crumbText,
-  .trail > .slash,
-  .segment,
-  .title,
-  .toggle,
-  .shortcuts,
-  .keys {
-    display: none;
-  }
-
-  .save:not(:has([role='alert'])) {
-    display: none;
-  }
-
-  .center button {
-    padding: 0 6px;
-  }
-
-  .end {
-    gap: var(--space-1);
-    /* The Search button keeps 6px of air inside its hit area, so it may start 2px into the gap and its icon is still clear of the view switch. */
-    margin-left: calc(var(--space-1) / -2);
-  }
-
-  .bar .search,
-  .bar .settings {
-    width: 28px;
-    min-width: 0;
-    padding: 0;
-  }
-
-  .bar .search::after,
-  .bar .settings::after {
-    inset-inline: min(-1px, calc((28px - var(--hit)) / 2 - 1px));
   }
 }

@@ -54,6 +54,7 @@
  "e2e/shell.spec.ts": 3.4,
  "e2e/sidebar-order.spec.ts": 3.97,
  "e2e/sidebar.spec.ts": 5.68,
+ "e2e/small-window.spec.ts": 4.1,
  "e2e/status.spec.ts": 3.96,
  "e2e/svg-export.spec.ts": 3.2,
  "e2e/tab-tips.spec.ts": 3.25,

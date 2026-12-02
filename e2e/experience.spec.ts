@@ -40,8 +40,8 @@ test('the map hint shows once, until the first click, and stays gone after a rel
   await expect(hint).toBeHidden()
 })
 
-test('the map hint is not shown on a narrow screen and is not used up there', async ({ page }) => {
-  await page.setViewportSize({ width: 700, height: 800 })
+test('the map hint is not shown on a narrow map and is not used up there', async ({ page }) => {
+  await page.setViewportSize({ width: 560, height: 800 })
   await open(page, REFUND)
   await expect(page.getByRole('note')).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 720 })

@@ -11,7 +11,7 @@ import type { Mark } from '../layer/model'
 
 const real = window.matchMedia
 const layout = (mid: boolean) => {
-  window.matchMedia = stubMatchMedia((query) => mid && query === '(760px < width < 1100px)').matchMedia
+  window.matchMedia = stubMatchMedia((query) => mid && query === '(width < 1100px)').matchMedia
 }
 
 let ui: UiApi

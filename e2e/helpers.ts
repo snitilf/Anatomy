@@ -77,7 +77,7 @@ export async function openedView(page: Page): Promise<'map' | 'overview'> {
 export async function open(page: Page, file: string) {
   await page.goto('/')
   await page.getByLabel('Board file').setInputFiles(file)
-  // A crowded board opens on the Overview on a phone, decided at the map's first fit.
+  // A board whose view the reader chose before opens on that view, decided at the map's first fit.
   const mapTab = page.getByRole('tab', { name: 'Map' })
   const overview = page.getByTestId('overview')
   const card = page.locator('.react-flow__node-card').first()

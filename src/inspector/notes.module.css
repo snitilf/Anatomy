@@ -368,7 +368,7 @@
   opacity: 0.75;
 }
 
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse) {
   .hint,
   .addHint {
     display: none;
@@ -410,13 +410,6 @@
 @media (hover: none) {
   .tools {
     opacity: 1;
-  }
-}
-
-@media (max-width: 760px) {
-  .textarea,
-  .compose {
-    font-size: 16px;
   }
 }
 

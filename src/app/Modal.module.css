@@ -66,13 +66,3 @@
   background: color-mix(in srgb, var(--danger-fill), black 8%);
   border-color: transparent;
 }
-
-@media (max-width: 520px) {
-  .actions {
-    flex-direction: column-reverse;
-  }
-
-  .actions > * {
-    width: 100%;
-  }
-}

@@ -38,7 +38,7 @@ export function crowdedTags(tags: readonly TagBox[], names: readonly Box[], map:
  * Only the tags that stay up are measured: those of the selected tile and of the tiles a walkthrough step lights, in board
  * order. The pointer plays no part, so the same camera and the same step give the same tags wherever it rests. A tag
  * under the pointer shows over the rest by CSS alone. The map is the whole box of the flow, so a tag under the walkthrough
- * bar or the phone sheet counts as inside it.
+ * bar counts as inside it.
  * The tags are placed by CSS and moved inside the map by `clampTip`, so this runs after they have drawn. `visibility` does
  * not move a box, so each tag is measured first and its attribute changes only where the answer changed.
  */

@@ -205,19 +205,6 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     expect(checked).toBeGreaterThan(0)
   })
 
-  test('on a phone, a narrow group at the right edge slides left to show its whole name when room to its left is open', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await open(page, 'e2e/fixtures/url-shortener.board.json')
-    await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
-    const name = page.locator('button[data-far-label]').filter({ has: page.getByText('Infrastructure', { exact: true }) })
-    await expect(name).toHaveCSS('opacity', '1')
-    const cut = await name
-      .locator('span')
-      .first()
-      .evaluate((el) => el.scrollWidth > el.clientWidth)
-    expect(cut, 'Infrastructure is cut short').toBe(false)
-  })
-
   test('keyboard: a name left off the map shows while it has focus, and Enter zooms into its group', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
     // At this size one group of this board has no free place for its name.
@@ -290,9 +277,9 @@ async function settledTags(page: Page) {
   return inspectTags(page)
 }
 
-/** Opens the sixty-part walkthrough on a phone and steps to the second step, which lights fifteen tiles in one block. */
+/** Opens the sixty-part walkthrough in a small window and steps to the second step, which lights fifteen tiles in one block. */
 async function openLitStep(page: Page, step = 2) {
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 640, height: 480 })
   await open(page, 'e2e/fixtures/sixty-parts-walkthrough.board.json')
   await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
   await page.keyboard.press('ControlOrMeta+k')
@@ -356,7 +343,7 @@ test('far view: a pointer resting on a tile never changes which tags stay up', a
   await page.keyboard.press('ArrowRight')
   await expect(page.getByText(/^Step 2 of 4$/)).toBeVisible()
   await settledTags(page)
-  await page.mouse.move(195, 120)
+  await page.mouse.move(20, 300)
   const after = await settledTags(page)
   expect(after.labels, 'the tags up after the pointer left').toEqual(before.labels)
   expect(after.problems).toEqual([])
@@ -368,7 +355,7 @@ test('far view: tapping a lit tile whose tag is left off shows its tag, and the 
   const [tile] = await crowdedTiles(page)
   expect(tile, 'a lit tile whose tag is left off').toBeDefined()
   await page.mouse.click(tile!.x, tile!.y)
-  await page.mouse.move(195, 120)
+  await page.mouse.move(20, 300)
   const tag = page.locator(`.react-flow__node[data-id="${tile!.id}"] [data-name-tag]`)
   await expect(tag).toHaveCSS('visibility', 'visible')
   await expect(tag).toBeVisible()

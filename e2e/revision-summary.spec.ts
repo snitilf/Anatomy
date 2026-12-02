@@ -147,7 +147,7 @@ test('a board with a problem, or a revision that did not rise, keeps the open bo
 
 for (const size of [
   { name: 'desktop', width: 1440, height: 900 },
-  { name: 'phone', width: 390, height: 844 },
+  { name: 'small window', width: 640, height: 480 },
 ]) {
   test(`on the Overview at ${size.name} width, a file problem sits in the page and never covers the title or the goal`, async ({ page }) => {
     const board = await openFolder(page)

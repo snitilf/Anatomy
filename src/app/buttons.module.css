@@ -124,7 +124,7 @@
   inset-block: min(0px, calc((var(--size) - var(--hit)) / 2));
 }
 
-/* Hover answers only a fine pointer. A phone has no hover, so a touch does not leave a button looking pressed. */
+/* Hover answers only a fine pointer. A touch screen has no hover, so a touch does not leave a button looking pressed. */
 @media (hover: hover) and (pointer: fine) {
   .button:not(:disabled, [aria-disabled='true'], [data-popup-open]):hover {
     background: color-mix(in srgb, var(--raised), var(--fg) 5%);

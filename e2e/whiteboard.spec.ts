@@ -32,7 +32,7 @@ async function openFolder(page: Page, file: string) {
   )
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
-  // A board that opens in the far view on a phone opens on the Overview. These tests are about the map, so they go there.
+  // A board the reader left on the Overview opens there. These tests are about the map, so they go there.
   // The map decides at its first fit, and the Overview page loads on its own script, a moment after the view is chosen,
   // so the tab in front says which way it went before the page's content is there.
   const mapTab = page.getByRole('tab', { name: 'Map' })
@@ -298,32 +298,18 @@ test('Escape and V return to Select, Space pans with any tool, and the tool bar 
   await expect(toolbar).toHaveCount(0)
 })
 
-test('a tool picked on a wide window is put down when the window shrinks to a phone, and Select is on after it widens', async ({ page }) => {
+test('a tool picked on a wide window stays on when the window shrinks to a small one, with its tool bar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
   const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })
   await toolbar.getByRole('button', { name: 'Pen' }).click()
   await expect(page.locator('[data-draw-surface]')).toHaveCount(1)
-  await page.setViewportSize({ width: 390, height: 844 })
-  // No tool bar and no Select command on a phone, so nothing may stay on: taps must not draw.
+  await page.setViewportSize({ width: 720, height: 450 })
+  await expect(toolbar).toBeVisible()
+  await expect(toolbar.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-draw-surface]')).toHaveCount(1)
+  await toolbar.getByRole('button', { name: 'Select' }).click()
   await expect(page.locator('[data-draw-surface]')).toHaveCount(0)
-  await expect(toolbar).toBeHidden()
-  await expect(page.locator('[data-tool]').first()).toHaveAttribute('data-tool', 'select')
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await expect(toolbar.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(toolbar.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'false')
-})
-
-test('Hand picked on a wide window is put down on a phone too', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
-  const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })
-  await toolbar.getByRole('button', { name: 'Hand' }).click()
-  await expect(page.locator('[data-tool]').first()).toHaveAttribute('data-tool', 'hand')
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.locator('[data-tool]').first()).toHaveAttribute('data-tool', 'select')
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await expect(toolbar.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test.describe('coarse pointer', () => {

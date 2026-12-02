@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * Mid width (760 to 1100 px): the sidebar is a drawer over the right of the map, closed on first view.
+ * Mid width (below 1100 px): the sidebar is a drawer over the right of the map, closed on first view.
  * The map keeps the whole panel, so opening and closing the drawer never moves it.
  */
 import { readFileSync } from 'node:fs'

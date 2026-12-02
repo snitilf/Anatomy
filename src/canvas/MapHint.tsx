@@ -23,22 +23,16 @@ function remember() {
   }
 }
 
-/** Below this window width the hint would cover the map, so it is not shown. */
-const NARROW_WINDOW = 760
 /** The hint sits between the line key and the zoom buttons. A map narrower than this leaves no room between them. */
 const ROOMY_MAP = 600
-
-function narrowWindow(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia(`(max-width: ${NARROW_WINDOW - 1}px)`).matches
-}
 
 /** Tells a first-time visitor that cards move and that a card's edge dot draws a link. Gone for good after the first use. */
 export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: () => void }) {
   const [open, setOpen] = useState(() => !seen())
   const storeWidth = useStore((s) => s.width)
   const width = mapWidth && mapWidth > 0 ? mapWidth : storeWidth
-  // The hint is for a screen with room. On a phone it is never shown, so it is not used up either.
-  const roomy = width >= ROOMY_MAP && !narrowWindow()
+  // The hint is for a map with room. On a narrower map it is never shown, so it is not used up either.
+  const roomy = width >= ROOMY_MAP
   const shown = open && roomy
   // A toast takes the hint's place for as long as it shows. The hint keeps its room, so nothing on the map moves.
   // A toast of the dialog, which has a toaster of its own, is not one.

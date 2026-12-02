@@ -72,13 +72,6 @@
   bottom: 56px;
 }
 
-/* Phones only view the map. */
-@media (max-width: 760px) {
-  .bar {
-    display: none;
-  }
-}
-
 /* A touch screen gets 44px tools that own their edges. The selectors are doubled to outrank the shared control. */
 @media (pointer: coarse) {
   .bar .button,
@@ -94,6 +87,14 @@
 
   :global([data-drawer-open]) .bar {
     bottom: 70px;
+  }
+
+  /* In a small window the tools are wider than what an open drawer leaves, so they take two rows. */
+  @container map (max-width: 699px) {
+    :global([data-drawer-open]) .bar {
+      flex-wrap: wrap;
+      max-width: calc(100% - var(--cover-right) - 24px);
+    }
   }
 
   /* The zoom bar is 52px high and 44px buttons make it wide, so the tool bar goes above it on any map up to 1180px. */

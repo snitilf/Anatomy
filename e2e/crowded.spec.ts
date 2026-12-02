@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, settleMap, viewport, zoomOrZero } from './helpers.ts'
+import { open, settleMap, showSidebar, viewport, zoomOrZero } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
@@ -247,7 +247,7 @@ const over = (a: { left: number; top: number; right: number; bottom: number }, b
 
 for (const size of [
   { width: 1440, height: 900 },
-  { width: 390, height: 844 },
+  { width: 640, height: 480 },
 ]) {
   for (const board of [
     { name: 'sixty', file: SIXTY },
@@ -350,7 +350,7 @@ const STEPS: { text: string; parts: string[] }[] = [
 
 for (const size of [
   { width: 1440, height: 900 },
-  { width: 390, height: 844 },
+  { width: 640, height: 480 },
 ]) {
   test(`every part a walkthrough step names is fully in view after the step: ${size.width}px`, async ({ page }) => {
     await page.setViewportSize(size)
@@ -366,9 +366,9 @@ for (const size of [
         },
         STEPS.flatMap((s) => s.parts),
       )
+    // Below 1100px the sidebar is a drawer that starts shut.
+    if (size.width < 1100) await showSidebar(page)
     const play = page.getByRole('button', { name: 'Play Whole board walk' })
-    // On a phone the list is in the sheet, which a tap on its header raises.
-    if (size.width < 500) await page.getByRole('region', { name: 'Sidebar' }).getByRole('button').first().click()
     await play.click()
     const player = page.getByRole('region', { name: 'Walkthrough: Whole board walk' })
     await expect(player.getByText('Step 1 of 4')).toBeVisible()

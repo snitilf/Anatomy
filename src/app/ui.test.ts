@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createUi, sidebarShown } from './ui'
-import { MID } from './usePhone'
+import { MID } from './useMid'
 import { stubMatchMedia } from '../test/matchMedia'
 
 describe('sidebar groups', () => {
@@ -29,6 +29,18 @@ describe('sidebar groups', () => {
   it('ignores a stored value that is not a choice', () => {
     window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 360, groups: { parts: 'no', notes: false } }))
     expect(createUi().store.getState().groups).toEqual({ notes: false })
+  })
+})
+
+describe('a saved state from before the phone sheet went away', () => {
+  beforeEach(() => window.localStorage.clear())
+
+  it('still loads, with the fields it no longer reads left alone', () => {
+    window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: false, width: 400, sheet: 2, groups: { notes: false } }))
+    const state = createUi().store.getState()
+    expect(state.sidebar).toEqual({ open: false, width: 400 })
+    expect(state.groups).toEqual({ notes: false })
+    expect('sheet' in state).toBe(false)
   })
 })
 

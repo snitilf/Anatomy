@@ -52,12 +52,12 @@ describe('the control ratchet', () => {
 })
 
 describe('the pointer', () => {
-  it('shows an open hand only where the map itself moves: the Hand tool and the sheet grip', () => {
+  it('shows an open hand only where the map itself moves: the Hand tool', () => {
     const hands = cssFiles(ROOT)
       .map((path) => ({ file: relative(process.cwd(), path), css: strip(readFileSync(path, 'utf8')) }))
       .filter((sheet) => /cursor:\s*grab\b/.test(sheet.css))
       .map((sheet) => sheet.file)
-    expect(hands).toEqual(['src/canvas/Canvas.module.css', 'src/inspector/Sheet.module.css'])
+    expect(hands).toEqual(['src/canvas/Canvas.module.css'])
   })
 })
 

@@ -61,25 +61,21 @@ test.describe('the status key', () => {
     await expect(trigger).toBeFocused()
   })
 
-  test('with reduced motion the key is fully shown at once and stays inside the window on a phone', async ({ page }) => {
+  test('with reduced motion the key is fully shown at once and stays inside a small window', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 640, height: 480 })
     await openStates(page)
-    // A board that opens in the far view lands on the Overview on a phone. The sidebar sheet is on the map.
-    await page.getByRole('tab', { name: 'Map' }).click()
-    // On a phone the sidebar is a sheet. Raise it if it starts low, then open the key.
-    const sheet = page.getByRole('region', { name: 'Sidebar' })
-    const header = sheet.getByRole('button', { name: /Show details|Lower the sheet/ })
-    if (/Show details/.test((await header.getAttribute('aria-label')) ?? '')) await header.click()
-    await sheet.getByRole('button', { name: 'Status key' }).click()
+    // Below 1100px the sidebar is a drawer that starts shut.
+    await showSidebar(page)
+    await page.getByTestId('inspector').getByRole('button', { name: 'Status key' }).click()
     const key = page.getByRole('dialog', { name: 'Status key' })
     await expect(key).toBeVisible()
     expect(await key.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
     const box = (await key.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
-    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    expect(box.x + box.width).toBeLessThanOrEqual(640)
     expect(box.y).toBeGreaterThanOrEqual(0)
-    expect(box.y + box.height).toBeLessThanOrEqual(844)
+    expect(box.y + box.height).toBeLessThanOrEqual(480)
   })
 })
 

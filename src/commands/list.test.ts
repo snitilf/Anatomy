@@ -14,6 +14,7 @@ import { editsText, matches } from './keys'
 import { commandById, COMMANDS, isEnabled, isListed } from './list'
 import type { CommandContext } from './types'
 import { stubMatchMedia } from '../test/matchMedia'
+import { MID } from '../app/useMid'
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }) }))
 
@@ -22,24 +23,8 @@ const parsed = parseBoard(refundRaw)
 if (!parsed.ok) throw new Error('refund fixture failed to parse')
 const board = parsed.board
 
-function setPhone(phone: boolean) {
-  window.matchMedia = (query: string) =>
-    ({
-      matches: query === '(max-width: 760px)' && phone,
-      media: query,
-      onchange: null,
-      addEventListener() {},
-      removeEventListener() {},
-      addListener() {},
-      removeListener() {},
-      dispatchEvent() {
-        return false
-      },
-    }) as MediaQueryList
-}
-
 function setMid(on: boolean) {
-  window.matchMedia = stubMatchMedia((query) => on && query === '(760px < width < 1100px)').matchMedia
+  window.matchMedia = stubMatchMedia((query) => on && query === MID).matchMedia
 }
 
 function makeContext(
@@ -117,27 +102,16 @@ describe('Save as SVG command', () => {
   })
 })
 
-describe('phone View commands', () => {
-  it('omits View commands that do nothing on a phone while keeping the ones that work', () => {
-    setPhone(true)
-    const map = makeContext({ hasBoard: true, view: 'map', selectedPart: board.components[0]!.id }).ctx
-
-    for (const id of ['sidebar.toggle', 'zoom.in', 'zoom.out', 'zoom.reset', 'linekey']) {
-      expect(isListed(commandById(id), map), `${id} should be hidden on phone`).toBe(false)
-    }
-    expect(isListed(commandById('zoom.fit'), map)).toBe(true)
-    expect(isListed(commandById('zoom.selection'), map)).toBe(true)
-
-    const overview = makeContext({ hasBoard: true, view: 'overview' }).ctx
-    expect(isListed(commandById('overview.filter'), overview)).toBe(true)
-  })
-
-  it('lists all View commands on a desktop screen', () => {
-    setPhone(false)
+describe('View commands', () => {
+  it.each([
+    ['a wide screen', false],
+    ['a window below the wide layout', true],
+  ])('lists all of them on %s', (_name, mid) => {
+    setMid(mid)
     const map = makeContext({ hasBoard: true, view: 'map' }).ctx
 
     for (const id of ['sidebar.toggle', 'zoom.in', 'zoom.out', 'zoom.reset', 'zoom.fit', 'linekey']) {
-      expect(isListed(commandById(id), map), `${id} should be listed on desktop`).toBe(true)
+      expect(isListed(commandById(id), map), `${id} should be listed`).toBe(true)
     }
   })
 })

@@ -470,7 +470,7 @@
           },
           {
             "label": "The mid-width rule",
-            "path": "src/app/usePhone.ts"
+            "path": "src/app/useMid.ts"
           },
           {
             "label": "The Review tab",
