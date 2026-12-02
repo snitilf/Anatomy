@@ -273,6 +273,55 @@ export function coveredTop(map: HTMLElement): number {
   return top
 }
 
+/** A box on screen, in CSS pixels. */
+export interface Edges {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** The overlap that counts as covering: a notice that touches a name or a card by a pixel does not hide it. */
+const COVER_SLACK = 1
+
+/** Whether a notice lies over any of the boxes by more than a pixel, in both directions. */
+export function covers(notice: Edges, boxes: readonly Edges[]): boolean {
+  return boxes.some(
+    (b) =>
+      Math.min(notice.right, b.right) - Math.max(notice.left, b.left) > COVER_SLACK &&
+      Math.min(notice.bottom, b.bottom) - Math.max(notice.top, b.top) > COVER_SLACK,
+  )
+}
+
+const edgesOf = (r: DOMRect): Edges => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+
+/** The bottom edge of the revision banner on screen, rounded, or 0 when there is none. */
+export function revisionBannerBottom(): number {
+  const r = document.querySelector('[data-notices] > [data-notice="revision"]')?.getBoundingClientRect()
+  return r && r.width > 0 && r.height > 0 ? Math.round(r.bottom) : 0
+}
+
+/**
+ * Whether the revision banner lies over a card (and its revision chip), a group name or a line label of the map now.
+ * Lines, group fills and group borders are left out: a banner over them hides nothing the reader reads.
+ */
+export function bannerCover(map: HTMLElement): boolean {
+  const banner = document.querySelector('[data-notices] > [data-notice="revision"]')
+  if (!banner) return false
+  const r = banner.getBoundingClientRect()
+  if (r.width === 0 || r.height === 0) return false
+  const boxes: Edges[] = []
+  for (const node of map.querySelectorAll('.react-flow__node:not(.react-flow__node-group-area)')) {
+    boxes.push(edgesOf(node.getBoundingClientRect()))
+    for (const chip of node.querySelectorAll('[data-revision]')) boxes.push(edgesOf(chip.getBoundingClientRect()))
+  }
+  for (const label of map.querySelectorAll('[data-group-name], [data-label]')) {
+    const l = label.getBoundingClientRect()
+    if (l.width > 0 && l.height > 0 && getComputedStyle(label).visibility !== 'hidden') boxes.push(edgesOf(l))
+  }
+  return covers(edgesOf(r), boxes)
+}
+
 /** The width at the right of the map that the open sidebar drawer covers, or 0. `offsetWidth` holds still while the drawer slides. */
 export function coveredRight(): number {
   return document.querySelector<HTMLElement>('main[data-drawer-open] aside[data-drawer][data-open]')?.offsetWidth ?? 0

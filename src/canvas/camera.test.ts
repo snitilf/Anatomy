@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   backInLimits,
+  bannerCover,
+  covers,
   boardFitZoom,
   boxInView,
   clampViewport,
@@ -618,5 +620,53 @@ describe('boardFitZoom', () => {
     // Sixteen parts: 1604 wide is 722px at the far-view zoom, and 686 are left.
     const sixteen = { x: 0, y: 0, width: 1604, height: 1184 }
     expect(boardFitZoom(sixteen, { ...lifted, bottomOpen: 104 })).toBeCloseTo((686 - 64) / 1604, 6)
+  })
+})
+
+describe('a notice over the map', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+  const notice = { left: 300, top: 12, right: 700, bottom: 72 }
+  const at = (left: number, top: number, width: number, height: number) => ({ left, top, right: left + width, bottom: top + height })
+
+  it('covers a box that it overlaps by more than a pixel, in both directions', () => {
+    expect(covers(notice, [at(320, 60, 100, 100)])).toBe(true)
+    expect(covers(notice, [at(320, 71, 100, 100)])).toBe(false)
+    expect(covers(notice, [at(699, 20, 100, 30)])).toBe(false)
+    expect(covers(notice, [at(320, 80, 100, 100), at(10, 10, 20, 20)])).toBe(false)
+    expect(covers(notice, [])).toBe(false)
+  })
+
+  /** A map with a revision banner, a card under it or below it, and a group name and a group fill. */
+  function scene(banner: string | undefined, card: { top: number }) {
+    document.body.innerHTML = `<div data-notices="">${banner ? `<section data-notice="${banner}"></section>` : ''}</div>
+      <div id="map"><div class="react-flow__node react-flow__node-group-area"></div><div class="react-flow__node" id="card"><span data-revision="new"></span></div><div data-group-name=""></div></div>`
+    const at = (el: Element | null, r: DOMRect) => {
+      if (el) el.getBoundingClientRect = () => r
+    }
+    at(document.querySelector('[data-notice]'), rect(300, 12, 400, 60))
+    // The fill of a group lies under the banner and does not count.
+    at(document.querySelector('.react-flow__node-group-area'), rect(0, 0, 1000, 700))
+    at(document.querySelector('#card'), rect(320, card.top, 200, 80))
+    at(document.querySelector('[data-revision]'), rect(320, card.top, 0, 0))
+    at(document.querySelector('[data-group-name]'), rect(0, 300, 80, 20))
+    return document.getElementById('map')!
+  }
+
+  it('is a cover when the revision banner lies over a card, and not over a group fill alone', () => {
+    expect(bannerCover(scene('revision', { top: 40 }))).toBe(true)
+    expect(bannerCover(scene('revision', { top: 100 }))).toBe(false)
+  })
+
+  it('is no cover for a notice that is not the revision banner, or for no notice', () => {
+    expect(bannerCover(scene('', { top: 40 }))).toBe(false)
+    expect(bannerCover(scene(undefined, { top: 40 }))).toBe(false)
+  })
+
+  it('is a cover when the banner lies over a group name', () => {
+    const map = scene('revision', { top: 300 })
+    document.querySelector('[data-group-name]')!.getBoundingClientRect = () => rect(320, 50, 80, 20)
+    expect(bannerCover(map)).toBe(true)
   })
 })

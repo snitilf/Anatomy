@@ -80,7 +80,7 @@ export function RevisionBanner() {
   return (
     <>
       {line && notice && (
-        <section className={styles.banner} role="status" aria-label="Revision update" data-notice="">
+        <section className={styles.banner} role="status" aria-label="Revision update" data-notice="revision">
           <FileClock className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
           <p className={styles.text}>{line}</p>
           <div className={styles.actions}>

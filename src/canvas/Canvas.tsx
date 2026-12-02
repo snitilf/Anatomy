@@ -55,6 +55,8 @@ import {
   coveredBottom,
   coveredRight,
   coveredTop,
+  bannerCover,
+  revisionBannerBottom,
   overlayBottom,
   fitBounds,
   mayReachFar,
@@ -484,7 +486,8 @@ export function Canvas() {
     const floor = Math.max(controlsBottom(el), bottomFloor.current)
     bottomFloor.current = floor
     const bottom = Math.max(floor, overlayBottom(el))
-    // A notice that comes after the first fit covers the top of the map, so the view is framed again below it.
+    // A notice covers the top of the map. A frame keeps clear of it, but a notice moves the view only to uncover a card, a
+    // group name or a line label of the map (`refit`).
     const top = coveredTop(el)
     // The open drawer covers the right edge. It feeds the same room, so the view is framed again beside it.
     // While it is open, or its floor holds, the pan extent follows the zoom, in steps of a fiftieth so that a zoom does not
@@ -679,12 +682,21 @@ export function Canvas() {
     // The last frame of the whole board: how it was framed, where it went, and the room it was framed in. Any other
     // move of the camera ends it. While it holds, the view is fitted, and a new size of the map frames the whole board
     // again. While the board is still opening, so does any change: the hint coming in, or the map built again.
-    const last: { fitted?: { options: Frame; at: Viewport; room: ReturnType<typeof size>; board: string | undefined } | undefined } = {}
+    const last: {
+      fitted?: { options: Frame; at: Viewport; room: ReturnType<typeof size>; board: string | undefined; content: string; banner: number } | undefined
+    } = {}
     const near = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
-    // The room that notices cover at the top counts, so a notice that comes or goes frames a fitted view again. The room at the
-    // bottom does not: dismissing the hint keeps the view where it is.
+    // The room that notices cover at the top does not count: a view framed under a notice stays where it is when the notice
+    // goes, and a notice does not move it but to uncover the map (`refit`). A frame made for another reason still keeps
+    // clear of the notice, because it reads the room as it is then. The room at the bottom does not count either: dismissing
+    // the hint keeps the view where it is.
     const sameSize = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
-      Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height) && Math.round(a.top ?? 0) === Math.round(b.top ?? 0)
+      Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
+    // What a frame of the whole board is made from, besides the room: the boxes of the cards and the threshold of the far view.
+    const contentKey = () => JSON.stringify([baseBoundsRef.current, basePartsBoundsRef.current, belowNow()])
+    // Only a notice changed since the frame: the room is the same but for the top, and the board is drawn the same.
+    const onlyNotice = (a: ReturnType<typeof size>, b: ReturnType<typeof size>) =>
+      sameSize(a, b) && Math.round(a.bottom ?? 0) === Math.round(b.bottom ?? 0) && Math.round(a.right ?? 0) === Math.round(b.right ?? 0)
     const moveIn = (viewport: Viewport, duration: number, within?: Rect, limits?: Limits) => {
       last.fitted = undefined
       if ((bottomFloor.current > 0 || rightFloor.current > 0) && viewport.zoom >= liveFit() - 1e-6) release()
@@ -713,7 +725,7 @@ export function Canvas() {
       const { limits, room, viewport } = framing(options)
       const at = place(viewport, duration, limits)
       if (!options.box) framedBoard.current = viewRef.current?.board.id
-      last.fitted = options.box ? undefined : { options, at, room, board: viewRef.current?.board.id }
+      last.fitted = options.box ? undefined : { options, at, room, board: viewRef.current?.board.id, content: contentKey(), banner: revisionBannerBottom() }
       return at
     }
     const preview: CameraApi['preview'] = (options = {}) => {
@@ -742,6 +754,23 @@ export function Canvas() {
       if (!near(flow.getViewport(), fitted.at)) return undefined
       // A card in hand stays under the pointer: the view is not moved under it.
       if (hold.current) return 'kept'
+      // The revision banner that comes or grows, or a revision that lands under it, frames the board once below it, when it
+      // covers a card, a group name or a line label (D273). Any other notice alone never moves the view, not even while the
+      // board is still opening.
+      const bottom = revisionBannerBottom()
+      const grew = bottom > fitted.banner || (bottom > 0 && fitted.content !== contentKey())
+      fitted.banner = bottom
+      const el = mapBox.current
+      if (grew && el && bannerCover(el)) {
+        // A frame that would take the near view into the far view is not worth it: the cover is accepted there.
+        if (flow.getViewport().zoom >= FAR_ENTER - 1e-6 && preview(fitted.options).zoom < FAR_ENTER - 1e-6) {
+          fitted.content = contentKey()
+          return 'kept'
+        }
+        frame(fitted.options, duration)
+        return 'framed'
+      }
+      if (onlyNotice(size(), fitted.room) && fitted.content === contentKey()) return 'kept'
       // The drawer that the reader closes never moves the camera. One that a starting walkthrough closed is not theirs:
       // a view fitted beside it is fitted to the whole map, where the walkthrough plays.
       const besideGone = drawerGone && (fitted.room.right ?? 0) > 0 && (size().right ?? 0) === 0
@@ -863,7 +892,7 @@ export function Canvas() {
     const b = basePartsBounds
     const out =
       b.x * zoom + x < -1 ||
-      b.y * zoom + y < room.top - 1 ||
+      b.y * zoom + y < -1 ||
       (b.x + b.width) * zoom + x > room.width + 1 ||
       (b.y + b.height) * zoom + y > room.height - (room.bottom ?? 0) + 1
     if (out) camera.zoom('fit')
