@@ -1,4 +1,4 @@
-import { MarkerType, Position, type Edge, type EdgeMarker, type Node } from '@xyflow/react'
+import type { Edge, EdgeMarker, Node } from '@xyflow/react'
 import { hueOf, litInk } from '../board/hue'
 import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
@@ -57,12 +57,6 @@ export const EDGE_OUT_HANDLE = 'edge-out'
 export const EDGE_IN_HANDLE = 'edge-in'
 
 export type { Side }
-export const SIDE_POSITION: Record<Side, Position> = {
-  left: Position.Left,
-  right: Position.Right,
-  top: Position.Top,
-  bottom: Position.Bottom,
-}
 
 export interface CardData extends Record<string, unknown> {
   componentId: string
@@ -648,7 +642,7 @@ const markers = new Map<string, EdgeMarker>()
 function markerFor(color: string): EdgeMarker {
   let marker = markers.get(color)
   if (!marker) {
-    marker = { type: MarkerType.ArrowClosed, color, width: MARKER_BOX, height: MARKER_BOX, markerUnits: 'userSpaceOnUse', strokeWidth: 0 }
+    marker = { type: 'arrowclosed', color, width: MARKER_BOX, height: MARKER_BOX, markerUnits: 'userSpaceOnUse', strokeWidth: 0 }
     markers.set(color, marker)
   }
   return marker

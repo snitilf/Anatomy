@@ -8,7 +8,8 @@ import { startsLabel } from '../scenarios/starts'
 import { nameLines, titleLines } from './far'
 import { Tip } from '../app/Tip'
 import { useTipClamp } from './useTipClamp'
-import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, SIDE_POSITION, type CardData, type GhostData, type Side } from './buildGraph'
+import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData, type Side } from './buildGraph'
+import { SIDE_POSITION } from './sidePosition'
 import styles from './CardNode.module.css'
 
 const SIDES = Object.keys(SIDE_POSITION) as Side[]
