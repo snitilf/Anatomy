@@ -31,11 +31,35 @@ export function takeQuiet(key: string) {
   return was
 }
 
+/** A place focus can go: on the page, and not inside a part of it that is inert, such as the map under the Overview. */
+const reachable = (el: HTMLElement | null): el is HTMLElement => el !== null && el.isConnected && !el.closest('[inert]')
+
+/** The selected card, when the map is in reach. Giving it focus does not select it, so Escape still clears the selection (D243). */
+function selectedCard(): HTMLElement | null {
+  const card = document.querySelector<HTMLElement>('.react-flow__node.selected')
+  return reachable(card) ? card : null
+}
+
 /** Call before the drawer closes, while it is still in reach: focus inside it goes back to the opener, the selected card, or the toggle. */
 export function leaveDrawer() {
   if (!document.activeElement?.closest(DRAWER)) return
-  // The map is inert under the Overview, so a selected card there is no place to send focus.
-  const card = document.querySelector<HTMLElement>('.react-flow__node.selected')
-  const target = opener?.isConnected ? opener : card && !card.closest('[inert]') ? card : document.querySelector<HTMLElement>('button[aria-controls="sidebar"]')
+  const target = opener?.isConnected ? opener : (selectedCard() ?? document.querySelector<HTMLElement>('button[aria-controls="sidebar"]'))
+  target?.focus({ preventScroll: true })
+}
+
+/**
+ * Gives focus to a place that is never the page body, for a control that had it and is gone: the first button of another notice that
+ * is still shown (when `notice`, the one being dismissed, is given), else the selected card, else the map, else the heading of the drawer beside the Overview,
+ * else the Overview page. Nothing moves the view.
+ */
+export function focusInstead(options: { notice?: Element | null; fromDrawer?: boolean } = {}) {
+  const others = [...document.querySelectorAll<HTMLElement>('[data-notice]')].filter((n) => n !== options.notice && !n.closest('[inert]'))
+  const button = options.notice === undefined ? undefined : others[0]?.querySelector<HTMLElement>('button')
+  const map = document.querySelector<HTMLElement>('[data-map-focus]')
+  const heading = document.querySelector<HTMLElement>('[aria-label="Sidebar"]:not([inert]) h2[tabindex="-1"]')
+  const page = document.querySelector<HTMLElement>('[data-testid="overview"]')
+  const target = [button ?? null, selectedCard(), reachable(map) ? map : null, options.fromDrawer ? heading : null, page].find(
+    (el): el is HTMLElement => el !== null,
+  )
   target?.focus({ preventScroll: true })
 }

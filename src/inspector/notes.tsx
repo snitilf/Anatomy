@@ -3,6 +3,7 @@ import { CircleHelp, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
+import { focusInstead } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
 import { Segmented, type SegmentedOption } from '../app/Segmented'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
@@ -470,6 +471,7 @@ export function Composer({ target }: { target: Target }) {
                 submit(true)
               } else if (event.key === 'Escape') {
                 event.currentTarget.blur()
+                focusInstead({ fromDrawer: true })
               }
             }}
           />

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { enterDrawer, forgetOpener, leaveDrawer, selectQuietly, takeQuiet } from './drawerFocus'
+import { enterDrawer, focusInstead, forgetOpener, leaveDrawer, selectQuietly, takeQuiet } from './drawerFocus'
 import { stubMatchMedia } from '../test/matchMedia'
 
 const page = (card: boolean) => {
@@ -72,5 +72,59 @@ describe('where focus goes when the drawer closes', () => {
       layout(true)
       expect(takeQuiet('component:a')).toBe(false)
     })
+  })
+})
+
+describe('where focus goes when the control that had it is gone', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+  const page = (parts: { card?: boolean; map?: boolean; overview?: boolean; notices?: number }) => {
+    document.body.innerHTML = `
+      ${parts.map ? '<div id="map" data-map-focus tabindex="-1"><div id="card" class="react-flow__node selected" tabindex="0"></div></div>' : ''}
+      <div id="inert-map" inert>${parts.card ? '<div id="stale" class="react-flow__node selected" tabindex="0"></div>' : ''}</div>
+      ${parts.overview ? '<div id="overview" data-testid="overview" tabindex="-1"></div>' : ''}
+      <aside aria-label="Sidebar"><h2 id="heading" tabindex="-1">Title</h2></aside>
+      ${Array.from({ length: parts.notices ?? 0 }, (_, i) => `<section data-notice id="n${i}"><button id="b${i}">Dismiss ${i}</button></section>`).join('')}`
+    return (id: string) => document.getElementById(id)!
+  }
+
+  it('to the selected card first', () => {
+    const el = page({ map: true })
+    focusInstead()
+    expect(el('card')).toHaveFocus()
+  })
+
+  it('to the map when no card is selected', () => {
+    const el = page({ map: true })
+    el('card').classList.remove('selected')
+    focusInstead()
+    expect(el('map')).toHaveFocus()
+  })
+
+  it('never to a card or map that is inert, as under the Overview', () => {
+    const el = page({ card: true, overview: true })
+    focusInstead()
+    expect(el('overview')).toHaveFocus()
+  })
+
+  it('to the heading of the drawer beside the Overview, when the focus was in it', () => {
+    const el = page({ card: true, overview: true })
+    focusInstead({ fromDrawer: true })
+    expect(el('heading')).toHaveFocus()
+  })
+
+  it('to the first button of another notice, but never the one being dismissed', () => {
+    const el = page({ map: true, notices: 2 })
+    focusInstead({ notice: el('n0') })
+    expect(el('b1')).toHaveFocus()
+    focusInstead({ notice: el('n1') })
+    expect(el('b0')).toHaveFocus()
+  })
+
+  it('to the card when the dismissed notice is the only one', () => {
+    const el = page({ map: true, notices: 1 })
+    focusInstead({ notice: el('n0') })
+    expect(el('card')).toHaveFocus()
   })
 })
