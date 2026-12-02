@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, openStandInFolder, settleMap, showSidebar, viewport, writeStandInFile } from './helpers.ts'
+import { open, openStandInFolder, settleMap, showSidebar, viewport, writeStandInFile, zoomOf } from './helpers.ts'
 import { FAR_ENTER } from '../src/canvas/far.ts'
 
 const RP_LOOP = 'src/canvas/fixtures/rp-loop.board.json'
@@ -72,8 +72,6 @@ test('Fit frames the lines of the board that was opened last, not the one before
   expect(outside.drawn).toBeGreaterThan(0)
   expect(outside.bad).toEqual([])
 })
-
-const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
 
 /** Waits for the view to stop moving. */
 async function still(page: Page) {

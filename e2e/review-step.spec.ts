@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, openedView, openStandInFolder, settleMap, standInFileText, writeStandInFile, type FolderFile } from './helpers.ts'
+import { type FolderFile, nextFrame, openedView, openStandInFolder, sendButton, settleMap, standInFileText, writeStandInFile } from './helpers.ts'
 import { fingerprintPart, seedFolder, SHORTENER } from './states.ts'
 
 const BOARDS = ['e2e/fixtures/url-shortener.board.json', 'e2e/fixtures/refund-approval.board.json']
@@ -24,7 +24,6 @@ const re = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const review = (page: Page) => page.getByRole('complementary')
 const answers = (page: Page) => review(page).getByRole('region', { name: 'Answers' })
 const banner = (page: Page) => page.getByRole('status', { name: 'Revision update' })
-const sendButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
 const card = (page: Page, id: string) => page.locator(`.react-flow__node-card[data-id="${id}"]`)
 const part = (page: Page, label: string) => page.getByRole('group', { name: new RegExp(`^${re(label)}(,|$)`) })
 

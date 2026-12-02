@@ -4,20 +4,11 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
 import { open, openStandInFolder, pickPart, quiet, settleMap, showSidebar, writeStandInFile } from './helpers.ts'
-import { everyState, seedFolder } from './states.ts'
+import { everyState, openStates, seedFolder } from './states.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const STATES = ['Not sent', 'Left out', 'Sent', 'Answered', 'Kept', 'Adopted', 'Declined', 'Possibly outdated', 'Needs relinking']
-
-async function openStates(page: Page) {
-  const { text, layer } = await everyState()
-  await seedFolder(page, text, layer)
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
-  // The map, at whatever detail level the window gives it: on a phone the board can open in the far view, with no full cards.
-  await expect(page.locator('[data-detail]')).toBeAttached()
-}
 
 test.describe('the Source row', () => {
   for (const [label, words] of [

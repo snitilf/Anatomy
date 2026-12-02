@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { open, settleMap, viewport } from './helpers.ts'
+import { open, settleMap, zoomOf } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -118,7 +118,6 @@ function markers(page: Page): Promise<Marker[]> {
 }
 
 const byPart = (list: Marker[]) => Object.fromEntries(list.map((m) => [m.part, m]))
-const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
 
 /**
  * A quiet mark: a small outlined circle with a play shape, in the ink of the other icons, inside its own card, that touches no

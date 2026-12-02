@@ -2,7 +2,7 @@
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { rested } from './geometry.ts'
-import { grabbable, open, openedView, pickPart } from './helpers.ts'
+import { grabbable, open, openedView, pickPart, sendButton } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /*
@@ -145,7 +145,6 @@ const ring = (button: Locator) => button.evaluate((el) => getComputedStyle(el).b
 /** A popover opens in one frame and follows its anchor, so geometry is read once its box has come to rest. */
 const settled = (panel: Locator) => rested(panel)
 
-const sendButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
 const popover = (page: Page) => page.getByRole('dialog', { name: 'Send to agent' })
 
 /** The shortener with a note to send and one drawing that has no note, which the popover leaves out. */

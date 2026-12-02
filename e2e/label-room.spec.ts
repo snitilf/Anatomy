@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, settleMap, viewport } from './helpers.ts'
+import { open, settle, settleMap } from './helpers.ts'
 
 /*
  * D240 and D241: a line label never covers the edge of a card or touches another label, at the size it is painted at
@@ -18,20 +18,6 @@ const SIZES = [
 ]
 /** The room a label keeps on screen, less half a pixel for the cutout, which is measured to the half pixel. */
 const CLEAR = 3.5
-
-/** The camera has stopped and no transition is running, so every label is at rest, shown or not. */
-async function settle(page: Page) {
-  let last = ''
-  await expect
-    .poll(async () => {
-      const now = await viewport(page)
-      const idle = await page.evaluate(() => document.getAnimations().length === 0)
-      const still = now === last
-      last = now
-      return idle && still
-    })
-    .toBe(true)
-}
 
 interface Seen {
   step: string | null

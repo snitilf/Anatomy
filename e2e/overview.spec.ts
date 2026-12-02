@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { nextFrame, open, pickPart, settleMap, viewport } from './helpers.ts'
-import { everyState, seedFolder } from './states.ts'
+import { openStates } from './states.ts'
 import type { Locator, Page } from '@playwright/test'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -12,14 +12,6 @@ const EXAMPLES = [
   { name: 'Anatomy', file: 'src/examples/anatomy.board.json' },
   { name: 'How an LLM works', file: 'src/examples/how-an-llm-works.board.json' },
 ] as const
-
-async function openStates(page: Page) {
-  const { text, layer } = await everyState()
-  await seedFolder(page, text, layer)
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
-  await expect(page.locator('[data-detail]')).toBeAttached()
-}
 
 const tab = (page: Page, name: 'Map' | 'Overview') => page.getByRole('tab', { name })
 

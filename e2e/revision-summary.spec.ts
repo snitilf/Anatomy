@@ -6,7 +6,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { openStandInFolder, standInFileText, writeStandInFile, type FolderFile } from './helpers.ts'
+import { type FolderFile, openStandInFolder, sendButton, standInFileText, writeStandInFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/url-shortener.board.json'
 
@@ -19,7 +19,6 @@ async function openFolder(page: Page, file = BOARD) {
   return (await openStandInFolder(page, file)) as BoardFile
 }
 
-const sendButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
 const banner = (page: Page) => page.getByRole('status', { name: 'Revision update' })
 const problem = (page: Page) => page.getByRole('status', { name: 'Board file problem' })
 

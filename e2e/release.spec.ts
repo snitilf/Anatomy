@@ -1,8 +1,8 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { watch } from './helpers.ts'
 
 // The release zip is one folder: the build, `serve.mjs`, `bridge.mjs`, and `README-run.txt`.
 // This spec stages that folder the way the release workflow does, starts the server the way the instructions say, and opens an example.
@@ -41,22 +41,6 @@ test.afterAll(() => {
   rmSync(OUT, { recursive: true, force: true })
   rmSync(BUILD, { recursive: true, force: true })
 })
-
-function watch(page: Page) {
-  const requests: string[] = []
-  const failed: string[] = []
-  const errors: string[] = []
-  page.on('request', (r) => requests.push(r.url()))
-  page.on('response', (r) => {
-    if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`)
-  })
-  page.on('requestfailed', (r) => failed.push(`failed ${r.url()}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  page.on('pageerror', (e) => errors.push(e.message))
-  return { requests, failed, errors }
-}
 
 test('the folder holds the build, the server and its bridge, and the instructions, and nothing else', () => {
   const listing = readdirSync(FOLDER).sort()

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
-import { open, pickConnection, viewport } from './helpers.ts'
+import { open, pickConnection, zoomOf } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -48,8 +48,6 @@ function heads(page: Page): Promise<Head[]> {
     return out
   })
 }
-
-const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
 
 function expectReadable(list: Head[], level: string) {
   expect(list.length, `arrowheads at ${level}`).toBeGreaterThanOrEqual(8)

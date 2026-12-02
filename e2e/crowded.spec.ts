@@ -1,12 +1,11 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, settleMap, viewport } from './helpers.ts'
+import { open, settleMap, viewport, zoomOrZero } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 
-const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? '0')
 const opacityOf = (page: Page, selector: string) =>
   page
     .locator(selector)
@@ -59,7 +58,7 @@ test.describe('the far view of a crowded board', () => {
   test('clicking a group zooms in until the cards show their text', async ({ page }) => {
     await open(page, SIXTY)
     await page.getByRole('button', { name: /^Backend, 15 parts/ }).click()
-    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
     await settleMap(page)
     await expect(farOn(page)).toHaveCount(0)
     await expect.poll(() => opacityOf(page, '.react-flow__node-card p')).toBe(1)
@@ -72,7 +71,7 @@ test.describe('the far view of a crowded board', () => {
     await open(page, SIXTY)
     await page.getByRole('button', { name: /^Data, 15 parts/ }).focus()
     await page.keyboard.press('Enter')
-    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
   })
 
   test('clicking the area of a group frames it, and dragging the map across it does not', async ({ page }) => {
@@ -90,7 +89,7 @@ test.describe('the far view of a crowded board', () => {
     await expect(farOn(page)).toHaveCount(1)
     const moved = (await area.boundingBox())!
     await page.mouse.click(moved.x + moved.width - 6, moved.y + moved.height - 6)
-    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
   })
 
   test('the fit key returns to the far view', async ({ page }) => {
@@ -275,8 +274,8 @@ for (const size of [
       await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
       await page.keyboard.press('Shift+Digit0')
       for (let i = 0; i < 4; i++) await page.keyboard.press('ControlOrMeta+Minus')
-      await expect.poll(async () => zoomOf(page)).toBeLessThan(0.45)
-      expect(await zoomOf(page)).toBeGreaterThan(0.28)
+      await expect.poll(async () => zoomOrZero(page)).toBeLessThan(0.45)
+      expect(await zoomOrZero(page)).toBeGreaterThan(0.28)
       await check('0.33')
     })
   }
@@ -337,7 +336,7 @@ test.describe('the spotlight on a selection', () => {
     ]) {
       await open(page, file)
       await expect(farOn(page)).toHaveCount(0)
-      expect(await zoomOf(page)).toBeGreaterThanOrEqual(0.45)
+      expect(await zoomOrZero(page)).toBeGreaterThanOrEqual(0.45)
     }
   })
 })

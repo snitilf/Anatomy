@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, settleMap, pickPart, showSidebar, viewport } from './helpers.ts'
+import { open, pickPart, settleMap, showSidebar, viewport, zoomOf } from './helpers.ts'
 
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
@@ -10,8 +10,6 @@ const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
 /** Waits until the map has stopped moving: the viewport and the cards are the same over a quiet window of frames. */
 const settled = (page: Page) => settleMap(page, 200)
-
-const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
 
 /**
  * The room around the board in the part of the map that nothing covers: from the map's edges, and from 8 px above the

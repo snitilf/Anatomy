@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 interface Board {
   id: string
@@ -141,4 +141,13 @@ export async function seedFolder(page: Page, text: string, layer: unknown) {
     },
     [KEY, text, JSON.stringify(layer)] as const,
   )
+}
+
+/** Seeds the stand-in folder with every state of the board, opens it, and waits for the map at whatever detail level the window gives it. */
+export async function openStates(page: Page) {
+  const { text, layer } = await everyState()
+  await seedFolder(page, text, layer)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await expect(page.locator('[data-detail]')).toBeAttached()
 }
