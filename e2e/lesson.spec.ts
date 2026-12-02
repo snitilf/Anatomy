@@ -169,3 +169,30 @@ test('opening the lesson a second time never shows the loading text', async ({ p
   await expect(page.getByRole('dialog', { name: 'Approval gate' }).getByRole('group', { name: 'Controls' })).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __loading: string[] }).__loading)).toEqual([])
 })
+
+test('Tab and Shift and Tab never reach the page behind an open lesson', async ({ page }) => {
+  const lesson = await openLesson(page)
+  // The page behind is inert. After the last control the browser has one stop of its own, which leaves no element focused, and the next press is back inside.
+  const where = () =>
+    page.evaluate(() => {
+      const active = document.activeElement
+      if (!active || active === document.body) return 'browser'
+      return active.closest('dialog[open]') ? 'lesson' : 'page'
+    })
+  const controls = await lesson.locator('button, input, select, textarea, a[href]').count()
+  for (const key of ['Tab', 'Shift+Tab']) {
+    let browser = 0
+    for (let i = 0; i < controls * 2 + 4; i++) {
+      await page.keyboard.press(key)
+      const now = await where()
+      expect(now, `${key} press ${i + 1}`).not.toBe('page')
+      browser = now === 'browser' ? browser + 1 : 0
+      expect(browser, `${key} press ${i + 1} left the lesson twice in a row`).toBeLessThan(2)
+    }
+  }
+  // Close, the first control, is reached again and Shift and Tab from it stays in the lesson.
+  const close = lesson.getByRole('button', { name: 'Close', exact: true })
+  await close.focus()
+  await page.keyboard.press('Shift+Tab')
+  expect(await where()).not.toBe('page')
+})
