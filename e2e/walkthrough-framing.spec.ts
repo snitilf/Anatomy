@@ -16,7 +16,7 @@ const SIZES = [
   { width: 1440, height: 900 },
   { width: 1280, height: 720 },
   { width: 1024, height: 768 },
-  { width: 390, height: 844 },
+  { width: 640, height: 480 },
 ] as const
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
@@ -106,7 +106,7 @@ test.describe('the bar', () => {
   for (const size of [
     { width: 1440, height: 900 },
     { width: 1024, height: 768 },
-    { width: 390, height: 844 },
+    { width: 640, height: 480 },
   ]) {
     test(`at ${size.width} wide it shows the step beside the title, uses two type sizes, and keeps even edges`, async ({ page }) => {
       await page.setViewportSize(size)
@@ -173,8 +173,8 @@ test.describe('the next walkthrough', () => {
   })
 
   for (const size of [
-    { width: 390, height: 844 },
-    { width: 360, height: 780 },
+    { width: 640, height: 480 },
+    { width: 720, height: 450 },
   ]) {
     test(`at ${size.width} wide the offer shows the whole title of the next walkthrough, and Done keeps focus`, async ({ page }) => {
       await page.setViewportSize(size)
@@ -218,7 +218,7 @@ test.describe('the first example', () => {
 
   for (const size of [
     { width: 1440, height: 900 },
-    { width: 390, height: 844 },
+    { width: 640, height: 480 },
   ]) {
     test(`at ${size.width} wide it plays its first walkthrough from the start screen, with the keyboard`, async ({ page }) => {
       await page.setViewportSize(size)
@@ -403,8 +403,8 @@ test.describe('the watched folder', () => {
   }
 
   for (const size of [
-    { width: 390, height: 844 },
-    { width: 360, height: 780 },
+    { width: 640, height: 480 },
+    { width: 720, height: 450 },
   ]) {
     test(`at ${size.width} wide a folder with a long name and no board keeps the line to one line`, async ({ page }) => {
       await page.setViewportSize(size)

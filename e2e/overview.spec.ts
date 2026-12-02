@@ -724,7 +724,7 @@ test('a part opened from the Overview is spotlit: the lines that do not touch it
 for (const [width, height] of [
   [1440, 900],
   [1024, 768],
-  [390, 844],
+  [720, 450],
 ] as const) {
   test(`the walkthrough bar never covers the zoom surface or the tool dock at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height })

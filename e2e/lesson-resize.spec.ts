@@ -2,7 +2,7 @@ import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 
 const DESKTOP = { width: 1440, height: 900 }
-const PHONE = { width: 390, height: 844 }
+const NARROW = { width: 720, height: 450 }
 
 async function openHarness(page: Page) {
   await page.setViewportSize(DESKTOP)
@@ -11,7 +11,7 @@ async function openHarness(page: Page) {
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
 }
 
-/** Picks Permission check from the command menu, so its details show in the sidebar or the sheet. */
+/** Picks Permission check from the command menu, so its details show in the sidebar. */
 async function selectPart(page: Page) {
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
@@ -50,13 +50,13 @@ async function openFromOverview(page: Page): Promise<Locator> {
 
 const settled = (lesson: Locator) => expect(lesson.locator('.ag[data-settled="true"]')).toBeVisible({ timeout: 15_000 })
 
-test('a lesson opened from a part stays open, with its state, across the phone breakpoint and back', async ({ page }) => {
+test('a lesson opened from a part stays open, with its state, across the width where the sidebar becomes a drawer and back', async ({ page }) => {
   const lesson = await openFromPart(page)
   await lesson.getByRole('button', { name: /^Approve/ }).click()
   await expect(lesson.getByText('v1 approved · sent none', { exact: true })).toBeVisible()
   await settled(lesson)
 
-  await page.setViewportSize(PHONE)
+  await page.setViewportSize(NARROW)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Approval gate' }).getByText('v1 approved · sent none', { exact: true })).toBeVisible()
   // The lesson is one live run: it is not built again, so it is not back at its start.
@@ -70,7 +70,7 @@ test('a lesson opened from a part stays open, with its state, across the phone b
 test('Escape after a resize closes the lesson and focus lands on a visible lesson row', async ({ page }) => {
   const lesson = await openFromPart(page)
   await lesson.getByRole('button', { name: /^Approve/ }).click()
-  await page.setViewportSize(PHONE)
+  await page.setViewportSize(NARROW)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
@@ -82,7 +82,7 @@ test('Escape after a resize closes the lesson and focus lands on a visible lesso
 test('a resize back to the desktop width, then Escape, returns focus to the row in the sidebar', async ({ page }) => {
   const lesson = await openFromPart(page)
   await lesson.getByRole('button', { name: /^Approve/ }).click()
-  await page.setViewportSize(PHONE)
+  await page.setViewportSize(NARROW)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await page.setViewportSize(DESKTOP)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
@@ -93,11 +93,11 @@ test('a resize back to the desktop width, then Escape, returns focus to the row 
   await expect(row).toBeFocused()
 })
 
-test('a lesson opened from the Overview stays open across the phone breakpoint, and Escape returns to its row', async ({ page }) => {
+test('a lesson opened from the Overview stays open across the width where the sidebar becomes a drawer, and Escape returns to its row', async ({ page }) => {
   const lesson = await openFromOverview(page)
   await lesson.getByRole('button', { name: /^Approve/ }).click()
   await expect(lesson.getByText('v1 approved · sent none', { exact: true })).toBeVisible()
-  await page.setViewportSize(PHONE)
+  await page.setViewportSize(NARROW)
   await expect(page.getByRole('dialog', { name: 'Approval gate' }).getByText('v1 approved · sent none', { exact: true })).toBeVisible()
   await page.setViewportSize(DESKTOP)
   await expect(page.getByRole('dialog', { name: 'Approval gate' }).getByText('v1 approved · sent none', { exact: true })).toBeVisible()
@@ -114,7 +114,7 @@ test('a resize in the middle of a send keeps the dialog, and the send ends settl
   await settled(lesson)
   await lesson.getByRole('button', { name: /^Send/ }).click()
   await expect(lesson.locator('.ag[data-settled="false"]')).toBeVisible()
-  await page.setViewportSize(PHONE)
+  await page.setViewportSize(NARROW)
   const after = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(after).toBeVisible()
   await settled(after)
@@ -132,18 +132,18 @@ test('with the part selected first, the lesson opens from the sidebar beside the
   await page.locator('[data-lesson-opener="permission-check"]').click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
-  await page.setViewportSize(PHONE)
+  await page.setViewportSize(NARROW)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
-  // Past the phone breakpoint the sidebar is a sheet at its lowest stop, so its row is below the screen and focus goes to the page.
+  // Below the wide layout the sidebar is a drawer that starts shut, so its row cannot take focus and focus goes to the page.
   await expect(page.getByTestId('overview')).toBeFocused()
 })
 
 test('focus does not fall to the page when the desktop sidebar is hidden and the lesson closes there', async ({ page }) => {
   await openHarness(page)
   await page.getByRole('button', { name: 'Hide sidebar' }).click()
-  await page.setViewportSize(PHONE)
+  await page.setViewportSize(NARROW)
   await selectPart(page)
   await page
     .getByTestId('inspector')
@@ -172,7 +172,7 @@ test.describe('with reduced motion', () => {
     await lesson.getByRole('button', { name: /^Approve/ }).click()
     await lesson.getByRole('button', { name: /^Send/ }).click()
     await expect(lesson.getByText('v1 approved · sent v1', { exact: true })).toBeVisible()
-    await page.setViewportSize(PHONE)
+    await page.setViewportSize(NARROW)
     const after = page.getByRole('dialog', { name: 'Approval gate' })
     await expect(after).toBeVisible()
     await expect(after.getByText('v1 approved · sent v1', { exact: true })).toBeVisible()

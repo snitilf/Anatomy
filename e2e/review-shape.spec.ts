@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textLeft } from './geometry.ts'
-import { openedView, settleMap, showSidebar, writeStandInFile } from './helpers.ts'
+import { settleMap, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, RELINK_TEXT, seedFolder } from './states.ts'
 
 const DECLINED = 'Note the agent declined'
@@ -34,21 +34,10 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
   await seedFolder(page, text, { ...layer, notes, answers })
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
-  // The sidebar is a panel beside the map, or a sheet over it on a phone, raised to half from its header.
+  // The sidebar is a panel beside the map, or a drawer over it in a narrow window.
   const sidebar = page.getByTestId('inspector')
-  if (size.width < 760) {
-    // A phone may open on the Overview page; the sheet is on the map.
-    const mapTab = page.getByRole('tab', { name: 'Map' })
-    await expect(mapTab).toBeVisible()
-    await openedView(page)
-    if ((await mapTab.getAttribute('aria-selected')) !== 'true') await mapTab.click()
-    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-    await sidebar.getByRole('button', { name: /Show details$/ }).press('Enter')
-    await expect(page.locator('[data-stop="1"]')).toBeVisible()
-  } else {
-    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-    await showSidebar(page)
-  }
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  await showSidebar(page)
   await sidebar.getByRole('tab', { name: /^Review/ }).click()
   await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
   await fontsReady(page)

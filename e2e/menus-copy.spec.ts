@@ -256,7 +256,7 @@ test('the Send popover holds one footer row: caption left, button right, centers
   }
 })
 
-/** Opens the command menu from the top bar's Search, which a phone has as well as a keyboard. */
+/** Opens the command menu from the top bar's Search, which a window has as well as a keyboard. */
 async function commandMenu(page: Page): Promise<Locator> {
   await page.getByRole('banner').getByRole('button', { name: 'Search' }).click()
   const menu = page.getByRole('dialog', { name: 'Command menu' })
@@ -304,8 +304,8 @@ test('a connection result is titled by the connection, with its ends at the righ
 })
 
 test('a short connection title leaves its ends the room to show whole', async ({ page }) => {
-  // On a phone the example's "may this tool call run?" takes less than half the row, and its ends fit in the rest.
-  await page.setViewportSize({ width: 390, height: 844 })
+  // In a small window the example's "may this tool call run?" takes less than half the row, and its ends fit in the rest.
+  await page.setViewportSize({ width: 640, height: 480 })
   const { rel, ends } = await connection(BOARDS[0].file, (r) => r.label.includes('may this'))
   await open(page, BOARDS[0].file)
   const menu = await commandMenu(page)
