@@ -13,6 +13,13 @@
 
 .dialog::backdrop {
   background: var(--scrim);
+  transition: opacity var(--dur-dialog) var(--ease-out);
+}
+
+@starting-style {
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .dialog[open] {

@@ -118,8 +118,9 @@
   --warning-text: #6f4a03; /* Amber 700 */
 
   --focus: #1f1e1c; /* Graphite 900 */
-  --scrim: rgb(31 30 28 / 0.32);
-  --shadow-float: 0 1px 2px rgb(31 30 28 / 0.08), 0 8px 24px -4px rgb(31 30 28 / 0.16);
+  --scrim: rgb(31 30 28 / 0.2);
+  --shadow-float: 0 1px 2px rgb(31 30 28 / 0.06), 0 4px 10px -2px rgb(31 30 28 / 0.08), 0 16px 36px -8px rgb(31 30 28 / 0.16);
+  --shadow-page: 0 1px 2px rgb(31 30 28 / 0.08), 0 8px 24px -6px rgb(31 30 28 / 0.14);
 
   color-scheme: light;
 }
@@ -188,7 +189,8 @@
 
   --focus: #ecebe8; /* Graphite 100 */
   --scrim: rgb(31 30 28 / 0.6);
-  --shadow-float: 0 1px 2px rgb(31 30 28 / 0.35), 0 12px 32px -6px rgb(31 30 28 / 0.5);
+  --shadow-float: 0 0 0 1px rgb(31 30 28 / 0.5), 0 2px 4px rgb(31 30 28 / 0.3), 0 16px 36px -8px rgb(31 30 28 / 0.5);
+  --shadow-page: none;
 
   color-scheme: dark;
 }

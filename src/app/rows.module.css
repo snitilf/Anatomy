@@ -22,7 +22,7 @@
   min-height: var(--size);
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--row-radius, var(--radius-sm));
   background: none;
   color: var(--fg);
   font: inherit;

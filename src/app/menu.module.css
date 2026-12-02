@@ -38,7 +38,7 @@
   gap: var(--space-2);
   min-height: var(--row-md);
   padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   outline: none;
   cursor: default;
   user-select: none;

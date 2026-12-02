@@ -118,7 +118,7 @@ function Trail({ trail, title, room }: { trail: TrailWords; title: string; room?
             …
           </Menu.Trigger>
           <Menu.Portal>
-            <Menu.Positioner className={menu.positioner} side="bottom" align="start" sideOffset={6} collisionPadding={8}>
+            <Menu.Positioner className={menu.positioner} side="bottom" align="start" sideOffset={4} collisionPadding={8}>
               <Menu.Popup className={menu.popup} data-dismissible>
                 <Menu.Item className={menu.item} onClick={leave}>
                   <span className={menu.itemText}>{title}</span>

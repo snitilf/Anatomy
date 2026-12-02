@@ -57,7 +57,8 @@ A rule with no test is checked by reading the screen in light and dark.
 | No gradient, no glow, no colored shadow, no halo. A selected or lit object is an edge. | The test "draws no halo". |
 | No tinted border on a neutral surface. A border is `--border`, `--border-strong`, `--card-edge` or `--group-edge`, all Graphite with an alpha. | The test "keeps a group wash quiet" checks `--group-edge`. |
 | No pastel badge on a row, no colored icon for decoration, no different color per list item. In a list a group shows its hue as an 8px swatch on the group bar only. | Look at the screen. |
-| Shadows are Graphite 900 at a low alpha: at most 0.16 in light and 0.5 in dark. | The scales test: every `rgb()` triple in `tokens.css` is a scale step. |
+| Shadows are Graphite 900 at a low alpha: at most 0.16 in light and 0.5 in dark. | The scales test: every `rgb()` triple in `tokens.css` is a scale step. The test "keeps every shadow low". |
+| A dialog and the ground behind it fade in by opacity. A menu and the command menu open in one frame. | The tests in "surfaces that open at once". |
 | A group wash is one small step from the canvas: 1.06 to 1.14 in contrast, chroma at most 0.022. | The test "keeps a group wash quiet". |
 | The signal colors of one theme have one lightness, within 0.05 in OKLCH. | The test "keeps the signal colors in one lightness family per theme". |
 | Dark is warm Graphite, never pure black. Layers are one quiet step apart and every edge has a border. | The tests "steps up from the frame to the shell, the canvas, and the cards, in that order" and "keeps dark theme contrast and values intact". |
@@ -99,6 +100,16 @@ How far apart the layers sit:
 | Canvas against card | 1.05, plus a card edge at 50% ink (3:1) and a shadow | 1.37 |
 
 The lightest steps of the scales are close to Paper 50, so in light a card is separated by its edge, which is always drawn.
+
+The shadow follows the size of a surface.
+
+| Surface | Shadow | Edge |
+| --- | --- | --- |
+| Cards and paper buttons | `--card-shadow` | `--card-edge`, `--border` |
+| Tooltips | `--card-shadow` | `--border-strong`, because the shadow is small |
+| Menus, popovers, dialogs, toolbars, a dragged card | `--shadow-float`, which starts with a 1px ring in dark, where a shadow does not show | `--border`, or `--border-strong` when the surface stays on screen |
+| The page on the frame | `--shadow-page` in light, none in dark | `--border-strong` |
+| Primary, quiet and link buttons | none | none |
 
 ## Selection, hover and focus
 
@@ -168,8 +179,9 @@ Light, on `:root, :root[data-theme='light']`:
 | `--attention-tint` | `rgb(226 102 75 / 0.12)` | Coral 500 |
 | `--success`, `--success-text` | `#5b7457`, `#445941` | Sage 600, 700 |
 | `--warning`, `--warning-text` | `#906102`, `#6f4a03` | Amber 600 (4.77:1), 700 |
-| `--scrim` | `rgb(31 30 28 / 0.32)` | Graphite 900 |
-| `--shadow-float` | `0 1px 2px rgb(31 30 28 / 0.08), 0 8px 24px -4px rgb(31 30 28 / 0.16)` | |
+| `--scrim` | `rgb(31 30 28 / 0.2)` | Graphite 900 |
+| `--shadow-float` | `0 1px 2px rgb(31 30 28 / 0.06), 0 4px 10px -2px rgb(31 30 28 / 0.08), 0 16px 36px -8px rgb(31 30 28 / 0.16)` | |
+| `--shadow-page` | `0 1px 2px rgb(31 30 28 / 0.08), 0 8px 24px -6px rgb(31 30 28 / 0.14)` | |
 
 Dark, on `:root[data-theme='dark']`:
 
@@ -208,7 +220,8 @@ Dark, on `:root[data-theme='dark']`:
 | `--success`, `--success-text` | `#90aa8d`, `#aec5ab` | Sage 400, 300 |
 | `--warning`, `--warning-text` | `#e0a23a`, `#fcd090` | Amber 400, 200 |
 | `--scrim` | `rgb(31 30 28 / 0.6)` | Graphite 900 |
-| `--shadow-float` | `0 1px 2px rgb(31 30 28 / 0.35), 0 12px 32px -6px rgb(31 30 28 / 0.5)` | |
+| `--shadow-float` | `0 0 0 1px rgb(31 30 28 / 0.5), 0 2px 4px rgb(31 30 28 / 0.3), 0 16px 36px -8px rgb(31 30 28 / 0.5)` | |
+| `--shadow-page` | `none` | |
 
 `--group-ink` lives in the shared `:root`.
 It is `var(--group-4)` by default, and `[data-hue='1']` to `[data-hue='4']` pick one of the four group hues.

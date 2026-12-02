@@ -39,7 +39,7 @@ export function SettingsMenu({ className }: { className?: string | undefined }) 
         </Menu.Trigger>
       </Tip>
       <Menu.Portal>
-        <Menu.Positioner className={menu.positioner} side="bottom" align="end" sideOffset={6} collisionPadding={8}>
+        <Menu.Positioner className={menu.positioner} side="bottom" align="end" sideOffset={4} collisionPadding={8}>
           <Menu.Popup className={menu.popup} data-dismissible>
             <Menu.Group>
               <Menu.GroupLabel className={menu.label}>Theme</Menu.GroupLabel>
