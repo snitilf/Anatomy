@@ -274,7 +274,8 @@
   color: var(--fg-3);
 }
 
-@media (hover: none) {
+/* A window under 600px is a desktop window at 400% zoom: the key hints give way to the row text. */
+@media (hover: none), (width < 600px) {
   .kbd {
     display: none;
   }

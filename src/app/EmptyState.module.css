@@ -325,6 +325,15 @@
   color: var(--fg-2);
 }
 
+/* A window that narrow is a desktop window at 400% zoom: one column keeps the previews and steps readable. */
+@media (width < 600px) {
+  .examples,
+  .stepList {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+
 @media (hover: none) {
   .card:hover {
     border-color: var(--border);
