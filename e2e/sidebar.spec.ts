@@ -8,7 +8,7 @@ import { everyState, seedFolder } from './states.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
-const STATES = ['Not sent', 'Sent', 'Answered', 'Kept', 'Adopted', 'Declined', 'Possibly outdated', 'Needs relinking']
+const STATES = ['Not sent', 'Left out', 'Sent', 'Answered', 'Kept', 'Adopted', 'Declined', 'Possibly outdated', 'Needs relinking']
 
 async function openStates(page: Page) {
   const { text, layer } = await everyState()

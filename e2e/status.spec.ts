@@ -1,7 +1,7 @@
 import { expect, test } from './test.ts'
 import { settleMap } from './helpers.ts'
 import type { Locator, Page } from '@playwright/test'
-import { everyState, NOTE_STATES, RELINK_TEXT, seedFolder } from './states.ts'
+import { everyState, fingerprintPart, NOTE_STATES, RELINK_TEXT, seedFolder } from './states.ts'
 
 async function openStates(page: Page) {
   const { text, layer } = await everyState()
@@ -67,4 +67,89 @@ test('a note whose part was removed, and a broken link, show the relink glyph in
   await expect(needs.locator('svg[data-state="relinking"]')).toHaveCount(1)
   await expect(needs.locator('svg[data-state="outdated"]')).toHaveCount(1)
   await expect(needs.locator('svg[data-state="answered"]')).toHaveCount(1)
+})
+
+test('a mark that Send leaves out reads Left out, and the sidebar, Send and Overview numbers agree', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const AT = '2026-11-14T00:00:00.000Z'
+  const { text, layer } = await everyState('e2e/fixtures/refund-approval.board.json')
+  const board = JSON.parse(text) as Parameters<typeof fingerprintPart>[0]
+  const part = board.components[0]!.id
+  const own = layer as unknown as Record<string, unknown>
+  own.answers = []
+  own.links = []
+  own.sent = undefined
+  own.notes = [
+    {
+      id: 'note-left0001',
+      kind: 'note',
+      text: 'A note on a part',
+      target: { type: 'component', id: part },
+      targetFingerprint: fingerprintPart(board, part),
+      createdAt: AT,
+      updatedAt: AT,
+    },
+  ]
+  own.marks = [
+    { id: 'mark-rect0001', kind: 'rect', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT },
+    {
+      id: 'mark-pen00001',
+      kind: 'stroke',
+      points: [
+        { x: -9000, y: -9000 },
+        { x: -8900, y: -8950 },
+      ],
+      createdAt: AT,
+    },
+  ]
+  await seedFolder(page, text, own)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open folder' }).click()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  await settleMap(page)
+
+  const sidebar = page.getByRole('complementary')
+  const send = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
+  const overview = () => page.getByTestId('overview')
+  await expect(sidebar.getByRole('heading', { name: /^Yours\s*2$/ })).toBeVisible()
+  await expect(send).toHaveAccessibleName('Send to agent, 2 new')
+
+  const row = sidebar.getByRole('button', { name: /Drawing/ })
+  await expect(row).toContainText('Left out')
+  const glyph = row.locator('svg[data-state="skipped"]')
+  await expect(glyph).toHaveCount(1)
+  const colors = await glyph.evaluate((el) => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--fg-3)'
+    document.body.append(probe)
+    const want = getComputedStyle(probe).color
+    probe.remove()
+    return { got: getComputedStyle(el).color, want }
+  })
+  expect(colors.got).toBe(colors.want)
+  await row.locator('svg').hover()
+  await expect(page.getByRole('tooltip')).toHaveText('It has no note and touches nothing.')
+
+  await send.click()
+  const popover = page.getByRole('dialog', { name: 'Send to agent' })
+  await expect(popover).toContainText('1 item left out. It has no note and touches nothing.')
+  await popover.getByRole('button', { name: 'Show' }).click()
+  await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Left out')
+
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await expect(overview()).toContainText('2 items not sent')
+  await page.getByRole('tab', { name: 'Map' }).click()
+
+  // A note on the stroke gives it a meaning, so it is sent: all three numbers read 3.
+  await sidebar.getByRole('textbox', { name: 'Note' }).fill('A sketch of a cache')
+  await sidebar.getByRole('textbox', { name: 'Note' }).blur()
+  await expect(send).toHaveAccessibleName('Send to agent, 3 new')
+  await sidebar
+    .getByRole('button', { name: /^Board|Back/ })
+    .first()
+    .click()
+  await expect(sidebar.getByRole('heading', { name: /^Yours\s*3$/ })).toBeVisible()
+  await expect(sidebar.getByRole('button', { name: /A sketch of a cache/ }).locator('svg[data-state="unsent"]')).toHaveCount(1)
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await expect(overview()).toContainText('3 items not sent')
 })

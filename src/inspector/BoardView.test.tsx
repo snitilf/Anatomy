@@ -10,6 +10,9 @@ import { Shellless } from '../test/Shellless'
 import { BoardView } from './BoardView'
 import { PanelContext } from './panelContext'
 import type { Board } from '../board/schema'
+import { unsentCount, previewFeedback } from '../feedback/build'
+import type { Mark } from '../layer/model'
+import { itemState } from '../status/state'
 
 let ui: UiApi
 function Spy() {
@@ -117,5 +120,78 @@ describe('the board view as a navigator', () => {
       const names = [...outline()!.querySelectorAll('[class*="outlineName"]')]
       expect(names).toHaveLength(board.components.length)
     }
+  })
+
+  describe('Yours and the marks that Send leaves out', () => {
+    const now = new Date('2026-11-28T10:00:00.000Z')
+    const loose = (id: string): Mark => ({ id, createdAt: now.toISOString(), kind: 'rect', x: -9000, y: -9000, width: 20, height: 20 })
+    const addNote = (store: AppStoreApi, id: string, text: string) =>
+      act(() => store.dispatch({ type: 'noteAdded', kind: 'note', text, target: { type: 'board' }, id, now }))
+    const yoursRows = () => [...document.querySelectorAll<HTMLElement>('section[aria-label="Yours"] li')]
+
+    it('keeps a left out mark last in the list, out of the count, with its own word and glyph', () => {
+      const store = mount(refundBoard())
+      addNote(store, 'note-aaaaaa', 'One')
+      addNote(store, 'note-bbbbbb', 'Two')
+      act(() => store.dispatch({ type: 'markAdded', mark: loose('mark-loose01') }))
+      const rows = yoursRows()
+      expect(rows).toHaveLength(3)
+      const last = rows[2]!
+      expect(last).toHaveTextContent('Left out')
+      expect(last.querySelector('svg[data-state="skipped"]')).not.toBeNull()
+      expect(last.querySelector('svg[data-state="unsent"]')).toBeNull()
+      expect(document.querySelector('section[aria-label="Yours"]')).toHaveTextContent(/Yours\s*2/)
+    })
+
+    it('agrees with the Send count and the skipped marks, before a send and after one plus a new note', () => {
+      for (const sentFirst of [false, true]) {
+        document.body.innerHTML = ''
+        const board = refundBoard()
+        const store = mount(board)
+        addNote(store, 'note-aaaaaa', 'One')
+        act(() => store.dispatch({ type: 'markAdded', mark: loose('mark-loose01') }))
+        act(() =>
+          store.dispatch({
+            type: 'markAdded',
+            mark: { id: 'mark-blank01', createdAt: now.toISOString(), kind: 'sticky', x: -9000, y: -9000, width: 100, height: 100, text: '' },
+          }),
+        )
+        act(() =>
+          store.dispatch({
+            type: 'markAdded',
+            mark: {
+              id: 'mark-free001',
+              createdAt: now.toISOString(),
+              kind: 'arrow',
+              from: { type: 'point', x: -9000, y: -9000 },
+              to: { type: 'point', x: -8000, y: -9000 },
+            },
+          }),
+        )
+        if (sentFirst) {
+          act(() => store.dispatch({ type: 'feedbackSent', sent: previewFeedback(board, store.store.getState().layer!).sent }))
+          addNote(store, 'note-bbbbbb', 'Two')
+        }
+        const layer = store.store.getState().layer!
+        const draft = previewFeedback(board, layer)
+        const rows = yoursRows()
+        const counted = rows.filter((r) => !r.querySelector('svg[data-state="skipped"]'))
+        const skippedIds = new Set(draft.skipped.map((s) => s.id))
+        // Rule 1: with nothing sent, the Yours count is the Send count.
+        if (!sentFirst) expect(counted).toHaveLength(unsentCount(draft))
+        // Rule 2: every row that wears the Not sent ring is in the Send count.
+        const fresh = new Set(draft.fresh)
+        for (const entry of [
+          ...layer.notes.map((item) => ({ type: 'note' as const, item })),
+          ...layer.marks.map((item) => ({ type: 'mark' as const, item })),
+        ]) {
+          if (itemState(board, layer, entry, skippedIds) === 'unsent') expect(fresh.has(entry.item.id)).toBe(true)
+        }
+        // Rule 3: the rows in the skipped state are exactly the skipped marks.
+        const left = layer.marks.filter((m) => itemState(board, layer, { type: 'mark', item: m }, skippedIds) === 'skipped').map((m) => m.id)
+        expect(new Set(left)).toEqual(skippedIds)
+        expect(rows.filter((r) => r.querySelector('svg[data-state="skipped"]'))).toHaveLength(skippedIds.size)
+      }
+    })
   })
 })

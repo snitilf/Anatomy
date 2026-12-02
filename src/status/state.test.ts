@@ -75,6 +75,28 @@ describe('item state', () => {
   })
 })
 
+describe('left out', () => {
+  const none = new Set<string>()
+  it('replaces not sent for a mark that Send leaves out, and nothing else', () => {
+    const n = note('note-aaaaaa')
+    const entry = { type: 'note' as const, item: n }
+    const out = new Set([n.id])
+    expect(itemState(board, layerWith([n]), entry, out)).toBe('skipped')
+    expect(itemState(board, layerWith([n]), entry, none)).toBe('unsent')
+    const sent = { feedbackId: 'feedback-aaaaaa', baseRevision: 1, at, items: [{ id: n.id, fingerprint: fingerprintValue(n) }] }
+    expect(itemState(board, layerWith([n], { sent }), entry, out)).toBe('sent')
+    const answers = [{ id: n.id, response: { respondsTo: 'feedback-aaaaaa', status: 'adopted' as const, text: 'ok', changed: [] } }]
+    expect(itemState(board, layerWith([n], { answers }), entry, out)).toBe('adopted')
+  })
+
+  it('has nine states, with the word Left out', () => {
+    expect(ITEM_STATES).toHaveLength(9)
+    expect(ITEM_STATES[ITEM_STATES.indexOf('unsent') + 1]).toBe('skipped')
+    expect(STATE_WORD.skipped).toBe('Left out')
+    expect(STATE_MEANING.skipped).toBe('Says nothing your agent can use. Add a note.')
+  })
+})
+
 describe('STATE_MEANING', () => {
   it('says what each state means in one short sentence that does not repeat the word', () => {
     for (const state of ITEM_STATES) {

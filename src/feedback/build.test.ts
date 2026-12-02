@@ -6,7 +6,7 @@ import { addLink, addMark, addNote, addProposal, archiveItems, deleteNote, editN
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
 import { allBoards, refundBoard } from '../layer/testBoards'
 import { nearestOnLine, pointAlong } from '../whiteboard/geometry'
-import { buildFeedback, describeMarkFor, mapSceneOf, unsentCount } from './build'
+import { buildFeedback, describeMarkFor, mapSceneOf, previewFeedback, unsentCount } from './build'
 
 const t0 = new Date('2026-05-01T10:00:00.000Z')
 const iso = t0.toISOString()
@@ -130,14 +130,31 @@ describe('buildFeedback', () => {
     const draft = build(board, layer)
     expect(draft.feedback.items).toEqual([])
     expect(draft.skipped).toEqual([
-      { id: 'mark-empty1', reason: 'no-meaning' },
-      { id: 'mark-free01', reason: 'no-meaning' },
-      { id: 'mark-blank1', reason: 'no-meaning' },
+      { id: 'mark-empty1', reason: 'touches-nothing' },
+      { id: 'mark-free01', reason: 'points-at-nothing' },
+      { id: 'mark-blank1', reason: 'no-text' },
     ])
     const noted = addMark(emptyLayer(board.id), { ...nowhere, note: 'A queue goes here' })
     expect(build(board, noted).feedback.items).toEqual([
       { id: 'mark-empty1', type: 'shape', shape: 'rect', note: 'A queue goes here', encloses: [], touches: [] },
     ])
+  })
+
+  it('skips a moved connection whose connection left the board as connection-gone', () => {
+    const board = refundBoard()
+    const rel = board.relationships[0]!
+    const reconnect = { id: 'edit-aaaaaa', relationshipId: 'rel-gone', from: rel.to, createdAt: iso }
+    const layer = { ...emptyLayer(board.id), reconnects: [reconnect] } as Layer
+    expect(build(board, layer).skipped).toEqual([{ id: 'edit-aaaaaa', reason: 'connection-gone' }])
+  })
+
+  it('previews the same draft as a build with the stand-in id and time', () => {
+    const board = refundBoard()
+    const nowhere: Mark = { id: 'mark-empty1', createdAt: iso, kind: 'rect', x: -9000, y: -9000, width: 20, height: 20 }
+    const layer = addMark(emptyLayer(board.id), nowhere)
+    const draft = previewFeedback(board, layer)
+    expect(draft.skipped).toEqual([{ id: 'mark-empty1', reason: 'touches-nothing' }])
+    expect(unsentCount(draft)).toBe(0)
   })
 
   it('describes a reconnect as was and now, and a new part with its links and neighbors', () => {
@@ -238,7 +255,7 @@ describe('buildFeedback', () => {
       ],
     }
     const marked = addMark(layer, stroke)
-    expect(build(board, marked).skipped).toEqual([{ id: 'mark-cross1', reason: 'no-meaning' }])
+    expect(build(board, marked).skipped).toEqual([{ id: 'mark-cross1', reason: 'touches-nothing' }])
     const item = buildFeedback(board, marked, { id: 'feedback-aaaaaa', now: t0, scene: { rects: scene.rects, lines } }).feedback.items[0]
     expect(item?.type === 'drawing' && item.touches.map((x) => x.id)).toEqual([rel.id])
   })
@@ -318,7 +335,10 @@ describe('buildFeedback', () => {
       expect(referenceEncloses.length > 0, name).toBe(enclosed)
       const scene = { rects: {}, lines: new Map([[rel.id, line]]) }
       const item = describeMarkFor(board, layer, mark, scene)
-      expect(item && (item.type === 'drawing' || item.type === 'shape') && { touches: item.touches, encloses: item.encloses }, name).toEqual({
+      expect(
+        typeof item !== 'string' && (item.type === 'drawing' || item.type === 'shape') && { touches: item.touches, encloses: item.encloses },
+        name,
+      ).toEqual({
         touches: referenceTouches,
         encloses: referenceEncloses,
       })
@@ -335,7 +355,10 @@ describe('buildFeedback', () => {
         note: 'test',
       }
       const result = describeMarkFor(board, layer, arrow, scene)
-      expect(result?.type === 'arrow' ? [result.from, result.to].filter((end) => end.type === 'relationship') : undefined, name).toEqual(pointed)
+      expect(
+        typeof result !== 'string' && result.type === 'arrow' ? [result.from, result.to].filter((end) => end.type === 'relationship') : undefined,
+        name,
+      ).toEqual(pointed)
     }
   })
 
