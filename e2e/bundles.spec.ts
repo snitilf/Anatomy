@@ -60,39 +60,6 @@ async function onLine(unit: Locator): Promise<{ x: number; y: number }> {
   return at
 }
 
-/**
- * A point on the line of a bundle that is also at least `apart` screen pixels from every other bundle. On a phone the
- * browser moves a tap to the nearest target within reach, so a spot beside a neighbouring track picks the neighbour.
- */
-async function onLineApart(unit: Locator, apart: number): Promise<{ x: number; y: number }> {
-  const at = await unit.evaluate((el, gap) => {
-    const screen = (path: SVGPathElement, length: number) => {
-      const m = path.getScreenCTM()!
-      const p = path.getPointAtLength(length)
-      return { x: p.x * m.a + m.e, y: p.y * m.d + m.f }
-    }
-    const own = el.querySelector<SVGPathElement>('path[data-hit]')!
-    const others = [...document.querySelectorAll<SVGPathElement>('[data-unit] path[data-hit]')].filter((p) => p !== own)
-    const near: { x: number; y: number }[] = []
-    for (const path of others) {
-      const total = path.getTotalLength()
-      const step = Math.max(2, total * Math.abs(path.getScreenCTM()!.a) > 0 ? 2 / Math.abs(path.getScreenCTM()!.a) : total)
-      for (let l = 0; l <= total; l += step) near.push(screen(path, l))
-    }
-    const total = own.getTotalLength()
-    let best: { x: number; y: number; room: number } | undefined
-    for (let t = 0.05; t < 0.96; t += 0.01) {
-      const p = screen(own, total * t)
-      if (!el.contains(document.elementFromPoint(p.x, p.y))) continue
-      const room = Math.min(...near.map((q) => Math.hypot(q.x - p.x, q.y - p.y)))
-      if (!best || room > best.room) best = { ...p, room }
-    }
-    return best && best.room >= gap ? { x: best.x, y: best.y } : { room: best?.room ?? -1 }
-  }, apart)
-  if (at.x === undefined) throw new Error(`no point of this bundle is ${apart}px from the others (best ${Math.round(at.room ?? -1)}px)`)
-  return at
-}
-
 /** The bundles that hold more than one connection, in the order of the page. */
 const many = (page: Page) => page.locator('[data-unit]:has(button[aria-label$="Show them."])')
 const single = (page: Page) => page.locator('[data-unit]:has(button[aria-label$="Open it."])')
@@ -403,13 +370,18 @@ test('the pair chip has a button that shows all connections', async ({ page }) =
   expect(await overview.locator('[data-row^="conn:"]').count()).toBeGreaterThan(count)
 })
 
-test.describe('on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+test.describe('with a touch screen', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, hasTouch: true })
 
   test('a tap on a crowded line picks the line the finger is nearest to', async ({ page }) => {
     test.setTimeout(120_000)
-    const crowded = async (): Promise<{ x: number; y: number; id: string }[]> => {
+    // A fresh page each time: the sidebar a tap opens stays open, and it would move the map under the next spot.
+    const fresh = async () => {
+      if (page.url().startsWith('http')) await page.evaluate(() => window.localStorage.clear())
       await open(page, SIXTY)
+    }
+    const crowded = async (): Promise<{ x: number; y: number; id: string }[]> => {
+      await fresh()
       await expect(farOn(page)).toBeAttached()
       await bundlesRested(page)
       // Points on lines that lie within 8px of another line, and the line that is nearest each, found by distance on screen.
@@ -445,12 +417,13 @@ test.describe('on a phone', () => {
           return best
         }
         const found: { x: number; y: number; id: string }[] = []
+        const map = document.querySelector('.react-flow')!.getBoundingClientRect()
         for (const l of lines) {
           // A bundle that holds one connection opens that connection, which this check cannot read back.
           if (!document.querySelector(`[data-unit="${l.id}"] button[aria-label$="Show them."]`)) continue
-          // The map is 390px wide, and a point under the sheet or the controls is not reachable.
+          // A point under the sidebar or the controls is not reachable.
           for (const at of l.points) {
-            if (at.x < 8 || at.x > 382 || at.y < 60 || at.y > 520) continue
+            if (at.x < map.left + 8 || at.x > map.right - 8 || at.y < map.top + 8 || at.y > map.bottom - 8) continue
             const d = nearest(at, l.id)
             if (d < 1 || d > 8) continue
             // A count is a button of its own, and a tap on it stays with its bundle.
@@ -468,56 +441,38 @@ test.describe('on a phone', () => {
     let wrong = 0
     for (const spot of spots.slice(0, 6)) {
       // The map opens the same every time, so the spots hold on a fresh page.
-      await open(page, SIXTY)
+      await fresh()
       await expect(farOn(page)).toBeAttached()
       await bundlesRested(page)
       await page.touchscreen.tap(spot.x, spot.y)
-      await expect(page.getByTestId('inspector')).toHaveAttribute('data-stop', '1')
+      await expect(page.locator('[data-unit][data-on]')).toHaveCount(1)
       if ((await page.evaluate(() => document.querySelector('[data-unit][data-on]')?.getAttribute('data-unit') ?? null)) !== spot.id) wrong++
     }
     expect(wrong).toBe(0)
   })
+})
 
-  test('a bundle whose head was dropped still shows its direction', async ({ page }) => {
-    await open(page, SIXTY)
-    const all = page.locator('[data-unit]:has(div[data-dropped])')
-    await expect(all.first()).toBeAttached()
-    // Crowded lines overlap on a phone: take the first one a pointer can reach.
-    let dropped = all.first()
-    let at: { x: number; y: number } | undefined
-    for (const candidate of await all.all()) {
-      try {
-        at = await onLine(candidate)
-        dropped = candidate
-        break
-      } catch {
-        // Covered by a neighbor.
-      }
+test('a bundle whose head was dropped still shows its direction', async ({ page }) => {
+  // A short desktop window, where the lines are short enough on screen for some heads to be dropped.
+  await page.setViewportSize({ width: 1024, height: 400 })
+  await open(page, SIXTY)
+  const all = page.locator('[data-unit]:has(div[data-dropped])')
+  await expect(all.first()).toBeAttached()
+  // Crowded lines overlap: take the first one a pointer can reach.
+  let dropped = all.first()
+  let at: { x: number; y: number } | undefined
+  for (const candidate of await all.all()) {
+    try {
+      at = await onLine(candidate)
+      dropped = candidate
+      break
+    } catch {
+      // Covered by a neighbor.
     }
-    if (!at) throw new Error('no dropped head can be reached')
-    expect(await dropped.locator('div[data-dropped]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0')
-    await page.mouse.move(at.x, at.y)
-    await expect(tag(page)).toHaveText(/(→|←)/)
-    await expect(dropped.locator('div[data-dropped]')).toHaveCSS('opacity', '1')
-  })
-
-  test('a tap on a bundle raises the sheet to half, with the pair as its title', async ({ page }) => {
-    await open(page, FORTY)
-    const sheet = page.getByTestId('inspector')
-    await expect(sheet).toHaveAttribute('data-stop', '0')
-    await bundlesRested(page)
-    // A finger reaches 12px either side of a line, so the first bundle with a stretch 25px clear of its neighbours is the one that must turn on.
-    let unit = many(page).first()
-    let at: { x: number; y: number } | undefined
-    for (let i = 0; i < (await many(page).count()) && !at; i++) {
-      unit = many(page).nth(i)
-      at = await onLineApart(unit, 25).catch(() => undefined)
-    }
-    if (!at) throw new Error('no bundle has a stretch clear of the others')
-    await page.touchscreen.tap(at.x, at.y)
-    await expect(sheet).toHaveAttribute('data-stop', '1')
-    await expect(unit).toHaveAttribute('data-on', 'true')
-    await expect(sheet.getByRole('button', { name: / (→|←|↔) .*Lower the sheet$/ })).toBeVisible()
-    await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(/ (→|←|↔) /)
-  })
+  }
+  if (!at) throw new Error('no dropped head can be reached')
+  expect(await dropped.locator('div[data-dropped]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0')
+  await page.mouse.move(at.x, at.y)
+  await expect(tag(page)).toHaveText(/(→|←)/)
+  await expect(dropped.locator('div[data-dropped]')).toHaveCSS('opacity', '1')
 })

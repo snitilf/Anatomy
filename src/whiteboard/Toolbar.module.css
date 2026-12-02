@@ -81,13 +81,9 @@
 
 /* A touch screen gets 44px tools that own their edges. The selectors are doubled to outrank the shared control. */
 @media (pointer: coarse) {
-  .bar .button {
-    width: 44px;
-    height: 44px;
-  }
-
+  .bar .button,
   .bar .more {
-    width: 28px;
+    width: 44px;
     height: 44px;
   }
 

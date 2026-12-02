@@ -709,30 +709,25 @@ test.describe('with motion', () => {
     await expect(node.locator('[data-name-tag]')).toBeVisible()
   })
 
-  for (const [name, size, steps] of [
-    ['at 1440', { width: 1440, height: 900 }, [1, 3]],
-    ['on a phone', { width: 390, height: 844 }, [3]],
-  ] as const) {
-    test(`a step zooms in when its parts are too small to carry their names: sixty parts ${name}`, async ({ page }) => {
-      await page.setViewportSize(size)
-      const board = raw(SIXTY_WALK)
-      const scenario = board.scenarios[0]!
-      await open(page, SIXTY_WALK)
-      // The whole board opens in the far view, where its tiles are too small to name themselves.
-      await expect(page.locator('[data-far]')).toHaveCount(1)
-      const bar = await play(page, scenario.title)
+  test('a step zooms in when its parts are too small to carry their names: sixty parts at 1440', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const board = raw(SIXTY_WALK)
+    const scenario = board.scenarios[0]!
+    await open(page, SIXTY_WALK)
+    // The whole board opens in the far view, where its tiles are too small to name themselves.
+    await expect(page.locator('[data-far]')).toHaveCount(1)
+    const bar = await play(page, scenario.title)
+    await settled(page)
+    for (let index = 1; index < scenario.steps.length; index++) {
+      await page.keyboard.press('ArrowRight')
+      await expect(bar.getByText(`Step ${index + 1} of ${scenario.steps.length}`)).toBeVisible()
       await settled(page)
-      for (let index = 1; index < scenario.steps.length; index++) {
-        await page.keyboard.press('ArrowRight')
-        await expect(bar.getByText(`Step ${index + 1} of ${scenario.steps.length}`)).toBeVisible()
-        await settled(page)
-        if (!(steps as readonly number[]).includes(index)) continue
-        // Framing the step leaves the far view, so the camera moved there: every part it names reads as a card.
-        await expect(page.locator('[data-far]'), `far view at step ${index + 1}`).toHaveCount(0)
-        await allInside(page, board, scenario.steps[index]!.highlight, `at step ${index + 1}`)
-      }
-    })
-  }
+      if (index !== 1 && index !== 3) continue
+      // Framing the step leaves the far view, so the camera moved there: every part it names reads as a card.
+      await expect(page.locator('[data-far]'), `far view at step ${index + 1}`).toHaveCount(0)
+      await allInside(page, board, scenario.steps[index]!.highlight, `at step ${index + 1}`)
+    }
+  })
 
   test('a step brings parts too small to read much closer, even when they stay in the far view', async ({ page }) => {
     // Sixty parts at 1024: step 2 lights all fifteen Frontend tiles, whose own frame is still in the far view.

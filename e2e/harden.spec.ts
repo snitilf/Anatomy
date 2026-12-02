@@ -164,20 +164,6 @@ test('small controls answer the pointer in a larger area than they look', async 
 
 test.describe('on a touch screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-
-  test('the hit area of a control is at least 44 pixels', async ({ page }) => {
-    await open(page, 'e2e/fixtures/refund-approval.board.json')
-    const size = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--hit').trim())
-    expect(size).toBe('44px')
-    const box = await page.evaluate(() => {
-      const button = document.querySelector<HTMLElement>('button[aria-label="Settings"]')!
-      const r = button.getBoundingClientRect()
-      const after = getComputedStyle(button, '::after')
-      return { width: r.width + Math.abs(parseFloat(after.left)) * 2, height: r.height + Math.abs(parseFloat(after.top)) * 2 }
-    })
-    expect(box.width).toBeGreaterThanOrEqual(44)
-    expect(box.height).toBeGreaterThanOrEqual(44)
-  })
 })
 
 test('every form field has a name or an id', async ({ page }) => {

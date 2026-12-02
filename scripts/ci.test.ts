@@ -20,7 +20,7 @@ const job = (name: string) => jobs.get(name) ?? `MISSING JOB ${name}`
  * The number of fixed waits left in the browser tests. A fixed wait makes every run slower and still fails on a slow machine,
  * so a new test waits for a condition instead. When you remove fixed waits, lower this number to the new count.
  */
-const FIXED_WAITS = 12
+const FIXED_WAITS = 11
 
 /**
  * The number of shards of the browser tests. The workflow holds the number in `shardTotal`, and `npm run shard-weights` reads it from there.

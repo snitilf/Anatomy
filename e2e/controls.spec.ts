@@ -593,7 +593,7 @@ test.describe('with reduced motion', () => {
 })
 
 test.describe('with a coarse pointer', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
 
   test('the start screen: every hit area is at least 44 px', async ({ page }) => {
     await page.goto('/')
@@ -613,10 +613,6 @@ test.describe('with a coarse pointer', () => {
     await startWalkthrough(page)
     await expectHitAreas(page)
   })
-})
-
-test.describe('with a coarse pointer on a wide window', () => {
-  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
 
   test('the Send popover and the Open menu: every hit area is at least 44 px', async ({ page }) => {
     await openWithItems(page)

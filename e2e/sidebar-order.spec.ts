@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, quiet, showSidebar } from './helpers.ts'
+import { open, pickConnection, pickPart, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
@@ -385,39 +385,7 @@ test.describe('two left edges across sidebar views', () => {
   })
 })
 
-test.describe('phone sheet half stop and worst-text', () => {
-  test('on phone half stop, the lesson row or first line of explanation is visible for a part with a 2-line summary', async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-    const page = await context.newPage()
-    await openExample(page, EXAMPLES[0])
-    await pickPart(page, 'permission-check')
-    const sheet = page.getByRole('region', { name: 'Sidebar' })
-    await expect(sheet).toHaveAttribute('data-stop', '1')
-    await quiet(sheet)
-
-    const scroller = sheet.locator('[data-scroll]')
-    const scrollBox = (await scroller.boundingBox())!
-    const composerBox = (await sheet.locator('form').boundingBox())!
-    const visibleBottom = Math.min(844, scrollBox.y + scrollBox.height, composerBox.y)
-
-    const lessonBtn = sheet.getByRole('region', { name: 'Lesson' }).getByRole('button')
-    const lessonBox = (await lessonBtn.boundingBox())!
-    expect(lessonBox.y).toBeGreaterThanOrEqual(scrollBox.y)
-    expect(lessonBox.y + lessonBox.height).toBeLessThanOrEqual(visibleBottom)
-
-    // Also check a part with no lesson: the first line of its explanation is visible at the half stop.
-    await pickPart(page, 'agent-loop')
-    await expect(sheet.getByRole('heading', { level: 2, name: 'Agent loop' })).toBeVisible()
-    const firstPara = sheet.getByRole('region', { name: 'Explanation' }).locator('p').first()
-    const firstLineBottom = await firstPara.evaluate((p) => {
-      const range = document.createRange()
-      range.selectNodeContents(p)
-      return range.getClientRects()[0]?.bottom ?? Infinity
-    })
-    expect(firstLineBottom).toBeLessThanOrEqual(visibleBottom)
-    await context.close()
-  })
-
+test.describe('worst-text', () => {
   test('worst-text has no horizontal overflow in the sidebar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, WORST)

@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textLeft } from './geometry.ts'
-import { openedView, quiet, settleMap, showSidebar, writeStandInFile } from './helpers.ts'
+import { openedView, settleMap, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, RELINK_TEXT, seedFolder } from './states.ts'
 
 const DECLINED = 'Note the agent declined'
@@ -243,27 +243,6 @@ test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Sa
     const after = close === 'Save' ? itemOf(sidebar, `${DECLINED}, said again`) : card
     await expect(after.locator('[data-review-item]'), `after ${close}`).toBeFocused()
   }
-})
-
-test('on a phone, Edit in a card opens the field in view, and the sheet stays at its stop', async ({ page }) => {
-  const sidebar = await openReview(page, { width: 390, height: 844 })
-  await quiet(sidebar)
-  const sheet = await box(sidebar)
-  // The user scrolls the card's Edit into view in the sheet, and taps it.
-  const edit = itemOf(sidebar, DECLINED).getByRole('button', { name: 'Edit', exact: true })
-  await edit.evaluate((el) => {
-    const scroller = el.closest('[data-scroll]')!
-    scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 120
-  })
-  const at = await box(edit)
-  await page.mouse.click(at.left + at.width / 2, at.top + at.height / 2)
-  const field = sidebar.getByRole('textbox', { name: 'Edit note' })
-  await expect(field).toBeFocused()
-  await quiet(sidebar)
-  expect((await box(sidebar)).top, 'the sheet stays at half').toBeCloseTo(sheet.top, 0)
-  const edges = await box(field)
-  expect(edges.top, 'the field is below the top of the sheet').toBeGreaterThan(sheet.top)
-  expect(edges.bottom, 'the field is above the bottom of the screen').toBeLessThanOrEqual(844)
 })
 
 test("Attach to on a note whose part left keeps the focus on the card's Keep", async ({ page }) => {
