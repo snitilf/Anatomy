@@ -8,6 +8,9 @@ import { anatomyBoard, refundBoard } from '../layer/testBoards'
 import { assembleGraph, buildGraph, type EdgeData, computeGeometry, GraphCache, moveCard } from './buildGraph'
 import { MAX_WIDTH, RunIndex } from './labelPlacement'
 
+const isEdgeData = (data: unknown): data is EdgeData =>
+  typeof data === 'object' && data !== null && 'labelX' in data && typeof data.labelX === 'number' && 'labelY' in data && typeof data.labelY === 'number'
+
 const forty = (): Board => {
   const r = parseBoard(fortyText)
   if (!r.ok) throw new Error('fixture board is invalid')
@@ -98,7 +101,8 @@ describe.each([
       const reach = MAX_WIDTH / 2 + 8
       const near = [geometry, movedGeometry].some((geo) => {
         const g = geo.groups.find((b) => b.id === group)!
-        const { labelX, labelY } = edge.data as unknown as EdgeData
+        if (!isEdgeData(edge.data)) throw new Error('expected the edge to carry its label place')
+        const { labelX, labelY } = edge.data
         return labelX > g.x - reach && labelX < g.x + g.width + reach && labelY > g.y - reach && labelY < g.y + g.height + reach
       })
       expect(near).toBe(true)
