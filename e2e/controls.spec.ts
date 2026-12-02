@@ -552,7 +552,7 @@ test.describe('with a fine pointer', () => {
 
   test('the lesson dialog: the Close button follows control sizes and drafting-table buttons are allowed exceptions', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: /Claude Code/i }).click()
+    await page.getByRole('button', { name: /^How the Claude Code harness works$/ }).click()
     await expect(page.locator('[data-detail]')).toBeAttached()
     const overview = page.getByTestId('overview')
     if (await overview.isVisible()) await page.getByRole('tab', { name: 'Map' }).click()

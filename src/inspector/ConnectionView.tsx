@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { useShallow } from 'zustand/react/shallow'
+import { useCutTitle } from '../app/useCutTitle'
 import buttons from '../app/buttons.module.css'
 import { KIND_WORDS } from '../app/labels'
 import { useAppDispatch, useAppStore } from '../app/store'
@@ -21,6 +22,16 @@ function moved(relationshipId: string, end: 'from' | 'to', part: string, id: str
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
+/** The part an end left, on its own line under the new end. "was" says it moved, so the line needs no other mark. */
+function WasLine({ name }: { name: string }) {
+  const ref = useCutTitle<HTMLSpanElement>(`was ${name}`)
+  return (
+    <span className={styles.wasLine} data-was="" data-cut ref={ref}>
+      was {name}
+    </span>
+  )
+}
+
 export function ConnectionView({ board, relationship: r }: { board: Board; relationship: BoardConnection }) {
   const dispatch = useAppDispatch()
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
@@ -39,21 +50,20 @@ export function ConnectionView({ board, relationship: r }: { board: Board; relat
     const shown = name(ends[which]) ?? ends[which]
     return (
       <Prop label={label}>
-        <Picker
-          label={label}
-          title={`${label}: ${shown}`}
-          className={clsx(buttons.button, buttons.quiet, buttons.small, styles.pickerValue)}
-          trigger={<PickerValue>{shown}</PickerValue>}
-          items={partItems(board, proposals, other)}
-          onPick={(part) => move(which, part)}
-        />
-        <GoToPart id={ends[which]} name={name(ends[which])} />
-        {ends[which] !== r[which] && (
-          <>
-            <span className={styles.moved}>moved</span>
-            <s className={styles.was}>{name(r[which]) ?? r[which]}</s>
-          </>
-        )}
+        <span className={styles.endBlock}>
+          <span className={styles.endRow}>
+            <Picker
+              label={label}
+              title={`${label}: ${shown}`}
+              className={clsx(buttons.button, buttons.quiet, buttons.small, styles.pickerValue)}
+              trigger={<PickerValue>{shown}</PickerValue>}
+              items={partItems(board, proposals, other)}
+              onPick={(part) => move(which, part)}
+            />
+            <GoToPart id={ends[which]} name={name(ends[which])} />
+          </span>
+          {ends[which] !== r[which] && <WasLine name={name(r[which]) ?? r[which]} />}
+        </span>
       </Prop>
     )
   }

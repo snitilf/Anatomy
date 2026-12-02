@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 /** The approval gate lesson, reached the way a visitor reaches it: the harness example, the Permission check part, the lesson row. */
 async function openLesson(page: Page): Promise<Locator> {
   await page.goto('/')
-  await page.getByRole('button', { name: /How the Claude Code harness works/ }).click()
+  await page.getByRole('button', { name: /^How the Claude Code harness works$/ }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })

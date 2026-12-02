@@ -38,20 +38,20 @@ describe('App', () => {
     expect(mark).toHaveAttribute('aria-hidden', 'true')
     expect(mark.nextElementSibling).toBe(banner.getByText('Anatomy'))
     const main = within(screen.getByRole('main'))
-    expect(main.getByRole('heading', { level: 1, name: 'Open a repository to see its anatomy.' })).toBeInTheDocument()
+    expect(main.getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
     // jsdom has no folder picker and no bridge, so the start screen says so and leads with a file.
     expect(main.getByText('To open a folder here, run Anatomy on your computer.')).toBeInTheDocument()
     expect(main.getByRole('button', { name: 'Open file' })).toBeInTheDocument()
     expect(main.queryByRole('button', { name: 'Open folder' })).not.toBeInTheDocument()
     // Examples are plain rows, each one action.
-    expect(main.getByRole('button', { name: /How the Claude Code harness works/ })).toBeInTheDocument()
-    expect(main.getByRole('button', { name: /Anatomy itself/ })).toBeInTheDocument()
-    expect(main.getByRole('button', { name: /How a large language model like Opus 5.5 works/ })).toBeInTheDocument()
+    expect(main.getByRole('button', { name: /^How the Claude Code harness works$/ })).toBeInTheDocument()
+    expect(main.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
+    expect(main.getByRole('button', { name: /^How a large language model like Opus 5.5 works$/ })).toBeInTheDocument()
   })
 
   it('opens an example and shows the overview', async () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /How the Claude Code harness works/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^How the Claude Code harness works$/ }))
     await screen.findByTestId('inspector')
     const panel = within(screen.getByTestId('inspector'))
     expect(panel.getByRole('heading', { name: 'How the Claude Code harness works' })).toBeInTheDocument()
@@ -68,7 +68,7 @@ describe('App', () => {
 
   it('opens the Overview page on the goal, the facts, Needs you when it has content, and the tabs over the parts', async () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /How the Claude Code harness works/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^How the Claude Code harness works$/ }))
     await screen.findByTestId('inspector')
     press(screen.getByRole('tab', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
@@ -189,7 +189,7 @@ describe('App', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const panel = within(await screen.findByRole('dialog', { name: 'Open' }))
     expect(panel.getByRole('button', { name: 'Open file' })).toBeInTheDocument()
-    expect(panel.getByRole('button', { name: /Anatomy itself/ })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
     fireEvent.keyDown(panel.getByRole('button', { name: 'Open file' }), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     expect(trigger).toHaveFocus()
@@ -201,7 +201,7 @@ describe('App', () => {
     render(<App />)
     await loadRefund()
     press(within(screen.getByRole('banner')).getByRole('button', { name: 'Local file' }))
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: /Anatomy itself/ }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: /^Anatomy itself$/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     // The example loads on demand, so the board changes a moment after the popover closes.
     expect(await within(screen.getByTestId('inspector')).findByRole('heading', { name: 'Anatomy: how a board becomes a map' })).toBeInTheDocument()

@@ -3,9 +3,9 @@ import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 
 const EXAMPLES = [
-  { id: 'claude-code', name: /How the Claude Code harness works/, title: 'How the Claude Code harness works' },
-  { id: 'anatomy', name: /Anatomy itself/, title: 'Anatomy: how a board becomes a map' },
-  { id: 'llm', name: /How a large language model like Opus 5.5 works/, title: 'How a large language model like Opus 5.5 works' },
+  { id: 'claude-code', name: /^How the Claude Code harness works$/, title: 'How the Claude Code harness works' },
+  { id: 'anatomy', name: /^Anatomy itself$/, title: 'Anatomy: how a board becomes a map' },
+  { id: 'llm', name: /^How a large language model like Opus 5.5 works$/, title: 'How a large language model like Opus 5.5 works' },
 ]
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
@@ -15,7 +15,7 @@ test.describe('the empty screen', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
-    await expect(page.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open file' })).toBeVisible()
 
@@ -121,7 +121,7 @@ test.describe('the empty screen', () => {
     test('keeps previews, steps, and buttons inside the viewport without horizontal scroll', async ({ page }) => {
       await page.goto('/')
 
-      await expect(page.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Open file' })).toBeVisible()
 
       for (const example of EXAMPLES) {

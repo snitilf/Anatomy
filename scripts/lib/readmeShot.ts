@@ -24,7 +24,7 @@ export interface Shot {
  * lines between them, so the picture shows both a lit path and the dimmed rest of the map. The sidebar stays open: it lists the
  * four walkthroughs.
  */
-export const README_SHOT: Shot = { example: /Claude Code harness/, walkthrough: 'Fix a failing test', step: 2 }
+export const README_SHOT: Shot = { example: /^How the Claude Code harness works/, walkthrough: 'Fix a failing test', step: 2 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -33,7 +33,7 @@ function findExample(name: string): RegExp {
   const wanted = name.trim().toLowerCase()
   const found = wanted === '' ? undefined : (EXAMPLES.find((e) => e.id === wanted) ?? EXAMPLES.find((e) => e.title.toLowerCase().includes(wanted)))
   if (!found) throw new Error(`No built-in example matches "${name}". Use an id (${EXAMPLES.map((e) => e.id).join(', ')}) or a part of a title.`)
-  return new RegExp(escape(found.title))
+  return new RegExp(`^${escape(found.title)}`)
 }
 
 function whole(name: string, text: string): number {

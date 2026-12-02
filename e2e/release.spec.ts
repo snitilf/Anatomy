@@ -51,7 +51,7 @@ test('the page loads from the folder server, with its own files only', async ({ 
   const seen = watch(page)
   await page.goto(origin)
   await expect(page.locator('html')).toHaveAttribute('data-theme', /^(light|dark)$/)
-  await expect(page.getByText('Open a repository to see its anatomy.')).toBeVisible()
+  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'self'")
   expect(seen.errors).toEqual([])
@@ -75,7 +75,7 @@ test('the page of the folder server has one bridge token, and the bridge answers
 test('a built-in example opens from the folder server with no error, no violation, and no outside request', async ({ page }) => {
   const seen = watch(page)
   await page.goto(origin)
-  await page.getByRole('button', { name: /Anatomy itself/ }).click()
+  await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await expect(
     page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: 'Anatomy: how a board becomes a map' }),

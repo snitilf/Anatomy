@@ -2,9 +2,9 @@ import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 
 const EXAMPLES = [
-  { name: /How the Claude Code harness works/, title: 'How the Claude Code harness works' },
-  { name: /Anatomy itself/, title: 'Anatomy: how a board becomes a map' },
-  { name: /How a large language model like Opus 5.5 works/, title: 'How a large language model like Opus 5.5 works' },
+  { name: /^How the Claude Code harness works$/, title: 'How the Claude Code harness works' },
+  { name: /^Anatomy itself$/, title: 'Anatomy: how a board becomes a map' },
+  { name: /^How a large language model like Opus 5.5 works$/, title: 'How a large language model like Opus 5.5 works' },
 ]
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
@@ -47,6 +47,6 @@ test.describe('the examples load when the user opens one', () => {
     await page.goto('/')
     await page.getByRole('button', { name: EXAMPLES[0]!.name }).click()
     await expect(page.getByText(/could not load that example/i)).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
   })
 })

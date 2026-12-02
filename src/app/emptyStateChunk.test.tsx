@@ -14,6 +14,6 @@ it('keeps the examples and the steps when the map previews cannot load', async (
     expect(await main.findByRole('button', { name: example.title })).toBeVisible()
   }
   expect(main.getByTestId('start-steps')).toBeVisible()
-  expect(main.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeVisible()
+  expect(main.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
   expect(main.queryByRole('alert')).toBeNull()
 })

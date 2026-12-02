@@ -15,6 +15,8 @@ export interface Example {
   fileName: string
   /** The `id` field of the board, so a board kept in the browser still reads as an example without loading the file. */
   boardId: string
+  /** How many walkthroughs the board holds, so the start screen offers Play before the board loads. `examples.test.ts` checks it against the file. */
+  walkthroughs: number
   /** The text of the board file. Called once the user opens the example. */
   load: () => Promise<string>
 }
@@ -26,6 +28,7 @@ export const EXAMPLES: readonly Example[] = [
     description: 'What happens between your prompt and a change in your repository.',
     fileName: 'claude-code-harness.board.json',
     boardId: 'claude-code-harness',
+    walkthroughs: 4,
     load: () => import('../examples/claude-code-harness.board.json?raw').then((m) => m.default),
   },
   {
@@ -34,6 +37,7 @@ export const EXAMPLES: readonly Example[] = [
     description: 'How this app turns a board file into a map.',
     fileName: 'anatomy.board.json',
     boardId: 'anatomy-app',
+    walkthroughs: 4,
     load: () => import('../examples/anatomy.board.json?raw').then((m) => m.default),
   },
   {
@@ -42,6 +46,7 @@ export const EXAMPLES: readonly Example[] = [
     description: 'How a model like Opus 5.5 turns a prompt into an answer.',
     fileName: 'how-an-llm-works.board.json',
     boardId: 'how-an-llm-works',
+    walkthroughs: 4,
     load: () => import('../examples/how-an-llm-works.board.json?raw').then((m) => m.default),
   },
 ]

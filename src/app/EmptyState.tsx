@@ -14,6 +14,9 @@ import { useWorkspace } from './workspaceContext'
 const MapPreview = lazy(() => import('./ExamplePreview').then((m) => ({ default: m.MapPreview })))
 const MapCounts = lazy(() => import('./ExamplePreview').then((m) => ({ default: m.MapCounts })))
 
+/** Whether the example has a walkthrough to play. The count is in the index of examples, so the button never appears late. */
+const hasWalkthrough = (example: Example) => example.walkthroughs > 0
+
 /** The first line, an optional second line, and the actions, which depend on the folder and the browser. */
 function Lead() {
   const { folder, canOpenFolder, openFolder, reopenFolder } = useWorkspace()
@@ -47,7 +50,7 @@ function Lead() {
   )
   return (
     <header className={styles.lead}>
-      <h1 className={styles.title}>Open a repository to see its anatomy.</h1>
+      <h1 className={styles.title}>Open a project folder to see its anatomy.</h1>
       {!canOpenFolder && <p className={styles.hint}>To open a folder here, run Anatomy on your computer.</p>}
       {/* A folder whose board could not be read is still watched, so a fixed board opens on its own. */}
       {folder?.state === 'open' && <WatchBadge className={styles.watching} />}
@@ -129,8 +132,8 @@ function Steps() {
 
 /**
  * One example as a button. The title names it, and the description and counts are its description.
- * The lead example also offers its first walkthrough, as a button of its own beside the card, never inside it, drawn at
- * the end of the card's counts row.
+ * An example with a walkthrough also offers its first, as a button of its own beside the card, never inside it, drawn at
+ * the end of the card's counts row, and named after the example so three buttons do not share one name.
  */
 function ExampleCard({ example, offer = false }: { example: Example; offer?: boolean }) {
   const { openText } = useWorkspace()
@@ -169,7 +172,12 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
   return (
     <>
       {card}
-      <button type="button" className={clsx(buttons.button, buttons.small, styles.offer)} aria-label="Play the first walkthrough" onClick={() => open(true)}>
+      <button
+        type="button"
+        className={clsx(buttons.button, buttons.small, styles.offer)}
+        aria-label={`Play the first walkthrough of ${example.title}`}
+        onClick={() => open(true)}
+      >
         <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
         Play
       </button>
@@ -201,9 +209,9 @@ export function EmptyState() {
             Examples
           </h2>
           <ul className={styles.examples}>
-            {EXAMPLES.map((example, i) => (
-              <li key={example.id} className={styles.item} data-offer={i === 0 || undefined}>
-                <ExampleCard example={example} offer={i === 0} />
+            {EXAMPLES.map((example) => (
+              <li key={example.id} className={styles.item} data-offer={hasWalkthrough(example) || undefined}>
+                <ExampleCard example={example} offer={hasWalkthrough(example)} />
               </li>
             ))}
           </ul>

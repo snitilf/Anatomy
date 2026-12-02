@@ -9,9 +9,9 @@ import { watch } from './helpers.ts'
 // This spec builds the app the way the Pages workflow does (`npm run build`, the same build as the release zip) and serves the result under that subpath on loopback.
 const SUBPATH = '/Anatomy/'
 const EXAMPLES = [
-  { name: /How the Claude Code harness works/, title: 'How the Claude Code harness works' },
-  { name: /Anatomy itself/, title: 'Anatomy: how a board becomes a map' },
-  { name: /How a large language model like Opus 5.5 works/, title: 'How a large language model like Opus 5.5 works' },
+  { name: /^How the Claude Code harness works$/, title: 'How the Claude Code harness works' },
+  { name: /^Anatomy itself$/, title: 'Anatomy: how a board becomes a map' },
+  { name: /^How a large language model like Opus 5.5 works$/, title: 'How a large language model like Opus 5.5 works' },
 ]
 
 // The tests share one build and one server from `beforeAll`, so they stay in one worker.

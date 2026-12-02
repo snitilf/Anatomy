@@ -13,8 +13,9 @@ describe('the example index', () => {
   it.each(EXAMPLES.map((e) => [e.id, e] as const))('%s names its board and loads the same text', async (_id, example) => {
     const text = byFile.get(example.fileName)
     expect(text).toBeDefined()
-    const board = JSON.parse(text!) as { id: string }
+    const board = JSON.parse(text!) as { id: string; scenarios: unknown[] }
     expect(example.boardId).toBe(board.id)
+    expect(example.walkthroughs).toBe(board.scenarios.length)
     expect(isExampleBoard(board.id)).toBe(true)
     expect(await loadExample(example)).toBe(text)
     expect(example.title.length).toBeGreaterThan(0)
@@ -27,7 +28,15 @@ describe('the example index', () => {
 })
 
 describe('openExample', () => {
-  const entry = (id: string, load: () => Promise<string>) => ({ id, title: id, description: id, fileName: `${id}.board.json`, boardId: id, load })
+  const entry = (id: string, load: () => Promise<string>) => ({
+    id,
+    title: id,
+    description: id,
+    fileName: `${id}.board.json`,
+    boardId: id,
+    walkthroughs: 0,
+    load,
+  })
 
   it('ignores an example that arrives after a newer one was opened', async () => {
     const { openExample } = await import('./examples')

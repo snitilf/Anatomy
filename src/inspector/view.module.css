@@ -212,16 +212,34 @@
   color: var(--fg);
 }
 
-.moved {
-  flex: none;
-  color: var(--yours-text);
+/* A connection end: the end with its button on the first line, and under it the part it left, cut with an ellipsis, never wrapped. */
+.endBlock {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.endRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.wasLine {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
 
-.was {
-  min-width: 0;
-  color: var(--fg-3);
+/* The label stays beside the new end, not between the two lines. */
+.prop:has(.wasLine) {
+  align-items: first baseline;
 }
 
 /* A value that can change: a quiet small button that opens a picker, aligned to the value column. */

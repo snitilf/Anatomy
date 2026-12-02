@@ -267,7 +267,7 @@ test('the Map tab left edge stays pixel-identical across selections, views, exam
   expect(await mapLeft()).toBe(baseline)
 
   // All three built-in examples, opened through the Open menu.
-  for (const name of [/How the Claude Code harness works/, /Anatomy itself/, /How a large language model/]) {
+  for (const name of [/^How the Claude Code harness works$/, /^Anatomy itself$/, /^How a large language model like Opus 5.5 works$/]) {
     await page.getByRole('banner').getByTestId('brand-mark').click()
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
@@ -376,7 +376,7 @@ test('heading hierarchy: start screen uses h1, and map uses a visually hidden h1
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await expect(page.getByRole('banner').getByRole('heading')).toHaveCount(0)
-  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Open a repository to see its anatomy.' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeVisible()
 
   await open(page, REFUND)
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('heading')).toHaveCount(0)

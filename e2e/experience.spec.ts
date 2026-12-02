@@ -84,7 +84,7 @@ test('a card dropped under the inspector is brought back into view', async ({ pa
 
 test('an example chosen from the start screen moves focus to the sidebar heading', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /How the Claude Code harness works/ }).click()
+  await page.getByRole('button', { name: /^How the Claude Code harness works$/ }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2 }).first()).toBeFocused()
 })
