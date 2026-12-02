@@ -12,7 +12,7 @@ interface Def {
   element?: z.ZodType
 }
 
-const defOf = (schema: z.ZodType) => (schema as unknown as { _zod: { def: Def } })._zod.def
+const defOf = (schema: z.ZodType): Def => schema._zod.def
 
 /** Removes `optional`, `default`, and similar wrappers. */
 function unwrap(schema: z.ZodType): z.ZodType {
