@@ -26,7 +26,7 @@ const FIXED_WAITS = 12
  * The number of shards of the browser tests. The workflow holds the number in `shardTotal`, and `npm run shard-weights` reads it from there.
  * To change it, change this number, `shardIndex`, `shardTotal` and the weights line in ci.yml, and run `npm run shard-weights -- --verify`.
  */
-const SHARDS = 15
+const SHARDS = 14
 
 /** The version of `@playwright/test` that the weights were checked with. `PWTEST_SHARD_WEIGHTS` is an internal variable of Playwright. */
 const SHARD_WEIGHTS_CHECKED_WITH = '1.65.1'
@@ -104,7 +104,7 @@ describe('the CI workflow', () => {
       (new RegExp(`^ {8}${key}: \\[([^\\]]*)\\]$`, 'm').exec(job(jobName))?.[1] ?? '').split(',').filter((item) => item.trim() !== '')
     const slots = (name: string, key?: string) => (key ? listOf(name, key).length : 1)
     // The gates (check, e2e) wait for these jobs, so they hold no slot while the others run.
-    const atOnce = slots('static') + slots('unit', 'shard') + slots('e2e-shard', 'shardIndex') + slots('e2e-browsers') + slots('performance')
+    const atOnce = slots('static') + slots('unit', 'shard') + slots('e2e-shard', 'shardIndex') + slots('e2e-browsers', 'browser') + slots('performance')
     expect(atOnce, 'a run starts more jobs at once than the plan runs, so a shard waits for a slot').toBeLessThanOrEqual(20)
   })
 
@@ -145,6 +145,17 @@ describe('the CI workflow', () => {
     const uses = [...ci.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
     expect(uses.length).toBeGreaterThan(5)
     for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+  })
+
+  it('runs WebKit and Firefox as one job each, and names exactly the projects of the browser config', () => {
+    const text = job('e2e-browsers')
+    expect(text).toMatch(/^ {8}browser: \[webkit, firefox\]$/m)
+    expect(text).toMatch(/^ {6}fail-fast: false$/m)
+    expect(text).toContain('run: npm run test:browsers -- --project=${{ matrix.browser }}\n')
+    expect(text).toContain('name: playwright-results-browsers-${{ matrix.browser }}\n')
+    const config = readFileSync(join(root, 'playwright.browsers.config.ts'), 'utf8')
+    const projects = [...config.matchAll(/\{ name: '(\w+)'/g)].map((match) => match[1])
+    expect(projects).toEqual(['webkit', 'firefox'])
   })
 
   it('runs WebKit and Firefox in the Playwright image of the installed version, so no download can stall the job', () => {
