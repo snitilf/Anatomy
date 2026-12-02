@@ -11,21 +11,22 @@ import { CameraSlotContext, createCameraSlot } from './cameraContext'
 const MAP = { top: 0, left: 0, width: 1000, height: 700 }
 
 /** The rects jsdom cannot measure: the map is 1000 by 700, and a notice that shows floats over its top. */
-function lay(noticeBottom: () => number) {
+function lay(noticeBottom: () => number, cardTop?: number) {
   const real = Element.prototype.getBoundingClientRect
   const rect = (r: { top: number; left: number; width: number; height: number }) =>
     ({ ...r, x: r.left, y: r.top, right: r.left + r.width, bottom: r.top + r.height, toJSON: () => r }) as DOMRect
   Element.prototype.getBoundingClientRect = function (this: Element) {
     if (this.parentElement?.hasAttribute('data-canvas-host') && !this.hasAttribute('data-notices')) return rect(MAP)
     if (this.parentElement?.hasAttribute('data-notices')) return rect({ top: 12, left: 300, width: 400, height: noticeBottom() - 12 })
+    // A card whose top lies under the notice, when the test asks for one.
+    if (cardTop !== undefined && this.classList.contains('react-flow__node') && !this.classList.contains('react-flow__node-group-area'))
+      return rect({ top: cardTop, left: 320, width: 200, height: 80 })
     return real.call(this)
   }
   return () => {
     Element.prototype.getBoundingClientRect = real
   }
 }
-
-const y = (transform: string) => Number(/translate\([^,]+,\s*(-?[\d.]+)px\)/.exec(transform)?.[1])
 
 describe('a notice that comes after the first fit', () => {
   const realObserver = globalThis.ResizeObserver
@@ -34,7 +35,7 @@ describe('a notice that comes after the first fit', () => {
   })
 
   /** A map with a notice above it. `grow` makes the notice end at a new height and tells the map's observers. */
-  function mount(make: (state: AppState) => AppState = (s) => s) {
+  function mount(make: (state: AppState) => AppState = (s) => s, { notice = 'revision', cardTop }: { notice?: string; cardTop?: number } = {}) {
     // The map watches its own box and the box of the notices. The stand-in lets the test say when one of them changed.
     const watchers = new Set<{ run: ResizeObserverCallback }>()
     globalThis.ResizeObserver = class {
@@ -51,7 +52,7 @@ describe('a notice that comes after the first fit', () => {
       }
     }
     let bottom = 12
-    const restore = lay(() => bottom)
+    const restore = lay(() => bottom, cardTop)
     const slot = createCameraSlot()
     const state = make(reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [] }))
     const { container } = render(
@@ -59,7 +60,9 @@ describe('a notice that comes after the first fit', () => {
         <Shellless>
           <div data-canvas-host="">
             <div data-notices="">
-              <p>A new revision arrived.</p>
+              <section data-notice={notice}>
+                <p>A new revision arrived.</p>
+              </section>
             </div>
             <CameraSlotContext.Provider value={slot}>
               <Canvas />
@@ -96,21 +99,23 @@ describe('a notice that comes after the first fit', () => {
     }
   }
 
-  it('frames the board again below the notice', () => {
+  it('leaves the view where it is, while the board is still opening', () => {
     const map = mount()
     try {
       const before = map.viewport()
       expect(before).not.toBe('')
       // The notice grows to 60 high after the board is fitted.
       map.grow(72)
-      expect(map.viewport()).not.toBe(before)
-      expect(y(map.viewport())).toBeGreaterThan(y(before))
+      expect(map.viewport()).toBe(before)
+      // And it leaves again.
+      map.grow(12)
+      expect(map.viewport()).toBe(before)
     } finally {
       map.restore()
     }
   })
 
-  it('frames a fitted board again after the opening is over, as for a new revision', () => {
+  it('leaves a fitted board where it is after the opening is over, as for a new revision', () => {
     const map = mount()
     try {
       const before = map.viewport()
@@ -119,7 +124,39 @@ describe('a notice that comes after the first fit', () => {
         window.dispatchEvent(new Event('keydown'))
       })
       map.grow(72)
-      expect(y(map.viewport())).toBeGreaterThan(y(before))
+      expect(map.viewport()).toBe(before)
+    } finally {
+      map.restore()
+    }
+  })
+
+  it('frames the board once below the revision banner that comes over a card', () => {
+    const map = mount((s) => s, { cardTop: 20 })
+    try {
+      act(() => {
+        window.dispatchEvent(new Event('keydown'))
+      })
+      const before = map.viewport()
+      map.grow(72)
+      const framed = map.viewport()
+      expect(framed).not.toBe(before)
+      // The view stays where it is when the banner goes, and when it shrinks.
+      map.grow(12)
+      expect(map.viewport()).toBe(framed)
+    } finally {
+      map.restore()
+    }
+  })
+
+  it('leaves the view where it is when a board file problem comes over a card', () => {
+    const map = mount((s) => s, { notice: '', cardTop: 20 })
+    try {
+      act(() => {
+        window.dispatchEvent(new Event('keydown'))
+      })
+      const before = map.viewport()
+      map.grow(72)
+      expect(map.viewport()).toBe(before)
     } finally {
       map.restore()
     }

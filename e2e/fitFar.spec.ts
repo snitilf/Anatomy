@@ -127,7 +127,7 @@ test('Fit after a revision keeps the far view with its lines inside the map, whe
 
 const zoomNow = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
 
-test('a revision banner leaves thirteen parts in the near view at 0.45, below the banner, and Dismiss refits to 0.452', async ({ page }) => {
+test('a revision banner leaves thirteen parts in the near view at 0.45, below the banner, and Dismiss leaves it there', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   const board = await openStandInFolder(page, THIRTEEN)
   await settleMap(page)
@@ -151,9 +151,8 @@ test('a revision banner leaves thirteen parts in the near view at 0.45, below th
   expect(shown.top).toBeGreaterThanOrEqual(shown.bannerBottom)
   await banner.getByRole('button', { name: 'Dismiss' }).click()
   await expect(banner).toBeHidden()
-  await page.keyboard.press('Shift+1')
   await still(page)
-  expect(await zoomNow(page)).toBeCloseTo(0.452, 3)
+  expect(await zoomNow(page)).toBeCloseTo(0.45, 3)
   expect((await insideMap(page)).far).toBe(false)
 })
 
