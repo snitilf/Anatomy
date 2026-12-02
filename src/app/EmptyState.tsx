@@ -50,7 +50,7 @@ function Lead() {
   )
   return (
     <header className={styles.lead}>
-      <h1 className={styles.title}>Open a repository to see its anatomy.</h1>
+      <h1 className={styles.title}>Open a project folder to see its anatomy.</h1>
       {!canOpenFolder && <p className={styles.hint}>To open a folder here, run Anatomy on your computer.</p>}
       {/* A folder whose board could not be read is still watched, so a fixed board opens on its own. */}
       {folder?.state === 'open' && <WatchBadge className={styles.watching} />}

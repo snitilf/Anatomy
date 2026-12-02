@@ -47,6 +47,6 @@ test.describe('the examples load when the user opens one', () => {
     await page.goto('/')
     await page.getByRole('button', { name: EXAMPLES[0]!.name }).click()
     await expect(page.getByText(/could not load that example/i)).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
   })
 })
