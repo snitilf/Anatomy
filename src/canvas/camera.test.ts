@@ -509,6 +509,18 @@ describe('a drawer over the right of the map', () => {
       expect(shiftBesideDrawer({ left: 300, right: 1200 }, free)).toBe(-(300 - 32))
       expect(shiftBesideDrawer({ left: 20, right: 1200 }, free)).toBe(0)
     })
+    it('clears the whole span, the label with its two end cards, when it fits the free width with the margin at both sides', () => {
+      // The label alone is clear, but the far end card reaches 760: the whole span, 510 wide, is moved to end 32px before the drawer.
+      expect(shiftBesideDrawer({ left: 400, right: 500 }, free, { left: 250, right: 760 })).toBe(-(760 - (646 - 32)))
+    })
+    it('clears only the label when the end cards are too far apart to fit the free width with the margin', () => {
+      // 700 is wider than the 582 that is left past the margins, so the end cards stay where they are.
+      expect(shiftBesideDrawer({ left: 400, right: 500 }, free, { left: 100, right: 800 })).toBe(0)
+      expect(shiftBesideDrawer({ left: 560, right: 700 }, free, { left: 100, right: 800 })).toBe(-(700 - (646 - 32)))
+    })
+    it('leaves a whole span that is clear of the drawer where it is', () => {
+      expect(shiftBesideDrawer({ left: 400, right: 500 }, free, { left: 100, right: 600 })).toBe(0)
+    })
   })
 
   // Fit board, a whole-board step, and the frame of a board that fits at 100 percent: the whole board, centered left of the drawer.
