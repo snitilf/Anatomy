@@ -168,3 +168,33 @@ test('Fit board beside the open drawer holds the harness example at 0.45 in the 
   expect(await zoomNow(page)).toBeCloseTo(0.45, 3)
   expect((await insideMap(page)).far).toBe(false)
 })
+
+// The open drawer lifts the tool bar above the zoom bar, which takes 44px more at the bottom. Thirteen parts fit the map with no
+// drawer at 0.452, and beside the drawer 547px of their height fit the 570 that are left.
+test('Fit board beside the open drawer holds thirteen parts at 0.45 in the near view, clear of the drawer and the tool bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await open(page, THIRTEEN)
+  await settleMap(page)
+  await showSidebar(page)
+  await page.getByRole('button', { name: 'Fit board' }).click()
+  await still(page)
+  expect(await zoomNow(page)).toBeCloseTo(0.45, 3)
+  const shown = await page.evaluate(() => {
+    const map = document.querySelector('.react-flow')!.getBoundingClientRect()
+    const drawer = document.querySelector('aside[data-drawer][data-open]')!.getBoundingClientRect()
+    const bars = [...document.querySelectorAll('.react-flow [role="toolbar"]')].filter((b) => !b.closest('.react-flow__viewport'))
+    const boxes = [...document.querySelectorAll('.react-flow__node, .react-flow__edge-path')].map((n) => n.getBoundingClientRect())
+    return {
+      far: document.querySelector('[data-hover-scope][data-far]') !== null,
+      left: Math.min(...boxes.map((b) => b.left)) - map.left,
+      top: Math.min(...boxes.map((b) => b.top)) - map.top,
+      right: drawer.left - Math.max(...boxes.map((b) => b.right)),
+      bottom: Math.min(...bars.map((b) => b.getBoundingClientRect().top)) - Math.max(...boxes.map((b) => b.bottom)),
+    }
+  })
+  expect(shown.far).toBe(false)
+  expect(shown.left).toBeGreaterThanOrEqual(4)
+  expect(shown.top).toBeGreaterThanOrEqual(0)
+  expect(shown.right).toBeGreaterThanOrEqual(4)
+  expect(shown.bottom).toBeGreaterThanOrEqual(8)
+})

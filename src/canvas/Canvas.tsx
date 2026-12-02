@@ -71,6 +71,7 @@ import {
   zoomAround,
   zoomLimits,
   type Limits,
+  type MapArea,
 } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
@@ -419,10 +420,7 @@ export function Canvas() {
   }, [])
 
   // The size of the map and its bottom overlay room, for the zoom limits. Read before the first paint and on every change.
-  const [mapSize, setMapSize] = useState<{ width: number; height: number; top?: number; bottom?: number; right?: number; zoom?: number | undefined }>({
-    width: 0,
-    height: 0,
-  })
+  const [mapSize, setMapSize] = useState<MapArea>({ width: 0, height: 0 })
   // When the hint goes from under a fitted view, the zoom limits keep the room it took, so the reader's view stays a
   // view they can zoom out to. The floor holds until Fit frames the board again, the zoom goes up to where Fit would
   // put it now, or the map changes size. From then on the lowest zoom is Fit's.
@@ -432,6 +430,15 @@ export function Canvas() {
   // holds until the same events end the hint's floor. `drawerRoom` is the room the drawer covered at the last measure.
   const rightFloor = useRef(0)
   const drawerRoom = useRef(0)
+  // The room the bottom controls took at the last measure with the drawer closed, at this size of the map. The open drawer
+  // lifts the tool bar above the zoom bar, and a fit beside it asks whether the board fits the map with no drawer (`boardFitZoom`).
+  const closedBottom = useRef(0)
+  /** The room at the bottom with the drawer closed, while the drawer is open and that room is known and smaller. */
+  const bottomOpenNow = useCallback((el: HTMLElement, bottom: number) => {
+    if (coveredRight() === 0 || closedBottom.current === 0) return undefined
+    const open = Math.max(closedBottom.current, overlayBottom(el))
+    return open < bottom ? open : undefined
+  }, [])
   // Where the camera's glide in flight is going, and the latest it arrives. A step or a zoom that comes during the glide
   // goes on from there, not from halfway. A reader who takes the camera over ends it, and so does any other move.
   const heading = useRef<{ viewport: Viewport; until: number } | undefined>(undefined)
@@ -467,9 +474,11 @@ export function Canvas() {
     if (resized) {
       bottomFloor.current = 0
       rightFloor.current = 0
+      closedBottom.current = 0
     }
     measuredSize.current = { width: r.width, height: r.height }
     publishToast()
+    if (coveredRight() === 0) closedBottom.current = controlsBottom(el)
     // The floor keeps the most room the controls and the hint have taken. An overlay such as the walkthrough bar takes its
     // room only while it shows, so the room it leaves when it goes is free again at once.
     const floor = Math.max(controlsBottom(el), bottomFloor.current)
@@ -487,12 +496,12 @@ export function Canvas() {
     drawerRoom.current = covered
     const right = Math.max(covered, rightFloor.current)
     const zoom = right > 0 ? Math.round((flowRef.current?.getViewport().zoom ?? 1) * 50) / 50 : undefined
+    const bottomOpen = bottomOpenNow(el, bottom)
+    const same = (s: MapArea) => s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right
     setMapSize((s) =>
-      s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.zoom === zoom
-        ? s
-        : { width: r.width, height: r.height, top, bottom, right, zoom },
+      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom ? s : { width: r.width, height: r.height, top, bottom, right, bottomOpen, zoom },
     )
-  }, [publishToast])
+  }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
     const el = mapBox.current
     if (!el) return
@@ -624,7 +633,9 @@ export function Canvas() {
     const size = () => {
       const el = mapBox.current
       const r = el?.getBoundingClientRect()
-      return { width: r?.width ?? 0, height: r?.height ?? 0, top: el ? coveredTop(el) : 0, ...(el ? { bottom: coveredBottom(el), right: coveredRight() } : {}) }
+      if (!el) return { width: 0, height: 0, top: 0 }
+      const bottom = coveredBottom(el)
+      return { width: r?.width ?? 0, height: r?.height ?? 0, top: coveredTop(el), bottom, right: coveredRight(), bottomOpen: bottomOpenNow(el, bottom) }
     }
     // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken, and the room
     // of a drawer that closed while its floor holds.
@@ -794,7 +805,7 @@ export function Canvas() {
       },
       scene: () => sceneRef.current,
     }
-  }, [measureMap, store])
+  }, [measureMap, bottomOpenNow, store])
   const boardId = board?.id
   useLayoutEffect(() => {
     opening.current = { board, open: true }
