@@ -237,6 +237,11 @@
   line-height: var(--leading-sm);
 }
 
+/* The label stays beside the new end, not between the two lines. */
+.prop:has(.wasLine) {
+  align-items: first baseline;
+}
+
 /* A value that can change: a quiet small button that opens a picker, aligned to the value column. */
 .pickerValue {
   min-width: 0;
