@@ -373,8 +373,9 @@ test('under reduced motion the Open menu opens at its end state', async ({ page 
 })
 
 test.describe('the key review', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
   test('Cmd+S says everything is saved, and no browser dialog or download opens', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, BOARDS[0].file)
     const opened: string[] = []
     page.on('download', () => opened.push('download'))
@@ -391,7 +392,6 @@ test.describe('the key review', () => {
   })
 
   test('/ opens the command menu on the map, and types a slash in a field', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, BOARDS[0].file)
     const menu = page.getByRole('dialog', { name: 'Command menu' })
     await page.keyboard.press('/')
@@ -401,7 +401,6 @@ test.describe('the key review', () => {
   })
 
   test('the command menu names the way back Clear selection', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, BOARDS[0].file)
     await page.locator('.react-flow__node-card').first().click()
     await page.keyboard.press('ControlOrMeta+k')

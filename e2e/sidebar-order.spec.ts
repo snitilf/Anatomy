@@ -425,8 +425,9 @@ test.describe('the other sidebar views read as Props rows', () => {
   const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
   const row = (page: Page, label: string) => sidebar(page).locator('dl > div', { has: page.getByText(label, { exact: true }) })
 
+  test.use({ viewport: { width: 1440, height: 900 } })
+
   test('a mark states what it surrounds in a row, and a long list is cut with a button for the rest', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
     await openSeeded(page)
     await sidebar(page)
       .getByRole('button', { name: /Rectangle/ })
@@ -445,7 +446,6 @@ test.describe('the other sidebar views read as Props rows', () => {
   })
 
   test('a proposal has a New part eyebrow and no lead sentence', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
     await openSeeded(page)
     await sidebar(page)
       .getByRole('button', { name: /Audit log/ })
@@ -456,7 +456,6 @@ test.describe('the other sidebar views read as Props rows', () => {
   })
 
   test('a link and a connection keep a way to the part at each end', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
     await openSeeded(page)
     await sidebar(page)
       .getByRole('button', { name: /Skips the endpoint/ })
@@ -471,7 +470,6 @@ test.describe('the other sidebar views read as Props rows', () => {
   })
 
   test('Takes in and Gives out are bullet lists', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
     await openExample(page, EXAMPLES[1])
     await pickPart(page, 'human-overlay')
     for (const label of ['Takes in', 'Gives out']) {

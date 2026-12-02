@@ -4,6 +4,8 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { type FolderFile, openStandInFolder, settleMap, viewport, writeStandInFile, zoomOf } from './helpers.ts'
 
+test.use({ viewport: { width: 1440, height: 900 } })
+
 /**
  * A notice moves the view only to uncover the map (D273): a board file problem never does, a view that is not fitted never
  * moves, and the revision banner frames a fitted board once below it, and only when it covers a card, a group name or a line
@@ -64,13 +66,11 @@ async function expectBannerStill(page: Page, file: string, prepare?: () => Promi
 }
 
 test('url-shortener at 1440x900 stays at 0.888 with the banner and after Dismiss', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
   await expectBannerStill(page, BOARDS['url-shortener'])
   expect(await zoomOf(page)).toBeCloseTo(0.888, 3)
 })
 
 test('url-shortener at 1440x900 stays still after a key press', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
   await expectBannerStill(page, BOARDS['url-shortener'], async () => {
     await page.keyboard.press('Shift')
     await settleMap(page)
@@ -85,7 +85,6 @@ for (const [name, file] of Object.entries(BOARDS)) {
 }
 
 test('a board file with many problems over a fitted board leaves the zoom and the hidden-detail line as they are', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
   await openStandInFolder(page, BOARDS['url-shortener'])
   const hidden = page.getByTestId('hidden-detail')
   const text = async () => ((await hidden.count()) === 0 ? '' : ((await hidden.textContent()) ?? ''))
@@ -128,7 +127,6 @@ test('a banner over thirteen parts frames them once at 0.45 below it, and Dismis
 })
 
 test('a revision with a new part outside the fitted frame frames the whole board again, clear of the banner', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
   const board = await openStandInFolder(page, BOARDS['refund-approval'])
   const before = await zoomOf(page)
   const next = structuredClone(board)
