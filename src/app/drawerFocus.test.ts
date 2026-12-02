@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { enterDrawer, forgetOpener, leaveDrawer, selectQuietly, takeQuiet } from './drawerFocus'
+import { stubMatchMedia } from '../test/matchMedia'
 
 const page = (card: boolean) => {
   document.body.innerHTML = `
@@ -55,12 +56,7 @@ describe('where focus goes when the drawer closes', () => {
       window.matchMedia = real
     })
     const layout = (mid: boolean) => {
-      window.matchMedia = ((query: string) => ({
-        matches: mid && query === '(760px < width < 1100px)',
-        media: query,
-        addEventListener() {},
-        removeEventListener() {},
-      })) as unknown as typeof window.matchMedia
+      window.matchMedia = stubMatchMedia((query) => mid && query === '(760px < width < 1100px)').matchMedia
     }
 
     it('is kept at mid width until the next selection reads it', () => {
