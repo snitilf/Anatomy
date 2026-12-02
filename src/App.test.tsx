@@ -38,7 +38,7 @@ describe('App', () => {
     expect(mark).toHaveAttribute('aria-hidden', 'true')
     expect(mark.nextElementSibling).toBe(banner.getByText('Anatomy'))
     const main = within(screen.getByRole('main'))
-    expect(main.getByRole('heading', { level: 1, name: 'Open a repository to see its anatomy.' })).toBeInTheDocument()
+    expect(main.getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
     // jsdom has no folder picker and no bridge, so the start screen says so and leads with a file.
     expect(main.getByText('To open a folder here, run Anatomy on your computer.')).toBeInTheDocument()
     expect(main.getByRole('button', { name: 'Open file' })).toBeInTheDocument()

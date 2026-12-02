@@ -14,7 +14,7 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
 
   // Import a bare board file.
   await page.goto('/')
-  await expect(page.getByText('Open a repository to see its anatomy.')).toBeVisible()
+  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
   await page.getByLabel('Board file').setInputFiles(BOARD_FILE)
   await expect(page.getByRole('heading', { name: BOARD_TITLE, level: 2 })).toBeVisible()
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
@@ -100,7 +100,7 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
       }),
   )
   await page.goto('/')
-  await expect(page.getByText('Open a repository to see its anatomy.')).toBeVisible()
+  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
   await expect(page.getByRole('heading', { name: BOARD_TITLE })).toHaveCount(0)
   await page.getByLabel('Board file').setInputFiles(exportPath)
   await expect(page.getByRole('heading', { name: BOARD_TITLE, level: 2 })).toBeVisible()

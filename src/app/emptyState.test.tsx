@@ -162,6 +162,18 @@ describe('the start steps and folder support', () => {
 const walksOf = (example: { fileName: string }) => byFile.get(example.fileName)!.scenarios as { title: string; steps: unknown[] }[]
 const playName = (example: { title: string }) => `Play the first walkthrough of ${example.title}`
 
+describe('the start screen words', () => {
+  it('says project folder in its headline, and its lead and steps never say repository', () => {
+    render(<App />)
+    const main = screen.getByRole('main')
+    expect(within(main).getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
+    // The examples describe their own subjects, so their text is left out: the lead and the steps never say it.
+    const mine = within(main)
+    expect(mine.getByRole('heading', { level: 1 }).parentElement?.textContent).not.toMatch(/repositor/i)
+    expect(mine.getByTestId('start-steps').textContent).not.toMatch(/repositor/i)
+  })
+})
+
 describe('the examples', () => {
   const first = EXAMPLES[0]!
   const firstWalk = walksOf(first)[0]!

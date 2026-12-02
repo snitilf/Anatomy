@@ -15,7 +15,7 @@ test.describe('the empty screen', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
-    await expect(page.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open file' })).toBeVisible()
 
@@ -121,7 +121,7 @@ test.describe('the empty screen', () => {
     test('keeps previews, steps, and buttons inside the viewport without horizontal scroll', async ({ page }) => {
       await page.goto('/')
 
-      await expect(page.getByRole('heading', { name: 'Open a repository to see its anatomy.' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Open file' })).toBeVisible()
 
       for (const example of EXAMPLES) {
