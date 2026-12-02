@@ -3,7 +3,7 @@ import { hueOf, litInk } from '../board/hue'
 import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
-import { groupAreas, GROUP_PADDING, summaryLinesFor } from '../layout/cards'
+import { groupAreas, summaryLinesFor } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { MARK_WORDS } from '../layer/markWords'
 import type { Link, Mark, Proposal, Reconnect } from '../layer/model'
@@ -52,8 +52,6 @@ export const MANUAL_PREFIX = 'manual:'
 export const EDITED_PREFIX = 'edit:'
 /** Node IDs of text and sticky notes on the map. */
 export const MARK_PREFIX = 'mark:'
-
-export { GROUP_PADDING }
 
 /** The end of a card's description: how many connections it has, and which way they run. Nothing for a card with none. */
 function connectionsLabel(count: { out: number; in: number } | undefined): string {

@@ -74,11 +74,6 @@ export function expectNear(actual: number, expected: number, what: string): void
   expect(Math.abs(actual - expected), `${what}: expected ${expected} within 1, measured ${actual}`).toBeLessThanOrEqual(1)
 }
 
-/** Asserts the distance between two measured edges. */
-export function expectGap(after: number, before: number, expected: number, what: string): void {
-  expectEdge(after - before, expected, what)
-}
-
 /**
  * Resolves once the element's border box has stayed the same for `frames` frames in a row, which it does not while a
  * floating surface follows an anchor that is still moving. A state, not a delay: it ends on the frame that rests.

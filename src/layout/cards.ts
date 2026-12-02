@@ -5,7 +5,7 @@ import { overlaps, type Point, type Rect, type Size } from './geometry'
 import { groupAreas } from './groupArea'
 import { pushApart } from './push'
 
-export { GROUP_PADDING, groupAreas } from './groupArea'
+export { groupAreas } from './groupArea'
 
 /** Card sizes, all on the 8 px grid. A card the user has not resized is as tall as its text needs, within these. */
 export const CARD_WIDTH = 240

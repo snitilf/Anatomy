@@ -83,7 +83,7 @@ export const FINGER_LEN = 30
 export const PIN_R = 1.2
 export const PIN_LEN = 30
 const SHUTTER: Plan = { x: LOCK_X - 2, y: -POST_Y, w: 4, d: POST_Y * 2, r: 0.6 }
-export const SHUTTER_Z = BLOCK_Z
+const SHUTTER_Z = BLOCK_Z
 export const SHUTTER_H = 22
 /** The face of the hazard tag, which sits proud of the shutter on the side the card comes from. */
 export const TAG_X = SHUTTER.x - 1.2
