@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
+import { parsedBoard } from '../test/boards'
 import { autoLayout } from './autoLayout'
 
 const size = () => ({ width: 240, height: 112 })
 
 function make(parts: [id: string, group?: string][], links: [string, string][]): Board {
   const groups = [...new Set(parts.flatMap(([, g]) => (g ? [g] : [])))]
-  return {
+  return parsedBoard({
     groups: groups.map((id) => ({ id, label: id })),
-    components: parts.map(([id, group]) => ({ id, label: id, summary: 's', ...(group ? { group } : {}), source: { kind: 'inferred' as const } })),
-    relationships: links.map(([from, to], i) => ({ id: `r${i}`, from, to, label: 'uses', source: { kind: 'inferred' as const } })),
-  } as unknown as Board
+    components: parts.map(([id, group]) => ({ id, label: id, summary: 's', ...(group ? { group } : {}), source: { kind: 'agent-explanation' as const } })),
+    relationships: links.map(([from, to], i) => ({ id: `r${i}`, from, to, label: 'uses', source: { kind: 'agent-explanation' as const } })),
+  })
 }
 
 type Parts = [string, string?][]

@@ -1,4 +1,4 @@
-import type { Board } from '../board/schema'
+import { board, type Board } from '../board/schema'
 
 /** Every board file the tests lay out: the examples, the browser test fixtures, and the routing fixtures. */
 export const boardSources = {
@@ -47,18 +47,38 @@ export function generatedBoard(seed: number): Board {
     label: `link ${i}`,
     source: { kind: 'agent-explanation' as const },
   })).filter((r) => r.from !== r.to)
-  return {
-    format: 'anatomy-board',
-    schemaVersion: 1,
-    revision: 1,
-    goal: 'Generated.',
-    scope: { includes: ['x'], excludes: [] },
+  return parsedBoard({
     id: `gen-${seed}`,
-    title: `gen-${seed}`,
+    goal: 'Generated.',
     groups: Array.from({ length: groupCount }, (_, g) => ({ id: `g${g}`, label: `Group ${g}` })),
     components,
     relationships,
-  } as unknown as Board
+  })
+}
+
+/** The pieces of a board a test writes by hand. A relationship may leave out its `kind`. */
+interface BoardParts {
+  id?: string
+  goal?: string
+  groups: { id: string; label: string }[]
+  components: object[]
+  relationships: object[]
+}
+
+/** A board file made from its pieces: the envelope and a `kind` are filled in, and the result is parsed the way a file is. */
+export function parsedBoard({ id = 'test-board', goal = 'A board for a test.', groups, components, relationships }: BoardParts): Board {
+  return board.parse({
+    format: 'anatomy-board',
+    schemaVersion: 1,
+    revision: 1,
+    id,
+    title: id,
+    goal,
+    scope: { includes: ['x'], excludes: [] },
+    groups,
+    components,
+    relationships: relationships.map((r) => ({ kind: 'sends-data-to', ...r })),
+  })
 }
 
 /** The number of generated boards the layout and routing tests run on. */

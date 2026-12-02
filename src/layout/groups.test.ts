@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
+import { parsedBoard } from '../test/boards'
 import { allBoards } from '../layer/testBoards'
 import { groupAreas, placeCards } from './cards'
 import { inflate, overlaps, type Rect } from './geometry'
@@ -9,10 +10,12 @@ const card = (x: number, y: number, width = 240, height = 112): Rect => ({ x, y,
 
 function board(groups: Record<string, string[]>, extra: string[] = []): Board {
   const components = [
-    ...Object.entries(groups).flatMap(([group, ids]) => ids.map((id) => ({ id, label: id, summary: 's', group, source: { kind: 'inferred' as const } }))),
-    ...extra.map((id) => ({ id, label: id, summary: 's', source: { kind: 'inferred' as const } })),
+    ...Object.entries(groups).flatMap(([group, ids]) =>
+      ids.map((id) => ({ id, label: id, summary: 's', group, source: { kind: 'agent-explanation' as const } })),
+    ),
+    ...extra.map((id) => ({ id, label: id, summary: 's', source: { kind: 'agent-explanation' as const } })),
   ]
-  return { groups: Object.keys(groups).map((id) => ({ id, label: id })), components, relationships: [] } as unknown as Board
+  return parsedBoard({ groups: Object.keys(groups).map((id) => ({ id, label: id })), components, relationships: [] })
 }
 
 const apply = (rects: Record<string, Rect>, moves: Record<string, { x: number; y: number }>) => {

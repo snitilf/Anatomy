@@ -153,6 +153,12 @@ describe('the lint setup', () => {
     expect(lint).toContain('--report-unused-disable-directives')
   })
 
+  it('keeps a double cast out of src, so a value is parsed or narrowed and never forced to a type', () => {
+    const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => /\.[cm]?[jt]sx?$/.test(file))
+    const holders = files.filter((file) => readFileSync(join(root, 'src', file), 'utf8').includes('as unknown as'))
+    expect(holders).toEqual([])
+  })
+
   it('gives every disable comment and every @ts- comment a reason', () => {
     const skip = new Set(['src/cli/script.ts', 'bin/anatomy.test.ts', 'scripts/ci.test.ts'])
     // A directive can also end a line of code or sit in a JSX comment, so it is found anywhere on the line.
