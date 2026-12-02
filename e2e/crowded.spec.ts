@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, settleMap, viewport, zoomOrZero } from './helpers.ts'
+import { open, settleMap, showSidebar, viewport, zoomOrZero } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
@@ -366,6 +366,8 @@ for (const size of [
         },
         STEPS.flatMap((s) => s.parts),
       )
+    // Below 1100px the sidebar is a drawer that starts shut.
+    if (size.width < 1100) await showSidebar(page)
     const play = page.getByRole('button', { name: 'Play Whole board walk' })
     await play.click()
     const player = page.getByRole('region', { name: 'Walkthrough: Whole board walk' })

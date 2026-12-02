@@ -1,5 +1,6 @@
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
+import { showSidebar } from './helpers.ts'
 
 const DESKTOP = { width: 1440, height: 900 }
 const NARROW = { width: 720, height: 450 }
@@ -67,16 +68,15 @@ test('a lesson opened from a part stays open, with its state, across the width w
   await expect(page.getByRole('dialog', { name: 'Approval gate' }).getByText('v1 approved · sent none', { exact: true })).toBeVisible()
 })
 
-test('Escape after a resize closes the lesson and focus lands on a visible lesson row', async ({ page }) => {
+test('Escape after a resize closes the lesson, and the lesson row is in the drawer when it opens', async ({ page }) => {
   const lesson = await openFromPart(page)
   await lesson.getByRole('button', { name: /^Approve/ }).click()
   await page.setViewportSize(NARROW)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
-  const row = page.getByTestId('inspector').getByRole('button', { name: /^Approval gate/ })
-  await expect(row).toBeVisible()
-  await expect(row).toBeFocused()
+  await showSidebar(page)
+  await expect(page.getByTestId('inspector').getByRole('button', { name: /^Approval gate/ })).toBeVisible()
 })
 
 test('a resize back to the desktop width, then Escape, returns focus to the row in the sidebar', async ({ page }) => {

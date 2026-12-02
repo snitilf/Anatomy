@@ -30,12 +30,12 @@ test('at 720x450 the sidebar is a drawer over the map, and the toolbar draws', a
   // The drawer is shut at first and opens on a selected part.
   const sidebar = page.getByTestId('inspector')
   await expect(sidebar).toHaveAttribute('data-drawer', '')
-  await expect(sidebar).not.toHaveAttribute('data-open', '')
+  await expect(sidebar).not.toHaveAttribute('data-open', 'true')
   await page.locator('.react-flow__node-card').first().click()
-  await expect(sidebar).toHaveAttribute('data-open', '')
+  await expect(sidebar).toHaveAttribute('data-open', 'true')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await expect(sidebar).not.toHaveAttribute('data-open', '')
+  await expect(sidebar).not.toHaveAttribute('data-open', 'true')
 
   // A pen stroke from the toolbar.
   await toolbar.getByRole('button', { name: 'Pen' }).click()
@@ -53,14 +53,14 @@ for (const size of SMALL) {
   test(`at ${size.width}x${size.height} no screen scrolls sideways`, async ({ page }) => {
     await page.setViewportSize(size)
     await page.goto('/')
-    await expect(page.getByRole('button', { name: /Claude Code harness/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^How the Claude Code harness/ })).toBeVisible()
     await expectNoSideScroll(page, 'the start screen')
 
     await open(page, REFUND)
     await settleMap(page)
     await expectNoSideScroll(page, 'the map')
     await page.locator('.react-flow__node-card').first().click()
-    await expect(page.getByTestId('inspector')).toHaveAttribute('data-open', '')
+    await expect(page.getByTestId('inspector')).toHaveAttribute('data-open', 'true')
     await expectNoSideScroll(page, 'the map with the drawer')
 
     await page.getByRole('tab', { name: 'Overview' }).click()
