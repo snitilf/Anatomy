@@ -23,7 +23,6 @@ import {
 } from './routing'
 import { groupTitle } from './bands'
 import { minParallel } from '../test/lineMetrics'
-import type { EdgeShape } from './buildGraph'
 import { relativeCost } from '../test/timing'
 
 /**
@@ -403,7 +402,7 @@ describe('spacing', () => {
     const shapes = ends.map((e) => {
       const route = routeConnection(plans.get(e.id)!, [a, b], drawn, obstacles)
       drawn.add(route.runs!)
-      return { id: e.id, runs: route.runs!, ...(route.crowded ? { crowded: true as const } : {}) } as unknown as EdgeShape
+      return { id: e.id, runs: route.runs!, ...(route.crowded ? { crowded: true as const } : {}) }
     })
     const placed = shapes.filter((s) => !s.crowded)
     expect(placed.length).toBeGreaterThanOrEqual(5)
@@ -533,7 +532,7 @@ describe('the lanes of a search', () => {
 
   /** The lanes as they were worked out before they were kept: sorted and thinned again for every search. */
   function reference(obstacles: Obstacles, exact: number[], axis: 'rawX' | 'rawY'): number[] {
-    const raw = (obstacles as unknown as Record<string, number[]>)[axis] as number[]
+    const raw = axis === 'rawX' ? obstacles['rawX'] : obstacles['rawY']
     const sorted = [...raw].sort((a, b) => a - b)
     const thinned: number[] = []
     for (const v of sorted) {

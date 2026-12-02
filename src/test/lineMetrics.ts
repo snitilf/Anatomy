@@ -25,7 +25,10 @@ export function measureAt(board: Board, rects: Record<string, Rect>): Measured {
   return { geometry, rects, edges: [...geometry.edges.values()] }
 }
 
-const runsOf = (e: EdgeShape): readonly Run[] => e.runs ?? []
+/** What a measure of the runs reads of a line. */
+export type Lined = Pick<EdgeShape, 'id' | 'runs' | 'crowded'>
+
+const runsOf = (e: Lined): readonly Run[] => e.runs ?? []
 
 export function pillRect(e: Pick<EdgeShape, 'labelX' | 'labelY' | 'labelWidth' | 'labelLines'>): Rect {
   const height = pillHeight(e.labelLines)
@@ -36,13 +39,13 @@ export function pillRect(e: Pick<EdgeShape, 'labelX' | 'labelY' | 'labelWidth' |
 export const shown = (edges: readonly EdgeShape[]) => edges.filter((e) => e.labelWidth > 0 && !e.labelHidden)
 
 /** The least distance between two parallel runs of different lines that run alongside each other, and the pair that does. */
-export function minParallel(edges: readonly EdgeShape[]): { distance: number; where: string } {
+export function minParallel(edges: readonly Lined[]): { distance: number; where: string } {
   let min = Infinity
   let where = ''
   for (let i = 0; i < edges.length; i++) {
     for (let j = i + 1; j < edges.length; j++) {
-      for (const [a, b] of runsOf(edges[i] as EdgeShape)) {
-        for (const [c, d] of runsOf(edges[j] as EdgeShape)) {
+      for (const [a, b] of runsOf(edges[i] as Lined)) {
+        for (const [c, d] of runsOf(edges[j] as Lined)) {
           let dist: number | undefined
           if (a.y === b.y && c.y === d.y && Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) > Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)))
             dist = Math.abs(a.y - c.y)
@@ -50,7 +53,7 @@ export function minParallel(edges: readonly EdgeShape[]): { distance: number; wh
             dist = Math.abs(a.x - c.x)
           if (dist !== undefined && dist < min) {
             min = dist
-            where = `${(edges[i] as EdgeShape).id} / ${(edges[j] as EdgeShape).id}`
+            where = `${(edges[i] as Lined).id} / ${(edges[j] as Lined).id}`
           }
         }
       }
