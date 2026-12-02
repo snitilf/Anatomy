@@ -85,5 +85,9 @@ export interface Feedback {
   withdrawn: string[]
 }
 
-/** Why an item stayed out of the feedback. */
-export type SkipReason = 'no-meaning'
+/**
+ * Why an item stayed out of the feedback. The first three are marks that say nothing: a stroke, rectangle or ellipse that
+ * goes around and touches nothing, an arrow with both ends on the empty map, a sticky note or text with no text. In each
+ * the mark has no note. `connection-gone` is a moved connection whose connection left the board.
+ */
+export type SkipReason = 'touches-nothing' | 'points-at-nothing' | 'no-text' | 'connection-gone'

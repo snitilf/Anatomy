@@ -14,7 +14,7 @@ import { useAppDispatch, useAppStore } from '../app/store'
 import { useUiApi } from '../app/ui'
 import { endName } from '../canvas/bundleWords'
 import { CameraSlotContext } from '../canvas/cameraContext'
-import { buildFeedback, unsentCount } from '../feedback/build'
+import { previewFeedback, unsentCount } from '../feedback/build'
 import { shortDate } from '../inspector/names'
 import { LESSON_IDS } from '../lessons/catalog'
 import { hasChanges, reviewCounts } from '../notes/review'
@@ -73,7 +73,7 @@ export function OverviewPage() {
   const counts = useMemo(() => reviewCounts(board, layer, changes), [board, layer, changes])
   const unsent = useMemo(() => {
     if (!board || !layer) return 0
-    return unsentCount(buildFeedback(board, layer, { id: 'feedback-preview', now: new Date(0), scene: camera.get()?.scene() }))
+    return unsentCount(previewFeedback(board, layer, camera.get()?.scene()))
   }, [board, layer, camera])
 
   const setBetween = (next: typeof between) => {

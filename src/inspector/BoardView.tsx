@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { CircleHelp, type LucideIcon } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
@@ -10,7 +10,11 @@ import { WatchBadge } from '../app/WatchBadge'
 import { useUi, useUiApi } from '../app/ui'
 import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
+import { CameraSlotContext } from '../canvas/cameraContext'
 import { useCommands } from '../commands/context'
+import { previewFeedback } from '../feedback/build'
+import { SKIP_REASON_TEXT } from '../feedback/summary'
+import type { SkipReason } from '../feedback/types'
 import { MARK_WORDS, markTitle } from '../layer/markWords'
 import type { Layer } from '../layer/model'
 import { StatusGlyph } from '../status/StatusGlyph'
@@ -39,11 +43,14 @@ interface YoursRow {
   text: string
   where: string
   state: ItemState
+  /** Why a send leaves the item out, for the tooltip of its glyph. Set only when the state is `skipped`. */
+  reason?: string
   select: Selection
 }
 
-/** Everything the user made, newest last, as one list. */
-function yoursRows(board: Board, layer: Layer): YoursRow[] {
+/** Everything the user made, newest last, as one list. A mark that a send leaves out comes after the others. */
+function yoursRows(board: Board, layer: Layer, skipped: ReadonlyMap<string, SkipReason>): YoursRow[] {
+  const leftOut = new Set(skipped.keys())
   const name = (id: string) => partName(board, id, layer.proposals) ?? id
   const rows: YoursRow[] = []
   for (const n of layer.notes) {
@@ -77,15 +84,20 @@ function yoursRows(board: Board, layer: Layer): YoursRow[] {
       select: { type: 'proposal', id: p.id },
     })
   }
+  const out: YoursRow[] = []
   for (const m of layer.marks) {
-    rows.push({
+    const state = itemState(board, layer, { type: 'mark', item: m }, leftOut)
+    const reason = skipped.get(m.id)
+    const row: YoursRow = {
       key: m.id,
       icon: itemIcon({ type: 'mark', item: m }),
       text: markTitle(m),
-      where: MARK_WORDS[m.kind],
-      state: itemState(board, layer, { type: 'mark', item: m }),
+      where: state === 'skipped' ? STATE_WORD.skipped : MARK_WORDS[m.kind],
+      state,
       select: { type: 'mark', id: m.id },
-    })
+    }
+    if (state === 'skipped' && reason) row.reason = SKIP_REASON_TEXT[reason]
+    ;(state === 'skipped' ? out : rows).push(row)
   }
   for (const e of layer.reconnects) {
     const r = board.relationships.find((x) => x.id === e.relationshipId)
@@ -99,17 +111,22 @@ function yoursRows(board: Board, layer: Layer): YoursRow[] {
         select: { type: 'relationship', id: r.id },
       })
   }
-  return rows
+  return [...rows, ...out]
 }
 
 function Yours({ board, layer }: { board: Board; layer: Layer }) {
   const { choose } = usePanel()
   const [all, setAll] = useState(false)
-  const rows = yoursRows(board, layer)
+  const camera = useContext(CameraSlotContext)
+  const rows = useMemo(() => {
+    const skipped = new Map(previewFeedback(board, layer, camera.get()?.scene()).skipped.map((s) => [s.id, s.reason]))
+    return yoursRows(board, layer, skipped)
+  }, [board, layer, camera])
   if (rows.length === 0) return null
+  const counted = rows.filter((r) => r.state !== 'skipped').length
   const shown = all ? rows : rows.slice(0, YOURS_SHOWN)
   return (
-    <Group name="yours" title="Yours" count={rows.length}>
+    <Group name="yours" title="Yours" count={counted}>
       <ul className={styles.rows}>
         {shown.map((row) => {
           const Icon = row.icon
@@ -121,9 +138,10 @@ function Yours({ board, layer }: { board: Board; layer: Layer }) {
                   <span className={styles.rowTitle}>{row.text}</span>
                   {row.where !== row.text && <span className={styles.rowMeta}>{row.where}</span>}
                 </span>
-                <Tip label={STATE_WORD[row.state]}>
+                <Tip label={row.reason || STATE_WORD[row.state]}>
                   <span className={styles.rowEnd}>
-                    <StatusGlyph state={row.state} />
+                    {/* A left out row says it in its second line, so the glyph does not repeat it to a screen reader. */}
+                    <StatusGlyph state={row.state} withWord={row.state === 'skipped'} />
                   </span>
                 </Tip>
               </button>

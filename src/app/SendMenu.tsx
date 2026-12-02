@@ -6,8 +6,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { useCommand } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
-import { buildFeedback, serializeFeedback, unsentCount, type FeedbackDraft } from '../feedback/build'
-import { summarize } from '../feedback/summary'
+import { buildFeedback, previewFeedback, serializeFeedback, unsentCount, type FeedbackDraft } from '../feedback/build'
+import { leftOutLine, summarize } from '../feedback/summary'
 import { waitingForAgent } from '../feedback/waiting'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { newId } from '../layer/edits'
@@ -97,7 +97,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   }
   const draft = useMemo(() => {
     const { board: b, layer: l } = store.getState()
-    return b && l ? buildFeedback(b, l, { id: 'feedback-preview', now: new Date(0), scene: scene ?? camera.get()?.scene() }) : undefined
+    return b && l ? previewFeedback(b, l, scene ?? camera.get()?.scene()) : undefined
     // eslint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- the items are the trigger: the draft reads the store, and only these parts of it matter
   }, [items, scene, store, camera])
   const layer = store.getState().layer
@@ -166,17 +166,17 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   }
 
   const rows = draft ? summarize(draft.feedback) : []
-  const skipped = draft?.skipped ?? []
+  // The line counts marks only: a moved connection that left the board was never shown.
+  const skipped = (draft?.skipped ?? []).filter((s) => layer.marks.some((m) => m.id === s.id))
   const again = draft?.again.length ?? 0
   const lastSent = layer.sent?.at
-  const firstSkipped = skipped.map((s) => s.id).find((id) => layer.marks.some((m) => m.id === id))
+  const firstSkipped = skipped[0]?.id
 
   const skippedLine = skipped.length > 0 && (
     <div className={styles.skipped}>
-      <p className={styles.line}>
-        {skipped.length === 1
-          ? '1 drawing left out. It has no note and touches nothing.'
-          : `${skipped.length} drawings left out. They have no note and touch nothing.`}
+      <p className={styles.sentLine}>
+        <StatusGlyph state="skipped" withWord />
+        {leftOutLine(skipped.map((s) => s.reason))}
       </p>
       {firstSkipped && (
         <button

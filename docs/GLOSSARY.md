@@ -243,7 +243,7 @@ Code: `src/whiteboard/`.
 _Avoid_: Canvas (the map is the whole surface)
 
 **Item state**:
-Where one of the user's items stands in the round trip to the agent: not sent, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking.
+Where one of the user's items stands in the round trip to the agent: not sent, left out, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking.
 File: -.
 UI: the state word and its glyph.
 Code: `ItemState`, `STATE_WORD`.

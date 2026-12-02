@@ -7,11 +7,12 @@ import { must } from '../util/must.ts'
  * Where an item the user made stands in the round trip to the agent. Every place that shows the state reads it from here,
  * so the same state always gets the same glyph and the same word.
  */
-export const ITEM_STATES = ['unsent', 'sent', 'answered', 'kept', 'adopted', 'declined', 'outdated', 'relinking'] as const
+export const ITEM_STATES = ['unsent', 'skipped', 'sent', 'answered', 'kept', 'adopted', 'declined', 'outdated', 'relinking'] as const
 export type ItemState = (typeof ITEM_STATES)[number]
 
 export const STATE_WORD: Record<ItemState, string> = {
   unsent: 'Not sent',
+  skipped: 'Left out',
   sent: 'Sent',
   answered: 'Answered',
   kept: 'Kept',
@@ -23,12 +24,13 @@ export const STATE_WORD: Record<ItemState, string> = {
 
 /**
  * The color of each state, one per state. The plain token is for the glyph and the -text token is for the word.
- * Not sent is still only the user's, so it is sky. Sent and declined wait on nothing, so they are neutral. An answer is
+ * Not sent is still only the user's, so it is sky. Sent, declined and left out wait on nothing, so they are neutral. An answer is
  * what needs the user, so it is coral. Kept and adopted are done, so they are sage. A part that may be out of date, or a
  * link that lost its part, needs a check, so they are amber.
  */
 export const STATE_TONE: Record<ItemState, { glyph: string; text: string }> = {
   unsent: { glyph: '--yours', text: '--yours-text' },
+  skipped: { glyph: '--fg-3', text: '--fg-3' },
   sent: { glyph: '--fg-3', text: '--fg-3' },
   answered: { glyph: '--attention', text: '--attention-text' },
   kept: { glyph: '--success', text: '--success-text' },
@@ -44,6 +46,7 @@ export const stateTextColor = (state: ItemState): { color: string } => ({ color:
 /** What each state means, in words a visitor can act on. The status key lists them next to the glyphs. */
 export const STATE_MEANING: Record<ItemState, string> = {
   unsent: 'Goes out with your next Send.',
+  skipped: 'Says nothing your agent can use. Add a note.',
   sent: 'Your agent has it, with no answer yet.',
   answered: 'Your agent replied. Read it in Review.',
   kept: 'You kept the reply. It stays in Details.',
@@ -58,7 +61,7 @@ export const STATE_MEANING: Record<ItemState, string> = {
  * Then the agent's answer, which is new and which resolves the item. Then a part that changed, then what still has to be
  * sent, then what was sent. A reply the user kept is settled, so it comes last. The first in this list wins.
  */
-const PRIORITY: readonly ItemState[] = ['relinking', 'answered', 'declined', 'adopted', 'outdated', 'unsent', 'sent', 'kept']
+const PRIORITY: readonly ItemState[] = ['relinking', 'answered', 'declined', 'adopted', 'outdated', 'unsent', 'skipped', 'sent', 'kept']
 
 type StateLayer = Pick<Layer, 'answers' | 'sent'> & Partial<Pick<Layer, 'proposals' | 'notes' | 'links' | 'kept'>>
 
@@ -72,14 +75,14 @@ function answerState(layer: Pick<Layer, 'answers'> & Partial<Pick<Layer, 'kept'>
   return status === 'answered' && layer.kept && keptSet(layer.kept).has(id) ? 'kept' : status
 }
 
-/** The state of one item that is on the map. */
-export function itemState(board: Board, layer: StateLayer, entry: UserItem): ItemState {
+/** The state of one item that is on the map. `leftOut` holds the marks a send would skip now. They only ever replace Not sent. */
+export function itemState(board: Board, layer: StateLayer, entry: UserItem, leftOut?: ReadonlySet<string>): ItemState {
   if (entry.type === 'note' && noteStatus(board, entry.item) === 'needs-relinking') return 'relinking'
   if (entry.type === 'link' && linkStatus(board, { proposals: layer.proposals ?? [] }, entry.item) === 'needs-relinking') return 'relinking'
   const answer = answerState(layer, entry.item.id)
   if (answer) return answer
   if (entry.type === 'note' && noteStatus(board, entry.item) === 'possibly-outdated') return 'outdated'
-  return wasSent(layer, entry.item) ? 'sent' : 'unsent'
+  return wasSent(layer, entry.item) ? 'sent' : leftOut?.has(entry.item.id) ? 'skipped' : 'unsent'
 }
 
 /** The state of a note. */

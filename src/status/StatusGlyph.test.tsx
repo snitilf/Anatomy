@@ -58,6 +58,7 @@ describe('StatusGlyph', () => {
     it('follows the table of the plan', () => {
       expect(Object.fromEntries(ITEM_STATES.map((s) => [s, STATE_TONE[s].glyph]))).toEqual({
         unsent: '--yours',
+        skipped: '--fg-3',
         sent: '--fg-3',
         answered: '--attention',
         kept: '--success',

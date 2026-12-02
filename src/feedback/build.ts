@@ -187,14 +187,14 @@ function snapshotOf(board: Board, note: Note): Snapshot | undefined {
 
 const withNote = (note: string | undefined) => (note === undefined ? {} : { note })
 
-function describeMark(scene: Scene, board: Board, mark: Mark): FeedbackItem | undefined {
+function describeMark(scene: Scene, board: Board, mark: Mark): FeedbackItem | SkipReason {
   switch (mark.kind) {
     case 'stroke':
     case 'rect':
     case 'ellipse': {
       const { path, closed } = outlineOf(mark)
       const found = resolveOutline(scene, path, closed)
-      if (mark.note === undefined && found.encloses.length + found.touches.length === 0) return undefined
+      if (mark.note === undefined && found.encloses.length + found.touches.length === 0) return 'touches-nothing'
       return mark.kind === 'stroke'
         ? { id: mark.id, type: 'drawing', ...withNote(mark.note), ...found }
         : { id: mark.id, type: 'shape', shape: mark.kind, ...withNote(mark.note), ...found }
@@ -202,12 +202,12 @@ function describeMark(scene: Scene, board: Board, mark: Mark): FeedbackItem | un
     case 'arrow': {
       const from = resolveEnd(scene, mark.from, board)
       const to = resolveEnd(scene, mark.to, board)
-      if (mark.note === undefined && from.type === 'point' && to.type === 'point') return undefined
+      if (mark.note === undefined && from.type === 'point' && to.type === 'point') return 'points-at-nothing'
       return { id: mark.id, type: 'arrow', ...withNote(mark.note), from, to }
     }
     case 'text':
     case 'sticky': {
-      if (mark.text === '' && mark.note === undefined) return undefined
+      if (mark.text === '' && mark.note === undefined) return 'no-text'
       const area = inflate(mark, REACH * 2)
       const on: Ref[] = scene.parts.filter(({ rect }) => overlaps(area, rect)).map((p) => p.ref)
       return { id: mark.id, type: mark.kind, text: mark.text, ...withNote(mark.note), on }
@@ -215,7 +215,7 @@ function describeMark(scene: Scene, board: Board, mark: Mark): FeedbackItem | un
   }
 }
 
-function describe(scene: Scene, board: Board, layer: Layer, entry: UserItem): FeedbackItem | undefined {
+function describe(scene: Scene, board: Board, layer: Layer, entry: UserItem): FeedbackItem | SkipReason {
   switch (entry.type) {
     case 'note': {
       const n = entry.item
@@ -237,7 +237,7 @@ function describe(scene: Scene, board: Board, layer: Layer, entry: UserItem): Fe
     case 'reconnect': {
       const r = entry.item
       const original = board.relationships.find((x) => x.id === r.relationshipId)
-      if (!original) return undefined
+      if (!original) return 'connection-gone'
       return {
         id: r.id,
         type: 'reconnect',
@@ -291,9 +291,9 @@ export function buildFeedback(board: Board, layer: Layer, options: { id: string;
       continue
     }
     const item = describe(scene, board, layer, entry)
-    if (!item) {
+    if (typeof item === 'string') {
       // Something sent before can lose its meaning when the board changes under it. It is not new, so it is not listed.
-      if (changed) skipped.push({ id, reason: 'no-meaning' })
+      if (changed) skipped.push({ id, reason: item })
       else record.push({ id, fingerprint })
       continue
     }
@@ -319,8 +319,16 @@ export function unsentCount(draft: FeedbackDraft): number {
   return draft.fresh.length + draft.feedback.withdrawn.length
 }
 
-/** What the agent will be told about one mark, or undefined when the mark says nothing it could use. */
-export function describeMarkFor(board: Board, layer: Layer, mark: Mark, scene?: MapScene): FeedbackItem | undefined {
+/**
+ * What a send would hold now. The ID and the time are stand-ins: the real ones are made when the user sends. Every surface
+ * that shows what a send would do reads this one draft, so the Send count, the Yours count and the Overview agree.
+ */
+export function previewFeedback(board: Board, layer: Layer, scene?: MapScene): FeedbackDraft {
+  return buildFeedback(board, layer, { id: 'feedback-preview', now: new Date(0), scene })
+}
+
+/** What the agent will be told about one mark, or the reason the mark says nothing it could use. */
+export function describeMarkFor(board: Board, layer: Layer, mark: Mark, scene?: MapScene): FeedbackItem | SkipReason {
   return describeMark(sceneOf(board, layer, scene), board, mark)
 }
 
