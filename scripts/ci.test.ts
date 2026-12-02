@@ -26,7 +26,7 @@ const FIXED_WAITS = 12
  * The number of shards of the browser tests. The workflow holds the number in `shardTotal`, and `npm run shard-weights` reads it from there.
  * To change it, change this number, `shardIndex`, `shardTotal` and the weights line in ci.yml, and run `npm run shard-weights -- --verify`.
  */
-const SHARDS = 8
+const SHARDS = 15
 
 /** The version of `@playwright/test` that the weights were checked with. `PWTEST_SHARD_WEIGHTS` is an internal variable of Playwright. */
 const SHARD_WEIGHTS_CHECKED_WITH = '1.65.1'
@@ -97,6 +97,15 @@ describe('the CI workflow', () => {
       timings.filter((spec) => !specs.includes(spec)),
       'drop the spec files that are gone from e2e/shard-timings.json',
     ).toEqual([])
+  })
+
+  it('starts no more jobs at once than the 20 runner slots of the plan, so one run never waits for its own jobs', () => {
+    const listOf = (jobName: string, key: string) =>
+      (new RegExp(`^ {8}${key}: \\[([^\\]]*)\\]$`, 'm').exec(job(jobName))?.[1] ?? '').split(',').filter((item) => item.trim() !== '')
+    const slots = (name: string, key?: string) => (key ? listOf(name, key).length : 1)
+    // The gates (check, e2e) wait for these jobs, so they hold no slot while the others run.
+    const atOnce = slots('static') + slots('unit', 'shard') + slots('e2e-shard', 'shardIndex') + slots('e2e-browsers') + slots('performance')
+    expect(atOnce, 'a run starts more jobs at once than the plan runs, so a shard waits for a slot').toBeLessThanOrEqual(20)
   })
 
   it('starts the performance job at once, and never lets it block a merge', () => {

@@ -71,12 +71,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shardIndex: [1, 2, 3, 4, 5, 6, 7, 8]
-        shardTotal: [8]
-    # The share of the tests each shard takes, so every shard holds the same test seconds. `npm run shard-weights` prints this line
-    # from e2e/shard-timings.json, and scripts/ci.test.ts fails when one shard holds much more than its share.
+        shardIndex: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shardTotal: [15]
+    # The shard count is shardTotal. At 15 shards one run starts 20 jobs at once, which is every runner slot of the plan (scripts/ci.test.ts counts them).
+    # The weights are the number of tests each shard takes, so every shard holds the same test seconds. `npm run shard-weights` prints the line
+    # from e2e/shard-timings.json and the shardTotal above, and `npm run shard-weights -- --verify` checks that every test is in exactly one shard.
     env:
-      PWTEST_SHARD_WEIGHTS: '78:121:155:136:101:141:121:103'
+      PWTEST_SHARD_WEIGHTS: '38:45:61:78:72:90:72:60:56:58:92:55:70:49:60'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
