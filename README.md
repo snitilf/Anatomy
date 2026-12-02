@@ -166,7 +166,8 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 | `npm ci` | Installs the exact versions in `package-lock.json`. |
 | `npm run dev` | Starts the dev server on `http://127.0.0.1:5173`. |
 | `npm run build` | Type-checks and builds the static app into `dist/`. |
-| `npm run check` | Runs type-check, format check, lint, and unit tests. |
+| `npm run check` | Runs type-check, format check, lint, the unused code check, and unit tests. |
+| `npm run unused` | Lists files, exports, and dependencies that nothing uses (knip, set up in `knip.json`). |
 | `npm run format` | Formats the code with oxfmt. |
 | `npm run test:e2e` | Builds the app in the `e2e` mode and runs the browser tests with Google Chrome. |
 | `npm run test:browsers` | Runs the journey and the folder bridge tests in WebKit and Firefox. Run `npx playwright install webkit firefox` once first. |
@@ -180,7 +181,7 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 
 The dev server and the preview server (`npm run preview`) listen on the loopback interface only.
 
-Each pull request and each push to `main` runs type checks, lint, unit tests, a production build, a schema freshness check, Chrome end-to-end tests, and the folder tests in WebKit and Firefox.
+Each pull request and each push to `main` runs type checks, lint, the unused code check, unit tests, a production build, a schema freshness check, Chrome end-to-end tests, and the folder tests in WebKit and Firefox.
 CI reports the frame-time gate but does not enforce it.
 Before you merge, run it locally: `npx playwright test e2e/performance.spec.ts --workers=1`.
 
@@ -217,6 +218,7 @@ The zip holds the built app, `serve.mjs` and `bridge.mjs` to run it with Node, a
 | `@testing-library/jest-dom` | 8.0.0 | DOM assertions for tests |
 | `oxlint` | 1.95.0 | Linting |
 | `oxfmt` | 0.81.0 | Formatting |
+| `knip` | 6.48.0 | Finds unused files, exports, and dependencies |
 | `ajv` | 8.20.0 | Tests the exported JSON Schema with an independent validator |
 | `fake-indexeddb` | 6.2.8 | IndexedDB in unit tests |
 | `@playwright/test` | 1.65.1 | Browser tests |

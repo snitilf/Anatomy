@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { ArrowUpRight, ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
-import { ITEM_LABEL, SOURCE_LABEL } from '../app/labels'
+import { ITEM_LABEL } from '../app/labels'
 import rows from '../app/rows.module.css'
 import { SourceNote } from '../app/SourceNote'
 import type { BoardItem, Source } from '../board/schema'
@@ -147,8 +147,6 @@ export function PickerValue({ children }: { children: ReactNode }) {
 export function SourceLine({ source, className }: { source: Source; className?: string | undefined }) {
   return <SourceNote kind={source.kind} className={clsx(styles.source, className)} />
 }
-
-export { SOURCE_LABEL }
 
 /** Measure direct blocks of a Markdown container, expanding lists into individual items so a cut never splits an item. */
 function measureBlocks(container: HTMLElement): { totalHeight: number; blocks: CutBlock[]; lineHeight: number } {
