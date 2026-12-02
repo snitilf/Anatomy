@@ -1,9 +1,10 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, settleMap, showSidebar, viewport, zoomOrZero } from './helpers.ts'
+import { open, openedView, settleMap, showSidebar, viewport, zoomOrZero } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
+const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 
 const opacityOf = (page: Page, selector: string) =>
@@ -398,5 +399,26 @@ test.describe('the map says which view its first frame chose', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, SIXTY)
     await expect(page.locator('.react-flow')).toHaveAttribute('data-opened', 'map')
+  })
+
+  for (const { name, width, height, file, opens } of [
+    { name: 'a large board at the edge of small', width: 760, height: 480, file: SIXTY, opens: 'overview' },
+    { name: 'a large board just above small', width: 761, height: 480, file: SIXTY, opens: 'map' },
+    { name: 'a large board at 200% zoom', width: 720, height: 450, file: FORTY, opens: 'overview' },
+    { name: 'a small board in a small window', width: 760, height: 900, file: REFUND, opens: 'map' },
+  ])
+    test(`${name} opens on the ${opens}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      await page.getByLabel('Board file').setInputFiles(file)
+      expect(await openedView(page)).toBe(opens)
+    })
+
+  test('a large board in a small window opens on the map once the reader picked it', async ({ page }) => {
+    await page.setViewportSize({ width: 720, height: 450 })
+    await open(page, SIXTY)
+    await page.goto('/')
+    await page.getByLabel('Board file').setInputFiles(SIXTY)
+    expect(await openedView(page)).toBe('map')
   })
 })

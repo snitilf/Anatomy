@@ -327,6 +327,7 @@ The sidebar has two tabs: **Details** and **Review**.
 The app keeps its width (300 to 520 px) and whether it is open, for each browser.
 At 1100 px or more, it is docked beside the map.
 Below 1100 px, at every width, it is a drawer over the right edge of the map.
+At 760 px or less, a board that fits only in the far view opens on the Overview the first time.
 
 The drawer starts closed on every board.
 It opens when the user presses the sidebar button or `]`, or selects a part, a connection, or another item.
