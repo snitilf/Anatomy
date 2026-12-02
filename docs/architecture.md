@@ -616,6 +616,7 @@ Every file the built page asks for is addressed relative to the page, so the sam
 `public/manifest.webmanifest` lets Chrome and Edge install the page as an app in its own window.
 Its `start_url` and `scope` are relative, so it works under `/Anatomy/` too, and there is no service worker.
 The icons are drawn from `public/favicon.svg` by `node scripts/app-icons.ts`.
+The built page also preloads the Latin file of Inter (`scripts/lib/fontPreload.ts`), so the font arrives with the style sheet and not after it.
 
 `e2e/pages.spec.ts` builds the app into `dist-pages/` and serves it under `/Anatomy/` on the loopback interface (`scripts/lib/subpathServer.ts`).
 For each example, the test fails on a console error, on a policy violation, on a response with an error status, and on a request outside the subpath.
