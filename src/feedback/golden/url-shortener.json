@@ -1,0 +1,467 @@
+{
+  "feedback": {
+    "format": "anatomy-feedback",
+    "schemaVersion": 1,
+    "id": "feedback-golden",
+    "boardId": "url-shortener-short-links",
+    "baseRevision": 1,
+    "createdAt": "2026-05-02T09:00:00.000Z",
+    "items": [
+      {
+        "id": "note-board1",
+        "type": "question",
+        "text": "What is this board for?",
+        "about": {
+          "type": "board"
+        },
+        "snapshot": {
+          "type": "board",
+          "title": "URL shortener: create and open a short link",
+          "goal": "Understand how a short link is created in a web form, how a visitor opens it, which parts are frontend, backend, and infrastructure, what is stored where, and what happens when the short code does not exist. This is a planned design. Nothing is built yet, and the use of a cache is not decided."
+        }
+      },
+      {
+        "id": "note-part01",
+        "type": "note",
+        "text": "Why this part?",
+        "about": {
+          "type": "component",
+          "id": "web-form",
+          "label": "Web form"
+        },
+        "snapshot": {
+          "type": "component",
+          "label": "Web form",
+          "summary": "A form where a user pastes a long URL and asks for a short link. Planned, not built."
+        }
+      },
+      {
+        "id": "note-line01",
+        "type": "question",
+        "text": "Why this line?",
+        "about": {
+          "type": "relationship",
+          "id": "r-form-to-create",
+          "label": "submit long URL",
+          "from": "web-form",
+          "to": "create-endpoint"
+        },
+        "snapshot": {
+          "type": "relationship",
+          "label": "submit long URL",
+          "kind": "calls",
+          "from": "Web form",
+          "to": "Create endpoint"
+        }
+      },
+      {
+        "id": "link-aaaaa1",
+        "type": "link",
+        "from": {
+          "type": "component",
+          "id": "create-endpoint",
+          "label": "Create endpoint"
+        },
+        "to": {
+          "type": "new-part",
+          "id": "part-audit1",
+          "label": "Audit log"
+        },
+        "label": "writes"
+      },
+      {
+        "id": "link-aaaaa2",
+        "type": "link",
+        "from": {
+          "type": "component",
+          "id": "web-form",
+          "label": "Web form"
+        },
+        "to": {
+          "type": "component",
+          "id": "create-endpoint",
+          "label": "Create endpoint"
+        },
+        "label": "should call"
+      },
+      {
+        "id": "mark-ring01",
+        "type": "shape",
+        "shape": "ellipse",
+        "note": "This one.",
+        "encloses": [
+          {
+            "type": "component",
+            "id": "web-form",
+            "label": "Web form"
+          }
+        ],
+        "touches": [
+          {
+            "type": "relationship",
+            "id": "r-form-to-create",
+            "label": "submit long URL",
+            "from": "web-form",
+            "to": "create-endpoint"
+          },
+          {
+            "type": "relationship",
+            "id": "r-create-to-form",
+            "label": "new short link",
+            "from": "create-endpoint",
+            "to": "web-form"
+          }
+        ]
+      },
+      {
+        "id": "mark-box001",
+        "type": "shape",
+        "shape": "rect",
+        "encloses": [
+          {
+            "type": "component",
+            "id": "visitor-browser",
+            "label": "Visitor browser"
+          },
+          {
+            "type": "component",
+            "id": "create-endpoint",
+            "label": "Create endpoint"
+          }
+        ],
+        "touches": [
+          {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          },
+          {
+            "type": "relationship",
+            "id": "r-create-to-generator",
+            "label": "request short code",
+            "from": "create-endpoint",
+            "to": "code-generator"
+          },
+          {
+            "type": "relationship",
+            "id": "r-create-to-store",
+            "label": "code and long URL",
+            "from": "create-endpoint",
+            "to": "link-store"
+          },
+          {
+            "type": "relationship",
+            "id": "r-create-to-form",
+            "label": "new short link",
+            "from": "create-endpoint",
+            "to": "web-form"
+          },
+          {
+            "type": "relationship",
+            "id": "r-visitor-to-domain",
+            "label": "GET short code",
+            "from": "visitor-browser",
+            "to": "edge-dns"
+          },
+          {
+            "type": "relationship",
+            "id": "r-redirect-to-visitor",
+            "label": "redirect or not found",
+            "from": "redirect-handler",
+            "to": "visitor-browser"
+          }
+        ]
+      },
+      {
+        "id": "mark-trace1",
+        "type": "drawing",
+        "encloses": [],
+        "touches": [
+          {
+            "type": "component",
+            "id": "visitor-browser",
+            "label": "Visitor browser"
+          },
+          {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          },
+          {
+            "type": "relationship",
+            "id": "r-form-to-create",
+            "label": "submit long URL",
+            "from": "web-form",
+            "to": "create-endpoint"
+          },
+          {
+            "type": "relationship",
+            "id": "r-visitor-to-domain",
+            "label": "GET short code",
+            "from": "visitor-browser",
+            "to": "edge-dns"
+          }
+        ]
+      },
+      {
+        "id": "mark-loop01",
+        "type": "drawing",
+        "note": "Around the middle.",
+        "encloses": [
+          {
+            "type": "relationship",
+            "id": "r-create-to-generator",
+            "label": "request short code",
+            "from": "create-endpoint",
+            "to": "code-generator"
+          }
+        ],
+        "touches": [
+          {
+            "type": "relationship",
+            "id": "r-create-to-store",
+            "label": "code and long URL",
+            "from": "create-endpoint",
+            "to": "link-store"
+          }
+        ]
+      },
+      {
+        "id": "mark-arrw01",
+        "type": "arrow",
+        "from": {
+          "type": "component",
+          "id": "visitor-browser",
+          "label": "Visitor browser"
+        },
+        "to": {
+          "type": "relationship",
+          "id": "r-form-to-create",
+          "label": "submit long URL",
+          "from": "web-form",
+          "to": "create-endpoint",
+          "at": 0.4
+        }
+      },
+      {
+        "id": "mark-arrw02",
+        "type": "arrow",
+        "from": {
+          "type": "component",
+          "id": "create-endpoint",
+          "label": "Create endpoint"
+        },
+        "to": {
+          "type": "point"
+        }
+      },
+      {
+        "id": "mark-arrw03",
+        "type": "arrow",
+        "from": {
+          "type": "point"
+        },
+        "to": {
+          "type": "component",
+          "id": "create-endpoint",
+          "label": "Create endpoint"
+        }
+      },
+      {
+        "id": "mark-arrw04",
+        "type": "arrow",
+        "note": "Nothing here.",
+        "from": {
+          "type": "point"
+        },
+        "to": {
+          "type": "point"
+        }
+      },
+      {
+        "id": "mark-stky01",
+        "type": "sticky",
+        "text": "Check this.",
+        "on": [
+          {
+            "type": "component",
+            "id": "create-endpoint",
+            "label": "Create endpoint"
+          }
+        ]
+      },
+      {
+        "id": "mark-text01",
+        "type": "text",
+        "text": "Here",
+        "on": [
+          {
+            "type": "component",
+            "id": "visitor-browser",
+            "label": "Visitor browser"
+          }
+        ]
+      },
+      {
+        "id": "part-audit1",
+        "type": "new-part",
+        "label": "Audit log",
+        "summary": "Keeps every send.",
+        "links": [
+          {
+            "id": "link-aaaaa1",
+            "direction": "from",
+            "part": {
+              "type": "component",
+              "id": "create-endpoint",
+              "label": "Create endpoint"
+            },
+            "label": "writes"
+          }
+        ],
+        "near": [
+          {
+            "type": "component",
+            "id": "web-form",
+            "label": "Web form"
+          },
+          {
+            "type": "component",
+            "id": "visitor-browser",
+            "label": "Visitor browser"
+          }
+        ]
+      },
+      {
+        "id": "edit-moved1",
+        "type": "reconnect",
+        "connection": {
+          "id": "r-form-to-create",
+          "label": "submit long URL",
+          "kind": "calls"
+        },
+        "was": {
+          "from": {
+            "type": "component",
+            "id": "web-form",
+            "label": "Web form"
+          },
+          "to": {
+            "type": "component",
+            "id": "create-endpoint",
+            "label": "Create endpoint"
+          }
+        },
+        "now": {
+          "from": {
+            "type": "component",
+            "id": "web-form",
+            "label": "Web form"
+          },
+          "to": {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          }
+        }
+      }
+    ],
+    "withdrawn": []
+  },
+  "skipped": [],
+  "fresh": [
+    "note-board1",
+    "note-part01",
+    "note-line01",
+    "link-aaaaa1",
+    "link-aaaaa2",
+    "mark-ring01",
+    "mark-box001",
+    "mark-trace1",
+    "mark-loop01",
+    "mark-arrw01",
+    "mark-arrw02",
+    "mark-arrw03",
+    "mark-arrw04",
+    "mark-stky01",
+    "mark-text01",
+    "part-audit1",
+    "edit-moved1"
+  ],
+  "again": [],
+  "sent": {
+    "feedbackId": "feedback-golden",
+    "baseRevision": 1,
+    "at": "2026-05-02T09:00:00.000Z",
+    "items": [
+      {
+        "id": "note-board1",
+        "fingerprint": "1f1e67ffaafd6a"
+      },
+      {
+        "id": "note-part01",
+        "fingerprint": "1145cead9b2a0c"
+      },
+      {
+        "id": "note-line01",
+        "fingerprint": "0a8376b1dd8c8e"
+      },
+      {
+        "id": "link-aaaaa1",
+        "fingerprint": "0c99bfd6b2c389"
+      },
+      {
+        "id": "link-aaaaa2",
+        "fingerprint": "1e593f5dca2ec3"
+      },
+      {
+        "id": "mark-ring01",
+        "fingerprint": "099132d64bf20a"
+      },
+      {
+        "id": "mark-box001",
+        "fingerprint": "131aa2b24e425c"
+      },
+      {
+        "id": "mark-trace1",
+        "fingerprint": "0809f275a08988"
+      },
+      {
+        "id": "mark-loop01",
+        "fingerprint": "1effc24557c086"
+      },
+      {
+        "id": "mark-arrw01",
+        "fingerprint": "09e569c24d1476"
+      },
+      {
+        "id": "mark-arrw02",
+        "fingerprint": "0fe8f569756527"
+      },
+      {
+        "id": "mark-arrw03",
+        "fingerprint": "0e2f45e20450fa"
+      },
+      {
+        "id": "mark-arrw04",
+        "fingerprint": "102e263f41730b"
+      },
+      {
+        "id": "mark-stky01",
+        "fingerprint": "1554e358a837d0"
+      },
+      {
+        "id": "mark-text01",
+        "fingerprint": "087de449bdc239"
+      },
+      {
+        "id": "part-audit1",
+        "fingerprint": "10275ab30f68d2"
+      },
+      {
+        "id": "edit-moved1",
+        "fingerprint": "1e5a96f8be176c"
+      }
+    ]
+  }
+}

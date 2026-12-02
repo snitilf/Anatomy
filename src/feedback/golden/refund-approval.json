@@ -1,0 +1,458 @@
+{
+  "feedback": {
+    "format": "anatomy-feedback",
+    "schemaVersion": 1,
+    "id": "feedback-golden",
+    "boardId": "refund-approval",
+    "baseRevision": 1,
+    "createdAt": "2026-05-02T09:00:00.000Z",
+    "items": [
+      {
+        "id": "note-board1",
+        "type": "question",
+        "text": "What is this board for?",
+        "about": {
+          "type": "board"
+        },
+        "snapshot": {
+          "type": "board",
+          "title": "Refund approval: paying back a customer",
+          "goal": "Understand how a planned local tool turns a sample refund request into an approved, simulated payout, and why each safeguard is needed."
+        }
+      },
+      {
+        "id": "note-part01",
+        "type": "note",
+        "text": "Why this part?",
+        "about": {
+          "type": "component",
+          "id": "refund-request",
+          "label": "Refund request"
+        },
+        "snapshot": {
+          "type": "component",
+          "label": "Refund request",
+          "summary": "A sample $100 refund request and the policy that the user enters."
+        }
+      },
+      {
+        "id": "note-line01",
+        "type": "question",
+        "text": "Why this line?",
+        "about": {
+          "type": "relationship",
+          "id": "request-to-policy-check",
+          "label": "request and policy",
+          "from": "refund-request",
+          "to": "policy-check"
+        },
+        "snapshot": {
+          "type": "relationship",
+          "label": "request and policy",
+          "kind": "sends-data-to",
+          "from": "Refund request",
+          "to": "Policy check"
+        }
+      },
+      {
+        "id": "link-aaaaa1",
+        "type": "link",
+        "from": {
+          "type": "component",
+          "id": "policy-check",
+          "label": "Policy check"
+        },
+        "to": {
+          "type": "new-part",
+          "id": "part-audit1",
+          "label": "Audit log"
+        },
+        "label": "writes"
+      },
+      {
+        "id": "link-aaaaa2",
+        "type": "link",
+        "from": {
+          "type": "component",
+          "id": "refund-request",
+          "label": "Refund request"
+        },
+        "to": {
+          "type": "component",
+          "id": "policy-check",
+          "label": "Policy check"
+        },
+        "label": "should call"
+      },
+      {
+        "id": "mark-ring01",
+        "type": "shape",
+        "shape": "ellipse",
+        "note": "This one.",
+        "encloses": [
+          {
+            "type": "component",
+            "id": "refund-request",
+            "label": "Refund request"
+          }
+        ],
+        "touches": [
+          {
+            "type": "relationship",
+            "id": "request-to-policy-check",
+            "label": "request and policy",
+            "from": "refund-request",
+            "to": "policy-check"
+          }
+        ]
+      },
+      {
+        "id": "mark-box001",
+        "type": "shape",
+        "shape": "rect",
+        "encloses": [
+          {
+            "type": "component",
+            "id": "spending-limit",
+            "label": "Spending limit"
+          },
+          {
+            "type": "component",
+            "id": "policy-check",
+            "label": "Policy check"
+          },
+          {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          },
+          {
+            "type": "relationship",
+            "id": "limit-to-policy-check",
+            "label": "current spending limit",
+            "from": "spending-limit",
+            "to": "policy-check"
+          }
+        ],
+        "touches": [
+          {
+            "type": "relationship",
+            "id": "request-to-policy-check",
+            "label": "request and policy",
+            "from": "refund-request",
+            "to": "policy-check"
+          },
+          {
+            "type": "relationship",
+            "id": "policy-check-to-preview",
+            "label": "proposes a payout",
+            "from": "policy-check",
+            "to": "payout-preview"
+          }
+        ]
+      },
+      {
+        "id": "mark-trace1",
+        "type": "drawing",
+        "encloses": [],
+        "touches": [
+          {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          },
+          {
+            "type": "relationship",
+            "id": "preview-to-approval",
+            "label": "amount and account",
+            "from": "payout-preview",
+            "to": "manager-approval"
+          },
+          {
+            "type": "relationship",
+            "id": "approval-to-payout",
+            "label": "approved payout version",
+            "from": "manager-approval",
+            "to": "simulated-payout"
+          }
+        ]
+      },
+      {
+        "id": "mark-loop01",
+        "type": "drawing",
+        "note": "Around the middle.",
+        "encloses": [
+          {
+            "type": "relationship",
+            "id": "limit-to-policy-check",
+            "label": "current spending limit",
+            "from": "spending-limit",
+            "to": "policy-check"
+          }
+        ],
+        "touches": [
+          {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          },
+          {
+            "type": "relationship",
+            "id": "policy-check-to-preview",
+            "label": "proposes a payout",
+            "from": "policy-check",
+            "to": "payout-preview"
+          }
+        ]
+      },
+      {
+        "id": "mark-arrw01",
+        "type": "arrow",
+        "from": {
+          "type": "component",
+          "id": "spending-limit",
+          "label": "Spending limit"
+        },
+        "to": {
+          "type": "relationship",
+          "id": "request-to-policy-check",
+          "label": "request and policy",
+          "from": "refund-request",
+          "to": "policy-check",
+          "at": 0.4
+        }
+      },
+      {
+        "id": "mark-arrw02",
+        "type": "arrow",
+        "from": {
+          "type": "component",
+          "id": "policy-check",
+          "label": "Policy check"
+        },
+        "to": {
+          "type": "point"
+        }
+      },
+      {
+        "id": "mark-arrw03",
+        "type": "arrow",
+        "from": {
+          "type": "new-part",
+          "id": "part-audit1",
+          "label": "Audit log"
+        },
+        "to": {
+          "type": "component",
+          "id": "policy-check",
+          "label": "Policy check"
+        }
+      },
+      {
+        "id": "mark-arrw04",
+        "type": "arrow",
+        "note": "Nothing here.",
+        "from": {
+          "type": "point"
+        },
+        "to": {
+          "type": "point"
+        }
+      },
+      {
+        "id": "mark-stky01",
+        "type": "sticky",
+        "text": "Check this.",
+        "on": [
+          {
+            "type": "component",
+            "id": "policy-check",
+            "label": "Policy check"
+          },
+          {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          }
+        ]
+      },
+      {
+        "id": "mark-text01",
+        "type": "text",
+        "text": "Here",
+        "on": [
+          {
+            "type": "component",
+            "id": "spending-limit",
+            "label": "Spending limit"
+          }
+        ]
+      },
+      {
+        "id": "part-audit1",
+        "type": "new-part",
+        "label": "Audit log",
+        "summary": "Keeps every send.",
+        "links": [
+          {
+            "id": "link-aaaaa1",
+            "direction": "from",
+            "part": {
+              "type": "component",
+              "id": "policy-check",
+              "label": "Policy check"
+            },
+            "label": "writes"
+          }
+        ],
+        "near": [
+          {
+            "type": "component",
+            "id": "spending-limit",
+            "label": "Spending limit"
+          },
+          {
+            "type": "component",
+            "id": "policy-check",
+            "label": "Policy check"
+          },
+          {
+            "type": "component",
+            "id": "simulated-payout",
+            "label": "Simulated payout"
+          }
+        ]
+      },
+      {
+        "id": "edit-moved1",
+        "type": "reconnect",
+        "connection": {
+          "id": "request-to-policy-check",
+          "label": "request and policy",
+          "kind": "sends-data-to"
+        },
+        "was": {
+          "from": {
+            "type": "component",
+            "id": "refund-request",
+            "label": "Refund request"
+          },
+          "to": {
+            "type": "component",
+            "id": "policy-check",
+            "label": "Policy check"
+          }
+        },
+        "now": {
+          "from": {
+            "type": "component",
+            "id": "refund-request",
+            "label": "Refund request"
+          },
+          "to": {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          }
+        }
+      }
+    ],
+    "withdrawn": []
+  },
+  "skipped": [],
+  "fresh": [
+    "note-board1",
+    "note-part01",
+    "note-line01",
+    "link-aaaaa1",
+    "link-aaaaa2",
+    "mark-ring01",
+    "mark-box001",
+    "mark-trace1",
+    "mark-loop01",
+    "mark-arrw01",
+    "mark-arrw02",
+    "mark-arrw03",
+    "mark-arrw04",
+    "mark-stky01",
+    "mark-text01",
+    "part-audit1",
+    "edit-moved1"
+  ],
+  "again": [],
+  "sent": {
+    "feedbackId": "feedback-golden",
+    "baseRevision": 1,
+    "at": "2026-05-02T09:00:00.000Z",
+    "items": [
+      {
+        "id": "note-board1",
+        "fingerprint": "07496dc3aef538"
+      },
+      {
+        "id": "note-part01",
+        "fingerprint": "0a6688c0d9030f"
+      },
+      {
+        "id": "note-line01",
+        "fingerprint": "1b5cec155f4df8"
+      },
+      {
+        "id": "link-aaaaa1",
+        "fingerprint": "017af8eaee6cf2"
+      },
+      {
+        "id": "link-aaaaa2",
+        "fingerprint": "1ca875d911e8b6"
+      },
+      {
+        "id": "mark-ring01",
+        "fingerprint": "099132d64bf20a"
+      },
+      {
+        "id": "mark-box001",
+        "fingerprint": "0c459bdad86c1a"
+      },
+      {
+        "id": "mark-trace1",
+        "fingerprint": "04d176b569e990"
+      },
+      {
+        "id": "mark-loop01",
+        "fingerprint": "065a3207a2968b"
+      },
+      {
+        "id": "mark-arrw01",
+        "fingerprint": "0f77884cc70048"
+      },
+      {
+        "id": "mark-arrw02",
+        "fingerprint": "1f8ec842f1a469"
+      },
+      {
+        "id": "mark-arrw03",
+        "fingerprint": "1f8bb04c1875a0"
+      },
+      {
+        "id": "mark-arrw04",
+        "fingerprint": "102e263f41730b"
+      },
+      {
+        "id": "mark-stky01",
+        "fingerprint": "1129903e086faa"
+      },
+      {
+        "id": "mark-text01",
+        "fingerprint": "1d417feb3d9299"
+      },
+      {
+        "id": "part-audit1",
+        "fingerprint": "152ed13e4892cf"
+      },
+      {
+        "id": "edit-moved1",
+        "fingerprint": "1b86f1c7cb284a"
+      }
+    ]
+  }
+}
