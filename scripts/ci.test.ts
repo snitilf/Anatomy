@@ -38,7 +38,8 @@ describe('the CI workflow', () => {
   })
 
   it('splits the browser tests and the unit tests into shards', () => {
-    expect(job('e2e-shard')).toMatch(/shardIndex: \[1, 2, 3, 4, 5, 6\]/)
+    expect(job('e2e-shard')).toMatch(/shardIndex: \[1, 2, 3, 4, 5, 6, 7, 8\]/)
+    expect(job('e2e-shard')).toMatch(/shardTotal: \[8\]/)
     expect(job('e2e-shard')).toMatch(/--shard=\$\{\{ matrix\.shardIndex \}\}\/\$\{\{ matrix\.shardTotal \}\}/)
     expect(job('unit')).toMatch(/--shard=\$\{\{ matrix\.shard \}\}\/2/)
   })
@@ -61,6 +62,13 @@ describe('the CI workflow', () => {
 
   it('gives every job a time limit', () => {
     for (const [name, text] of jobs) expect(text, name).toMatch(/^ {4}timeout-minutes: \d+$/m)
+  })
+
+  it('gives no job more than 5 minutes', () => {
+    for (const [name, text] of jobs) {
+      const minutes = Number(/^ {4}timeout-minutes: (\d+)$/m.exec(text)?.[1])
+      expect(minutes, name).toBeLessThanOrEqual(5)
+    }
   })
 
   it('pins every action by a full commit hash', () => {
