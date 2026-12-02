@@ -42,7 +42,7 @@ import {
 } from './routing'
 import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
-import { walkthroughStartsOf, startsLabel } from '../scenarios/starts'
+import { walkthroughStartIdsOf, walkthroughStartsOf, startsLabel } from '../scenarios/starts'
 import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
 import { must } from '../util/must.ts'
 
@@ -98,6 +98,8 @@ export interface CardData extends Record<string, unknown> {
   hasLesson: boolean
   /** The walkthroughs that start at this part, by title. Empty for most parts. */
   starts: readonly string[]
+  /** The walkthrough that a click on the start mark plays: the first one the mark names. Absent when no walkthrough starts here. */
+  startId?: string | undefined
   /** The corner of the card that its start mark sits in: the first one that no line label covers at any zoom. */
   startCorner: Corner
   /** How many summary lines fit on the card at its size. */
@@ -782,6 +784,7 @@ export function assembleGraph(
 
   const groupLabel = new Map(board.groups.map((g) => [g.id, g.label]))
   const startsByPart = walkthroughStartsOf(board)
+  const startIdsByPart = walkthroughStartIdsOf(board)
   const counts = new Map<string, { out: number; in: number }>()
   // A link with an end off the map has no line drawn, so the count on a card leaves it out too.
   for (const r of linesOf(
@@ -840,6 +843,7 @@ export function assembleGraph(
         sourceKind: c.source.kind,
         hasLesson: c.lesson !== undefined,
         starts,
+        startId: startIdsByPart.get(c.id)?.[0],
         startCorner: starts.length > 0 ? (freeCorner(rect, corners, START_SCALES, labelsAt) ?? must(corners[0])) : 'tr',
         summaryLines: summaryLinesFor(c, rect, noteCounts.get(c.id) ?? 0),
         ...(marked ? { revision: marked.kind, arriving: arriving.has(c.id) } : {}),
