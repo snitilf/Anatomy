@@ -36,7 +36,8 @@
     "anatomy": "node bin/anatomy.ts",
     "readme-images": "node scripts/readme-images.ts",
     "prepare": "simple-git-hooks",
-    "shots": "node scripts/shots.ts"
+    "shots": "node scripts/shots.ts",
+    "shard-weights": "node scripts/shard-weights.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

@@ -22,6 +22,15 @@ const job = (name: string) => jobs.get(name) ?? `MISSING JOB ${name}`
  */
 const FIXED_WAITS = 12
 
+/**
+ * The number of shards of the browser tests. The workflow holds the number in `shardTotal`, and `npm run shard-weights` reads it from there.
+ * To change it, change this number, `shardIndex`, `shardTotal` and the weights line in ci.yml, and run `npm run shard-weights -- --verify`.
+ */
+const SHARDS = 8
+
+/** The version of `@playwright/test` that the weights were checked with. `PWTEST_SHARD_WEIGHTS` is an internal variable of Playwright. */
+const SHARD_WEIGHTS_CHECKED_WITH = '1.65.1'
+
 describe('the CI workflow', () => {
   it('has the jobs that the required checks and the shards need', () => {
     expect([...jobs.keys()].sort()).toEqual(['check', 'e2e', 'e2e-browsers', 'e2e-shard', 'performance', 'static', 'unit'])
@@ -51,10 +60,43 @@ describe('the CI workflow', () => {
   })
 
   it('splits the browser tests and the unit tests into shards', () => {
-    expect(job('e2e-shard')).toMatch(/shardIndex: \[1, 2, 3, 4, 5, 6, 7, 8\]/)
-    expect(job('e2e-shard')).toMatch(/shardTotal: \[8\]/)
+    const indexes = Array.from({ length: SHARDS }, (_, i) => i + 1).join(', ')
+    expect(job('e2e-shard')).toContain(`shardIndex: [${indexes}]\n`)
+    expect(job('e2e-shard')).toContain(`shardTotal: [${SHARDS}]\n`)
     expect(job('e2e-shard')).toMatch(/--shard=\$\{\{ matrix\.shardIndex \}\}\/\$\{\{ matrix\.shardTotal \}\}/)
     expect(job('unit')).toMatch(/--shard=\$\{\{ matrix\.shard \}\}\/2/)
+  })
+
+  it('gives every browser shard its share of the test seconds, with one positive whole weight per shard', () => {
+    const line = /^ {6}PWTEST_SHARD_WEIGHTS: '([^']*)'$/m.exec(job('e2e-shard'))?.[1]
+    expect(line, 'the e2e-shard job needs env PWTEST_SHARD_WEIGHTS, printed by npm run shard-weights').toBeDefined()
+    const weights = (line ?? '').split(':')
+    expect(weights).toHaveLength(SHARDS)
+    for (const weight of weights) expect(weight).toMatch(/^[1-9]\d*$/)
+  })
+
+  it('checks the shard weights again after a Playwright upgrade, because the variable is internal to Playwright', () => {
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { devDependencies: Record<string, string>; scripts: Record<string, string> }
+    expect(
+      pkg.devDependencies['@playwright/test'],
+      'Playwright changed. Run npm run shard-weights -- --verify, then set SHARD_WEIGHTS_CHECKED_WITH in scripts/ci.test.ts to the new version',
+    ).toBe(SHARD_WEIGHTS_CHECKED_WITH)
+    expect(pkg.scripts['shard-weights']).toBe('node scripts/shard-weights.ts')
+  })
+
+  it('holds the seconds of every browser spec file in e2e/shard-timings.json, and of no file that is gone', () => {
+    const timings = Object.keys(JSON.parse(readFileSync(join(root, 'e2e/shard-timings.json'), 'utf8')) as Record<string, number>)
+    const specs = readdirSync(join(root, 'e2e'))
+      .filter((file) => file.endsWith('.spec.ts') && file !== 'performance.spec.ts')
+      .map((file) => `e2e/${file}`)
+    expect(
+      specs.filter((spec) => !timings.includes(spec)),
+      'add the new spec files: npm run shard-weights -- --timings <log of a green run>',
+    ).toEqual([])
+    expect(
+      timings.filter((spec) => !specs.includes(spec)),
+      'drop the spec files that are gone from e2e/shard-timings.json',
+    ).toEqual([])
   })
 
   it('starts the performance job at once, and never lets it block a merge', () => {
