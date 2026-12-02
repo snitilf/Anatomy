@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Segmented, type SegmentedOption } from './Segmented'
@@ -161,5 +161,32 @@ describe('Segmented counts', () => {
     render(<Harness kind="tabs" />)
     const notes = screen.getByRole('tab', { name: 'Notes 6' })
     expect(notes).toHaveTextContent('Notes 6')
+  })
+})
+
+describe('Segmented with a hint on its options', () => {
+  const hinted: SegmentedOption<View>[] = [
+    { value: 'map', label: 'Map', hint: { label: 'Map', keys: 'G M' } },
+    { value: 'overview', label: 'Overview', hint: { label: 'Overview', keys: 'G O' } },
+  ]
+
+  it('shows the hint and its keys when a tab takes focus from the keyboard', async () => {
+    render(<Harness kind="tabs" options={hinted} />)
+    fireEvent.keyDown(document.body, { key: 'Shift' })
+    act(() => screen.getByRole('tab', { name: 'Overview' }).focus())
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent('Overview')
+    expect([...tip.querySelectorAll('kbd kbd')].map((cap) => cap.textContent)).toEqual(['G', 'O'])
+    expect(screen.getByRole('tab', { name: 'Overview' })).not.toHaveAttribute('title')
+  })
+
+  it('keeps one stop in the tab order, and the arrow keys', () => {
+    render(<Harness kind="tabs" options={hinted} />)
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1'])
+    act(() => tabs[0]!.focus())
+    fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' })
+    expect(tabs[1]).toHaveFocus()
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true')
   })
 })

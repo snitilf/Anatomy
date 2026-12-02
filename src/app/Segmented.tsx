@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import styles from './Segmented.module.css'
+import { Tip } from './Tip'
 
 export interface SegmentedOption<T extends string> {
   value: T
@@ -10,6 +11,8 @@ export interface SegmentedOption<T extends string> {
   disabled?: boolean
   /** The ID of the panel a tab controls. Only for tabs. */
   controls?: string
+  /** The app tooltip of the segment, with its keys. Never a native title. */
+  hint?: { label: string; keys?: string | undefined }
 }
 
 interface SegmentedProps<T extends string> {
@@ -58,7 +61,7 @@ export function Segmented<T extends string>({ kind, label, value, options, onCha
     <div role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} className={clsx(styles.track, size === 'sm' && styles.small, className)}>
       {options.map((option, index) => {
         const on = option.value === value
-        return (
+        const segment = (
           <button
             key={option.value}
             ref={(el) => {
@@ -83,6 +86,13 @@ export function Segmented<T extends string>({ kind, label, value, options, onCha
               </>
             )}
           </button>
+        )
+        return option.hint ? (
+          <Tip key={option.value} label={option.hint.label} keys={option.hint.keys} side="bottom">
+            {segment}
+          </Tip>
+        ) : (
+          segment
         )
       })}
     </div>
