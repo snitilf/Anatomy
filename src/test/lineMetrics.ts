@@ -170,6 +170,28 @@ export function lineGroupInnerRuns(m: Measured, board: Pick<Board, 'components'>
   return [...new Set(out)]
 }
 
+/**
+ * The runs in the lane just outside a border of a group that neither end of the line belongs to, alongside that border
+ * for more than `EDGE_RUN`, one entry for each run. The lane is `EDGE_CLEAR` out, and such a run reads as a second outline of the group (D256).
+ */
+export function lineGroupOuterRuns(m: Measured, board: Pick<Board, 'components'>): string[] {
+  const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
+  const out: string[] = []
+  for (const e of m.edges) {
+    for (const g of m.geometry.groups) {
+      if (groupOf.get(e.from) === g.id || groupOf.get(e.to) === g.id) continue
+      for (const [a, b] of runsOf(e)) {
+        const outer = (fixed: number, lo: number, hi: number, first: number, last: number, from: number, to: number) =>
+          ((fixed < first && first - fixed < EDGE_CLEAR + 1) || (fixed > last && fixed - last < EDGE_CLEAR + 1)) &&
+          Math.min(hi, to) - Math.max(lo, from) > EDGE_RUN
+        if (a.y === b.y && outer(a.y, Math.min(a.x, b.x), Math.max(a.x, b.x), g.y, g.y + g.height, g.x, g.x + g.width)) out.push(e.id)
+        if (a.x === b.x && outer(a.x, Math.min(a.y, b.y), Math.max(a.y, b.y), g.x, g.x + g.width, g.y, g.y + g.height)) out.push(e.id)
+      }
+    }
+  }
+  return out
+}
+
 /** Width over height of the cards and group areas. */
 export function layoutAspect(m: Measured): number {
   const boxes = [...Object.values(m.rects), ...m.geometry.groups]

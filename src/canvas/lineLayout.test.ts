@@ -10,6 +10,7 @@ import {
   lineBandHits,
   lineGroupEdgeRuns,
   lineGroupInnerRuns,
+  lineGroupOuterRuns,
   maxLabelGap,
   measureAt,
   measureBoard,
@@ -98,5 +99,24 @@ describe('a line keeps out of the lane along the border of a group it does not b
       for (const id of lineGroupInnerRuns(measureBoard(board), board)) found.push(`generated ${seed}: ${id}`)
     }
     expect(found).toEqual([])
+  })
+})
+
+describe('a line keeps out of the lane 8px outside a group it does not belong to (D256)', () => {
+  // Runs, not lines. Forty parts keeps three (seven before), where a run cannot move without a new crossing or a taken lane.
+  const LEFT: Record<string, number> = { 'forty-parts.board.json': 3 }
+  const found = (name: string) => {
+    const entry = Object.entries(boardSources).find(([path]) => fileName(path) === name)
+    const parsed = parseBoard(entry![1])
+    if (!parsed.ok) throw new Error(name)
+    return lineGroupOuterRuns(measureBoard(parsed.board), parsed.board)
+  }
+
+  it.each(['thirteen-parts.board.json', 'sixteen-parts.board.json', 'sixty-parts.board.json', 'rp-loop.board.json'])('has none on %s', (name) => {
+    expect(found(name)).toEqual([])
+  })
+
+  it('has three on forty parts', () => {
+    expect(found('forty-parts.board.json')).toHaveLength(LEFT['forty-parts.board.json'] as number)
   })
 })

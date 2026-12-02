@@ -16,7 +16,9 @@ import {
   routeConnectionSteps,
   routeStats,
   SEARCH_SLICE,
+  spreadOffBorders,
   TRACK,
+  type Spread,
   type Rect,
 } from './routing'
 import { groupTitle } from './bands'
@@ -31,6 +33,9 @@ import { relativeCost } from '../test/timing'
  * a fifth harder fails, and a change that only moves a few expansions does not.
  */
 const FULL_WORK = { searches: 55, expansions: 9_000 }
+/** What the full solve does today, and must keep doing: a pass after the search adds no search. */
+const FULL_SEARCHES = 47
+const FULL_EXPANSIONS = 7_119
 const MOVED_WORK = { searches: 12, expansions: 112_000 }
 /**
  * A wall-clock check kept as a backstop, in runs of `referenceWork`: it catches a solve that does the same work but
@@ -256,6 +261,9 @@ describe('routeConnection', () => {
     computeGeometry(board, rects)
     expect(routeStats.searches).toBeLessThanOrEqual(FULL_WORK.searches)
     expect(routeStats.expansions).toBeLessThanOrEqual(FULL_WORK.expansions)
+    // The pass that moves runs off group borders does no search, so it adds none (D256).
+    expect(routeStats.searches).toBe(FULL_SEARCHES)
+    expect(routeStats.expansions).toBe(FULL_EXPANSIONS)
     resetRouteStats()
     computeGeometry(board, moved, [], full)
     expect(routeStats.searches).toBeLessThanOrEqual(MOVED_WORK.searches)
@@ -592,5 +600,100 @@ describe('a search that is given in steps', () => {
     expect(yields).toBeGreaterThanOrEqual(Math.floor(routeStats.expansions / SEARCH_SLICE) - 1)
     expect(widest).toBeLessThanOrEqual(2 * SEARCH_SLICE)
     expect(step.value).toEqual(routeConnection(plan!, cards, new Drawn(), new Obstacles(cards)))
+  })
+})
+
+describe('a run beside the border of a group its line does not belong to', () => {
+  const group = at(200, 100, 400, 300)
+  const obstacles = new Obstacles([], [group])
+  /** A line that comes down at x 100, runs along the top of the group 8px above it, and goes on down at x 700. */
+  const line = (own: Rect[] = [], fixed = false): Spread => ({
+    own,
+    fixed,
+    points: [
+      { x: 100, y: -100 },
+      { x: 100, y: 92 },
+      { x: 700, y: 92 },
+      { x: 700, y: 500 },
+    ],
+  })
+
+  it('moves one lane out, 24px outside the border, when it runs alongside for more than 24px', () => {
+    const lines = [line()]
+    expect([...spreadOffBorders(lines, obstacles)]).toEqual([0])
+    expect(lines[0]!.points.map((p) => p.y)).toEqual([-100, 76, 76, 500])
+    expect(lines[0]!.points.map((p) => p.x)).toEqual([100, 100, 700, 700])
+    // The lane is now free of the rule, so a second pass leaves it.
+    expect(spreadOffBorders(lines, obstacles).size).toBe(0)
+  })
+
+  it('leaves a short run, and a run of a line that belongs to the group', () => {
+    const short: Spread = {
+      own: [],
+      fixed: false,
+      points: [
+        { x: 100, y: -100 },
+        { x: 100, y: 92 },
+        { x: 210, y: 92 },
+        { x: 210, y: 500 },
+      ],
+    }
+    expect(spreadOffBorders([short], obstacles).size).toBe(0)
+    expect(short.points[1]!.y).toBe(92)
+    const own = [line([group])]
+    expect(spreadOffBorders(own, obstacles).size).toBe(0)
+    expect(own[0]!.points[1]!.y).toBe(92)
+  })
+
+  it('leaves a fixed line where it is', () => {
+    const lines = [line([], true)]
+    expect(spreadOffBorders(lines, obstacles).size).toBe(0)
+    expect(lines[0]!.points[1]!.y).toBe(92)
+  })
+
+  it('leaves the run when the move would add a crossing', () => {
+    // A fixed line comes down to y 84 across the lane the run would move to, and not across the lane it is in.
+    const crossed: Spread = {
+      own: [],
+      fixed: true,
+      points: [
+        { x: 400, y: 40 },
+        { x: 400, y: 84 },
+      ],
+    }
+    const lines = [line(), crossed]
+    expect(spreadOffBorders(lines, obstacles).size).toBe(0)
+    expect(lines[0]!.points[1]!.y).toBe(92)
+  })
+
+  it('leaves the run when the lane it moves to is taken by a run that cannot move', () => {
+    const taken: Spread = {
+      own: [],
+      fixed: true,
+      points: [
+        { x: 300, y: 76 },
+        { x: 500, y: 76 },
+      ],
+    }
+    const lines = [line(), taken]
+    expect(spreadOffBorders(lines, obstacles).size).toBe(0)
+    expect(lines[0]!.points[1]!.y).toBe(92)
+  })
+
+  it('moves the run in the lane out of its way first, when that one can move too', () => {
+    const inTheWay: Spread = {
+      own: [],
+      fixed: false,
+      points: [
+        { x: 300, y: -100 },
+        { x: 300, y: 76 },
+        { x: 500, y: 76 },
+        { x: 500, y: -100 },
+      ],
+    }
+    const lines = [line(), inTheWay]
+    expect(spreadOffBorders(lines, obstacles)).toEqual(new Set([0, 1]))
+    expect(lines[0]!.points[1]!.y).toBe(76)
+    expect(lines[1]!.points[1]!.y).toBe(60)
   })
 })

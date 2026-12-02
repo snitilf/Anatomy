@@ -24,7 +24,21 @@ import {
 } from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
 import { cardCorners, freeCorner, type Corner } from './startMarks'
-import { Drawn, lineHitsCards, Obstacles, planEdges, RIP_UP_PASSES, routeConnectionSteps, type EdgeEnds, type Route, type Side, type Sides } from './routing'
+import {
+  Drawn,
+  lineHitsCards,
+  Obstacles,
+  planEdges,
+  RIP_UP_PASSES,
+  rounded,
+  routeConnectionSteps,
+  spreadOffBorders,
+  type EdgeEnds,
+  type Route,
+  type Side,
+  type Sides,
+  type Spread,
+} from './routing'
 import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
 import { walkthroughStartsOf, startsLabel } from '../scenarios/starts'
@@ -468,6 +482,23 @@ export function* geometrySteps(
     const again = yield* routeAll([...crowded, ...fresh.filter((i) => !first.has(i))])
     if (again.filter((r, i) => r?.route.crowded && fresh.includes(i)).length >= crowded.length) break
     slots = again
+  }
+  // Runs in the lane just outside a group that the line does not belong to move one lane out, with no new search.
+  const spread: Spread[] = []
+  const spreadSlot: number[] = []
+  slots.forEach((slot, i) => {
+    if (!slot?.route.runs || slot.route.runs.length === 0) return
+    const runs = slot.route.runs
+    spread.push({
+      points: [(runs[0] as [Point, Point])[0], ...runs.map((r) => r[1])],
+      own: ownGroups(ends[i] as EdgeEnds),
+      fixed: slot.stays !== undefined || slot.route.crowded === true,
+    })
+    spreadSlot.push(i)
+  })
+  for (const n of spreadOffBorders(spread, obstacles)) {
+    const slot = slots[spreadSlot[n] as number] as Slot
+    slot.route = rounded((spread[n] as Spread).points)
   }
   const routes = slots.filter((r) => r !== undefined)
 

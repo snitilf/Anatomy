@@ -349,6 +349,10 @@ const GROUP_COST = 0.6
 const GROUP_EDGE_COST = SHARE_COST
 /** Parallel runs of different lines that lie alongside each other are at least this far apart. */
 export const TRACK = 16
+/** A run alongside the border of a group for longer than this reads as part of its outline. A shorter one is a turn. */
+const BESIDE_RUN = 24
+/** A run moved off a border may move the runs in its way first, this many deep. */
+const SPREAD_DEPTH = 3
 /** A search gives the way back to its caller after this many expansions, so a caller that works in slices of a frame can stop between them. */
 export const SEARCH_SLICE = 1024
 /** The search stops after this many steps. A grid of lanes seldom needs a fiftieth of it. */
@@ -631,6 +635,29 @@ export class Obstacles {
       const to = from + (flat ? g.width : g.height)
       return (Math.abs(at - first) < TRACK / 2 || Math.abs(at - last) < TRACK / 2) && Math.min(hi, to) > Math.max(lo, from)
     })
+  }
+
+  /**
+   * Which way is out, when the run lies in the first lane outside a border of a group area the connection does not belong
+   * to, alongside it for more than `BESIDE_RUN`: 1 toward larger x or y, -1 toward smaller, and 0 when it does not.
+   */
+  besideGroup(p: Point, q: Point, own: readonly Rect[]): -1 | 0 | 1 {
+    const flat = p.y === q.y
+    if (!flat && p.x !== q.x) return 0
+    const at = flat ? p.y : p.x
+    const lo = flat ? Math.min(p.x, q.x) : Math.min(p.y, q.y)
+    const hi = flat ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
+    for (const g of this.groups) {
+      if (own.includes(g)) continue
+      const first = flat ? g.y : g.x
+      const last = first + (flat ? g.height : g.width)
+      const from = flat ? g.x : g.y
+      const to = from + (flat ? g.width : g.height)
+      if (Math.min(hi, to) - Math.max(lo, from) <= BESIDE_RUN) continue
+      if (at < first && first - at < TRACK) return -1
+      if (at > last && at - last < TRACK) return 1
+    }
+    return 0
   }
 
   /** The cost of the part of a run inside group areas other than the ones the connection belongs to. The lane along a border of such an area costs more. */
@@ -1057,4 +1084,119 @@ export function* routeConnectionSteps(
 export function routeConnection(plan: Plan, cards: readonly Rect[], drawn: Drawn = new Drawn(), obstacles?: Obstacles, ownGroups: readonly Rect[] = []): Route {
   const steps = routeConnectionSteps(plan, cards, drawn, obstacles, ownGroups)
   for (let step = steps.next(); ; step = steps.next()) if (step.done) return step.value
+}
+
+/** A line as the pass that moves runs off group borders sees it: its corners, the group areas its ends belong to, and whether it must stay. */
+export interface Spread {
+  points: Point[]
+  own: readonly Rect[]
+  fixed: boolean
+}
+
+const flatRun = (p: Point, q: Point) => p.y === q.y
+/** True when two runs lie alongside each other, closer than `TRACK`, for any length. */
+function alongside(p: Point, q: Point, u: Point, v: Point): boolean {
+  const flat = flatRun(p, q)
+  if (flat !== flatRun(u, v) || (p.x === q.x && p.y === q.y) || (u.x === v.x && u.y === v.y)) return false
+  if (Math.abs((flat ? p.y : p.x) - (flat ? u.y : u.x)) > TRACK - 0.5) return false
+  const lo = Math.max(flat ? Math.min(p.x, q.x) : Math.min(p.y, q.y), flat ? Math.min(u.x, v.x) : Math.min(u.y, v.y))
+  const hi = Math.min(flat ? Math.max(p.x, q.x) : Math.max(p.y, q.y), flat ? Math.max(u.x, v.x) : Math.max(u.y, v.y))
+  return hi - lo > 0
+}
+/** True when two runs cross at a right angle, inside both. */
+function crossing(p: Point, q: Point, u: Point, v: Point): boolean {
+  if (flatRun(p, q) === flatRun(u, v)) return false
+  const [a, b, c, d] = flatRun(p, q) ? [p, q, u, v] : [u, v, p, q]
+  return c.x > Math.min(a.x, b.x) && c.x < Math.max(a.x, b.x) && a.y > Math.min(c.y, d.y) && a.y < Math.max(c.y, d.y)
+}
+
+/**
+ * Moves each run that lies in the first lane outside a border of a group its line does not belong to one lane out, so
+ * the line does not read as a second outline of the group. A run moves only when the lane it goes to is free, or the
+ * runs in it can move out the same way; when nothing new is crossed; and when the runs it joins keep their direction.
+ * It does no path search. Returns the indexes of the lines it changed.
+ */
+export function spreadOffBorders(lines: readonly Spread[], obstacles: Obstacles): Set<number> {
+  const changed = new Set<number>()
+  let undo: (() => void)[] = []
+  const others = function* (i: number, k: number): Generator<[number, number, Point, Point]> {
+    for (let j = 0; j < lines.length; j++) {
+      const pts = (lines[j] as Spread).points
+      for (let m = 0; m + 1 < pts.length; m++) {
+        if (j === i && Math.abs(m - k) <= 1) continue
+        yield [j, m, pts[m] as Point, pts[m + 1] as Point]
+      }
+    }
+  }
+  const shift = (i: number, k: number, dir: -1 | 1, depth: number): boolean => {
+    const line = lines[i] as Spread
+    const pts = line.points
+    if (line.fixed || k < 1 || k > pts.length - 3) return false
+    const a = pts[k] as Point
+    const b = pts[k + 1] as Point
+    const before = pts[k - 1] as Point
+    const after = pts[k + 2] as Point
+    const flat = flatRun(a, b)
+    const move = (p: Point): Point => (flat ? { x: p.x, y: p.y + dir * TRACK } : { x: p.x + dir * TRACK, y: p.y })
+    const a2 = move(a)
+    const b2 = move(b)
+    // The runs it joins keep their direction and a least length. `grows` is the piece a run gains, if it gets longer.
+    const joins = (from: Point, was: Point, now: Point, end: boolean): { ok: boolean; grows: boolean } => {
+      const old = flat ? was.y - from.y : was.x - from.x
+      const next = flat ? now.y - from.y : now.x - from.x
+      return { ok: Math.sign(old) === Math.sign(next) && Math.abs(next) >= (end ? STUB : TRACK), grows: Math.abs(next) > Math.abs(old) }
+    }
+    const ja = joins(before, a, a2, k - 1 === 0)
+    const jb = joins(after, b, b2, k + 2 === pts.length - 1)
+    if (!ja.ok || !jb.ok) return false
+    const gained: [Point, Point][] = [[a2, b2]]
+    const lost: [Point, Point][] = [[a, b]]
+    ;(ja.grows ? gained : lost).push([a, a2])
+    ;(jb.grows ? gained : lost).push([b, b2])
+    if (gained.some(([p, q]) => obstacles.blocksRun(p, q))) return false
+    if (obstacles.alongBorder(a2, b2) || obstacles.besideGroup(a2, b2, line.own) !== 0) return false
+    const group = (runs: [Point, Point][]) => runs.reduce((sum, [p, q]) => sum + obstacles.groupCost(p, q, line.own), 0)
+    if (group(gained) > group(lost)) return false
+    // The runs in the lane it moves to move out first.
+    for (const [j, m, u, v] of [...others(i, k)]) {
+      const live = (lines[j] as Spread).points
+      const [lu, lv] = [live[m] as Point, live[m + 1] as Point]
+      if (lu !== u || lv !== v) continue
+      if (!alongside(a2, b2, lu, lv)) continue
+      if (depth >= SPREAD_DEPTH || !shift(j, m, dir, depth + 1)) return false
+    }
+    for (const [, , u, v] of others(i, k)) {
+      if (gained.some(([p, q]) => alongside(p, q, u, v))) return false
+    }
+    let was = 0
+    let now = 0
+    for (const [, , u, v] of others(i, k)) {
+      for (const [p, q] of lost) if (crossing(p, q, u, v)) was++
+      for (const [p, q] of gained) if (crossing(p, q, u, v)) now++
+    }
+    if (now > was) return false
+    pts[k] = a2
+    pts[k + 1] = b2
+    undo.push(() => {
+      pts[k] = a
+      pts[k + 1] = b
+    })
+    changed.add(i)
+    return true
+  }
+  lines.forEach((line, i) => {
+    if (line.fixed) return
+    for (let k = 1; k <= line.points.length - 3; k++) {
+      const dir = obstacles.besideGroup(line.points[k] as Point, line.points[k + 1] as Point, line.own)
+      if (dir === 0) continue
+      undo = []
+      const before = new Set(changed)
+      if (!shift(i, k, dir, 0)) {
+        for (const back of undo.reverse()) back()
+        changed.clear()
+        for (const c of before) changed.add(c)
+      }
+    }
+  })
+  return changed
 }

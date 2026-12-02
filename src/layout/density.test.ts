@@ -5,6 +5,7 @@ import { parseBoard } from '../board/validate'
 import { fitZoomFor } from '../canvas/camera'
 import { textWidth } from '../canvas/textMeasure'
 import { boardSources, fileName, GENERATED_BOARDS, generatedBoard } from '../test/boards'
+import { lineGroupOuterRuns, measureBoard } from '../test/lineMetrics'
 import { backward, clearGap, coverage, lay, lines, overlapsOf } from '../test/layoutMeasure'
 import { autoLayout } from './autoLayout'
 import { contentSize } from './cards'
@@ -276,5 +277,18 @@ describe('the layout is a pure function of the board', () => {
       return autoLayout(board, sizeOf)
     }
     expect(at(390, 844)).toEqual(at(1440, 900))
+  })
+})
+
+describe('a run does not hug the outside of a group (D256)', () => {
+  it('thirteen-parts has no run in the lane 8px outside a group its line does not belong to, and keeps its 23 crossings', () => {
+    const board = boards.find(([name]) => name === 'thirteen-parts.board.json')![1]
+    expect(lineGroupOuterRuns(measureBoard(board), board)).toEqual([])
+    expect(linesOf(board).crossings).toBe(23)
+  })
+
+  it('rp-loop still crosses nothing', () => {
+    const board = boards.find(([name]) => name === 'rp-loop.board.json')![1]
+    expect(linesOf(board).crossings).toBe(0)
   })
 })
