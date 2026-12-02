@@ -1,6 +1,7 @@
 import { Command as Cmdk } from 'cmdk'
 import { Check } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { focusInstead } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
 import { useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
@@ -89,7 +90,31 @@ function focusChosen(id: string | undefined, since = performance.now()) {
   if (performance.now() - since < FOCUS_WAIT_MS * 2) requestAnimationFrame(() => focusChosen(id, since))
 }
 
+/**
+ * A menu closed with no command run gives focus back to the control that had it when it opened, as it stands now. The dialog does
+ * that itself, but not for a note box that was redrawn under it, and then the focus falls to the page. When that control is gone,
+ * focus goes to the same places as after Escape in the note box.
+ */
+function useReturnFocus(ran: { current: boolean }) {
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
+  useEffect(
+    () => () => {
+      if (ran.current) return
+      // After the dialog has given focus back, so only focus that is still lost is moved.
+      setTimeout(() => {
+        const active = document.activeElement
+        if (active && active !== document.body) return
+        if (opener?.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true })
+        else focusInstead({ fromDrawer: Boolean(opener?.closest('[aria-label="Sidebar"]')) })
+      }, 0)
+    },
+    [opener, ran],
+  )
+}
+
 function MenuBody({ onClose }: { onClose: () => void }) {
+  const ran = useRef(false)
+  useReturnFocus(ran)
   const { context, run } = useCommands()
   const store = useAppStoreApi()
   const [search, setSearch] = useState('')
@@ -107,6 +132,7 @@ function MenuBody({ onClose }: { onClose: () => void }) {
     (c) => isListed(c, ctx) && (typing || !c.searchOnly) && !(name !== undefined && (SELECTION_COMMANDS as readonly string[]).includes(c.id)),
   )
   const go = (command: Command) => {
+    ran.current = true
     onClose()
     // After the dialog has given focus back, so a command that moves focus keeps it.
     requestAnimationFrame(() => {

@@ -1,9 +1,10 @@
 import { Handle, NodeResizeControl, Position, useStore, type Node, type NodeProps } from '@xyflow/react'
 import { GraduationCap } from 'lucide-react'
-import { memo, type CSSProperties } from 'react'
+import { memo, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { CARD_MAX, CARD_MIN } from '../layout/cards'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { noteBadgeLabel, stateTextColor } from '../status/state'
+import { useCommands } from '../commands/context'
 import { startsLabel } from '../scenarios/starts'
 import { nameLines, titleLines } from './far'
 import { Tip } from '../app/Tip'
@@ -11,6 +12,9 @@ import { useTipClamp } from './useTipClamp'
 import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData, type Side } from './buildGraph'
 import { SIDE_POSITION } from './sidePosition'
 import styles from './CardNode.module.css'
+
+/** How far a press may move and still be a click on the start mark. Further, it was a drag of the card. */
+const PRESS_SLOP = 3
 
 const SIDES = Object.keys(SIDE_POSITION) as Side[]
 
@@ -24,14 +28,38 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
   const corner = mine > 0 && !data.hasLesson
   const heading = useStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, foot)))
   const tip = useTipClamp(data.far, selected || data.highlighted)
+  const { context } = useCommands()
+  // Where the press on the start mark began, so a press that moved (a drag of the card) plays nothing.
+  const pressed = useRef({ x: 0, y: 0 })
+  const playStart = (event: MouseEvent) => {
+    // A click on the mark is not a click on the card: it neither selects the part nor opens the drawer.
+    event.stopPropagation()
+    if (data.startId === undefined) return
+    if (Math.hypot(event.clientX - pressed.current.x, event.clientY - pressed.current.y) >= PRESS_SLOP) return
+    // Focus goes back to the card when the walkthrough closes, never to the mark, which the screen reader does not see.
+    event.currentTarget.closest<HTMLElement>('.react-flow__node')?.focus({ preventScroll: true })
+    context().shell.playWalkthrough(data.startId)
+  }
   // Where a walkthrough starts: a small outlined play mark inside the card, in the ink of the other icons. A shape, not a color.
+  // A click plays the first walkthrough it names. The keyboard has the command menu and the sidebar, so the mark is no Tab stop and the screen reader hears it in the description of the part.
   const start = data.starts.length > 0 && !data.far && (
     <Tip label={startsLabel(data.starts)} side="top">
-      <span className={styles.start} data-flow-start="" data-corner={data.startCorner} aria-hidden="true">
+      <button
+        type="button"
+        className={styles.start}
+        data-flow-start=""
+        data-corner={data.startCorner}
+        tabIndex={-1}
+        aria-hidden="true"
+        onPointerDown={(event: PointerEvent) => {
+          pressed.current = { x: event.clientX, y: event.clientY }
+        }}
+        onClick={playStart}
+      >
         <svg viewBox="0 0 16 16" width="100%" height="100%">
           <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
         </svg>
-      </span>
+      </button>
     </Tip>
   )
   // A mark at the bottom left of a card with a lesson leads the row of badges, so the row keeps the left edge of the text.

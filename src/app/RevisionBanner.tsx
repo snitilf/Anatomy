@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { loadRevisionFields } from '../inspector/loadRevisionFields'
 import { summaryLine } from '../layer/revisionSummary'
 import buttons from './buttons.module.css'
+import { focusInstead } from './drawerFocus'
 import styles from './RevisionBanner.module.css'
 import { useAppDispatch, useAppStore } from './store'
 import { useSidebarShown, useUi, useUiApi } from './ui'
@@ -31,7 +32,7 @@ export function BoardProblem({ className }: { className?: string | undefined }) 
   if (!board || !problem) return null
   const why = problemWords(problem, board.revision)
   return (
-    <section className={clsx(styles.banner, className)} role="status" aria-label="Board file problem">
+    <section className={clsx(styles.banner, className)} role="status" aria-label="Board file problem" data-notice="">
       <FileWarning className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
       <div className={styles.text}>
         <p className={styles.line}>{why.text}</p>
@@ -41,7 +42,10 @@ export function BoardProblem({ className }: { className?: string | undefined }) 
         <button
           type="button"
           className={clsx(buttons.button, buttons.quiet, buttons.small)}
-          onClick={() => dispatch({ type: 'boardProblem', problem: undefined })}
+          onClick={(event) => {
+            focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+            dispatch({ type: 'boardProblem', problem: undefined })
+          }}
         >
           Dismiss
         </button>
@@ -76,7 +80,7 @@ export function RevisionBanner() {
   return (
     <>
       {line && notice && (
-        <section className={styles.banner} role="status" aria-label="Revision update">
+        <section className={styles.banner} role="status" aria-label="Revision update" data-notice="">
           <FileClock className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
           <p className={styles.text}>{line}</p>
           <div className={styles.actions}>
@@ -92,7 +96,14 @@ export function RevisionBanner() {
             >
               Review
             </button>
-            <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={() => dispatch({ type: 'revisionNoticeDismissed' })}>
+            <button
+              type="button"
+              className={clsx(buttons.button, buttons.quiet, buttons.small)}
+              onClick={(event) => {
+                focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                dispatch({ type: 'revisionNoticeDismissed' })
+              }}
+            >
               Dismiss
             </button>
           </div>

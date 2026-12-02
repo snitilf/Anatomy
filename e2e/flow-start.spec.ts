@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { open, settleMap, zoomOf } from './helpers.ts'
+import { cardTransform, drag, open, settleMap, zoomOf } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -164,7 +164,7 @@ for (const scheme of ['light', 'dark'] as const) {
       // The app tooltip names the walkthrough for the pointer, and the mark has no native title and is not a Tab stop.
       const mark = page.locator('.react-flow__node[data-id="refund-request"] [data-flow-start]')
       await expect(mark).not.toHaveAttribute('title', /.+/)
-      await expect(mark).not.toHaveAttribute('tabindex', /.*/)
+      await expect(mark).toHaveAttribute('tabindex', '-1')
       await mark.hover()
       await expect(page.getByRole('tooltip')).toHaveText('Starts the walkthrough Approve and pay')
       // A part that no walkthrough starts at carries none.
@@ -179,6 +179,95 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(Object.keys(found).sort()).toEqual(['visitor-browser', 'web-form'])
       expect(found['visitor-browser']!.name).toContain('Starts the walkthroughs Open an existing short link and Open a short code that does not exist.')
       await expect(page.locator('.react-flow__node[data-id="visitor-browser"] [data-flow-start]')).toHaveCount(1)
+    })
+
+    test('plays the walkthrough when the mark is clicked, and does not select the card', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await open(page, REFUND)
+      await page.keyboard.press('Shift+Digit0')
+      const node = page.locator('.react-flow__node[data-id="refund-request"]')
+      await node.locator('[data-flow-start]').click()
+      await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toBeVisible()
+      await expect(node.locator('[data-card][data-selected]')).toHaveCount(0)
+      // Escape closes the walkthrough, and focus is on the card: the mark is hidden from the screen reader.
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toHaveCount(0)
+      await expect(node).toBeFocused()
+      await expect(node.locator('[data-card][data-selected]')).toHaveCount(0)
+    })
+
+    test('plays the first walkthrough named when several start at the part', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await open(page, SHORTENER)
+      await page.keyboard.press('Shift+Digit0')
+      await page.locator('.react-flow__node[data-id="visitor-browser"] [data-flow-start]').click()
+      await expect(
+        page.getByRole('region', {
+          name: 'Walkthrough: Open an existing short link',
+        }),
+      ).toBeVisible()
+    })
+
+    test('drags the card from the mark, and plays nothing', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await open(page, REFUND)
+      await page.keyboard.press('Shift+Digit0')
+      const node = page.locator('.react-flow__node[data-id="refund-request"]')
+      const before = await cardTransform(page, 'refund-request')
+      const box = (await node.locator('[data-flow-start]').boundingBox())!
+      const from = {
+        id: 'refund-request',
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+      }
+      await drag(page, from, 40, 40)
+      expect(await cardTransform(page, 'refund-request')).not.toBe(before)
+      await expect(page.getByRole('region', { name: /^Walkthrough:/ })).toHaveCount(0)
+    })
+
+    test('is a pointer with a 24px hit area, and is hot under the pointer', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await open(page, REFUND)
+      await page.keyboard.press('Shift+Digit0')
+      const node = page.locator('.react-flow__node[data-id="refund-request"]')
+      const mark = node.locator('[data-flow-start]')
+      await expect(mark).toHaveCSS('cursor', 'pointer')
+      const box = (await mark.boundingBox())!
+      const card = (await node.locator('[data-card]').boundingBox())!
+      // 4px outside the drawn mark, toward the middle of the card, so it stays inside the card.
+      const toward = box.x + box.width / 2 < card.x + card.width / 2 ? 1 : -1
+      const at = {
+        x: box.x + box.width / 2 + toward * (box.width / 2 + 4),
+        y: box.y + box.height / 2,
+      }
+      // The ink of rest and of hover, resolved from the tokens.
+      const ink = (token: string) =>
+        page.evaluate((name) => {
+          const probe = document.createElement('i')
+          probe.style.color = `var(${name})`
+          document.body.append(probe)
+          const color = getComputedStyle(probe).color
+          probe.remove()
+          return color
+        }, token)
+      await page.mouse.move(0, 0)
+      await expect(mark).toHaveCSS('color', await ink('--fg-3'))
+      await page.mouse.move(at.x, at.y)
+      await expect(mark).toHaveCSS('color', await ink('--fg'))
+      await expect(mark.locator('svg')).toHaveCSS('fill', await ink('--fg'))
+      await page.mouse.down()
+      await page.mouse.up()
+      await expect(page.getByRole('region', { name: 'Walkthrough: Approve and pay' })).toBeVisible()
+    })
+
+    test('is never a Tab stop', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await open(page, REFUND)
+      await page.keyboard.press('Shift+Digit0')
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press('Tab')
+        expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-flow-start') ?? false)).toBe(false)
+      }
     })
 
     test('stays readable at the title level', async ({ page }) => {

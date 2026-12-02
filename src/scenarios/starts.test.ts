@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { allBoards, clone, refundBoard, urlShortenerBoard } from '../layer/testBoards'
-import { walkthroughStarts } from './starts'
+import { walkthroughStartIds, walkthroughStarts } from './starts'
 
 const withSteps = (board: Board, steps: { highlight: string[] }[][]): Board => {
   const next = clone(board)
@@ -54,5 +54,17 @@ describe('walkthroughStarts', () => {
       }
       expect([...starts.values()].flat().length).toBeLessThanOrEqual(board.scenarios.length)
     }
+  })
+})
+
+describe('walkthroughStartIds', () => {
+  it('lists the ids of the walkthroughs that start at each part, in board order, beside the titles', () => {
+    const board = urlShortenerBoard()
+    const ids = walkthroughStartIds(board)
+    const byTitle = new Map(board.scenarios.map((s) => [s.title, s.id]))
+    const titles = walkthroughStarts(board)
+    expect([...ids.keys()]).toEqual([...titles.keys()])
+    for (const [part, list] of titles) expect(ids.get(part)).toEqual(list.map((t) => byTitle.get(t)))
+    expect(ids.get('visitor-browser')).toHaveLength(2)
   })
 })

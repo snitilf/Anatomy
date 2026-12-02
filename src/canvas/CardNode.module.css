@@ -25,7 +25,7 @@
 }
 
 .card:hover {
-  border-color: color-mix(in srgb, var(--fg) 52%, transparent);
+  border-color: var(--fg-3);
 }
 
 /* A held card lifts. The shadow is fixed, so nothing is animated while it moves. */
@@ -175,6 +175,25 @@
   border: calc(1px * var(--label-scale, 1)) solid currentColor;
   border-radius: 50%;
   color: var(--fg-3);
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  transition: color var(--dur-hover) var(--ease-out);
+}
+
+/* The hit area is 24px around the drawn 14px mark, from a pseudo-element, so the mark keeps its size and its place. */
+.start::before {
+  content: '';
+  position: absolute;
+  inset: calc(-6px * var(--label-scale, 1));
+}
+
+.foot > .start::before {
+  inset: -6px;
+}
+
+.start:hover {
+  color: var(--fg);
 }
 
 .start[data-corner='tl'] {
@@ -195,7 +214,8 @@
  * `--title-scale` at the title level), so the mark takes its plain size here and stays the size of the badges beside it.
  */
 .foot > .start {
-  position: static;
+  position: relative;
+  inset: auto;
   flex: none;
   width: 14px;
   height: 14px;
