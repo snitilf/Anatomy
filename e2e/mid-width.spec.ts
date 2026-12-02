@@ -526,12 +526,16 @@ for (const win of WINDOWS) {
       )
     const selectedLabel = (page: Page) => spanOf(page)
 
-    test('a connection chosen from the list ends clear of the drawer, and one already clear does not move the map', async ({ page }) => {
-      await open(page, HARNESS)
-      let moved = 0
-      let kept = 0
-      let wholeMoved = 0
-      for (const id of ['tools', 'agent-loop']) {
+    // One connection of Tools ends under the drawer, and every one of Agent loop is already clear of it.
+    for (const { id, moves } of [
+      { id: 'tools', moves: true },
+      { id: 'agent-loop', moves: false },
+    ]) {
+      test(`a connection of ${id} chosen from the list ends clear of the drawer, and one already clear does not move the map`, async ({ page }) => {
+        await open(page, HARNESS)
+        let moved = 0
+        let kept = 0
+        let wholeMoved = 0
         if (await drawer(page).isVisible()) {
           await toggle(page).click()
           await rested(page)
@@ -558,7 +562,7 @@ for (const win of WINDOWS) {
           await viewStill(page)
           // Where every label is now, and where the drawer starts, read once.
           const before = Object.fromEntries(
-            await Promise.all(Object.keys(ENDS).map(async (id) => [id, await spanOf(page, id).catch(() => undefined)] as const)),
+            await Promise.all(Object.keys(ENDS).map(async (edge) => [edge, await spanOf(page, edge).catch(() => undefined)] as const)),
           )
           const view = await viewport(page)
           // Every other row by key, which moves the map at once, with no glide.
@@ -593,11 +597,11 @@ for (const win of WINDOWS) {
             moved++
           }
         }
-      }
-      expect(moved).toBeGreaterThan(0)
-      expect(wholeMoved).toBeGreaterThan(0)
-      expect(kept).toBeGreaterThan(0)
-    })
+        expect(moved > 0).toBe(moves)
+        expect(wholeMoved > 0).toBe(moves)
+        expect(kept).toBeGreaterThan(0)
+      })
+    }
 
     test('a line clicked where it shows, with its label under the drawer, pans the label clear', async ({ page }) => {
       await open(page, HARNESS)

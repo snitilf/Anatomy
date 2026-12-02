@@ -108,9 +108,9 @@ async function contentEdges(sidebar: Locator) {
 }
 
 test.describe('the inspector Connections list', () => {
-  test('a long label keeps its first letters and ends in an ellipsis, with the whole label in its tooltip', async ({ page }) => {
-    let clipped = 0
-    for (const size of WIDTHS) {
+  for (const size of WIDTHS) {
+    test(`a long label keeps its first letters and ends in an ellipsis, with the whole label in its tooltip (${size.name})`, async ({ page }) => {
+      let clipped = 0
       for (const file of [EXAMPLE, REFUND, WORST]) {
         await page.setViewportSize(size)
         await open(page, file)
@@ -157,9 +157,9 @@ test.describe('the inspector Connections list', () => {
           expect(label.title, `${where} has the whole label as its tooltip`).toBe(label.text)
         }
       }
-    }
-    expect(clipped, 'at least one label is long enough to be cut').toBeGreaterThan(0)
-  })
+      expect(clipped, 'at least one label is long enough to be cut').toBeGreaterThan(0)
+    })
+  }
 })
 
 test.describe('the sidebar edges', () => {

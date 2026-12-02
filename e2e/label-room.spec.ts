@@ -69,11 +69,14 @@ function look(page: Page, clear: number): Promise<Seen> {
         if (!near(p.getBoundingClientRect(), box, 0)) continue
         const m = p.getScreenCTM()!
         const length = p.getTotalLength()
-        for (let t = 0; t <= length && !at; t += 2) {
+        // Every second unit along the line. A line cannot reach the name sooner than in a straight run, so the units of that run are left out.
+        for (let t = 0; t <= length && !at;) {
           const q = p.getPointAtLength(t)
           const x = q.x * m.a + m.e
           const y = q.y * m.d + m.f
           if (x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2) at = { x, y }
+          const away = Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom))
+          t += 2 * Math.max(1, Math.floor(away / m.a / 2))
         }
         if (at) break
       }
