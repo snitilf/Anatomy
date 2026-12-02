@@ -2,9 +2,8 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
-  # The release workflow runs these same jobs before it packages a release.
+  # The release workflow runs these same jobs before it packages a release, and always runs every one of them.
+  # The workflow for main runs them when the tree of the new commit has no mark, see main.yml.
   workflow_call:
 
 permissions:
@@ -77,7 +76,7 @@ jobs:
     # The weights are the number of tests each shard takes, so every shard holds the same test seconds. `npm run shard-weights` prints the line
     # from e2e/shard-timings.json and the shardTotal above, and `npm run shard-weights -- --verify` checks that every test is in exactly one shard.
     env:
-      PWTEST_SHARD_WEIGHTS: '64:66:76:73:106:78:79:75:92:58:73:46:46:60'
+      PWTEST_SHARD_WEIGHTS: '44:55:76:74:97:91:68:60:75:81:69:63:68:71'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -211,3 +210,27 @@ jobs:
           if [ "$PERFORMANCE_OUTCOME" = failure ]; then
             echo '::warning::The frame-time gate did not hold on the hosted runner and must be confirmed locally with npx playwright test e2e/performance.spec.ts --workers=1 before merging.'
           fi
+
+  # Writes a mark that names the tree this run tested, after both required checks passed.
+  # The workflow for main looks for the mark, so a commit on main whose tree already passed as a pull request is not tested twice.
+  # It has no condition, so it runs only when check and e2e both passed. A mark that could not be written costs one more run on main and
+  # nothing else, so this job never fails the run: a release waits for it. A run of a fork writes one too, and main never counts it (.github/scripts/known-tree.sh).
+  mark:
+    needs: [check, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - name: Read the tree of the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          echo "TREE=$tree" >> "$GITHUB_ENV"
+          echo "$tree passed in run $GITHUB_RUN_ID" > green.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: green-${{ env.TREE }}
+          path: green.txt
+          retention-days: 7
+          overwrite: true
