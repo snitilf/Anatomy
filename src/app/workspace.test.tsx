@@ -615,7 +615,7 @@ describe('leaving with work that is not saved', () => {
     // Asking also tries the write once more, and that one fails too.
     write.mockClear()
     expect(asksToStay()).toBe(true)
-    expect(write).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
     const again = await screen.findByRole('button', { name: 'Try again' })
     write.mockRestore()
     fireEvent.click(again)
@@ -651,5 +651,99 @@ describe('leaving with work that is not saved', () => {
     expect(asksToStay()).toBe(false)
     await addNote('Only in this page')
     await waitFor(() => expect(asksToStay()).toBe(true))
+  })
+})
+
+describe('a layer file that changed while the page could not save', () => {
+  const mine = (folder: ReturnType<typeof repo>) => layerOf(folder)?.notes.map((n) => n.text)
+  const notice = () => screen.queryByText('layer.json changed on disk while this page could not save. That version was kept as layer.backup.json.')
+  const saved = () => waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
+
+  /** A folder with a saved layer, and a page whose next save of it fails until `heal`. */
+  async function failing() {
+    const folder = repo()
+    app(memoryFolderAccess(folder))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await opened()
+    await saved()
+    const working = folder.write.bind(folder)
+    const broken = new Set<string>([FILES.layer])
+    folder.write = async (name, text) => {
+      if (broken.has(name)) throw new Error('disk full')
+      await working(name, text)
+    }
+    await addNote('Kept in the page')
+    await screen.findByRole('alert')
+    const tryAgain = () => fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const heal = () => {
+      broken.clear()
+      tryAgain()
+    }
+    return { folder, working, broken, heal, tryAgain }
+  }
+
+  it('is kept as a backup before the save that writes over it, and a notice says so once', async () => {
+    const { folder, working, heal } = await failing()
+    const other = JSON.stringify({ written: 'by another tab' })
+    await working(FILES.layer, other)
+    heal()
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
+    await waitFor(() => expect(notice()).not.toBeNull())
+    // The next save is an ordinary one: it does not look at the file first.
+    await saved()
+    const read = vi.spyOn(folder, 'read')
+    await addNote('And one more')
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page', 'And one more']))
+    expect(read.mock.calls.some(([name]) => name === FILES.layer)).toBe(false)
+    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
+  })
+
+  it('writes no backup when the file did not change', async () => {
+    const { folder, heal } = await failing()
+    heal()
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+    expect(folder.files.has(FILES.layerBackup)).toBe(false)
+    expect(notice()).toBeNull()
+  })
+
+  it('writes no backup when the file is gone', async () => {
+    const { folder, heal } = await failing()
+    folder.files.delete(FILES.layer)
+    heal()
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+    expect(folder.files.has(FILES.layerBackup)).toBe(false)
+    expect(notice()).toBeNull()
+  })
+
+  it('leaves the file alone and stays unsaved while the backup cannot be written', async () => {
+    const { folder, working, broken, heal, tryAgain } = await failing()
+    const other = JSON.stringify({ written: 'by another tab' })
+    await working(FILES.layer, other)
+    broken.delete(FILES.layer)
+    broken.add(FILES.layerBackup)
+    tryAgain()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
+    expect(folder.files.get(FILES.layer)?.text).toBe(other)
+    heal()
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
+  })
+
+  it('stays unsaved while the file cannot be read', async () => {
+    const { folder, working, broken, tryAgain } = await failing()
+    const other = JSON.stringify({ written: 'by another tab' })
+    await working(FILES.layer, other)
+    broken.clear()
+    const read = vi.spyOn(folder, 'read').mockRejectedValue(new DOMException('no', 'NotReadableError'))
+    tryAgain()
+    await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
+    expect(folder.files.get(FILES.layer)?.text).toBe(other)
+    read.mockRestore()
+    tryAgain()
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
   })
 })
