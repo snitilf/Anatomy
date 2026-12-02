@@ -225,7 +225,7 @@ test.describe('the first example', () => {
       const board = raw(CLAUDE)
       const walk = board.scenarios[0]!
       await page.goto('/')
-      const offer = page.getByRole('button', { name: 'Play the first walkthrough' })
+      const offer = page.getByRole('button', { name: 'Play the first walkthrough of How the Claude Code harness works' })
       await expect(offer).toHaveCount(1)
       await offer.focus()
       await expect(offer).toBeInViewport({ ratio: 1 })
@@ -250,7 +250,7 @@ test.describe('the first example', () => {
       await page.setViewportSize(size)
       await page.goto('/')
       const main = page.getByRole('main').getByRole('region', { name: 'Examples' })
-      const offer = main.getByRole('button', { name: 'Play the first walkthrough' })
+      const offer = main.getByRole('button', { name: 'Play the first walkthrough of How the Claude Code harness works' })
       await expect(offer).toHaveText('Play')
       const counts = main.locator('li small')
       await expect(counts).toHaveCount(3)
@@ -268,7 +268,9 @@ test.describe('the first example', () => {
           return { top: r.top, bottom: r.bottom, right: r.right }
         }
         const smalls = [...el.querySelectorAll('li small')].map(text)
-        const button = [...el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Play the first walkthrough')!
+        const button = [...el.querySelectorAll('button')].find(
+          (b) => b.getAttribute('aria-label') === 'Play the first walkthrough of How the Claude Code harness works',
+        )!
         const card = button.closest('li')!.querySelector('button')!.getBoundingClientRect()
         const play = button.getBoundingClientRect()
         return { tops: smalls.map((t) => t.top), first: smalls[0]!, offer: text(button), play: { right: play.right, left: play.left }, card: card.right }
@@ -280,7 +282,7 @@ test.describe('the first example', () => {
       expect(look.play.left).toBeGreaterThan(look.first.right)
       expect(look.play.right).toBeLessThanOrEqual(look.card)
       // The keyboard goes from the card to Play.
-      await main.getByRole('button', { name: 'How the Claude Code harness works' }).focus()
+      await main.getByRole('button', { name: 'How the Claude Code harness works', exact: true }).focus()
       await page.keyboard.press('Tab')
       await expect(offer).toBeFocused()
     })
@@ -289,7 +291,7 @@ test.describe('the first example', () => {
   test('the first-run hint waits while the first walkthrough plays, and shows once it closes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
-    await page.getByRole('button', { name: 'Play the first walkthrough' }).click()
+    await page.getByRole('button', { name: 'Play the first walkthrough of How the Claude Code harness works' }).click()
     const bar = page.getByRole('region', { name: /^Walkthrough:/ })
     await expect(bar.getByText(/^Step 1 of/)).toBeVisible()
     const hint = page.locator('[role="note"]')

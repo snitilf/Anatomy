@@ -151,7 +151,7 @@ test.describe('the mark beside the word Anatomy', () => {
     test(`is 16 px in the ink of the theme inside the Open menu trigger at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await page.goto('/')
-      await page.getByRole('button', { name: /Anatomy itself/ }).click()
+      await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
       // A phone opens a board on its overview, so wait for the breadcrumb rather than the map.
       await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
       const mark = page.getByRole('banner').getByTestId('brand-mark')
@@ -166,7 +166,7 @@ test.describe('the mark beside the word Anatomy', () => {
 
   test('stays visible inside the Open menu trigger once a board is open', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: /Anatomy itself/ }).click()
+    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await expect(page.getByRole('banner').getByTestId('brand-mark')).toBeVisible()
   })

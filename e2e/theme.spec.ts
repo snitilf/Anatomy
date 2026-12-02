@@ -31,7 +31,7 @@ test.describe('light theme values and keyboard theme switch', () => {
   test('renders warm raised cards on a warm low-chroma ground and switches themes by keyboard', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
-    await page.getByRole('button', { name: /Anatomy itself/ }).click()
+    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
     const card = page.locator('[data-card]').first()
     await expect(card).toBeVisible()
 
@@ -88,7 +88,7 @@ test.describe('light theme values and keyboard theme switch', () => {
   test('applies the light theme end state cleanly under reduced motion', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
     await page.goto('/')
-    await page.getByRole('button', { name: /Anatomy itself/ }).click()
+    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
     const card = page.locator('[data-card]').first()
     await expect(card).toBeVisible()
 
