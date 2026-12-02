@@ -3,13 +3,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
-import { hasRememberedView } from '../app/view'
+import { onSmall } from '../app/useMid'
+import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
 import { backInLimits, boxInView, freeWidth, shiftBesideDrawer, uncoveredArea, viewportFor, zoomAround, type Limits } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
-import { detailFor, FAR_EXIT, labelScale, labelStep, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
+import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, labelStep, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step whose targets are out of view. */
 const STEP_MS = 300
@@ -272,8 +273,15 @@ export function Camera({
     // A walkthrough that started with the board, before the map had a size, is framed now, at once: the opening has no glide.
     shown.current = latest.current.stepKey
     if (shown.current !== undefined) fit(false, true)
+    // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
+    // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
+    const overview = onSmall() && boardId !== undefined && stepKey === undefined && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
+    if (overview) {
+      ui.setViewState('overview')
+      writeHash('overview', false, boardId)
+    }
     // Says which view the first frame chose, so a test waits on that and never on a clock.
-    if (!map.hasAttribute('data-opened')) map.setAttribute('data-opened', ui.store.getState().view)
+    if (!map.hasAttribute('data-opened')) map.setAttribute('data-opened', overview ? 'overview' : ui.store.getState().view)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the first frame decides
   }, [map, width, height, fit])
 
