@@ -62,10 +62,10 @@ for (const size of SIZES) {
     test.use({ viewport: size, reducedMotion: 'reduce' })
 
     for (const [name, file] of BOARDS) {
-      test(`the walkthrough bar never covers a part a step is about: ${name}`, async ({ page }) => {
-        const board = raw(file)
-        await open(page, file)
-        for (const scenario of board.scenarios) {
+      const board = raw(file)
+      for (const scenario of board.scenarios) {
+        test(`the walkthrough bar never covers a part a step is about: ${name}, ${scenario.id}`, async ({ page }) => {
+          await open(page, file)
           const bar = await play(page, scenario.title)
           for (const [index, step] of scenario.steps.entries()) {
             if (index > 0) await page.keyboard.press('ArrowRight')
@@ -75,8 +75,8 @@ for (const size of SIZES) {
           }
           await page.keyboard.press('Escape')
           await expect(bar).toBeHidden()
-        }
-      })
+        })
+      }
     }
   })
 }
