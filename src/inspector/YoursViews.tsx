@@ -3,11 +3,13 @@ import { Link2, SquarePlus, Trash2 } from 'lucide-react'
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
+import { Tip } from '../app/Tip'
 import { useAppDispatch, useAppStore } from '../app/store'
 import { useUi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { describeMarkFor } from '../feedback/build'
+import { SKIP_REASON_TEXT } from '../feedback/summary'
 import type { MissingRef, Pointed, Ref } from '../feedback/types'
 import { LAYER_LIMITS, type UserItem, type Link, type Mark, type Proposal } from '../layer/model'
 import { linkStatus } from '../layer/status'
@@ -127,12 +129,21 @@ function Answer({ board, id }: { board: Board; id: string }) {
   )
 }
 
-/** Whether the item went to the agent. */
-function Status({ board, entry }: { board: Board; entry: UserItem }) {
-  const state = useAppStore((s) => (s.layer ? itemState(board, s.layer, entry) : 'unsent'))
+/** Whether the item went to the agent. `leftOut` is set for a mark that a send would skip, and reads as Left out until it is sent. */
+function Status({ board, entry, leftOut }: { board: Board; entry: UserItem; leftOut?: string | undefined }) {
+  const state = useAppStore((s) => (s.layer ? itemState(board, s.layer, entry, leftOut ? new Set([entry.item.id]) : undefined) : 'unsent'))
   return (
     <Prop label="Status">
-      <StatusWord state={state} />
+      {state === 'skipped' && leftOut ? (
+        <Tip label={leftOut}>
+          <span>
+            <StatusWord state={state} />
+          </span>
+        </Tip>
+      ) : (
+        <StatusWord state={state} />
+      )}
+      {state === 'skipped' && leftOut && <span className="sr-only">{leftOut}</span>}
     </Prop>
   )
 }
@@ -248,13 +259,16 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   const icon = MARK_ICONS[mark.kind]
   // Read against the lines the map draws now, as the feedback will be.
   const told = describeMarkFor(board, layer, mark, camera.get()?.scene())
+  const skip = typeof told === 'string' ? told : undefined
   const facts: { label: string; value: ReactNode }[] = []
-  if (told && (told.type === 'drawing' || told.type === 'shape')) {
+  if (typeof told === 'string') {
+    // Nothing the agent could use, so there are no facts to list.
+  } else if (told.type === 'drawing' || told.type === 'shape') {
     if (told.encloses.length > 0) facts.push({ label: 'Around', value: <Joined refs={told.encloses} /> })
     if (told.touches.length > 0) facts.push({ label: 'Touches', value: <Joined refs={told.touches} /> })
-  } else if (told?.type === 'arrow') {
+  } else if (told.type === 'arrow') {
     facts.push({ label: 'From', value: <RefName target={told.from} /> }, { label: 'To', value: <RefName target={told.to} /> })
-  } else if (told && (told.type === 'text' || told.type === 'sticky') && told.on.length > 0) {
+  } else if ((told.type === 'text' || told.type === 'sticky') && told.on.length > 0) {
     facts.push({ label: 'On', value: <Joined refs={told.on} /> })
   }
   const change = (next: Partial<Mark>) => dispatch({ type: 'markChanged', id: mark.id, mark: { ...mark, ...next } as Mark })
@@ -273,7 +287,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
             <span className={styles.factValue}>{f.value}</span>
           </Prop>
         ))}
-        <Status board={board} entry={{ type: 'mark', item: mark }} />
+        <Status board={board} entry={{ type: 'mark', item: mark }} leftOut={skip ? SKIP_REASON_TEXT[skip] : undefined} />
       </Props>
       {(mark.kind === 'text' || mark.kind === 'sticky') && (
         <Group name="mark-text" title="Text">
@@ -301,7 +315,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
             dispatch({ type: 'markChanged', id: mark.id, mark: (note ? { ...rest, note } : rest) as Mark })
           }}
         />
-        {!told && <p className={styles.notice}>Add a note, or draw it around a part.</p>}
+        {skip && <p className={styles.notice}>Add a note, or draw it around a part.</p>}
       </Group>
       <Answer board={board} id={mark.id} />
       <DeleteButton label="Delete" onDelete={remove} />

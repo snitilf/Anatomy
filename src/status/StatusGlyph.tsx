@@ -38,6 +38,13 @@ function Body({ state, id }: { state: ItemState; id: string }): ReactNode {
           <circle cx="7" cy="7" r="6.25" fill="currentColor" stroke="none" mask={`url(#${id})`} />
         </>
       )
+    case 'skipped':
+      return (
+        <>
+          <circle cx="7" cy="7" r="5.5" />
+          <path d="M4.6 7h4.8" />
+        </>
+      )
     case 'declined':
       return (
         <>
