@@ -458,12 +458,13 @@ describe('the key review', () => {
     const press = (workspace: Partial<WorkspaceApi>) => save.run(makeContext({ hasBoard: true, view: 'map', workspace }).ctx)
 
     // A failed write that a second try can fix: the toast tells the outcome.
-    for (const [ok, said] of [
-      [true, () => expect(toast).toHaveBeenCalledWith('Saved', { id: 'saved' })],
-      [false, () => expect(toast.error).toHaveBeenCalledWith('Not saved. This browser is out of storage space.', { id: 'saved' })],
+    for (const [kind, ok, said] of [
+      ['quota', true, () => expect(toast).toHaveBeenCalledWith('Saved', { id: 'saved' })],
+      ['quota', false, () => expect(toast.error).toHaveBeenCalledWith('Not saved. This browser is out of storage space.', { id: 'saved' })],
+      ['stopped', false, () => expect(toast.error).toHaveBeenCalledWith('Not saved. Anatomy stopped. Start it again.', { id: 'saved' })],
     ] as const) {
       const retrySave = vi.fn(async () => ok)
-      press({ save: failedWith('quota'), retrySave })
+      press({ save: failedWith(kind), retrySave })
       expect(retrySave).toHaveBeenCalledTimes(1)
       await vi.waitFor(said)
       expect(toast).not.toHaveBeenCalledWith('Anatomy saves every change.', expect.anything())
@@ -471,11 +472,8 @@ describe('the key review', () => {
       vi.mocked(toast.error).mockClear()
     }
 
-    // Blocked storage, or a restarted server: trying again cannot help, so the keys say the problem at once.
-    for (const [kind, text] of [
-      ['unavailable', 'Not saved. This browser blocks storage here.'],
-      ['restarted', 'Not saved. Anatomy was restarted. Reload this page.'],
-    ] as const) {
+    // Blocked storage: trying again cannot help, so the keys say the problem at once.
+    for (const [kind, text] of [['unavailable', 'Not saved. This browser blocks storage here.']] as const) {
       const retrySave = vi.fn(async () => false)
       press({ save: failedWith(kind), retrySave })
       expect(retrySave).not.toHaveBeenCalled()

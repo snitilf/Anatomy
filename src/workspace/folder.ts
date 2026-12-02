@@ -2,7 +2,7 @@ import { LIMITS } from '../board/schema'
 import { boardTooLargeMessage } from '../board/validate'
 import { openStore, StorageError, type BoardStore } from './db'
 import { must } from '../util/must.ts'
-import { bridgeFolderAccess, bridgeToken, type AskPath } from './bridge'
+import { bridgeFolderAccess, bridgeToken, type AskPath, type BridgeEvents } from './bridge'
 
 /** The files Anatomy reads and writes inside the `.anatomy` folder of a repository. */
 export const ANATOMY_DIR = '.anatomy'
@@ -233,8 +233,8 @@ export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
  * How this page opens a folder, chosen by what exists and never by the name of a browser: the picker when the browser has
  * one, else the bridge of the server that served the page (`ask` shows the user where to type the path), else nothing.
  */
-export function detectFolderAccess(ask: AskPath, win: PickerWindow = window, doc: Document = document, onRestarted?: () => void): FolderAccess | undefined {
+export function detectFolderAccess(ask: AskPath, win: PickerWindow = window, doc: Document = document, events?: BridgeEvents): FolderAccess | undefined {
   if (canPickFolders(win)) return browserFolderAccess(win)
   const token = bridgeToken(doc)
-  return token === undefined ? undefined : bridgeFolderAccess(token, ask, fetch, onRestarted)
+  return token === undefined ? undefined : bridgeFolderAccess(token, ask, fetch, events)
 }

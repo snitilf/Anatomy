@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Board } from '../board/schema'
-import type { Layer } from '../layer/model'
+import { hasUserWork, type Layer } from '../layer/model'
 import type { BoardSummary, StorageError } from '../workspace/db'
 import type { FileName, GuideFile } from '../workspace/folder'
 import type { Action } from './state'
@@ -41,8 +41,8 @@ export interface WorkspaceApi {
   /** Set when browser storage cannot be used at all. The app still works in memory. */
   unavailable: StorageError | undefined
   save: SaveState
-  /** True once the server of the folder bridge no longer knows this page, which happens after it restarts. */
-  restarted: boolean
+  /** True while the server of the folder bridge does not answer. */
+  stopped: boolean
   saved: readonly BoardSummary[]
   deleting: BoardSummary | undefined
   choice: FileChoice | undefined
@@ -78,7 +78,7 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   starting: false,
   unavailable: undefined,
   save: { kind: 'none' },
-  restarted: false,
+  stopped: false,
   saved: [],
   deleting: undefined,
   choice: undefined,
@@ -99,9 +99,9 @@ export function useWorkspace(): WorkspaceApi {
   return useContext(WorkspaceContext)
 }
 
-/** True when trying the save again can help. Blocked storage and a restarted server need the user to act first. */
+/** True when trying the save again can help. Blocked storage needs the user to act first. */
 export function canRetry(error: StorageError): boolean {
-  return error.kind !== 'unavailable' && error.kind !== 'restarted'
+  return error.kind !== 'unavailable'
 }
 
 /**
@@ -110,6 +110,16 @@ export function canRetry(error: StorageError): boolean {
  */
 export function canRetrySave(save: SaveState): boolean {
   return save.kind === 'error' && !save.startFailed && canRetry(save.error)
+}
+
+/**
+ * True when closing the page now can lose work: a save is waiting or failed. Browser storage that failed at start never
+ * saves anything, so only work the user made counts there.
+ */
+export function unsavedWork(save: SaveState, layer: Layer | undefined): boolean {
+  if (save.kind === 'saving') return true
+  if (save.kind !== 'error') return false
+  return !save.startFailed || (layer !== undefined && hasUserWork(layer))
 }
 
 /** The reason a save failed, in plain words. */
@@ -125,7 +135,7 @@ export function storageProblem(error: StorageError): string {
       return 'The browser could not save'
     case 'folder':
       return 'Anatomy could not write to the folder'
-    case 'restarted':
-      return 'Anatomy was restarted. Reload this page'
+    case 'stopped':
+      return 'Anatomy stopped. Start it again'
   }
 }

@@ -11,7 +11,7 @@ import { leftOutLine, summarize } from '../feedback/summary'
 import { waitingForAgent } from '../feedback/waiting'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { newId } from '../layer/edits'
-import { RESTARTED_MESSAGE } from '../workspace/bridge'
+import { STOPPED_MESSAGE } from '../workspace/bridge'
 import { writeAgentFiles } from './agentFiles'
 import { downloadedPrompt, SEND_PROMPT } from './agentPrompts'
 import buttons from './buttons.module.css'
@@ -77,7 +77,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     })),
   )
   const board = items.board
-  const { origin, folder, writeFolderFile, restarted } = useWorkspace()
+  const { origin, folder, writeFolderFile, stopped } = useWorkspace()
   const [outcome, setOutcome] = useState<Outcome | undefined>()
   const [busy, setBusy] = useState(false)
   const suppressReturnFocus = useRef(false)
@@ -210,7 +210,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     body = (
       <>
         <p className={styles.error} role="alert">
-          {inFolder ? (restarted ? RESTARTED_MESSAGE : 'Could not write .anatomy/feedback.json.') : 'Could not download feedback.json.'}
+          {inFolder ? (stopped ? STOPPED_MESSAGE : 'Could not write .anatomy/feedback.json.') : 'Could not download feedback.json.'}
         </p>
         <div className={styles.actions}>
           <button type="button" className={clsx(buttons.button, buttons.small)} disabled={busy} onClick={() => retry(!inFolder)}>

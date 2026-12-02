@@ -85,7 +85,7 @@ describe('the folder path dialog', () => {
     ['missing', 'No folder at that path.'],
     ['not-a-folder', 'That path is a file, not a folder.'],
     ['not-absolute', 'Type the full path.'],
-    ['restarted', 'Anatomy was restarted. Reload this page.'],
+    ['stopped', 'Anatomy stopped. Start it again.'],
   ])('shows %s under the field, keeps the text and the focus, and stays open', async (failure, message) => {
     const done = shown(async () => failure)
     type('somewhere')

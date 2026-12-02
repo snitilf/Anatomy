@@ -8,9 +8,8 @@ import { emptyLayer, hasUserWork, serializeLayer, type Layer } from '../layer/mo
 import { diffBoards } from '../layer/diff'
 import { readLayer } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
-import { RESTARTED_MESSAGE } from '../workspace/bridge'
 import { detectFolderAccess, FILES, FileTooLargeError, type FileName, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
-import type { AskPath, OpenPath } from '../workspace/bridge'
+import type { AskPath, BridgeEvents, OpenPath } from '../workspace/bridge'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
 import { watchBoard } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
@@ -19,7 +18,7 @@ import { FolderPathDialog } from './FolderPathDialog'
 import { openFromText } from './openFile'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { isExampleBoard } from './examples'
-import { WorkspaceContext, type BoardOrigin, type FileChoice, type FolderStatus, type SaveState, type WorkspaceApi } from './workspaceContext'
+import { unsavedWork, WorkspaceContext, type BoardOrigin, type FileChoice, type FolderStatus, type SaveState, type WorkspaceApi } from './workspaceContext'
 
 /** Where the layer is saved: in this browser, next to the board, or in the repository folder. */
 type Sink = { kind: 'browser' } | { kind: 'folder'; folder: Folder }
@@ -38,6 +37,24 @@ interface Persisted {
 }
 
 const BROWSER: Sink = { kind: 'browser' }
+
+/** Said once when the server of the folder bridge stops answering. It goes by itself when the server is back. */
+const STOPPED_NOTICE = 'Anatomy stopped. Start it again and keep this page open. Until then, changes are not saved.'
+
+/** Passes on what the bridge says about its server. The access that speaks is made before the page can listen. */
+function bridgeNews(): BridgeEvents & { listen: (to: BridgeEvents) => () => void } {
+  let listener: BridgeEvents | undefined
+  return {
+    stopped: () => listener?.stopped(),
+    back: () => listener?.back(),
+    listen(to) {
+      listener = to
+      return () => {
+        if (listener === to) listener = undefined
+      }
+    },
+  }
+}
 
 /** A question about a folder path that is waiting for the user. */
 interface PathAsk {
@@ -164,16 +181,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   const [pathAsk, setPathAsk] = useState<PathAsk | undefined>()
   /** Shows the dialog where the user types a folder path. */
   const askPath = useCallback<AskPath>((open) => new Promise((resolve) => setPathAsk({ open, resolve })), [])
-  const [restarted, setRestarted] = useState(false)
-  const [access] = useState<FolderAccess | undefined>(
-    () =>
-      folderAccess ??
-      detectFolderAccess(askPath, window, document, () => {
-        // The bridge tells the page once. The notice says it where the user is looking, whatever failed first.
-        setRestarted(true)
-        dispatch({ type: 'noticeShown', message: RESTARTED_MESSAGE })
-      }),
-  )
+  const [stopped, setStopped] = useState(false)
+  const [{ access, server }] = useState(() => {
+    const server = bridgeNews()
+    return { server, access: folderAccess ?? detectFolderAccess(askPath, window, document, server) }
+  })
   const openFolderLater = useRef<(folder: Folder) => Promise<void>>(async () => {})
 
   useEffect(() => {
@@ -663,6 +675,27 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     return saved
   }, [])
 
+  // The bridge tells the page once that its server stopped, and once that it is back. The notice says it where the user is
+  // looking, whatever failed first.
+  useEffect(
+    () =>
+      server.listen({
+        stopped: () => {
+          setStopped(true)
+          notice(STOPPED_NOTICE)
+        },
+        back: () => {
+          setStopped(false)
+          const { warnings } = appStore.getState()
+          if (warnings.length === 1 && warnings[0]?.message === STOPPED_NOTICE) dispatch({ type: 'dismissWarnings' })
+          void retrySave().then((saved) => {
+            if (saved) toast('Anatomy is back. Your work is saved.')
+          })
+        },
+      }),
+    [appStore, dispatch, notice, retrySave, server],
+  )
+
   const save: SaveState = useMemo(() => {
     if (!board) return { kind: 'none' }
     if (sink.kind === 'browser' && phase === 'unavailable' && unavailable) return { kind: 'error', error: unavailable, startFailed: true }
@@ -670,6 +703,18 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     const clean = persisted?.sink === sink && (sink.kind === 'folder' || persisted.board === board) && persisted.json === layerJson
     return clean ? { kind: 'saved', where: sink.kind } : { kind: 'saving' }
   }, [board, sink, phase, unavailable, queueStatus, persisted, layerJson])
+
+  // Ask before the page closes or reloads with work that is not saved yet, and start writing it.
+  const unsaved = unsavedWork(save, layer)
+  useEffect(() => {
+    if (!unsaved) return
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      void queueRef.current?.flush()
+    }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [unsaved])
 
   const api = useMemo<WorkspaceApi>(
     () => ({
@@ -679,7 +724,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       starting: phase === 'starting',
       unavailable,
       save,
-      restarted,
+      stopped,
       saved,
       deleting,
       choice,
@@ -703,7 +748,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       phase,
       unavailable,
       save,
-      restarted,
+      stopped,
       saved,
       deleting,
       choice,

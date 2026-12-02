@@ -593,3 +593,63 @@ describe('the save line when browser storage fails at start', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 })
+
+/** What a close or a reload asks the page. True when the page asks the browser to show its leave prompt. */
+function asksToStay() {
+  const event = new Event('beforeunload', { cancelable: true })
+  act(() => void window.dispatchEvent(event))
+  return event.defaultPrevented
+}
+
+describe('leaving with work that is not saved', () => {
+  it('asks while a folder write has failed, and no longer once it is saved', async () => {
+    const folder = repo()
+    app(memoryFolderAccess(folder))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await opened()
+    await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
+    expect(asksToStay()).toBe(false)
+    const write = vi.spyOn(folder, 'write').mockRejectedValue(new Error('disk full'))
+    await addNote('Not on the disk yet')
+    await screen.findByRole('alert')
+    // Asking also tries the write once more, and that one fails too.
+    write.mockClear()
+    expect(asksToStay()).toBe(true)
+    expect(write).toHaveBeenCalledTimes(1)
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    write.mockRestore()
+    fireEvent.click(again)
+    await waitFor(() => expect(layerOf(folder)?.notes.map((n) => n.text)).toEqual(['Not on the disk yet']))
+    await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
+    expect(asksToStay()).toBe(false)
+  })
+
+  it('writes what waits at once when the page is asked to leave', async () => {
+    const folder = repo()
+    app(memoryFolderAccess(folder))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await opened()
+    await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
+    const write = vi.spyOn(folder, 'write')
+    await addNote('Written on the way out')
+    write.mockClear()
+    expect(asksToStay()).toBe(true)
+    expect(write).toHaveBeenCalledWith(FILES.layer, expect.stringContaining('Written on the way out'))
+    await waitFor(() => expect(asksToStay()).toBe(false))
+  })
+
+  it('does not ask when storage failed at start and there is no work, and asks once there is', async () => {
+    vi.spyOn(globalThis.indexedDB, 'open').mockImplementation(() => {
+      throw new Error('storage broke')
+    })
+    app(memoryFolderAccess(repo()))
+    act(() => {
+      openBoardFile(refundRaw, 'refund-approval.board.json')
+    })
+    expect(await opened()).toBeInTheDocument()
+    await screen.findByRole('alert')
+    expect(asksToStay()).toBe(false)
+    await addNote('Only in this page')
+    await waitFor(() => expect(asksToStay()).toBe(true))
+  })
+})
