@@ -462,6 +462,7 @@ With the bridge, no click is needed: the app opens the typed path again.
 When that folder is gone, the app shows the start screen.
 
 When the page closes or reloads while a save waits or failed, the browser asks the user first (`beforeunload`), and the app tries the save once more.
+With `npm run dev`, the Vite client reloads the page when its server is back, and that reload waits until every change is saved.
 Browser storage that failed at start saves nothing, so there the browser asks only when the user has work on the board.
 After a save to the folder failed, the next save reads `layer.json` first.
 If its text is not the text that the app last read or wrote, the app keeps it as `layer.backup.json`, says so in a notice, and then saves.

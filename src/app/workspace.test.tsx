@@ -656,7 +656,7 @@ describe('leaving with work that is not saved', () => {
 
 describe('a layer file that changed while the page could not save', () => {
   const mine = (folder: ReturnType<typeof repo>) => layerOf(folder)?.notes.map((n) => n.text)
-  const notice = () => screen.queryByText('layer.json changed on disk while this page could not save. That version was kept as layer.backup.json.')
+  const notice = () => screen.queryByText('layer.json changed on disk. The other version is in layer.backup.json.')
   const saved = () => waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
 
   /** A folder with a saved layer, and a page whose next save of it fails until `heal`. */

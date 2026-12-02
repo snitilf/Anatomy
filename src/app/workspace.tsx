@@ -11,6 +11,7 @@ import { openStore, StorageError, type BoardStore, type BoardSummary } from '../
 import { detectFolderAccess, FILES, FileTooLargeError, type FileName, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
 import type { AskPath, BridgeEvents, OpenPath } from '../workspace/bridge'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
+import { untilReady } from '../workspace/untilReady'
 import { watchBoard } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
 import { downloadText } from './download'
@@ -47,10 +48,10 @@ interface Persisted {
 const BROWSER: Sink = { kind: 'browser' }
 
 /** Said once when the server of the folder bridge stops answering. It goes by itself when the server is back. */
-const STOPPED_NOTICE = 'Anatomy stopped. Start it again and keep this page open. Until then, changes are not saved.'
+const STOPPED_NOTICE = 'Anatomy stopped. Start it again and keep this page open.'
 
 /** Said once when a save found another version of the layer file in the folder. */
-const CHANGED_NOTICE = `${FILES.layer} changed on disk while this page could not save. That version was kept as ${FILES.layerBackup}.`
+const CHANGED_NOTICE = `${FILES.layer} changed on disk. The other version is in ${FILES.layerBackup}.`
 
 /** Passes on what the bridge says about its server. The access that speaks is made before the page can listen. */
 function bridgeNews(): BridgeEvents & { listen: (to: BridgeEvents) => () => void } {
@@ -757,6 +758,26 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     window.addEventListener('beforeunload', onLeave)
     return () => window.removeEventListener('beforeunload', onLeave)
   }, [unsaved])
+
+  // Only with `npm run dev`: the Vite client reloads the page when its server is back, after the listeners of this event are
+  // done. The reload waits until the folder answers and every change is saved.
+  const unsavedRef = useRef(unsaved)
+  useEffect(() => {
+    unsavedRef.current = unsaved
+  })
+  useEffect(() => {
+    const { hot } = import.meta
+    if (!hot) return
+    // Vite waits for what a listener returns, which its types do not say.
+    const hold: () => unknown = () =>
+      untilReady(async () => {
+        const { current } = sinkRef
+        if (current.kind === 'folder') await current.folder.stat(FILES.layer)
+        return !unsavedRef.current
+      })
+    hot.on('vite:ws:disconnect', hold)
+    return () => hot.off('vite:ws:disconnect', hold)
+  }, [])
 
   const api = useMemo<WorkspaceApi>(
     () => ({

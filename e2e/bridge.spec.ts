@@ -153,7 +153,7 @@ test('every request of the page goes to 127.0.0.1, and no console error is left 
 test.describe('a server that restarted', () => {
   /** A token of a later run. It is as long as a real one. */
   const NEXT = 'b'.repeat(64)
-  const STOPPED = 'Anatomy stopped. Start it again and keep this page open. Until then, changes are not saved.'
+  const STOPPED = 'Anatomy stopped. Start it again and keep this page open.'
 
   /** The server as this page sees it. It stays up for the tests that run next to this one, so a stop and a restart are played. */
   async function server(page: Page) {
@@ -215,6 +215,21 @@ test.describe('a server that restarted', () => {
     await expect.poll(() => diskText(layer)).toContain('BRAVO after')
     await expect(notice(page)).toHaveCount(0)
     await expect(notSaved(page)).toHaveCount(0)
+  })
+
+  test('a failed save has room in a narrow top bar', async ({ page }, testInfo) => {
+    const { run } = await withServer(page, testInfo)
+    run.stop()
+    await addNote(page, 'BRAVO while stopped')
+    await expect(notSaved(page)).toBeVisible()
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const trail = page.getByRole('navigation', { name: 'Breadcrumb' })
+    await expect(trail.getByText('URL shortener: create and open a short link')).toBeHidden()
+    const left = (await trail.boundingBox())!
+    const right = (await notSaved(page).boundingBox())!
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x)
+    run.restart()
+    await expect(trail.getByText('URL shortener: create and open a short link')).toBeVisible()
   })
 
   test('a page that closes with unsaved work asks first', async ({ page }, testInfo) => {
