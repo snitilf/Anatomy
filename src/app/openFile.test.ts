@@ -8,7 +8,7 @@ function fakeFile(size: number, name = 'big.json') {
   const text = vi.fn(async () => {
     throw new Error('The content must not be read.')
   })
-  return { file: { name, size, text } as unknown as File, text }
+  return { file: Object.defineProperties(new File([], name), { size: { value: size }, text: { value: text } }), text }
 }
 
 const tooBig = (bytes: number) => {
@@ -41,7 +41,7 @@ describe('readFileText', () => {
   })
 
   it('still reports a file that cannot be read', async () => {
-    const file = { name: 'x.json', size: 10, text: async () => Promise.reject(new Error('gone')) } as unknown as File
+    const file = Object.defineProperties(new File([], 'x.json'), { size: { value: 10 }, text: { value: async () => Promise.reject(new Error('gone')) } })
     expect(await readFileText(file)).toEqual({ ok: false, message: 'The file could not be read.' })
   })
 })

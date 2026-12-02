@@ -132,7 +132,7 @@ describe('board store', () => {
       open() {
         throw new DOMException('denied', 'SecurityError')
       },
-    } as unknown as IDBFactory
+    }
     await expect(openStore(throwing)).rejects.toMatchObject({ kind: 'unavailable' })
   })
 

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { browserFolderAccess, detectFolderAccess, FILES, filePath, type FileName, type Folder } from './folder'
+import { browserFolderAccess, detectFolderAccess, FILES, filePath, type FileName, type DirectoryHandle, type Folder } from './folder'
 import { createMemoryFolder } from './memoryFolder'
 import { TEST_FOLDER_KEY, testFolderAccess } from './testFolder'
 
 // The folder layer writes inside `.anatomy` and in one folder below it, `.anatomy/guide`, and nowhere else.
 
 /** A directory in memory with the parts of the File System Access API that folder.ts uses. */
-class FakeDir {
+class FakeDir implements DirectoryHandle {
   readonly kind = 'directory'
   readonly dirs = new Map<string, FakeDir>()
   readonly files = new Map<string, string>()
@@ -35,7 +35,7 @@ class FakeDir {
     return {
       getFile: async () => {
         const huge = this.huge.get(name)
-        if (huge) return { name, size: huge.size, lastModified: 1, text: huge.text } as unknown as File
+        if (huge) return Object.defineProperties(new File([], name, { lastModified: 1 }), { size: { value: huge.size }, text: { value: huge.text } })
         return new File([this.files.get(name)!], name, { lastModified: 1 })
       },
       createWritable: async () => {
@@ -61,7 +61,7 @@ class FakeDir {
 
 async function browserFolder(): Promise<{ folder: Folder; root: FakeDir }> {
   const root = new FakeDir('shop')
-  const win = { showDirectoryPicker: async () => root } as unknown as Window
+  const win = { showDirectoryPicker: async () => root }
   const folder = await browserFolderAccess(win).pick()
   return { folder: folder!, root }
 }
@@ -214,8 +214,8 @@ describe('the end-to-end test folder', () => {
 
 describe('detectFolderAccess', () => {
   const ask = async () => undefined
-  const pickerWindow = { showDirectoryPicker: () => Promise.reject(new DOMException('x', 'AbortError')) } as unknown as Window
-  const bare = {} as Window
+  const pickerWindow = { showDirectoryPicker: () => Promise.reject(new DOMException('x', 'AbortError')) }
+  const bare = {}
   const withToken = () => {
     const doc = document.implementation.createHTMLDocument('x')
     doc.head.innerHTML = '<meta name="anatomy-bridge" content="abc">'

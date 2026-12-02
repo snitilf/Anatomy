@@ -4,18 +4,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore, type AppStoreApi } from '../app/store'
 import { useUiApi, type UiApi } from '../app/ui'
 import { refundBoard } from '../layer/testBoards'
+import { stubMatchMedia } from '../test/matchMedia'
 import { Shellless } from '../test/Shellless'
 import { Sidebar } from './Sidebar'
 import type { Mark } from '../layer/model'
 
 const real = window.matchMedia
 const layout = (mid: boolean) => {
-  window.matchMedia = ((query: string) => ({
-    matches: mid && query === '(760px < width < 1100px)',
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = stubMatchMedia((query) => mid && query === '(760px < width < 1100px)').matchMedia
 }
 
 let ui: UiApi

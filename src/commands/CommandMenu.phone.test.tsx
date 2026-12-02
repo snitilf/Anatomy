@@ -4,34 +4,23 @@ import App from '../App'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { openBoardFile } from '../test/openFile'
 import { mapLoaded } from '../test/mapLoaded'
+import { stubMatchMedia } from '../test/matchMedia'
 
 const realMatchMedia = window.matchMedia
 
 /** A phone-width query that a test can flip, telling the listeners as a resize would. */
 function resizableViewport(startsAsPhone: boolean) {
   let phone = startsAsPhone
-  const listeners = new Set<() => void>()
-  window.matchMedia = (query: string) =>
-    ({
-      get matches() {
-        return query === '(max-width: 760px)' && phone
-      },
-      media: query,
-      onchange: null,
-      addEventListener: (_: string, l: () => void) => listeners.add(l),
-      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
-      addListener() {},
-      removeListener() {},
-      dispatchEvent: () => false,
-    }) as unknown as MediaQueryList
+  const stub = stubMatchMedia((query) => query === '(max-width: 760px)' && phone)
+  window.matchMedia = stub.matchMedia
   return {
     resizeTo(next: boolean) {
       phone = next
-      act(() => listeners.forEach((l) => l()))
+      act(() => stub.fire())
     },
     /** The change listeners that are on: the menu must hold one, not one per row. */
     get listening() {
-      return listeners.size
+      return stub.listening
     },
   }
 }

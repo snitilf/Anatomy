@@ -111,7 +111,7 @@ export interface FolderAccess {
 }
 
 // The parts of the File System Access API used here. TypeScript's DOM types do not have all of them yet.
-interface DirectoryHandle {
+export interface DirectoryHandle {
   kind: 'directory'
   name: string
   getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<DirectoryHandle>
@@ -123,7 +123,12 @@ interface FileHandle {
   getFile(): Promise<File>
   createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>
 }
-type PickerWindow = Window & { showDirectoryPicker?: (options?: { id?: string; mode?: 'readwrite' }) => Promise<DirectoryHandle> }
+declare global {
+  interface Window {
+    showDirectoryPicker?: (options?: { id?: string; mode?: 'readwrite' }) => Promise<DirectoryHandle>
+  }
+}
+type PickerWindow = Pick<Window, 'showDirectoryPicker'>
 
 const isMissing = (error: unknown) => error instanceof DOMException && (error.name === 'NotFoundError' || error.name === 'TypeMismatchError')
 
@@ -186,8 +191,8 @@ function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHan
 }
 
 /** True when this browser has a folder picker. */
-export function canPickFolders(win: Window = window): boolean {
-  return typeof (win as PickerWindow).showDirectoryPicker === 'function'
+export function canPickFolders(win: PickerWindow = window): boolean {
+  return typeof win.showDirectoryPicker === 'function'
 }
 
 /** Runs one step with its own connection to the browser database. */
@@ -201,10 +206,10 @@ export async function withStore<T>(work: (store: BoardStore) => Promise<T>): Pro
 }
 
 /** Folders through the File System Access API. The handle is kept in the browser database, so a reload can ask for it again. */
-export function browserFolderAccess(win: Window = window): FolderAccess {
+export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
   return {
     async pick() {
-      const picker = (win as PickerWindow).showDirectoryPicker
+      const picker = win.showDirectoryPicker
       if (!picker) return undefined
       try {
         return browserFolder(await picker.call(win, { id: 'anatomy-repository', mode: 'readwrite' }))
@@ -228,7 +233,7 @@ export function browserFolderAccess(win: Window = window): FolderAccess {
  * How this page opens a folder, chosen by what exists and never by the name of a browser: the picker when the browser has
  * one, else the bridge of the server that served the page (`ask` shows the user where to type the path), else nothing.
  */
-export function detectFolderAccess(ask: AskPath, win: Window = window, doc: Document = document, onRestarted?: () => void): FolderAccess | undefined {
+export function detectFolderAccess(ask: AskPath, win: PickerWindow = window, doc: Document = document, onRestarted?: () => void): FolderAccess | undefined {
   if (canPickFolders(win)) return browserFolderAccess(win)
   const token = bridgeToken(doc)
   return token === undefined ? undefined : bridgeFolderAccess(token, ask, fetch, onRestarted)

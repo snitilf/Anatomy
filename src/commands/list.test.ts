@@ -13,6 +13,7 @@ import { overviewMemory, showPair } from '../overview/memory'
 import { editsText, matches } from './keys'
 import { commandById, COMMANDS, isEnabled, isListed } from './list'
 import type { CommandContext } from './types'
+import { stubMatchMedia } from '../test/matchMedia'
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }) }))
 
@@ -38,12 +39,7 @@ function setPhone(phone: boolean) {
 }
 
 function setMid(on: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: on && query === '(760px < width < 1100px)',
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = stubMatchMedia((query) => on && query === '(760px < width < 1100px)').matchMedia
 }
 
 function makeContext(
@@ -291,8 +287,8 @@ describe('Keyboard shortcuts command', () => {
 })
 
 describe('Cmd+X and the Delete that explains itself', () => {
-  const at = { x: 0, y: 0, w: 10, h: 10 }
-  const marks = [
+  const at = { x: 0, y: 0, width: 10, height: 10 }
+  const marks: Layer['marks'] = [
     { id: 'm1', kind: 'rect', createdAt: '2026-01-01T00:00:00.000Z', ...at },
     { id: 'm2', kind: 'ellipse', createdAt: '2026-01-01T00:00:00.000Z', ...at },
     { id: 'm3', kind: 'stroke', createdAt: '2026-01-01T00:00:00.000Z', points: [{ x: 0, y: 0 }] },
@@ -305,7 +301,7 @@ describe('Cmd+X and the Delete that explains itself', () => {
       from: { type: 'point', x: 0, y: 0 },
       to: { type: 'point', x: 5, y: 5 },
     },
-  ] as unknown as Layer['marks']
+  ]
   const withSelection = (selection: NonNullable<CommandContext['state']['selection']>) => {
     const { ctx, dispatch } = makeContext({ hasBoard: true, view: 'map', layer: { ...emptyLayer(board.id), marks } })
     return { ctx: { ...ctx, state: { ...ctx.state, selection } }, dispatch }

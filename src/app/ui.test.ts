@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createUi, sidebarShown } from './ui'
 import { MID } from './usePhone'
+import { stubMatchMedia } from '../test/matchMedia'
 
 describe('sidebar groups', () => {
   beforeEach(() => window.localStorage.clear())
@@ -45,12 +46,7 @@ describe('the open lesson', () => {
 describe('the sidebar drawer at mid width', () => {
   const real = window.matchMedia
   const mid = (on: boolean) => {
-    window.matchMedia = ((query: string) => ({
-      matches: on && query === MID,
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    })) as unknown as typeof window.matchMedia
+    window.matchMedia = stubMatchMedia((query) => on && query === MID).matchMedia
   }
   beforeEach(() => window.localStorage.clear())
   afterEach(() => {

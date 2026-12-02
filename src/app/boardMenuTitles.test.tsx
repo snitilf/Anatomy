@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { useContext } from 'react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ExampleList } from './ExamplesMenu'
 import { EXAMPLES } from './examples'
@@ -29,9 +30,14 @@ function board(id: string, title: string) {
   return { id, title, revision: 1, savedAt: '2026-12-01T10:00:00.000Z' }
 }
 
+/** Provides the default workspace with only the saved boards replaced. */
+function WithSaved({ saved, children }: { saved: WorkspaceApi['saved']; children: React.ReactNode }) {
+  const base = useContext(WorkspaceContext)
+  return <WorkspaceContext.Provider value={{ ...base, saved }}>{children}</WorkspaceContext.Provider>
+}
+
 function renderWith(saved: WorkspaceApi['saved'], ui: React.ReactNode) {
-  const api = { saved, openSaved() {}, askDelete() {}, openText() {} } as unknown as WorkspaceApi
-  return render(<WorkspaceContext.Provider value={api}>{ui}</WorkspaceContext.Provider>)
+  return render(<WithSaved saved={saved}>{ui}</WithSaved>)
 }
 
 describe('the board menu rows have a native title only while the name is cut short (D233)', () => {
