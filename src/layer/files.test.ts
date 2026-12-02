@@ -4,9 +4,8 @@ import { addNote, moveCards } from './edits'
 import { parseBoard } from '../board/validate'
 import { makeExport, parseOpenedFile, serializeExport } from './files'
 import { emptyLayer } from './model'
-import { anatomyBoard, clone } from './testBoards'
+import { anatomyBoard, clone, loose } from './testBoards'
 import { v1Placement } from './v1Layout'
-import type { LooseJson } from '../util/json.ts'
 
 const now = new Date('2026-03-04T05:06:07.000Z')
 
@@ -91,12 +90,12 @@ describe('export files', () => {
 
   it('prefixes board and layer error paths', () => {
     const { board, layer } = sample()
-    const badBoard = clone(makeExport(board, layer, now)) as unknown as { board: { components: { label: string }[] } }
+    const badBoard = loose(makeExport(board, layer, now))
     badBoard.board.components[0]!.label = ''
     const rb = parseOpenedFile(JSON.stringify(badBoard))
     expect(!rb.ok && rb.errors.every((e) => e.path.startsWith('board.'))).toBe(true)
 
-    const badLayer = clone(makeExport(board, layer, now)) as unknown as { layer: { notes: { text: string }[] } }
+    const badLayer = loose(makeExport(board, layer, now))
     badLayer.layer.notes[0]!.text = ''
     const rl = parseOpenedFile(JSON.stringify(badLayer))
     expect(!rl.ok && rl.errors[0]!.path).toBe('layer.notes[0].text')
@@ -124,7 +123,7 @@ describe('export files', () => {
 
 describe('problems of an export file', () => {
   it('keeps the count of problems the board check left out', () => {
-    const board = clone(anatomyBoard()) as unknown as LooseJson
+    const board = loose(anatomyBoard())
     board.relationships = Array.from({ length: 40 }, (_, i) => ({
       id: `r-${i}`,
       from: 'nowhere',
