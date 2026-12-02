@@ -60,6 +60,12 @@ describe('the CI workflow', () => {
     expect(pkg.scripts['check']).toContain('npm run format:check')
   })
 
+  it('checks for unused code in the static job', () => {
+    expect(job('static')).toMatch(/- run: npm run unused\n/)
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+    expect(pkg.scripts['check']).toContain('npm run unused')
+  })
+
   it('gives every job a time limit', () => {
     for (const [name, text] of jobs) expect(text, name).toMatch(/^ {4}timeout-minutes: \d+$/m)
   })

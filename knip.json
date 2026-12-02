@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": [
+    "scripts/*.ts",
+    "scripts/release/*.mjs",
+    "scripts/lib/outline.ts",
+    ".github/scripts/*.cjs"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.{ts,mjs}",
+    "bin/**/*.ts",
+    "eval/*.ts",
+    "e2e/**/*.ts"
+  ],
+  "ignoreExportsUsedInFile": true
+}

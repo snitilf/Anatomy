@@ -2,7 +2,7 @@
 
 These are the rules a reviewer checks a change against.
 Run `npm run check` before you push.
-It runs the type check, the format check, lint, and the unit tests.
+It runs the type check, the format check, lint, the unused code check, and the unit tests.
 `npm install` also sets up a pre-commit hook that runs the type check, the format check on the staged files, lint, and the unit test next to each staged file.
 CI runs every test.
 Set `SKIP_SIMPLE_GIT_HOOKS=1` to skip the hook for one commit.
