@@ -596,4 +596,27 @@ describe('boardFitZoom', () => {
     const tall = { x: 0, y: 0, width: 1400, height: 1500 }
     expect(boardFitZoom(tall, drawerOpen)).toBeCloseTo((718 - 48 - 64) / 1500, 6)
   })
+
+  // Thirteen parts at 1024x768: a board of 1335 by 1216 in a map of 1006 by 718. The drawer covers 320 at the right and lifts
+  // the tool bar above the zoom bar, so the room at the bottom goes from 104 to 148.
+  const thirteen = { x: 0, y: 0, width: 1335, height: 1216 }
+  const lifted = { width: 1006, height: 718, right: 320, bottom: 148 }
+
+  it('asks whether the board fits the map with no drawer in the room the closed drawer left at the bottom', () => {
+    // With no drawer the board fits at (718 - 104 - 64) / 1216 = 0.452, and beside the drawer 547px of its height fit the 570 left.
+    expect(boardFitZoom(thirteen, { ...lifted, bottomOpen: 104 })).toBe(FAR_ENTER)
+    expect(zoomLimits(thirteen, { ...lifted, bottomOpen: 104 }).minZoom).toBe(FAR_ENTER)
+    // Without that room the map with no drawer seems to fit the board at 0.416 only.
+    expect(boardFitZoom(thirteen, lifted)).toBeCloseTo((718 - 148 - 64) / 1216, 6)
+  })
+
+  it('gives way beside the drawer and under a notice together, where 512px of height are left for 547', () => {
+    expect(boardFitZoom(thirteen, { ...lifted, top: 58, bottomOpen: 104 })).toBeCloseTo((718 - 58 - 148 - 64) / 1216, 6)
+  })
+
+  it('gives way beside the drawer when the board is 36px wider than the uncovered width', () => {
+    // Sixteen parts: 1604 wide is 722px at the far-view zoom, and 686 are left.
+    const sixteen = { x: 0, y: 0, width: 1604, height: 1184 }
+    expect(boardFitZoom(sixteen, { ...lifted, bottomOpen: 104 })).toBeCloseTo((686 - 64) / 1604, 6)
+  })
 })

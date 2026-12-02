@@ -31,6 +31,8 @@ export interface MapArea extends Size {
   bottom?: number
   /** The room at the right that the sidebar drawer covers while it is open. */
   right?: number
+  /** The room at the bottom with the drawer closed, while the open drawer takes more: it lifts the tool bar above the zoom bar. */
+  bottomOpen?: number | undefined
   /** The zoom the view is at, which sets how far the pan extent reaches into that room. The lowest zoom when it is left out. */
   zoom?: number | undefined
 }
@@ -172,13 +174,14 @@ export function fitZoomFor(bounds: Rect, area: Size, room = { x: FIT_ROOM, y: FI
  * what a notice and the drawer cover stays at `FAR_ENTER` while the board fits the uncovered area with `FIT_ROOM_LEAST` at
  * its sides, and nothing of the board goes under either. The top and the bottom need no room of their own there: the
  * covered strips end 8px or more clear of what covers them. A map with no notice and no drawer fits as before, and so
- * does a map that is in the far view already (`below` is `FAR_EXIT`): its fit frames the far-view lines.
+ * does a map that is in the far view already (`below` is `FAR_EXIT`): its fit frames the far-view lines. The map with no
+ * drawer has the room at the bottom that the closed drawer left (`bottomOpen`), not the room under the tool bar it lifts.
  */
 export function boardFitZoom(bounds: Rect, map: MapArea, below = FAR_ENTER): number {
   const area = fitArea(map)
   const roomy = fitZoomFor(bounds, area)
   if (roomy >= FAR_ENTER || below > FAR_ENTER) return roomy
-  const open = fitZoomFor(bounds, fitArea({ ...map, top: 0, right: 0 }))
+  const open = fitZoomFor(bounds, fitArea({ ...map, top: 0, right: 0, ...(map.bottomOpen === undefined ? {} : { bottom: map.bottomOpen }) }))
   return open >= FAR_ENTER && fitZoomFor(bounds, area, { x: FIT_ROOM_LEAST, y: 0 }) >= FAR_ENTER ? FAR_ENTER : roomy
 }
 
