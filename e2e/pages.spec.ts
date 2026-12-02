@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { type Page } from '@playwright/test'
 import { serveUnderSubpath, type Served } from '../scripts/lib/subpathServer.ts'
 import { expect, test } from './test.ts'
+import { watch } from './helpers.ts'
 
 // The hosted copy lives at https://snitilf.github.io/Anatomy/, so every file of it must load from under /Anatomy/ and nothing from the site root.
 // This spec builds the app the way the Pages workflow does (`npm run build`, the same build as the release zip) and serves the result under that subpath on loopback.
@@ -30,23 +30,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await server?.close()
 })
-
-/** Everything the page asks for, and everything it complains about, from the first request on. */
-function watch(page: Page) {
-  const requests: string[] = []
-  const failed: string[] = []
-  const errors: string[] = []
-  page.on('request', (r) => requests.push(r.url()))
-  page.on('response', (r) => {
-    if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`)
-  })
-  page.on('requestfailed', (r) => failed.push(`failed ${r.url()}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  page.on('pageerror', (e) => errors.push(e.message))
-  return { requests, failed, errors }
-}
 
 test('the server serves the subpath only, so a path that assumes the site root is a miss', async ({ request }) => {
   expect((await request.get(`${origin}${SUBPATH}`)).status()).toBe(200)

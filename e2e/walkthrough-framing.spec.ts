@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder, showSidebar } from './helpers.ts'
+import { focusOf, open, openStandInFolder, play, raw, type RawBoard, showSidebar } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -20,40 +20,7 @@ const SIZES = [
 ] as const
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
-interface RawBoard {
-  components: { id: string }[]
-  relationships: { id: string; from: string; to: string }[]
-  scenarios: { id: string; title: string; steps: { caption: string; highlight: string[] }[] }[]
-}
-const raw = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as RawBoard
-
-/** The parts a step is about: what it names, and both ends of every line it follows. */
-function focusOf(board: RawBoard, highlight: readonly string[]): string[] {
-  const ids = new Set<string>()
-  for (const id of highlight) {
-    ids.add(id)
-    const r = board.relationships.find((x) => x.id === id)
-    if (r) {
-      ids.add(r.from)
-      ids.add(r.to)
-    }
-  }
-  return [...ids].filter((id) => board.components.some((c) => c.id === id))
-}
-
 const settled = (page: Page) => expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
-
-/** Starts a walkthrough with the keyboard: the command menu, then Enter. */
-async function play(page: Page, title: string): Promise<Locator> {
-  await page.keyboard.press('ControlOrMeta+k')
-  const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await menu.getByRole('combobox').fill(`Play ${title}`)
-  await page.keyboard.press('Enter')
-  await expect(menu).toBeHidden()
-  const bar = page.getByRole('region', { name: `Walkthrough: ${title}` })
-  await expect(bar).toBeVisible()
-  return bar
-}
 
 /**
  * Where each part sits against the walkthrough bar and the rest of the map: how far its bottom edge reaches past the

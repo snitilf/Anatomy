@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Locator, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
 const STEPS = 60
@@ -318,3 +319,95 @@ export const quiet = (target: Locator, quietMs = 150, capMs = 2000) =>
       }),
     [quietMs, capMs] as const,
   )
+
+/** The map's zoom now, or NaN when the viewport has no scale. */
+export const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
+
+/** The map's zoom now, or 0 when the viewport has no scale. */
+export const zoomOrZero = async (page: Page) => {
+  const match = /scale\(([\d.]+)\)/.exec(await viewport(page))
+  return match ? Number(match[1]) : 0
+}
+
+/** The Send to agent button in the top bar. */
+export const sendButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
+
+/** Every card on the map, with its box on screen. */
+export const cards = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].map((n) => {
+      const r = n.getBoundingClientRect()
+      return { id: n.dataset.id ?? '', x: r.x, y: r.y, width: r.width, height: r.height }
+    }),
+  )
+
+export async function dragLine(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps })
+  await page.mouse.up()
+}
+
+export interface RawBoard {
+  components: { id: string }[]
+  relationships: { id: string; from: string; to: string }[]
+  scenarios: { id: string; title: string; steps: { caption: string; highlight: string[] }[] }[]
+}
+export const raw = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as RawBoard
+
+/** The parts a step is about: what it names, and both ends of every line it follows. */
+export function focusOf(board: RawBoard, highlight: readonly string[]): string[] {
+  const ids = new Set<string>()
+  for (const id of highlight) {
+    ids.add(id)
+    const r = board.relationships.find((x) => x.id === id)
+    if (r) {
+      ids.add(r.from)
+      ids.add(r.to)
+    }
+  }
+  return [...ids].filter((id) => board.components.some((c) => c.id === id))
+}
+
+/** Starts a walkthrough with the keyboard: the command menu, then Enter. */
+export async function play(page: Page, title: string): Promise<Locator> {
+  await page.keyboard.press('ControlOrMeta+k')
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  await menu.getByRole('combobox').fill(`Play ${title}`)
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeHidden()
+  const bar = page.getByRole('region', { name: `Walkthrough: ${title}` })
+  await expect(bar).toBeVisible()
+  return bar
+}
+
+/** Everything the page asks for, and everything it complains about, from the first request on. */
+export function watch(page: Page) {
+  const requests: string[] = []
+  const failed: string[] = []
+  const errors: string[] = []
+  page.on('request', (r) => requests.push(r.url()))
+  page.on('response', (r) => {
+    if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`)
+  })
+  page.on('requestfailed', (r) => failed.push(`failed ${r.url()}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  page.on('pageerror', (e) => errors.push(e.message))
+  return { requests, failed, errors }
+}
+
+/** The camera has stopped and no transition is running, so the map and the labels are at rest. */
+export async function settle(page: Page) {
+  let last = ''
+  await expect
+    .poll(async () => {
+      const now = await viewport(page)
+      const idle = await page.evaluate(() => document.getAnimations().length === 0)
+      const still = now === last
+      last = now
+      return idle && still
+    })
+    .toBe(true)
+}

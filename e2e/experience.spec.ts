@@ -1,34 +1,28 @@
 import { expect, test } from './test.ts'
-import type { Page } from '@playwright/test'
-import { grabbable, open, pickConnection, pickPart, settleMap, viewport } from './helpers.ts'
+import { grabbable, open, pickConnection, pickPart, settleMap, zoomOrZero } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 
-const zoomOf = async (page: Page) => {
-  const match = /scale\(([\d.]+)\)/.exec(await viewport(page))
-  return match ? Number(match[1]) : 0
-}
-
 test('a board with many parts opens fitted whole, and Fit keeps showing the whole board', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await open(page, FORTY)
   // More than fifteen parts: the first view is the whole board, however small the text.
-  const opened = await zoomOf(page)
+  const opened = await zoomOrZero(page)
   expect(opened).toBeLessThan(0.5)
   const first = await page.locator('.react-flow__node-card').first().boundingBox()
   expect(first?.x).toBeGreaterThanOrEqual(0)
   expect(first?.y).toBeGreaterThanOrEqual(0)
 
   await page.getByRole('button', { name: 'Fit board' }).click()
-  await expect.poll(() => zoomOf(page)).toBeCloseTo(opened, 2)
+  await expect.poll(() => zoomOrZero(page)).toBeCloseTo(opened, 2)
 })
 
 test('a small board is framed larger than before, and cards hold a title, three summary lines, and the badge row', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
-  expect(await zoomOf(page)).toBeGreaterThan(0.6)
+  expect(await zoomOrZero(page)).toBeGreaterThan(0.6)
   const fits = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('.react-flow__node-card > div')].every((card) => card.scrollHeight <= card.clientHeight + 1),
   )
@@ -60,15 +54,15 @@ test('Ctrl and wheel changes the zoom by at most about 20 per cent per event', a
   await open(page, SHORTENER)
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
   await page.keyboard.press('Shift+Digit0')
-  await expect.poll(() => zoomOf(page)).toBeCloseTo(1, 3)
-  const before = await zoomOf(page)
+  await expect.poll(() => zoomOrZero(page)).toBeCloseTo(1, 3)
+  const before = await zoomOrZero(page)
   const box = (await page.locator('.react-flow__pane').boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.keyboard.down('Control')
   await page.mouse.wheel(0, 400)
   await page.keyboard.up('Control')
-  await expect.poll(() => zoomOf(page)).toBeLessThan(before)
-  const after = await zoomOf(page)
+  await expect.poll(() => zoomOrZero(page)).toBeLessThan(before)
+  const after = await zoomOrZero(page)
   expect(after / before).toBeGreaterThanOrEqual(1 / 1.21)
 })
 

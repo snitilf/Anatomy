@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
-import { settleMap } from './helpers.ts'
+import { cards, dragLine, sendButton, settleMap, standInFileText, writeStandInFile } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -19,12 +19,6 @@ interface FeedbackFile {
   items: { id: string; type: string; text?: string; connection?: { id: string }; now?: { to: { id: string } }; encloses?: { id: string }[] }[]
   withdrawn: string[]
 }
-
-const fileText = (page: Page, name: string) =>
-  page.evaluate(([key, file]) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string }> }).files[file]?.text, [
-    KEY,
-    name,
-  ] as const)
 
 /** Copies the stand-in folder to disk and runs the `anatomy.mjs` that the app wrote there, as an agent would. */
 async function runTool(page: Page, args: string[]): Promise<{ code: number; stdout: string }> {
@@ -44,33 +38,7 @@ async function runTool(page: Page, args: string[]): Promise<{ code: number; stdo
   }
 }
 
-const feedback = async (page: Page) => JSON.parse((await fileText(page, 'feedback.json')) ?? 'null') as FeedbackFile
-
-/** Writes a file into the stand-in folder, as the agent would. */
-const writeFile = (page: Page, name: string, text: string) =>
-  page.evaluate(
-    ([key, file, body]) => {
-      const stored = JSON.parse(localStorage.getItem(key) ?? '{}') as { files: Record<string, { text: string; lastModified: number }> }
-      stored.files[file] = { text: body, lastModified: Date.now() }
-      localStorage.setItem(key, JSON.stringify(stored))
-    },
-    [KEY, name, text] as const,
-  )
-
-const cards = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].map((n) => {
-      const r = n.getBoundingClientRect()
-      return { id: n.dataset.id ?? '', x: r.x, y: r.y, width: r.width, height: r.height }
-    }),
-  )
-
-async function dragLine(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) {
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move(to.x, to.y, { steps })
-  await page.mouse.up()
-}
+const feedback = async (page: Page) => JSON.parse((await standInFileText(page, 'feedback.json')) ?? 'null') as FeedbackFile
 
 async function addNote(page: Page, kind: 'Note' | 'Question', text: string) {
   const panel = page.getByRole('complementary')
@@ -81,8 +49,6 @@ async function addNote(page: Page, kind: 'Note' | 'Question', text: string) {
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(panel.getByText(text).first()).toBeVisible()
 }
-
-const sendButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
 
 test('send to the agent, get answers in the next revision, dismiss, restore, and nothing is dropped on a second send', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -159,13 +125,13 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   expect(reconnect.connection?.id).toBe(line.id)
   expect(reconnect.now?.to.id).toBe(other.id)
   expect(first.items.find((i) => i.type === 'shape')?.encloses?.map((x) => x.id)).toEqual(expect.arrayContaining([a.id, b.id]))
-  expect(await fileText(page, 'README.md')).toContain('`feedback-format`')
+  expect(await standInFileText(page, 'README.md')).toContain('`feedback-format`')
   // The topic the README points to for feedback is a file next to it, and the script prints the same text.
-  const topic = (await fileText(page, 'guide/feedback-format.md')) ?? ''
+  const topic = (await standInFileText(page, 'guide/feedback-format.md')) ?? ''
   expect(topic).toContain('### The responses block')
   expect(await runTool(page, ['topic', 'feedback-format'])).toEqual({ code: 0, stdout: topic.slice(topic.indexOf('\n\n') + 2) })
   // The script the README names is there too, and it checks the board the agent is about to revise.
-  expect(await fileText(page, 'anatomy.mjs')).toMatch(/^\/\/ Written by Anatomy/)
+  expect(await standInFileText(page, 'anatomy.mjs')).toMatch(/^\/\/ Written by Anatomy/)
   // The test board has connections with no explanation, so the tool adds one warning line.
   expect(await runTool(page, ['validate'])).toEqual({
     code: 0,
@@ -200,7 +166,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
       { feedbackId: shape.id, status: 'declined', text: 'They are separate on purpose.', changed: [] },
     ],
   }
-  await writeFile(page, 'board.json', JSON.stringify(next, null, 2))
+  await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
   // The agent left the second note unanswered, and the script says so before the user would notice.
   const checked = await runTool(page, ['validate'])
   expect(checked.code).toBe(0)

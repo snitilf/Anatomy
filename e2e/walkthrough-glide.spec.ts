@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, openStandInFolder, pickPart, viewport, writeStandInFile } from './helpers.ts'
+import { focusOf, nextFrame, open, openStandInFolder, pickPart, play, raw, type RawBoard, viewport, writeStandInFile } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -9,27 +9,6 @@ const CLAUDE = 'src/examples/claude-code-harness.board.json'
 const LLM = 'src/examples/how-an-llm-works.board.json'
 const SIXTY_WALK = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
 const WORST = 'e2e/fixtures/worst-text.board.json'
-
-interface RawBoard {
-  components: { id: string }[]
-  relationships: { id: string; from: string; to: string }[]
-  scenarios: { id: string; title: string; steps: { highlight: string[] }[] }[]
-}
-const raw = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as RawBoard
-
-/** The parts a step is about: what it names, and both ends of every line it follows. */
-function focusOf(board: RawBoard, highlight: readonly string[]): string[] {
-  const ids = new Set<string>()
-  for (const id of highlight) {
-    ids.add(id)
-    const r = board.relationships.find((x) => x.id === id)
-    if (r) {
-      ids.add(r.from)
-      ids.add(r.to)
-    }
-  }
-  return [...ids].filter((id) => board.components.some((c) => c.id === id))
-}
 
 /** Records every value the map's camera state attribute takes from here on, and when it took it. */
 async function watchCamera(page: Page) {
@@ -247,18 +226,6 @@ const lengths = (dash: string) =>
 
 /** The map's zoom now. */
 const zoomNow = (page: Page) => page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform).a)
-
-/** Starts a walkthrough with the keyboard: the command menu, then Enter. */
-async function play(page: Page, title: string) {
-  await page.keyboard.press('ControlOrMeta+k')
-  const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await menu.getByRole('combobox').fill(`Play ${title}`)
-  await page.keyboard.press('Enter')
-  await expect(menu).toBeHidden()
-  const bar = page.getByRole('region', { name: `Walkthrough: ${title}` })
-  await expect(bar).toBeVisible()
-  return bar
-}
 
 test.describe('with motion', () => {
   test.use({ reducedMotion: 'no-preference' })

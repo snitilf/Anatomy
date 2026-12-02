@@ -2,12 +2,11 @@
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
-import { open, pickPart, settleMap, viewport } from './helpers.ts'
+import { open, pickPart, settleMap, viewport, zoomOrZero } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 
-const zoomOf = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? '0')
 const farOn = (page: Page) => page.locator('[data-hover-scope][data-far]')
 const units = (page: Page) => page.locator('[data-unit]')
 const tag = (page: Page) => page.locator('[data-bundle-tip][data-show]')
@@ -147,7 +146,7 @@ test.describe('bundles in the far view', () => {
 
   test('a line is as wide on screen as it is meant to be, at any zoom', async ({ page }) => {
     await open(page, SIXTY)
-    const zoom = await zoomOf(page)
+    const zoom = await zoomOrZero(page)
     const { unit, at } = await pickMany(page)
     const hit = await unit.locator('path[data-hit]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
     expect(hit * zoom).toBeGreaterThan(11)
@@ -169,7 +168,7 @@ test.describe('bundles in the far view', () => {
     const row = panel.locator('[data-row^="conn:"]').first()
     const label = await row.locator('span').nth(1).innerText()
     await row.click()
-    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
     await expect(farOn(page)).toHaveCount(0)
     await expect(panel.getByRole('heading', { level: 2 })).toHaveText(label)
     await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1)
@@ -247,7 +246,7 @@ test.describe('bundles in the far view', () => {
     const title = await panel.getByRole('heading', { level: 2 }).innerText()
     const rows = await panel.locator('[data-row^="conn:"]').count()
     await page.keyboard.press('Shift+0')
-    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
     await expect(farOn(page)).toHaveCount(0)
     await expect(panel.getByRole('heading', { level: 2 })).toHaveText(title)
     // The lines of the bundle stay lit, and the rest of the map stays stepped back.
@@ -263,7 +262,7 @@ test.describe('bundles in the far view', () => {
     await open(page, SIXTY)
     await many(page).first().locator('button').focus()
     await page.keyboard.press('Shift+0')
-    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
   })
 
@@ -331,7 +330,7 @@ test.describe('bundles in the far view', () => {
     await expect(unit).toBeAttached()
     const at = await onLine(unit)
     await page.mouse.click(at.x, at.y)
-    await expect.poll(() => zoomOf(page)).toBeGreaterThanOrEqual(0.75)
+    await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
     await expect(page.locator('[data-unit][data-on]')).toHaveCount(0)
     await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1)
   })

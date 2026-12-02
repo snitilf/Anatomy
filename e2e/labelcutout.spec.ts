@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, viewport } from './helpers.ts'
+import { open, settle } from './helpers.ts'
 
 const BOARDS = [
   'e2e/fixtures/refund-approval.board.json',
@@ -46,20 +46,6 @@ async function cutouts(page: Page) {
         })
     )
   })
-}
-
-/** The camera has stopped and no transition is running, so the map and the labels are at rest. */
-async function settle(page: Page) {
-  let last = ''
-  await expect
-    .poll(async () => {
-      const now = await viewport(page)
-      const idle = await page.evaluate(() => document.getAnimations().length === 0)
-      const still = now === last
-      last = now
-      return idle && still
-    })
-    .toBe(true)
 }
 
 test.describe.serial('the cutout under a label', () => {

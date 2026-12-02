@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { settleMap } from './helpers.ts'
+import { cards, dragLine, settleMap } from './helpers.ts'
 import { CARD_SIZE } from '../src/layout/cards.ts'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -54,14 +54,6 @@ const boxOf = async (page: Page, selector: string) => {
   return box
 }
 
-const cards = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].map((n) => {
-      const r = n.getBoundingClientRect()
-      return { id: n.dataset.id ?? '', x: r.x, y: r.y, width: r.width, height: r.height }
-    }),
-  )
-
 /** A point in the middle of a connection's drawn line, on screen, for a connection that does not touch `away`. */
 const onConnection = (page: Page, away: string) =>
   page.evaluate((card) => {
@@ -79,13 +71,6 @@ const onConnection = (page: Page, away: string) =>
     if (!m) throw new Error('no transform')
     return { x: at.x * m.a + m.e, y: at.y * m.d + m.f, id: path.closest<SVGElement>('.react-flow__edge')?.dataset.id ?? '' }
   }, away)
-
-async function dragLine(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) {
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move(to.x, to.y, { steps })
-  await page.mouse.up()
-}
 
 test('the whiteboard: draw, write, propose, re-point, undo, and everything comes back after a reload', async ({ page }) => {
   // Wide enough that the refund board opens fitted whole, with every card in the open.
