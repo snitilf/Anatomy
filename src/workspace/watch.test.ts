@@ -70,9 +70,7 @@ describe('watchBoard', () => {
     expect(onBoard).not.toHaveBeenCalled()
 
     await folder.write(FILES.board, revision(2))
-    await vi.advanceTimersByTimeAsync(2000)
-    expect(onBoard).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(2250)
     expect(onBoard).toHaveBeenCalledTimes(1)
     expect(onBoard.mock.calls[0]![0]).toMatchObject({ revision: 2 })
     open = 2
@@ -123,7 +121,7 @@ describe('watchBoard', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(stat).toHaveBeenCalledTimes(4)
 
-    // A revision written in the background is read after two quiet slow checks.
+    // A revision written in the background is found by a slow check and read by the quick one after it.
     await folder.write(FILES.board, revision(2))
     await vi.advanceTimersByTimeAsync(10_000)
     expect(onBoard).not.toHaveBeenCalled()
@@ -151,6 +149,94 @@ describe('watchBoard', () => {
     expect(stat).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(6000)
     expect(stat).toHaveBeenCalledTimes(4)
+    visibility.mockRestore()
+    stop()
+  })
+
+  it('reads a change 250 ms after the look that first saw it, not a full interval later', async () => {
+    let time = 100
+    const folder = createMemoryFolder('shop', new Map([[FILES.board, { text: revision(1), lastModified: 100 }]]), { clock: () => ++time })
+    const seen = await folder.stat(FILES.board)
+    const onBoard = vi.fn()
+    const stop = watchBoard(folder, { seen, revision: () => 1, onBoard, intervalMs: 2000 })
+
+    await vi.advanceTimersByTimeAsync(1000)
+    await folder.write(FILES.board, revision(2))
+    await vi.advanceTimersByTimeAsync(1000)
+    // The look at 2,000 ms saw the change. It is not read yet.
+    expect(onBoard).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(249)
+    expect(onBoard).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(onBoard).toHaveBeenCalledTimes(1)
+    expect(onBoard.mock.calls[0]![0]).toMatchObject({ revision: 2 })
+    stop()
+  })
+
+  it('does not read a file that changed again at the confirm look, and looks again 250 ms later', async () => {
+    let time = 100
+    const folder = createMemoryFolder('shop', new Map([[FILES.board, { text: revision(1), lastModified: 100 }]]), { clock: () => ++time })
+    const seen = await folder.stat(FILES.board)
+    const onBoard = vi.fn()
+    const read = vi.spyOn(folder, 'read')
+    const stop = watchBoard(folder, { seen, revision: () => 1, onBoard, intervalMs: 2000 })
+
+    await folder.write(FILES.board, revision(2))
+    await vi.advanceTimersByTimeAsync(2000)
+    await folder.write(FILES.board, revision(3))
+    await vi.advanceTimersByTimeAsync(250)
+    expect(read).not.toHaveBeenCalled()
+    expect(onBoard).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(onBoard).toHaveBeenCalledTimes(1)
+    expect(onBoard.mock.calls[0]![0]).toMatchObject({ revision: 3 })
+    stop()
+  })
+
+  it('goes back to the full interval once nothing is waiting', async () => {
+    let time = 100
+    const folder = createMemoryFolder('shop', new Map([[FILES.board, { text: revision(1), lastModified: 100 }]]), { clock: () => ++time })
+    const seen = await folder.stat(FILES.board)
+    const stat = vi.spyOn(folder, 'stat')
+    const stop = watchBoard(folder, { seen, revision: () => 1, onBoard: vi.fn(), intervalMs: 2000 })
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(stat).toHaveBeenCalledTimes(3)
+    stop()
+  })
+
+  it('reads a change seen on focus 250 ms later', async () => {
+    let time = 100
+    const folder = createMemoryFolder('shop', new Map([[FILES.board, { text: revision(1), lastModified: 100 }]]), { clock: () => ++time })
+    const seen = await folder.stat(FILES.board)
+    const onBoard = vi.fn()
+    const stop = watchBoard(folder, { seen, revision: () => 1, onBoard, intervalMs: 2000 })
+
+    await folder.write(FILES.board, revision(2))
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(onBoard).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(249)
+    expect(onBoard).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(onBoard).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('lets a hidden page see a change only on its ten second look, and confirm it 250 ms later', async () => {
+    let time = 100
+    const folder = createMemoryFolder('shop', new Map([[FILES.board, { text: revision(1), lastModified: 100 }]]), { clock: () => ++time })
+    const seen = await folder.stat(FILES.board)
+    const onBoard = vi.fn()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    const stop = watchBoard(folder, { seen, revision: () => 1, onBoard, intervalMs: 2000, hiddenIntervalMs: 10_000 })
+
+    await folder.write(FILES.board, revision(2))
+    await vi.advanceTimersByTimeAsync(9999)
+    expect(onBoard).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(onBoard).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(onBoard).toHaveBeenCalledTimes(1)
     visibility.mockRestore()
     stop()
   })

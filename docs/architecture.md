@@ -465,6 +465,7 @@ If `board.json` is missing, the app says so and offers **Copy prompt** and **How
 While the page is visible, the app looks at `board.json` every 2 seconds, and while the page is hidden, every 10 seconds.
 It also looks at once when the window gains focus.
 Each look compares the modification time and the size of the file, and the app reads the file only after it stayed the same for two looks in a row.
+A look that sees a change is followed by a second look 250 ms later, so a new revision shows 0.25 to 2.25 seconds after it is written, and not 2 to 4.
 It opens the file only if the file is valid and its `revision` is higher.
 A file that was read and not opened keeps the board that is open, and shows a quiet notice once for each change of the file (`onProblem` in `src/workspace/watch.ts`).
 A board that does not open shows its problems in the notice panel (`Notices.tsx`).

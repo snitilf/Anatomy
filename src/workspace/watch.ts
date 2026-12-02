@@ -5,7 +5,7 @@ import { FILES, FileTooLargeError, type FileStamp, type Folder } from './folder'
 /**
  * Notices new revisions of `.anatomy/board.json` while an agent writes them.
  * A file is read only once it has stayed the same for two checks in a row, so a file caught halfway through a write
- * is never parsed. A file that stayed the same and still cannot be opened is reported once through `onProblem`, and the
+ * is never parsed. The second check comes 250 ms after the first. A file that stayed the same and still cannot be opened is reported once through `onProblem`, and the
  * board that is open stays as it was.
  */
 
@@ -27,6 +27,8 @@ export function observe(state: WatchState, stamp: FileStamp | undefined): { stat
 }
 
 const POLL_MS = 2000
+/** After a look that saw a change, the next look comes this soon, to see whether the file has stopped changing. */
+const CONFIRM_MS = 250
 /** While the page is hidden the folder is checked this often, so a revision that arrives in the background is still found. */
 const HIDDEN_POLL_MS = 10_000
 
@@ -49,11 +51,14 @@ export interface WatchOptions {
   knownLessons?: readonly string[]
   intervalMs?: number
   hiddenIntervalMs?: number
+  /** How long after a look that saw a change the next look comes. */
+  confirmMs?: number
 }
 
 /**
  * Checks the folder every two seconds while the page is visible, every ten while it is hidden, and at once when the window
- * gains focus or the page becomes visible. Returns a stop function.
+ * gains focus or the page becomes visible. A look that sees a change is followed by one 250 ms later, which reads the file
+ * if it has not changed again. Returns a stop function.
  */
 export function watchBoard(folder: Folder, options: WatchOptions): () => void {
   let state: WatchState = options.seen ? { seen: options.seen } : {}
@@ -96,7 +101,8 @@ export function watchBoard(folder: Folder, options: WatchOptions): () => void {
     window.clearTimeout(timer)
     if (stopped) return
     const hidden = document.visibilityState === 'hidden'
-    timer = window.setTimeout(() => void tick().then(schedule), hidden ? (options.hiddenIntervalMs ?? HIDDEN_POLL_MS) : (options.intervalMs ?? POLL_MS))
+    const wait = state.pending ? (options.confirmMs ?? CONFIRM_MS) : hidden ? (options.hiddenIntervalMs ?? HIDDEN_POLL_MS) : (options.intervalMs ?? POLL_MS)
+    timer = window.setTimeout(() => void tick().then(schedule), wait)
   }
   const now = () => {
     void tick().then(schedule)
