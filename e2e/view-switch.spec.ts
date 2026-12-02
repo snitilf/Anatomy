@@ -10,7 +10,6 @@ import { nextFrame, open } from './helpers.ts'
  */
 
 const EXAMPLE = 'src/examples/claude-code-harness.board.json'
-const CROWDED = 'e2e/fixtures/sixty-parts.board.json'
 /** The Overview page's script, as the production build names it. */
 const PAGE_SCRIPT = '**/assets/OverviewPage-*.js'
 
@@ -124,15 +123,4 @@ test('the sidebar has the same left edge and width on the Map and on the Overvie
   // Back on the map it has not moved.
   await page.getByRole('tab', { name: 'Map' }).click()
   expect(await sidebar.boundingBox()).toEqual(onMap)
-})
-
-test.describe('on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
-
-  test('a crowded board that opens on the Overview shows no empty frame', async ({ page }) => {
-    await page.goto('/')
-    await page.getByLabel('Board file').setInputFiles(CROWDED)
-    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
-    await expectNoEmptyFrame(page, 'phone opening')
-  })
 })

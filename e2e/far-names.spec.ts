@@ -173,7 +173,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
   for (const theme of ['light', 'dark'] as const) {
     test(`a name on its block shows the block's wash in the ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme })
-      await page.setViewportSize({ width: 390, height: 844 })
+      await page.setViewportSize({ width: 1024, height: 576 })
       await open(page, 'src/examples/how-an-llm-works.board.json')
       const result = await inspectFarNames(page)
       expect(result.detail).toBe('far')
@@ -236,7 +236,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
 
   test('reduced motion: activating a far-view group name settles immediately', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/claude-code-harness.board.json')
     const map = page.locator('[data-detail]')
     await expect(map).toHaveAttribute('data-detail', 'far')

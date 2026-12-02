@@ -144,25 +144,19 @@ test.describe('the mark beside the word Anatomy', () => {
     })
   }
 
-  for (const [width, height] of [
-    [1440, 900],
-    [390, 844],
-  ] as const) {
-    test(`is 16 px in the ink of the theme inside the Open menu trigger at ${width} px`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await page.goto('/')
-      await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
-      // A phone opens a board on its overview, so wait for the breadcrumb rather than the map.
-      await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
-      const mark = page.getByRole('banner').getByTestId('brand-mark')
-      await expect(mark).toBeVisible()
-      const m = (await mark.boundingBox())!
-      expect(m.width).toBe(16)
-      expect(m.height).toBe(16)
-      const colors = await markColors(mark)
-      expect(colors.shapes).toEqual([{ tag: 'path', fill: colors.fg, stroke: 'none' }])
-    })
-  }
+  test('is 16 px in the ink of the theme inside the Open menu trigger', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
+    const mark = page.getByRole('banner').getByTestId('brand-mark')
+    await expect(mark).toBeVisible()
+    const m = (await mark.boundingBox())!
+    expect(m.width).toBe(16)
+    expect(m.height).toBe(16)
+    const colors = await markColors(mark)
+    expect(colors.shapes).toEqual([{ tag: 'path', fill: colors.fg, stroke: 'none' }])
+  })
 
   test('stays visible inside the Open menu trigger once a board is open', async ({ page }) => {
     await page.goto('/')

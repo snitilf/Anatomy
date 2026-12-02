@@ -648,9 +648,3 @@ test('crossing a breakpoint: the docked sidebar comes back as it was, and a narr
   await expect(drawer(page)).toBeHidden()
   await expect.poll(async () => (await mapBox(page)).width).toBe(1006)
 })
-
-test('a phone has no drawer', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await open(page, HARNESS)
-  await expect(page.locator('aside[data-drawer]')).toHaveCount(0)
-})

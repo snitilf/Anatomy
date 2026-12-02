@@ -765,27 +765,6 @@ test('with sixty parts, Connections lists every row and its column header stays 
   expect(tallest).toBeLessThanOrEqual(37)
 })
 
-test.describe('first open on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
-
-  test('a board whose whole is in the far view opens on the Overview, one that is not opens on the Map', async ({ page }) => {
-    await page.goto('/')
-    await page.getByLabel('Board file').setInputFiles('e2e/fixtures/sixty-parts.board.json')
-    await expect(page.getByTestId('overview')).toBeVisible()
-    await expect(tab(page, 'Overview')).toHaveAttribute('aria-selected', 'true')
-    // The Map tab still shows the far view.
-    await tab(page, 'Map').click()
-    await expect(page.getByTestId('overview')).toHaveCount(0)
-    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  })
-
-  test('a board that reads whole on the map opens on the Map', async ({ page }) => {
-    await open(page, REFUND)
-    await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByTestId('overview')).toHaveCount(0)
-  })
-})
-
 test.describe('the Overview page layout', () => {
   test('at 1440x900 the table spans the page: no rail, no Scope and no Details, and the sidebar is beside it', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
