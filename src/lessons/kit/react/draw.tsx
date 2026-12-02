@@ -1,6 +1,5 @@
 import * as React from "react";
-import { pathOf, type Flat, type KeyMark, type LegendKey, type LineTone, type SolidPaths, type Tone } from "../iso-kit";
-import { Stage } from "./live";
+import { type Flat, type KeyMark, type LegendKey, type LineTone, type SolidPaths, type Tone } from "../iso-kit";
 
 interface SolidProps {
   paths: SolidPaths;
@@ -55,33 +54,9 @@ export function Line({ d, tone = "lo", dotted = false, dashed = false, flow = fa
   );
 }
 
-interface WireProps {
-  from: Flat;
-  to: Flat;
-  via?: Flat[];
-  tone?: LineTone;
-  dotted?: boolean;
-  dashed?: boolean;
-  flow?: boolean;
-  ends?: "both" | "from" | "to" | "none";
-  size?: number;
-}
-
-/** Shared by every call that gives no extra points or keys, so an omitted prop is the same value on each render. */
-const NO_POINTS: Flat[] = [];
 const NO_KEYS: LegendKey[] = [];
 
 const tenth = (value: number) => Math.round(value * 10) / 10;
-
-export function Wire({ from, to, via = NO_POINTS, tone = "lo", dotted = false, dashed = false, flow = false, ends = "both", size = 1.2 }: WireProps) {
-  return (
-    <g className="iso-wire" data-tone={tone}>
-      <Line d={pathOf([from, ...via, to])} tone={tone} dotted={dotted} dashed={dashed} flow={flow} />
-      {ends === "both" || ends === "from" ? <circle className="iso-wire-end" cx={tenth(from[0])} cy={tenth(from[1])} r={size} /> : null}
-      {ends === "both" || ends === "to" ? <circle className="iso-wire-end" cx={tenth(to[0])} cy={tenth(to[1])} r={size} /> : null}
-    </g>
-  );
-}
 
 export function Dots({ points, size = 0.5, tone = "mid", pulse = false }: { points: Array<Flat | [number, number, number]>; size?: number; tone?: Tone; pulse?: boolean }) {
   return (
@@ -118,24 +93,6 @@ export function FaceText({
     <text className="iso-face-text" data-tone={tone} transform={transform} fontSize={size} textAnchor={anchor}>
       {children}
     </text>
-  );
-}
-
-interface IsoFigureProps {
-  width: number;
-  height: number;
-  label: string;
-  className?: string;
-  children: React.ReactNode;
-}
-
-export function IsoFigure({ width, height, label, className, children }: IsoFigureProps) {
-  return (
-    <Stage className={className ? `iso-stage ${className}` : "iso-stage"}>
-      <svg className="iso-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} focusable="false">
-        {children}
-      </svg>
-    </Stage>
   );
 }
 

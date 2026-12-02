@@ -259,26 +259,6 @@ export function Cited({ source }: { source: Source }) {
   )
 }
 
-/** The first few entries, and a button for the rest. */
-export function ShortList({ items, first = 2 }: { items: readonly string[]; first?: number }) {
-  const [all, setAll] = useState(false)
-  const rest = items.length - first
-  return (
-    <>
-      <ul className={styles.plainList}>
-        {(all ? items : items.slice(0, first)).map((text, i) => (
-          <li key={i}>{text}</li>
-        ))}
-      </ul>
-      {rest > 0 && (
-        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? 'Show less' : `Show ${rest} more`}
-        </button>
-      )}
-    </>
-  )
-}
-
 /** A destructive action at the end of a view: plain words in the danger color. */
 export function DangerButton({ icon: Icon, onClick, children }: { icon: LucideIcon; onClick: () => void; children: ReactNode }) {
   return (

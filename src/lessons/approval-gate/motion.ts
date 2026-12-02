@@ -103,7 +103,6 @@ export const isStepped = (channel: Channel) => STEPPED.has(channel)
 export type CardRest = 'home' | 'lockout' | 'gate' | 'ledger'
 
 const REACH: Record<CardRest, number> = { home: 0, lockout: REACH_LOCK, gate: REACH_GATE, ledger: REACH_LEDGER }
-export const reachFor = (rest: CardRest) => REACH[rest]
 
 /** Where the card rests after an event: against its blocker after a send that was blocked, at home otherwise. */
 export function restFor(event: LessonEvent, state: LessonState): CardRest {

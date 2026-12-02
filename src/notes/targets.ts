@@ -6,15 +6,6 @@ export function encodeTarget(target: Target): string {
   return target.type === 'board' ? 'board' : `${target.type}:${target.id}`
 }
 
-export function decodeTarget(value: string): Target | undefined {
-  if (value === 'board') return { type: 'board' }
-  const colon = value.indexOf(':')
-  if (colon < 0) return undefined
-  const type = value.slice(0, colon)
-  const id = value.slice(colon + 1)
-  return type === 'component' || type === 'relationship' ? { type, id } : undefined
-}
-
 export function sameTarget(a: Target, b: Target): boolean {
   return encodeTarget(a) === encodeTarget(b)
 }
