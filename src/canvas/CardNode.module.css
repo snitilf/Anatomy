@@ -25,7 +25,7 @@
 }
 
 .card:hover {
-  border-color: color-mix(in srgb, var(--fg) 52%, transparent);
+  border-color: var(--fg-3);
 }
 
 /* A held card lifts. The shadow is fixed, so nothing is animated while it moves. */
