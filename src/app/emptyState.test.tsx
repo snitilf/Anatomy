@@ -159,33 +159,42 @@ describe('the start steps and folder support', () => {
   })
 })
 
-describe('the first example', () => {
-  const first = EXAMPLES[0]!
-  const firstWalk = (byFile.get(first.fileName)!.scenarios as { title: string; steps: unknown[] }[])[0]!
+const walksOf = (example: { fileName: string }) => byFile.get(example.fileName)!.scenarios as { title: string; steps: unknown[] }[]
+const playName = (example: { title: string }) => `Play the first walkthrough of ${example.title}`
 
-  it('offers to play its first walkthrough, and only the first example does', () => {
+describe('the examples', () => {
+  const first = EXAMPLES[0]!
+  const firstWalk = walksOf(first)[0]!
+
+  it('offers to play the first walkthrough of every example that has one, each under its own name', () => {
     render(<App />)
     const main = within(screen.getByRole('main'))
-    const offers = main.getAllByRole('button', { name: 'Play the first walkthrough' })
-    expect(offers).toHaveLength(1)
-    // It sits in the first example's card, beside the button that opens it.
-    const card = main.getByRole('button', { name: first.title })
-    expect(offers[0]!.closest('li')).toBe(card.closest('li'))
-    // Never a button inside a button.
-    expect(card.contains(offers[0]!)).toBe(false)
+    const offers = main.getAllByRole('button', { name: /^Play the first walkthrough of / })
+    expect(offers).toHaveLength(3)
+    expect(EXAMPLES.every((example) => walksOf(example).length > 0)).toBe(true)
+    expect(offers.map((offer) => offer.getAttribute('aria-label'))).toEqual(EXAMPLES.map(playName))
+    for (const example of EXAMPLES) {
+      // It sits in its own example's card, beside the button that opens it.
+      const card = main.getByRole('button', { name: example.title })
+      const offer = main.getByRole('button', { name: playName(example) })
+      expect(offer.closest('li')).toBe(card.closest('li'))
+      // Never a button inside a button.
+      expect(card.contains(offer)).toBe(false)
+    }
   })
 
-  it('says Play on screen, beside the counts it plays, and names the walkthrough for a screen reader', () => {
+  it('says Play on screen, beside the counts it plays, and names the example for a screen reader', () => {
     render(<App />)
-    const offer = within(screen.getByRole('main')).getByRole('button', { name: 'Play the first walkthrough' })
-    expect(offer).toHaveTextContent(/^Play$/)
+    for (const example of EXAMPLES) {
+      expect(within(screen.getByRole('main')).getByRole('button', { name: playName(example) })).toHaveTextContent(/^Play$/)
+    }
   })
 
   it('plays nothing when the example could not load, so opening it later opens it still', async () => {
     const load = vi.spyOn(first, 'load').mockRejectedValueOnce(new Error('gone'))
     try {
       render(<App />)
-      fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Play the first walkthrough' }))
+      fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: playName(first) }))
       expect(await screen.findByText('Could not load that example.')).toBeInTheDocument()
       fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: first.title }))
       await screen.findByTestId('inspector')
@@ -199,7 +208,7 @@ describe('the first example', () => {
   it('plays nothing when the card is opened after Play, before the example has loaded', async () => {
     render(<App />)
     const main = within(screen.getByRole('main'))
-    fireEvent.click(main.getByRole('button', { name: 'Play the first walkthrough' }))
+    fireEvent.click(main.getByRole('button', { name: playName(first) }))
     fireEvent.click(main.getByRole('button', { name: first.title }))
     await screen.findByTestId('inspector')
     await mapLoaded()
@@ -208,10 +217,18 @@ describe('the first example', () => {
 
   it('opens the example and plays its first walkthrough from step 1, with focus on Next', async () => {
     render(<App />)
-    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Play the first walkthrough' }))
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: playName(first) }))
     const bar = await screen.findByRole('region', { name: `Walkthrough: ${firstWalk.title}` })
     expect(within(bar).getByText(`Step 1 of ${firstWalk.steps.length}`)).toBeInTheDocument()
     await waitFor(() => expect(within(bar).getByRole('button', { name: 'Next' })).toHaveFocus())
+  })
+
+  it.each(EXAMPLES.map((example) => [example.title, example] as const))('opens %s and plays its own first walkthrough', async (_, example) => {
+    render(<App />)
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: playName(example) }))
+    const walk = walksOf(example)[0]!
+    const bar = await screen.findByRole('region', { name: `Walkthrough: ${walk.title}` })
+    expect(within(bar).getByText(`Step 1 of ${walk.steps.length}`)).toBeInTheDocument()
   })
 })
 

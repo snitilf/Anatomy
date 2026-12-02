@@ -3,9 +3,9 @@ import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 
 const EXAMPLES = [
-  { id: 'claude-code', name: /How the Claude Code harness works/, title: 'How the Claude Code harness works' },
-  { id: 'anatomy', name: /Anatomy itself/, title: 'Anatomy: how a board becomes a map' },
-  { id: 'llm', name: /How a large language model like Opus 5.5 works/, title: 'How a large language model like Opus 5.5 works' },
+  { id: 'claude-code', name: /^How the Claude Code harness works$/, title: 'How the Claude Code harness works' },
+  { id: 'anatomy', name: /^Anatomy itself$/, title: 'Anatomy: how a board becomes a map' },
+  { id: 'llm', name: /^How a large language model like Opus 5.5 works$/, title: 'How a large language model like Opus 5.5 works' },
 ]
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })

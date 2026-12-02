@@ -7,7 +7,7 @@ const PHONE = { width: 390, height: 844 }
 async function openHarness(page: Page) {
   await page.setViewportSize(DESKTOP)
   await page.goto('/')
-  await page.getByRole('button', { name: /How the Claude Code harness works/ }).click()
+  await page.getByRole('button', { name: /^How the Claude Code harness works$/ }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
 }
 

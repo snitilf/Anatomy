@@ -267,7 +267,7 @@ test('the Map tab left edge stays pixel-identical across selections, views, exam
   expect(await mapLeft()).toBe(baseline)
 
   // All three built-in examples, opened through the Open menu.
-  for (const name of [/How the Claude Code harness works/, /Anatomy itself/, /How a large language model/]) {
+  for (const name of [/^How the Claude Code harness works$/, /^Anatomy itself$/, /^How a large language model like Opus 5.5 works$/]) {
     await page.getByRole('banner').getByTestId('brand-mark').click()
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
