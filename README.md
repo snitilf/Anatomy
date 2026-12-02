@@ -115,6 +115,7 @@ To try Anatomy without installing anything, open the [hosted copy](https://sniti
 It is the same app, but it has no local server: in a browser with no folder picker it opens a single board file.
 The page loads only its own files, and your work stays in your browser or in your folder.
 See [the hosted copy](docs/architecture.md#the-hosted-copy) for what it does.
+In Chrome or Edge, use the install button in the address bar to open the hosted copy in a window of its own.
 
 ## The anatomy tool
 

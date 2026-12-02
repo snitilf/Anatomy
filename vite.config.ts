@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import { anatomyBridge } from './scripts/lib/bridge.ts'
 import { anatomyCli } from './scripts/lib/cliBundle.ts'
 import { contentSecurityPolicy } from './scripts/lib/csp.ts'
+import { fontPreload } from './scripts/lib/fontPreload.ts'
 
 // `.test.ts` files that read or write a DOM global, or import a module that does. Everything else under `.test.ts` runs in plain Node.
 // A new `.test.ts` file that needs a DOM fails in Node with a ReferenceError. Add its path here then.
@@ -30,7 +31,7 @@ export default defineConfig({
   // The dev server ignores this value and serves from the root.
   base: './',
   // anatomyCli bundles the `anatomy` tool that the app writes into a project as `.anatomy/anatomy.mjs`.
-  plugins: [react(), anatomyCli(), contentSecurityPolicy(), anatomyBridge()],
+  plugins: [react(), anatomyCli(), contentSecurityPolicy(), fontPreload(), anatomyBridge()],
   // `cors: false` turns off the CORS middleware of Vite. By default it answers a preflight and sends `Access-Control-Allow-Origin` to any
   // localhost origin, and the bridge must never send an `Access-Control-*` header (see scripts/release/bridge.mjs).
   server: { host: '127.0.0.1', strictPort: true, cors: false },

@@ -127,6 +127,7 @@ function fakeBuild(parent: string) {
   writeFileSync(join(parent, 'dist', 'index.html'), PAGE)
   writeFileSync(join(parent, 'dist', 'assets', 'app.js'), 'export {}')
   writeFileSync(join(parent, 'dist', 'assets', 'font.woff2'), 'font')
+  writeFileSync(join(parent, 'dist', 'manifest.webmanifest'), '{}')
   writeFileSync(join(parent, 'secret.txt'), 'outside the build')
 }
 
@@ -187,7 +188,7 @@ describe('scripts/release/serve.mjs', () => {
     return { url, stop: () => void child.kill() }
   }
 
-  it('serves the page, a script, and a font with their types, on the loopback address', async () => {
+  it('serves the page, a script, a font, and the install manifest with their types, on the loopback address', async () => {
     const server = await start()
     try {
       const page = await fetch(`${server.url}/`)
@@ -196,6 +197,7 @@ describe('scripts/release/serve.mjs', () => {
       expect(await page.text()).toContain('<title>Anatomy</title>')
       expect((await fetch(`${server.url}/assets/app.js`)).headers.get('content-type')).toContain('text/javascript')
       expect((await fetch(`${server.url}/assets/font.woff2`)).headers.get('content-type')).toBe('font/woff2')
+      expect((await fetch(`${server.url}/manifest.webmanifest`)).headers.get('content-type')).toBe('application/manifest+json')
     } finally {
       server.stop()
     }

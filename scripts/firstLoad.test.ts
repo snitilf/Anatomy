@@ -21,6 +21,7 @@ const FIRST_SCRIPT_BUDGET = 920_000
 
 let entry: Rolldown.OutputChunk
 let chunks: Rolldown.OutputChunk[]
+let assets: Rolldown.OutputAsset[]
 
 beforeAll(async () => {
   // Vitest sets NODE_ENV to test, and React then ships its larger development build. The budget is for what the user gets.
@@ -35,6 +36,7 @@ beforeAll(async () => {
   }
   const outputs = Array.isArray(result) ? result : [result]
   chunks = outputs.flatMap((o) => o.output).filter((c): c is Rolldown.OutputChunk => c.type === 'chunk')
+  assets = outputs.flatMap((o) => o.output).filter((c): c is Rolldown.OutputAsset => c.type === 'asset')
   const found = chunks.find((c) => c.isEntry)
   if (!found) throw new Error('The build has no entry chunk.')
   entry = found
@@ -205,5 +207,34 @@ describe('the first script', () => {
     const atStart = [...loadedAtStart()].map((name) => chunks.find((c) => c.fileName === name)).filter((c) => c !== undefined)
     const bytes = [entry, ...atStart].reduce((sum, chunk) => sum + Buffer.byteLength(chunk.code), 0)
     expect(bytes, `the page loads ${bytes} bytes of script at start`).toBeLessThanOrEqual(FIRST_SCRIPT_BUDGET)
+  })
+})
+
+describe('the font preload', () => {
+  const page = () => String(assets.find((a) => a.fileName === 'index.html')?.source ?? '')
+  const preloads = () => page().match(/<link\b[^>]*\brel="preload"[^>]*>/g) ?? []
+
+  it('is exactly one, for a font, with crossorigin', () => {
+    const links = preloads()
+    expect(links).toHaveLength(1)
+    expect(links[0]).toContain('as="font"')
+    expect(links[0]).toContain('type="font/woff2"')
+    expect(links[0]).toMatch(/\bcrossorigin\b/)
+  })
+
+  it('points at the Latin file of Inter that the style sheet loads, and the file is in the build', () => {
+    const href = preloads()[0]!.match(/href="([^"]+)"/)![1]!
+    // Relative to the page, like every other file the page asks for.
+    expect(href).toMatch(/^\.\/assets\/inter-latin-wght-normal-[^/]+\.woff2$/)
+    const file = href.slice(2)
+    expect(
+      assets.some((a) => a.fileName === file),
+      `${file} is not in the build`,
+    ).toBe(true)
+    const css = assets.filter((a) => a.fileName.endsWith('.css')).map((a) => String(a.source))
+    expect(
+      css.some((text) => text.includes(file.slice('assets/'.length))),
+      'the style sheet does not load it',
+    ).toBe(true)
   })
 })
