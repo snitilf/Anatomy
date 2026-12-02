@@ -82,13 +82,13 @@ function unavailable(cause?: unknown): StorageError {
   })
 }
 
-export async function openStore(factory: IDBFactory | undefined = typeof indexedDB === 'undefined' ? undefined : indexedDB): Promise<BoardStore> {
+export async function openStore(factory: Pick<IDBFactory, 'open'> | undefined = typeof indexedDB === 'undefined' ? undefined : indexedDB): Promise<BoardStore> {
   if (!factory) throw unavailable()
   const db = await openDatabase(DB_NAME, factory)
   return createStore(db)
 }
 
-function openDatabase(name: string, factory: IDBFactory): Promise<IDBDatabase> {
+function openDatabase(name: string, factory: Pick<IDBFactory, 'open'>): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let request: IDBOpenDBRequest
     try {
