@@ -75,6 +75,25 @@ test('the icon of the page loads from under the subpath', async ({ page, request
   expect((await request.get(`${origin}/favicon.svg`)).status()).toBe(404)
 })
 
+test('the install manifest and its icons load from under the subpath, with the right types', async ({ page, request }) => {
+  await page.goto(`${origin}${SUBPATH}`)
+  const href = await page.locator('link[rel="manifest"]').evaluate((el: HTMLLinkElement) => el.href)
+  expect(href).toBe(`${origin}${SUBPATH}manifest.webmanifest`)
+  const response = await request.get(href)
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toContain('application/manifest+json')
+  const manifest = (await response.json()) as { start_url: string; scope: string; icons: { src: string }[] }
+  // Both are resolved against the manifest, so under the subpath they land on the subpath and not on the site root.
+  expect(new URL(manifest.start_url, href).href).toBe(`${origin}${SUBPATH}`)
+  expect(new URL(manifest.scope, href).href).toBe(`${origin}${SUBPATH}`)
+  expect(manifest.icons.length).toBeGreaterThanOrEqual(2)
+  for (const icon of manifest.icons) {
+    const file = await request.get(new URL(icon.src, href).href)
+    expect(file.status(), icon.src).toBe(200)
+    expect(file.headers()['content-type']).toBe('image/png')
+  }
+})
+
 for (const example of EXAMPLES) {
   test(`opens ${example.title} under the subpath with no error, no violation, and no request outside it`, async ({ page }) => {
     const seen = watch(page)
