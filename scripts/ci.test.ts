@@ -13,7 +13,11 @@ function jobsOf(workflow: string): Map<string, string> {
   return jobs
 }
 
+const main = readFileSync(join(root, '.github/workflows/main.yml'), 'utf8')
+const release = readFileSync(join(root, '.github/workflows/release.yml'), 'utf8')
+
 const jobs = jobsOf(ci)
+const mainJobs = jobsOf(main)
 const job = (name: string) => jobs.get(name) ?? `MISSING JOB ${name}`
 
 /**
@@ -33,7 +37,7 @@ const SHARD_WEIGHTS_CHECKED_WITH = '1.65.1'
 
 describe('the CI workflow', () => {
   it('has the jobs that the required checks and the shards need', () => {
-    expect([...jobs.keys()].sort()).toEqual(['check', 'e2e', 'e2e-browsers', 'e2e-shard', 'performance', 'static', 'unit'])
+    expect([...jobs.keys()].sort()).toEqual(['check', 'e2e', 'e2e-browsers', 'e2e-shard', 'mark', 'performance', 'static', 'unit'])
   })
 
   it('keeps check and e2e as gates that run even when a job before them failed, and pass only when it passed', () => {
@@ -164,6 +168,65 @@ describe('the CI workflow', () => {
     expect(text).toContain(`image: mcr.microsoft.com/playwright:v${pkg.devDependencies['@playwright/test']}-noble`)
     expect(text).not.toMatch(/playwright install/)
     expect(text).toMatch(/^ {4}timeout-minutes: 5$/m)
+  })
+})
+
+describe('the workflow for main', () => {
+  const known = mainJobs.get('known') ?? 'MISSING JOB known'
+  const caller = mainJobs.get('ci') ?? 'MISSING JOB ci'
+
+  it('has the jobs known and ci, and nothing else', () => {
+    expect([...mainJobs.keys()].sort()).toEqual(['ci', 'known'])
+  })
+
+  it('starts on a push to main, and CI itself no longer does, but still starts on a pull request and when another workflow calls it', () => {
+    expect(main).toMatch(/^on:\n {2}push:\n {4}branches: \[main\]\n/m)
+    expect(ci).not.toMatch(/^ {2}push:/m)
+    expect(ci).toMatch(/^ {2}pull_request:/m)
+    expect(ci).toMatch(/^ {2}workflow_call:/m)
+  })
+
+  it('writes the mark only after check and e2e passed, with no condition of its own', () => {
+    // A mark that is written when a job failed would let main skip tests that did not pass.
+    expect(job('mark')).toMatch(/needs: \[check, e2e\]\n/)
+    expect(job('mark')).not.toMatch(/\bif:/)
+    expect(job('mark')).toMatch(/name: green-\$\{\{ env\.TREE \}\}\n/)
+    expect(job('mark')).toMatch(/retention-days: 7\n/)
+  })
+
+  it('looks for the mark with the script, which fails closed, and runs CI when the lookup did not say green', () => {
+    expect(known).toMatch(/- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n/)
+    expect(known.indexOf('actions/checkout')).toBeLessThan(known.indexOf('known-tree.sh'))
+    expect(known).toMatch(/id: lookup\n {8}continue-on-error: true\n/)
+    expect(known).toMatch(/run: bash \.github\/scripts\/known-tree\.sh\n/)
+    expect(known).toMatch(/REPOSITORY_ID: \$\{\{ github\.repository_id \}\}/)
+    expect(known).toMatch(/green: \$\{\{ steps\.lookup\.outputs\.green \}\}/)
+    expect(caller).toMatch(/needs: known\n/)
+    expect(caller).toContain("if: ${{ !cancelled() && needs.known.outputs.green != 'true' }}")
+    expect(caller).toMatch(/uses: \.\/\.github\/workflows\/ci\.yml\n/)
+  })
+
+  it('gives the lookup a short time limit and read access only', () => {
+    const minutes = Number(/^ {4}timeout-minutes: (\d+)$/m.exec(known)?.[1])
+    expect(minutes).toBeGreaterThan(0)
+    expect(minutes).toBeLessThanOrEqual(5)
+    expect(main).toMatch(/^permissions:\n {2}contents: read\n/m)
+    expect(known).not.toMatch(/: write/)
+  })
+
+  it('pins every action by a full commit hash', () => {
+    const uses = [...main.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim()).filter((line) => !line.startsWith('./'))
+    expect(uses.length).toBeGreaterThan(0)
+    for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+  })
+
+  it('has no concurrency group, because the group of ci.yml is the same one and would cancel the run', () => {
+    expect(main).not.toMatch(/^\s*concurrency:/m)
+  })
+
+  it('leaves the release workflow calling CI directly, so a tag always runs every job', () => {
+    expect(release).toMatch(/^ {2}ci:\n {4}needs: tag\n {4}uses: \.\/\.github\/workflows\/ci\.yml\n/m)
+    expect(release).not.toMatch(/known|main\.yml/)
   })
 })
 

@@ -1,0 +1,39 @@
+name: Main
+
+# Runs on a push to main. CI itself no longer starts on a push to main: this workflow runs it only when the tree of the new commit has no mark.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# This workflow has no concurrency group on purpose. ci.yml has its own, and the same group in both would cancel the run.
+jobs:
+  # Asks whether the tree of the new commit already passed. The tree hash covers every tracked file: the code, the tests, the lockfile and the workflows.
+  # A squash merge of an up-to-date pull request has the tree that the last run of the pull request tested, so nothing is left to test.
+  # Any failure in this job means "not known", and the CI jobs run. A tag never comes here: the release workflow calls ci.yml itself.
+  known:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      green: ${{ steps.lookup.outputs.green }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - name: Look up the tree
+        id: lookup
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+        run: bash .github/scripts/known-tree.sh
+
+  ci:
+    needs: known
+    if: ${{ !cancelled() && needs.known.outputs.green != 'true' }}
+    uses: ./.github/workflows/ci.yml
