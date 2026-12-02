@@ -1,0 +1,625 @@
+{
+  "feedback": {
+    "format": "anatomy-feedback",
+    "schemaVersion": 1,
+    "id": "feedback-golden",
+    "boardId": "03-forty",
+    "baseRevision": 1,
+    "createdAt": "2026-05-02T09:00:00.000Z",
+    "items": [
+      {
+        "id": "note-board1",
+        "type": "question",
+        "text": "What is this board for?",
+        "about": {
+          "type": "board"
+        },
+        "snapshot": {
+          "type": "board",
+          "title": "40 components",
+          "goal": "Many parts."
+        }
+      },
+      {
+        "id": "note-part01",
+        "type": "note",
+        "text": "Why this part?",
+        "about": {
+          "type": "component",
+          "id": "c-1",
+          "label": "Component number 1 label"
+        },
+        "snapshot": {
+          "type": "component",
+          "label": "Component number 1 label",
+          "summary": "Summary for part 1."
+        }
+      },
+      {
+        "id": "note-line01",
+        "type": "question",
+        "text": "Why this line?",
+        "about": {
+          "type": "relationship",
+          "id": "r-0",
+          "label": "step 1 output",
+          "from": "c-1",
+          "to": "c-2"
+        },
+        "snapshot": {
+          "type": "relationship",
+          "label": "step 1 output",
+          "kind": "calls",
+          "from": "Component number 1 label",
+          "to": "Component number 2 label"
+        }
+      },
+      {
+        "id": "link-aaaaa1",
+        "type": "link",
+        "from": {
+          "type": "component",
+          "id": "c-3",
+          "label": "Component number 3 label"
+        },
+        "to": {
+          "type": "new-part",
+          "id": "part-audit1",
+          "label": "Audit log"
+        },
+        "label": "writes"
+      },
+      {
+        "id": "link-aaaaa2",
+        "type": "link",
+        "from": {
+          "type": "component",
+          "id": "c-1",
+          "label": "Component number 1 label"
+        },
+        "to": {
+          "type": "component",
+          "id": "c-3",
+          "label": "Component number 3 label"
+        },
+        "label": "should call"
+      },
+      {
+        "id": "mark-ring01",
+        "type": "shape",
+        "shape": "ellipse",
+        "note": "This one.",
+        "encloses": [
+          {
+            "type": "component",
+            "id": "c-1",
+            "label": "Component number 1 label"
+          }
+        ],
+        "touches": [
+          {
+            "type": "relationship",
+            "id": "r-0",
+            "label": "step 1 output",
+            "from": "c-1",
+            "to": "c-2"
+          },
+          {
+            "type": "relationship",
+            "id": "x-0",
+            "label": "skip 0",
+            "from": "c-1",
+            "to": "c-6"
+          }
+        ]
+      },
+      {
+        "id": "mark-box001",
+        "type": "shape",
+        "shape": "rect",
+        "encloses": [
+          {
+            "type": "component",
+            "id": "c-2",
+            "label": "Component number 2 label"
+          },
+          {
+            "type": "component",
+            "id": "c-3",
+            "label": "Component number 3 label"
+          },
+          {
+            "type": "component",
+            "id": "c-5",
+            "label": "Component number 5 label"
+          },
+          {
+            "type": "component",
+            "id": "c-11",
+            "label": "Component number 11 label"
+          },
+          {
+            "type": "component",
+            "id": "c-14",
+            "label": "Component number 14 label"
+          },
+          {
+            "type": "component",
+            "id": "c-17",
+            "label": "Component number 17 label"
+          },
+          {
+            "type": "component",
+            "id": "c-23",
+            "label": "Component number 23 label"
+          },
+          {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          },
+          {
+            "type": "relationship",
+            "id": "r-1",
+            "label": "step 2 output",
+            "from": "c-2",
+            "to": "c-3"
+          },
+          {
+            "type": "relationship",
+            "id": "r-5",
+            "label": "step 6 output",
+            "from": "c-6",
+            "to": "c-7"
+          },
+          {
+            "type": "relationship",
+            "id": "r-8",
+            "label": "step 9 output",
+            "from": "c-9",
+            "to": "c-10"
+          },
+          {
+            "type": "relationship",
+            "id": "r-10",
+            "label": "step 11 output",
+            "from": "c-11",
+            "to": "c-12"
+          },
+          {
+            "type": "relationship",
+            "id": "r-12",
+            "label": "step 13 output",
+            "from": "c-13",
+            "to": "c-14"
+          },
+          {
+            "type": "relationship",
+            "id": "r-15",
+            "label": "step 16 output",
+            "from": "c-16",
+            "to": "c-17"
+          },
+          {
+            "type": "relationship",
+            "id": "r-20",
+            "label": "step 21 output",
+            "from": "c-21",
+            "to": "c-22"
+          },
+          {
+            "type": "relationship",
+            "id": "r-21",
+            "label": "step 22 output",
+            "from": "c-22",
+            "to": "c-23"
+          },
+          {
+            "type": "relationship",
+            "id": "r-22",
+            "label": "step 23 output",
+            "from": "c-23",
+            "to": "c-24"
+          },
+          {
+            "type": "relationship",
+            "id": "r-34",
+            "label": "step 35 output",
+            "from": "c-35",
+            "to": "c-36"
+          },
+          {
+            "type": "relationship",
+            "id": "x-9",
+            "label": "skip 9",
+            "from": "c-10",
+            "to": "c-15"
+          },
+          {
+            "type": "relationship",
+            "id": "x-30",
+            "label": "skip 30",
+            "from": "c-31",
+            "to": "c-36"
+          }
+        ],
+        "touches": [
+          {
+            "type": "component",
+            "id": "c-26",
+            "label": "Component number 26 label"
+          },
+          {
+            "type": "component",
+            "id": "c-29",
+            "label": "Component number 29 label"
+          },
+          {
+            "type": "relationship",
+            "id": "r-0",
+            "label": "step 1 output",
+            "from": "c-1",
+            "to": "c-2"
+          },
+          {
+            "type": "relationship",
+            "id": "r-2",
+            "label": "step 3 output",
+            "from": "c-3",
+            "to": "c-4"
+          },
+          {
+            "type": "relationship",
+            "id": "r-3",
+            "label": "step 4 output",
+            "from": "c-4",
+            "to": "c-5"
+          },
+          {
+            "type": "relationship",
+            "id": "r-4",
+            "label": "step 5 output",
+            "from": "c-5",
+            "to": "c-6"
+          },
+          {
+            "type": "relationship",
+            "id": "r-9",
+            "label": "step 10 output",
+            "from": "c-10",
+            "to": "c-11"
+          },
+          {
+            "type": "relationship",
+            "id": "r-13",
+            "label": "step 14 output",
+            "from": "c-14",
+            "to": "c-15"
+          },
+          {
+            "type": "relationship",
+            "id": "r-16",
+            "label": "step 17 output",
+            "from": "c-17",
+            "to": "c-18"
+          },
+          {
+            "type": "relationship",
+            "id": "r-24",
+            "label": "step 25 output",
+            "from": "c-25",
+            "to": "c-26"
+          },
+          {
+            "type": "relationship",
+            "id": "r-25",
+            "label": "step 26 output",
+            "from": "c-26",
+            "to": "c-27"
+          },
+          {
+            "type": "relationship",
+            "id": "r-27",
+            "label": "step 28 output",
+            "from": "c-28",
+            "to": "c-29"
+          },
+          {
+            "type": "relationship",
+            "id": "x-0",
+            "label": "skip 0",
+            "from": "c-1",
+            "to": "c-6"
+          }
+        ]
+      },
+      {
+        "id": "mark-trace1",
+        "type": "drawing",
+        "encloses": [],
+        "touches": [
+          {
+            "type": "relationship",
+            "id": "r-0",
+            "label": "step 1 output",
+            "from": "c-1",
+            "to": "c-2"
+          },
+          {
+            "type": "relationship",
+            "id": "r-11",
+            "label": "step 12 output",
+            "from": "c-12",
+            "to": "c-13"
+          },
+          {
+            "type": "relationship",
+            "id": "r-23",
+            "label": "step 24 output",
+            "from": "c-24",
+            "to": "c-25"
+          },
+          {
+            "type": "relationship",
+            "id": "r-35",
+            "label": "step 36 output",
+            "from": "c-36",
+            "to": "c-37"
+          },
+          {
+            "type": "relationship",
+            "id": "x-0",
+            "label": "skip 0",
+            "from": "c-1",
+            "to": "c-6"
+          }
+        ]
+      },
+      {
+        "id": "mark-loop01",
+        "type": "drawing",
+        "note": "Around the middle.",
+        "encloses": [],
+        "touches": []
+      },
+      {
+        "id": "mark-arrw01",
+        "type": "arrow",
+        "from": {
+          "type": "component",
+          "id": "c-2",
+          "label": "Component number 2 label"
+        },
+        "to": {
+          "type": "relationship",
+          "id": "r-0",
+          "label": "step 1 output",
+          "from": "c-1",
+          "to": "c-2",
+          "at": 0.4
+        }
+      },
+      {
+        "id": "mark-arrw02",
+        "type": "arrow",
+        "from": {
+          "type": "component",
+          "id": "c-3",
+          "label": "Component number 3 label"
+        },
+        "to": {
+          "type": "point"
+        }
+      },
+      {
+        "id": "mark-arrw03",
+        "type": "arrow",
+        "from": {
+          "type": "new-part",
+          "id": "part-audit1",
+          "label": "Audit log"
+        },
+        "to": {
+          "type": "component",
+          "id": "c-3",
+          "label": "Component number 3 label"
+        }
+      },
+      {
+        "id": "mark-arrw04",
+        "type": "arrow",
+        "note": "Nothing here.",
+        "from": {
+          "type": "point"
+        },
+        "to": {
+          "type": "point"
+        }
+      },
+      {
+        "id": "mark-stky01",
+        "type": "sticky",
+        "text": "Check this.",
+        "on": [
+          {
+            "type": "component",
+            "id": "c-3",
+            "label": "Component number 3 label"
+          }
+        ]
+      },
+      {
+        "id": "mark-text01",
+        "type": "text",
+        "text": "Here",
+        "on": [
+          {
+            "type": "component",
+            "id": "c-2",
+            "label": "Component number 2 label"
+          }
+        ]
+      },
+      {
+        "id": "part-audit1",
+        "type": "new-part",
+        "label": "Audit log",
+        "summary": "Keeps every send.",
+        "links": [
+          {
+            "id": "link-aaaaa1",
+            "direction": "from",
+            "part": {
+              "type": "component",
+              "id": "c-3",
+              "label": "Component number 3 label"
+            },
+            "label": "writes"
+          }
+        ],
+        "near": [
+          {
+            "type": "component",
+            "id": "c-2",
+            "label": "Component number 2 label"
+          },
+          {
+            "type": "component",
+            "id": "c-5",
+            "label": "Component number 5 label"
+          }
+        ]
+      },
+      {
+        "id": "edit-moved1",
+        "type": "reconnect",
+        "connection": {
+          "id": "r-0",
+          "label": "step 1 output",
+          "kind": "calls"
+        },
+        "was": {
+          "from": {
+            "type": "component",
+            "id": "c-1",
+            "label": "Component number 1 label"
+          },
+          "to": {
+            "type": "component",
+            "id": "c-2",
+            "label": "Component number 2 label"
+          }
+        },
+        "now": {
+          "from": {
+            "type": "component",
+            "id": "c-1",
+            "label": "Component number 1 label"
+          },
+          "to": {
+            "type": "new-part",
+            "id": "part-audit1",
+            "label": "Audit log"
+          }
+        }
+      }
+    ],
+    "withdrawn": []
+  },
+  "skipped": [],
+  "fresh": [
+    "note-board1",
+    "note-part01",
+    "note-line01",
+    "link-aaaaa1",
+    "link-aaaaa2",
+    "mark-ring01",
+    "mark-box001",
+    "mark-trace1",
+    "mark-loop01",
+    "mark-arrw01",
+    "mark-arrw02",
+    "mark-arrw03",
+    "mark-arrw04",
+    "mark-stky01",
+    "mark-text01",
+    "part-audit1",
+    "edit-moved1"
+  ],
+  "again": [],
+  "sent": {
+    "feedbackId": "feedback-golden",
+    "baseRevision": 1,
+    "at": "2026-05-02T09:00:00.000Z",
+    "items": [
+      {
+        "id": "note-board1",
+        "fingerprint": "07e38aa4614237"
+      },
+      {
+        "id": "note-part01",
+        "fingerprint": "0a59e3dd8f8359"
+      },
+      {
+        "id": "note-line01",
+        "fingerprint": "07e7f2162522f3"
+      },
+      {
+        "id": "link-aaaaa1",
+        "fingerprint": "0f5fbfa83a694a"
+      },
+      {
+        "id": "link-aaaaa2",
+        "fingerprint": "048839d3fadf86"
+      },
+      {
+        "id": "mark-ring01",
+        "fingerprint": "099132d64bf20a"
+      },
+      {
+        "id": "mark-box001",
+        "fingerprint": "1b982182705a57"
+      },
+      {
+        "id": "mark-trace1",
+        "fingerprint": "056b720a4173d0"
+      },
+      {
+        "id": "mark-loop01",
+        "fingerprint": "17798a2ff18e52"
+      },
+      {
+        "id": "mark-arrw01",
+        "fingerprint": "18a923660b48a2"
+      },
+      {
+        "id": "mark-arrw02",
+        "fingerprint": "14106492db3527"
+      },
+      {
+        "id": "mark-arrw03",
+        "fingerprint": "1538f69f52527a"
+      },
+      {
+        "id": "mark-arrw04",
+        "fingerprint": "102e263f41730b"
+      },
+      {
+        "id": "mark-stky01",
+        "fingerprint": "06a68dc2d5db9d"
+      },
+      {
+        "id": "mark-text01",
+        "fingerprint": "12e2c516e701c2"
+      },
+      {
+        "id": "part-audit1",
+        "fingerprint": "1c8b29fec00810"
+      },
+      {
+        "id": "edit-moved1",
+        "fingerprint": "1e465135494788"
+      }
+    ]
+  }
+}
