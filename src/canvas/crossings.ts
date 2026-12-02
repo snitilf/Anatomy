@@ -11,7 +11,9 @@ import {
   pillRect,
   placeLabel,
   roomAmongCards,
+  Pills,
   RunIndex,
+  textArea,
   wrap,
   type LabelContext,
   type ShownLabel,
@@ -114,12 +116,13 @@ export function checkLines(board: Board, rects: Readonly<Record<string, Rect>>, 
   const drawnLines = ends.filter((e) => routes.has(e.id))
   const index = new RunIndex()
   drawnLines.forEach((e, i) => index.add(i, routes.get(e.id)?.runs ?? []))
-  const taken: Rect[] = []
-  const roomy: Rect[] = []
+  const taken = new Pills()
+  const roomy = new Pills()
   const placed: ShownLabel[] = []
   const frame = boundsOf([...boxes, ...groups])
   const context: LabelContext = {
     cards: boxes,
+    areas: boxes.map(textArea),
     bands: groups.map(groupBand),
     taken,
     roomy,
@@ -146,8 +149,8 @@ export function checkLines(board: Board, rects: Readonly<Record<string, Rect>>, 
     }
     const room = roomAmongCards(spot, near)
     if (room < needed - 1e-6) cramped.push({ id: e.id, ...gapToOpen(spot, near, room, needed) })
-    taken.push(pillRect(spot, LABEL_GROWTH))
-    roomy.push(pillRect(spot, LABEL_ROOM))
+    taken.add(pillRect(spot, LABEL_GROWTH))
+    roomy.add(pillRect(spot, LABEL_ROOM))
     placed.push(spot)
   })
   return { crossings: countCrossings(lines), unplaced, cramped }

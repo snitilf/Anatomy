@@ -161,15 +161,27 @@ export class RunIndex {
   }
 }
 
+/** The pills placed so far, each with the margin that a check keeps from it, made once when the pill is added. */
+export class Pills {
+  readonly boxes: Rect[] = []
+  readonly wide: Rect[] = []
+  add(box: Rect): void {
+    this.boxes.push(box)
+    this.wide.push(inflate(box, 3))
+  }
+}
+
 /** What a label must keep off, besides the lines. */
 export interface LabelContext {
   cards: readonly Rect[]
+  /** `textArea` of each card, in the order of `cards`: made once with the context, not for each check. */
+  areas: readonly Rect[]
   /** The name band of every group. */
   bands: readonly Rect[]
   /** The pills placed so far, each with the room of `LABEL_GROWTH`. */
-  taken: readonly Rect[]
+  taken: Pills
   /** The same pills with the room of `LABEL_ROOM`, tried first when given. */
-  roomy?: readonly Rect[]
+  roomy?: Pills
   /** How much a new pill is grown, about its middle, before it is checked against `taken`. */
   grow?: number
   lines: RunIndex
@@ -212,10 +224,10 @@ export function labelFits(box: Rect, ctx: LabelContext, host?: Run): boolean {
 export function blocker(box: Rect, ctx: LabelContext, host?: Run): 'frame' | 'card' | 'band' | 'label' | 'line' | undefined {
   const f = ctx.frame
   if (f && (box.x < f.x || box.y < f.y || box.x + box.width > f.x + f.width || box.y + box.height > f.y + f.height)) return 'frame'
-  for (const c of ctx.cards) if (overlaps(box, textArea(c))) return 'card'
+  for (const a of ctx.areas) if (overlaps(box, a)) return 'card'
   for (const b of ctx.bands) if (overlaps(box, b)) return 'band'
   const grown = ctx.grow && ctx.grow !== 1 ? scaled(box, ctx.grow) : box
-  for (const t of ctx.taken) if (overlaps(grown, inflate(t, 3))) return 'label'
+  for (const t of ctx.taken.wide) if (overlaps(grown, t)) return 'label'
   return ctx.lines.hits(inflate(box, 2), ctx.own, host) ? 'line' : undefined
 }
 
@@ -345,7 +357,7 @@ function crowding(box: Rect, ctx: LabelContext): number {
   if (!ctx.roomy || ctx.grow) return 0
   const grown = scaled(box, LABEL_ROOM)
   let area = 0
-  for (const r of ctx.roomy) {
+  for (const r of ctx.roomy.boxes) {
     const w = Math.min(grown.x + grown.width, r.x + r.width) - Math.max(grown.x, r.x)
     const h = Math.min(grown.y + grown.height, r.y + r.height) - Math.max(grown.y, r.y)
     if (w > 0 && h > 0) area += w * h

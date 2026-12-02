@@ -20,6 +20,7 @@ import {
   RunIndex,
   textArea,
   type LabelContext,
+  Pills,
   type ShownLabel,
 } from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
@@ -505,17 +506,18 @@ export function* geometrySteps(
   const lines = new RunIndex()
   routes.forEach((r, i) => lines.add(i, r.route.runs ?? []))
   const movedAreas = movedBoxes.map(textArea)
-  const taken: Rect[] = []
-  const roomy: Rect[] = []
+  const taken = new Pills()
+  const roomy = new Pills()
   const placedLabels: ShownLabel[] = []
   const take = (shape: Pick<EdgeShape, 'labelX' | 'labelY' | 'labelWidth' | 'labelLines'>) => {
-    taken.push(pillBox(shape, LABEL_GROWTH))
-    roomy.push(pillBox(shape, LABEL_ROOM))
+    taken.add(pillBox(shape, LABEL_GROWTH))
+    roomy.add(pillBox(shape, LABEL_ROOM))
     placedLabels.push({ x: shape.labelX, y: shape.labelY, width: shape.labelWidth, lines: shape.labelLines })
   }
   const edges = new Map<string, EdgeShape>()
   const context: LabelContext = {
     cards: boxes,
+    areas: boxes.map(textArea),
     bands: groups.map(groupBand),
     taken,
     roomy,
