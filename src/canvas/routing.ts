@@ -39,11 +39,56 @@ export const NORMAL: Record<Side, Point> = {
   bottom: { x: 0, y: 1 },
 }
 
-/** Which sides of the two cards a connection leaves from and arrives at. */
-export function pickSides(from: Rect, to: Rect): { out: Side; in: Side } {
+export type Sides = { out: Side; in: Side }
+
+/**
+ * Which sides of the two cards a connection leaves from and arrives at. With the `obstacles` of the map, a connection
+ * to a card behind and on another row takes one bend when one is free (`bendChoices`). `held` is the choice it had in
+ * the build before: it stays, so a card that moves elsewhere on the map does not turn the line.
+ */
+export function pickSides(from: Rect, to: Rect, obstacles?: Obstacles, held?: Sides): Sides {
   if (to.x >= from.x + from.width) return { out: 'right', in: 'left' }
-  if (to.x + to.width <= from.x) return { out: 'left', in: 'right' }
+  if (to.x + to.width <= from.x) {
+    const across: Sides = { out: 'left', in: 'right' }
+    if (!obstacles) return across
+    const bends = bendChoices(from, to)
+    const same = (s: Sides) => s.out === held?.out && s.in === held.in
+    if (held && [across, ...bends].some(same)) return held
+    return bends.find((sides) => bendFree(from, to, sides, obstacles)) ?? across
+  }
   return to.y >= from.y ? { out: 'bottom', in: 'top' } : { out: 'top', in: 'bottom' }
+}
+
+/**
+ * The sides for a line with one bend to a card that lies behind `from` and wholly below or above it, such as the first
+ * card of the next row. Side to side, such a line takes two bends and runs back through its own row. The line leaves
+ * from the bottom or the top when that bend is free, else it arrives at the top or the bottom.
+ */
+function bendChoices(from: Rect, to: Rect): Sides[] {
+  if (to.y >= from.y + from.height)
+    return [
+      { out: 'bottom', in: 'right' },
+      { out: 'left', in: 'top' },
+    ]
+  if (to.y + to.height <= from.y)
+    return [
+      { out: 'top', in: 'right' },
+      { out: 'left', in: 'bottom' },
+    ]
+  return []
+}
+
+/** A bend is free when it is clear of every card and group name, outside every group area that holds neither card, and not alongside the border of a group. */
+function bendFree(from: Rect, to: Rect, sides: Sides, obstacles: Obstacles): boolean {
+  const holds = (g: Rect, r: Rect) => r.x >= g.x && r.y >= g.y && r.x + r.width <= g.x + g.width && r.y + r.height <= g.y + g.height
+  const own = obstacles.groups.filter((g) => holds(g, from) || holds(g, to))
+  const plan = { ...sides, a: sideMiddle(from, sides.out), b: sideMiddle(to, sides.in) }
+  const points = elbow(plan)
+  return (
+    points.length === 3 &&
+    elbowClear(points, plan, obstacles) &&
+    runsOf(points).every(([p, q]) => obstacles.groupCost(p, q, own) === 0 && !obstacles.alongBorder(p, q))
+  )
 }
 
 /** How far apart connections that share a side of a card meet it, when the side has room. */
@@ -75,9 +120,19 @@ export interface EdgeEnds {
  * Chooses the sides and the exact meeting points for every connection.
  * Connections that share a side of a card spread out along it, ordered by where
  * the other end is, so two connections between the same pair run side by side.
+ * Pass the `obstacles` of the map to let a connection to a card behind and on another row take one bend, and the sides
+ * that connections `held` in the build before, by ID, to keep them (`pickSides`).
  */
-export function planEdges(rects: Readonly<Record<string, Rect>>, edges: readonly EdgeEnds[]): Map<string, Plan> {
-  type Use = { edge: string; end: 'a' | 'b'; card: string; side: Side; across: number; other: Rect }
+export function planEdges(
+  rects: Readonly<Record<string, Rect>>,
+  edges: readonly EdgeEnds[],
+  obstacles?: Obstacles,
+  held?: ReadonlyMap<string, Sides>,
+): Map<string, Plan> {
+  /** `turn` is -1 for an end that takes its place among ends with the same `across` in the reverse order. */
+  type Use = { edge: string; end: 'a' | 'b'; card: string; side: Side; across: number; other: Rect; turn: 1 | -1 }
+  // The order of the ends along a side: by where the other end is, then by name, so the picture is the same each time.
+  const inOrder = (p: Use, q: Use) => p.across - q.across || p.turn - q.turn || (p.edge < q.edge ? -1 : 1) * p.turn
   const plans = new Map<string, Plan>()
   const vertical = (s: Side) => s === 'left' || s === 'right'
   const all: Use[] = []
@@ -85,12 +140,14 @@ export function planEdges(rects: Readonly<Record<string, Rect>>, edges: readonly
     const from = rects[e.from]
     const to = rects[e.to]
     if (!from || !to) continue
-    const sides = pickSides(from, to)
+    const sides = pickSides(from, to, obstacles, held?.get(e.id))
     plans.set(e.id, { out: sides.out, in: sides.in, a: sideMiddle(from, sides.out), b: sideMiddle(to, sides.in) })
     const fromC = center(from)
     const toC = center(to)
-    all.push({ edge: e.id, end: 'a', card: e.from, side: sides.out, across: vertical(sides.out) ? toC.y : toC.x, other: to })
-    all.push({ edge: e.id, end: 'b', card: e.to, side: sides.in, across: vertical(sides.in) ? fromC.y : fromC.x, other: from })
+    // Two lines between the same pair that bend once toward a card above nest when their two ends are in opposite orders.
+    const nests = (sides.out === 'top' && sides.in === 'right') || (sides.out === 'left' && sides.in === 'bottom')
+    all.push({ edge: e.id, end: 'a', card: e.from, side: sides.out, across: vertical(sides.out) ? toC.y : toC.x, other: to, turn: 1 })
+    all.push({ edge: e.id, end: 'b', card: e.to, side: sides.in, across: vertical(sides.in) ? fromC.y : fromC.x, other: from, turn: nests ? -1 : 1 })
   }
 
   const uses = new Map<string, Use[]>()
@@ -112,7 +169,7 @@ export function planEdges(rects: Readonly<Record<string, Rect>>, edges: readonly
     const cap = capacity(card, side)
     if (list.length <= cap) continue
     const mid = center(card)
-    list.sort((p, q) => p.across - q.across || (p.edge < q.edge ? -1 : 1))
+    list.sort(inOrder)
     const middle = vertical(side) ? mid.y : mid.x
     const move = [...list].sort((p, q) => Math.abs(q.across - middle) - Math.abs(p.across - middle) || (p.edge < q.edge ? -1 : 1)).slice(0, list.length - cap)
     for (const u of move) {
@@ -145,7 +202,7 @@ export function planEdges(rects: Readonly<Record<string, Rect>>, edges: readonly
     const n = list.length
     // The anchors stay on the card. A side too full for a track between each is squeezed, and its lines are marked.
     const gap = n > 1 ? Math.min(SPREAD, room / (n - 1)) : 0
-    list.sort((p, q) => p.across - q.across || (p.edge < q.edge ? -1 : 1))
+    list.sort(inOrder)
     list.forEach((use, i) => {
       const plan = plans.get(use.edge)
       if (!plan) return
@@ -561,6 +618,21 @@ export class Obstacles {
     return false
   }
 
+  /** True when the run lies alongside a border of a group area, closer than half a lane to it. A run there reads as part of the outline of the group. */
+  alongBorder(p: Point, q: Point): boolean {
+    const flat = p.y === q.y
+    const at = flat ? p.y : p.x
+    const lo = flat ? Math.min(p.x, q.x) : Math.min(p.y, q.y)
+    const hi = flat ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
+    return this.groups.some((g) => {
+      const first = flat ? g.y : g.x
+      const last = first + (flat ? g.height : g.width)
+      const from = flat ? g.x : g.y
+      const to = from + (flat ? g.width : g.height)
+      return (Math.abs(at - first) < TRACK / 2 || Math.abs(at - last) < TRACK / 2) && Math.min(hi, to) > Math.max(lo, from)
+    })
+  }
+
   /** The cost of the part of a run inside group areas other than the ones the connection belongs to. The lane along a border of such an area costs more. */
   groupCost(p: Point, q: Point, own: readonly Rect[]): number {
     let total = 0
@@ -900,7 +972,8 @@ function direction(n: Point): number {
  * The line for one connection, always made of straight runs with rounded corners. A straight run when the two ends
  * line up, else an elbow on the free track of the gap with the lowest cost, else a path found around the cards.
  * An elbow that runs along other lines, across them, or through a group area of neither end is compared with the
- * path search, and the cheaper one wins. A run never lies closer than `TRACK` to another line alongside it, and
+ * path search, and the cheaper one wins; an elbow of one bend that only crosses other lines wins as it is, since a
+ * way round them takes two bends more. A run never lies closer than `TRACK` to another line alongside it, and
  * never crosses the name of a group: when the gap is full the line goes another way. Only when no way exists the
  * line is drawn with the closest spacing it can have and marked `crowded`. Pass the `Obstacles` of the cards when
  * drawing many connections in one go, so the cards are indexed once, and the lines drawn so far in `drawn`.
@@ -919,7 +992,8 @@ function* routeOneSteps(
   const end = stubEnd(plan.b, plan.in)
 
   const attempt = function* (strict: boolean): Generator<void, Point[] | undefined, void> {
-    let best: { points: Point[]; cost: number; extra: number } | undefined
+    // `bend` marks an elbow of one bend whose only cost is the lines it crosses.
+    let best: { points: Point[]; cost: number; extra: number; bend: boolean } | undefined
     for (const offset of OFFSETS) {
       const points = elbow(plan, offset)
       if (!elbowClear(points, plan, grid)) {
@@ -934,15 +1008,19 @@ function* routeOneSteps(
       }
       let extra = Math.abs(offset) * 0.5
       let length = 0
+      let bend = points.length === 3
       for (const [p, q] of runs) {
-        extra += drawn.cost(p, q) + grid.groupCost(p, q, ownGroups)
+        const group = grid.groupCost(p, q, ownGroups)
+        extra += drawn.cost(p, q) + group
         length += Math.abs(q.x - p.x) + Math.abs(q.y - p.y)
+        bend &&= group === 0 && drawn.shared(p, q) === 0
       }
       const cost = length + (points.length - 2) * TURN_COST + extra
-      if (!best || cost < best.cost) best = { points, cost, extra }
+      if (!best || cost < best.cost) best = { points, cost, extra, bend }
       if (extra === 0 || points.length === 2) break
     }
-    if (best && best.extra < 1) return best.points
+    // One bend that only crosses other lines is drawn as it is: a way round them would take two bends more.
+    if (best && (best.extra < 1 || best.bend)) return best.points
     const found = yield* findPathSteps(start, end, direction(n1), direction({ x: -n2.x, y: -n2.y }), grid, drawn, ownGroups, strict)
     if (found && (!best || found.cost + STUB * 2 < best.cost)) {
       const path = [plan.a, start, ...found.points.slice(1, -1), end, plan.b]

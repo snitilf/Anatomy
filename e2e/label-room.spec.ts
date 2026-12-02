@@ -10,8 +10,8 @@ import { open, settleMap, viewport } from './helpers.ts'
 
 const EXAMPLES = ['src/examples/anatomy.board.json', 'src/examples/claude-code-harness.board.json', 'src/examples/how-an-llm-works.board.json']
 const CROWDED = ['e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/sixty-parts.board.json']
-/** An example that leaves a label out of its first view at 1024x768: a label crowded by another label, not by a card. */
-const LEFT_OUT = 'src/examples/claude-code-harness.board.json'
+/** A board that leaves a label out of its first view at 1024x768. No example does: each shows every label there. */
+const LEFT_OUT = 'e2e/fixtures/thirteen-parts.board.json'
 const SIZES = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
@@ -173,7 +173,7 @@ test.describe('labels and group names at every zoom', () => {
     await expect(left).toHaveCSS('visibility', 'visible')
     // It lies over the cards while it shows.
     expect(Number(await left.evaluate((el) => getComputedStyle(el).zIndex))).toBeGreaterThan(0)
-    // The empty map on the left of the example.
+    // The empty map on the left of the board.
     const empty = { x: 60, y: 400 }
     await page.mouse.move(empty.x, empty.y)
     await expect(left).toHaveCSS('visibility', 'hidden')

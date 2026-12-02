@@ -61,6 +61,8 @@ const FITTED = { width: 878, height: 582 }
  * Draws the board's lines and labels with the cards at these places, the way the map does: the lines shortest first,
  * each around the cards, the group names, and the lines before it, with the second passes for crowded lines; then each
  * label in the order of the board. Used to choose between layouts and to make room where a label does not fit.
+ * One difference: a connection to a card behind and on another row stays side to side here, where the map may give it
+ * one bend. With that bend the layout would count fewer crossings for shapes with more backward connections.
  * Connections in `skip` are left out.
  */
 export function checkLines(board: Board, rects: Readonly<Record<string, Rect>>, skip: ReadonlySet<string> = new Set()): LineCheck {

@@ -153,6 +153,12 @@ The router picks the first of three shapes that fits:
 
 The search adds a cost for each turn, for a run along or across a line that is already drawn, and for a run through a group area that neither end belongs to.
 In such an area, the lane along a border costs more, because a line there reads as a second outline of the group.
+A connection leaves a card on the side that faces the other card.
+A connection to a card that lies behind it and on another row takes one bend when that bend is free: it leaves from the bottom or the top, or it arrives at the top or the bottom.
+The bend is free when it is clear of every card and group name, outside every group area that neither end belongs to, and not along a group border.
+A free bend is drawn as it is, even across other lines.
+A connection whose cards did not move keeps the sides it had, so a card that moves elsewhere on the map does not turn its line.
+The bundles of the far view and the lines that the layout draws to compare its shapes keep the plain side-to-side rule.
 Tracks are 16 units apart, so parallel lines do not run on top of each other.
 Labels keep off every card, every line, and every other label.
 A label that has no place on one line tries two lines.
