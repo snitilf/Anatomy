@@ -30,7 +30,7 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger render={trigger} />
       <Popover.Portal>
-        <Popover.Positioner className={styles.positioner} side="bottom" align="start" sideOffset={6} collisionPadding={12}>
+        <Popover.Positioner className={styles.positioner} side="bottom" align="start" sideOffset={4} collisionPadding={12}>
           <Popover.Popup className={styles.panel} aria-label="Open" data-dismissible initialFocus={focusOnKeyboard}>
             {folder.visible && (
               <button

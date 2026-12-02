@@ -42,6 +42,7 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--bg);
+  box-shadow: var(--shadow-page);
 }
 
 .main[data-sidebar] .panel {
@@ -120,6 +121,7 @@
     border: 0;
     border-top: 1px solid var(--border-strong);
     border-radius: 0;
+    box-shadow: none;
   }
 
   .main[data-sidebar] .panel {

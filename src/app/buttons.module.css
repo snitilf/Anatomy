@@ -22,6 +22,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--raised);
+  box-shadow: var(--card-shadow);
   color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
@@ -33,6 +34,11 @@
     border-color var(--dur-hover) var(--ease-out),
     color var(--dur-hover) var(--ease-out),
     transform 120ms var(--ease-out);
+}
+
+/* The focus ring takes the place of the resting shadow. */
+.button:focus-visible {
+  box-shadow: var(--ring);
 }
 
 .button svg {
@@ -79,6 +85,7 @@
 }
 
 .primary {
+  box-shadow: none;
   background: var(--accent-fill);
   border-color: transparent;
   color: var(--on-accent);
@@ -92,6 +99,7 @@
 }
 
 .quiet {
+  box-shadow: none;
   border-color: transparent;
   background: transparent;
   color: var(--fg-2);
@@ -102,6 +110,7 @@
   /* A link never shows a border, so it takes none: with no border, the negative margins at its call sites land
    * its text exactly on the edge they pick (the 1px border used to sit in between). */
   border-width: 0;
+  box-shadow: none;
   border-color: transparent;
   background: transparent;
   color: var(--fg);

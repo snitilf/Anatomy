@@ -106,6 +106,24 @@ describe('the control tokens', () => {
   })
 })
 
+describe('the buttons at rest', () => {
+  const buttons = strip(readFileSync(resolve(ROOT, 'app/buttons.module.css'), 'utf8'))
+  const rule = (selector: string) => buttons.match(new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+
+  it('draws the Send button as the standard paper button while there is nothing new to send', () => {
+    expect(strip(readFileSync(resolve(ROOT, 'app/SendMenu.module.css'), 'utf8'))).not.toMatch(/:not\(\[data-new\]\)/)
+  })
+
+  it('lifts a paper button with the shadow of a card, and no other button', () => {
+    expect(rule('.button')).toContain('box-shadow: var(--card-shadow)')
+    for (const flat of ['.primary', '.quiet', '.link']) expect(rule(flat), flat).toContain('box-shadow: none')
+  })
+
+  it('shows the focus ring over the resting shadow', () => {
+    expect(buttons).toMatch(/\.button:focus-visible\s*\{\s*box-shadow:\s*var\(--ring\)/)
+  })
+})
+
 describe('surfaces that open at once', () => {
   const read = (file: string) => strip(readFileSync(resolve(process.cwd(), file), 'utf8'))
 
@@ -126,8 +144,38 @@ describe('surfaces that open at once', () => {
       const css = read(file)
       expect(css).not.toMatch(/scale\(/)
       expect(css).toMatch(/transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
+      // The ground behind the dialog fades in with it.
+      expect(css).toMatch(/\.dialog::backdrop\s*\{[^}]*transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
+      expect(css).toMatch(/@starting-style\s*\{\s*\.dialog\[open\]::backdrop\s*\{\s*opacity:\s*0/)
     },
   )
+
+  it('opens the command menu in one frame', () => {
+    const css = read('src/commands/CommandMenu.module.css')
+    expect(css).toMatch(/\.overlay\s*\{/)
+    for (const rule of css.match(/\.(?:overlay|dialog)\s*\{[^}]*\}/g) ?? []) expect(rule).not.toMatch(/transition|animation/)
+    expect(css).not.toMatch(/starting-style/)
+  })
+
+  it('counts the ground behind a dialog in the reduced motion rule', () => {
+    const css = read('src/index.css')
+    const rule = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
+    expect(rule.slice(0, rule.indexOf('{', rule.indexOf('{') + 1))).toContain('*::backdrop')
+  })
+
+  it.each(['src/app/BoardCrumbs.tsx', 'src/app/SettingsMenu.tsx', 'src/app/SendMenu.tsx', 'src/app/OpenMenu.tsx'])(
+    'opens the menu of %s 4px under its button, so it does not land on the top line of the page',
+    (file) => {
+      expect(readFileSync(resolve(process.cwd(), file), 'utf8').match(/sideOffset=\{\d+\}/g)).toEqual(['sideOffset={4}'])
+    },
+  )
+
+  it('makes the rows of a menu concentric with its box: 8px outside, 4px padding, 4px inside', () => {
+    expect(read('src/app/menu.module.css')).toMatch(/\.item\s*\{[^}]*border-radius:\s*var\(--radius-xs\)/)
+    expect(read('src/app/OpenMenu.module.css')).toMatch(/\.panel\s*\{[^}]*--row-radius:\s*var\(--radius-xs\)/)
+    // A row outside a menu keeps its own radius.
+    expect(read('src/app/rows.module.css')).toMatch(/\.row\s*\{[^}]*border-radius:\s*var\(--row-radius, var\(--radius-sm\)\)/)
+  })
 
   it('draws the path edge of a card after its selected edge, so a selected card on a walkthrough step keeps the path color', () => {
     const css = read('src/canvas/CardNode.module.css')

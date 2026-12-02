@@ -124,7 +124,8 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     transition-property: opacity !important;
     transition-duration: 120ms !important;
     animation: none !important;

@@ -881,6 +881,50 @@ describe('Task C3: the colors of the states', () => {
   })
 })
 
+describe('surfaces and what holds them up', () => {
+  const alphas = (value: string) => [...value.matchAll(/\/ ([\d.]+)\)/g)].map((match) => Number(match[1]))
+
+  it('reads a paper button on the top bar', () => {
+    for (const [theme, block] of themes)
+      expect(contrastRatio(parseColor(token(block, '--raised')), parseColor(token(block, '--frame'))), theme).toBeGreaterThanOrEqual(1.3)
+  })
+
+  it('dims the page behind a dialog without turning it to mud, and the dialog still stands off it', () => {
+    expect(parseColor(token(light, '--scrim')).a).toBeLessThanOrEqual(0.2)
+    expect(parseColor(token(dark, '--scrim')).a).toBeLessThanOrEqual(0.6)
+    for (const [theme, block] of themes) {
+      const dimmed = composite(parseColor(token(block, '--scrim')), parseColor(token(block, '--bg')))
+      expect(contrastRatio(parseColor(token(block, '--raised')), dimmed), theme).toBeGreaterThanOrEqual(1.4)
+    }
+  })
+
+  it('keeps every shadow low: at most 0.16 in light and 0.5 in dark', () => {
+    for (const [theme, block] of themes)
+      for (const name of ['--shadow-float', '--shadow-page', '--card-shadow'])
+        for (const alpha of alphas(token(block, name))) expect(alpha, `${theme} ${name}`).toBeLessThanOrEqual(theme === 'dark' ? 0.5 : 0.16)
+  })
+
+  it('gives a floating surface an outer edge in dark, where a shadow alone does not show on a card', () => {
+    const shadow = token(dark, '--shadow-float')
+    expect(shadow).toMatch(/^0 0 0 1px /)
+    const raised = parseColor(token(dark, '--raised'))
+    const ring = composite({ ...parseColor('#1f1e1c'), a: alphas(shadow)[0]! }, raised)
+    expect(contrastRatio(ring, raised)).toBeGreaterThanOrEqual(1.2)
+  })
+
+  it('lifts the page off the frame in light only', () => {
+    expect(token(dark, '--shadow-page')).toBe('none')
+    expect(readSource('src/app/Shell.module.css')).toMatch(/\.panel\s*\{[^}]*box-shadow: var\(--shadow-page\)/)
+  })
+
+  it('gives a tooltip the small shadow and the strong edge', () => {
+    const css = readSource('src/app/Tip.module.css')
+    expect(css).toContain('var(--card-shadow)')
+    expect(css).toContain('var(--border-strong)')
+    expect(css).not.toContain('--shadow-float')
+  })
+})
+
 describe('the line tones of the lesson kit', () => {
   // The kit keeps its own small palette, because a lesson also renders outside the app. Its three line tones are steps of the
   // Crimson, Sage and Indigo scales: the 400 step in dark and the 600 step in light, the same weight as the signal colors.

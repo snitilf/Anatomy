@@ -298,7 +298,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
         />
       </Tip>
       <Popover.Portal>
-        <Popover.Positioner className={styles.positioner} side="bottom" align="end" sideOffset={6} collisionPadding={8}>
+        <Popover.Positioner className={styles.positioner} side="bottom" align="end" sideOffset={4} collisionPadding={8}>
           <Popover.Popup className={styles.panel} aria-label="Send to agent" initialFocus={() => sendRef.current ?? headingRef.current ?? true}>
             {outcome?.kind !== 'sent' && (
               <h2 ref={headingRef} className={styles.heading} tabIndex={-1}>
