@@ -42,7 +42,9 @@ function setup(ui = createUi()) {
 const rects = Element.prototype.getClientRects
 beforeEach(() => {
   Element.prototype.getClientRects = function (this: Element) {
-    return (this.closest('[data-nobox]') ? [] : [{}]) as unknown as DOMRectList
+    const boxes: DOMRect[] = this.closest('[data-nobox]') ? [] : [new DOMRect()]
+    const list: DOMRectList = Object.assign(boxes, { item: (i: number) => boxes[i] ?? null })
+    return list
   }
 })
 afterEach(() => {
