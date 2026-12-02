@@ -326,8 +326,7 @@ The connection view in the sidebar has the same moves as pickers, for the keyboa
 The sidebar has two tabs: **Details** and **Review**.
 The app keeps its width (300 to 520 px) and whether it is open, for each browser.
 At 1100 px or more, it is docked beside the map.
-Between 760 px and 1100 px, it is a drawer over the right edge of the map.
-Below 760 px, it is a bottom sheet.
+Below 1100 px, at every width, it is a drawer over the right edge of the map.
 
 The drawer starts closed on every board.
 It opens when the user presses the sidebar button or `]`, or selects a part, a connection, or another item.
