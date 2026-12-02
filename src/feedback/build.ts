@@ -26,16 +26,26 @@ const REACH = 8
 const SAMPLE = 6
 
 interface Scene {
-  parts: { ref: PartRef; rect: Rect }[]
-  /** Each connection as it is drawn: routed around the cards, and along the user's line when they moved an end. */
-  connections: { ref: ConnectionRef; line: readonly Point[] }[]
+  /** Every part with its rectangle. Needs the cards placed, never the lines solved. */
+  readonly parts: { ref: PartRef; rect: Rect }[]
+  /** Each connection as it is drawn: routed around the cards, and along the user's line when they moved an end. Solves the lines the first time it is read. */
+  readonly connections: { ref: ConnectionRef; line: readonly Point[] }[]
+  /** Needs the board and the layer only. */
   part: (id: string) => PartRef | MissingRef
+  /** The connection if the map draws it. It does not solve the lines for a board whose connections are all routed. */
+  connection: (id: string) => ConnectionRef | undefined
+}
+
+/** The cards as the map places them: the board's parts, and the user's new parts where the user put them. */
+function cardRects(board: Board, layer: Layer): Record<string, Rect> {
+  const rects: Record<string, Rect> = placeCards(board, layer)
+  for (const p of layer.proposals) rects[p.id] = { x: p.x, y: p.y, width: p.width, height: p.height }
+  return rects
 }
 
 /** The map as a fresh build draws it, for callers that have no map open, such as tests: the cards, the solved lines, and the scene that arrows attach to. */
 export function solveMap(board: Board, layer: Layer): { scene: MapScene; geometry: Geometry } {
-  const rects: Record<string, Rect> = placeCards(board, layer)
-  for (const p of layer.proposals) rects[p.id] = { x: p.x, y: p.y, width: p.width, height: p.height }
+  const rects = cardRects(board, layer)
   const geometry = computeGeometry(board, rects, layer.links, undefined, layer.reconnects)
   const lines = new Map<string, readonly Point[]>()
   for (const r of board.relationships) {
@@ -45,26 +55,81 @@ export function solveMap(board: Board, layer: Layer): { scene: MapScene; geometr
   return { scene: { rects, lines }, geometry }
 }
 
-export const mapSceneOf = (board: Board, layer: Layer): MapScene => solveMap(board, layer).scene
+/**
+ * The last map solved for a board and a layer. The Send menu, the Yours list and the Overview each ask for the same map
+ * when no map is open, so they share one solve. It is kept for the same board object and the same layer object: an edit
+ * makes a new layer and a revision makes a new board. The map holds the cards and the routed lines, and neither reads the
+ * width of a text, so a font that finishes loading cannot make it stale (`solveOnce.test.ts` proves it).
+ */
+let solved: { board: Board; layer: Layer; scene: MapScene } | undefined
 
-/** The board as the user saw it: every part with its rectangle, and every connection along its drawn line. */
-function sceneOf(board: Board, layer: Layer, map: MapScene = mapSceneOf(board, layer)): Scene {
-  const parts: Scene['parts'] = []
-  for (const c of board.components) {
-    const rect = map.rects[c.id]
-    if (rect) parts.push({ ref: { type: 'component', id: c.id, label: c.label }, rect })
+export function mapSceneOf(board: Board, layer: Layer): MapScene {
+  if (solved && solved.board === board && solved.layer === layer) return solved.scene
+  const { scene } = solveMap(board, layer)
+  solved = { board, layer, scene }
+  return scene
+}
+
+/**
+ * The board as the user saw it: every part with its rectangle, and every connection along its drawn line. With the map's
+ * scene, it reads that. Without one, the rectangles come from placing the cards and the lines from `mapSceneOf`, and the
+ * lines are solved only when a mark or a note asks for one.
+ */
+function sceneOf(board: Board, layer: Layer, map?: MapScene): Scene {
+  let rects = map?.rects
+  let lines = map?.lines
+  const rectsOf = () => (rects ??= cardRects(board, layer))
+  const linesOf = () => (lines ??= mapSceneOf(board, layer).lines)
+
+  const componentRef = (c: Board['components'][number]): PartRef => ({ type: 'component', id: c.id, label: c.label })
+  const relationshipRef = (r: Board['relationships'][number]): ConnectionRef => ({ type: 'relationship', id: r.id, label: r.label, from: r.from, to: r.to })
+  const proposals = new Map(layer.proposals.map((p): [string, PartRef] => [p.id, { type: 'new-part', id: p.id, label: p.label }]))
+  const components = new Map(board.components.map((c): [string, PartRef] => [c.id, componentRef(c)]))
+  // A map that was passed can lack a card. The cards the map places always have a rectangle.
+  const placed = (id: string) => (map ? map.rects[id] !== undefined : true)
+
+  let parts: Scene['parts'] | undefined
+  let connections: Scene['connections'] | undefined
+  const scene: Scene = {
+    get parts() {
+      if (!parts) {
+        const found: Scene['parts'] = []
+        const all = rectsOf()
+        for (const c of board.components) {
+          const rect = all[c.id]
+          const ref = components.get(c.id)
+          if (rect && ref) found.push({ ref, rect })
+        }
+        for (const p of layer.proposals) {
+          const rect = all[p.id] ?? { x: p.x, y: p.y, width: p.width, height: p.height }
+          const ref = proposals.get(p.id)
+          if (ref) found.push({ ref, rect })
+        }
+        parts = found
+      }
+      return parts
+    },
+    get connections() {
+      if (!connections) {
+        const found: Scene['connections'] = []
+        const drawn = linesOf()
+        for (const r of board.relationships) {
+          const line = drawn.get(r.id)
+          if (line && line.length > 0) found.push({ ref: relationshipRef(r), line })
+        }
+        connections = found
+      }
+      return connections
+    },
+    part: (id) => proposals.get(id) ?? (placed(id) ? components.get(id) : undefined) ?? { type: 'missing', id },
+    connection: (id) => {
+      const r = board.relationships.find((x) => x.id === id)
+      // The router draws a line for every connection between two different parts of the board.
+      if (r && !map && r.from !== r.to && components.has(r.from) && components.has(r.to)) return relationshipRef(r)
+      return scene.connections.find((c) => c.ref.id === id)?.ref
+    },
   }
-  for (const p of layer.proposals) {
-    const rect = map.rects[p.id] ?? { x: p.x, y: p.y, width: p.width, height: p.height }
-    parts.push({ ref: { type: 'new-part', id: p.id, label: p.label }, rect })
-  }
-  const connections: Scene['connections'] = []
-  for (const r of board.relationships) {
-    const line = map.lines.get(r.id)
-    if (line && line.length > 0) connections.push({ ref: { type: 'relationship', id: r.id, label: r.label, from: r.from, to: r.to }, line })
-  }
-  const byId = new Map(parts.map((p) => [p.ref.id, p]))
-  return { parts, connections, part: (id) => byId.get(id)?.ref ?? { type: 'missing', id } }
+  return scene
 }
 
 const nearLine = (line: readonly Point[], p: Point) => lineWithin(line, p, REACH)
@@ -157,7 +222,7 @@ function resolveOutline(scene: Scene, path: readonly Point[], closed: boolean): 
 function resolveEnd(scene: Scene, end: MarkEnd, board: Board): Pointed {
   if (end.type === 'part') return scene.part(end.id)
   if (end.type === 'relationship') {
-    const found = scene.connections.find((c) => c.ref.id === end.id)?.ref
+    const found = scene.connection(end.id)
     if (found) return { ...found, at: round2(end.t ?? 0.5) }
     return board.relationships.some((r) => r.id === end.id) ? { type: 'point' } : { type: 'missing', id: end.id }
   }
@@ -226,7 +291,7 @@ function describe(scene: Scene, board: Board, layer: Layer, entry: UserItem): Fe
           ? { type: 'board' as const }
           : target.type === 'component'
             ? scene.part(target.id)
-            : (scene.connections.find((c) => c.ref.id === target.id)?.ref ?? ({ type: 'missing', id: target.id } as const))
+            : (scene.connection(target.id) ?? ({ type: 'missing', id: target.id } as const))
       const snapshot = snapshotOf(board, n)
       return { id: n.id, type: n.kind, text: n.text, about, ...(snapshot ? { snapshot } : {}), ...(status === 'current' ? {} : { status }) }
     }
