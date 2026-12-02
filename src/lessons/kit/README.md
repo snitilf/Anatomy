@@ -13,5 +13,5 @@ Files copied from the source `kit/` folder:
 - `react/draw.tsx`
 - `react/live.tsx`
 
-The files are unchanged except for small type fixes that this repository's strict compiler settings need.
+The parts that the lessons do not use were removed, and small type fixes were added for this repository's strict compiler settings.
 The scripts, the examples and the WebGL and 3D files were not copied.

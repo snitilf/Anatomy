@@ -23,8 +23,6 @@ const PAD_Y = 3
 const SINGLE = 150
 /** The widest a pill gets. A label that needs more is held back until hover or selection rather than cut. */
 export const MAX_WIDTH = 220
-/** A label shows at most this many lines. */
-export const MAX_LINES = 2
 /** A label sits on its line, or beside it with its nearest edge this far from the line. */
 export const LABEL_GAP = 6
 /** The longest a label may be from its own line, edge to line. */

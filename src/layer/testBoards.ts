@@ -17,7 +17,6 @@ function load(text: string): Board {
 
 export const anatomyBoard = (): Board => load(anatomyText)
 export const claudeCodeBoard = (): Board => load(claudeCodeText)
-export const llmBoard = (): Board => load(llmText)
 export const refundBoard = (): Board => load(refundText)
 export const urlShortenerBoard = (): Board => load(urlShortenerText)
 

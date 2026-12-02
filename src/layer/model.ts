@@ -245,7 +245,6 @@ export type Proposal = z.infer<typeof proposal>
 export type Reconnect = z.infer<typeof reconnect>
 export type Response = z.infer<typeof response>
 export type ArchiveEntry = z.infer<typeof archiveEntry>
-export type Answer = z.infer<typeof answer>
 export type Sent = z.infer<typeof sent>
 export type NoteStatus = 'current' | 'possibly-outdated' | 'needs-relinking'
 

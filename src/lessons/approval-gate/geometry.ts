@@ -473,10 +473,6 @@ export const SHUTTER_ART = { body: shutterBody, tag, stripes, screws: shutterScr
 
 // Delivered cards in the outbox
 
-const stackShift = END_FRONT - CARD_FRONT
-export const STACK_SHIFT = stackShift
-export const STACK_STEP = CARD_H
-
 // Text positions
 
 export const STAMP_SIZE = 11

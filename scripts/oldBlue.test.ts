@@ -21,7 +21,7 @@ const GROUP_CLASH = /var\(--(warning|success|danger)/
 
 // The files whose whole job is color: the tokens themselves, and the lesson kit, which carries its own small palette because
 // it also renders outside the app.
-const COLOR_FILES = new Set(['src/styles/tokens.css', 'src/lessons/kit/iso.css', 'src/lessons/kit/iso-kit.ts'])
+const COLOR_FILES = new Set(['src/styles/tokens.css', 'src/lessons/kit/iso.css'])
 
 // The files that draw lines and group areas. They read group tokens only, so Amber and Sage as a group hue can never look
 // like warning and done. A file lands here when the task that creates it lands.
