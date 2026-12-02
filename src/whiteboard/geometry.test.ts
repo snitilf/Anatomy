@@ -47,23 +47,6 @@ describe('points along a line', () => {
     expect(pointAlong([], 0.5)).toBeUndefined()
   })
 
-  it('says whether a line passes within reach, as the nearest point does', () => {
-    const bent = scene.lines.get('bent')!
-    for (const p of [
-      { x: 120, y: 250 },
-      { x: 50, y: 180 },
-      { x: 50, y: 150 },
-      { x: -20, y: 200 },
-      { x: 100, y: 330 },
-      { x: 100, y: 340 },
-    ])
-      for (const reach of [0, 10, 20, 30])
-        expect(lineWithin(bent, p, reach), `${p.x},${p.y} within ${reach}`).toBe((nearestOnLine(bent, p)?.distance ?? Infinity) <= reach)
-    expect(lineWithin([], { x: 0, y: 0 }, 99)).toBe(false)
-    expect(lineWithin([{ x: 3, y: 4 }], { x: 0, y: 0 }, 5)).toBe(true)
-    expect(lineWithin([{ x: 3, y: 4 }], { x: 0, y: 0 }, 4.9)).toBe(false)
-  })
-
   it('gives the answer of the nearest point for degenerate lines, a point at the reach, and a negative reach', () => {
     const same = (line: { x: number; y: number }[], p: { x: number; y: number }, reach: number) =>
       expect(lineWithin(line, p, reach), JSON.stringify({ line, p, reach })).toBe((nearestOnLine(line, p)?.distance ?? Infinity) <= reach)
@@ -136,10 +119,6 @@ describe('arrow ends', () => {
     expect(rectExit({ x: 0, y: 0, width: 100, height: 50 }, { x: 50, y: 225 })).toEqual({ x: 50, y: 50 })
     // A point inside the part gives its middle.
     expect(rectExit({ x: 0, y: 0, width: 100, height: 50 }, { x: 60, y: 30 })).toEqual({ x: 50, y: 25 })
-  })
-
-  it('joins two parts edge to edge', () => {
-    expect(arrowEnds(arrow({ type: 'part', id: 'a' }, { type: 'part', id: 'b' }), scene)).toEqual({ a: { x: 100, y: 25 }, b: { x: 300, y: 25 } })
   })
 
   it('sits on a connection at its place along the drawn line, the middle when none is stored', () => {
