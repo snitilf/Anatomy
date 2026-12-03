@@ -382,11 +382,11 @@ export async function saveLayerFile(
   /** The layer that a version of the file was made from, when this page made it. */
   const origin = (of: FileVersion) => (state.parked?.version === of ? state.parked.base : state.tried?.find((t) => t.version === of)?.layer)
 
-  /** True when nobody has brought back what this page parked, so the layer that is in place was not made from it. */
-  const waits = async () => {
-    if (!state.parked) return false
-    const there = await readText(folder, parkedFile(board.id)).catch(() => state.parked)
-    return there?.version === state.parked.version
+  /** True while a parked layer of the board is still there, so the layer that is in place was not made from it. */
+  const waits = async () => Boolean(state.parked && (await readText(folder, parkedFile(board.id)).catch(() => true)))
+  const remember = async (text: string) => {
+    const tried = { version: await versionOfText(text), layer }
+    state.tried = [...(state.tried ?? []).filter((t) => t.version !== tried.version), tried].slice(-MAX_TRIED)
   }
 
   const parkMine = async () => {
@@ -394,9 +394,17 @@ export async function saveLayerFile(
     const there = await look(folder, file, board)
     if (there.kind === 'layer') await take(there, origin(there.version))
     else if (there.kind !== 'missing') await keep(folder, there.text)
-    const parked = await replace(folder, file, serializeLayer(mine), there.version)
-    if (!state.parked?.said) say(SAY.moved)
-    state.parked = { version: parked, base: mine, said: true }
+    const text = serializeLayer(mine)
+    try {
+      const parked = await replace(folder, file, text, there.version)
+      if (!state.parked?.said) say(SAY.moved)
+      state.parked = { version: parked, base: mine, said: true }
+      // The layer that comes back for the board is made from this one.
+      state.base = base = mine
+    } catch (error) {
+      if (!(error instanceof FileChangedError)) await remember(text)
+      throw error
+    }
   }
 
   try {
@@ -433,8 +441,7 @@ export async function saveLayerFile(
           return done(after)
         } catch (error) {
           if (!(error instanceof FileChangedError)) {
-            const tried = { version: await versionOfText(text), layer }
-            state.tried = [...(state.tried ?? []).filter((t) => t.version !== tried.version), tried].slice(-MAX_TRIED)
+            await remember(text)
             throw error
           }
           changed = error
@@ -468,7 +475,10 @@ export async function saveLayerFile(
     }
   } catch (error) {
     // The page did not take what this save merged, so what it parked was made from the layer of the page.
-    if (state.parked && state.parked !== before.parked) state.parked = { ...state.parked, base: layer }
+    if (state.parked && state.parked !== before.parked) {
+      state.parked = { ...state.parked, base: layer }
+      state.base = layer
+    }
     throw new LayerSaveError(error, state)
   }
 }
