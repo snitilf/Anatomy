@@ -65,7 +65,7 @@ describe('the words after anatomy', () => {
     ['a&b', `'a&b'`, '"a&b"'],
     ['$HOME', `'$HOME'`, '"$HOME"'],
     ['~old', `'~old'`, '"~old"'],
-    [`it's`, `'it'\\\\''s'`, `"it's"`],
+    [`it's`, `'it'\\''s'`, `"it's"`],
     ['-x', './-x', './-x'],
     ['-x y', `'./-x y'`, '"./-x y"'],
     ['src\\api', `'src\\api'`, 'src\\api'],
@@ -390,11 +390,17 @@ describe('anatomy', () => {
     const where = await setup()
     const folder = project()
     const below = join(folder, 'src')
-    mkdirSync(join(below), { recursive: true })
+    mkdirSync(below, { recursive: true })
     mkdirSync(join(folder, '.git'))
     // The app data folder must stay the one of this user, so only the question about the project gets another answer.
-    const asAnotherUser = `data:text/javascript,const real=process.getuid();process.getuid=()=>new Error().stack.includes('projectFolder')?real+1:real`
+    const asAnotherUser = join(where.app, 'another-user.mjs')
+    writeFileSync(
+      asAnotherUser,
+      `const real = process.getuid()
+       process.getuid = () => (new Error().stack.includes('isMine') ? real + 1 : real)`,
+    )
     const run = await anatomy(where, below, ['--no-open'], {}, ['--import', asAnotherUser])
+    expect(run).toMatchObject({ code: 0, err: '' })
     expect(run.out).toMatch(/^Anatomy is running\./)
     expect(run.out).toMatch(/\nsrc has no board yet\./)
     const own = await anatomy(where, folder, ['--no-open'], {}, ['--import', asAnotherUser])
