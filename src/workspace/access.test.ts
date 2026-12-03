@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { folderAccess, REFUSED_TICKET, stayAwake, takeTicket, ticketWaits } from './access'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { folderAccess, followTickets, REFUSED_TICKET, stayAwake, takeTicket } from './access'
 import { bridgeFolderAccess } from './bridge'
 import { withStore, type Folder, type FolderAccess } from './folder'
 
@@ -27,15 +27,18 @@ const arrive = (hash: string) => {
   takeTicket()
 }
 
-/** A server with folders by their exact path, and tickets that work once. */
+/** A server with folders by their exact path, and tickets that work once. `refuses` holds the answer for a path that it cannot open. */
 function server(folders: string[], tickets: Record<string, string> = {}) {
-  const state = { up: true, known: new Set(folders), left: new Map(Object.entries(tickets)) }
+  const state = { up: true, known: new Set(folders), left: new Map(Object.entries(tickets)), refuses: new Map<string, [number, string]>() }
   const calls: { path: string; body: unknown }[] = []
   const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status })
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!state.up) throw new TypeError('refused')
     const { pathname } = new URL(input as string, 'http://127.0.0.1:1')
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as { path?: string; ticket?: string }) : {}
+    if (!pathname.startsWith('/__anatomy/bridge')) {
+      return new Response(`<meta name="anatomy-bridge" content="${TOKEN}">`, { headers: { 'Content-Type': 'text/html' } })
+    }
     calls.push({ path: pathname.replace('/__anatomy/bridge', ''), body })
     if (pathname.endsWith('/ticket')) {
       const path = state.left.get(body.ticket ?? '')
@@ -43,6 +46,8 @@ function server(folders: string[], tickets: Record<string, string> = {}) {
       return path === undefined ? json(404, { error: 'no-ticket' }) : json(200, { path })
     }
     const path = body.path ?? ''
+    const refused = state.refuses.get(path)
+    if (refused) return json(refused[0], { error: refused[1] })
     return state.known.has(path) ? json(200, { root: 'r'.repeat(32), name: path.split('/').pop() }) : json(404, { error: 'missing' })
   }) as typeof fetch
   return { state, calls, fetcher }
@@ -123,13 +128,6 @@ describe('the launch ticket in the address', () => {
     expect(window.location.href).toBe('http://localhost:3000//other.example/')
   })
 
-  it('is seen in an address that the user puts into a page that is open', () => {
-    expect(ticketWaits(`#open=${TICKET}`)).toBe(true)
-    expect(ticketWaits(`#overview&open=${TICKET}`)).toBe(true)
-    expect(ticketWaits('#overview')).toBe(false)
-    expect(ticketWaits('')).toBe(false)
-  })
-
   it('without a bridge it goes no further', async () => {
     arrive(`#open=${TICKET}`)
     expect(window.location.hash).toBe('')
@@ -192,27 +190,92 @@ describe('what a page opens for its tab', () => {
     expect(tab()).toBeNull()
   })
 
-  it('says it too when the folder of the ticket is gone, and leaves the tab as it was', async () => {
-    const from = server(['/code/shop'], { [TICKET]: '/code/gone' })
+  const CANNOT_OPEN: [string, number, string][] = [
+    ['is gone', 404, 'missing'],
+    ['is a file', 400, 'not-a-folder'],
+    ['is forbidden', 403, 'forbidden'],
+    ['is a loop of links, or has a name that is too long', 500, 'io'],
+    ['is not a path', 400, 'not-absolute'],
+  ]
+
+  it.each(CANNOT_OPEN)('says which folder it could not find when the one of the ticket %s, and leaves the tab as it was', async (_name, status, code) => {
+    const path = '/code/ gone '
+    const from = server(['/code/shop'], { [TICKET]: path })
+    from.state.refuses.set(path, [status, code])
     sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/shop' }))
     arrive(`#open=${TICKET}`)
-    expect(await launch(page(from))).toEqual({ notice: REFUSED_TICKET })
-    expect(tab()).toEqual({ bridgePath: '/code/shop' })
-  })
-
-  it('says only that Anatomy stopped when the server does not answer', async () => {
-    const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
-    from.state.up = false
-    arrive(`#open=${TICKET}`)
     const access = page(from)
-    expect(await launch(access)).toBeUndefined()
-    expect(access.events.stopped).toHaveBeenCalledOnce()
+    expect(await launch(access)).toEqual({ notice: 'Anatomy could not find the folder at /code/ gone .' })
+    expect(tab()).toEqual({ bridgePath: '/code/shop' })
+    expect(access.events.stopped).not.toHaveBeenCalled()
   })
 
-  it('is nothing when the folder of the tab is gone, and the tab forgets it', async () => {
+  it('is asked for once when the folder of the ticket is the one of the tab, and the tab forgets it', async () => {
+    const from = server([], { [TICKET]: '/code/gone' })
     sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/gone' }))
-    expect(await launch(page(server([])))).toBeUndefined()
+    arrive(`#open=${TICKET}`)
+    expect(await launch(page(from))).toEqual({ notice: 'Anatomy could not find the folder at /code/gone.' })
     expect(tab()).toBeNull()
+  })
+
+  it.each(CANNOT_OPEN)('says it too when the folder of the tab %s, and the tab forgets it', async (_name, status, code) => {
+    const from = server([])
+    from.state.refuses.set('/code/gone', [status, code])
+    sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/gone' }))
+    const access = page(from)
+    expect(await launch(access)).toEqual({ notice: 'Anatomy could not find the folder at /code/gone.' })
+    expect(tab()).toBeNull()
+    expect(await launch(access)).toBeUndefined()
+  })
+
+  it('waits with its ticket while the server does not answer, and opens the folder when it is back', async () => {
+    vi.useFakeTimers()
+    try {
+      const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
+      from.state.up = false
+      arrive(`#open=${TICKET}`)
+      const access = page(from)
+      const found = launch(access)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(access.events.stopped).toHaveBeenCalledOnce()
+      expect(from.state.left.size).toBe(1)
+      from.state.up = true
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect((await found)?.folder?.name).toBe('shop')
+      expect(tab()).toEqual({ bridgePath: '/code/shop' })
+      expect(access.events.back).toHaveBeenCalledOnce()
+      expect(from.calls.map((call) => call.path)).toEqual(['/ticket', '/open'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['opens it when the server is back', ['/code/shop'], '/code/shop'],
+    ['says when it is gone by then', [], '/code/blog'],
+  ])('a server that stops between the ticket and the folder: the page waits, and %s', async (_name, left, kept) => {
+    vi.useFakeTimers()
+    try {
+      const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
+      sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/blog' }))
+      const stopsAfterTicket = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const answer = await from.fetcher(input, init)
+        if ((input as string).endsWith('/ticket')) from.state.up = false
+        return answer
+      }) as typeof fetch
+      arrive(`#open=${TICKET}`)
+      const found = launch(page({ ...from, fetcher: stopsAfterTicket }))
+      await vi.advanceTimersByTimeAsync(5_000)
+      // The ticket is spent, so a reload must find the folder in the tab.
+      expect(tab()).toEqual({ bridgePath: '/code/shop' })
+      Object.assign(from.state, { up: true, known: new Set(left) })
+      await vi.advanceTimersByTimeAsync(3_000)
+      const { folder, notice } = (await found)!
+      expect(folder?.name ?? notice).toBe(left.length > 0 ? 'shop' : 'Anatomy could not find the folder at /code/shop.')
+      expect(tab()).toEqual({ bridgePath: kept })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps the folder of the tab while the server does not answer, and opens no other one in its place', async () => {
@@ -310,6 +373,33 @@ describe('the folders of a page with a bridge', () => {
     expect((await launch(page(from, pickerAccess())))?.folder?.name).toBe('blog')
     sessionStorage.setItem(TAB, first)
     expect((await launch(page(from, pickerAccess())))?.folder?.name).toBe('shop')
+  })
+})
+
+describe('a ticket in the address of a page that is open', () => {
+  const reload = vi.fn()
+  const change = (hash: string) => {
+    window.history.replaceState(null, '', `/${hash}`)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  }
+  afterEach(() => {
+    reload.mockClear()
+    document.head.innerHTML = ''
+  })
+  beforeAll(() => followTickets(reload))
+
+  it('loads the page again, so that the page opens its folder', () => {
+    document.head.innerHTML = `<meta name="anatomy-bridge" content="${TOKEN}">`
+    change('#overview')
+    expect(reload).not.toHaveBeenCalled()
+    change(`#open=${TICKET}`)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('only leaves the address where no server can open a folder', () => {
+    change(`#open=${TICKET}&overview`)
+    expect(reload).not.toHaveBeenCalled()
+    expect(window.location.hash).toBe('#overview')
   })
 })
 
