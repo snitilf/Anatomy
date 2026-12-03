@@ -525,6 +525,15 @@ describe('reducer: notices', () => {
     expect(said(run(opened(), also('two'), say('one')))).toEqual(['one'])
   })
 
+  it('keeps a notice that names a copy when a revision of the same board opens, and no other', () => {
+    const copy = 'Another window changed the same notes. Its version was kept as kept/copy.0123456789abcdef.json.'
+    const state = run(opened(), also('one'), also(copy))
+    const board = { ...refundBoard(), revision: 2 }
+    const warning = { path: 'components[0]', message: 'of the new revision' }
+    expect(said(reducer(state, { type: 'boardOpened', board, warnings: [warning] }))).toEqual(['of the new revision', copy])
+    expect(said(reducer(state, { type: 'boardOpened', board: { ...board, id: 'another' }, warnings: [] }))).toEqual([])
+  })
+
   it('takes back one notice, and leaves the others', () => {
     const state = run(opened(), also('one'), also('two'))
     expect(said(reducer(state, { type: 'dismissWarnings', message: 'one' }))).toEqual(['two'])
