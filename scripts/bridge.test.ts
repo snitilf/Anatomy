@@ -1993,7 +1993,8 @@ describe('safety copies', () => {
     const s = await withServer()
     await s.put('layer.json', layerText('shop'))
     const [copy] = await s.list()
-    expect(Object.keys(copy!).sort()).toEqual(['folder', 'here', 'id', 'savedAt'])
+    expect(Object.keys(copy!).sort()).toEqual(['folder', 'here', 'id', 'items', 'savedAt'])
+    expect(copy!.items).toBe(1)
     const reply = await s.copy(copy!.id as string)
     expect(reply.status).toBe(200)
     expect(reply.text).toBe(layerText('shop'))
@@ -2026,6 +2027,22 @@ describe('safety copies', () => {
     mkdirSync(join(spaced, '.anatomy'), { recursive: true })
     writeFileSync(join(spaced, '.anatomy', 'board.json'), boardText('shop'))
     expect(await s.list('shop', await s.openIn(spaced))).toMatchObject([{ folder: s.dir, here: false }])
+  })
+
+  it('names the real folder of the moment to the copies, also when the opened folder became a link', async () => {
+    const asked: string[] = []
+    const s = await withServer({
+      keep: async (root) => void asked.push(root),
+      list: async (root) => (asked.push(root), []),
+      read: async () => undefined,
+    })
+    const moved = `${s.dir}-moved`
+    renameSync(s.dir, moved)
+    symlinkSync(moved, s.dir)
+    expect((await s.put('layer.json', layerText('shop'))).status).toBe(204)
+    expect(readFileSync(join(moved, '.anatomy', 'layer.json'), 'utf8')).toBe(layerText('shop'))
+    await s.list()
+    expect(asked).toEqual([moved, moved])
   })
 
   it('refuses a board ID that the opened folder does not hold, and reads no home for it', async () => {
