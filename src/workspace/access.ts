@@ -1,8 +1,12 @@
-import { bridgePath, type BridgeAccess } from './bridge'
+import { bridgePath, bridgeToken, type BridgeAccess } from './bridge'
 import type { Folder, FolderAccess } from './folder'
+import { untilReady } from './untilReady'
 
-/** Said when the server refuses a launch ticket, or the folder of one cannot be opened. */
+/** Said when the server refuses a launch ticket. */
 export const REFUSED_TICKET = 'That link was used already, or is older than 5 minutes. Run anatomy again.'
+
+/** Said when the folder of a ticket or of the tab cannot be opened. */
+const folderGone = (path: string) => `Anatomy could not find the folder at ${path}.`
 
 /** Where a tab keeps its folder. The storage of a tab belongs to it alone and lives through a reload. */
 const TAB_KEY = 'anatomy:tab-folder'
@@ -19,8 +23,6 @@ function splitHash(hash: string): { tickets: string[]; rest: string } {
 /** The ticket that this page was opened with, until it is claimed. */
 let ticket: string | undefined
 
-export const ticketWaits = (hash: string): boolean => splitHash(hash).tickets.length > 0
-
 /** Takes a launch ticket out of the address, whether it is one that can be claimed or not. It runs before anything else reads the address. */
 export function takeTicket(): void {
   const url = new URL(window.location.href)
@@ -33,11 +35,13 @@ export function takeTicket(): void {
 
 /**
  * Opens the folder of a ticket that the user puts into the address of a page that is open. The browser loads nothing when only
- * the part after `#` changes. Returns a stop function.
+ * the part after `#` changes. A page with no bridge has no folder to open, so it only takes the ticket out.
+ * Returns a stop function.
  */
 export function followTickets(reload: () => void = () => window.location.reload()): () => void {
   const onChange = () => {
-    if (ticketWaits(window.location.hash)) reload()
+    if (bridgeToken() === undefined) takeTicket()
+    else if (splitHash(window.location.hash).tickets.length > 0) reload()
   }
   window.addEventListener('hashchange', onChange)
   return () => window.removeEventListener('hashchange', onChange)
@@ -69,16 +73,45 @@ export function stayAwake(ping: () => Promise<void>): void {
   timer = setInterval(() => void ping(), PING_MS)
 }
 
+/** The answer of `ask`, which rejects while the server does not answer. It asks again until then. */
+async function whenBack<T>(ask: () => Promise<T>): Promise<T> {
+  const answers: T[] = []
+  await untilReady(async () => answers.push(await ask()) > 0)
+  return answers[0] as T
+}
+
 /** The folders of a page with a bridge. `picker` is the folder picker of the browser, where there is one. */
 export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefined): FolderAccess {
-  /** The folder of this tab. The tab forgets one that does not exist anymore. */
-  const openTab = async (): Promise<Folder | undefined> => {
+  /** The folder of this tab. The tab forgets one that cannot be opened, but not while the server does not answer. */
+  const openTab = async (): Promise<{ folder: Folder } | { notice: string } | undefined> => {
     const path = tabPath()
     if (path === undefined) return undefined
     const folder = await bridge.open(path)
-    if (typeof folder !== 'string') return folder
-    if (folder !== 'stopped') setTabPath(undefined)
-    return undefined
+    if (typeof folder !== 'string') return { folder }
+    if (folder === 'stopped') return undefined
+    setTabPath(undefined)
+    return { notice: folderGone(path) }
+  }
+
+  /** The folder of a ticket. While the server does not answer, the page says so and the ticket waits. */
+  const openTicket = async (id: string): Promise<{ folder: Folder } | { notice: string }> => {
+    const path = await whenBack(() => bridge.claim(id))
+    if (path === undefined) return { notice: REFUSED_TICKET }
+    const before = tabPath()
+    const folder = await whenBack(async () => {
+      const found = await bridge.open(path)
+      if (found !== 'stopped') return found
+      // The ticket is spent, so a reload finds the folder in the tab.
+      setTabPath(path)
+      throw new Error(found)
+    })
+    if (typeof folder !== 'string') {
+      setTabPath(path)
+      return { folder }
+    }
+    // The tab keeps the folder it had, also one that the user opened while the page waited.
+    if (tabPath() === path) setTabPath(before === path ? undefined : before)
+    return { notice: folderGone(path) }
   }
   return {
     pick: () => (picker ?? bridge).pick(),
@@ -87,30 +120,16 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
       await (folder?.path === undefined && picker ? picker : bridge).remember(folder)
     },
     async recall() {
-      const folder = await openTab()
+      const tab = await openTab()
+      if (tab && 'folder' in tab) return tab.folder
       // A server that does not answer is no reason to show another project in this tab.
-      if (folder || tabPath() !== undefined) return folder
+      if (tabPath() !== undefined) return undefined
       return (await bridge.recall()) ?? (await picker?.recall())
     },
     async launched() {
       const claim = ticket
       ticket = undefined
-      if (claim === undefined) {
-        const folder = await openTab()
-        return folder && { folder }
-      }
-      let path
-      try {
-        path = await bridge.claim(claim)
-      } catch {
-        // The page says already that its server stopped.
-        return undefined
-      }
-      const folder = path === undefined ? 'missing' : await bridge.open(path)
-      if (typeof folder === 'string' && folder !== 'stopped') return { notice: REFUSED_TICKET }
-      // Also when the server stopped in between: the ticket is spent, and a reload opens the folder of the tab.
-      setTabPath(path)
-      return typeof folder === 'string' ? undefined : { folder }
+      return claim === undefined ? openTab() : openTicket(claim)
     },
   }
 }
