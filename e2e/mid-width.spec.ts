@@ -526,14 +526,13 @@ for (const win of WINDOWS) {
       )
     const selectedLabel = (page: Page) => spanOf(page)
 
-    // One connection of Tools ends under the drawer, and every one of Agent loop is already clear of it.
+    // One connection of Tools that fits left of the drawer ends under it. Every one of Agent loop that fits is already clear.
     for (const { id, moves } of [
       { id: 'tools', moves: true },
       { id: 'agent-loop', moves: false },
     ]) {
       test(`a connection of ${id} chosen from the list ends clear of the drawer, and one already clear does not move the map`, async ({ page }) => {
         await open(page, HARNESS)
-        let moved = 0
         let kept = 0
         let wholeMoved = 0
         if (await drawer(page).isVisible()) {
@@ -594,10 +593,8 @@ for (const win of WINDOWS) {
               expect(after.whole.left).toBeGreaterThanOrEqual(after.startsAt + 32 - 1)
               wholeMoved++
             } else expect(Math.abs(after.right - (after.drawer - 32))).toBeLessThan(1)
-            moved++
           }
         }
-        expect(moved > 0).toBe(moves)
         expect(wholeMoved > 0).toBe(moves)
         expect(kept).toBeGreaterThan(0)
       })

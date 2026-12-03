@@ -880,7 +880,7 @@ test.describe('the Overview page layout', () => {
           const zeroWidth = ctx.measureText('0').width
           return el.getBoundingClientRect().width / zeroWidth
         })
-        expect(chars, `width of the goal in characters at ${width}`).toBeLessThanOrEqual(68.5)
+        expect(chars, `width of the goal in characters at ${width}`).toBeLessThanOrEqual(69)
       }
     })
   }

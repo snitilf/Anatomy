@@ -208,7 +208,7 @@ The zip holds the built app, `serve.mjs` and `bridge.mjs` to run it with Node, a
 | `lucide-react` | 1.82.0 | Icons |
 | `@dagrejs/dagre` | 3.1.3 | Layered layout of the cards |
 | `perfect-freehand` | 1.2.3 | Smooth outlines for pen lines on the whiteboard |
-| `@fontsource-variable/inter` | 5.3.0 | Inter, bundled with the app so no font loads from the network |
+| `@fontsource-variable/inter` | 5.3.0 | Inter, bundled with the app so no font loads from the network; Apple devices use SF Pro, their system font |
 | `typescript` | 7.0.2 | Type checking, strict mode |
 | `vite` | 8.4.0 | Dev server and build |
 | `@vitejs/plugin-react` | 6.3.0 | React support for Vite |

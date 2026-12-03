@@ -96,13 +96,11 @@ describe('the control tokens', () => {
     expect(px(coarse, '--control-lg')).toBeGreaterThanOrEqual(px(coarse, '--hit')!)
   })
 
-  it('defines the spacing, measure, and tracking tokens of the type roles', () => {
+  it('defines the spacing and measure tokens, and one tracking for every size', () => {
     expect(px(fine, '--space-10')).toBe(40)
     expect(px(fine, '--space-12')).toBe(48)
     expect(fine).toMatch(/--measure:\s*68ch/)
-    expect(fine).toMatch(/--tracking-title:\s*-0\.015em/)
-    expect(fine).toMatch(/--tracking-heading:\s*-0\.01em/)
-    expect(fine).toMatch(/--tracking-label:\s*0\.01em/)
+    expect(fine).toMatch(/--tracking:\s*-0\.15px/)
   })
 })
 

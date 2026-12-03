@@ -61,7 +61,6 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
 }
 
 /* The name of the selection heads the first group, in the ink of a name, and never wraps. */

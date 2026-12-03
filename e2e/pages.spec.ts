@@ -112,7 +112,8 @@ for (const example of EXAMPLES) {
     // The lazy chunks (the map and the board) were requested, and each came from the subpath of the same origin.
     expect(seen.requests.some((u) => /\/Canvas-[^/]*\.js$/.test(u))).toBe(true)
     expect(seen.requests.some((u) => /\/[^/]*\.board-[^/]*\.js$/.test(u))).toBe(true)
-    expect(seen.requests.some((u) => /\.woff2$/.test(u))).toBe(true)
+    // Apple devices draw with their system font and never ask for Inter.
+    expect(seen.requests.some((u) => /\.woff2$/.test(u))).toBe(process.platform !== 'darwin')
     const outside = seen.requests.filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith(`${origin}${SUBPATH}`))
     expect(outside).toEqual([])
     // The violation fixture of `test.ts` fails the test at its end if the policy was broken at any point.

@@ -205,7 +205,8 @@
   --wash-3-2: 64%;
   /* The far view: a part is a filled tile, and its group a named block. */
   --tile: color-mix(in srgb, var(--fg) 17%, var(--bg));
-  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* SF Pro on Apple devices, which is their system font. Inter comes with the app for the others. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Type scale: size and line height in pairs. 13px is the base for all chrome. */
@@ -239,10 +240,8 @@
   /* The longest line of prose: the goal of a board, and any paragraph that is not in a narrow panel. */
   --measure: 68ch;
 
-  /* Tracking by size: tighter on a title, none on body text, a little open on small labels. */
-  --tracking-title: -0.015em;
-  --tracking-heading: -0.01em;
-  --tracking-label: 0.01em;
+  /* One tracking for every size. */
+  --tracking: -0.15px;
 
   /* Radii: 4 small marks, 6 controls, 8 cards and popovers, 12 dialogs and groups. */
   --radius-xs: 4px;
