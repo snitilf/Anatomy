@@ -17,6 +17,9 @@ const MAX_BYTES = 16_000_000
  * A hostile text of the 16 MB that a layer may have takes over 1 GB of memory to read.
  */
 const MAX_READ_BYTES = 8_000_000
+/** The most items of a layer that are counted, and the most characters of an ID. A layer that Anatomy can open has under 3000 items. */
+const MAX_ITEMS = 10_000
+const MAX_ID_LENGTH = 64
 const MAX_PATH_FILE_BYTES = 65_536
 const WAIT_MS = 10_000
 /** The most bytes of text that wait for a disk that hangs. Above it, the oldest go. */
@@ -82,7 +85,7 @@ function itemIds(layer) {
   const ids = new Set()
   const take = (id) => {
     ids.add(id)
-    return typeof id === 'string'
+    return typeof id === 'string' && id.length <= MAX_ID_LENGTH && ids.size <= MAX_ITEMS
   }
   for (const name of ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive']) {
     const list = own(layer, name)
@@ -106,12 +109,25 @@ function dropsItems(textBefore, after) {
   return before === undefined || !before.isSubsetOf(after)
 }
 
-/** Of too many dated copies, the inner one whose neighbours are closest in time, the oldest of those. The two ends stay. */
-function mostCrowded(dated) {
-  let found = 1
-  const room = (at) => Math.abs(dated[at - 1].savedAt - dated[at + 1].savedAt)
-  for (let at = 2; at < dated.length - 1; at++) if (room(at) <= room(found)) found = at
-  return found
+/**
+ * Which of too many dated copies, the newest first, loses the least: the one with the fewest items that no other copy holds. An empty
+ * one goes before all. One that cannot be read goes after those that lose nothing, because it may hold something. Of several, it is the
+ * one whose neighbours are closest in time, and of those the oldest. So the oldest of all goes only when nothing else loses as little.
+ */
+function leastLoss(dated, itemsOf) {
+  const holders = new Map()
+  for (const items of itemsOf.values()) for (const id of items ?? []) holders.set(id, (holders.get(id) ?? 0) + 1)
+  const lossOf = (items) => {
+    if (items === undefined) return 0.5
+    return items.size === 0 ? -1 : [...items].filter((id) => holders.get(id) === 1).length
+  }
+  let found = { at: -1, loss: Infinity, room: Infinity }
+  for (let at = 1; at < dated.length; at++) {
+    const loss = lossOf(itemsOf.get(dated[at].name))
+    const room = at + 1 < dated.length ? Math.abs(dated[at - 1].savedAt - dated[at + 1].savedAt) : Infinity
+    if (loss < found.loss || (loss === found.loss && room <= found.room)) found = { at, loss, room }
+  }
+  return found.at
 }
 
 async function syncFolder(dir) {
@@ -186,6 +202,8 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
   const inLine = line(waitMs)
   /** The texts that wait for their turn, the oldest first. */
   const waiting = new Set()
+  /** The items of the copies of the folder that was thinned last, by path. Nothing depends on it: without it they are read again. */
+  const counted = new Map()
   let logged = false
 
   function failed(error) {
@@ -246,11 +264,60 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
       await utimes(join(dir, name), new Date(now()), new Date(now()))
     })
     await syncFolder(dir)
-    while (dated.length > MAX_DATED) {
-      const [{ name }] = dated.splice(mostCrowded(dated), 1)
-      await unlink(join(dir, name)).catch(() => undefined)
-    }
     await removeOld(dir, LEFTOVER, MAX_LEFTOVER_AGE_MS)
+    // In a turn of its own, after the copies that wait. So neither a save nor a stop waits for it.
+    if (dated.length > MAX_DATED)
+      void inLine(
+        () => thin(dir, key).catch(failed),
+        (resolve) => resolve(undefined),
+      )
+  }
+
+  /**
+   * The items of the latest copy and the dated ones, by name, and nothing for what is not a copy. Undefined when a copy came to wait:
+   * it goes first, and the next thinning goes on from here. At twice the limit it has to wait.
+   */
+  async function countItems(dir, key, dated) {
+    const names = [...dated.map(({ name }) => name).toReversed(), `${key}.latest.json`]
+    const paths = new Set(names.map((name) => join(dir, name)))
+    for (const path of counted.keys()) if (!paths.has(path)) counted.delete(path)
+    const itemsOf = new Map()
+    for (const name of names) {
+      const path = join(dir, name)
+      const info = await lstatOrUndefined(path)
+      if (!info || !isOwnFile(info)) continue
+      const stamp = `${info.ino} ${info.size} ${info.ctimeMs}`
+      if (counted.get(path)?.stamp !== stamp) {
+        counted.set(path, { stamp, items: itemIds(parse(await readPrivate(path, MAX_READ_BYTES + 1, OTHERS_WRITE))) })
+        if (waiting.size > 0 && dated.length <= 2 * MAX_DATED) return undefined
+      }
+      itemsOf.set(name, counted.get(path).items)
+    }
+    return itemsOf
+  }
+
+  /** Removes the dated copies of a folder that are too many, each time the one that loses the least. */
+  async function thin(dir, key) {
+    const read = async () => (await datedCopies(dir)).get(key) ?? []
+    const all = await read()
+    const itemsOf = await countItems(dir, key, all)
+    if (!itemsOf) return
+    const names = new Set(all.map(({ name }) => name))
+    const dated = all.filter(({ name }) => itemsOf.has(name))
+    while (dated.length > MAX_DATED) {
+      const [{ name }] = dated.splice(leastLoss(dated, itemsOf), 1)
+      // Another server may have kept or removed a copy meanwhile. What was counted no longer holds then.
+      const now = await read()
+      if (now.length !== names.size || !now.every((copy) => names.has(copy.name))) return
+      try {
+        await unlink(join(dir, name))
+      } catch {
+        // It stays and still holds its items, so another one goes. Or it is gone, and then the names tell.
+        continue
+      }
+      names.delete(name)
+      itemsOf.delete(name)
+    }
   }
 
   /** Whether the last dated copy was kept 10 minutes ago or more. A clock that went back also makes it due, once. */
