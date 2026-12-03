@@ -100,12 +100,10 @@ describe('an editor on the map while another window writes the item', () => {
     const t = open('sticky')
     type('Sticky note', 'mine')
     t.comesIn(() => ({ marks: [] }))
-    leave('Sticky note')
     expect(t.texts()).toEqual(['mine'])
     act(() => ui.setEditing({ kind: 'part', id: 'part-aaaaaa', x: 1, y: 2 }))
     type('Part name', 'my name')
     t.comesIn(() => ({ proposals: [] }))
-    leave('Part name')
     expect(t.parts()).toEqual([['my name', 's1']])
   })
 

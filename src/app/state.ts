@@ -66,6 +66,8 @@ export interface AppState {
   history: History
   /** Versions of another window that the layer does not hold all of. Each is kept as a copy before the next save of the layer. */
   toKeep?: readonly Layer[]
+  /** The layer as it was when the work of another window last came in. */
+  merged?: Layer
   /** The board before the latest re-import of the same board. */
   previousBoard?: Board
   /** What the latest re-import added, removed, and changed. */
@@ -131,6 +133,8 @@ export type Action =
   /** A save met the layer of another window. `base` is what the page handed to the save, and `theirs` is what the save wrote.
    * `merge` is the merge, which loads with the first folder. */
   | { type: 'layerMerged'; base: Layer | undefined; theirs: Layer; merge: typeof mergeLayers }
+  /** The user's words are about to replace some of another window, so the layer as it is goes to the copies. */
+  | { type: 'presentKept' }
   /** These layers are copies on the disk now. */
   | { type: 'copiesKept'; layers: readonly Layer[] }
   | { type: 'changesDismissed' }
@@ -266,6 +270,7 @@ function takeMerged(state: AppState, { base, theirs, merge }: Extract<Action, { 
   const next: AppState = merged.ok && merged.keepsTheirs ? { ...state } : { ...state, toKeep: [...(state.toKeep ?? []), theirs] }
   if (!merged.ok) return next
   next.layer = merged.layer
+  next.merged = merged.layer
   next.history = carryOver(state.history, (step) => {
     const carried = merge(layer, merged.layer, step)
     return carried.ok ? carried.layer : undefined
@@ -313,7 +318,10 @@ export function reducer(state: AppState, action: Action): AppState {
       const copies = sameBoard ? state.warnings.filter((w) => w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`)) : []
       const next: AppState = { board, layer, warnings: [...action.warnings, ...copies], history }
       if (placed.untidied) next.roomMade = true
-      if (state.toKeep && state.layer?.boardId === board.id) next.toKeep = state.toKeep
+      if (state.layer?.boardId === board.id) {
+        if (state.toKeep) next.toKeep = state.toKeep
+        if (state.merged) next.merged = state.merged
+      }
       if (was && changes) {
         next.previousBoard = was
         next.changes = changes
@@ -339,6 +347,8 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'layerMerged':
       return takeMerged(state, action)
+    case 'presentKept':
+      return state.layer ? { ...state, toKeep: [...(state.toKeep ?? []), state.layer] } : state
     case 'copiesKept': {
       const { toKeep = [], ...rest } = state
       const left = toKeep.filter((l) => !action.layers.includes(l))

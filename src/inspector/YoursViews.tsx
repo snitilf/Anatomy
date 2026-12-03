@@ -4,6 +4,7 @@ import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } fro
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { Tip } from '../app/Tip'
+import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { useAppDispatch, useAppStore } from '../app/store'
 import { useUi } from '../app/ui'
 import type { Board } from '../board/schema'
@@ -31,6 +32,7 @@ import styles from './view.module.css'
 
 /** A text field that saves when it loses focus or on Enter. */
 function SavedField({
+  id,
   label,
   value,
   placeholder,
@@ -40,7 +42,10 @@ function SavedField({
   inline = false,
   focusOnAsk = false,
   onSave,
+  onLost,
 }: {
+  /** The item that the value is of. */
+  id: string
   label: string
   value: string
   placeholder?: string
@@ -53,6 +58,8 @@ function SavedField({
   /** The note command (C) moves focus here, as it does to the composer of a part. */
   focusOnAsk?: boolean
   onSave: (value: string) => void
+  /** Puts the item back with the value, when another window deleted it while the user was typing. */
+  onLost: (value: string) => void
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const asked = useUi((u) => u.composer)
@@ -63,14 +70,27 @@ function SavedField({
     if (focusOnAsk) field.current?.focus()
   }, [asked, focusOnAsk])
   const [draft, setDraft] = useState(value)
+  /** What the draft was made from. */
   const [shown, setShown] = useState(value)
-  // A change from elsewhere, such as undo, replaces the draft.
-  if (shown !== value) {
+  const text = draft.trim()
+  // A change from elsewhere, such as undo, replaces the draft, unless the user is typing.
+  if (shown !== value && (draft === shown || text === value)) {
     setShown(value)
     setDraft(value)
   }
+  const keepTheirs = useKeepTheirs()
+  useWhenLost(id, () => {
+    if (text !== shown.trim()) onLost(text)
+  })
   const save = () => {
-    if (draft.trim() !== value) onSave(draft.trim())
+    if (text === value) return
+    if (text === shown.trim()) {
+      setShown(value)
+      setDraft(value)
+      return
+    }
+    keepTheirs(shown, value)
+    onSave(text)
   }
   const common = {
     'aria-label': label,
@@ -185,12 +205,14 @@ export function LinkView({ board, link }: { board: Board; link: Link }) {
       <Props>
         <Prop label="Label">
           <SavedField
+            id={link.id}
             label="Label"
             bare
             inline
             value={link.label}
             max={LAYER_LIMITS.linkLabel}
             onSave={(label) => dispatch({ type: 'linkEdited', id: link.id, change: { label } })}
+            onLost={(label) => dispatch({ type: 'linkAdded', ...link, label, now: new Date(link.createdAt) })}
           />
         </Prop>
         {end('from')}
@@ -292,17 +314,20 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
       {(mark.kind === 'text' || mark.kind === 'sticky') && (
         <Group name="mark-text" title="Text">
           <SavedField
+            id={mark.id}
             label="Text"
             bare
             value={mark.text}
             max={LAYER_LIMITS.markText}
             multiline
             onSave={(text) => (text || mark.kind === 'sticky' ? change({ text }) : undefined)}
+            onLost={(text) => dispatch({ type: 'markAdded', mark: { ...mark, text } })}
           />
         </Group>
       )}
       <Group name="note" title="Note">
         <SavedField
+          id={mark.id}
           label="Note"
           bare
           placeholder="What should the agent do with this?"
@@ -314,6 +339,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
             const { note: _old, ...rest } = mark
             dispatch({ type: 'markChanged', id: mark.id, mark: (note ? { ...rest, note } : rest) as Mark })
           }}
+          onLost={(note) => note && dispatch({ type: 'markAdded', mark: { ...mark, note } })}
         />
         {skip && <p className={styles.notice}>Add a note, or draw it around a part.</p>}
       </Group>
@@ -341,24 +367,28 @@ export function ProposalView({ board, proposal }: { board: Board; proposal: Prop
       <Props>
         <Prop label="Name">
           <SavedField
+            id={proposal.id}
             label="Name"
             bare
             inline
             value={proposal.label}
             max={LAYER_LIMITS.partLabel}
             onSave={(label) => label && dispatch({ type: 'proposalChanged', id: proposal.id, change: { label } })}
+            onLost={(label) => label && dispatch({ type: 'proposalAdded', proposal: { ...proposal, label } })}
           />
         </Prop>
         <Status board={board} entry={{ type: 'proposal', item: proposal }} />
       </Props>
       <Group name="summary" title="Summary">
         <SavedField
+          id={proposal.id}
           label="Summary"
           bare
           value={proposal.summary}
           max={LAYER_LIMITS.partSummary}
           multiline
           onSave={(summary) => dispatch({ type: 'proposalChanged', id: proposal.id, change: { summary } })}
+          onLost={(summary) => dispatch({ type: 'proposalAdded', proposal: { ...proposal, summary } })}
         />
       </Group>
       <ConnectionsBlock partId={proposal.id} />
