@@ -34,14 +34,19 @@ The copy holds all of the user's notes, questions, marks and proposals, in plain
 The key is the first 16 hex characters of the SHA-256 of the real path of the folder.
 The board ID comes first, because a clone or a worktree has the same board and another path.
 Every file has mode 0600 in folders of mode 0700, and is written whole or not at all.
+A folder in place of one of these files is moved aside and stays there under a name that ends with `.aside`.
 A link, a file of another user, and a file or a folder that another user can write to are not read.
 
 **How long.**
 When a save replaces the latest copy, that copy becomes a dated one if none was kept in the last 10 minutes.
 It always becomes a dated one when the new layer no longer holds an item that it holds: a note, a link, a mark, a proposal, a reconnect or an archive entry.
-A layer that cannot be read for this comparison counts as one that drops items.
 So the notes are still on disk when another program puts an older `layer.json` under an open page.
-The newest 30 dated copies of a board and folder stay, counted by the order in which they were kept.
+A layer that cannot be read for this comparison counts as one that drops items, and so does one over 8 MB, which is not read because a hostile text of that size takes much memory.
+Only IDs are compared, so a text that another program changed back to older words is not a drop.
+30 dated copies of a board and folder stay.
+When there are more, the inner copy whose two neighbours are closest in saved time goes, and of several as close, the oldest of them.
+The neighbours are those in the order in which the copies were kept, and the oldest and the newest copy always stay.
+So an hour of deleting thins itself and not the days before it.
 Copies of a folder that is gone stay too.
 
 **A save does not depend on a copy.**
@@ -52,6 +57,12 @@ A server that stops waits for a copy as it waits for a save, within the same lim
 
 **What the page can read.**
 Two requests of the bridge, with every check of 0008, list the copies and read one.
+The list holds up to 5 copies of the opened folder, newest first, and the newest one of each other folder.
+Each one has its number of items: the different IDs of notes, links, marks, proposals, reconnects and archive entries.
+Of the 5, one is the copy with the most items, because a note written after a loss must not hide the copy from before it.
+A copy that cannot be read, is over 8 MB or holds no item is not offered, and a layer that holds only card positions holds no item.
+The page writes an empty layer when a board opens, and those would fill the list.
+
 Both need an opened folder, and the board ID that `board.json` in that folder holds at that moment.
 The page never writes `board.json`, so it cannot choose a board, and no request lists every board.
 The list holds the paths of the other folders that had this board.
@@ -80,9 +91,10 @@ The next save makes a new copy, and there is no setting that turns the copies of
 - Any program of the same user can read and change the copies. It can also read and change the project itself, so this is not a boundary. The text of a copy is checked like any layer file before it is used.
 - A cloned project that has the board ID of another project of the user is offered the notes of that one. The path is shown, and nothing is copied until the user says so.
 - A folder that the picker of the browser opened has no copies, because the server never sees it. The command always uses the bridge.
-- The development server and the preview server keep no copies unless `ANATOMY_HOME` is set.
+- The development server and the preview server keep no copies, also with `ANATOMY_HOME`.
 - One folder with two real paths, such as a firmlink of macOS or a mount, counts as two folders. A folder that moved counts as a new one.
-- More than 30 saves that each drop an item push out the older dated copies of that folder.
+- Dated copies are thinned by time and not by what they hold. After hours of work, the copy from just before a loss can be thinned away, and then an older one with fewer notes is the best one left.
 - A crash or a stop between a save and its copy leaves the copy one save behind. The save itself is in the project.
 - One board in one folder takes 31 times the size of its layer at most, and the number of boards and folders has no limit.
-- Two servers at the same time on one app data folder can replace each other's latest copy. One machine has one server (0011).
+- With two servers on one app data folder, the keep of a copy can fail or miss a text, but never a save. One machine has one server (0011).
+- A project whose board is `other` can park a layer of `shop`. Its path is then listed for `shop`.
