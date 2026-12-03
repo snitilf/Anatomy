@@ -1112,6 +1112,25 @@ describe('a save that meets more than one change', () => {
     expect(notesIn(folder, FILES.layer)).toEqual(['one'])
   })
 
+  it('does not read what it parked in a save that failed as deleted by this page', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(otherLayer('alpha')), [parkedFile(board.id)]: serializeLayer(layerOf('theirs')) })
+    let layer = layerOf('mine')
+    const state = { version: null, base: undefined }
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, content, options) => {
+      const done = await working(name, content, options)
+      // The board returns while this page parks, and the answer of the next write is lost.
+      if (name === parkedFile(board.id)) put(folder, FILES.layer, serializeLayer(layerOf('theirs')))
+      if (name === FILES.layer) throw new Error('no answer')
+      return done
+    })
+    const failed = await failure(saveLayerFile(folder, board, state, layer, say))
+    write.mockRestore()
+    layer = { ...layer, notes: [...layer.notes, note('more')] }
+    await saveLayerFile(folder, board, failed.state, layer, say)
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['mine', 'more', 'theirs'])
+  })
+
   it('measures the second change from the first one', async () => {
     const folder = repo({ [FILES.layer]: serializeLayer(saying('v1')) })
     const p = await page(folder)
