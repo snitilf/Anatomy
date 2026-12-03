@@ -1409,6 +1409,49 @@ describe('a layer file that somebody else writes', () => {
       expect(mine(folder)).toEqual(['slow'])
     })
 
+    it('asks after an undo to what was saved, while a later save may be in the file', async () => {
+      const { folder, dispatch } = await page()
+      act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'back', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
+      await waitFor(() => expect(mine(folder)).toEqual(['back']))
+      await saved()
+      const working = folder.write.bind(folder)
+      let writes = 0
+      folder.write = async (name, text, options) => {
+        if (name === FILES.layer && ++writes > 1) throw new Error('disk full')
+        const done = await working(name, text, options)
+        if (name === FILES.layer) throw new Error('the answer is lost')
+        return done
+      }
+      act(() => dispatch({ type: 'noteDeleted', id: 'note-aaaaaa' }))
+      await screen.findByRole('alert')
+      expect(mine(folder)).toEqual([])
+      act(() => dispatch({ type: 'undo' }))
+      expect(document.querySelector('[data-save-state="saved"]')).toBeNull()
+      click('Open example')
+      await waitFor(() => expect(question()).not.toBeNull())
+    })
+
+    it('keeps what the board that left still writes, when the next one is left too', async () => {
+      const { folder } = await page()
+      const gate = gated()
+      const working = folder.write.bind(folder)
+      const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+        await gate.promise
+        return working(name, text, options)
+      })
+      await addNote('first')
+      await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+      await addNote('late')
+      click('Open example')
+      await leaveAnyway()
+      await other()
+      await addNote('on the example')
+      click('Start screen')
+      await leaveAnyway()
+      gate.resolve()
+      await waitFor(() => expect(mine(folder)).toEqual(['first', 'late']))
+    })
+
     it('ends when the save fails after the page is gone', async () => {
       const { folder } = await page()
       const gate = gated()
