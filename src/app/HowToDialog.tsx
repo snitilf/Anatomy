@@ -10,6 +10,7 @@ import schemaText from '../../schema/board.v1.schema.json?raw'
 import buttons from './buttons.module.css'
 import styles from './HowToDialog.module.css'
 import { Tip } from './Tip'
+import { bridgeToken } from '../workspace/bridge'
 import { useWorkspace } from './workspaceContext'
 
 const DIALOG_TOASTER = 'how-to'
@@ -24,6 +25,8 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
   const { folder, canOpenFolder, writeFolderFile } = useWorkspace()
   const inFolder = folder !== undefined && folder.state !== 'reopen'
   const text = inFolder ? FIRST_BOARD_PROMPT : AGENT_PROMPT
+  // The hosted copy has no server of its own, so the command does nothing for it. A page of the local server holds a bridge token.
+  const hasServer = bridgeToken() !== undefined
   const dialog = useRef<HTMLDialogElement>(null)
   const [failed, setFailed] = useState(false)
   const prompt = useRef<HTMLTextAreaElement>(null)
@@ -118,7 +121,13 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
               <li>Paste the prompt below and say what you want explained. The agent asks a few questions first.</li>
               {canOpenFolder ? (
                 <li>
-                  It writes <code className={styles.path}>.anatomy/board.json</code> in your project. Open the project folder here.
+                  It writes <code className={styles.path}>.anatomy/board.json</code> in your project. Open the project folder here
+                  {hasServer && (
+                    <>
+                      , or run <code className={styles.path}>anatomy</code> in it on your computer
+                    </>
+                  )}
+                  .
                 </li>
               ) : (
                 <li>Save the JSON it writes, then open that file here.</li>
