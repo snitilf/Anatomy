@@ -118,7 +118,8 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
               <li>Paste the prompt below and say what you want explained. The agent asks a few questions first.</li>
               {canOpenFolder ? (
                 <li>
-                  It writes <code className={styles.path}>.anatomy/board.json</code> in your project. Open the project folder here.
+                  It writes <code className={styles.path}>.anatomy/board.json</code> in your project. Open the project folder here, or run{' '}
+                  <code className={styles.path}>anatomy</code> in it.
                 </li>
               ) : (
                 <li>Save the JSON it writes, then open that file here.</li>
