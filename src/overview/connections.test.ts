@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bundleGroups } from '../canvas/bundles'
 import { emptyLayer } from '../layer/model'
 import { allBoards } from '../layer/testBoards'
-import { connectionRows, filterConnections } from './model'
+import { connectionRows, filterConnections } from './pageModel'
 
 describe('connectionRows', () => {
   it('lists one row per connection and link on every board, with a kind in words', () => {

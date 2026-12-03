@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayer } from '../layer/model'
 import { allBoards, claudeCodeBoard, urlShortenerBoard } from '../layer/testBoards'
-import {
-  changeCounts,
-  changeLine,
-  filterGroups,
-  isGoalClamped,
-  partGroups,
-  questionGroups,
-  responseLine,
-  rowSlots,
-  showRowSource,
-  type PartRow,
-  ungroupedLabel,
-} from './model'
+import { isGoalClamped, partGroups, rowSlots, showRowSource, type PartRow, ungroupedLabel } from './model'
+import { changeCounts, changeLine, filterGroups, questionGroups, responseLine } from './pageModel'
 
 const none: ReadonlySet<string> = new Set()
 
