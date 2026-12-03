@@ -7,13 +7,14 @@ The user reads the map, marks it up, and sends questions back to you.
 
 Use this file when the user wants to see their own project in Anatomy.
 The last section is for work on Anatomy itself.
+Paths in this file are relative to the Anatomy repository, https://github.com/snitilf/Anatomy.
 
 ## Set up Anatomy for the user
 
 You need Node.js 24 or later, which includes npm.
 
-1. Install the command once, with the install line in the section "Install" of `README.md`.
-   It adds the command `anatomy` to the terminal.
+1. Check that the command exists: run `anatomy --version`.
+   If it prints no version, install the command once as the section "Install" of `docs/command.md` says.
 2. Tell the user to open a terminal in the project and to run `anatomy` in the project folder.
    It starts Anatomy if it is not running, and opens the project in the browser.
    The user must run it, because a sandbox or an ssh session may not open a browser.
@@ -32,13 +33,13 @@ The file `docs/command.md` has the details of the command: which folder it opens
 
 ## Write a board
 
-The board goes in the user's project, never in this repository.
+The board goes in the user's project, never in the Anatomy repository.
 The path is `.anatomy/board.json`.
 
 1. If `.anatomy/README.md` exists in the user's project, read it.
    It holds the rules that you must always keep and an index of topics in `.anatomy/guide/`.
    Read the `ask` topic before a first board, and the other topics when the index says so.
-2. If it does not exist, read `docs/authoring-guide.md` in this repository, and `schema/board.v1.fields.txt` for the fields and their limits.
+2. If it does not exist, read `docs/authoring-guide.md` in the Anatomy repository, and `schema/board.v1.fields.txt` for the fields and their limits.
 3. Read only the material that the user authorized.
 4. Ask the user a few questions in plain English before you write, as the guide explains under "Ask before you write".
    If the user says to skip them, list your assumptions and record them as items.
@@ -61,7 +62,7 @@ The rules that matter most:
   A `highlight` list holds component IDs and relationship IDs only.
 
 Check the board before you hand it over.
-Run `node .anatomy/anatomy.mjs validate` in the user's project, or `npm run anatomy -- validate <path to board.json>` in this repository.
+Run `node .anatomy/anatomy.mjs validate` in the user's project, or `npm run anatomy -- validate <path to board.json>` in the Anatomy repository.
 It runs the same checks as the app and prints one line per problem with its location, for example `relationships[2].to`.
 Exit code 0 means valid, 1 means problems, and 2 means the file could not be read.
 Fix the errors and run it again.
@@ -118,14 +119,14 @@ Decisions that are costly to reverse are in `docs/adr/`.
 
 To run Anatomy from the source:
 
-1. Clone this repository and open its folder, if you are not there yet.
+1. Clone the Anatomy repository and open its folder, if you are not there yet.
 2. Run `npm install`.
 3. Run `npm run dev`.
 4. Open http://127.0.0.1:5173 in a browser.
 
 The dev server is not the `anatomy` command.
 It runs on port 5173 and serves the source of the repository.
-Users of Anatomy never need it.
+Users of Anatomy need it only when they cannot install the command.
 
 - `docs/authoring-guide.md` holds the rules for writing a board.
   It is the one source of the topics in `.anatomy/guide/`: `src/cli/topics.ts` splits it at its `##` headings, and a test fails when a heading has no topic.

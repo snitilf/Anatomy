@@ -27,9 +27,9 @@ Your agent does the thinking, and Anatomy shows it.
 
 ## How it works
 
-1. Install Anatomy (see [Quick start](#quick-start)), open a terminal in your project folder, and run `anatomy`.
-   Your project opens in your browser, and [the command](docs/command.md) has more.
-2. Without the command, click **Open folder** and pick your project, or paste its path when your browser has no folder picker.
+1. Install the command, as the section "Install" of [the command](docs/command.md) says, then open a terminal in your project folder and run `anatomy`.
+   Your project opens in your browser.
+2. If you do not use the command, click **Open folder** and pick your project, or paste its path when your browser has no folder picker.
 3. Click **Copy prompt**.
    Anatomy writes these files into `.anatomy/` in your project:
    - `README.md`: a short page with the rules for your agent, and topics in `guide/` that it reads when it needs them.
