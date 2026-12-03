@@ -422,6 +422,10 @@ export function createBridge({ tickets, copies } = {}) {
       throw error
     }
     if (!(await lstat(real)).isDirectory()) throw new Refusal(400, 'not-a-folder')
+    // Names the folder that the path leads to, so that the page sees after a restart when a link names another one. Only the real path
+    // counts: an inode changes with each mount on some volumes. So a folder that replaces another one under the same path has the same
+    // name here, and the version check of each write looks after its files.
+    const folder = versionOf(real)
     // The same folder keeps its id and becomes the newest. A new folder past the limit drops the oldest.
     let id = randomBytes(16).toString('hex')
     for (const [known, knownPath] of roots) {
@@ -431,7 +435,7 @@ export function createBridge({ tickets, copies } = {}) {
     }
     roots.set(id, real)
     while (roots.size > MAX_ROOTS) roots.delete(roots.keys().next().value)
-    sendJson(res, 200, { root: id, name: basename(resolve(path)) || real })
+    sendJson(res, 200, { root: id, name: basename(resolve(path)) || real, folder })
   }
 
   async function stat_(res, query) {

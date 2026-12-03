@@ -52,7 +52,9 @@ export function tokenInPage(html: string): string | undefined {
   return /<meta\s+name="anatomy-bridge"\s+content="([0-9a-f]{64})"\s*\/?>/.exec(html)?.[1]
 }
 
-const opened = z.object({ root: z.string(), name: z.string() })
+/** `folder` names the folder that the path led to. A server of 0.2.0 does not tell it. */
+const opened = z.object({ root: z.string(), name: z.string(), folder: z.string().optional() })
+type Opened = z.infer<typeof opened>
 const stamped = z.object({ lastModified: z.number(), size: z.number() })
 const failure = z.object({ error: z.string() })
 const fileVersion = z
@@ -122,8 +124,11 @@ export interface BridgeServer {
   send(attempt: () => Promise<Response>, join: () => Promise<unknown>): Promise<Response>
   /** Reads the token of the run that answers now in the page it serves. Calls that fail together make one request. */
   renew(): Promise<void>
-  /** Joins the run that answers now, and opens the path in it. Resolves with the new root id. */
-  join(path: string, message: string): Promise<string>
+  /**
+   * Joins the run that answers now, and opens the path in it. Rejects with `message` when the path does not lead to `folder` any
+   * more, or leads nowhere.
+   */
+  join(path: string, folder: string | undefined, message: string): Promise<Opened>
   /** One request that keeps a background server alive. Its answer, or that there is none, says nothing about the server. */
   ping(): Promise<void>
 }
@@ -205,7 +210,7 @@ export function bridgeServer(
       })
       return renewing
     },
-    async join(path, message) {
+    async join(path, folder, message) {
       await server.renew()
       let res: Response
       try {
@@ -221,11 +226,13 @@ export function bridgeServer(
       }
       const parsed = opened.safeParse(await res.json().catch(() => undefined))
       if (!parsed.success) throw stopped()
-      return parsed.data.root
+      if (folder !== undefined && parsed.data.folder !== undefined && parsed.data.folder !== folder) {
+        answered()
+        throw new StorageError('folder', message)
+      }
+      return parsed.data
     },
     async ping() {
-      // While the page knows that its server stopped, the open folder asks for it already.
-      if (down) return
       const headers = { [TOKEN_HEADER]: current }
       await fetcher(BASE, { headers, signal: AbortSignal.timeout(PING_LIMIT_MS) }).catch(() => undefined)
     },
@@ -242,10 +249,11 @@ const openRequest = (path: string) => post({ path })
 
 /**
  * One folder the bridge has open. `path` is what the user typed or the command named, and `first` is what the server answered. When the server
- * restarts, the folder opens its path in the new run by itself.
+ * restarts, the folder opens its path in the new run by itself, and goes on only when the path leads to the folder it had: a link
+ * may name another project by then.
  */
-export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<typeof opened>): Folder {
-  let root = first.root
+export function bridgeFolder(server: BridgeServer, path: string, first: Opened): Folder {
+  let { root, folder } = first
   /** Whether the run that the folder talks to now has told a version. Such a run checks the version that a write names. */
   let checks = false
   const call = async (endpoint: string, file: FileName, init?: RequestInit) => {
@@ -256,7 +264,9 @@ export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<
   const attempt = (work: () => Promise<Response>, message: string) =>
     server.send(work, async () => {
       checks = false
-      root = await server.join(path, message)
+      const next = await server.join(path, folder, message)
+      root = next.root
+      folder ??= next.folder
     })
   const send = (endpoint: string, file: FileName, message: string, init?: RequestInit) => attempt(() => call(endpoint, file, init), message)
 
@@ -355,9 +365,10 @@ export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: typeof
     }
     if (!res.ok) {
       const code = await codeOf(res)
-      // A path the server cannot take at all (a NUL byte, far too long) is no folder. Anything else it says means it is not the server this page came from.
-      if (code === 'bad-request') return 'missing'
-      return code === 'missing' || code === 'not-a-folder' || code === 'not-absolute' ? code : 'stopped'
+      // An answer that is not the bridge's means it is not the server this page came from.
+      if (code === undefined) return 'stopped'
+      // Any other refusal is a path that leads to no folder: a loop of links, a name that is too long, a NUL byte.
+      return code === 'not-a-folder' || code === 'not-absolute' ? code : 'missing'
     }
     const parsed = opened.safeParse(await res.json().catch(() => undefined))
     return parsed.success ? bridgeFolder(server, path, parsed.data) : 'stopped'
