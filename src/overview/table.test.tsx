@@ -6,9 +6,9 @@ import { Shellless } from '../test/Shellless'
 import { OverviewPage } from './OverviewPage'
 import { overviewMemory, showOverviewTab } from './memory'
 
-function mount(): AppStoreApi {
+function mount(board = refundBoard()): AppStoreApi {
   const store = createAppStore()
-  store.dispatch({ type: 'boardOpened', board: refundBoard(), warnings: [], now: new Date('2026-11-28T10:00:00.000Z') })
+  store.dispatch({ type: 'boardOpened', board, warnings: [], now: new Date('2026-11-28T10:00:00.000Z') })
   render(
     <AppStoreContext.Provider value={store}>
       <Shellless>
@@ -82,6 +82,29 @@ describe('the Parts table', () => {
   it('gives each group its own listbox, named by the group', () => {
     mount()
     for (const list of screen.getAllByRole('listbox')) expect(list).toHaveAccessibleName()
+  })
+})
+
+describe('the Questions table', () => {
+  it('selects only the row in use when two questions are about the same part', () => {
+    const board = refundBoard()
+    const about = board.components[0]!.id
+    board.items.push(
+      { id: 'same-part-1', kind: 'unknown', text: 'First question about the part', about },
+      { id: 'same-part-2', kind: 'assumption', text: 'Second question about the part', about },
+    )
+    overviewMemory(board.id).tab = 'questions'
+    const app = mount(board)
+    const selected = () => rows().filter((r) => r.getAttribute('aria-selected') === 'true')
+    const second = screen.getByRole('option', { name: /^Second question about the part/ })
+    act(() => second.focus())
+    fireEvent.click(second)
+    expect(app.store.getState().selection).toEqual({ type: 'component', id: about })
+    expect(selected()).toEqual([second])
+    const first = screen.getByRole('option', { name: /^First question about the part/ })
+    act(() => first.focus())
+    fireEvent.click(first)
+    expect(selected()).toEqual([first])
   })
 })
 
