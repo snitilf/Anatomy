@@ -61,6 +61,8 @@ interface Work {
   proposals?: unknown
   reconnects?: unknown
   archive?: unknown
+  /** A field that is no item, for the size of a text. */
+  padding?: unknown
 }
 
 const withIds = (...ids: string[]) => ids.map((id) => ({ id, text: `text of ${id}` }))
@@ -472,7 +474,7 @@ describe('dated copies', () => {
 
   it('come once when a clock goes back, and then with the spacing again', async () => {
     const s = setup()
-    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
+    const step = (n: number) => layer({ notes: Array.from({ length: n + 1 }, (_, i) => ({ id: `note-${String(i).padStart(6, 'a')}`, text: `text ${i}` })) })
     await s.keep(step(0))
     s.at.now += MINUTE
     await s.keep(step(1))
@@ -1057,14 +1059,13 @@ describe('a save that drops an item', () => {
     expect(s.texts().slice(-2)).toEqual([layer({ notes: withIds(...many) }), without])
   })
 
-  it('does not keep a copy for a change of text, an added item, another order, or an item that moves to the archive and back', async () => {
+  it('does not keep a copy for an added item, another order, or an item that moves to the archive and back', async () => {
     const s = setup()
     await s.keep(layer())
     const steps: Work[] = [
       { notes: withIds('note-aaaaaa', 'note-bbbbbb') },
-      { notes: [{ id: 'note-aaaaaa', text: 'other words' }, ...withIds('note-bbbbbb')] },
       { notes: withIds('note-bbbbbb', 'note-aaaaaa') },
-      { notes: withIds('note-bbbbbb'), archive: [{ type: 'note', item: { id: 'note-aaaaaa' } }] },
+      { notes: withIds('note-bbbbbb'), archive: [{ type: 'note', item: withIds('note-aaaaaa')[0] }] },
       { notes: withIds('note-bbbbbb', 'note-aaaaaa'), links: withIds('link-aaaaaa') },
     ]
     await s.keep(layer(steps[0]))
@@ -1073,7 +1074,7 @@ describe('a save that drops an item', () => {
     expect(s.dated()).toEqual(before)
   })
 
-  it('looks at nothing but the IDs of items: not at positions, answers, the sent items, or unknown fields', async () => {
+  it('looks at nothing but the IDs and the words of items: not at positions, answers, the sent items, or unknown fields', async () => {
     const s = setup()
     await s.keep(layer())
     const more = {
@@ -1158,9 +1159,10 @@ describe('a save that drops an item', () => {
   })
 
   it('compares the IDs of a text up to 8 MB, and counts a larger one as one that drops items, in the old copy and in the new text', async () => {
+    // The size is in a field that is no item, so the words of the item stay the same.
     const sized = (bytes: number, id = 'note-aaaaaa') => {
-      const base = layer({ notes: [{ id, text: '' }] })
-      return base.replace('"text": ""', `"text": "${'x'.repeat(bytes - Buffer.byteLength(base))}"`)
+      const base = layer({ notes: withIds(id), padding: '' })
+      return base.replace('"padding": ""', `"padding": "${'x'.repeat(bytes - Buffer.byteLength(base))}"`)
     }
     const at = sized(8_000_000)
     expect(Buffer.byteLength(at)).toBe(8_000_000)
@@ -1606,7 +1608,7 @@ describe('the list', () => {
     for (const { id } of copies) expect(await s.store.read(BOARD, id)).toBe(text)
   })
 
-  it('counts the items of all six lists, each ID once', async () => {
+  it('counts the items of all six lists, each item once', async () => {
     const s = setup()
     const work: Work = {
       notes: withIds('note-aaaaaa', 'note-bbbbbb'),
@@ -1616,7 +1618,7 @@ describe('the list', () => {
       reconnects: withIds('edit-aaaaaa'),
       archive: [
         { type: 'note', item: { id: 'note-cccccc' } },
-        { type: 'note', item: { id: 'note-aaaaaa' } },
+        { type: 'note', item: withIds('note-aaaaaa')[0] },
       ],
     }
     await s.keep(layer(work))

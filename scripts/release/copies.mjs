@@ -77,36 +77,47 @@ function timeOf(info) {
 const timeInName = (time) => new Date(time).toISOString().replaceAll(':', '-')
 const timeFromName = (text) => Date.parse(text.replace(/T(\d\d)-(\d\d)-/, 'T$1:$2:'))
 
+/** The words of an item: every text field that a note, a link, a mark or a proposal holds. Another program may have put anything there. */
+const WORD_FIELDS = ['text', 'label', 'note', 'summary']
+
 /**
- * The IDs of the user's items in a layer, or undefined when they cannot be read. Nothing but IDs is looked at. A layer is data that
- * another program may have written, so every part of it may have another form.
+ * What names an item in a layer, and its words: its ID and a hash of its words. Undefined when the keys cannot be read. A layer is
+ * data that another program may have written, so every part of it may have another form. An item that has the ID and other words is
+ * another key, so a copy that holds the words that a save replaced is not thinned away for the item that has the same ID.
  */
-function itemIds(layer) {
+function itemKeys(layer) {
   if (typeof layer !== 'object' || layer === null) return undefined
-  const ids = new Set()
-  const take = (id) => {
-    ids.add(id)
-    return typeof id === 'string' && id.length <= MAX_ID_LENGTH && ids.size <= MAX_ITEMS
+  const keys = new Set()
+  const take = (item) => {
+    const id = own(item, 'id')
+    if (typeof id !== 'string' || id.length > MAX_ID_LENGTH) return false
+    const words = createHash('sha256')
+    for (const field of WORD_FIELDS) {
+      const text = own(item, field)
+      words.update(typeof text === 'string' ? text : '').update('\0')
+    }
+    keys.add(`${id}\0${words.digest('hex').slice(0, 16)}`)
+    return keys.size <= MAX_ITEMS
   }
   for (const name of ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive']) {
     const list = own(layer, name)
     if (list === undefined) continue
     if (!Array.isArray(list)) return undefined
-    if (!list.every((item) => take(own(name === 'archive' ? own(item, 'item') : item, 'id')))) return undefined
+    if (!list.every((item) => take(name === 'archive' ? own(item, 'item') : item))) return undefined
   }
-  return ids
+  return keys
 }
 
 /** The board ID and the items of a text. The parsed text is not held, so two large ones are never in memory at once. */
 function readText(bytes, text) {
   if (bytes.length > MAX_READ_BYTES) return { boardId: BOARD_ID_AT_START.exec(bytes.toString('utf8', 0, START_BYTES))?.[1], ids: undefined }
   const layer = parse(text)
-  return { boardId: own(layer, 'boardId'), ids: itemIds(layer) }
+  return { boardId: own(layer, 'boardId'), ids: itemKeys(layer) }
 }
 
 /** Whether a layer with these items no longer holds one that the text before it holds. What cannot be read may have held one. */
 function dropsItems(textBefore, after) {
-  const before = after && itemIds(parse(textBefore))
+  const before = after && itemKeys(parse(textBefore))
   return before === undefined || !before.isSubsetOf(after)
 }
 
@@ -289,7 +300,7 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
       if (!info || !isOwnFile(info)) continue
       const stamp = `${info.ino} ${info.size} ${info.ctimeMs}`
       if (counted.get(path)?.stamp !== stamp) {
-        counted.set(path, { stamp, items: itemIds(parse(await readPrivate(path, MAX_READ_BYTES + 1, OTHERS_WRITE))) })
+        counted.set(path, { stamp, items: itemKeys(parse(await readPrivate(path, MAX_READ_BYTES + 1, OTHERS_WRITE))) })
         if (waiting.size > 0 && dated.length <= 2 * MAX_DATED) return undefined
       }
       itemsOf.set(name, counted.get(path).items)
@@ -355,7 +366,7 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
     const offers = []
     for (const copy of found) {
       if (enough(offers)) break
-      const items = itemIds(parse(await readPrivate(copy.path, MAX_READ_BYTES + 1, OTHERS_WRITE)))?.size
+      const items = itemKeys(parse(await readPrivate(copy.path, MAX_READ_BYTES + 1, OTHERS_WRITE)))?.size
       if (items) offers.push({ ...copy, items })
     }
     return offers
