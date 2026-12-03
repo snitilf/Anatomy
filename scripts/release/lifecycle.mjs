@@ -1,17 +1,22 @@
 // The life of the local server: the state file that a launcher finds it by, the right to stop it, the idle stop, and the error log.
 // Plain Node, no packages, no top-level side effect. The decision is ADR 0011.
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { closeSync, constants, fstatSync, ftruncateSync, lstatSync, openSync, writeSync } from 'node:fs'
+import { closeSync, constants, fchmodSync, fstatSync, ftruncateSync, lstatSync, openSync, writeSync } from 'node:fs'
 import { readFile, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ensurePrivateFolder, isOwn, readPrivate, writePrivate } from './home.mjs'
+import { ensurePrivateFolder, hasNoMode, isOwn, readPrivate, removeOld, writePrivate } from './home.mjs'
 
 const TICK_MS = 30_000
 const MAX_STATE_BYTES = 4096
+/** A temporary state file that a crash left. A younger one may be a write that runs. */
+const STATE_LEFTOVER = /^server\.json\.[0-9a-f]{16}\.tmp$/
+const MAX_LEFTOVER_AGE_MS = 5 * 60_000
 const MAX_LOG_BYTES = 1_000_000
 const HEX_32 = /^[0-9a-f]{32}$/
 /** A version is printed in a terminal, so it holds no other character. */
 const VERSION = /^[0-9A-Za-z.+-]{1,64}$/
+/** The form of `toISOString`. `Date.parse` alone takes text with any character in it. */
+const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
 
 export function idleCounter(limit = 10) {
   let quiet = 0
@@ -27,9 +32,13 @@ export function idleCounter(limit = 10) {
 }
 
 /** Ticks count awake time: a computer that sleeps does not tick, and one late tick comes when it wakes. */
-export function watchIdle(stop) {
+export function watchIdle(stop, isBusy = () => false) {
   const idle = idleCounter()
   const timer = setInterval(() => {
+    if (isBusy()) {
+      idle.seen()
+      return
+    }
     if (!idle.tick()) return
     clearInterval(timer)
     stop()
@@ -62,6 +71,7 @@ function parseState(text) {
     HEX_32.test(stopKey) &&
     typeof background === 'boolean' &&
     typeof startedAt === 'string' &&
+    ISO_TIME.test(startedAt) &&
     Number.isFinite(Date.parse(startedAt))
   return good ? { port, instance, pid, version, stopKey, background, startedAt } : undefined
 }
@@ -95,6 +105,8 @@ export async function clearState(homeDir, instance) {
   if ((await recorded(homeDir))?.instance === instance) await unlink(stateFile(homeDir)).catch(() => undefined)
 }
 
+export const sweepState = (homeDir) => removeOld(homeDir, STATE_LEFTOVER, MAX_LEFTOVER_AGE_MS)
+
 export async function versionIn(folder) {
   try {
     const version = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8'))?.version
@@ -124,8 +136,10 @@ export function logError(homeDir, text) {
     handle = openSync(file, flags, 0o600)
     const info = fstatSync(handle)
     if (!info.isFile() || info.nlink !== 1 || !isOwn(info)) return
+    if (!hasNoMode(info, 0o077)) fchmodSync(handle, 0o600)
     if (info.size > MAX_LOG_BYTES) ftruncateSync(handle)
-    writeSync(handle, `${new Date().toISOString()} ${text}\n`)
+    const entry = Buffer.from(`${new Date().toISOString()} ${text}`).subarray(0, MAX_LOG_BYTES - 1)
+    writeSync(handle, Buffer.concat([entry, Buffer.from('\n')]))
   } catch {
     // A log that cannot be written must not stop the server.
   } finally {

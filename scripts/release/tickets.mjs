@@ -1,14 +1,16 @@
 // Launch tickets. The command writes a ticket that names a project folder, and the page that the command opens claims it through the bridge.
 // A ticket works once and for 5 minutes. It keeps another site from asking the bridge to open a folder (ADR 0011).
 import { randomBytes } from 'node:crypto'
-import { lstat, readdir, rename, rm, unlink } from 'node:fs/promises'
+import { rename, rm } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { ensurePrivateFolder, isPrivateFolder, readPrivate, writePrivate } from './home.mjs'
+import { ensurePrivateFolder, isPrivateFolder, readPrivate, removeOld, writePrivate } from './home.mjs'
 
 const ID = /^[0-9a-f]{32}$/
 /** A ticket, a ticket that is being claimed, and a temporary file of either. Nothing else in the folder is ever removed. */
 const OWN_NAME = /^[0-9a-f]{32}\.(?:json|claimed|json\.[0-9a-f]{16}\.tmp)$/
 const MAX_AGE_MS = 5 * 60_000
+/** The system may set its clock back by a moment between the command and the page. */
+const CLOCK_STEP_MS = 5000
 /** A ticket must be under this size in bytes. */
 const MAX_BYTES = 4096
 
@@ -24,8 +26,8 @@ function pathOf(text) {
   }
   if (!isFolderPath(ticket?.path) || typeof ticket.issuedAt !== 'string') return undefined
   const age = Date.now() - Date.parse(ticket.issuedAt)
-  // A time that cannot be read gives NaN, which fails both checks. A time in the future would live too long.
-  return age >= 0 && age <= MAX_AGE_MS ? ticket.path : undefined
+  // A time that cannot be read gives NaN, which fails both checks. A time far in the future would live too long.
+  return age >= -CLOCK_STEP_MS && age <= MAX_AGE_MS ? ticket.path : undefined
 }
 
 export function ticketStore(homeDir) {
@@ -63,12 +65,7 @@ export function ticketStore(homeDir) {
 
     async sweep() {
       await ensureFolder()
-      for (const name of await readdir(folder)) {
-        if (!OWN_NAME.test(name)) continue
-        const file = join(folder, name)
-        const info = await lstat(file).catch(() => undefined)
-        if (info && Math.abs(Date.now() - info.mtimeMs) > MAX_AGE_MS) await unlink(file).catch(() => undefined)
-      }
+      await removeOld(folder, OWN_NAME, MAX_AGE_MS)
     },
   }
 }

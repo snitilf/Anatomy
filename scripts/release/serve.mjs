@@ -15,6 +15,8 @@ const DEFAULT_PORT = 4173
 const STOP_PATH = '/__anatomy/stop'
 /** The exit code that tells a launcher that the port is in use. */
 const PORT_IN_USE = 3
+/** The longest time that a server which stops waits for the requests that run. */
+const STOP_LIMIT_MS = 3000
 const here = dirname(fileURLToPath(import.meta.url))
 const folder = join(here, 'dist')
 
@@ -62,6 +64,8 @@ const app = await appData()
 const bridge = createBridge({ tickets: app?.tickets })
 /** Counts the time with no request. Only a server that the command started in the background stops by itself. */
 let idle
+/** The bridge requests that run. One of them may be a save that still writes after its client is gone, so a connection is no measure of it. */
+const jobs = new Set()
 /** Set once the server stops. */
 let stopping
 
@@ -116,7 +120,7 @@ async function answerStop(req, res) {
   }
 }
 
-/** Takes no new request, lets the ones that run finish, for 3 seconds at most, and ends the process. */
+/** Takes no new request, lets the ones that run finish, up to the time limit, and ends the process. */
 function stop() {
   stopping ??= end()
   return stopping
@@ -125,8 +129,19 @@ function stop() {
 async function end() {
   idle?.end()
   await app.clearState(app.dir, instance)
-  server.close(() => process.exit(0))
-  setTimeout(() => process.exit(0), 3000)
+  server.close(() => void Promise.allSettled(jobs).then(() => process.exit(0)))
+  setTimeout(() => process.exit(0), STOP_LIMIT_MS)
+}
+
+/** Lets the bridge answer, and holds the end of the server until it is done. */
+async function answerBridge(req, res) {
+  const job = bridge.handle(req, res)
+  jobs.add(job)
+  try {
+    return await job
+  } finally {
+    jobs.delete(job)
+  }
 }
 
 const server = createServer(async (req, res) => {
@@ -144,7 +159,7 @@ const server = createServer(async (req, res) => {
     await answerStop(req, res)
     return
   }
-  if (await bridge.handle(req, res)) return
+  if (await answerBridge(req, res)) return
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { allow: 'GET, HEAD' }).end('Method not allowed')
     return
@@ -201,21 +216,30 @@ async function record(bound) {
 server.listen(port, HOST, async () => {
   const { port: bound } = server.address()
   if (app) {
-    // Old tickets in the way are no reason not to run.
-    await app.tickets.sweep().catch(() => undefined)
+    // Old files that cannot be removed are no reason not to run.
+    await Promise.allSettled([app.tickets.sweep(), app.sweepState(app.dir)])
     try {
       await record(bound)
     } catch (error) {
       if (background) fail(error.message)
     }
     for (const signal of ['SIGINT', 'SIGTERM']) {
-      // The state goes first, and then the signal ends the process as it did before.
+      if (background) {
+        // A system that shuts down sends a signal, and a save that runs must not be lost.
+        process.on(signal, () => void stop())
+        continue
+      }
+      // In a terminal the state goes first, and then the signal ends the process as it did before.
       process.once(signal, async () => {
         await app.clearState(app.dir, instance)
         process.kill(process.pid, signal)
       })
     }
-    if (background) idle = app.watchIdle(() => void stop())
+    if (background)
+      idle = app.watchIdle(
+        () => void stop(),
+        () => jobs.size > 0,
+      )
   }
   console.log(`Anatomy is running at http://${HOST}:${bound}`)
   if (!background) console.log('Press Ctrl+C to stop.')

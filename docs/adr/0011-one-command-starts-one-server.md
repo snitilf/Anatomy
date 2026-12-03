@@ -31,6 +31,7 @@ The command writes `tickets/<32 hex>.json` with the path and the time.
 The page gets the ID in the part of the address after `#`, which a browser never sends to a server, and claims it through the bridge.
 The server renames the file before it reads it, so a ticket works once.
 It accepts only a plain file of this user with one link, under 4 KB, and at most 5 minutes old by the time in the file.
+A clock that went back by up to 5 seconds does not refuse it.
 The ticket folder must belong to this user and must not be writable by anyone else.
 
 The ticket guards against another site that asks the bridge to open a folder.
@@ -40,10 +41,11 @@ It does not guard against the page: the page may already open any path that the 
 A request with an `Origin` or a `Sec-Fetch-Site` header is refused, because no browser has a reason to send it.
 A server in a terminal refuses it too: the person in that terminal stops it.
 The server removes its state and frees its port before it answers, so a new server can start at once.
-A request that already runs may finish, for 3 seconds at most.
+A bridge request that already runs may finish, for 3 seconds at most, also when its client is gone, so a stop does not cut off a save.
+A termination signal to a background server takes the same way.
 
 **The idle stop** is for a background server only.
-A timer ticks every 30 seconds, and 10 ticks in a row with no request stop the server.
+A timer ticks every 30 seconds, and 10 ticks in a row with no request, and with none that runs, stop the server.
 Ticks count awake time, so a computer that wakes does not stop the server at once.
 
 `node serve.mjs` in a terminal runs until Ctrl+C, as before.

@@ -18,3 +18,9 @@ export function readPrivate(path: string, limit: number, forbidden: number): Pro
 
 /** Whether this user owns the file or folder. Always true on Windows, which has no user ids. */
 export function isOwn(info: { uid: number }): boolean
+
+/** Whether the file has no mode bit of `forbidden`. Always true on Windows, which has no mode bits. */
+export function hasNoMode(info: { mode: number }, forbidden: number): boolean
+
+/** Removes the entries of a folder whose whole name matches and that are older than `maxAge` milliseconds. Never follows a link. */
+export function removeOld(folder: string, name: RegExp, maxAge: number): Promise<void>

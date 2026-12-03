@@ -2,9 +2,9 @@
 // Plain Node, no packages, no top-level side effect. The decision is ADR 0011.
 import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
-import { chmod, lstat, mkdir, open, rename, rm } from 'node:fs/promises'
+import { chmod, lstat, mkdir, open, readdir, rename, rm, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { posix, resolve, win32 } from 'node:path'
+import { join, posix, resolve, win32 } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 /**
@@ -26,7 +26,7 @@ export function home(env = process.env, platform = process.platform) {
 
 /** Windows has no user ids and no mode bits. There the profile folder of the user is the protection. */
 export const isOwn = (info) => process.getuid === undefined || info.uid === process.getuid()
-const hasNoMode = (info, forbidden) => process.getuid === undefined || (info.mode & forbidden) === 0
+export const hasNoMode = (info, forbidden) => process.getuid === undefined || (info.mode & forbidden) === 0
 
 export async function ensurePrivateFolder(path) {
   await mkdir(path, { recursive: true, mode: 0o700 })
@@ -85,5 +85,14 @@ export async function readPrivate(path, limit, forbidden) {
     return undefined
   } finally {
     await handle?.close().catch(() => undefined)
+  }
+}
+
+export async function removeOld(folder, name, maxAge) {
+  for (const entry of await readdir(folder)) {
+    if (!name.test(entry)) continue
+    const file = join(folder, entry)
+    const info = await lstat(file).catch(() => undefined)
+    if (info && Math.abs(Date.now() - info.mtimeMs) > maxAge) await unlink(file).catch(() => undefined)
   }
 }
