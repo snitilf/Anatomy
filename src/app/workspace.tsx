@@ -256,8 +256,6 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     },
     [alsoNotice, appStore, dispatch, refreshList],
   )
-  /** The last save failed, so what it wanted to write is only on this page. */
-  const failed = useRef(false)
   const statusRef = useRef<SaveStatus>('idle')
   useEffect(() => {
     const queue = createSaveQueue<Job>(write)
@@ -265,7 +263,6 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     const off = queue.onStatus((status) => {
       setQueueStatus(status)
       statusRef.current = status
-      if (status === 'saved' || typeof status === 'object') failed.current = status !== 'saved'
       const next = pendingOpen.current
       if (status === 'saved' && next) void openFolderLater.current(next)
     })
@@ -307,11 +304,13 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     const queue = must(queueRef.current)
     // A board that left may still have a save that waits, and a new one must not take its place.
     await queue.flush()
-    for (let job = unsavedJob(); job; job = unsavedJob()) {
+    let last: Layer | undefined
+    // A job that comes back was not saved.
+    for (let job = unsavedJob(); job && job.layer !== last; job = unsavedJob()) {
+      last = job.layer
       scheduledRef.current = { sink: job.sink, board: job.board, json: JSON.stringify(job.layer) }
       queue.schedule(job)
       await queue.flush()
-      if (failed.current) return
     }
   }, [unsavedJob])
 
@@ -372,7 +371,6 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       const go = () => {
         if (!givenUp || typeof statusRef.current !== 'object') return
         queueRef.current?.cancel()
-        failed.current = false
         statusRef.current = 'idle'
         setQueueStatus('idle')
       }
