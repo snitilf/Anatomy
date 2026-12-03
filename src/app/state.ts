@@ -37,6 +37,7 @@ import { layoutStamp } from '../layer/fingerprint'
 import { KEPT_DIR } from '../workspace/folder'
 import type { mergeLayers } from '../layer/merge'
 import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
+import { share } from '../layer/share'
 import { emptyLayer, type Layer, type Mark, type Note, type Proposal, type Response, type Sent, type Target } from '../layer/model'
 import { carryOver, emptyHistory, remember, stepBack, stepForward, type History } from './history'
 
@@ -269,10 +270,13 @@ function takeMerged(state: AppState, { base, theirs, merge }: Extract<Action, { 
   const merged = layer === base ? { ok: true as const, layer: theirs, keepsTheirs: true } : merge(base, layer, theirs)
   const next: AppState = merged.ok && merged.keepsTheirs ? { ...state } : { ...state, toKeep: [...(state.toKeep ?? []), theirs] }
   if (!merged.ok) return next
-  next.layer = merged.layer
-  next.merged = merged.layer
+  const shared = share(layer, merged.layer)
+  // Nothing on the page changes when the other window wrote the same.
+  if (shared === layer) return merged.keepsTheirs ? state : next
+  next.layer = shared
+  next.merged = shared
   next.history = carryOver(state.history, (step) => {
-    const carried = merge(layer, merged.layer, step)
+    const carried = merge(layer, shared, step)
     return carried.ok ? carried.layer : undefined
   })
   return withValidSelection(next)

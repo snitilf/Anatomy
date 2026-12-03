@@ -505,14 +505,22 @@ describe('reducer: a layer that a save merged', () => {
     const state = run(start(), move(10), { type: 'linkAdded', from: card!.id, to: refundBoard().components[1]!.id, label: 'l', id: 'link-aaaaaa', now })
     // What comes from a file is another object in every place, with its keys in another order.
     const read = clone({ ...state.layer! })
-    const theirs = changed({ ...read, notes: read.notes.map((n) => Object.fromEntries(Object.entries(n).toReversed()) as unknown as Note) }, noteOf('note-theirs', 'theirs'))
+    const theirs = changed(
+      { ...read, notes: read.notes.map((n) => JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(n).toReversed()))) as Note) },
+      noteOf('note-theirs', 'theirs'),
+    )
     const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs })
     expect(texts(merged)).toEqual(['v1', 'theirs'])
     const { notes, ...rest } = merged.layer!
     for (const [key, value] of Object.entries(rest)) expect(value, key).toBe(state.layer![key as keyof Layer])
     expect(notes[0]).toBe(state.layer!.notes[0])
     // The same holds for an item of a list that another one came before.
-    const first = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: { ...read, notes: [noteOf('note-theirs', 'theirs'), ...read.notes] } })
+    const first = reducer(state, {
+      type: 'layerMerged',
+      merge,
+      base: state.layer,
+      theirs: { ...read, notes: [noteOf('note-theirs', 'theirs'), ...read.notes] },
+    })
     expect(first.layer!.notes[1]).toBe(state.layer!.notes[0])
   })
 
