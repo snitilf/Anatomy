@@ -280,6 +280,12 @@ describe('How to make a board matches the start screen', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(AGENT_PROMPT)
   })
 
+  it('with folder access, names the command that opens the project in the browser', async () => {
+    vi.stubGlobal('showDirectoryPicker', async () => ({}))
+    const { steps } = await dialogSteps()
+    expect(steps[2]).toContain('run anatomy in it')
+  })
+
   it('without folder access, ends with the file, as the start screen does', async () => {
     vi.stubGlobal('showDirectoryPicker', undefined)
     const { steps } = await dialogSteps()
