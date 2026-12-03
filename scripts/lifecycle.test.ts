@@ -822,7 +822,8 @@ export const createBridge = () => ({
   async handle(req, res) {
     if (!['/save', '/never'].includes(req.url)) return false
     res.writeHead(200).flushHeaders()
-    if (req.url === '/never') return new Promise(() => undefined)
+    // The timer keeps the process alive, as a hung disk would.
+    if (req.url === '/never') return new Promise(() => setInterval(() => undefined, 1000))
     let body = ''
     for await (const chunk of req) body += chunk
     writeFileSync('got', '')
