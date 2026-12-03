@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import type { Board } from '../board/schema'
 import { hasUserWork, type Layer } from '../layer/model'
 import type { BoardSummary, StorageError } from '../workspace/db'
-import type { FileName, GuideFile } from '../workspace/folder'
+import { FileChangedError, FILES, type FileName, type GuideFile } from '../workspace/folder'
 import type { Action } from './state'
 
 /** What the toolbar says about saving. It says "saved" only after the write was confirmed. */
@@ -16,6 +16,7 @@ export type SaveState =
 export interface FileChoice {
   title: string
   file: Extract<Action, { type: 'boardOpened' }>
+  origin: Exclude<BoardOrigin, 'folder'>
   existing: { board: Board; layer: Layer }
 }
 
@@ -46,6 +47,12 @@ export interface WorkspaceApi {
   saved: readonly BoardSummary[]
   deleting: BoardSummary | undefined
   choice: FileChoice | undefined
+  /** The title of the board that something else is about to replace while its changes are not saved. */
+  leaving: string | undefined
+  /** Answers that question. True goes on without the changes. */
+  resolveLeaving: (go: boolean) => void
+  /** Saves what is open and then runs `then`. At once when nothing waits, and not at all when the user stays. */
+  leave: (then: () => void) => void
   openFolder: () => void
   reopenFolder: () => void
   /**
@@ -82,6 +89,9 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   saved: [],
   deleting: undefined,
   choice: undefined,
+  leaving: undefined,
+  resolveLeaving: nothing,
+  leave: (then) => then(),
   openFolder: nothing,
   reopenFolder: nothing,
   writeFolderFile: async () => false,
@@ -132,7 +142,7 @@ export function storageProblem(error: StorageError): string {
     case 'blocked':
       return 'Another tab is holding this storage'
     case 'failed':
-      return 'The browser could not save'
+      return error.cause instanceof FileChangedError ? `Another program keeps changing ${FILES.layer}` : 'The browser could not save'
     case 'folder':
       return 'Anatomy could not write to the folder'
     case 'stopped':

@@ -1,8 +1,9 @@
 import { ViewportPortal, useStore } from '@xyflow/react'
 import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
+import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { CARD_SIZE } from '../layout/cards'
 import type { Size } from '../layout/geometry'
-import { LAYER_LIMITS } from '../layer/model'
+import { LAYER_LIMITS, type Mark, type Proposal } from '../layer/model'
 import cards from '../canvas/CardNode.module.css'
 import { YoursEdge } from '../canvas/YoursEdge'
 import { STICKY_SIZE } from './sizes'
@@ -23,9 +24,13 @@ export interface Typed {
   size?: Size
 }
 
+/** What an editor opened with. Nothing for a new text, sticky note or part. */
+export type Start = Partial<Pick<Typed, 'text' | 'label' | 'summary'>> & { item?: Mark | Proposal }
+
 /**
  * Types on the map, in place: a text, a sticky note, or a part. It sits in board coordinates, so it zooms with the map.
  * Leaving it, Escape, or Cmd or Ctrl and Enter, hands back what was typed. The caller decides whether it is kept.
+ * An editor whose item another window deleted hands back what was typed too. `keepTheirs` is that of `useKeepTheirs`.
  */
 export function Editor({
   editing,
@@ -34,10 +39,11 @@ export function Editor({
   onDone,
 }: {
   editing: Editing
-  initial: { text?: string; label?: string; summary?: string }
+  initial: Start
   size?: Size | undefined
-  onDone: (typed: Typed) => void
+  onDone: (typed: Typed, start: Start, keepTheirs: ReturnType<typeof useKeepTheirs>) => void
 }) {
+  const [start] = useState(initial)
   const [text, setText] = useState(initial.text ?? '')
   const [label, setLabel] = useState(initial.label ?? '')
   const [summary, setSummary] = useState(initial.summary ?? '')
@@ -55,17 +61,15 @@ export function Editor({
     el.select()
   }, [])
 
+  const keepTheirs = useKeepTheirs()
   const finish = () => {
     if (done.current) return
     done.current = true
     const el = first.current
-    onDone({
-      text,
-      label,
-      summary,
-      ...(editing.kind === 'text' && el ? { size: { width: Math.ceil(el.offsetWidth) + TEXT_SLACK, height: Math.ceil(el.offsetHeight) } } : {}),
-    })
+    const size = editing.kind === 'text' && el ? { size: { width: Math.ceil(el.offsetWidth) + TEXT_SLACK, height: Math.ceil(el.offsetHeight) } } : {}
+    onDone({ text: text.trim(), label: label.trim(), summary: summary.trim(), ...size }, start, keepTheirs)
   }
+  useWhenLost(editing.id, finish)
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (root.current?.contains(event.relatedTarget as Node | null)) return
     finish()

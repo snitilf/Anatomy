@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { focusInstead } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
+import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { Segmented, type SegmentedOption } from '../app/Segmented'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { Tip } from '../app/Tip'
@@ -218,13 +219,21 @@ function NoteText({ text }: { text: string }) {
 /** The note's words in a field, with Save and Cancel. Cmd or Ctrl with Enter saves, and Escape cancels. */
 export function NoteEditor({ note, onClose }: { note: Note; onClose: () => void }) {
   const dispatch = useAppDispatch()
-  const [draft, setDraft] = useState(note.text)
+  const [start] = useState(note.text)
+  const [draft, setDraft] = useState(start)
   const kind = note.kind === 'note' ? 'note' : 'question'
+  const text = draft.trim()
+  const keepTheirs = useKeepTheirs()
+  useWhenLost(note.id, () => {
+    if (text !== start.trim()) dispatch({ type: 'noteAdded', id: note.id, kind: note.kind, target: note.target, text, now: new Date() })
+  })
 
   function save() {
-    const text = draft.trim()
     if (text.length === 0) return
-    if (text !== note.text) dispatch({ type: 'noteEdited', id: note.id, text, now: new Date() })
+    if (text !== start.trim() && text !== note.text) {
+      keepTheirs(start, note.text)
+      dispatch({ type: 'noteEdited', id: note.id, text, now: new Date() })
+    }
     onClose()
   }
 
@@ -250,7 +259,7 @@ export function NoteEditor({ note, onClose }: { note: Note; onClose: () => void 
         }}
       />
       <div className={styles.editorActions}>
-        <button type="button" className={clsx(buttons.button, buttons.small)} disabled={draft.trim().length === 0} onClick={save}>
+        <button type="button" className={clsx(buttons.button, buttons.small)} disabled={text.length === 0} onClick={save}>
           Save
         </button>
         <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={onClose}>

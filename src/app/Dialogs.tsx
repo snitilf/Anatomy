@@ -4,9 +4,9 @@ import { Modal } from './Modal'
 import styles from './Modal.module.css'
 import { useWorkspace } from './workspaceContext'
 
-/** The two questions the app can ask before it changes saved work. */
+/** The questions the app can ask before it changes or leaves work. */
 export function Dialogs() {
-  const { deleting, choice, askDelete, confirmDelete, resolveChoice } = useWorkspace()
+  const { deleting, choice, leaving, askDelete, confirmDelete, resolveChoice, resolveLeaving, exportNow } = useWorkspace()
   return (
     <>
       {deleting && (
@@ -34,6 +34,22 @@ export function Dialogs() {
             </button>
             <button type="button" className={clsx(buttons.button, buttons.primary)} onClick={() => resolveChoice('file')}>
               Use file notes and layout
+            </button>
+          </div>
+        </Modal>
+      )}
+      {leaving !== undefined && (
+        <Modal title={`Leave ${leaving} without saving?`} onCancel={() => resolveLeaving(false)}>
+          <p className={styles.text}>Your changes are only on this page and will be lost.</p>
+          <div className={styles.actions}>
+            <button type="button" className={buttons.button} onClick={() => resolveLeaving(false)}>
+              Stay
+            </button>
+            <button type="button" className={buttons.button} onClick={exportNow}>
+              Download a copy
+            </button>
+            <button type="button" className={clsx(buttons.button, styles.danger)} onClick={() => resolveLeaving(true)}>
+              Leave without saving
             </button>
           </div>
         </Modal>

@@ -373,15 +373,16 @@ export const COMMANDS: readonly Command[] = [
     icon: Home,
     keywords: ['close', 'home', 'boards'],
     visible: hasBoard,
-    run: (c) => {
-      c.dispatch({ type: 'closed' })
-      // Wait for EmptyState to mount and any menu or popover to finish closing before moving focus.
-      requestAnimationFrame(() => {
+    run: (c) =>
+      c.workspace.leave(() => {
+        c.dispatch({ type: 'closed' })
+        // Wait for EmptyState to mount and any menu or popover to finish closing before moving focus.
         requestAnimationFrame(() => {
-          document.querySelector<HTMLButtonElement>('main[data-empty] header button')?.focus()
+          requestAnimationFrame(() => {
+            document.querySelector<HTMLButtonElement>('main[data-empty] header button')?.focus()
+          })
         })
-      })
-    },
+      }),
   },
   {
     // Escape leaves a whiteboard tool before it leaves the selection.

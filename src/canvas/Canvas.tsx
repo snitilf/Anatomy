@@ -33,7 +33,7 @@ import { newId } from '../layer/edits'
 import type { Board } from '../board/schema'
 import type { Link, Mark, MarkEnd, Proposal, Reconnect } from '../layer/model'
 import { DrawSurface, ATTACH_PX, type Drawn } from '../whiteboard/DrawSurface'
-import { Editor, type Typed } from '../whiteboard/Editor'
+import { Editor, type Start, type Typed } from '../whiteboard/Editor'
 import { EndHandles, type EndHandle } from '../whiteboard/EndHandles'
 import { partUnder } from '../whiteboard/pointer'
 import { endDropAction, type Drop, type EndRef } from '../whiteboard/endDrop'
@@ -1492,17 +1492,26 @@ export function Canvas() {
 
   /** What was typed in place is saved as one change. Nothing typed into a new one leaves nothing behind. */
   const onTyped = useCallback(
-    (typed: Typed) => {
+    ({ text, label, summary, size }: Typed, start: Start, keepTheirs: (start: string, present: string) => void) => {
       const at = uiApi.store.getState().editing
       uiApi.setEditing(undefined)
       const layer = store.getState().layer
       if (!at || !layer) return
       const now = new Date().toISOString()
       if (at.kind === 'part') {
-        const label = typed.label.trim()
-        const summary = typed.summary.trim()
-        if (at.id) {
-          dispatch({ type: 'proposalChanged', id: at.id, change: { ...(label ? { label } : {}), summary } })
+        // Only what was typed is written, so what another window wrote in the other field stays.
+        const change = { ...(label && label !== start.label?.trim() ? { label } : {}), ...(summary === (start.summary ?? '').trim() ? {} : { summary }) }
+        if (start.item) {
+          const existing = layer.proposals.find((p) => p.id === at.id)
+          if (Object.keys(change).length === 0) return
+          if (!existing) {
+            dispatch({ type: 'proposalAdded', proposal: { ...(start.item as Proposal), ...change } })
+            return
+          }
+          const fields = Object.keys(change) as (keyof typeof change)[]
+          const under = fields.find((f) => existing[f] !== start[f] && existing[f] !== change[f])
+          if (under) keepTheirs(start[under] ?? '', existing[under])
+          dispatch({ type: 'proposalChanged', id: existing.id, change })
         } else if (label) {
           const id = newId('part')
           dispatch({ type: 'proposalAdded', proposal: { id, label, summary, x: at.x, y: at.y, ...CARD_SIZE, createdAt: now } })
@@ -1511,17 +1520,22 @@ export function Canvas() {
         }
         return
       }
-      const text = typed.text.trim()
+      if (text === (start.text ?? '').trim()) return
       const existing = at.id ? layer.marks.find((m) => m.id === at.id) : undefined
       if (existing && (existing.kind === 'text' || existing.kind === 'sticky')) {
+        if (text === existing.text) return
+        keepTheirs(start.text ?? '', existing.text)
         if (existing.kind === 'text' && !text) dispatch({ type: 'markDeleted', id: existing.id })
-        else if (text !== existing.text)
-          dispatch({ type: 'markChanged', id: existing.id, mark: { ...existing, text, ...(existing.kind === 'text' && typed.size ? typed.size : {}) } })
+        else dispatch({ type: 'markChanged', id: existing.id, mark: { ...existing, text, ...(existing.kind === 'text' ? size : {}) } })
         return
       }
       if (!text) return
+      if (start.item) {
+        dispatch({ type: 'markAdded', mark: { ...start.item, text } as Mark })
+        return
+      }
       const id = newId('mark')
-      const box = at.kind === 'sticky' ? STICKY_SIZE : (typed.size ?? { width: 120, height: 26 })
+      const box = at.kind === 'sticky' ? STICKY_SIZE : (size ?? { width: 120, height: 26 })
       dispatch({ type: 'markAdded', mark: { id, createdAt: now, kind: at.kind, x: at.x, y: at.y, width: box.width, height: box.height, text } })
       selectQuietly('mark', id)
       dispatch({ type: 'select', selection: { type: 'mark', id } })
@@ -1591,9 +1605,11 @@ export function Canvas() {
     if (!editing?.id) return undefined
     const mark = marks?.find((m) => m.id === editing.id)
     if (mark && (mark.kind === 'text' || mark.kind === 'sticky'))
-      return { initial: { text: mark.text }, size: mark.kind === 'sticky' ? { width: mark.width, height: mark.height } : undefined }
+      return { initial: { text: mark.text, item: mark }, size: mark.kind === 'sticky' ? { width: mark.width, height: mark.height } : undefined }
     const proposal = proposals?.find((p) => p.id === editing.id)
-    return proposal ? { initial: { label: proposal.label, summary: proposal.summary }, size: { width: proposal.width, height: proposal.height } } : undefined
+    return proposal
+      ? { initial: { label: proposal.label, summary: proposal.summary, item: proposal }, size: { width: proposal.width, height: proposal.height } }
+      : undefined
   }, [editing, marks, proposals])
 
   if (!board || !graph) return null

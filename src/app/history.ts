@@ -28,3 +28,10 @@ export function stepForward(history: History, current: Layer): { layer: Layer; h
   if (!layer) return undefined
   return { layer, history: { past: [...history.past, current], future: history.future.slice(1) } }
 }
+
+/** Makes every step again for a layer that changed under them. When one cannot be made, there is nothing left to undo or redo. */
+export function carryOver(history: History, step: (layer: Layer) => Layer | undefined): History {
+  const made = { past: history.past.map(step), future: history.future.map(step) }
+  const whole = (list: (Layer | undefined)[]): list is Layer[] => !list.includes(undefined)
+  return whole(made.past) && whole(made.future) ? { past: made.past, future: made.future } : emptyHistory
+}

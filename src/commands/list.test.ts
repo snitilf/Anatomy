@@ -57,7 +57,13 @@ function makeContext(
     ui: uiApi.store.getState(),
     dispatch,
     uiApi,
-    workspace: { canOpenFolder: true, save: { kind: 'none' }, unavailable: undefined, ...overrides.workspace } as WorkspaceApi,
+    workspace: {
+      canOpenFolder: true,
+      save: { kind: 'none' },
+      unavailable: undefined,
+      leave: (then: () => void) => then(),
+      ...overrides.workspace,
+    } as WorkspaceApi,
     shell: {
       openFile: vi.fn(),
       toBoard: vi.fn(),
