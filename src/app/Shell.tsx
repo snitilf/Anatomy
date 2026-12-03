@@ -28,7 +28,7 @@ import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { LessonHost } from './LessonHost'
 import { ChunkBoundary } from './ChunkBoundary'
-import { commandMenuScript, preloadWhenIdle, shortcutsScript, useOnDemand } from './onDemand'
+import { commandMenuScript, onDemand, preloadWhenIdle, shortcutsScript, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
 import { readFileText } from './openFile'
@@ -44,8 +44,28 @@ import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } fro
 import { showView } from './viewActions'
 import { useWorkspace } from './workspaceContext'
 
-/** The map view, React Flow, and the whiteboard tools. The start screen needs none of them, so they load when a board opens. */
-const Canvas = lazy(() => import('../canvas/Canvas').then((m) => ({ default: m.Canvas })))
+/**
+ * The map view, React Flow, and the whiteboard tools. The start screen needs none of them, so they load when a board opens.
+ * It is not a `lazy` component, so that the first card shows as soon as the script is there (see `onDemand`).
+ */
+const canvasScript = onDemand<object>(() => import('../canvas/Canvas').then((m) => m.Canvas))
+
+/** Stands where the map would be when its script cannot load, for example because the local server stopped. */
+function MapFailed() {
+  return (
+    <p className={styles.mapFailed} role="alert">
+      The map could not load.
+    </p>
+  )
+}
+
+/** The map, once its script has loaded. Until then nothing shows in its place, as before. A board opened again tries the script again. */
+function MapPane() {
+  const [failed, setFailed] = useState(false)
+  const ready = useOnDemand(canvasScript, !failed, () => setFailed(true))
+  if (failed) return <MapFailed />
+  return ready ? <canvasScript.Component /> : null
+}
 
 /** The dialog and the text it offers to download load the first time the user opens it. */
 const HowToDialog = lazy(() => import('./HowToDialog').then((m) => ({ default: m.HowToDialog })))
@@ -378,16 +398,8 @@ function ShellBody() {
             {hasBoard ? (
               <>
                 <div className={styles.canvas} inert={overview}>
-                  <ChunkBoundary
-                    fallback={
-                      <p className={styles.mapFailed} role="alert">
-                        The map could not load.
-                      </p>
-                    }
-                  >
-                    <Suspense fallback={null}>
-                      <Canvas />
-                    </Suspense>
+                  <ChunkBoundary fallback={<MapFailed />}>
+                    <MapPane />
                   </ChunkBoundary>
                   {walkthrough && <WalkthroughBar />}
                 </div>
