@@ -269,7 +269,7 @@ describe('a copy of a layer', () => {
 describe('dated copies', () => {
   it('come at most once in 10 minutes, and hold the text that the save replaced', async () => {
     const s = setup()
-    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
+    const step = (n: number) => layer({ notes: Array.from({ length: n + 1 }, (_, i) => ({ id: `note-${String(i).padStart(6, 'a')}`, text: `text ${i}` })) })
     await s.keep(step(0))
     expect(s.dated()).toEqual([])
     s.at.now += 1000
@@ -286,9 +286,55 @@ describe('dated copies', () => {
     expect(s.texts()).toEqual([step(0), step(2), step(4)])
   })
 
+  it('come at once when a save changes the words of an item, not only when it drops one', async () => {
+    const s = setup()
+    const worded = (text: string) => layer({ notes: [{ id: 'note-aaaaaa', text }] })
+    await s.keep(worded('first'))
+    s.at.now += 1000
+    await s.keep(worded('what the user wrote for an hour'))
+    // Inside the 10 minutes, and the item is still there: only its words changed.
+    s.at.now += 1000
+    await s.keep(worded('what an older file says'))
+    expect(s.texts()).toEqual([worded('first'), worded('what the user wrote for an hour'), worded('what an older file says')])
+    // Words that a later save only adds to are no loss, and wait for the spacing.
+    s.at.now += 1000
+    await s.keep(
+      layer({
+        notes: [
+          { id: 'note-aaaaaa', text: 'what an older file says' },
+          { id: 'note-bbbbbb', text: 'more' },
+        ],
+      }),
+    )
+    expect(s.dated()).toHaveLength(2)
+  })
+
+  it('keep the words of a link label, a sticky text, and an item of the archive that a save rewords', async () => {
+    const s = setup()
+    const make = (label: string, text: string, said: string) =>
+      layer({
+        links: [{ id: 'link-aaaaaa', label }],
+        marks: [{ id: 'mark-aaaaaa', kind: 'sticky', text }],
+        archive: [{ item: { id: 'note-gone001', text: said } }],
+      })
+    await s.keep(make('x', 'y', 'z'))
+    s.at.now += 1000
+    await s.keep(make('carries money', 'ask finance', 'once said'))
+    for (const [label, text, said] of [
+      ['carries cash', 'ask finance', 'once said'],
+      ['carries cash', 'ask legal', 'once said'],
+      ['carries cash', 'ask legal', 'never said'],
+    ] as const) {
+      s.at.now += 1000
+      const before = s.dated().length
+      await s.keep(make(label, text, said))
+      expect(s.dated().length, `${label} ${text} ${said}`).toBe(before + 1)
+    }
+  })
+
   it('keep the spacing after a restart of the server', async () => {
     const s = setup()
-    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
+    const step = (n: number) => layer({ notes: Array.from({ length: n + 1 }, (_, i) => ({ id: `note-${String(i).padStart(6, 'a')}`, text: `text ${i}` })) })
     await s.keep(step(0))
     s.at.now += 5000
     await s.keep(step(1))

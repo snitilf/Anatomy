@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest'
+import type { Layer, Mark } from '../layer/model'
+import { FILES } from '../workspace/folder'
+import { board, card, card2, desk, newNote, nextId, now, pass, random, refundRaw, SEEN, textsOf, setUpWindows, type Line, type Window } from '../test/windows'
+
+/*
+ * Random histories of three windows of one folder, with a program outside Anatomy that puts an older layer.json back now and then.
+ * A note that a user did not take away must be on a page, in the file, or in a kept copy at every moment, and the windows must agree in the end.
+ */
+setUpWindows()
+
+/** A fast run in the suite. The long run sets `TWO_WINDOWS_SEEDS`, and `FROM` moves where it starts. */
+const SEEDS = Number(process.env.TWO_WINDOWS_SEEDS ?? 12)
+const STEPS = 40
+
+/** One history of two windows. Throws when a note is lost, when the windows do not agree in the end, or when they do not stop writing. */
+async function play(seed: number) {
+  const next = random(seed)
+  const pick = (n: number) => Math.floor(next() * n)
+  const one = <T,>(list: readonly T[]): T | undefined => list[pick(list.length)]
+  const d = desk()
+  const slow = pick(3)
+  const lines: Line[] = [0, 1, 2].map(() => ({ delay: () => (slow === 0 ? 0 : pick(slow === 1 ? 40 : 700)) }))
+  const windows: Window[] = [await d.open(lines[0]), await d.open(lines[1]), await d.open(lines[2])]
+  const wakes: (() => void)[] = [() => {}, () => {}, () => {}]
+  let count = 0
+  let revision = board.revision
+  const log: string[] = []
+  const written = new Map<string, number>()
+  /** Texts that a user took away in a window that showed them. */
+  const takenAway = new Set<string>()
+
+  const held = () => {
+    const out = new Set<string>()
+    const add = (layer: Layer | undefined) => textsOf(layer).forEach((t) => out.add(t))
+    for (const [name, file] of d.disk.files) if (name === FILES.layer || name.startsWith('kept/copy.')) add(JSON.parse(file.text) as Layer)
+    for (const w of windows) {
+      add(w.store.getState().layer)
+      w.store.getState().toKeep?.forEach(add)
+    }
+    return out
+  }
+  const check = () => {
+    const there = held()
+    const lost = [...written.keys()].filter((t) => !takenAway.has(t) && !there.has(t))
+    if (lost.length > 0) throw new Error(`seed ${seed}: lost ${lost.join(', ')} after\n${log.join('\n')}`)
+  }
+  const acts = (i: number, action: Parameters<Window['do']>[0]) => {
+    const w = windows[i]!
+    const before = textsOf(w.store.getState().layer)
+    w.do(action)
+    const after = textsOf(w.store.getState().layer)
+    for (const t of after) if (!written.has(t)) written.set(t, i)
+    for (const t of before) {
+      if (after.has(t)) continue
+      takenAway.add(t)
+      if (process.env.STRICT && action.type === 'undo' && written.get(t) !== i)
+        throw new Error(`seed ${seed}: an undo of ${i} took ${t} of the other\n${log.join('\n')}`)
+    }
+  }
+  const text = (i: number) => `${'ABC'[i]}${++count}`
+
+  for (let step = 0; step < STEPS; step++) {
+    const i = pick(3)
+    const w = windows[i]!
+    const { line } = w
+    const choice = pick(27)
+    const note = one(w.layer().notes)
+    const mark = one(w.layer().marks)
+    log.push(`${step}: ${'ABC'[i]} ${choice} ${JSON.stringify(w.notes())} file ${JSON.stringify(d.file()?.notes.map((n) => n.text))}`)
+    if (line.asleep && (choice < 17 || choice > 19)) {
+      if (choice < 4) wakes[i]!()
+    } else if (choice <= 3) acts(i, newNote(text(i)))
+    else if (choice <= 6 && note) acts(i, { type: 'noteEdited', id: note.id, text: text(i), now })
+    else if (choice === 7 && note) acts(i, { type: 'noteDeleted', id: note.id })
+    else if (choice === 8) acts(i, { type: 'undo' })
+    else if (choice === 9) acts(i, { type: 'redo' })
+    else if (choice === 10) acts(i, { type: 'cardsMoved', positions: { [one([card!, card2!])!.id]: { x: pick(500), y: pick(500) } } })
+    else if (choice === 11) {
+      const id = nextId('mark')
+      const sticky: Mark = { id, kind: 'sticky', x: 1, y: 2, width: 200, height: 100, text: text(i), createdAt: now.toISOString() }
+      acts(i, { type: 'markAdded', mark: sticky })
+    } else if (choice === 12 && mark?.kind === 'sticky') acts(i, { type: 'markChanged', id: mark.id, mark: { ...mark, text: text(i) } })
+    else if (choice === 13 && mark) acts(i, { type: 'markDeleted', id: mark.id })
+    else if (choice === 14) line.fail = one([undefined, undefined, 'before', 'after'] as const)
+    else if (
+      choice === 15 &&
+      w.save().kind === 'saved' &&
+      !w.store.getState().toKeep &&
+      d.file() &&
+      [...textsOf(w.layer())].every((t) => textsOf(d.file()).has(t))
+    ) {
+      // A reload. Nothing waits to be saved, and nobody deleted the file.
+      w.close()
+      windows[i] = await d.open(line)
+    } else if (choice === 16) {
+      line.asleep = new Promise<void>((resolve) => {
+        wakes[i] = () => {
+          line.asleep = undefined
+          resolve()
+        }
+      })
+    } else if (choice === 17) {
+      const next = { ...(JSON.parse(refundRaw) as object), revision: ++revision, title: `Revision ${revision}` }
+      await d.disk.write(FILES.board, JSON.stringify(next))
+    } else if (
+      choice === 18 &&
+      windows.every((x) => x.save().kind === 'saved') &&
+      windows.every((x) => JSON.stringify(windows[0]!.notes()) === JSON.stringify(x.notes()))
+    ) {
+      const onDisk = textsOf(d.file())
+      if (windows.every((x) => [...textsOf(x.layer())].every((t) => onDisk.has(t)) && textsOf(x.layer()).size === onDisk.size)) d.disk.files.delete(FILES.layer)
+    } else if (choice === 26) {
+      const older = one(d.writes)
+      if (older) {
+        await d.disk.write(FILES.layer, older)
+        const onPages = new Set(windows.flatMap((x) => [...textsOf(x.layer())]))
+        const there = held()
+        // What no page knew, and only the file held, is gone with the file.
+        for (const t of written.keys()) if (!onPages.has(t) && !there.has(t)) takenAway.add(t)
+        log.push('older file')
+      }
+    } else if (choice === 20) {
+      acts(i, { type: 'linkAdded', from: card!.id, to: card2!.id, label: text(i), id: nextId('link'), now })
+    } else if (choice === 21) {
+      const l = one(w.layer().links)
+      if (l) acts(i, { type: 'linkEdited', id: l.id, change: { label: text(i) } })
+    } else if (choice === 22) {
+      const l = one(w.layer().links)
+      if (l) acts(i, { type: 'linkDeleted', id: l.id })
+    } else if (choice === 23) {
+      acts(i, { type: 'layoutTidied' })
+    } else if (choice === 24) {
+      acts(i, { type: 'cardResized', id: card!.id, size: { width: 200 + pick(200), height: 100 + pick(100) } })
+    } else if (choice === 25) {
+      const all = [...w.layer().notes, ...w.layer().links]
+      const it = one(all)
+      if (it) {
+        const next = {
+          ...(JSON.parse(refundRaw) as object),
+          revision: ++revision,
+          responses: {
+            respondsTo: 'fb-000001',
+            items: [{ feedbackId: it.id, status: one(['adopted', 'declined', 'answered'])!, changed: one([[], [card!.id]])!, text: 'ok' }],
+          },
+        }
+        await d.disk.write(FILES.board, JSON.stringify(next))
+      }
+    } else if (choice === 19) window.dispatchEvent(new Event('focus'))
+    check()
+    await pass(one([0, 5, 60, 260, 450, 900, 2300])!)
+    check()
+  }
+
+  // Everything works again, and the users do one more thing each, which also writes a file that was deleted.
+  log.push('quiet')
+  wakes.forEach((wake) => wake())
+  lines.forEach((line) => {
+    line.fail = undefined
+    line.delay = () => 0
+  })
+  await pass(SEEN)
+  windows.forEach((_, i) => acts(i, newNote(text(i))))
+  const before = d.writes.length
+  await pass(4 * SEEN)
+  check()
+  const writes = d.writes.length - before
+  if (writes > 20) throw new Error(`seed ${seed}: ${writes} writes for the last two notes\n${log.join('\n')}`)
+  await pass(60_000)
+  if (d.writes.length - before !== writes) throw new Error(`seed ${seed}: still writes after a minute\n${log.join('\n')}`)
+  const file = d.file()!
+  for (const w of windows) {
+    expect(w.save(), `seed ${seed}\n${log.join('\n')}`).toEqual({ kind: 'saved', where: 'folder' })
+    expect(JSON.parse(JSON.stringify(w.layer())), `seed ${seed}\n${log.join('\n')}`).toEqual(file)
+  }
+  // Not a race of its own: the file holds what neither user took away, next to what went to a copy.
+  check()
+  for (const w of windows) w.close()
+}
+
+describe('random histories of three windows', () => {
+  it.each(Array.from({ length: 6 }, (_, part) => part))(
+    'lose no note, agree in the end, and stop writing (%i)',
+    { timeout: Math.max(60_000, SEEDS * 2000) },
+    async (part) => {
+      for (let seed = part + Number(process.env.FROM ?? 0); seed < SEEDS + Number(process.env.FROM ?? 0); seed += 6) await play(seed)
+    },
+  )
+})
