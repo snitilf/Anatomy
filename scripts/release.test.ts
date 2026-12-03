@@ -102,12 +102,13 @@ describe('the release workflow', () => {
   })
 })
 
-/** The line never changes, so it can stand in any document. */
-const INSTALL = 'npm install -g https://github.com/snitilf/anatomy/releases/latest/download/anatomy.tgz'
+/** The address of the tarball in the newest release. It answers 404 until a release has one. */
+const TARBALL = 'releases/latest/download/anatomy.tgz'
 
 describe('the documents of the command', () => {
-  it('have the install line', () => {
-    for (const file of ['README.md', 'docs/command.md']) expect(text(file), file).toContain(INSTALL)
+  it('do not name the install line before a release has the tarball', () => {
+    for (const file of ['README.md', 'CLAUDE.md', 'AGENTS.md', 'docs/command.md', 'scripts/release/README-run.txt'])
+      expect(text(file), file).not.toContain(TARBALL)
     expect(text('docs/command.md')).not.toContain('\u2014')
   })
 
@@ -124,11 +125,6 @@ describe('the run instructions in the zip', () => {
     expect(instructions).toContain('node serve.mjs')
     expect(instructions).toContain('http://127.0.0.1:4173')
     expect(instructions).not.toContain('\u2014')
-  })
-
-  it('name the command and the line that installs it', () => {
-    expect(instructions).toContain(INSTALL)
-    expect(instructions).toMatch(/run anatomy in your project folder/i)
   })
 
   it('say how a folder opens, without naming a browser', () => {

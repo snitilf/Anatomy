@@ -37,7 +37,7 @@ describe('the Node version', () => {
 })
 
 describe('the words after anatomy', () => {
-  const read = (...words: string[]) => readWords(words, (word) => ['src', '../other', 'show', 'two words', '-x', 'a\u001b[31mb'].includes(word))
+  const read = (...words: string[]) => readWords(words, (word: string) => ['src', '../other', '.', 'Läden/店', 'show', 'a\u001b[31mb'].includes(word), 'linux')
 
   it('start the app, with two options', () => {
     expect(read()).toEqual({ action: 'start', here: false, open: true })
@@ -54,10 +54,27 @@ describe('the words after anatomy', () => {
   })
 
   it('are never a folder', () => {
-    for (const word of ['src', '../other', 'two words', '-x'])
+    for (const word of ['src', '../other', '.', 'Läden/店'])
       expect(read(word)).toEqual({ problem: `anatomy takes no folder. Go to the project folder first: cd ${word}, then run anatomy.` })
     expect(read('--here', 'src')).toEqual({ problem: 'anatomy takes no folder. Go to the project folder first: cd src, then run anatomy.' })
-    expect(read('a\u001b[31mb')).toEqual({ problem: 'anatomy takes no folder. Go to the project folder first: cd a[31mb, then run anatomy.' })
+    expect(read('a\u001b[31mb')).toEqual({ problem: "anatomy takes no folder. Go to the project folder first: cd 'a[31mb', then run anatomy." })
+  })
+
+  it.each([
+    ['two words', `'two words'`, '"two words"'],
+    ['a&b', `'a&b'`, '"a&b"'],
+    ['$HOME', `'$HOME'`, '"$HOME"'],
+    ['~old', `'~old'`, '"~old"'],
+    [`it's`, `'it'\\\\''s'`, `"it's"`],
+    ['-x', './-x', './-x'],
+    ['-x y', `'./-x y'`, '"./-x y"'],
+    ['src\\api', `'src\\api'`, 'src\\api'],
+    ['\u001b', `''`, '""'],
+  ])('suggest a path that a shell reads as one folder: %j', (word, posixWord, windowsWord) => {
+    const hint = (path: string) => ({ problem: `anatomy takes no folder. Go to the project folder first: cd ${path}, then run anatomy.` })
+    expect(readWords([word], () => true, 'darwin')).toEqual(hint(posixWord))
+    expect(readWords([word], () => true, 'linux')).toEqual(hint(posixWord))
+    expect(readWords([word], () => true, 'win32')).toEqual(hint(windowsWord))
   })
 
   it('name the board tool when the first one is its command, also when a folder has that name', () => {
@@ -88,7 +105,8 @@ describe('the project folder', () => {
     for (const entry of [...folders, ...files.map(posix.dirname)]) for (let at = entry; ; at = posix.dirname(at)) if (all.has(at) || all.add(at).has('/')) break
     return { isFolder: (path: string) => all.has(path), exists: (path: string) => all.has(path) || files.includes(path) }
   }
-  const find = (cwd: string, look: ReturnType<typeof tree>, here = false) => projectFolder(cwd, { ...look, here, user: '/home/ada', paths: posix })
+  const find = (cwd: string, look: ReturnType<typeof tree>, here = false, isMine: (marker: string) => boolean = () => true) =>
+    projectFolder(cwd, { ...look, here, isMine, user: '/home/ada', paths: posix })
 
   it('is the first folder above with a .anatomy folder, also above a git repository', () => {
     const look = tree(['/home/ada/shop/.anatomy', '/home/ada/shop/.git', '/home/ada/shop/packages/api/src', '/home/ada/shop/packages/api/.git'])
@@ -129,6 +147,18 @@ describe('the project folder', () => {
     expect(find('/data', look)).toEqual({ path: '/data' })
   })
 
+  it('is never named by a .anatomy or a .git of another user, and the walk goes on above it', () => {
+    const look = tree(['/tmp/.anatomy', '/tmp/.git', '/tmp/mine/work'])
+    expect(find('/tmp/mine/work', look)).toEqual({ path: '/tmp' })
+    expect(find('/tmp/mine/work', look, false, () => false)).toEqual({ path: '/tmp/mine/work' })
+    expect(find('/tmp/mine/work', look, false, (marker) => marker === '/tmp/.git')).toEqual({ path: '/tmp' })
+    expect(find('/tmp/mine/work', look, false, (marker) => marker === '/tmp/.anatomy')).toEqual({ path: '/tmp' })
+    // The marker counts, and not the folder that holds it.
+    expect(find('/tmp/mine/work', look, false, (path) => path === '/tmp')).toEqual({ path: '/tmp/mine/work' })
+    const nested = tree(['/data/shop/.anatomy', '/data/shop/api/.anatomy', '/data/shop/api/src'])
+    expect(find('/data/shop/api/src', nested, false, (marker) => marker === '/data/shop/.anatomy')).toEqual({ path: '/data/shop' })
+  })
+
   it('is refused in the home folder and at the top of the disk, with and without --here, unless a board is there', () => {
     for (const here of [false, true]) {
       const empty = tree(['/home/ada/.anatomy', '/home/ada/.git', '/home/.anatomy', '/.anatomy'])
@@ -148,6 +178,7 @@ describe('the project folder', () => {
       user: 'C:\\Users\\ada',
       paths: win32,
       here: false,
+      isMine: () => true,
     }
     expect(projectFolder('C:\\work\\shop\\src', look)).toEqual({ path: 'C:\\work\\shop' })
     expect(projectFolder('D:\\notes', look)).toEqual({ path: 'D:\\notes' })
@@ -355,6 +386,33 @@ describe('anatomy', () => {
     await anatomy(where, folder, ['stop'])
   })
 
+  it.runIf(posixOnly)('skips a .anatomy and a .git of another user, and still sees the board of the current folder', async () => {
+    const where = await setup()
+    const folder = project()
+    const below = join(folder, 'src')
+    mkdirSync(join(below), { recursive: true })
+    mkdirSync(join(folder, '.git'))
+    // The app data folder must stay the one of this user, so only the question about the project gets another answer.
+    const asAnotherUser = `data:text/javascript,const real=process.getuid();process.getuid=()=>new Error().stack.includes('projectFolder')?real+1:real`
+    const run = await anatomy(where, below, ['--no-open'], {}, ['--import', asAnotherUser])
+    expect(run.out).toMatch(/^Anatomy is running\./)
+    expect(run.out).toMatch(/\nsrc has no board yet\./)
+    const own = await anatomy(where, folder, ['--no-open'], {}, ['--import', asAnotherUser])
+    expect(own.out).toMatch(/^Anatomy is running\.[^]*[0-9a-f]{32}\n$/)
+    await anatomy(where, folder, ['stop'])
+  })
+
+  it.runIf(posixOnly)('looks at the owner of a link, and not of what it points to', async () => {
+    const where = await setup()
+    const folder = project('shop', false)
+    mkdirSync(join(folder, 'src'))
+    // The top of the disk belongs to another user.
+    symlinkSync('/', join(folder, '.anatomy'))
+    const run = await anatomy(where, join(folder, 'src'), ['--no-open'])
+    expect(run.out).toMatch(`Using the project folder ${folder}.`)
+    await anatomy(where, folder, ['stop'])
+  })
+
   it('says that a project has no board yet, and writes nothing into it', async () => {
     const where = await setup()
     const folder = project('empty', false)
@@ -485,11 +543,25 @@ describe('anatomy', () => {
     // eslint-disable-next-line no-control-regex -- the test is about control characters
     expect(run.out).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f]/)
     expect(run.out).toContain('\nbad]0;xname has no board yet.')
+    const above = project('bad\u001b]0;x\u0007name')
+    mkdirSync(join(above, 'src'))
+    const below = await start(where, join(above, 'src'))
+    expect(below.out.split('\n')[0]).toBe(`Using the project folder ${join(above, '..')}/bad]0;xname.`)
     await anatomy(where, scratch, ['stop'])
   })
 })
 
 // The slow runs wait for a time limit of the command, so these two groups run their tests side by side.
+describe.runIf(posixOnly)('anatomy status', () => {
+  it('prints no control character of the app data folder', async () => {
+    const where = { ...(await setup()), home: fresh('ho\u001b[2Jme\u0007') }
+    await start(where, project())
+    const plainHome = where.home.replace('\u001b', '').replace('\u0007', '')
+    expect((await anatomy(where, scratch, ['status'])).out).toBe(`Anatomy is running at http://127.0.0.1:${where.port}.\nIts files are in ${plainHome}.\n`)
+    await anatomy(where, scratch, ['stop'])
+  })
+})
+
 describe.runIf(posixOnly)('anatomy with a browser', { concurrent: true }, () => {
   /** A folder for the PATH whose opener runs a script. */
   function opener(script: string) {
@@ -542,7 +614,7 @@ describe.runIf(posixOnly)('anatomy with a browser', { concurrent: true }, () => 
     const where = await setup()
     const folder = project()
     const name = process.platform === 'darwin' ? 'open' : 'xdg-open'
-    writeFileSync(join(folder, name), `#!/bin/sh\ntouch '${folder}/ran'\n`)
+    writeFileSync(join(folder, name), `#!/bin/sh\n/usr/bin/touch '${folder}/ran'\n`)
     chmodSync(join(folder, name), 0o755)
     const run = await anatomy(where, folder, [], { PATH: '.' })
     expect(run.out).toMatch(/^Anatomy is running\. Open this address/)
@@ -579,6 +651,15 @@ describe('another server on the port', { concurrent: true }, () => {
     ...extra,
   })
 
+  const anotherAnatomy = (port: number) =>
+    `Another Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, or close its tabs and wait 5 minutes. Then run anatomy again.`
+
+  it('is another Anatomy when it names an instance and there is no state file', async () => {
+    const where = await setup()
+    await hold(where.port, (_, res) => res.setHeader('x-anatomy-instance', 'c'.repeat(32)).end(PAGE))
+    expect(await anatomy(where, project(), [])).toEqual({ code: 1, out: '', err: `${anotherAnatomy(where.port)}\n` })
+  })
+
   it('is another program', async () => {
     const where = await setup()
     await hold(where.port, (_, res) => res.end('hello'))
@@ -601,7 +682,7 @@ describe('another server on the port', { concurrent: true }, () => {
     expect((await anatomy(where, scratch, ['stop'])).out).toBe('Anatomy is not running.\n')
     expect((await anatomy(where, scratch, ['status'])).out).toBe('Anatomy is not running.\n')
     const run = await anatomy(where, project(), [])
-    expect(run).toEqual({ code: 1, out: '', err: `Port ${where.port} is in use by another program. Stop that program, then run anatomy again.\n` })
+    expect(run).toEqual({ code: 1, out: '', err: `${anotherAnatomy(where.port)}\n` })
     expect(seen.length).toBeGreaterThan(2)
     expect(seen.map((req) => [req.method, req.headers['x-anatomy-stop']])).toEqual(seen.map(() => ['GET', undefined]))
   })
@@ -642,6 +723,117 @@ describe('another server on the port', { concurrent: true }, () => {
       err: 'Anatomy 1.0.0 is running in a terminal. Stop it there with Ctrl+C, then run anatomy again.\n',
     })
     expect(seen.filter((req) => req.method !== 'GET')).toEqual([])
+  })
+
+  /** A server of another version in the background, as the state file and its answers say. `onStop` answers the stop request. */
+  async function holdOld(where: Setup, onStop: (req: IncomingMessage, res: ServerResponse, close: () => void) => void) {
+    await writeState(where.home, state(where.port, { version: '1.0.0' }))
+    const held = await hold(where.port, (req, res) => {
+      res.setHeader('x-anatomy-instance', 'a'.repeat(32)).setHeader('connection', 'close')
+      if (req.method === 'POST') onStop(req, res, () => void held.close())
+      else res.end(PAGE)
+    })
+    return () => held.seen.filter((req) => req.method === 'POST').length
+  }
+
+  it('that another command stops at the same moment is replaced', async () => {
+    const where = await setup()
+    const stops = await holdOld(where, (req, _, close) => {
+      close()
+      req.socket.destroy()
+    })
+    const run = await start(where, project())
+    expect(run).toMatchObject({ code: 0, err: '', out: printed(where.port, run.ticket) })
+    expect(stops()).toBe(1)
+    expect(await readState(where.home)).toMatchObject({ version: '9.9.9', port: where.port })
+    await anatomy(where, scratch, ['stop'])
+  })
+
+  it('is asked again when it did not stop, and is replaced when it stops then', async () => {
+    const where = await setup()
+    let left = 3
+    const stops = await holdOld(where, (_, res, close) => {
+      left--
+      if (left === 0) close()
+      res.writeHead(left === 0 ? 204 : 500).end()
+    })
+    const run = await start(where, project())
+    expect(run).toMatchObject({ code: 0, err: '', out: printed(where.port, run.ticket) })
+    expect(stops()).toBe(3)
+    await anatomy(where, scratch, ['stop'])
+  })
+
+  it('that never stops is named after 5 seconds', async () => {
+    const where = await setup()
+    await holdOld(where, (_, res) => void res.writeHead(500).end())
+    expect(await anatomy(where, project(), [])).toEqual({ code: 1, out: '', err: `${anotherAnatomy(where.port)}\n` })
+  })
+
+  it('is replaced once only, so two commands of two versions do not stop each other for ever', async () => {
+    const where = await setup()
+    // It says that it stopped and it is there again. After some more requests it gives up, so a command without a limit ends too.
+    let left = 5
+    const stops = await holdOld(where, (_, res, close) => {
+      if (--left === 0) close()
+      res.writeHead(204).end()
+    })
+    expect(await anatomy(where, project(), [])).toEqual({ code: 1, out: '', err: `${anotherAnatomy(where.port)}\n` })
+    expect(stops()).toBe(1)
+    await anatomy(where, scratch, ['stop'])
+  })
+
+  it('that replaced the server this command started is replaced, and the command starts another one', async () => {
+    const where = await setup()
+    const old = stage('1.0.0')
+    cpSync(join(where.app, 'serve.mjs'), join(where.app, 'real.mjs'))
+    // The first server ends at once with no error, when one of another version answers in its place.
+    writeFileSync(
+      join(where.app, 'serve.mjs'),
+      `import { spawn } from 'node:child_process'
+       import { existsSync, writeFileSync } from 'node:fs'
+       import { join } from 'node:path'
+       const mark = join(import.meta.dirname, 'started')
+       if (existsSync(mark)) await import('./real.mjs')
+       else {
+         writeFileSync(mark, '')
+         spawn(process.execPath, [${JSON.stringify(join(old, 'serve.mjs'))}, ...process.argv.slice(2)], { detached: true, stdio: 'ignore' }).unref()
+         while (!existsSync(join(process.env.ANATOMY_HOME, 'server.json'))) await new Promise((done) => setTimeout(done, 5))
+         process.exit(0)
+       }`,
+    )
+    const run = await start(where, project())
+    expect(run).toMatchObject({ code: 0, err: '', out: printed(where.port, run.ticket) })
+    expect(await readState(where.home)).toMatchObject({ version: '9.9.9', port: where.port })
+    await anatomy(where, scratch, ['stop'])
+  })
+
+  it('is replaced by several commands at once, and each one succeeds', async () => {
+    const where = await setup('9.9.8')
+    const folder = project()
+    await start(where, folder)
+    const now = { ...where, app: stage('9.9.9') }
+    const runs = await Promise.all([1, 2, 3, 4].map(() => start(now, folder)))
+    for (const run of runs) expect(run).toMatchObject({ code: 0, err: '', out: printed(where.port, run.ticket) })
+    expect(await readState(where.home)).toMatchObject({ version: '9.9.9', port: where.port })
+    await anatomy(now, scratch, ['stop'])
+  })
+
+  it('that cuts a connection off, as a server that ends does, is asked again', async () => {
+    const where = await setup()
+    const held = await hold(where.port, (req) => {
+      void held.close()
+      req.socket.destroy()
+    })
+    const run = await start(where, project())
+    expect(run).toMatchObject({ code: 0, err: '', out: printed(where.port, run.ticket) })
+    await anatomy(where, scratch, ['stop'])
+  })
+
+  it('that cuts every connection off is another program', async () => {
+    const where = await setup()
+    await hold(where.port, (req) => void req.socket.destroy())
+    const run = await anatomy(where, project(), [])
+    expect(run).toMatchObject({ code: 1, err: expect.stringMatching(/is in use by another program/) })
   })
 
   it('that does not answer is another program', async () => {
