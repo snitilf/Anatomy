@@ -34,9 +34,10 @@ import {
 } from '../layer/edits'
 import { revisionSummary, summaryTotal, type RevisionSummary } from '../layer/revisionSummary'
 import { layoutStamp } from '../layer/fingerprint'
+import type { mergeLayers } from '../layer/merge'
 import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
 import { emptyLayer, type Layer, type Mark, type Note, type Proposal, type Response, type Sent, type Target } from '../layer/model'
-import { emptyHistory, remember, stepBack, stepForward, type History } from './history'
+import { carryOver, emptyHistory, remember, stepBack, stepForward, type History } from './history'
 
 /**
  * What is selected. A bundle is the set of connections between two blocks of the far view. It is keyed by its two ends
@@ -62,6 +63,8 @@ export interface AppState {
   layer?: Layer
   /** Undo and redo of the layer. */
   history: History
+  /** Versions of another window that the layer does not hold all of. Each is kept as a copy before the next save of the layer. */
+  toKeep?: readonly Layer[]
   /** The board before the latest re-import of the same board. */
   previousBoard?: Board
   /** What the latest re-import added, removed, and changed. */
@@ -122,7 +125,13 @@ export type Action =
       now?: Date | undefined
     }
   | { type: 'closed' }
-  | { type: 'noticeShown'; message: string }
+  /** `also` leaves the notices that are shown. Without it they go. */
+  | { type: 'noticeShown'; message: string; also?: boolean }
+  /** A save met the layer of another window. `base` is what the page handed to the save, and `theirs` is what the save wrote.
+   * `merge` is the merge, which loads with the first folder. */
+  | { type: 'layerMerged'; base: Layer | undefined; theirs: Layer; merge: typeof mergeLayers }
+  /** These layers are copies on the disk now. */
+  | { type: 'copiesKept'; layers: readonly Layer[] }
   | { type: 'changesDismissed' }
   /** The banner for the latest revision goes. The changes stay for the Review tab. */
   | { type: 'revisionNoticeDismissed' }
@@ -134,7 +143,8 @@ export type Action =
   | { type: 'redo' }
   | { type: 'openFailed'; fileName: string; errors: BoardProblem[]; /** How many problems the list leaves out, when the check knows. */ omitted?: number }
   | { type: 'dismissErrors' }
-  | { type: 'dismissWarnings' }
+  /** Takes every notice away, or the one that says this. */
+  | { type: 'dismissWarnings'; message?: string }
   | { type: 'select'; selection: Selection | undefined }
   | { type: 'walkthroughStarted'; id: string }
   | { type: 'walkthroughMoved'; index: number }
@@ -246,6 +256,22 @@ function edit(state: AppState, action: LayerAction): AppState {
   return withValidSelection({ ...state, layer: next, history: remember(state.history, layer) })
 }
 
+/** Not a step of undo: the user's own steps stay, and each keeps what the other window wrote. */
+function takeMerged(state: AppState, { base, theirs, merge }: Extract<Action, { type: 'layerMerged' }>): AppState {
+  const { layer } = state
+  if (layer?.boardId !== theirs.boardId) return state
+  // With no change since the save started, the layer is what the save wrote.
+  const merged = layer === base ? { ok: true as const, layer: theirs, keepsTheirs: true } : merge(base, layer, theirs)
+  const next: AppState = merged.ok && merged.keepsTheirs ? { ...state } : { ...state, toKeep: [...(state.toKeep ?? []), theirs] }
+  if (!merged.ok) return next
+  next.layer = merged.layer
+  next.history = carryOver(state.history, (step) => {
+    const carried = merge(layer, merged.layer, step)
+    return carried.ok ? carried.layer : undefined
+  })
+  return withValidSelection(next)
+}
+
 export function reducer(state: AppState, action: Action): AppState {
   if (isLayerAction(action)) return edit(state, action)
   switch (action.type) {
@@ -284,6 +310,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const history = placed.untidied ? remember(emptyHistory, placed.untidied) : emptyHistory
       const next: AppState = { board, layer, warnings: action.warnings, history }
       if (placed.untidied) next.roomMade = true
+      if (state.toKeep && state.layer?.boardId === board.id) next.toKeep = state.toKeep
       if (was && changes) {
         next.previousBoard = was
         next.changes = changes
@@ -303,8 +330,18 @@ export function reducer(state: AppState, action: Action): AppState {
       const step = action.type === 'undo' ? stepBack(state.history, state.layer) : stepForward(state.history, state.layer)
       return step ? afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer) : state
     }
-    case 'noticeShown':
-      return { ...state, warnings: [{ path: '', message: action.message }] }
+    case 'noticeShown': {
+      const others = action.also ? state.warnings.filter((w) => w.message !== action.message) : []
+      return { ...state, warnings: [...others, { path: '', message: action.message }] }
+    }
+    case 'layerMerged':
+      return takeMerged(state, action)
+    case 'copiesKept': {
+      const { toKeep = [], ...rest } = state
+      const left = toKeep.filter((l) => !action.layers.includes(l))
+      if (left.length === toKeep.length) return state
+      return left.length > 0 ? { ...rest, toKeep: left } : rest
+    }
     case 'changesDismissed': {
       // The ghosts go, so the places they kept go too: they would hold new cards off, and leave Tidy layout work to do.
       // Undo and redo must not bring them back either.
@@ -334,8 +371,10 @@ export function reducer(state: AppState, action: Action): AppState {
       const { openErrors: _dropped, ...rest } = state
       return rest
     }
-    case 'dismissWarnings':
-      return state.warnings.length === 0 ? state : { ...state, warnings: [] }
+    case 'dismissWarnings': {
+      const left = action.message === undefined ? [] : state.warnings.filter((w) => w.message !== action.message)
+      return left.length === state.warnings.length ? state : { ...state, warnings: left }
+    }
     case 'select': {
       const { selection: _dropped, ...rest } = state
       return action.selection ? { ...rest, selection: action.selection } : rest

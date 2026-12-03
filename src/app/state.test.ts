@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { clone, refundBoard } from '../layer/testBoards'
 import { emptyLayer, LAYER_LIMITS, serializeLayer, type Layer, type Mark, type Note } from '../layer/model'
 import { layoutStamp } from '../layer/fingerprint'
+import { mergeLayers as merge } from '../layer/merge'
 import { readLayer } from '../layer/upgrade'
 import { HISTORY_LIMIT } from './history'
 import { bundleGroups } from '../canvas/bundles'
@@ -415,7 +416,7 @@ describe('reducer: a layer that a save merged', () => {
   it('gets the notes of the other window, and an undo after it keeps them', () => {
     const state = run(start(), move(10))
     const theirs = changed(state.layer!, noteOf('note-theirs', 'theirs'))
-    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs })
     expect(texts(merged)).toEqual(['v1', 'theirs'])
     expect(merged.history.past).toHaveLength(state.history.past.length)
     const undone = reducer(merged, { type: 'undo' })
@@ -428,7 +429,7 @@ describe('reducer: a layer that a save merged', () => {
 
   it('does not bring back by redo what the other window deleted', () => {
     const state = run(start(), move(10), { type: 'undo' })
-    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: { ...state.layer!, notes: [] } })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: { ...state.layer!, notes: [] } })
     expect(texts(merged)).toEqual([])
     const redone = reducer(merged, { type: 'redo' })
     expect(texts(redone)).toEqual([])
@@ -438,14 +439,14 @@ describe('reducer: a layer that a save merged', () => {
   it('keeps the words of this page when both changed one note, also after an undo of something else', () => {
     const base = start()
     const state = run(base, edit('note-aaaaaa', 'v2'), move(10))
-    const merged = reducer(state, { type: 'layerMerged', base: base.layer, theirs: changed(base.layer!, noteOf('note-aaaaaa', 'w')) })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: base.layer, theirs: changed(base.layer!, noteOf('note-aaaaaa', 'w')) })
     expect(texts(merged)).toEqual(['v2'])
     expect(texts(reducer(merged, { type: 'undo' }))).toEqual(['v2'])
   })
 
   it('does not write an old text of a note by undo over the words the other window wrote since', () => {
     const state = run(start(), edit('note-aaaaaa', 'v2'))
-    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: changed(state.layer!, noteOf('note-aaaaaa', 'v3')) })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: changed(state.layer!, noteOf('note-aaaaaa', 'v3')) })
     expect(texts(merged)).toEqual(['v3'])
     expect(texts(reducer(merged, { type: 'undo' }))).toEqual(['v3'])
   })
@@ -454,11 +455,11 @@ describe('reducer: a layer that a save merged', () => {
     const base = start()
     const theirs = changed(base.layer!, noteOf('note-aaaaaa', 'w'))
     const state = run(base, edit('note-aaaaaa', 'v2'))
-    const merged = reducer(state, { type: 'layerMerged', base: base.layer, theirs })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: base.layer, theirs })
     expect(texts(merged)).toEqual(['v2'])
     expect(merged.toKeep).toEqual([theirs])
     const other = changed(base.layer!, noteOf('note-aaaaaa', 'x'))
-    const twice = reducer(merged, { type: 'layerMerged', base: base.layer, theirs: other })
+    const twice = reducer(merged, { type: 'layerMerged', merge, base: base.layer, theirs: other })
     expect(twice.toKeep).toEqual([theirs, other])
     // Once the copies are on the disk, nothing waits any more. A version that arrived meanwhile still does.
     expect(reducer(twice, { type: 'copiesKept', layers: [theirs] }).toKeep).toEqual([other])
@@ -469,7 +470,7 @@ describe('reducer: a layer that a save merged', () => {
 
   it('keeps nothing aside when the page has every word of it', () => {
     const state = start()
-    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: changed(state.layer!, noteOf('note-theirs', 'theirs')) })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: changed(state.layer!, noteOf('note-theirs', 'theirs')) })
     expect(merged).not.toHaveProperty('toKeep')
   })
 
@@ -477,7 +478,7 @@ describe('reducer: a layer that a save merged', () => {
     const many = (prefix: string): Note[] => Array.from({ length: LAYER_LIMITS.notes }, (_, i) => noteOf(`note-${prefix}${i}`, `${prefix} ${i}`))
     const state = { ...opened(), layer: { ...opened().layer!, notes: many('mine') } }
     const theirs = { ...state.layer, notes: many('theirs') }
-    const merged = reducer(state, { type: 'layerMerged', base: undefined, theirs })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: undefined, theirs })
     expect(merged.layer).toBe(state.layer)
     expect(merged.toKeep).toEqual([theirs])
   })
@@ -486,7 +487,7 @@ describe('reducer: a layer that a save merged', () => {
     const full = Array.from({ length: LAYER_LIMITS.notes }, (_, i) => noteOf(`note-mine${i}`, `mine ${i}`))
     const before = { ...opened().layer!, notes: full }
     const state: AppState = { ...opened(), layer: { ...before, notes: [] }, history: { past: [before], future: [] } }
-    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: changed(state.layer!, noteOf('note-theirs', 'theirs')) })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: changed(state.layer!, noteOf('note-theirs', 'theirs')) })
     expect(texts(merged)).toEqual(['theirs'])
     expect(merged.history).toEqual({ past: [], future: [] })
   })
@@ -494,7 +495,7 @@ describe('reducer: a layer that a save merged', () => {
   it('waits for its copies also when a new revision of the board opens', () => {
     const base = start()
     const theirs = changed(base.layer!, noteOf('note-aaaaaa', 'w'))
-    const state = run(base, edit('note-aaaaaa', 'v2'), { type: 'layerMerged', base: base.layer, theirs })
+    const state = run(base, edit('note-aaaaaa', 'v2'), { type: 'layerMerged', merge, base: base.layer, theirs })
     const next = { ...clone(refundBoard()), revision: 2 }
     expect(reducer(state, { type: 'boardOpened', board: next, warnings: [] }).toKeep).toEqual([theirs])
     expect(reducer(state, { type: 'boardOpened', board: { ...next, id: 'another-board' }, warnings: [] })).not.toHaveProperty('toKeep')
@@ -503,14 +504,14 @@ describe('reducer: a layer that a save merged', () => {
   it('drops a selection that the other window deleted', () => {
     const box: Mark = { id: 'mark-aaaaaa', createdAt: now.toISOString(), kind: 'rect', x: 0, y: 0, width: 50, height: 50 }
     const state = run(start(), { type: 'markAdded', mark: box }, { type: 'select', selection: { type: 'mark', id: box.id } })
-    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: { ...state.layer!, marks: [] } })
+    const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: { ...state.layer!, marks: [] } })
     expect(merged).not.toHaveProperty('selection')
   })
 
   it('does nothing without a board, or for a layer of another board', () => {
     const state = start()
-    expect(reducer(initialState, { type: 'layerMerged', base: undefined, theirs: emptyLayer('refund-approval') })).toBe(initialState)
-    expect(reducer(state, { type: 'layerMerged', base: undefined, theirs: emptyLayer('another-board') })).toBe(state)
+    expect(reducer(initialState, { type: 'layerMerged', merge, base: undefined, theirs: emptyLayer('refund-approval') })).toBe(initialState)
+    expect(reducer(state, { type: 'layerMerged', merge, base: undefined, theirs: emptyLayer('another-board') })).toBe(state)
   })
 })
 
