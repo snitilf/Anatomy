@@ -162,7 +162,7 @@ test.describe('the far view of a crowded board', () => {
     expect(color).not.toBe('rgba(0, 0, 0, 0)')
   })
 
-  test('a tile wide enough on screen names its part inside it, at about 11px, on one or two lines, and a narrower one does not', async ({ page }) => {
+  test('a tile wide enough on screen names its part inside it, at about 12px, on one or two lines, and a narrower one does not', async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 768 })
     await open(page, 'e2e/fixtures/sixteen-parts.board.json')
     await expect(farOn(page)).toHaveCount(1)
@@ -183,8 +183,8 @@ test.describe('the far view of a crowded board', () => {
     )
     for (const n of found) {
       expect(n.inside).toBe(true)
-      expect(n.px).toBeGreaterThan(9.5)
-      expect(n.px).toBeLessThan(13)
+      expect(n.px).toBeGreaterThan(10.5)
+      expect(n.px).toBeLessThan(14)
       expect(n.lines).toBeLessThanOrEqual(2)
       expect(n.width).toBeGreaterThanOrEqual(88)
     }
