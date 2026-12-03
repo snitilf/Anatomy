@@ -71,6 +71,12 @@ const sha256 = (text) => createHash('sha256').update(text).digest()
 const versionOf = (bytes) => sha256(bytes).toString('hex')
 const EMPTY_VERSION = versionOf('')
 
+/**
+ * The name of a project folder, made of its real path alone: an inode changes with each mount on some volumes. A folder that
+ * replaces another one under the same path has the same name, and the version check of each write looks after its files.
+ */
+export const folderKey = (realRoot) => sha256(realRoot).toString('hex')
+
 /** Whether a value is a board ID, which may become part of a path. */
 const isBoardId = (value) => typeof value === 'string' && value.length <= MAX_BOARD_ID_LENGTH && BOARD_ID.test(value)
 
@@ -422,10 +428,6 @@ export function createBridge({ tickets, copies } = {}) {
       throw error
     }
     if (!(await lstat(real)).isDirectory()) throw new Refusal(400, 'not-a-folder')
-    // Names the folder that the path leads to, so that the page sees after a restart when a link names another one. Only the real path
-    // counts: an inode changes with each mount on some volumes. So a folder that replaces another one under the same path has the same
-    // name here, and the version check of each write looks after its files.
-    const folder = versionOf(real)
     // The same folder keeps its id and becomes the newest. A new folder past the limit drops the oldest.
     let id = randomBytes(16).toString('hex')
     for (const [known, knownPath] of roots) {
@@ -435,7 +437,8 @@ export function createBridge({ tickets, copies } = {}) {
     }
     roots.set(id, real)
     while (roots.size > MAX_ROOTS) roots.delete(roots.keys().next().value)
-    sendJson(res, 200, { root: id, name: basename(resolve(path)) || real, folder })
+    // The page sees by the folder, after a restart, that a link names another one.
+    sendJson(res, 200, { root: id, name: basename(resolve(path)) || real, folder: folderKey(real) })
   }
 
   async function stat_(res, query) {

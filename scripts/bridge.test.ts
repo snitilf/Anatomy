@@ -23,7 +23,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createBridge } from './release/bridge.mjs'
+import { createBridge, folderKey } from './release/bridge.mjs'
 import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
 
@@ -1043,6 +1043,7 @@ describe('the endpoint open', () => {
     const folderAt = async (path: string) => json(await open_({ path })).folder as string
     symlinkSync(shop, link)
     const first = await folderAt(link)
+    expect(first).toBe(folderKey(shop))
     expect(first).toMatch(/^[0-9a-f]{64}$/)
     expect(await folderAt(shop)).toBe(first)
     // Writing in the folder does not change it.

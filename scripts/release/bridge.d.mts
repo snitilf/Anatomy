@@ -10,6 +10,9 @@ export interface Bridge {
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<boolean>
 }
 
+/** The name of a project folder, made of its real path: 64 hex characters. */
+export function folderKey(realRoot: string): string
+
 /** Whether `Host` names this server: `127.0.0.1` or `localhost` with the port of the socket. */
 export function isOwnHost(req: IncomingMessage): boolean
 
