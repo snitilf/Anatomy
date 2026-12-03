@@ -4,18 +4,21 @@
 // The rules and the endpoints are in `docs/architecture.md` ("Open folder", "With the bridge"). Every rule has a test in `scripts/bridge.test.ts`.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, mkdir, open, realpath, rename, rm } from 'node:fs/promises'
+import { lstat, mkdir, open, readdir, realpath, rename, rm, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, isAbsolute, join, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 
 const PREFIX = '/__anatomy/bridge'
 const TOKEN_HEADER = 'x-anatomy-bridge'
+const VERSION_HEADER = 'x-anatomy-version'
+const IF_VERSION_HEADER = 'x-anatomy-if-version'
 /** The most bytes of one read or write. The page applies a smaller limit of its own to each file. */
 const MAX_BYTES = 16_000_000
 const MAX_OPEN_BODY = 65_536
+const MAX_TICKET_BODY = 1024
 const MAX_PATH_LENGTH = 4096
 const MAX_ROOTS = 16
-const METHODS = ['GET', 'POST', 'PUT']
+const METHODS = ['GET', 'POST', 'PUT', 'DELETE']
 
 /** The only names the bridge reads or writes, written out here and never built from a request. */
 const FIXED_NAMES = new Map(
@@ -23,6 +26,16 @@ const FIXED_NAMES = new Map(
 )
 const GUIDE_TOPIC = /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 const MAX_TOPIC_LENGTH = 100
+/** A layer of a board that is not the one on disk now. The name holds the ID of the board, in the form of the board schema. */
+const PARKED = /^parked\.([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/
+const MAX_BOARD_ID_LENGTH = 64
+/** A layer file that could not be used or merged. The name holds the start of its version. */
+const COPY = /^copy\.([0-9a-f]{16})\.json$/
+const MAX_COPIES = 200
+/** The file that makes the kept folder ignore itself. No request can name it. */
+const KEPT_IGNORE = { base: '.gitignore', text: '*\n' }
+const VERSION = /^[0-9a-f]{64}$/
+const TICKET = /^[0-9a-f]{32}$/
 const ROOT_ID = /^[0-9a-f]{32}$/
 const LOOPBACK = /^(?:::1|(?:::ffff:)?127(?:\.\d{1,3}){3})$/
 
@@ -35,12 +48,25 @@ class Refusal extends Error {
   }
 }
 
+/** The file on disk is not the version that the request names. `actual` is the version it has, or null when there is no file. */
+class Changed extends Refusal {
+  /** @param {string | null} actual */
+  constructor(actual) {
+    super(412, 'changed')
+    this.actual = actual
+  }
+}
+
 const sha256 = (text) => createHash('sha256').update(text).digest()
+
+/** The version of a file: the SHA-256 of its bytes, as 64 lowercase hex characters. */
+const versionOf = (bytes) => sha256(bytes).toString('hex')
+const EMPTY_VERSION = versionOf('')
 
 /**
  * The file a name stands for, as a folder inside `.anatomy` and the name of the file in it.
  * The result holds only text from the lists above or text that matched the topic pattern.
- * @returns {{ folder: '' | 'guide', base: string } | undefined}
+ * @returns {{ folder: '' | 'guide' | 'kept', base: string, kind?: 'parked' | 'copy' } | undefined}
  */
 function parseName(name) {
   const fixed = FIXED_NAMES.get(name)
@@ -48,6 +74,12 @@ function parseName(name) {
   if (name.startsWith('guide/')) {
     const topic = name.slice('guide/'.length)
     if (topic.length <= MAX_TOPIC_LENGTH && GUIDE_TOPIC.test(topic)) return { folder: 'guide', base: topic }
+  }
+  if (name.startsWith('kept/')) {
+    const base = name.slice('kept/'.length)
+    const boardId = PARKED.exec(base)?.[1]
+    if (boardId !== undefined && boardId.length <= MAX_BOARD_ID_LENGTH) return { folder: 'kept', base, kind: 'parked' }
+    if (COPY.test(base)) return { folder: 'kept', base, kind: 'copy' }
   }
   return undefined
 }
@@ -64,16 +96,19 @@ const lstatOrUndefined = (path) =>
     throw error
   })
 
+/** The real path of a project. Its folder may be gone since it was opened. */
+const realRootOf = (rootPath) =>
+  realpath(rootPath).catch((error) => {
+    throw error?.code === 'ENOENT' || error?.code === 'ENOTDIR' ? new Refusal(404, 'missing') : error
+  })
+
 /**
  * Checks the way to a file of `.anatomy` with `lstat`, so that no link on the way can lead out of the project.
  * With `create`, the missing folders are made. Without it, a missing folder or file is reported as missing.
  * @returns {Promise<{ dir: string, file: string } | undefined>} `undefined` when the folder is missing.
  */
 async function reach(rootPath, { folder, base }, create) {
-  // The folder of the project may be gone since it was opened.
-  const realRoot = await realpath(rootPath).catch((error) => {
-    throw error?.code === 'ENOENT' || error?.code === 'ENOTDIR' ? new Refusal(404, 'missing') : error
-  })
+  const realRoot = await realRootOf(rootPath)
   const prefix = realRoot.endsWith(sep) ? realRoot : realRoot + sep
   let dir = realRoot
   for (const part of folder === '' ? ['.anatomy'] : ['.anatomy', folder]) {
@@ -83,6 +118,7 @@ async function reach(rootPath, { folder, base }, create) {
       await mkdir(dir).catch((error) => {
         if (error?.code !== 'EEXIST') throw error
       })
+      await syncFolder(dirname(dir))
       info = await lstatOrUndefined(dir)
     }
     if (!info) return undefined
@@ -126,8 +162,90 @@ function readBody(req, limit) {
   })
 }
 
-/** Writes a file whole or not at all: a temporary file in the same folder, then a rename. */
-async function writeWhole(dir, base, bytes) {
+/**
+ * The bytes of a plain file and its modification time, or undefined when it is missing.
+ * The size is checked before any byte is read.
+ */
+async function readWhole(file) {
+  let handle
+  try {
+    // The file is opened without following a link, so a link made after the check of `reach` is still refused.
+    // It is opened without waiting, so a pipe swapped in after the check cannot hold the server.
+    handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+  } catch (error) {
+    if (error?.code === 'ENOENT') return undefined
+    if (error?.code === 'ELOOP') throw new Refusal(403, 'forbidden')
+    throw error
+  }
+  try {
+    // The checks again, on the file that is open, so a file swapped in after the check above is still refused.
+    const info = await handle.stat()
+    if (!isPlainFile(info)) throw new Refusal(403, 'forbidden')
+    if (info.size > MAX_BYTES) throw new Refusal(413, 'too-large')
+    const bytes = Buffer.alloc(info.size)
+    let filled = 0
+    while (filled < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, filled, bytes.length - filled, filled)
+      if (bytesRead === 0) break
+      filled += bytesRead
+    }
+    return { bytes: bytes.subarray(0, filled), mtimeMs: info.mtimeMs }
+  } finally {
+    await handle.close()
+  }
+}
+
+/** The version of the file on disk, or null when it is missing. */
+async function versionAt(file) {
+  const found = await readWhole(file)
+  return found ? versionOf(found.bytes) : null
+}
+
+/** Asks the disk to keep a new, replaced or removed name. Not every platform can do it, and a write that is done stays done. */
+async function syncFolder(dir) {
+  try {
+    const handle = await open(dir, constants.O_RDONLY)
+    try {
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    // Windows cannot open a folder, and some file systems refuse the sync.
+  }
+}
+
+/** The last turn of each queue that has one. One map for all bridges of the process. */
+const turns = new Map()
+
+/** Runs `work` after everything that came before it under the same key, whether that worked or failed. */
+function inTurn(key, work) {
+  const turn = (turns.get(key) ?? Promise.resolve()).then(work)
+  const settled = turn.then(
+    () => undefined,
+    () => undefined,
+  )
+  turns.set(key, settled)
+  void settled.then(() => {
+    if (turns.get(key) === settled) turns.delete(key)
+  })
+  return turn
+}
+
+/**
+ * The queue of a file: its real path. The kept folder has one queue for all its files, because the limit on copies counts them.
+ * `reach` follows no link below the project, so the real path of the project is enough.
+ */
+async function queueOf(rootPath, { folder, base }) {
+  const realRoot = await realRootOf(rootPath)
+  return folder === 'kept' ? join(realRoot, '.anatomy', folder) : join(realRoot, '.anatomy', folder, base)
+}
+
+/**
+ * Writes a file whole or not at all: a temporary file in the same folder, then a rename. `beforeRename` runs last, and nothing is
+ * replaced when it throws.
+ */
+async function writeWhole(dir, base, bytes, beforeRename) {
   const temporary = join(dir, `${base}.${randomBytes(8).toString('hex')}.tmp`)
   try {
     const handle = await open(temporary, 'wx')
@@ -137,11 +255,25 @@ async function writeWhole(dir, base, bytes) {
     } finally {
       await handle.close()
     }
+    await beforeRename?.()
     await rename(temporary, join(dir, base))
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined)
     throw error
   }
+  await syncFolder(dir)
+}
+
+/** Makes the kept folder ready for one more file: there is room for it, and the folder ignores itself before it holds anything. */
+async function prepareKept(dir, { base, kind }) {
+  if (kind === 'copy') {
+    const others = (await readdir(dir)).filter((name) => COPY.test(name) && name !== base)
+    if (others.length >= MAX_COPIES) throw new Refusal(409, 'too-many-copies')
+  }
+  const info = await lstatOrUndefined(join(dir, KEPT_IGNORE.base))
+  if (info && !isPlainFile(info)) throw new Refusal(403, 'forbidden')
+  // A crash can leave the file empty. Any other text is the user's.
+  if (!info || info.size === 0) await writeWhole(dir, KEPT_IGNORE.base, KEPT_IGNORE.text)
 }
 
 function send(res, status, headers = {}, body) {
@@ -156,7 +288,8 @@ function send(res, status, headers = {}, body) {
 }
 
 const sendJson = (res, status, value) => send(res, status, { 'content-type': 'application/json; charset=utf-8' }, JSON.stringify(value))
-const sendError = (res, refusal) => sendJson(res, refusal.status, { error: refusal.code })
+const sendError = (res, refusal) =>
+  sendJson(res, refusal.status, refusal instanceof Changed ? { error: refusal.code, version: refusal.actual ?? 'none' } : { error: refusal.code })
 
 /** The two names of this server, with the port its socket listens on. */
 const ownHosts = (req) => [`127.0.0.1:${req.socket.localPort}`, `localhost:${req.socket.localPort}`]
@@ -167,7 +300,30 @@ const ownHosts = (req) => [`127.0.0.1:${req.socket.localPort}`, `localhost:${req
  */
 export const isOwnHost = (req) => typeof req.headers.host === 'string' && ownHosts(req).includes(req.headers.host)
 
-export function createBridge() {
+/**
+ * The version that a request replaces: null for `none`, undefined when it names none. Any other text is refused, so a version
+ * that got damaged never turns into a write without a check.
+ */
+function ifVersionOf(req) {
+  const sent = req.headers[IF_VERSION_HEADER]
+  if (sent === undefined) return undefined
+  if (sent === 'none') return null
+  if (typeof sent !== 'string' || !VERSION.test(sent)) throw new Refusal(400, 'bad-request')
+  return sent
+}
+
+/** The value of one field of a JSON body, whatever it is. */
+async function fieldOf(req, limit, field) {
+  const body = await readBody(req, limit)
+  try {
+    return JSON.parse(body.toString('utf8'))?.[field]
+  } catch {
+    throw new Refusal(400, 'bad-request')
+  }
+}
+
+/** `tickets` turns a single-use launch ticket into the path of a folder. Without it, no ticket is known. */
+export function createBridge({ tickets } = {}) {
   const token = randomBytes(32).toString('hex')
   const tokenDigest = sha256(token)
   /** Root id to the real path of a project folder. A Map keeps the order of insertion, so the first key is the oldest. */
@@ -204,13 +360,7 @@ export function createBridge() {
   }
 
   async function open_(req, res) {
-    const body = await readBody(req, MAX_OPEN_BODY)
-    let typed
-    try {
-      typed = JSON.parse(body.toString('utf8'))?.path
-    } catch {
-      throw new Refusal(400, 'bad-request')
-    }
+    const typed = await fieldOf(req, MAX_OPEN_BODY, 'path')
     if (typeof typed !== 'string' || typed.length > MAX_PATH_LENGTH || typed.includes('\0')) throw new Refusal(400, 'bad-request')
     let path = typed.trim()
     if (path === '~' || path.startsWith('~/') || path.startsWith(`~${sep}`)) path = homedir() + path.slice(1)
@@ -249,38 +399,20 @@ export function createBridge() {
     const root = rootPath(query)
     const reached = await reach(root, parsed, false)
     if (!reached) throw new Refusal(404, 'missing')
-    let handle
-    try {
-      // The file is opened without following a link, so a link made after the check above is still refused.
-      // It is opened without waiting, so a pipe swapped in after the check cannot hold the server.
-      handle = await open(reached.file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
-    } catch (error) {
-      if (error?.code === 'ENOENT') throw new Refusal(404, 'missing')
-      if (error?.code === 'ELOOP') throw new Refusal(403, 'forbidden')
-      throw error
-    }
-    try {
-      // The checks again, on the file that is open, so a file swapped in after the check above is still refused.
-      const info = await handle.stat()
-      if (!isPlainFile(info)) throw new Refusal(403, 'forbidden')
-      // The size is checked before any byte is read.
-      if (info.size > MAX_BYTES) throw new Refusal(413, 'too-large')
-      const bytes = Buffer.alloc(info.size)
-      let filled = 0
-      while (filled < bytes.length) {
-        const { bytesRead } = await handle.read(bytes, filled, bytes.length - filled, filled)
-        if (bytesRead === 0) break
-        filled += bytesRead
-      }
-      send(
-        res,
-        200,
-        { 'content-type': 'text/plain; charset=utf-8', 'x-anatomy-modified': String(Math.floor(info.mtimeMs)), 'content-length': String(filled) },
-        bytes.subarray(0, filled),
-      )
-    } finally {
-      await handle.close()
-    }
+    const found = await readWhole(reached.file)
+    if (!found) throw new Refusal(404, 'missing')
+    const { bytes, mtimeMs } = found
+    send(
+      res,
+      200,
+      {
+        'content-type': 'text/plain; charset=utf-8',
+        'x-anatomy-modified': String(Math.floor(mtimeMs)),
+        [VERSION_HEADER]: versionOf(bytes),
+        'content-length': String(bytes.length),
+      },
+      bytes,
+    )
   }
 
   async function write(req, res, query) {
@@ -288,13 +420,66 @@ export function createBridge() {
     // The agent writes the board. The app only reads it.
     if (name === 'board.json') throw new Refusal(403, 'read-only')
     const root = rootPath(query)
+    const ifVersion = ifVersionOf(req)
     // Refuse a link before any byte is read, and again after the folders are made.
     await reach(root, parsed, false)
     const bytes = await readBody(req, MAX_BYTES)
+    const version = versionOf(bytes)
+    if (parsed.kind === 'copy' && COPY.exec(parsed.base)?.[1] !== version.slice(0, 16)) throw new Refusal(400, 'bad-name')
+    await inTurn(await queueOf(root, parsed), () => writeInTurn(root, parsed, bytes, version, ifVersion))
+    send(res, 204, { [VERSION_HEADER]: version })
+  }
+
+  /** The check and the write of one `PUT`. The caller holds the turn of the file. */
+  async function writeInTurn(root, parsed, bytes, version, ifVersion) {
+    const isCopy = parsed.kind === 'copy'
+    // The folders are not made yet, so a refused write leaves nothing behind.
+    const before = isCopy || ifVersion !== undefined ? await reach(root, parsed, false) : undefined
+    const found = before ? await versionAt(before.file) : null
+    if (isCopy) {
+      // A copy is written once. One that is there already is done, and an empty one is left of a crash.
+      if (found === version) return
+      if (found !== null && found !== EMPTY_VERSION) throw new Refusal(409, 'other-copy')
+    } else if (ifVersion !== undefined && found !== ifVersion) {
+      throw new Changed(found)
+    }
     const reached = await reach(root, parsed, true)
     if (!reached) throw new Refusal(403, 'forbidden')
-    await writeWhole(reached.dir, parsed.base, bytes)
+    if (parsed.folder === 'kept') await prepareKept(reached.dir, parsed)
+    await writeWhole(reached.dir, parsed.base, bytes, async () => {
+      if (!isCopy && ifVersion === undefined) return
+      // Another program takes no part in the queue, so the file is compared again just before it is replaced.
+      const now = await versionAt(reached.file)
+      if (now !== found) throw isCopy ? new Refusal(409, 'other-copy') : new Changed(now)
+    })
+  }
+
+  async function remove(req, res, query) {
+    const { parsed } = nameOf(query)
+    // A parked layer is the only file that Anatomy removes.
+    if (parsed.kind !== 'parked') throw new Refusal(400, 'bad-name')
+    const root = rootPath(query)
+    const ifVersion = ifVersionOf(req)
+    if (typeof ifVersion !== 'string') throw new Refusal(400, 'bad-request')
+    await inTurn(await queueOf(root, parsed), async () => {
+      const reached = await reach(root, parsed, false)
+      const found = reached ? await versionAt(reached.file) : null
+      if (!reached || found === null) return
+      if (found !== ifVersion) throw new Changed(found)
+      await unlink(reached.file).catch((error) => {
+        if (error?.code !== 'ENOENT') throw error
+      })
+      await syncFolder(reached.dir)
+    })
     send(res, 204)
+  }
+
+  async function claimTicket(req, res) {
+    const id = await fieldOf(req, MAX_TICKET_BODY, 'ticket')
+    if (typeof id !== 'string' || !TICKET.test(id)) throw new Refusal(400, 'bad-request')
+    const path = await tickets?.claim(id)
+    if (typeof path !== 'string' || path === '') throw new Refusal(404, 'no-ticket')
+    sendJson(res, 200, { path })
   }
 
   async function answer(req, res) {
@@ -323,8 +508,12 @@ export function createBridge() {
         return await read(res, url.searchParams)
       case `PUT ${PREFIX}/file`:
         return await write(req, res, url.searchParams)
+      case `DELETE ${PREFIX}/file`:
+        return await remove(req, res, url.searchParams)
+      case `POST ${PREFIX}/ticket`:
+        return await claimTicket(req, res)
     }
-    if ([PREFIX, `${PREFIX}/open`, `${PREFIX}/stat`, `${PREFIX}/file`].includes(url.pathname)) {
+    if ([PREFIX, `${PREFIX}/open`, `${PREFIX}/stat`, `${PREFIX}/file`, `${PREFIX}/ticket`].includes(url.pathname)) {
       send(res, 405, { allow: METHODS.join(', ') })
       return
     }

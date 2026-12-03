@@ -1690,6 +1690,38 @@ describe('a page whose server restarted', () => {
   })
 })
 
+describe('two pages on one folder, through the client of the app', () => {
+  it('keeps the first save, tells the second page the version on disk, and parks and removes a layer', async () => {
+    const dir = project()
+    const page = async () => {
+      const here = ((input: string, init?: RequestInit) => fetch(`http://127.0.0.1:${port}${input}`, init)) as typeof fetch
+      const access = bridgeFolderAccess(
+        bridge.token,
+        async (open) => {
+          const folder = await open(dir)
+          return typeof folder === 'string' ? undefined : folder
+        },
+        here,
+      )
+      return (await access.pick())!
+    }
+    const [one, two] = [await page(), await page()]
+    await one.write('layer.json', 'start', { ifVersion: null })
+    const version = (await two.read('layer.json'))!.version
+    const saves = await Promise.allSettled([one.write('layer.json', 'left', { ifVersion: version }), two.write('layer.json', 'right', { ifVersion: version })])
+    const failed = saves.filter((save) => save.status === 'rejected')
+    expect(failed).toHaveLength(1)
+    const onDisk = readFileSync(join(dir, '.anatomy', 'layer.json'), 'utf8')
+    expect(failed[0]!.reason).toMatchObject({ name: 'FileChangedError', actual: sha(onDisk) })
+
+    const parked = 'kept/parked.shop.json'
+    const kept = await one.write(parked, 'notes', { ifVersion: null })
+    await expect(two.remove(parked, { ifVersion: version })).rejects.toMatchObject({ name: 'FileChangedError', actual: kept.version })
+    await two.remove(parked, { ifVersion: kept.version })
+    expect(await one.read(parked)).toBeUndefined()
+  })
+})
+
 describe('no side effect', () => {
   it('has no listener and no timer until a bridge is made: importing and creating one does nothing', () => {
     expect(typeof createBridge).toBe('function')
