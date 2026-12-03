@@ -620,6 +620,8 @@ describe('the copy that goes', () => {
     const s = setup()
     const texts = eachOwn(32)
     // It has the most items, and 3 of its own. It stands alone in time.
+    texts[11] = text(...only('a11', 5), ...only('e11', 5))
+    texts[13] = text(...only('a13', 5), ...only('e13', 5))
     texts[12] = text(...only('a11', 5), ...only('a13', 5), ...only(12, 3))
     for (const [n, one] of texts.entries()) {
       await s.keep(one)
@@ -631,7 +633,7 @@ describe('the copy that goes', () => {
   it('is the empty one of the first open, also when others lose nothing and when it is the oldest', async () => {
     const s = setup()
     const texts = [layer(), ...eachOwn(31)]
-    texts[10] = text(...only('a8', 5))
+    texts[10] = text(...only('a5', 5))
     await keepAll(s, texts)
     expect(s.texts()).toEqual(without(texts, 0))
   })
@@ -694,6 +696,29 @@ describe('the copy that goes', () => {
       expect(s.texts().includes(broken)).toBe(false)
       expect(s.dated()).toHaveLength(30)
     }
+  })
+
+  it('is counted again when two must go: the second of two twins holds its items alone then', async () => {
+    const s = setup()
+    const texts = eachOwn(32)
+    texts[9] = text(...only('a7', 5))
+    texts[20] = text(...only('a20', 1))
+    await keepAll(s, texts.slice(0, 31))
+    cpSync(join(s.dir, s.dated()[3]!), join(s.dir, `${s.key}.000000.2026-11-29T08-00-00.000Z.json`))
+    writeFileSync(join(s.dir, `${s.key}.000000.2026-11-29T08-00-00.000Z.json`), text(...only('planted', 5)))
+    await keepAll(s, [texts[31]!])
+    expect(s.dated()).toHaveLength(30)
+    expect(s.texts()).not.toContain(texts[20])
+    expect(s.texts().filter((one) => one === texts[9])).toHaveLength(1)
+  })
+
+  it.runIf(posix)('is one that others can write to before one that holds an item, because it is not read', async () => {
+    const s = setup()
+    const texts = eachOwn(32, 1)
+    await keepAll(s, texts.slice(0, 31))
+    chmodSync(join(s.dir, s.dated()[15]!), 0o622)
+    await keepAll(s, [texts[31]!])
+    expect(s.texts()).toEqual(without(texts, 15))
   })
 
   it('is counted with at most 10,000 items of a copy: one with more cannot be read', async () => {
@@ -793,9 +818,10 @@ describe('the thinning', () => {
   it('reads a copy again when it changed, and forgets the copies of another folder', async () => {
     const s = await full(33)
     const [, second] = s.dated()
-    writeFileSync(join(s.dir, second!), layer())
+    // The same size, so only the time says so. Now two copies have the same item, and one of them goes.
+    writeFileSync(join(s.dir, second!), text(20))
     await s.keep(text(33))
-    expect(s.dated()).not.toContain(second)
+    expect(s.texts().filter((one) => one === text(20))).toHaveLength(1)
     const other = fresh('project')
     for (let n = 0; n < 33; n++) {
       await s.keep(text(n), other)
@@ -808,6 +834,7 @@ describe('the thinning', () => {
 
   it('holds no save and no stop: the copy is done before it, and it ends for the next copy and goes on later', async () => {
     const s = await full()
+    const [oldest] = s.dated()
     const open = vi.mocked(fsPromises.open).getMockImplementation()!
     let free = () => {}
     let hold = true
@@ -833,6 +860,8 @@ describe('the thinning', () => {
       await next
       // It ended after that one copy. Only then, the save read the latest one.
       expect(opened()[0]).toBe(s.latest)
+      // The oldest first: the newest ones change with each copy, so it would never come to the end.
+      expect(reached[0]).toBe(join(s.dir, oldest!))
       expect(s.dated()).toHaveLength(32)
       await s.store.read('nothing', '')
       expect(s.dated()).toHaveLength(30)
@@ -864,16 +893,23 @@ describe('the thinning', () => {
   })
 
   it('removes nothing when a copy went away or came meanwhile, so two servers do not remove two', async () => {
+    const came = (s: ReturnType<typeof setup>) => writeFileSync(join(s.dir, `${s.key}.000099.2026-12-30T08-00-00.000Z.json`), text(99), { mode: 0o600 })
     const changes: ((s: ReturnType<typeof setup>) => void)[] = [
       (s) => rmSync(join(s.dir, s.dated()[9]!)),
-      (s) => writeFileSync(join(s.dir, `${s.key}.000099.2026-12-30T08-00-00.000Z.json`), text(99), { mode: 0o600 }),
+      came,
+      (s) => {
+        rmSync(join(s.dir, s.dated()[9]!))
+        came(s)
+      },
     ]
     for (const change of changes) {
       const s = await full()
       const open = vi.mocked(fsPromises.open).getMockImplementation()!
       let before: string[] | undefined
+      let reads = 0
       vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
-        if (!before && /\.\d{6}\./.test(String(args[0]))) {
+        // The save reads the latest copy first, and the thinning reads it last.
+        if (args[0] === s.latest && ++reads === 2) {
           change(s)
           before = s.dated()
         }
@@ -884,6 +920,7 @@ describe('the thinning', () => {
       } finally {
         vi.mocked(fsPromises.open).mockImplementation(open)
       }
+      expect(before).toBeDefined()
       expect(s.dated()).toEqual(before)
       s.at.now += 20 * MINUTE
       await s.keep(text(32))
@@ -909,37 +946,38 @@ describe('the thinning', () => {
     expect(asked).toHaveLength(1)
   })
 
-  it('by two servers at once keeps 29 copies at least, all the items and the newest copy', async () => {
+  it('by two servers at once keeps 29 copies at least, and the newest', async () => {
     for (let round = 0; round < 5; round++) {
       const s = await full()
-      const stores = [s.store, copyStore(s.home, { now: () => s.at.now })]
-      const newest = text(31)
-      await s.store.keep(s.root, Buffer.from(newest))
-      await Promise.all(stores.map((store) => store.keep(s.root, Buffer.from(text(32)))))
-      await Promise.all(stores.map((store) => store.read('nothing', '')))
+      const second = copyStore(s.home, { now: () => s.at.now })
+      await s.store.keep(s.root, Buffer.from(text(31)))
+      // The thinning of the first one runs while the second one keeps and thins.
+      await second.keep(s.root, Buffer.from(text(32)))
+      await Promise.all([s.store, second].map((store) => store.read('nothing', '')))
       expect(s.dated().length).toBeGreaterThanOrEqual(29)
-      expect(s.texts()).toContain(newest)
+      expect(s.texts().slice(-2)).toEqual([text(31), text(32)])
     }
   })
 
-  it('that fails is logged, and fails nothing', async () => {
+  it.runIf(posix)('that fails is logged, and fails nothing', async () => {
+    if (process.getuid?.() === 0) return
     const s = await full()
-    const unlink = vi.mocked(fsPromises.unlink).getMockImplementation()!
     const open = vi.mocked(fsPromises.open).getMockImplementation()!
     vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
-      // The folder goes away while the thinning reads.
-      if (/\.\d{6}\./.test(String(args[0])) && existsSync(s.dir)) rmSync(s.dir, { recursive: true })
-      return open(...args)
+      const handle = await open(...args)
+      if (/\.\d{6}\./.test(String(args[0]))) chmodSync(s.dir, 0o000)
+      return handle
     })
     try {
       await s.keep(text(31))
     } finally {
       vi.mocked(fsPromises.open).mockImplementation(open)
-      vi.mocked(fsPromises.unlink).mockImplementation(unlink)
+      chmodSync(s.dir, 0o700)
     }
     expect(s.said).toHaveLength(1)
+    expect(s.dated()).toHaveLength(31)
     await s.keep(text(32))
-    expect(s.texts()).toEqual([text(32)])
+    expect(s.dated()).toHaveLength(30)
   })
 })
 
