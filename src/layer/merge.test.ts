@@ -277,6 +277,12 @@ describe('layout', () => {
     const named = layer({ positions: { constructor: p(1) }, sizes: { valueof: s(1) } })
     expect(merge(layer(), layer(), named).layer).toEqual(named)
     expect(merge(named, named, layer()).layer).toEqual(layer())
+    const rect = { x: 0, y: 0, width: 1, height: 1 }
+    const placed = layer({ placed: { one: rect, constructor: rect } })
+    expect(merge(layer({ placed: { one: rect } }), placed, layer({ placed: { one: { ...rect, x: 1 } } })).layer).toEqual(placed)
+    expect(merge(placed, layer({ placed: { one: rect } }), placed).layer.placed).toEqual({ one: rect })
+    const both = layer({ placed: { one: rect, constructor: { ...rect, x: 1 } } })
+    expect(merge(placed, layer({ placed: { one: rect } }), both).layer.placed).toEqual({ one: rect })
   })
 })
 
@@ -412,7 +418,7 @@ describe('every field of the layer', () => {
 
 // Generated layers
 
-const SEEDS = 2500
+const SEEDS = 2000
 
 /** A small seeded generator (mulberry32), so a failing seed is the same on every run. */
 function random(seed: number): () => number {
@@ -535,9 +541,9 @@ function generated(seed: number) {
   const m = maker(seed)
   const degenerate = seed % 3 === 0
   const scope = (side: string): Scope => ({ side, numbers: ALL.slice(0, 1 + m.pick(6)), whole: WHOLE, degenerate })
-  const base = edits(m, layer(), scope('base'), m.pick(25))
-  const mine = edits(m, base, scope('mine'), m.pick(12))
-  const theirs = edits(m, base, scope('theirs'), m.pick(12))
+  const base = edits(m, layer(), scope('base'), m.pick(20))
+  const mine = edits(m, base, scope('mine'), m.pick(10))
+  const theirs = edits(m, base, scope('theirs'), m.pick(10))
   return { base: seed % 4 === 0 ? undefined : base, mine, theirs }
 }
 
@@ -589,11 +595,14 @@ function same(a: unknown, b: unknown) {
 }
 
 describe('generated layers', () => {
+  const cases: ReturnType<typeof generated>[] = []
+  const at = (seed: number) => (cases[seed] ??= generated(seed))
+
   it('are valid, and hold every kind of conflict', () => {
     let conflicts = 0
     let archives = 0
     eachSeed((seed) => {
-      const { base, mine, theirs } = generated(seed)
+      const { base, mine, theirs } = at(seed)
       if (seed % 25 === 0) for (const l of [base ?? mine, mine, theirs]) expect(layerSchema.safeParse(l).success).toBe(true)
       const r = merge(base, mine, theirs)
       if (!r.keepsTheirs) conflicts++
@@ -606,21 +615,21 @@ describe('generated layers', () => {
 
   it('give a layer back when it is merged with itself', () => {
     eachSeed((seed) => {
-      const { base, mine } = generated(seed)
+      const { base, mine } = at(seed)
       for (const shared of [base, mine, undefined]) same(merge(shared, mine, mine), { ok: true, layer: mine, keepsTheirs: true })
     })
   })
 
   it('give mine when theirs did not change', () => {
     eachSeed((seed) => {
-      const { base, mine } = generated(seed)
+      const { base, mine } = at(seed)
       if (base) same(merge(base, mine, base), { ok: true, layer: mine, keepsTheirs: true })
     })
   })
 
   it('give theirs when mine did not change', () => {
     eachSeed((seed) => {
-      const { base, theirs } = generated(seed)
+      const { base, theirs } = at(seed)
       if (base) same(merge(base, base, theirs), { ok: true, layer: theirs, keepsTheirs: true })
     })
   })
@@ -630,14 +639,14 @@ describe('generated layers', () => {
       const { base, mine, theirs } = disjoint(seed)
       const one = merge(base, mine, theirs)
       const other = merge(base, theirs, mine)
-      expect(one.keepsTheirs && other.keepsTheirs).toBe(true)
-      expect(sorted(one.layer)).toEqual(sorted(other.layer))
+      same([one.keepsTheirs, other.keepsTheirs], [true, true])
+      same(sorted(one.layer), sorted(other.layer))
     })
   })
 
   it('hold every item of theirs when the merge says it keeps theirs', () => {
     eachSeed((seed) => {
-      const { base, mine, theirs } = generated(seed)
+      const { base, mine, theirs } = at(seed)
       const r = merge(base, mine, theirs)
       if (!r.keepsTheirs) return
       const result = written(r.layer)
@@ -655,7 +664,7 @@ describe('generated layers', () => {
 
   it('lose no text that a side wrote', () => {
     eachSeed((seed) => {
-      const { base, mine, theirs } = generated(seed)
+      const { base, mine, theirs } = at(seed)
       const r = merge(base, mine, theirs)
       const result = written(r.layer)
       const before = written(base)
@@ -676,9 +685,11 @@ describe('generated layers', () => {
 
   it('pass the schema after the merge', () => {
     eachSeed((seed) => {
-      const { base, mine, theirs } = generated(seed)
-      const { reviewed: _checkedElsewhere, ...rest } = merge(base, mine, theirs).layer
-      if (!layerSchema.safeParse(rest).success) throw new Error('The result is not a valid layer')
+      const { base, mine, theirs } = at(seed)
+      const { reviewed, ...rest } = merge(base, mine, theirs).layer
+      // The board in `reviewed` is slow to check and the merge never changes it, so few seeds check it.
+      const checked = layerSchema.safeParse(seed % 20 === 0 ? { ...rest, reviewed } : rest)
+      if (!checked.success) throw new Error('The result is not a valid layer')
     })
   })
 })

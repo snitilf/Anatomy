@@ -1,0 +1,231 @@
+import { LAYER_LIMITS, userItemsOf, type ArchiveEntry, type Layer, type UserItem } from './model'
+
+/**
+ * Merges two versions of one layer that started from the same version, such as the layers of two windows on one folder.
+ * An item that either side wrote stays. Where both sides wrote something different in the same place, mine stays, and the
+ * result says that it does not hold all of theirs, so the caller can keep a copy of theirs.
+ */
+
+/** `keepsTheirs` is false when something theirs wrote is not in the merged layer. */
+export type MergeResult = { ok: true; layer: Layer; keepsTheirs: boolean } | { ok: false; reason: 'board' | 'limit' }
+
+/** True for equal data. The order of keys does not count, and a field set to undefined is a missing field, as in JSON. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]))
+  }
+  const [left, right] = [a as Record<string, unknown>, b as Record<string, unknown>]
+  const own = (record: Record<string, unknown>, key: string) => (Object.hasOwn(record, key) ? record[key] : undefined)
+  return (
+    Object.keys(left).every((key) => same(left[key], own(right, key))) &&
+    Object.keys(right).every((key) => right[key] === undefined || own(left, key) !== undefined)
+  )
+}
+
+/** How two values of one kind compare. */
+interface Kind<T> {
+  /** The ID that the values of a list are matched by. */
+  id: (value: T) => string
+  /** True when two values that are not the same say the same anyway. */
+  alike: (a: T, b: T) => boolean
+  /** Which of two alike values stays. It must not depend on the side. */
+  either: (a: T, b: T) => T
+}
+
+/** Values that are alike only when they are the same. */
+const exact = { alike: same, either: <T>(a: T) => a }
+const byId = { ...exact, id: (x: { id: string }) => x.id }
+const bySelf = { ...exact, id: (x: string) => x }
+
+/** The time an entry was archived at says nothing about the item, so two entries that differ only there are alike. */
+const archiveKind: Kind<ArchiveEntry> = {
+  id: (e) => `${e.type} ${e.item.id}`,
+  alike: (a, b) => same({ ...a, archivedAt: undefined }, { ...b, archivedAt: undefined }),
+  either: (a, b) => {
+    const [at, bt] = [Date.parse(a.archivedAt), Date.parse(b.archivedAt)]
+    return at < bt || (at === bt && a.archivedAt <= b.archivedAt) ? a : b
+  },
+}
+
+/** Merges one value three ways. Undefined is a value that is not there. */
+function mergeValue<T>(
+  base: T | undefined,
+  mine: T | undefined,
+  theirs: T | undefined,
+  kind: Pick<Kind<T>, 'alike' | 'either'>,
+): { value: T | undefined; keepsTheirs: boolean } {
+  const kept = (value: T | undefined) => ({ value, keepsTheirs: true })
+  const changed = (value: T) => base === undefined || !kind.alike(value, base)
+  if (same(mine, base)) return kept(theirs)
+  if (same(theirs, base)) return kept(mine)
+  if (mine === undefined) return kept(theirs !== undefined && changed(theirs) ? theirs : undefined)
+  if (theirs === undefined) return kept(changed(mine) ? mine : undefined)
+  if (kind.alike(mine, theirs)) return kept(kind.either(mine, theirs))
+  if (!changed(mine)) return kept(theirs)
+  return { value: mine, keepsTheirs: !changed(theirs) }
+}
+
+/** Merges values by key. The order is that of mine, or of theirs when `theirsFirst`, then what the other side added. */
+function mergeMaps<T>(
+  base: ReadonlyMap<string, T>,
+  mine: ReadonlyMap<string, T>,
+  theirs: ReadonlyMap<string, T>,
+  kind: Pick<Kind<T>, 'alike' | 'either'>,
+  theirsFirst: boolean,
+): { entries: [string, T][]; keepsTheirs: boolean } {
+  const [first, second] = theirsFirst ? [theirs, mine] : [mine, theirs]
+  const entries: [string, T][] = []
+  let keepsTheirs = true
+  for (const key of new Set([...first.keys(), ...second.keys()])) {
+    const merged = mergeValue(base.get(key), mine.get(key), theirs.get(key), kind)
+    if (merged.value !== undefined) entries.push([key, merged.value])
+    if (!merged.keepsTheirs) keepsTheirs = false
+  }
+  return { entries, keepsTheirs }
+}
+
+/** A list by ID. A second value with the same ID gets a key of its own, so no value is dropped. */
+function keyed<T>(list: readonly T[], id: (value: T) => string): Map<string, T> {
+  const out = new Map<string, T>()
+  const seen = new Map<string, number>()
+  for (const value of list) {
+    const n = seen.get(id(value)) ?? 0
+    seen.set(id(value), n + 1)
+    out.set(`${n} ${id(value)}`, value)
+  }
+  return out
+}
+
+function mergeList<T>(base: readonly T[], mine: readonly T[], theirs: readonly T[], kind: NoInfer<Kind<T>>): { list: T[]; keepsTheirs: boolean } {
+  const { entries, keepsTheirs } = mergeMaps(keyed(base, kind.id), keyed(mine, kind.id), keyed(theirs, kind.id), kind, same(mine, base))
+  return { list: entries.map(([, value]) => value), keepsTheirs }
+}
+
+/** Where the user put cards and how large they made them. It is layout, so a value of theirs that loses is not reported. */
+function mergeLayout<T>(base: Record<string, T>, mine: Record<string, T>, theirs: Record<string, T>): Record<string, T> {
+  const map = (record: Record<string, T>) => new Map(Object.entries(record))
+  return Object.fromEntries(mergeMaps<T>(map(base), map(mine), map(theirs), exact, same(mine, base)).entries)
+}
+
+/** A value that makes sense only as a whole. */
+const mergeWhole = <T>(base: T, mine: T, theirs: T): T => (same(mine, base) ? theirs : mine)
+
+/** The user's items by ID, the ones on the map and the ones in the archive. */
+function itemsById(layer: Layer | undefined) {
+  const group = (items: readonly Pick<UserItem, 'item'>[]) => {
+    const out = new Map<string, UserItem['item'][]>()
+    for (const { item } of items) out.set(item.id, [...(out.get(item.id) ?? []), item])
+    return out
+  }
+  return { live: group(layer ? userItemsOf(layer) : []), archive: group(layer?.archive ?? []) }
+}
+
+/**
+ * Finds the items that the merge put both on the map and in the archive, and says which of the two goes. The item on the map
+ * stays. Only when mine archived a version that is nowhere else, the archive entry stays, and theirs is reported.
+ * A layer that held both before keeps both. So does one with two items of the same ID, because nothing says which of them
+ * was archived.
+ */
+function separate(
+  base: Layer | undefined,
+  mine: Layer,
+  theirs: Layer,
+  merged: Layer,
+): { fromMap: Set<string>; fromArchive: Set<string>; keepsTheirs: boolean } {
+  const out = { fromMap: new Set<string>(), fromArchive: new Set<string>(), keepsTheirs: true }
+  const [was, my, their, now] = [itemsById(base), itemsById(mine), itemsById(theirs), itemsById(merged)]
+  for (const [id, [entry]] of now.archive) {
+    const live = now.live.get(id)?.[0]
+    if (!live || !entry) continue
+    if ((my.live.has(id) && my.archive.has(id)) || (their.live.has(id) && their.archive.has(id))) continue
+    const versions = [was, my, their, now].flatMap((side) => [side.live.get(id) ?? [], side.archive.get(id) ?? []])
+    if (versions.some((items) => items.length > 1)) continue
+
+    const before = [...(was.live.get(id) ?? []), ...(was.archive.get(id) ?? [])]
+    if (!my.archive.has(id)) {
+      out.fromArchive.add(id)
+      out.keepsTheirs = false
+    } else if ([live, ...before].some((x) => same(x, entry))) {
+      out.fromArchive.add(id)
+    } else {
+      out.fromMap.add(id)
+      out.keepsTheirs = false
+    }
+  }
+  return out
+}
+
+/** True when a list or a record of the layer is longer than a layer may hold. The values in it were checked when they were read. */
+function overLimit(layer: Layer): boolean {
+  const size = (record: object | undefined) => Object.keys(record ?? {}).length
+  return (
+    layer.notes.length > LAYER_LIMITS.notes ||
+    layer.links.length > LAYER_LIMITS.links ||
+    layer.marks.length > LAYER_LIMITS.marks ||
+    layer.proposals.length > LAYER_LIMITS.proposals ||
+    layer.reconnects.length > LAYER_LIMITS.reconnects ||
+    layer.archive.length > LAYER_LIMITS.archive ||
+    layer.answers.length > LAYER_LIMITS.answers ||
+    layer.kept.length > LAYER_LIMITS.answers ||
+    size(layer.positions) > LAYER_LIMITS.positions ||
+    size(layer.sizes) > LAYER_LIMITS.sizes ||
+    size(layer.placed) > LAYER_LIMITS.placed
+  )
+}
+
+/** Every field of the layer by name, so a new field of the schema does not compile until the merge names it. */
+type EveryField = { [K in keyof Required<Layer>]: Layer[K] }
+
+/** `base` is the last layer both sides shared, or undefined when they never did. */
+export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer): MergeResult {
+  if (mine.boardId !== theirs.boardId) return { ok: false, reason: 'board' }
+  const notes = mergeList(base?.notes ?? [], mine.notes, theirs.notes, byId)
+  const links = mergeList(base?.links ?? [], mine.links, theirs.links, byId)
+  const marks = mergeList(base?.marks ?? [], mine.marks, theirs.marks, byId)
+  const proposals = mergeList(base?.proposals ?? [], mine.proposals, theirs.proposals, byId)
+  const reconnects = mergeList(base?.reconnects ?? [], mine.reconnects, theirs.reconnects, byId)
+  const archive = mergeList(base?.archive ?? [], mine.archive, theirs.archive, archiveKind)
+  const answers = mergeList(base?.answers ?? [], mine.answers, theirs.answers, byId)
+  const kept = mergeList(base?.kept ?? [], mine.kept, theirs.kept, bySelf)
+  // The places belong to the board they were made for, so the two fields are one value.
+  const places = (l: Layer | undefined) => ({ placed: l?.placed, laidOut: l?.laidOut })
+  const { placed, laidOut } = mergeWhole(places(base), places(mine), places(theirs))
+
+  const fields: EveryField = {
+    format: mine.format,
+    schemaVersion: mine.schemaVersion,
+    boardId: mine.boardId,
+    positions: mergeLayout(base?.positions ?? {}, mine.positions, theirs.positions),
+    sizes: mergeLayout(base?.sizes ?? {}, mine.sizes, theirs.sizes),
+    placed,
+    notes: notes.list,
+    links: links.list,
+    marks: marks.list,
+    proposals: proposals.list,
+    reconnects: reconnects.list,
+    archive: archive.list,
+    answers: answers.list,
+    kept: kept.list,
+    sent: mergeWhole(base?.sent, mine.sent, theirs.sent),
+    reviewed: mergeWhole(base?.reviewed, mine.reviewed, theirs.reviewed),
+    laidOut,
+  }
+  const { fromMap, fromArchive, keepsTheirs } = separate(base, mine, theirs, fields)
+  const onMap = <T extends { id: string }>(list: T[]) => list.filter((x) => !fromMap.has(x.id))
+  const layer: Layer = {
+    ...fields,
+    notes: onMap(fields.notes),
+    links: onMap(fields.links),
+    marks: onMap(fields.marks),
+    proposals: onMap(fields.proposals),
+    reconnects: onMap(fields.reconnects),
+    archive: fields.archive.filter((e) => !fromArchive.has(e.item.id)),
+  }
+  for (const key of ['placed', 'sent', 'reviewed', 'laidOut'] as const) if (layer[key] === undefined) delete layer[key]
+
+  if (overLimit(layer)) return { ok: false, reason: 'limit' }
+  const lists = [notes, links, marks, proposals, reconnects, archive, answers, kept]
+  return { ok: true, layer, keepsTheirs: keepsTheirs && lists.every((l) => l.keepsTheirs) }
+}
