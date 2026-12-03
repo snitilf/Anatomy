@@ -145,7 +145,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
 
   const storeRef = useRef<BoardStore | undefined>(undefined)
   const persistedRef = useRef<Persisted | undefined>(undefined)
-  /** The layer most recently handed to the save queue. It may not be written yet. */
+  /** The layer most recently handed to the save queue, until that is written. */
   const scheduledRef = useRef<Persisted | undefined>(undefined)
   /** What each folder that work is saved in holds in `layer.json`, as far as the page knows. */
   const layerFiles = useRef(new WeakMap<Sink, LayerFileModule.LayerFileState>())
@@ -252,6 +252,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       // The write is confirmed. Only now does the toolbar say "saved".
       persistedRef.current = { sink: job.sink, board: job.board, json: JSON.stringify(layer) }
       setPersisted(persistedRef.current)
+      const waiting = scheduledRef.current
+      if (waiting?.sink === job.sink && waiting.board === job.board && waiting.json === persistedRef.current.json) scheduledRef.current = undefined
       if (job.sink.kind === 'browser') void refreshList()
     },
     [alsoNotice, appStore, dispatch, refreshList],
@@ -294,8 +296,10 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     const { board, layer, toKeep = [] } = appStore.getState()
     if (!board || !layer) return undefined
     const sink = sinkRef.current
+    const same = (p: Persisted | undefined): p is Persisted => p?.sink === sink && (sink.kind === 'folder' || p.board === board)
     const done = persistedRef.current
-    const held = done?.sink === sink && (sink.kind === 'folder' || done.board === board) && done.json === JSON.stringify(layer)
+    // While a later save waits or failed, its layer may be in the file instead.
+    const held = same(done) && done.json === JSON.stringify(layer) && !same(scheduledRef.current)
     return held ? undefined : { sink, board, layer, toKeep }
   }, [appStore])
 
@@ -860,7 +864,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     if (sink.kind === 'browser' && phase === 'unavailable' && unavailable) return { kind: 'error', error: unavailable, startFailed: true }
     if (typeof queueStatus === 'object') return { kind: 'error', error: queueStatus.error }
     const clean = persisted?.sink === sink && (sink.kind === 'folder' || persisted.board === board) && persisted.json === layerJson
-    return clean ? { kind: 'saved', where: sink.kind } : { kind: 'saving' }
+    return clean && queueStatus !== 'pending' && queueStatus !== 'saving' ? { kind: 'saved', where: sink.kind } : { kind: 'saving' }
   }, [board, sink, phase, unavailable, queueStatus, persisted, layerJson])
 
   // Ask before the page closes or reloads with work that is not saved yet, and start writing it.
