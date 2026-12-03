@@ -164,7 +164,9 @@ test.describe('notes are never replaced unseen', () => {
   test('two windows on one folder keep the notes of both', async ({ page, context }) => {
     await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
     const other = await context.newPage()
-    await open(other)
+    // The folder is remembered, so the second window opens it by itself.
+    await other.goto('/')
+    await expect(other.locator('.react-flow__node-card').first()).toBeVisible()
     await addNote(page, 'From window one')
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['From window one'])
     await addNote(other, 'From window two')
