@@ -6,12 +6,15 @@ It needs Node.js 24 or later.
 
 ## Install
 
+In a clone of the repository, build the tarball and install it:
+
 ```sh
-npm install -g https://github.com/snitilf/anatomy/releases/latest/download/anatomy.tgz
+npm install
+npm run build
+node scripts/package-release.ts
+npm install -g ./release/anatomy.tgz
 ```
 
-The line is always the same.
-Run it again to get a newer version.
 To remove the command, run `npm uninstall -g @snitilf/anatomy`.
 
 ## Use

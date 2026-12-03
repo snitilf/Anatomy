@@ -87,18 +87,6 @@ Anatomy is made for computers, not for phones.
 A board file is data, never code.
 Anatomy never runs a script, opens a URL, or renders HTML from a board file.
 
-## Install
-
-You need Node.js 24 or later, which includes npm.
-
-```sh
-npm install -g https://github.com/snitilf/anatomy/releases/latest/download/anatomy.tgz
-```
-
-Then run `anatomy` in the project folder that you and your agent work in.
-It opens the project in your browser, and gives the terminal back.
-The server stops by itself when no tab uses it, and [the anatomy command](docs/command.md) describes every option.
-
 ## Quick start
 
 You need Node.js 24 or later, which includes npm.
