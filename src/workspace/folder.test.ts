@@ -346,6 +346,13 @@ describe('detectFolderAccess', () => {
     expect(asked).toHaveBeenCalledOnce()
   })
 
+  it('opens a folder that the command named, through the bridge, where there is a picker and where there is none', () => {
+    expect(detectFolderAccess(ask, pickerWindow, withToken())?.launched).toBeTypeOf('function')
+    expect(detectFolderAccess(ask, bare, withToken())?.launched).toBeTypeOf('function')
+    // The hosted copy has no bridge, so it has no folder that a command could name.
+    expect(detectFolderAccess(ask, pickerWindow, without())?.launched).toBeUndefined()
+  })
+
   it('has no folder access with neither', () => {
     expect(detectFolderAccess(ask, bare, without())).toBeUndefined()
   })
