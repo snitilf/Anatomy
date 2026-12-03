@@ -1,7 +1,7 @@
 import { cp, mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BrowserContext, Page, TestInfo } from '@playwright/test'
-import { cardTransform, grabbable, nextFrame, settleMap, viewport } from './helpers.ts'
+import { cardTransform, drag, grabbable, nextFrame, settleMap, viewport } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 // Two windows on one folder on disk. The page takes the folder bridge when the browser has no folder picker.
@@ -134,8 +134,21 @@ test('a card in hand stays in hand while a note and the move of another card com
   await expect.poll(() => cardTransform(second, other), SEEN).not.toBe(was)
   expect({ card: await cardTransform(second, spot.id), view: await viewport(second) }).toEqual(held)
   await second.mouse.up()
-  await expect.poll(async () => Object.keys((JSON.parse(await readFile(file, 'utf8')) as { positions: object }).positions)).toEqual(
-    expect.arrayContaining([spot.id, other]),
-  )
+  await expect
+    .poll(async () => Object.keys((JSON.parse(await readFile(file, 'utf8')) as { positions: object }).positions))
+    .toEqual(expect.arrayContaining([spot.id, other]))
   await expect.poll(() => cardTransform(first, spot.id), SEEN).toBe(await cardTransform(second, spot.id))
+})
+
+test('a window that nobody has touched yet keeps its view when the other window moves a card', async ({ context }, testInfo) => {
+  const { first, second } = await windows(context, testInfo)
+  const before = await viewport(second)
+  await addNote(first, 'The note that comes in')
+  await bothShow([second], ['The note that comes in'])
+  const spot = await grabbable(first, { dx: -60, dy: 60 })
+  const was = await cardTransform(second, spot.id)
+  await drag(first, spot, -400, 300)
+  await expect.poll(() => cardTransform(second, spot.id), SEEN).not.toBe(was)
+  await settleMap(second)
+  expect(await viewport(second)).toBe(before)
 })

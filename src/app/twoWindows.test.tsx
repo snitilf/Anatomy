@@ -42,15 +42,19 @@ function desk(files: Record<string, string> = { [FILES.board]: refundRaw }) {
   const writes: string[] = []
 
   async function open(line: Line = { delay: () => 0 }) {
+    const awake = async () => {
+      while (line.asleep) await line.asleep
+    }
     const through =
       <A extends unknown[], R>(work: (...args: A) => Promise<R>, isWrite = false) =>
       async (...args: A): Promise<R> => {
-        if (line.delay() > 0) await wait(line.delay())
-        while (line.asleep) await line.asleep
+        const delay = line.delay()
+        if (delay > 0) await wait(delay)
+        await awake()
         if (isWrite && line.fail === 'before') throw new Error('disk full')
         const result = await work(...args)
         if (isWrite && args[0] === FILES.layer) writes.push(args[1] as string)
-        while (line.asleep) await line.asleep
+        await awake()
         if (isWrite && line.fail === 'after') throw new Error('no answer')
         return result
       }
@@ -178,13 +182,47 @@ describe('two windows on one folder', () => {
     expect(b.save()).toMatchObject({ kind: 'error' })
     a.do(newNote('from A'))
     await pass(SEEN)
-    expect(b.notes().toSorted()).toEqual(['from A', 'from B'])
+    expect(b.notes()).toContain('from B')
     expect(b.save()).toMatchObject({ kind: 'error' })
     expect(d.notes()).toEqual(['from A'])
     line.fail = undefined
     b.do(newNote('more'))
     await pass(SEEN)
     for (const notes of [a.notes(), b.notes(), d.notes()]) expect(notes.toSorted()).toEqual(['from A', 'from B', 'more'])
+  })
+
+  it('a change that was taken back again does not go out over what came in', async () => {
+    const d = desk()
+    const [a, b] = [await d.open(), await d.open()]
+    await pass(SEEN)
+    a.do(newNote('from A'))
+    await pass(SAVE + 20)
+    expect(d.notes()).toEqual(['from A'])
+    b.do(newNote('from B'))
+    b.do({ type: 'undo' })
+    // B looks now, and is done before its own save is due.
+    window.dispatchEvent(new Event('focus'))
+    await pass(CONFIRM + 20)
+    expect(b.notes()).toEqual(['from A'])
+    await pass(SEEN)
+    for (const notes of [a.notes(), b.notes(), d.notes()]) expect(notes).toEqual(['from A'])
+    expect(b.save()).toEqual({ kind: 'saved', where: 'folder' })
+  })
+
+  it('a copy that is owed is written when both windows come to the same words', async () => {
+    const d = desk()
+    const [a, b] = [await d.open(), await d.open()]
+    a.do(newNote('v1', 'note-aaaaaa'))
+    await pass(SEEN)
+    a.do({ type: 'noteEdited', id: 'note-aaaaaa', text: 'v2', now })
+    await pass(SAVE + 20)
+    b.do({ type: 'presentKept' }, { type: 'noteEdited', id: 'note-aaaaaa', text: 'v2', now })
+    window.dispatchEvent(new Event('focus'))
+    await pass(CONFIRM + 20)
+    await pass(SEEN)
+    expect(b.notes()).toEqual(['v2'])
+    expect(d.copies().map((name) => (JSON.parse(d.disk.files.get(name)!.text) as Layer).notes.map((n) => n.text))).toEqual([['v1']])
+    expect(b.store.getState()).not.toHaveProperty('toKeep')
   })
 
   it('an undo takes back only the step of its own window, also right after the note of the other came in', async () => {
@@ -422,8 +460,8 @@ async function play(seed: number) {
     } else if (choice === 12 && mark?.kind === 'sticky') acts(i, { type: 'markChanged', id: mark.id, mark: { ...mark, text: text(i) } })
     else if (choice === 13 && mark) acts(i, { type: 'markDeleted', id: mark.id })
     else if (choice === 14) line.fail = one([undefined, undefined, 'before', 'after'] as const)
-    else if (choice === 15 && w.save().kind === 'saved' && !w.store.getState().toKeep) {
-      // A reload. Nothing waits to be saved.
+    else if (choice === 15 && w.save().kind === 'saved' && !w.store.getState().toKeep && d.file()) {
+      // A reload. Nothing waits to be saved, and nobody deleted the file.
       w.close()
       windows[i] = await d.open(line)
     } else if (choice === 16) {
@@ -436,7 +474,11 @@ async function play(seed: number) {
     } else if (choice === 17) {
       const next = { ...(JSON.parse(refundRaw) as object), revision: ++revision, title: `Revision ${revision}` }
       await d.disk.write(FILES.board, JSON.stringify(next))
-    } else if (choice === 18 && windows.every((x) => x.save().kind === 'saved') && JSON.stringify(windows[0]!.notes()) === JSON.stringify(windows[1]!.notes())) {
+    } else if (
+      choice === 18 &&
+      windows.every((x) => x.save().kind === 'saved') &&
+      JSON.stringify(windows[0]!.notes()) === JSON.stringify(windows[1]!.notes())
+    ) {
       const onDisk = textsOf(d.file())
       if (windows.every((x) => [...textsOf(x.layer())].every((t) => onDisk.has(t)) && textsOf(x.layer()).size === onDisk.size)) d.disk.files.delete(FILES.layer)
     } else if (choice === 19) window.dispatchEvent(new Event('focus'))
@@ -472,7 +514,11 @@ async function play(seed: number) {
 }
 
 describe('random histories of two windows', () => {
-  it.each(Array.from({ length: 6 }, (_, part) => part))('lose no note, agree in the end, and stop writing (%i)', { timeout: 60_000 }, async (part) => {
-    for (let seed = part; seed < SEEDS; seed += 6) await play(seed)
-  })
+  it.each(Array.from({ length: 6 }, (_, part) => part))(
+    'lose no note, agree in the end, and stop writing (%i)',
+    { timeout: Math.max(60_000, SEEDS * 200) },
+    async (part) => {
+      for (let seed = part; seed < SEEDS; seed += 6) await play(seed)
+    },
+  )
 })

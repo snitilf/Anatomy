@@ -798,16 +798,22 @@ describe('a layer file that somebody else writes', () => {
     expect(read.mock.calls.some(([name]) => name === FILES.layer)).toBe(false)
   })
 
+  /** The window gains focus, so the page looks at the folder now, on timers that the test moves. */
+  const looked = async (ms: number) => {
+    fireEvent.focus(window)
+    await act(() => vi.advanceTimersByTimeAsync(ms))
+  }
+
   it('shows the notes of another window with no change of its own, and saves nothing for it', async () => {
     const { folder, store } = await page()
     const write = vi.spyOn(folder, 'write')
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       addThere(folder, plus('From the other window', 'note-theirs'))
-      await act(() => vi.advanceTimersByTimeAsync(2300))
+      await looked(300)
       expect(onPage('From the other window')).not.toBeNull()
       const layer = store.getState().layer
-      await act(() => vi.advanceTimersByTimeAsync(60_000))
+      await looked(60_000)
       expect(write).not.toHaveBeenCalled()
       expect(store.getState().layer).toBe(layer)
       expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull()
@@ -830,7 +836,7 @@ describe('a layer file that somebody else writes', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       addThere(folder, plus('From the other window', 'note-theirs'))
-      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      await looked(10_000)
       // The save that runs meets the file itself.
       expect(read).not.toHaveBeenCalled()
     } finally {
@@ -854,7 +860,7 @@ describe('a layer file that somebody else writes', () => {
     try {
       for (const text of [bad, serializeLayer({ ...emptyLayer('another'), notes: [noteOf('not here', 'note-theirs')] })]) {
         put(folder, FILES.layer, text)
-        await act(() => vi.advanceTimersByTimeAsync(10_000))
+        await looked(10_000)
         expect(store.getState().layer).toBe(layer)
         expect(folder.files.get(FILES.layer)?.text).toBe(text)
       }
@@ -877,7 +883,7 @@ describe('a layer file that somebody else writes', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       addThere(folder, (layer) => ({ ...layer, notes: layer.notes.map((n) => ({ ...n, text: 'Their words', updatedAt: '2030-01-01T00:00:00.000Z' })) }))
-      await act(() => vi.advanceTimersByTimeAsync(2300))
+      await looked(300)
       expect(store.getState().layer?.notes[0]?.text).toBe('Their words')
       expect(editor()).toBe(field)
       expect(document.activeElement).toBe(field)
