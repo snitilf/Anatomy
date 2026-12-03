@@ -110,7 +110,12 @@ test('a folder that was removed says so in its row, and is taken out of the list
   await shows(page, 'The lost project')
   await launch(page, kept)
   await shows(page, 'The kept project')
+  await toStart(page, 'kept')
+  await expect(recentList(page).getByRole('listitem')).toHaveCount(2)
+  // The folder goes while the page is open, so the list asks again when the start screen is back.
   await rm(lost, { recursive: true, force: true, maxRetries: 5 })
+  await recentList(page).getByRole('button', { name: 'Open kept' }).click()
+  await shows(page, 'The kept project')
   await toStart(page, 'kept')
   const row = recentList(page).getByRole('listitem').filter({ hasText: 'lost' })
   await expect(row).toContainText(`Anatomy could not find the folder at ${lost}.`)

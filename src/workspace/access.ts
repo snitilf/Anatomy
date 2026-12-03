@@ -144,9 +144,14 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     async remember(folder) {
       chosen = true
       setTabPath(folder?.path)
-      await (folder?.path === undefined && picker ? picker : bridge).remember(folder)
-      // A folder of the browser is listed by the picker, which remembers it.
-      if (folder?.path !== undefined) await withStore((store) => store.rememberRecentFolder({ bridgePath: folder.path }))
+      // A folder of the browser is listed by the picker, which remembers it. The list does not wait for the remembered folder.
+      const listed = folder?.path === undefined ? undefined : withStore((store) => store.rememberRecentFolder({ bridgePath: folder.path }))
+      listed?.catch(() => {})
+      try {
+        await (folder?.path === undefined && picker ? picker : bridge).remember(folder)
+      } finally {
+        await listed
+      }
     },
     async recall() {
       const tab = await openTab()
