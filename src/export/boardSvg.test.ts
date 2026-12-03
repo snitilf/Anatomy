@@ -8,14 +8,13 @@ import { boardToSvg, type Palette } from './boardSvg'
 
 const PALETTE: Palette = {
   font: "'Inter Variable', system-ui, sans-serif",
-  canvas: '#e7e8eb',
+  canvas: '#fafafa',
   card: '#ffffff',
-  cardEdge: 'rgba(26, 27, 35, 0.52)',
-  washes: ['rgba(91, 120, 250, 0.08)', 'rgba(178, 121, 1, 0.08)', 'rgba(110, 138, 106, 0.08)', 'rgba(130, 134, 142, 0.08)'],
-  groupEdge: 'rgba(26, 27, 35, 0.22)',
-  text: '#1f1e1c',
+  cardEdge: '#8b8b8b',
+  washes: ['rgba(106, 92, 245, 0.07)', 'rgba(242, 171, 19, 0.08)', 'rgba(28, 179, 148, 0.08)', 'rgba(123, 153, 178, 0.08)'],
+  edges: ['rgba(106, 92, 245, 0.8)', 'rgba(242, 171, 19, 0.8)', 'rgba(28, 179, 148, 0.8)', 'rgba(124, 153, 184, 0.8)'],
+  text: '#292929',
   text2: '#484b58',
-  text3: '#4a4d5b',
   line: 'rgba(26, 27, 35, 0.6)',
   yoursInk: '#9c6400',
   yoursText: '#6d4500',
@@ -188,10 +187,10 @@ describe('boardToSvg', () => {
     const board = urlShortenerBoard()
     const layer = busyLayer(board)
     const light = boardToSvg(board, layer, PALETTE)
-    const dark = boardToSvg(board, layer, { ...PALETTE, canvas: '#181920', card: '#2e323e', text: '#ecebe8' })
+    const dark = boardToSvg(board, layer, { ...PALETTE, canvas: '#121212', card: '#1c1c1c', text: '#eaeaea' })
     expect(light).toContain(PALETTE.canvas)
     expect(light).toContain(PALETTE.card)
-    expect(dark).toContain('#181920')
+    expect(dark).toContain('#121212')
     expect(dark).not.toContain(PALETTE.canvas)
     const strip = (s: string) => s.replace(/#[0-9a-f]{6}/g, '#')
     expect(strip(dark)).toBe(strip(light))
@@ -205,6 +204,17 @@ describe('boardToSvg', () => {
     const fills = [...parse(svg).querySelectorAll('.group > rect')].map((r) => r.getAttribute('fill'))
     expect(fills).toEqual(board.groups.map((_, i) => PALETTE.washes[i % 4]))
     expect(new Set(fills).size).toBeGreaterThanOrEqual(2)
+    const outlines = [...parse(svg).querySelectorAll('.group > rect')].map((r) => r.getAttribute('stroke'))
+    expect(outlines).toEqual(board.groups.map((_, i) => PALETTE.edges[i % 4]))
+  })
+
+  it('rounds an area and a card as the map does, names a group in ink, and writes a label at 12px', () => {
+    const board = urlShortenerBoard()
+    const doc = parse(boardToSvg(board, emptyLayer(board.id), PALETTE))
+    expect(doc.querySelector('.group > rect')!.getAttribute('rx')).toBe('16')
+    expect(doc.querySelector('.part > rect')!.getAttribute('rx')).toBe('12')
+    expect(doc.querySelector('.group text')!.getAttribute('fill')).toBe(PALETTE.text)
+    expect(doc.querySelector('.label text')!.getAttribute('font-size')).toBe('12')
   })
 
   it('draws a pen stroke with the same smoothing as the map, as a filled outline', () => {
