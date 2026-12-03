@@ -22,6 +22,10 @@
    */
   --row-lead: 20px;
   --row-trail: 20px;
+  /* The room of a group marker (GroupMarker), beside a name in a list and at the head of a section, and the space after it. */
+  --marker-list: 22px;
+  --marker-head: 28px;
+  --marker-gap: 8px;
 }
 
 /*
@@ -59,7 +63,8 @@
 
   /*
    * The four group hues. Each one has its own value per job, so a color that is dark enough for a thin line never fills a shape.
-   * --group-mark-N fills a marker, and --group-mark-tint-N is the ground of a marker that is drawn as a tile.
+   * --group-mark-N fills a marker, and --group-mark-tint-N is the ground of a marker that is drawn as a tile, with the cards of
+   * --group-mark-card-N on it: white in light, and a bright tint of the mark in dark, where a dark tint of a hue turns brown.
    * --group-N is the ink of the wash of a group area, at --wash-N, and --wash-N-2 is the wash where two areas of the hue overlap.
    * --group-line-N is for lines only: 3 to 1 on the canvas and on every wash. The outline of an area is the mark at --mark-edge-share.
    */
@@ -71,6 +76,10 @@
   --group-mark-tint-2: #fee09c;
   --group-mark-tint-3: #b4ebdc;
   --group-mark-tint-4: #cadcee;
+  --group-mark-card-1: #ffffff;
+  --group-mark-card-2: #ffffff;
+  --group-mark-card-3: #ffffff;
+  --group-mark-card-4: #ffffff;
   --group-1: #6a5cf5;
   --group-2: #f2ab13;
   --group-3: #1cb394;
@@ -165,6 +174,10 @@
   --group-mark-tint-2: #2b2718;
   --group-mark-tint-3: #1a2d29;
   --group-mark-tint-4: #282a31;
+  --group-mark-card-1: color-mix(in oklab, var(--group-mark-1) 62%, white);
+  --group-mark-card-2: color-mix(in oklab, var(--group-mark-2) 62%, white);
+  --group-mark-card-3: color-mix(in oklab, var(--group-mark-3) 62%, white);
+  --group-mark-card-4: color-mix(in oklab, var(--group-mark-4) 62%, white);
   --group-1: #8a7dff;
   --group-2: #f3cc52;
   --group-3: #4fd6be;
@@ -230,6 +243,7 @@
   --group-line: var(--group-line-4);
   --group-mark: var(--group-mark-4);
   --group-mark-tint: var(--group-mark-tint-4);
+  --group-mark-card: var(--group-mark-card-4);
   --wash-share: var(--wash-4);
   --wash-share-2: var(--wash-4-2);
   /* The far view: a part is a filled tile, and its group a named block. */
@@ -302,6 +316,7 @@
   --group-line: var(--group-line-1);
   --group-mark: var(--group-mark-1);
   --group-mark-tint: var(--group-mark-tint-1);
+  --group-mark-card: var(--group-mark-card-1);
   --wash-share: var(--wash-1);
   --wash-share-2: var(--wash-1-2);
 }
@@ -310,6 +325,7 @@
   --group-line: var(--group-line-2);
   --group-mark: var(--group-mark-2);
   --group-mark-tint: var(--group-mark-tint-2);
+  --group-mark-card: var(--group-mark-card-2);
   --wash-share: var(--wash-2);
   --wash-share-2: var(--wash-2-2);
 }
@@ -318,6 +334,7 @@
   --group-line: var(--group-line-3);
   --group-mark: var(--group-mark-3);
   --group-mark-tint: var(--group-mark-tint-3);
+  --group-mark-card: var(--group-mark-card-3);
   --wash-share: var(--wash-3);
   --wash-share-2: var(--wash-3-2);
 }
@@ -326,6 +343,7 @@
   --group-line: var(--group-line-4);
   --group-mark: var(--group-mark-4);
   --group-mark-tint: var(--group-mark-tint-4);
+  --group-mark-card: var(--group-mark-card-4);
   --wash-share: var(--wash-4);
   --wash-share-2: var(--wash-4-2);
 }

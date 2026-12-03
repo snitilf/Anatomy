@@ -745,7 +745,7 @@ ul.bleed {
   overflow-wrap: anywhere;
 }
 
-/* The board view's outline: a group row, then its parts. Swatches sit on edge A, names 16px in. */
+/* The board view's outline: a group row, then its parts. Markers sit on edge A, and every name stands on one edge after them. */
 .outline {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
@@ -762,26 +762,6 @@ ul.bleed {
   align-items: center;
   gap: var(--space-2);
   height: var(--row-sm);
-}
-
-.swatch {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--group-mark);
-}
-
-/* Parts with no group have no hue: their swatch is an outline. */
-.swatch:not([data-hue]) {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--fg-4);
-}
-
-/* The user's own new parts carry no hue: amber, which is also what marks everything the user made. */
-.outlineGroup[data-yours] .swatch {
-  background: var(--yours);
-  box-shadow: none;
 }
 
 .outlineLabel {
@@ -804,9 +784,9 @@ ul.bleed {
   font-size: var(--text-sm);
 }
 
-/* The row bleeds 8px, so 24px of padding puts the name 16px past the swatch's edge. */
+/* The row bleeds 8px. Its name stands on the edge of the name of the group, whatever room the marker takes. */
 .outlineRow {
-  padding-left: calc(var(--space-2) + var(--space-4));
+  padding-left: calc(var(--space-2) + var(--marker-list) + var(--marker-gap));
 }
 
 .outlineName {

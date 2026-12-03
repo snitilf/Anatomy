@@ -3,14 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Board } from '../board/schema'
 import { anatomyBoard } from '../layer/testBoards'
 import { groupRects } from '../layout/groupRects'
+import type * as TileMap from '../layout/tileMap'
 import { TILE_SIZES, tileRects } from '../layout/tileMap'
 import { parsedBoard } from '../test/boards'
-import { GroupMarker, type MarkerTarget } from './GroupMarker'
+import { GroupMarker } from './GroupMarker'
+import type { MarkerTarget } from './markerTarget'
 import { AppStoreContext, createAppStore, type AppStoreApi } from './store'
 
 // Counts the work of drawing a tile, to show what costs nothing.
 vi.mock('../layout/tileMap', async (original) => {
-  const real = await original<typeof import('../layout/tileMap')>()
+  const real = await original<typeof TileMap>()
   return { ...real, tileRects: vi.fn(real.tileRects) }
 })
 const drawn = vi.mocked(tileRects)
@@ -36,21 +38,23 @@ function mount(store: AppStoreApi, targets: readonly MarkerTarget[], size: 'list
 const markers = (root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>('[data-group-marker]')]
 const cards = (marker: Element) => [...marker.querySelectorAll('svg > rect')].slice(1)
 
-/** Sixty parts in thirteen groups. */
+/** Sixty parts in twelve groups, the most a board has. */
 function crowded(): Board {
-  const groups = Array.from({ length: 13 }, (_, g) => ({ id: `group-${g}`, label: `Group ${g}` }))
+  const groups = Array.from({ length: 12 }, (_, g) => ({ id: `group-${g}`, label: `Group ${g}` }))
   const components = Array.from({ length: 60 }, (_, i) => ({
     id: `part-${i}`,
     label: `Part ${i}`,
     summary: 'A part.',
     source: { kind: 'agent-explanation' as const },
-    ...(i % 13 === 12 ? {} : { group: `group-${i % 13}` }),
+    ...(i % 7 === 6 ? {} : { group: `group-${i % 12}` }),
   }))
   return parsedBoard({ groups, components, relationships: [] })
 }
 
 describe('the marker of a group', () => {
-  beforeEach(() => drawn.mockClear())
+  beforeEach(() => {
+    drawn.mockClear()
+  })
 
   it.each([
     ['list', 22, 16],
@@ -115,7 +119,7 @@ describe('the marker of a group', () => {
     expect(markers()[0]!.innerHTML).not.toBe(before)
   })
 
-  it('does no work when a note is written, a part is selected, or the walkthrough moves: 13 groups of 60 parts', () => {
+  it('does no work when a note is written, a part is selected, or the walkthrough moves: 12 groups of 60 parts', () => {
     const board = crowded()
     const store = open(board)
     mount(store, [...board.groups.map((g, i) => ({ form: 'group' as const, id: g.id, hue: (i % 4) + 1 })), { form: 'ungrouped' }, { form: 'yours' }])
@@ -123,9 +127,7 @@ describe('the marker of a group', () => {
     const html = markers().map((m) => m.outerHTML)
     drawn.mockClear()
     act(() => store.dispatch({ type: 'select', selection: { type: 'component', id: 'part-3' } }))
-    act(() =>
-      store.dispatch({ type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'component', id: 'part-3' }, id: 'note-abcdef', now: NOW }),
-    )
+    act(() => store.dispatch({ type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'component', id: 'part-3' }, id: 'note-abcdef', now: NOW }))
     act(() => store.dispatch({ type: 'select', selection: undefined }))
     expect(drawn).not.toHaveBeenCalled()
     expect(markers().map((m) => m.outerHTML)).toEqual(html)
@@ -134,10 +136,13 @@ describe('the marker of a group', () => {
   it('follows a drop once, at the end of the drag', () => {
     const board = crowded()
     const store = open(board)
-    mount(store, board.groups.map((g, i) => ({ form: 'group' as const, id: g.id, hue: (i % 4) + 1 })))
+    mount(
+      store,
+      board.groups.map((g, i) => ({ form: 'group' as const, id: g.id, hue: (i % 4) + 1 })),
+    )
     drawn.mockClear()
     act(() => store.dispatch({ type: 'cardsMoved', positions: { 'part-0': { x: 3000, y: 3000 } } }))
-    expect(drawn).toHaveBeenCalledTimes(13)
+    expect(drawn).toHaveBeenCalledTimes(12)
   })
 
   it('draws nothing but its frame for a group that has no parts yet', () => {

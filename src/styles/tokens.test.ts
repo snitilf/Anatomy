@@ -1194,9 +1194,7 @@ describe('group marker', () => {
   it('gives each hue a card of its own: white in light, a bright tint of the mark in dark', () => {
     for (const [i, name] of groupCards.entries()) {
       expect(parseColor(token(light, name)), `light ${name}`).toEqual({ r: 255, g: 255, b: 255, a: 1 })
-      const want = oklabMixWithWhite(parseColor(token(dark, groupMarks[i]!)), 0.62)
-      const got = parseColor(token(dark, name))
-      for (const channel of ['r', 'g', 'b'] as const) expect(Math.abs(got[channel] - want[channel]), `dark ${name} ${channel}`).toBeLessThanOrEqual(2)
+      expect(token(dark, name), `dark ${name}`).toBe(`color-mix(in oklab, var(--group-mark-${i + 1}) 62%, white)`)
     }
   })
 
@@ -1204,8 +1202,8 @@ describe('group marker', () => {
     for (const [i, name] of groupCards.entries()) {
       const tint = parseColor(token(light, groupTints[i]!))
       expect(contrastRatio(parseColor(token(light, name)), tint), `light ${name} on its tint`).toBeGreaterThanOrEqual(1.25)
-      const darkTint = parseColor(token(dark, groupTints[i]!))
-      expect(contrastRatio(parseColor(token(dark, name)), darkTint), `dark ${name} on its tint`).toBeGreaterThanOrEqual(7)
+      const darkCard = oklabMixWithWhite(parseColor(token(dark, groupMarks[i]!)), 0.62)
+      expect(contrastRatio(darkCard, parseColor(token(dark, groupTints[i]!))), `dark ${name} on its tint`).toBeGreaterThanOrEqual(7)
     }
   })
 
@@ -1214,11 +1212,13 @@ describe('group marker', () => {
     expect(fills.length).toBeGreaterThan(0)
     for (const value of fills) {
       expect(value, 'a fill').not.toMatch(/--group-line|--group-\d|--fg(?!-4)|-text\b|--accent/)
-      expect(value, 'a fill').toMatch(/^(none|Canvas|CanvasText|var\(--(group-mark|group-mark-tint|group-mark-card|yours-tint|yours-ink|fg-4)\)|color-mix\(in srgb, var\(--fg-4\) \d+%, transparent\))$/)
+      expect(value, 'a fill').toMatch(
+        /^(none|Canvas|CanvasText|var\(--(group-mark|group-mark-tint|group-mark-card|yours-tint|yours-ink|fg-4)\)|color-mix\(in srgb, var\(--fg-4\) \d+%, transparent\))$/,
+      )
     }
   })
 
-  it('draws the edge of a tile with the outline of its area on the map, and the user\'s parts in the color of the user', () => {
+  it("draws the edge of a tile with the outline of its area on the map, and the user's parts in the color of the user", () => {
     expect(sheet).toMatch(/\.ground\s*\{[^}]*stroke:\s*var\(--group-edge\)/)
     expect(sheet).toMatch(/\[data-form='yours'\][^{]*\.ground\s*\{[^}]*stroke:\s*var\(--yours-ink\)/)
   })

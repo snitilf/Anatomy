@@ -177,11 +177,7 @@ test('the marker of a group has its hue, and its bar has the hue of the area on 
     }
     const hue = el.getAttribute('data-hue')
     const marker = el.querySelector('[data-group-marker]')!
-    return [
-      getComputedStyle(marker.querySelector('svg > rect')!).fill,
-      paint(`--group-mark-tint-${hue}`),
-      paint(`--group-line-${hue}`),
-    ]
+    return [getComputedStyle(marker.querySelector('svg > rect')!).fill, paint(`--group-mark-tint-${hue}`), paint(`--group-line-${hue}`)]
   })
   expect(ground).toBe(tint)
   expect(ground).not.toBe(line)

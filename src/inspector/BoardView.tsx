@@ -3,12 +3,13 @@ import { CircleHelp, type LucideIcon } from 'lucide-react'
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
+import { GroupMarker } from '../app/GroupMarker'
+import { markerTarget } from '../app/markerTarget'
 import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
 import { WatchBadge } from '../app/WatchBadge'
 import { useUi, useUiApi } from '../app/ui'
-import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { useCommands } from '../commands/context'
@@ -226,7 +227,7 @@ function Outline({ board, layer }: { board: Board; layer: Layer }) {
           return (
             <div key={g.key} className={styles.outlineGroup} data-yours={g.yours || undefined}>
               <div className={styles.outlineHead}>
-                <span className={styles.swatch} data-hue={at >= 0 ? hueOf(at) : undefined} aria-hidden="true" />
+                <GroupMarker target={markerTarget(g, at)} />
                 <span className={styles.outlineLabel}>{g.label}</span>
                 <span className={styles.outlineCount}>{g.rows.length}</span>
               </div>

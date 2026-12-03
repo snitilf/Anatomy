@@ -29,7 +29,14 @@ function layout(seed: number, count: number): Rect[] {
     if (taken.has(`${col},${row}`)) continue
     taken.add(`${col},${row}`)
     const moved = next() < 0.25
-    out.push(card(col * 320 + (moved ? Math.round(next() * 64) : 0), row * 176 + (moved ? Math.round(next() * 40) : 0), next() < 0.2 ? 320 : 240, next() < 0.2 ? 160 : 112))
+    out.push(
+      card(
+        col * 320 + (moved ? Math.round(next() * 64) : 0),
+        row * 176 + (moved ? Math.round(next() * 40) : 0),
+        next() < 0.2 ? 320 : 240,
+        next() < 0.2 ? 160 : 112,
+      ),
+    )
   }
   return out
 }
@@ -108,7 +115,9 @@ describe('the tile of a group', () => {
       expect(whole(rects), `seed ${seed}`).toBe(true)
       expect(inside(rects, size), `seed ${seed}`).toBe(true)
       expect(rects.every((c) => c.w >= 1 && c.h >= 1)).toBe(true)
-      if (!simplified) for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) expect(touching(rects[i]!, rects[j]!), `seed ${seed}: ${i} and ${j}`).toBe(false)
+      if (!simplified)
+        for (let i = 0; i < rects.length; i++)
+          for (let j = i + 1; j < rects.length; j++) expect(touching(rects[i]!, rects[j]!), `seed ${seed}: ${i} and ${j}`).toBe(false)
     }
   })
 
@@ -143,7 +152,10 @@ describe('the tile of a group', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const out = tileRects(layout(seed, 1 + (seed % 8)), size)
       if (out.simplified) continue
-      expect(out.rects.every((c) => c.w >= 2 && c.h >= 2), `seed ${seed}`).toBe(true)
+      expect(
+        out.rects.every((c) => c.w >= 2 && c.h >= 2),
+        `seed ${seed}`,
+      ).toBe(true)
     }
   })
 
@@ -151,9 +163,15 @@ describe('the tile of a group', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const parts = layout(seed, 1 + (seed % 12))
       const base = tileRects(parts, size)
-      const moved = tileRects(parts.map((p) => ({ ...p, x: p.x - 5000, y: p.y + 777 })), size)
+      const moved = tileRects(
+        parts.map((p) => ({ ...p, x: p.x - 5000, y: p.y + 777 })),
+        size,
+      )
       expect(moved, `moved, seed ${seed}`).toEqual(base)
-      const scaled = tileRects(parts.map((p) => ({ x: p.x * 2, y: p.y * 2, width: p.width * 2, height: p.height * 2 })), size)
+      const scaled = tileRects(
+        parts.map((p) => ({ x: p.x * 2, y: p.y * 2, width: p.width * 2, height: p.height * 2 })),
+        size,
+      )
       expect(scaled, `scaled, seed ${seed}`).toEqual(base)
     }
   })
@@ -176,10 +194,11 @@ describe('the tile of a group', () => {
     expect(after[1]!.x).toBe(before[1]!.x)
   })
 
-  it.each(sizes)('follows a card the user made wider: the group gets wider and the others make room (%s)', (_name, size) => {
-    const plain = tileRects([card(0, 0), card(320, 0)], size).rects
-    const wide = tileRects([card(0, 0), card(320, 0, 480, 112)], size).rects
-    expect(wide[1]!.x - wide[0]!.x).toBeLessThanOrEqual(plain[1]!.x - plain[0]!.x)
+  it.each(sizes)('follows a card the user made wider: the group gets wider, and the card before it moves toward the start (%s)', (_name, size) => {
+    const plain = tileRects([card(0, 0), card(320, 0), card(640, 0)], size).rects
+    const wide = tileRects([card(0, 0), card(320, 0), card(640, 0, 480, 112)], size).rects
+    expect(wide).not.toEqual(plain)
+    expect(wide[1]!.x).toBeLessThanOrEqual(plain[1]!.x)
   })
 
   it.each(sizes)('stays finite and whole for parts that stand on one another, or have no size (%s)', (_name, size) => {

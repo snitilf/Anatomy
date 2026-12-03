@@ -1,6 +1,8 @@
 import { clsx } from 'clsx'
 import { ChevronRight } from 'lucide-react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { GroupMarker } from '../app/GroupMarker'
+import type { MarkerTarget } from '../app/markerTarget'
 import styles from './Overview.module.css'
 import type { RowSelection } from './rowState'
 
@@ -54,19 +56,20 @@ interface GroupBarProps {
   label: string
   count: number
   closed: boolean
-  hue?: number | undefined
-  /** `yours` takes amber, `plain` a neutral fill. With neither, the hue of the group paints it. */
+  /** The marker of the group. A bar with none, such as the questions, has no marker. */
+  marker?: MarkerTarget | undefined
+  /** `yours` takes the color of the user, `plain` a neutral fill. With neither, the bar is a neutral step. */
   tone?: 'yours' | 'plain' | undefined
   onToggle: () => void
 }
 
 /** The full-bleed bar over a group of rows. It sticks under the column header. */
-export function GroupBar({ groupKey, label, count, closed, hue, tone, onToggle }: GroupBarProps) {
+export function GroupBar({ groupKey, label, count, closed, marker, tone, onToggle }: GroupBarProps) {
   return (
-    <h3 className={styles.groupBar} data-hue={hue} data-tone={tone}>
+    <h3 className={styles.groupBar} data-hue={marker?.form === 'group' ? marker.hue : undefined} data-tone={tone}>
       <button type="button" className={styles.groupToggle} data-head={groupKey} aria-expanded={!closed} onClick={onToggle}>
         <ChevronRight className={styles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
-        {tone !== 'plain' && <span className={styles.swatch} aria-hidden="true" />}
+        {marker && <GroupMarker target={marker} size="head" />}
         <span className={styles.groupLabel} dir="auto">
           {label}
         </span>
