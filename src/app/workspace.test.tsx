@@ -733,6 +733,21 @@ describe('a layer file that changed while the page could not save', () => {
     expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
   })
 
+  it('is named by the notice when the backup was written and the save failed again, and is not kept twice', async () => {
+    const { folder, working, tryAgain, heal } = await failing()
+    const other = JSON.stringify({ written: 'by another tab' })
+    await working(FILES.layer, other)
+    tryAgain()
+    await waitFor(() => expect(notice()).not.toBeNull())
+    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
+    expect(folder.files.get(FILES.layer)?.text).toBe(other)
+    expect(document.querySelector('[data-save-state="saved"]')).toBeNull()
+    folder.files.delete(FILES.layerBackup)
+    heal()
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+    expect(folder.files.has(FILES.layerBackup)).toBe(false)
+  })
+
   it('stays unsaved while the file cannot be read', async () => {
     const { folder, working, broken, tryAgain } = await failing()
     const other = JSON.stringify({ written: 'by another tab' })
