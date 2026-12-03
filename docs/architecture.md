@@ -477,12 +477,13 @@ The rules are in `src/workspace/layerFile.ts`, which loads with the first folder
 | What an open finds in `layer.json` | What happens |
 | --- | --- |
 | The layer of the board | It opens. A file from a later version is first kept as a copy. |
-| No file, or an empty one | The parked layer of the board is written there, if one exists. Then the parked file goes. |
+| No file, or an empty one | The parked layer of the board is written there, if one exists. The parked file stays until a save changes the layer. |
 | The layer of another board | That layer is parked, then as above. A different text that is parked there already becomes a kept copy first. |
 | A text that is no layer | It is kept as a copy, and the board opens with no notes. |
 | A file that cannot be read | The board opens with no notes, and no save writes over the file until it can be read. |
 
-A parked layer of the board that is there next to a layer of the board is merged into it.
+A parked layer of the board that is there next to a layer of the board is merged into it, and the result is saved at once.
+The layer of another board is parked again right before and right after the first save, unless somebody replaced it.
 When a copy or a parked layer cannot be written, the board opens all the same, and the first save does that before it writes.
 
 A save of `layer.json` names the version of the file that it replaces.
@@ -494,12 +495,24 @@ When the file holds another version, the save reads it and does one of these ste
    What the merged layer does not hold of theirs is kept as a copy first.
 3. It holds no layer, or fields of a later version: the text is kept as a copy first.
 4. It holds the layer of another board: the save leaves it and parks its own layer.
-5. It cannot be read: the save fails, and each later one looks again.
+5. It cannot be read: the save fails with a notice that names the file, and each later one looks again.
+   The notice goes when the file can be read and the save worked.
 
 The page gets a notice for each thing that was kept, as it happens, and the notice of a stopped server does not replace one.
 When a save merged, the page takes the merged layer before anything else is written (the action `layerMerged`).
 When the user changed the same item while that save ran, the version that the page does not show waits in `toKeep` of the app state, and it is a kept copy before the next save.
-A board with another ID that the agent writes while the last save failed waits until the notes of the open board are saved.
+A notice that names a copy stays while the board ID is the same.
+
+Before a board file, a folder, a board of this browser, an example or the start screen replaces the open board, `leaveOpen` in `src/app/workspace.tsx` saves what is open.
+The last check is in the same step as the switch, and a change after it starts the save and the reading of the layer file again.
+When the save fails again, or takes longer than a second, a dialog asks: stay, download a copy, or leave without saving.
+The dialog closes by itself when the save works.
+A board with another ID that the agent writes waits instead, until the notes of the open board are saved.
+
+An editor (`NoteEditor`, `SavedField`, and the editor on the map) compares with the words it opened with, through `src/app/otherWindow.ts`.
+With nothing typed it writes nothing.
+When another window wrote the same words meanwhile, the action `presentKept` adds the present layer to `toKeep` before the edit.
+When another window deleted the item, the editor puts it back with what was typed.
 
 If `board.json` is missing, the app says so and offers **Copy prompt** and **How to make a board**.
 

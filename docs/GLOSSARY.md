@@ -419,7 +419,7 @@ Code: `FileVersion`.
 _Avoid_: Revision (that counts the changes of a board), hash, etag
 
 **Parked layer**:
-The user layer of a board that is no longer in the folder, kept until a board with that ID returns.
+The user layer of a board that is no longer in the folder, kept until a board with that ID returns and a save holds its notes.
 File: `.anatomy/kept/parked.<board ID>.json`.
 UI: -.
 Code: `parkedFile`.

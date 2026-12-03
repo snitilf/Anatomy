@@ -38,12 +38,28 @@ A folder holds at most 200 copies, and a save that needs one more waits and says
 **A parked layer.**
 The layer of a board that is no longer in the folder goes to `kept/parked.<board ID>.json`.
 It returns when a board with that ID returns.
-Anatomy removes a parked layer after its notes are in `layer.json`, and it removes no other file.
+An open only looks: the layer of the other board is parked, and it is parked again right before and right after the save that replaces it, because a window on that board can take it back and go in between.
+When somebody else replaced it, that window saw it, and nothing is parked again.
+An open never removes a parked layer.
+A save removes it when its notes are in `layer.json` and that save wrote another text than the parked one.
+Anatomy removes no other file.
 
 **A file that cannot be read.**
 A file that is too large, that Anatomy may not read, or whose bytes are not text is never replaced.
 The board opens without it, and the changes stay on the page.
 Each later save looks again, and merges when the file can be read.
+The notice names the file, also when it is a parked layer, and it goes when the file can be read and the save worked.
+
+**Something else opens.**
+A board leaves the page only when its layer is saved, and this is checked in the same step as the switch.
+What the user adds while something opens is saved first, and the layer file is read again after that save.
+When the save fails twice, or takes longer than a second, the page asks before it goes on.
+A board that the agent writes does not ask, and waits.
+
+**An open editor.**
+An editor with nothing typed in it writes nothing.
+When another window changed the same words while the user typed, the present layer becomes a kept copy before the user's words replace them.
+When another window deleted the item, it stays with the words of the user.
 
 **The old backup.**
 Anatomy no longer writes `layer.backup.json`.
@@ -73,11 +89,13 @@ The same holds for a save that was lost in one of the gaps above.
 - A lock file: a page that dies leaves it behind, and a page that cannot take it cannot save.
 - The layer of each board in a file of its own from the start: agents and users know `layer.json`, and an older version of Anatomy would find no notes.
 - A question to the user at each conflict: the user did nothing wrong, and a wrong answer loses notes.
+- A parked layer removed when its board opens: a window on another board that was closed in between leaves the notes in no file.
 
 ## Consequences
 
 - The notes of a board survive any number of board changes, and those of two windows on one folder end in one file.
 - A folder can hold kept copies that the user may delete.
   The `kept` folder has a `.gitignore` that ignores everything in it.
+- The parked file of the board that is open can stay for a while, with the same text as `layer.json`.
 - A layer restored from a parked file that is older than the page brings back a note that was deleted, because a loss is worse than a note too many.
 - The rules are in `src/workspace/layerFile.ts`, with a test for each one, and the merge is in `src/layer/merge.ts`.
