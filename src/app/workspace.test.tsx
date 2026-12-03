@@ -946,7 +946,7 @@ describe('a layer file that somebody else writes', () => {
     const { folder } = await page(
       repo({
         [FILES.board]: refundRaw,
-        [FILES.layer]: serializeLayer({ ...NOTHING, notes: [noteOf('live', 'note-live')] }),
+        [FILES.layer]: serializeLayer({ ...NOTHING, notes: [noteOf('live', 'note-waiting')] }),
         [parkedFile(NOTHING.boardId)]: serializeLayer({ ...NOTHING, notes: [noteOf('parked', 'note-parked')] }),
       }),
     )
@@ -1294,7 +1294,7 @@ describe('a layer file that somebody else writes', () => {
       appWithPicker(memoryFolderAccess(undefined))
       await waitFor(() => expect(document.querySelector('input[type="file"]')).not.toBeNull())
       act(() => openBoardFile(otherBoard, 'board.json'))
-      await heading()
+      await screen.findByTestId('inspector')
       await saved()
       await addNote('late')
       fireEvent.click(screen.getByRole('button', { name: 'Open saved' }))

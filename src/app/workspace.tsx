@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Action } from './state'
 import type { Board } from '../board/schema'
 import { parseBoard, type BoardProblem } from '../board/validate'
 import { LESSON_IDS } from '../lessons/catalog'
@@ -55,6 +56,9 @@ const BROWSER: Sink = { kind: 'browser' }
 
 /** Said once when the server of the folder bridge stops answering. It goes by itself when the server is back. */
 const STOPPED_NOTICE = 'Anatomy stopped. Start it again and keep this page open.'
+
+/** A save that takes longer than this is no reason to make the user wait for what they opened. */
+const SLOW_SAVE_MS = 1000
 
 /** Passes on what the bridge says about its server. The access that speaks is made before the page can listen. */
 function bridgeNews(): BridgeEvents & { listen: (to: BridgeEvents) => () => void } {
@@ -217,8 +221,9 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         }
         const before = layerFiles.current.get(sink) ?? { version: null, base: undefined }
         try {
-          const { state, merged } = await saveLayerFile(target, job.board, before, layer, say)
+          const { state, merged, over } = await saveLayerFile(target, job.board, before, layer, say)
           layerFiles.current.set(sink, state)
+          for (const message of over) dispatch({ type: 'dismissWarnings', message })
           if (merged) layer = merged.theirs
           if ((merged || moved) && !live()) adrift.current.set(sink, { base: job.layer, theirs: layer })
           else if (merged) {
@@ -253,11 +258,13 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   )
   /** The last save failed, so what it wanted to write is only on this page. */
   const failed = useRef(false)
+  const statusRef = useRef<SaveStatus>('idle')
   useEffect(() => {
     const queue = createSaveQueue<Job>(write)
     queueRef.current = queue
     const off = queue.onStatus((status) => {
       setQueueStatus(status)
+      statusRef.current = status
       if (status === 'saved' || typeof status === 'object') failed.current = status !== 'saved'
       const next = pendingOpen.current
       if (status === 'saved' && next) void openFolderLater.current(next)
@@ -285,20 +292,126 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     if (sinkRef.current.kind === 'folder') switchSink(BROWSER)
   }, [stopWatch, switchSink])
 
+  /** The save of what is on the page, when the place where it is kept does not hold it yet. The page may not have drawn it. */
+  const unsavedJob = useCallback((): Job | undefined => {
+    const { board, layer, toKeep = [] } = appStore.getState()
+    if (!board || !layer) return undefined
+    const sink = sinkRef.current
+    const done = persistedRef.current
+    const held = done?.sink === sink && (sink.kind === 'folder' || done.board === board) && done.json === JSON.stringify(layer)
+    return held ? undefined : { sink, board, layer, toKeep }
+  }, [appStore])
+
+  /** Saves what is on the page, and what changes while it saves. A save that failed is tried once more. */
+  const saveOpen = useCallback(async () => {
+    const queue = must(queueRef.current)
+    // A board that left may still have a save that waits, and a new one must not take its place.
+    await queue.flush()
+    for (let job = unsavedJob(); job; job = unsavedJob()) {
+      scheduledRef.current = { sink: job.sink, board: job.board, json: JSON.stringify(job.layer) }
+      queue.schedule(job)
+      await queue.flush()
+      if (failed.current) return
+    }
+  }, [unsavedJob])
+
+  const [leaving, setLeaving] = useState<{ title: string; resolve: (go: boolean) => void } | undefined>()
+  // A question that is replaced or left behind ends as a stay.
+  useEffect(() => () => leaving?.resolve(false), [leaving])
+  const resolveLeaving = useCallback(
+    (go: boolean) => {
+      leaving?.resolve(go)
+      setLeaving(undefined)
+    },
+    [leaving],
+  )
+
+  /**
+   * For whatever is about to replace what is open. `clear` is true in the moment when nothing would be lost. `free` saves until
+   * that is so, and asks when it cannot: true when the replacing may go on. `wait` is for one that nobody at this page asked
+   * for, which waits instead. `go` is for the moment it happens.
+   */
+  const leaveOpen = useCallback(
+    (gen: number, wait?: () => void) => {
+      let givenUp: Layer | undefined
+      const clear = () => unsavedJob() === undefined || (givenUp !== undefined && appStore.getState().layer === givenUp)
+      const ask = async (title: string) => {
+        let off = () => {}
+        const answer = await new Promise<boolean>((resolve) => {
+          setLeaving({ title, resolve })
+          // The question is over when the save works after all.
+          off = must(queueRef.current).onStatus((status) => {
+            if (status !== 'saved' || unsavedJob()) return
+            resolve(true)
+            setLeaving(undefined)
+          })
+        })
+        off()
+        return answer
+      }
+      const free = async (): Promise<boolean> => {
+        while (!clear()) {
+          const saving = saveOpen()
+          await (wait ? saving : Promise.race([saving, new Promise((resolve) => setTimeout(resolve, SLOW_SAVE_MS))]))
+          if (gen !== generation.current) return false
+          if (clear()) break
+          const { board, layer } = appStore.getState()
+          if (!board || !layer) break
+          if (hasUserWork(layer)) {
+            if (wait) {
+              wait()
+              return false
+            }
+            if (!(await ask(board.title)) || gen !== generation.current) return false
+          }
+          if (unsavedJob()) givenUp = appStore.getState().layer
+        }
+        return true
+      }
+      /** A save that failed for the board that goes is not the failure of the next one. */
+      const go = () => {
+        if (!givenUp || typeof statusRef.current !== 'object') return
+        queueRef.current?.cancel()
+        failed.current = false
+        statusRef.current = 'idle'
+        setQueueStatus('idle')
+      }
+      return { clear, free, go }
+    },
+    [appStore, saveOpen, unsavedJob],
+  )
+
+  const leave = useCallback(
+    (then: () => void) => {
+      void (async () => {
+        const { clear, free, go } = leaveOpen(++generation.current)
+        if (!clear() && !(await free())) return
+        go()
+        then()
+      })()
+    },
+    [leaveOpen],
+  )
+
   /** Opens a board from this browser's storage. */
   const openStored = useCallback(
     async (id: string, options: { quiet?: boolean } = {}) => {
       const store = storeRef.current
       if (!store) return
       const gen = ++generation.current
+      const { clear, free, go } = leaveOpen(gen)
       let raw
-      try {
-        raw = await store.loadBoard(id)
-      } catch (error) {
-        if (gen === generation.current && !options.quiet) notice(`That board could not be read from this browser. ${asStorageError(error).message}`)
-        return
-      }
-      if (gen !== generation.current) return
+      // The board may be the one that is open, so what is read before the last change was saved is read again.
+      do {
+        if (!(await free())) return
+        try {
+          raw = await store.loadBoard(id)
+        } catch (error) {
+          if (gen === generation.current && !options.quiet) notice(`That board could not be read from this browser. ${asStorageError(error).message}`)
+          return
+        }
+        if (gen !== generation.current) return
+      } while (!clear())
       const stored = checkStored(raw)
       if (!stored.ok) {
         if (raw !== undefined || !options.quiet) {
@@ -313,6 +426,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         return
       }
       const layer = stored.layer ?? emptyLayer(stored.board.id)
+      go()
       leaveFolder()
       // The stored board is already saved. Only the choice of what was opened last is new.
       markPersisted({ sink: BROWSER, board: stored.board, json: JSON.stringify(layer) })
@@ -320,19 +434,19 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       void store.setLastOpened({ mode: 'file', boardId: stored.board.id }).catch(() => {})
       dispatch({ type: 'boardOpened', board: stored.board, layer, warnings: stored.warnings, now: new Date() })
     },
-    [dispatch, leaveFolder, markPersisted, notice],
+    [dispatch, leaveFolder, leaveOpen, markPersisted, notice],
   )
 
   /** Opens the board in a repository folder, reads the layer next to it, and starts watching for new revisions. */
   const openFolderNow = useCallback(
     async (target: Folder, { onlyWhenSaved = false }: { onlyWhenSaved?: boolean } = {}): Promise<void> => {
       const gen = ++generation.current
+      const waiting = pendingOpen.current
       pendingOpen.current = undefined
-      await queueRef.current?.flush()
-      if (gen !== generation.current) return
-      const { layer } = appStore.getState()
-      if (onlyWhenSaved && failed.current && layer && hasUserWork(layer)) {
-        pendingOpen.current = target
+      const { clear, free, go } = leaveOpen(gen, onlyWhenSaved ? () => (pendingOpen.current = target) : undefined)
+      if (!(await free())) {
+        // The user stays, so what waited for the notes to be saved waits on.
+        if (gen === generation.current) pendingOpen.current ??= waiting
         return
       }
       let code: LayerFileCode
@@ -358,6 +472,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       // The folder becomes the place work is saved only once it is settled what opens, in the same step as the dispatch.
       // Until then the board that is open keeps its own place, so its layer is never written into this folder.
       const settle = () => {
+        go()
         stopWatch()
         void access?.remember(target).catch(() => {})
         void storeRef.current?.setLastOpened({ mode: 'folder' }).catch(() => {})
@@ -409,6 +524,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         })
       }
 
+      const parsed = file && parseBoard(file.text, { knownLessons: LESSON_IDS })
+      if (!parsed?.ok && !(await free())) return
       if (tooLarge) {
         // The folder opened, but the board in it is too large to read. It is reported the way a bad board is.
         settle()
@@ -426,43 +543,47 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         watch(undefined)
         return
       }
-      const parsed = parseBoard(file.text, { knownLessons: LESSON_IDS })
-      if (!parsed.ok) {
+      if (!parsed?.ok) {
         settle()
         setFolder({ folder: target, state: 'open' })
         dispatch({ type: 'closed' })
         dispatch({
           type: 'openFailed',
           fileName: `${target.name}/.anatomy/${FILES.board}`,
-          errors: parsed.errors,
-          ...(parsed.omitted === undefined ? {} : { omitted: parsed.omitted }),
+          errors: parsed?.errors ?? [],
+          ...(parsed?.omitted === undefined ? {} : { omitted: parsed.omitted }),
         })
         watch(file.stamp)
         refreshAgentFiles(target, code)
         return
       }
       let found
-      try {
-        found = await code.openLayerFile(target, parsed.board)
-      } catch {
-        found = undefined
-      }
-      if (gen !== generation.current) return
-      if (!found) {
-        notice(`Anatomy could not read ${FILES.layer} in ${target.name}, so the board was not opened.`)
-        return
-      }
+      // What the user adds meanwhile belongs to the board that is open. When that is saved in this folder, the file is another one.
+      do {
+        if (!(await free())) return
+        try {
+          found = await code.openLayerFile(target, parsed.board)
+        } catch {
+          found = undefined
+        }
+        if (gen !== generation.current) return
+        if (!found) {
+          notice(`Anatomy could not read ${FILES.layer} in ${target.name}, so the board was not opened.`)
+          return
+        }
+      } while (!clear())
       settle()
       layerFiles.current.set(sinkRef.current, found.state)
       setFolder({ folder: target, state: 'open' })
       setOrigin('folder')
-      markPersisted({ sink: sinkRef.current, board: parsed.board, json: JSON.stringify(found.layer) })
+      // Notes that only the parked file holds are saved like a change.
+      markPersisted({ sink: sinkRef.current, board: parsed.board, json: found.unsaved ? '' : JSON.stringify(found.layer) })
       dispatch({ type: 'boardOpened', board: parsed.board, layer: found.layer, warnings: parsed.warnings, now: new Date() })
       found.notices.forEach(alsoNotice)
       watch(file.stamp)
       refreshAgentFiles(target, code)
     },
-    [access, alsoNotice, appStore, dispatch, markPersisted, notice, stopWatch, switchSink],
+    [access, alsoNotice, appStore, dispatch, leaveOpen, markPersisted, notice, stopWatch, switchSink],
   )
 
   useEffect(() => {
@@ -600,54 +721,50 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         dispatch(action)
         return
       }
-      generation.current++
-      leaveFolder()
-      setOrigin(from)
-      const id = action.board.id
-      const current = appStore.getState()
-      const open = current.board?.id === id && current.board && current.layer ? { board: current.board, layer: current.layer } : undefined
-      const known = open !== undefined || savedRef.current.some((b) => b.id === id)
+      const gen = ++generation.current
+      const { clear, free, go } = leaveOpen(gen)
+      const { id } = action.board
+      const { board: b, layer: l } = appStore.getState()
+      const open = b?.id === id && l ? { board: b, layer: l } : undefined
       const store = storeRef.current
-      if (!known || !store) {
-        dispatch(action)
-        return
+      const take = (next: Action) => {
+        go()
+        leaveFolder()
+        setOrigin(from)
+        dispatch(next)
       }
-
       const decide = (existing: { board: Board; layer: Layer | undefined } | undefined) => {
         // A bare board keeps the notes already here and shows what changed.
         if (!action.layer) {
-          dispatch({ ...action, layer: existing?.layer, previous: existing?.board })
+          take({ ...action, layer: existing?.layer, previous: existing?.board })
           return
         }
         if (existing?.layer && hasUserWork(existing.layer) && JSON.stringify(existing.layer) !== JSON.stringify(action.layer)) {
-          setChoice({ title: action.board.title, file: action, existing: { board: existing.board, layer: existing.layer } })
+          setChoice({ title: action.board.title, file: action, origin: from, existing: { board: existing.board, layer: existing.layer } })
           return
         }
-        dispatch(existing ? { ...action, previous: existing.board } : action)
+        take(existing ? { ...action, previous: existing.board } : action)
       }
-
-      if (open) {
+      // The notes on the page stay when the file is the board that is open.
+      if (open && store) {
         decide(open)
         return
       }
-      const gen = generation.current
-      void store
-        .loadBoard(id)
-        .then((raw) => {
+      const known = savedRef.current.some((s) => s.id === id)
+      void (async () => {
+        let raw: Awaited<ReturnType<BoardStore['loadBoard']>>
+        do {
+          if (!clear() && !(await free())) return
+          if (known && store) raw = await store.loadBoard(id).catch(() => undefined)
           if (gen !== generation.current) return
-          const stored = checkStored(raw)
-          if (stored.ok) {
-            decide({ board: stored.board, layer: stored.layer })
-          } else {
-            if (raw !== undefined) notice(`What this browser had saved for "${id}" could not be read, so the file opened without it.`)
-            dispatch(action)
-          }
-        })
-        .catch(() => {
-          if (gen === generation.current) dispatch(action)
-        })
+        } while (!clear())
+        const stored = checkStored(raw)
+        if (raw !== undefined && !stored.ok) notice(`What this browser had saved for "${id}" could not be read, so the file opened without it.`)
+        if (stored.ok) decide({ board: stored.board, layer: stored.layer })
+        else take(action)
+      })()
     },
-    [appStore, dispatch, leaveFolder, notice],
+    [appStore, dispatch, leaveFolder, leaveOpen, notice],
   )
 
   const resolveChoice = useCallback(
@@ -656,9 +773,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       setChoice(undefined)
       if (!pending || use === undefined) return
       const layer = use === 'file' ? pending.file.layer : pending.existing.layer
+      leaveFolder()
+      setOrigin(pending.origin)
       dispatch({ ...pending.file, layer, previous: pending.existing.board })
     },
-    [choice, dispatch],
+    [choice, dispatch, leaveFolder],
   )
 
   const openSaved = useCallback((id: string) => void openStored(id), [openStored])
@@ -790,6 +909,9 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       saved,
       deleting,
       choice,
+      leaving: leaving?.title,
+      resolveLeaving,
+      leave,
       openFolder,
       reopenFolder,
       writeFolderFile,
@@ -814,6 +936,9 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       saved,
       deleting,
       choice,
+      leaving,
+      resolveLeaving,
+      leave,
       openFolder,
       reopenFolder,
       writeFolderFile,
