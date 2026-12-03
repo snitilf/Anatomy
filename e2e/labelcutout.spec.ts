@@ -95,8 +95,8 @@ test.describe.serial('the cutout under a label', () => {
       }),
     )
     expect(gaps.length).toBeGreaterThan(1)
-    // Half a pixel is the rounding of the cutout.
-    expect(Math.max(...gaps)).toBeLessThanOrEqual(0.5)
+    // Two rows that only touch leave a faint trace of the line on the seam.
+    expect(Math.max(...gaps)).toBeLessThan(0)
   })
 
   test('paints each piece in the color of the group area it repeats, and each area takes the next of four hues', async ({ page }) => {

@@ -62,10 +62,10 @@ export function LabelCutout({ tint, from = 'middle', children }: { tint: string;
           width: round(r.width / scale),
           height: round(r.height / scale),
         }))
-      // A row reaches down to the next one, so the connection never shows as a strip between two rows of words.
+      // A row reaches 1px under the next one, so the connection never shows as a strip between two rows of words.
       for (const [i, line] of next.entries()) {
         const below = next[i + 1]
-        if (below) line.height = Math.max(line.height, below.top - line.top)
+        if (below) line.height = Math.max(line.height, below.top - line.top + 1)
       }
       const measured = { lines: next, centerX: from === 'start' ? 0 : pill.offsetWidth / 2, centerY: pill.offsetHeight / 2 }
       setMeasured((prev) => (same(prev, measured) ? prev : measured))
