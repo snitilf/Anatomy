@@ -7,6 +7,8 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import shopRaw from '../../e2e/fixtures/url-shortener.board.json?raw'
 import type { Board } from '../board/schema'
 import { folderAccess, takeTicket } from '../workspace/access'
+import { makeExport, serializeExport } from '../layer/files'
+import { emptyLayer } from '../layer/model'
 import type { BridgeAccess } from '../workspace/bridge'
 import type * as db from '../workspace/db'
 import { openStore, type BoardStore } from '../workspace/db'
@@ -32,6 +34,15 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 afterEach(() => vi.restoreAllMocks())
+
+/** A promise that the test settles. */
+function held<T>() {
+  let give = (_value: T) => {}
+  const promise = new Promise<T>((resolve) => {
+    give = resolve
+  })
+  return { promise, give }
+}
 
 /** The store that the next start opens. It reads what was open last, and gives it when the test lets it go. */
 function holdLastOpened() {
@@ -217,6 +228,26 @@ describe('the folder that the command named', () => {
     expect(await screen.findByRole('listitem')).toHaveTextContent('Run anatomy again.')
   })
 
+  it('is not asked for once the page is gone', async () => {
+    const { promise, give } = held<void>()
+    const asked = vi.fn()
+    hold.current = (store) => ({
+      ...store,
+      async listBoards() {
+        asked()
+        await promise
+        return []
+      },
+    })
+    const launched = vi.fn(async () => undefined)
+    const { unmount } = start({ ...memoryFolderAccess(undefined), launched })
+    await waitFor(() => expect(asked).toHaveBeenCalled())
+    unmount()
+    give()
+    await settle()
+    expect(launched).not.toHaveBeenCalled()
+  })
+
   it('that was refused is said after the reason why the folder that opens instead could not be read', async () => {
     const broken = createMemoryFolder('broken')
     vi.spyOn(broken, 'read').mockRejectedValue(new Error('no'))
@@ -228,14 +259,6 @@ describe('the folder that the command named', () => {
   })
 })
 
-/** A promise that the test settles. */
-function held<T>() {
-  let give = (_value: T) => {}
-  const promise = new Promise<T>((resolve) => {
-    give = resolve
-  })
-  return { promise, give }
-}
 /** A folder whose board is read when the test lets it go. */
 function slowFolder(raw: string) {
   const folder = folderOf(raw)
@@ -412,6 +435,34 @@ describe('a board that is in no folder', () => {
     const { left } = await inFolder()
     act(() => api.current!.openSaved('stored'))
     await shows('The stored board')
+    left()
+  })
+
+  it('that brings other notes takes the tab out of its folder when the user picked them', async () => {
+    const { left, leave } = await inFolder()
+    const layer = {
+      ...emptyLayer('stored'),
+      notes: [
+        {
+          id: 'note-aaaaaa',
+          kind: 'note' as const,
+          text: 'mine',
+          target: { type: 'board' as const },
+          targetFingerprint: '0'.repeat(8),
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    }
+    const stored = { ...refund, id: 'stored', title: 'The stored board' }
+    await withStore((store) => store.saveLayer(layer))
+    const theirs = { ...layer, notes: [{ ...layer.notes[0]!, text: 'theirs' }] }
+    act(() => api.current!.openText('stored.json', serializeExport(makeExport(stored, theirs, new Date()))))
+    await waitFor(() => expect(api.current!.choice).toBeDefined())
+    expect(leave).not.toHaveBeenCalled()
+    act(() => api.current!.resolveChoice('file'))
+    await shows('The stored board')
+    expect(screen.getByTestId('notes')).toHaveTextContent('theirs')
     left()
   })
 

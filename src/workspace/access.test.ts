@@ -302,10 +302,10 @@ describe('what a page opens for its tab', () => {
     try {
       const from = server([], { [TICKET]: '/code/gone' })
       arrive(`#open=${TICKET}`)
-      const found = launch(page(stopsAfterTicket(from)))
+      const access = page(stopsAfterTicket(from))
+      const found = launch(access)
       await vi.advanceTimersByTimeAsync(2_000)
-      // As `remember` does for a folder that the user opens.
-      sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/typed' }))
+      void access.remember({ path: '/code/typed' } as Folder)
       await vi.advanceTimersByTimeAsync(2_000)
       expect(tab()).toEqual({ bridgePath: '/code/typed' })
       from.state.up = true
@@ -348,6 +348,15 @@ describe('what a page opens for its tab', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('does not take the tab from a board that the user opened before the ticket was claimed', async () => {
+    const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
+    arrive(`#open=${TICKET}`)
+    const access = page(from)
+    access.leave?.()
+    await launch(access)
+    expect(tab()).toBeNull()
   })
 
   it('keeps a folder that the user opened while the page looked for the one of the tab, which is gone', async () => {

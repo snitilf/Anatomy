@@ -82,6 +82,8 @@ async function whenBack<T>(ask: () => Promise<T>): Promise<T> {
 
 /** The folders of a page with a bridge. `picker` is the folder picker of the browser, where there is one. */
 export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefined): FolderAccess {
+  /** Whether the page opened something. A folder of a ticket or of the tab that is found later does not take the tab. */
+  let chosen = false
   /** The folder of this tab. The tab forgets one that cannot be opened, but not while the server does not answer. */
   const openTab = async (): Promise<{ folder: Folder } | { notice: string } | undefined> => {
     const path = tabPath()
@@ -89,7 +91,7 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     const folder = await bridge.open(path)
     if (typeof folder !== 'string') return { folder }
     if (folder === 'stopped') return undefined
-    setTabPath(undefined)
+    if (!chosen) setTabPath(undefined)
     return { notice: folderGone(path) }
   }
 
@@ -102,20 +104,18 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
       const found = await bridge.open(path)
       if (found !== 'stopped') return found
       // The ticket is spent, so a reload finds the folder in the tab, unless the user opened another one while the page waits.
-      if (tabPath() === before) setTabPath(path)
+      if (!chosen) setTabPath(path)
       throw new Error(found)
     })
-    if (typeof folder !== 'string') {
-      setTabPath(path)
-      return { folder }
-    }
-    // The tab keeps the folder it had, also one that the user opened while the page waited.
-    if (tabPath() === path) setTabPath(before === path ? undefined : before)
-    return { notice: folderGone(path) }
+    // The tab keeps the folder it had when the one of the ticket is gone.
+    const found = typeof folder !== 'string'
+    if (!chosen) setTabPath(found ? path : before === path ? undefined : before)
+    return found ? { folder } : { notice: folderGone(path) }
   }
   return {
     pick: () => (picker ?? bridge).pick(),
     async remember(folder) {
+      chosen = true
       setTabPath(folder?.path)
       await (folder?.path === undefined && picker ? picker : bridge).remember(folder)
     },
@@ -125,6 +125,10 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
       // A server that does not answer is no reason to show another project in this tab.
       if (tabPath() !== undefined) return undefined
       return (await bridge.recall()) ?? (await picker?.recall())
+    },
+    leave() {
+      chosen = true
+      setTabPath(undefined)
     },
     async launched() {
       const claim = ticket
