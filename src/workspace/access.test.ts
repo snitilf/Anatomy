@@ -317,6 +317,49 @@ describe('what a page opens for its tab', () => {
     }
   })
 
+  const MEANWHILE: [string, unknown, (access: FolderAccess) => unknown][] = [
+    ['another folder', { bridgePath: '/code/typed' }, async (access) => access.remember(await access.pick())],
+    ['a board that is in no folder', null, (access) => access.leave?.()],
+  ]
+
+  it.each(
+    MEANWHILE.flatMap(([name, kept, open]) => [['/code/shop'], []].map((left) => [name, left.length > 0 ? 'opens' : 'is gone', left, kept, open] as const)),
+  )('keeps %s that the user opened while the server was stopped, when the folder of the ticket %s', async (_name, _end, left, kept, open) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const from = server(['/code/shop', '/code/typed'], { [TICKET]: '/code/shop' })
+      const stopping = stopsAfterTicket(from)
+      sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/blog' }))
+      arrive(`#open=${TICKET}`)
+      const access = page(stopping)
+      const found = launch(access)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(tab()).toEqual({ bridgePath: '/code/shop' })
+      // The server is back for the folder that the user types, and not yet for the one of the ticket.
+      from.state.up = true
+      await open(access)
+      from.state.up = false
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(tab()).toEqual(kept)
+      Object.assign(from.state, { up: true, known: new Set(left) })
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(await found).toBeDefined()
+      expect(tab()).toEqual(kept)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a folder that the user opened while the page looked for the one of the tab, which is gone', async () => {
+    const from = server(['/code/typed'])
+    sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/gone' }))
+    const access = page(from)
+    const found = launch(access)
+    await access.remember(await access.pick())
+    expect((await found)?.notice).toBe('Anatomy could not find the folder at /code/gone.')
+    expect(tab()).toEqual({ bridgePath: '/code/typed' })
+  })
+
   it.each(['not JSON', '{}', '{"bridgePath":1}', 'null'])('ignores %s as the folder of the tab', async (text) => {
     sessionStorage.setItem(TAB, text)
     const from = server(['/code/shop'])
@@ -374,6 +417,14 @@ describe('the folders of a page with a bridge', () => {
     await access.remember(undefined)
     expect(tab()).toBeNull()
     expect(await stored()).toBeUndefined()
+  })
+
+  it('a board that is in no folder: only the tab forgets its folder, and the browser keeps the one it opened last', async () => {
+    const access = page(server(['/code/typed']))
+    await access.remember(await access.pick())
+    access.leave?.()
+    expect(tab()).toBeNull()
+    expect(await stored()).toEqual({ bridgePath: '/code/typed' })
   })
 
   it('are recalled from the tab, then from the browser, whatever kind the browser holds', async () => {

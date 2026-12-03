@@ -227,6 +227,8 @@ export interface FolderAccess {
   recall(): Promise<Folder | undefined>
   /** The folder a launch ticket or this tab names, or why a ticket was refused. Undefined when there is none. A ticket is answered once, and then the tab. */
   launched?(): Promise<{ folder: Folder } | { notice: string } | undefined>
+  /** The tab shows a board that is in no folder now. What the browser opened last is not touched. */
+  leave?(): void
 }
 
 // The parts of the File System Access API used here. TypeScript's DOM types do not have all of them yet.

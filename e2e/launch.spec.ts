@@ -162,6 +162,40 @@ test('an address with a ticket in a tab that is open opens its folder there', as
   expect(page.url()).toBe(`${origin}/`)
 })
 
+test('a ticket in a tab with notes that are not saved asks first, and the notes stay', async ({ page }) => {
+  await launch(page, await project('unsaved', 'The unsaved project'))
+  await shows(page, 'The unsaved project')
+  const files = '**/__anatomy/bridge/file?*'
+  await page.route(files, (route) => (route.request().method() === 'GET' ? route.continue() : route.fulfill({ status: 500, json: { error: 'io' } })))
+  await addNote(page, 'Not on the disk yet')
+  await expect(page.getByRole('alert').filter({ hasText: 'Not saved.' })).toBeVisible()
+  const ticket = await issue(await project('next', 'The next project'))
+  const [question] = await Promise.all([page.waitForEvent('dialog'), page.evaluate((id) => void setTimeout(() => (location.hash = `open=${id}`)), ticket)])
+  expect(question.type()).toBe('beforeunload')
+  await question.dismiss()
+  await expect(heading(page, 'The unsaved project')).toBeVisible()
+  await expect(page.getByRole('complementary').getByText('Not on the disk yet').first()).toBeVisible()
+  // The ticket is not spent: the user can still go.
+  await page.unroute(files)
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.reload()
+  await shows(page, 'The next project')
+})
+
+test('a board file that the user opens in a tab with a folder is still there after a reload, and the other tab keeps its folder', async ({ context, page }) => {
+  await launch(page, await project('left', 'The project that is left'))
+  await shows(page, 'The project that is left')
+  const other = await context.newPage()
+  await launch(other, await project('stays', 'The project that stays'))
+  await shows(other, 'The project that stays')
+  await page.getByLabel('Board file').setInputFiles(FIXTURE)
+  await shows(page, 'URL shortener: create and open a short link')
+  await page.reload()
+  await shows(page, 'URL shortener: create and open a short link')
+  await other.reload()
+  await shows(other, 'The project that stays')
+})
+
 test('a ticket that is no ticket leaves the address and is ignored', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (request) => asked.push(new URL(request.url()).pathname))
