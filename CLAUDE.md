@@ -12,18 +12,23 @@ The last section is for work on Anatomy itself.
 
 You need Node.js 24 or later, which includes npm.
 
-1. Clone this repository and open its folder, if you are not there yet.
-2. Run `npm install`.
-3. Run `npm run dev`.
-4. Tell the user to open http://127.0.0.1:5173 in their browser.
+1. Install the command once, with the install line in the section "Install" of `README.md`.
+   It adds the command `anatomy` to the terminal.
+2. Tell the user to open a terminal in the project and to run `anatomy` in the project folder.
+   It starts Anatomy if it is not running, and opens the project in the browser.
+   The user must run it, because a sandbox or an ssh session may not open a browser.
 
 The server listens on the loopback interface only.
 The local server has a bridge that reads and writes the `.anatomy` folder of the project, for the page it served and for nothing else.
 
-Tell the user to click **Open folder** and pick the project, or to paste its path when the browser has no folder picker.
-The user then clicks **Copy prompt**.
+The command opens the project folder for the user, so the user picks no folder.
+If the project has no board yet, the page says so, and the user clicks **Copy prompt**.
 It copies the first prompt and writes the agent files into `.anatomy/` in the project: `README.md`, the topics in `guide/`, `board.schema.json`, and `anatomy.mjs`.
-When the project has no board yet, the user can click **How to make a board** to read the steps.
+To read the steps first, the user clicks **How to make a board**.
+
+The command `anatomy` is not the board tool.
+The board tool is for you, and you run it in the project as `node .anatomy/anatomy.mjs`, followed by one of its commands.
+The file `docs/command.md` has the details of the command: which folder it opens, how to stop it, and what to do over ssh.
 
 ## Write a board
 
@@ -91,7 +96,9 @@ Never edit `.anatomy/layer.json` or `.anatomy/feedback.json`.
 They hold the working state of the user.
 
 Commit `.anatomy/board.json` with the code that it explains.
-Add `.anatomy/layer.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` to the `.gitignore` of the project.
+Add `.anatomy/layer.json`, `.anatomy/layer.backup.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json` to the `.gitignore` of the project.
+Older versions of Anatomy wrote `layer.backup.json`.
+The folder `.anatomy/kept/` ignores itself, so it needs no line.
 Tell the user before you change their `.gitignore`.
 
 ## Rules
@@ -108,6 +115,17 @@ Tell the user before you change their `.gitignore`.
 Do this only when the user asks you to change Anatomy.
 The commands are in the table "Working on Anatomy" in `README.md`, and the coding standards are in `CONTRIBUTING.md`.
 Decisions that are costly to reverse are in `docs/adr/`.
+
+To run Anatomy from the source:
+
+1. Clone this repository and open its folder, if you are not there yet.
+2. Run `npm install`.
+3. Run `npm run dev`.
+4. Open http://127.0.0.1:5173 in a browser.
+
+The dev server is not the `anatomy` command.
+It runs on port 5173 and serves the source of the repository.
+Users of Anatomy never need it.
 
 - `docs/authoring-guide.md` holds the rules for writing a board.
   It is the one source of the topics in `.anatomy/guide/`: `src/cli/topics.ts` splits it at its `##` headings, and a test fails when a heading has no topic.
