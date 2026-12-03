@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { clone, refundBoard } from '../layer/testBoards'
-import { emptyLayer, serializeLayer, type Layer, type Mark } from '../layer/model'
+import { emptyLayer, LAYER_LIMITS, serializeLayer, type Layer, type Mark, type Note } from '../layer/model'
 import { layoutStamp } from '../layer/fingerprint'
 import { readLayer } from '../layer/upgrade'
 import { HISTORY_LIMIT } from './history'
@@ -387,5 +387,147 @@ describe('reducer: scenarios', () => {
       state = run(state, { type: 'linkDeleted', id: 'link-bbbbbb' })
       expect(state.selection).toBeUndefined()
     })
+  })
+})
+
+describe('reducer: a layer that a save merged', () => {
+  const [card] = refundBoard().components
+  const move = (x: number): Action => ({ type: 'cardsMoved', positions: { [card!.id]: { x, y: 0 } } })
+  const add = (id: string, text: string): Action => ({ type: 'noteAdded', kind: 'note', text, target: { type: 'board' }, id, now })
+  const edit = (id: string, text: string): Action => ({ type: 'noteEdited', id, text, now })
+  const texts = (state: AppState) => state.layer!.notes.map((n) => n.text)
+  /** What another window made of this layer. */
+  const changed = (layer: Layer, ...notes: Note[]): Layer => ({
+    ...layer,
+    notes: [...layer.notes.filter((n) => !notes.some((x) => x.id === n.id)), ...notes],
+  })
+  const noteOf = (id: string, text: string): Note => ({
+    id,
+    kind: 'note',
+    text,
+    target: { type: 'board' },
+    targetFingerprint: 'f',
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+  })
+  const start = () => run(opened(), add('note-aaaaaa', 'v1'))
+
+  it('gets the notes of the other window, and an undo after it keeps them', () => {
+    const state = run(start(), move(10))
+    const theirs = changed(state.layer!, noteOf('note-theirs', 'theirs'))
+    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs })
+    expect(texts(merged)).toEqual(['v1', 'theirs'])
+    expect(merged.history.past).toHaveLength(state.history.past.length)
+    const undone = reducer(merged, { type: 'undo' })
+    expect(undone.layer!.positions[card!.id]).toBeUndefined()
+    expect(texts(undone)).toEqual(['v1', 'theirs'])
+    // Only the user's own step is taken back, never the other window's note.
+    expect(texts(reducer(undone, { type: 'undo' }))).toEqual(['theirs'])
+    expect(texts(run(undone, { type: 'undo' }, { type: 'redo' }, { type: 'redo' }))).toEqual(['v1', 'theirs'])
+  })
+
+  it('does not bring back by redo what the other window deleted', () => {
+    const state = run(start(), move(10), { type: 'undo' })
+    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: { ...state.layer!, notes: [] } })
+    expect(texts(merged)).toEqual([])
+    const redone = reducer(merged, { type: 'redo' })
+    expect(texts(redone)).toEqual([])
+    expect(redone.layer!.positions[card!.id]).toEqual({ x: 10, y: 0 })
+  })
+
+  it('keeps the words of this page when both changed one note, also after an undo of something else', () => {
+    const base = start()
+    const state = run(base, edit('note-aaaaaa', 'v2'), move(10))
+    const merged = reducer(state, { type: 'layerMerged', base: base.layer, theirs: changed(base.layer!, noteOf('note-aaaaaa', 'w')) })
+    expect(texts(merged)).toEqual(['v2'])
+    expect(texts(reducer(merged, { type: 'undo' }))).toEqual(['v2'])
+  })
+
+  it('does not write an old text of a note by undo over the words the other window wrote since', () => {
+    const state = run(start(), edit('note-aaaaaa', 'v2'))
+    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: changed(state.layer!, noteOf('note-aaaaaa', 'v3')) })
+    expect(texts(merged)).toEqual(['v3'])
+    expect(texts(reducer(merged, { type: 'undo' }))).toEqual(['v3'])
+  })
+
+  it('keeps aside a version whose words an edit of this page replaced while the save ran', () => {
+    const base = start()
+    const theirs = changed(base.layer!, noteOf('note-aaaaaa', 'w'))
+    const state = run(base, edit('note-aaaaaa', 'v2'))
+    const merged = reducer(state, { type: 'layerMerged', base: base.layer, theirs })
+    expect(texts(merged)).toEqual(['v2'])
+    expect(merged.toKeep).toEqual([theirs])
+    const other = changed(base.layer!, noteOf('note-aaaaaa', 'x'))
+    const twice = reducer(merged, { type: 'layerMerged', base: base.layer, theirs: other })
+    expect(twice.toKeep).toEqual([theirs, other])
+    // Once the copies are on the disk, nothing waits any more. A version that arrived meanwhile still does.
+    expect(reducer(twice, { type: 'copiesKept', layers: [theirs] }).toKeep).toEqual([other])
+    const done = reducer(twice, { type: 'copiesKept', layers: [theirs, other] })
+    expect(done).not.toHaveProperty('toKeep')
+    expect(reducer(done, { type: 'copiesKept', layers: [theirs] })).toBe(done)
+  })
+
+  it('keeps nothing aside when the page has every word of it', () => {
+    const state = start()
+    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: changed(state.layer!, noteOf('note-theirs', 'theirs')) })
+    expect(merged).not.toHaveProperty('toKeep')
+  })
+
+  it('keeps its own layer, and theirs aside, when both do not fit in one', () => {
+    const many = (prefix: string): Note[] => Array.from({ length: LAYER_LIMITS.notes }, (_, i) => noteOf(`note-${prefix}${i}`, `${prefix} ${i}`))
+    const state = { ...opened(), layer: { ...opened().layer!, notes: many('mine') } }
+    const theirs = { ...state.layer, notes: many('theirs') }
+    const merged = reducer(state, { type: 'layerMerged', base: undefined, theirs })
+    expect(merged.layer).toBe(state.layer)
+    expect(merged.toKeep).toEqual([theirs])
+  })
+
+  it('clears the undo steps when one of them does not fit with the notes of the other window', () => {
+    const full = Array.from({ length: LAYER_LIMITS.notes }, (_, i) => noteOf(`note-mine${i}`, `mine ${i}`))
+    const before = { ...opened().layer!, notes: full }
+    const state: AppState = { ...opened(), layer: { ...before, notes: [] }, history: { past: [before], future: [] } }
+    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: changed(state.layer!, noteOf('note-theirs', 'theirs')) })
+    expect(texts(merged)).toEqual(['theirs'])
+    expect(merged.history).toEqual({ past: [], future: [] })
+  })
+
+  it('waits for its copies also when a new revision of the board opens', () => {
+    const base = start()
+    const theirs = changed(base.layer!, noteOf('note-aaaaaa', 'w'))
+    const state = run(base, edit('note-aaaaaa', 'v2'), { type: 'layerMerged', base: base.layer, theirs })
+    const next = { ...clone(refundBoard()), revision: 2 }
+    expect(reducer(state, { type: 'boardOpened', board: next, warnings: [] }).toKeep).toEqual([theirs])
+    expect(reducer(state, { type: 'boardOpened', board: { ...next, id: 'another-board' }, warnings: [] })).not.toHaveProperty('toKeep')
+  })
+
+  it('drops a selection that the other window deleted', () => {
+    const box: Mark = { id: 'mark-aaaaaa', createdAt: now.toISOString(), kind: 'rect', x: 0, y: 0, width: 50, height: 50 }
+    const state = run(start(), { type: 'markAdded', mark: box }, { type: 'select', selection: { type: 'mark', id: box.id } })
+    const merged = reducer(state, { type: 'layerMerged', base: state.layer, theirs: { ...state.layer!, marks: [] } })
+    expect(merged).not.toHaveProperty('selection')
+  })
+
+  it('does nothing without a board, or for a layer of another board', () => {
+    const state = start()
+    expect(reducer(initialState, { type: 'layerMerged', base: undefined, theirs: emptyLayer('refund-approval') })).toBe(initialState)
+    expect(reducer(state, { type: 'layerMerged', base: undefined, theirs: emptyLayer('another-board') })).toBe(state)
+  })
+})
+
+describe('reducer: notices', () => {
+  const said = (state: AppState) => state.warnings.map((w) => w.message)
+  const say = (message: string): Action => ({ type: 'noticeShown', message })
+  const also = (message: string): Action => ({ type: 'noticeShown', message, also: true })
+
+  it('adds a notice to the ones that are shown, once', () => {
+    expect(said(run(opened(), say('one'), also('two'), also('two')))).toEqual(['one', 'two'])
+    expect(said(run(opened(), also('two'), say('one')))).toEqual(['one'])
+  })
+
+  it('takes back one notice, and leaves the others', () => {
+    const state = run(opened(), also('one'), also('two'))
+    expect(said(reducer(state, { type: 'dismissWarnings', message: 'one' }))).toEqual(['two'])
+    expect(reducer(state, { type: 'dismissWarnings', message: 'three' })).toBe(state)
+    expect(said(reducer(state, { type: 'dismissWarnings' }))).toEqual([])
   })
 })

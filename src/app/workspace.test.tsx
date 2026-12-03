@@ -3,17 +3,29 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
-import { emptyLayer, serializeLayer } from '../layer/model'
+import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
-import { FILES, type Folder } from '../workspace/folder'
+import { copyFile, FILES, parkedFile, versionOfText, type FileName, type Folder, type FolderAccess } from '../workspace/folder'
+import type { BridgeEvents } from '../workspace/bridge'
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
 import { agentFiles, agentReadme, README_MARK } from './agentReadme'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import { openBoardFile } from '../test/openFile'
 import { AppStoreProvider } from './AppStoreProvider'
 import { Shell } from './Shell'
+import { AppStoreContext, createAppStore } from './store'
 import { WorkspaceProvider } from './workspace'
 import { useWorkspace } from './workspaceContext'
+
+/** The folder access of a page that looks for its own, and what it hears of the server. */
+const bridge = vi.hoisted(() => ({ access: undefined as FolderAccess | undefined, events: undefined as BridgeEvents | undefined }))
+vi.mock(import('../workspace/folder'), async (original) => ({
+  ...(await original()),
+  detectFolderAccess: (_ask, _win, _doc, events) => {
+    bridge.events = events
+    return bridge.access
+  },
+}))
 
 const refund = JSON.parse(refundRaw) as { title: string; components: { id: string; label: string }[] }
 const panel = () => within(screen.getByTestId('inspector'))
@@ -29,6 +41,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  bridge.access = undefined
   localStorage.clear()
   globalThis.indexedDB = new IDBFactory()
 })
@@ -58,6 +71,15 @@ async function addNote(text: string) {
 
 const MARKED = '<!-- Written by Anatomy, which replaces this file when the format changes. Delete this line to keep your own version. -->\n\n'
 
+/** A promise that a test ends. */
+function gated() {
+  let resolve = () => {}
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
 /** A button that opens the folder the access picks next, as the open menu does while a board is open. */
 function PickAgain() {
   const { openFolder } = useWorkspace()
@@ -73,6 +95,15 @@ function appWithPicker(access: ReturnType<typeof memoryFolderAccess>) {
       </WorkspaceProvider>
     </AppStoreProvider>,
   )
+}
+
+/** The server of a folder stops when its layer is read. */
+function stopsAtLayer(folder: Folder) {
+  const working = folder.read.bind(folder)
+  vi.spyOn(folder, 'read').mockImplementation((name) => {
+    if (name === FILES.layer) return Promise.reject(new StorageError('stopped', 'Anatomy stopped.'))
+    return working(name)
+  })
 }
 
 const otherBoard = JSON.stringify({ ...JSON.parse(refundRaw), id: 'other-board', title: 'Another board' })
@@ -96,31 +127,50 @@ describe('folder mode with a file that is too large', () => {
     }
   })
 
-  it('does not write the open board layer into a folder whose layer is far over the limit, and keeps that file', async () => {
+  it('opens the board of a folder whose layer is far over the limit, keeps that file, and stays unsaved', async () => {
+    const folder = repo({ [FILES.board]: refundRaw, [FILES.layer]: 'x'.repeat(17_000_000) })
+    const read = vi.spyOn(folder, 'read')
+    app(memoryFolderAccess(folder))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await opened()
+    expect(await screen.findByText('Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.')).toBeInTheDocument()
+    await addNote('Only in this page')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
+    await expect(read.mock.results.find((_, n) => read.mock.calls[n]![0] === FILES.layer)!.value).rejects.toMatchObject({ name: 'FileTooLargeError' })
+    expect(folder.files.get(FILES.layer)?.text).toBe('x'.repeat(17_000_000))
+    expect(asksToStay()).toBe(true)
+    // Somebody puts a file there that can be read. The page merges with it.
+    folder.files.delete(FILES.layer)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(layerOf(folder)?.notes.map((n) => n.text)).toEqual(['Only in this page']))
+  })
+
+  it('does not write the open board layer into a folder that stops while its layer is read, and keeps that file', async () => {
     const first = repo()
-    const second = repo({ [FILES.board]: otherBoard, [FILES.layer]: 'x'.repeat(17_000_000) })
+    const kept = serializeLayer(emptyLayer('other-board'))
+    const second = repo({ [FILES.board]: otherBoard, [FILES.layer]: kept })
     const access = memoryFolderAccess(first)
     appWithPicker(access)
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     await addNote('Belongs to the first board')
     await waitFor(() => expect(layerOf(first)?.notes).toHaveLength(1), { timeout: 10_000 })
-    const read = vi.spyOn(second, 'read')
+    stopsAtLayer(second)
 
     access.pick = async () => second
     fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
     expect(await screen.findByText(/could not read layer\.json in shop/)).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 1500))
-    await expect(read.mock.results.find((_, n) => read.mock.calls[n]![0] === FILES.layer)!.value).rejects.toMatchObject({ name: 'FileTooLargeError' })
-    expect(second.files.get(FILES.layer)?.text).toBe('x'.repeat(17_000_000))
-    expect(second.files.has(FILES.layerBackup)).toBe(false)
+    expect(second.files.get(FILES.layer)?.text).toBe(kept)
+    expect([...second.files.keys()]).toEqual([FILES.board, FILES.layer])
   })
 
   it('keeps watching the open folder when the next folder cannot be opened', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const first = repo()
-      const second = repo({ [FILES.board]: otherBoard, [FILES.layer]: 'x'.repeat(17_000_000) })
+      const second = repo({ [FILES.board]: otherBoard })
+      stopsAtLayer(second)
       const access = memoryFolderAccess(first)
       appWithPicker(access)
       fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
@@ -460,7 +510,7 @@ describe('folder mode', () => {
     }
   })
 
-  it('opens a layer from a later version without the fields it does not know, and keeps the whole file as a backup once', async () => {
+  it('opens a layer from a later version without the fields it does not know, and keeps the whole file as a copy', async () => {
     const at = '2026-01-01T00:00:00.000Z'
     const later = {
       format: 'anatomy-layer',
@@ -493,17 +543,19 @@ describe('folder mode', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Written by a later version')).toBeInTheDocument()
-    expect(folder.files.get(FILES.layerBackup)?.text).toBe(text)
-    expect(await screen.findByText(/newer version of Anatomy was kept in layer\.backup\.json/)).toBeInTheDocument()
+    const copy = copyFile(await versionOfText(text))
+    expect(folder.files.get(copy)?.text).toBe(text)
+    expect(await screen.findByText(`Some saved work is from a newer version of Anatomy. It was kept as ${copy}.`)).toBeInTheDocument()
   })
 
-  it('keeps a layer file it cannot read as a backup and starts a new one', async () => {
+  it('keeps a layer file that is no layer as a copy and starts a new one', async () => {
     const folder: Folder & { files: Map<string, MemoryFile> } = repo({ [FILES.board]: refundRaw, [FILES.layer]: '{ not json' })
     app(memoryFolderAccess(folder))
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
-    expect(folder.files.get(FILES.layerBackup)?.text).toBe('{ not json')
-    expect(await screen.findByText(/kept as layer.backup.json/)).toBeInTheDocument()
+    const copy = copyFile(await versionOfText('{ not json'))
+    expect(folder.files.get(copy)?.text).toBe('{ not json')
+    expect(await screen.findByText(`layer.json could not be read, so it was kept as ${copy} and a new one starts.`)).toBeInTheDocument()
   })
 })
 
@@ -638,7 +690,9 @@ describe('leaving with work that is not saved', () => {
     await addNote('Written on the way out')
     write.mockClear()
     expect(asksToStay()).toBe(true)
-    expect(write).toHaveBeenCalledWith(FILES.layer, expect.stringContaining('Written on the way out'))
+    expect(write).toHaveBeenCalledWith(FILES.layer, expect.stringContaining('Written on the way out'), {
+      ifVersion: await versionOfText(folder.files.get(FILES.layer)!.text),
+    })
     await waitFor(() => expect(asksToStay()).toBe(false))
   })
 
@@ -658,23 +712,49 @@ describe('leaving with work that is not saved', () => {
   })
 })
 
-describe('a layer file that changed while the page could not save', () => {
+describe('a layer file that somebody else writes', () => {
+  const NOTHING = { ...emptyLayer((JSON.parse(refundRaw) as { id: string }).id) }
+  const at = '2026-01-01T00:00:00.000Z'
+  const noteOf = (text: string, id: string) =>
+    ({ id, kind: 'note', text, target: { type: 'board' }, targetFingerprint: 'x', createdAt: at, updatedAt: at }) as const
   const mine = (folder: ReturnType<typeof repo>) => layerOf(folder)?.notes.map((n) => n.text)
-  const notice = () => screen.queryByText('layer.json changed on disk. The other version is in layer.backup.json.')
+  const onPage = (text: string) => within(panel().getByRole('region', { name: 'Notes' })).queryByText(text)
   const saved = () => waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
+  const put = (folder: ReturnType<typeof repo>, name: FileName, text: string) => folder.files.set(name, { text, lastModified: 5 })
+  /** Another window adds to the layer in the folder. */
+  const addThere = (folder: ReturnType<typeof repo>, change: (layer: Layer) => Layer) =>
+    put(folder, FILES.layer, serializeLayer(change(JSON.parse(folder.files.get(FILES.layer)!.text) as Layer)))
+  const plus = (text: string, id: string) => (layer: Layer) => ({ ...layer, notes: [...layer.notes, noteOf(text, id)] })
+  const bad = '{ not json'
+  const copyOf = async (text: string) => copyFile(await versionOfText(text))
+  const notice = async () => screen.queryByText(`layer.json could not be read, so it was kept as ${await copyOf(bad)} and a new one starts.`)
 
-  /** A folder with a saved layer, and a page whose next save of it fails until `heal`. */
-  async function failing() {
-    const folder = repo()
-    app(memoryFolderAccess(folder))
+  async function page(folder = repo()) {
+    const store = createAppStore()
+    const access = memoryFolderAccess(folder)
+    render(
+      <AppStoreContext.Provider value={store}>
+        <WorkspaceProvider folderAccess={access}>
+          <Shell />
+          <PickAgain />
+        </WorkspaceProvider>
+      </AppStoreContext.Provider>,
+    )
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     await saved()
+    return { folder, access, ...store }
+  }
+
+  /** A folder with a saved layer, and a page whose next save of it fails until `heal`. */
+  async function failing(on?: ReturnType<typeof repo>) {
+    const opened = await page(on)
+    const { folder } = opened
     const working = folder.write.bind(folder)
     const broken = new Set<string>([FILES.layer])
-    folder.write = async (name, text) => {
+    folder.write = async (name, text, options) => {
       if (broken.has(name)) throw new Error('disk full')
-      return working(name, text)
+      return working(name, text, options)
     }
     await addNote('Kept in the page')
     await screen.findByRole('alert')
@@ -683,97 +763,158 @@ describe('a layer file that changed while the page could not save', () => {
       broken.clear()
       tryAgain()
     }
-    return { folder, working, broken, heal, tryAgain }
+    return { ...opened, working, broken, heal, tryAgain }
   }
 
-  it('is kept as a backup before the save that writes over it, and a notice says so once', async () => {
-    const { folder, working, heal } = await failing()
-    const other = JSON.stringify({ written: 'by another tab' })
-    await working(FILES.layer, other)
+  it('shows the notes of another window after the save that met them', async () => {
+    const { folder } = await page()
+    addThere(folder, plus('From the other window', 'note-theirs'))
+    await addNote('From this window')
+    await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['From the other window', 'From this window']))
+    await waitFor(() => expect(onPage('From the other window')).not.toBeNull())
+    expect(onPage('From this window')).not.toBeNull()
+    await saved()
+    expect([...folder.files.keys()].filter((name) => name.startsWith('kept/copy.'))).toEqual([])
+    // The next save has both, so it finds the version it knows.
+    const read = vi.spyOn(folder, 'read')
+    await addNote('And one more')
+    await waitFor(() => expect(mine(folder)).toHaveLength(3))
+    expect(read.mock.calls.some(([name]) => name === FILES.layer)).toBe(false)
+  })
+
+  it('never writes without what the save that runs merges, also when the page changed meanwhile', async () => {
+    const { folder, store, dispatch } = await page()
+    act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'v1', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
+    await waitFor(() => expect(mine(folder)).toEqual(['v1']))
+    await saved()
+    addThere(folder, (layer) => ({ ...plus('theirs', 'note-theirs')(layer), notes: [noteOf('w', 'note-aaaaaa'), noteOf('theirs', 'note-theirs')] }))
+
+    const gate = gated()
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+      if (name === FILES.layer && text.includes('theirs')) await gate.promise
+      return working(name, text, options)
+    })
+    await addNote('mine')
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+    // The save waits in the write of the merged layer. The user changes the note that the other window changed too.
+    act(() => dispatch({ type: 'noteEdited', id: 'note-aaaaaa', text: 'v2', now: new Date() }))
+    gate.resolve()
+    await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['mine', 'theirs', 'v2']))
+    await saved()
+
+    const calls = write.mock.calls.slice(2)
+    expect(calls).toHaveLength(2)
+    // The version that this page replaced is a copy before the save that drops it, and that save has the rest of it.
+    expect(calls[0]![0]).toMatch(/^kept\/copy\./)
+    expect((JSON.parse(calls[0]![1]) as Layer).notes.map((n) => n.text).toSorted()).toEqual(['mine', 'theirs', 'w'])
+    expect(calls[1]![0]).toBe(FILES.layer)
+    expect(store.getState()).not.toHaveProperty('toKeep')
+    expect(await screen.findByText(`Another window changed the same notes. Its version was kept as ${calls[0]![0]}.`)).toBeInTheDocument()
+  })
+
+  it('saves nothing while the copy it owes cannot be written, and both once it can', async () => {
+    const { folder, store, dispatch } = await page()
+    act(() => dispatch({ type: 'noteAdded', kind: 'note', text: 'v2', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
+    await waitFor(() => expect(mine(folder)).toEqual(['v2']))
+    const theirs: Layer = { ...NOTHING, notes: [noteOf('w', 'note-aaaaaa')] }
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation((name, text, options) => {
+      if (name.startsWith('kept/')) return Promise.reject(new Error('disk full'))
+      return working(name, text, options)
+    })
+    act(() => dispatch({ type: 'layerMerged', base: NOTHING, theirs }))
+    await addNote('mine')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
+    expect(mine(folder)).toEqual(['v2'])
+    write.mockRestore()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(mine(folder)).toEqual(['v2', 'mine']))
+    expect(folder.files.get(await copyOf(serializeLayer(theirs)))?.text).toBe(serializeLayer(theirs))
+    expect(store.getState()).not.toHaveProperty('toKeep')
+  })
+
+  it('keeps both windows when the page opened another board while the save merged', async () => {
+    const { folder } = await page()
+    addThere(folder, plus('theirs', 'note-theirs'))
+    const gate = gated()
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+      if (name === FILES.layer && text.includes('theirs')) await gate.promise
+      return working(name, text, options)
+    })
+    await addNote('mine')
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+    await addNote('late')
+    act(() => {
+      openBoardFile(otherBoard, 'other.board.json')
+    })
+    await panel().findByRole('heading', { name: 'Another board' })
+    gate.resolve()
+    await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['late', 'mine', 'theirs']))
+  })
+
+  it('is kept as a copy before the save that writes over it, and a notice says so once', async () => {
+    const { folder, heal } = await failing()
+    put(folder, FILES.layer, bad)
     heal()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
-    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
-    await waitFor(() => expect(notice()).not.toBeNull())
+    expect(folder.files.get(await copyOf(bad))?.text).toBe(bad)
+    await waitFor(async () => expect(await notice()).not.toBeNull())
     // The next save is an ordinary one: it does not look at the file first.
     await saved()
     const read = vi.spyOn(folder, 'read')
     await addNote('And one more')
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page', 'And one more']))
     expect(read.mock.calls.some(([name]) => name === FILES.layer)).toBe(false)
-    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
   })
 
-  it('writes no backup when the file did not change', async () => {
+  it.each([
+    ['did not change', () => {}],
+    ['is gone', (folder: ReturnType<typeof repo>) => void folder.files.delete(FILES.layer)],
+  ])('writes no copy when the file %s', async (_, change) => {
     const { folder, heal } = await failing()
+    change(folder)
     heal()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
-    expect(folder.files.has(FILES.layerBackup)).toBe(false)
-    expect(notice()).toBeNull()
+    expect([...folder.files.keys()].some((name) => name.startsWith('kept/'))).toBe(false)
+    expect(await notice()).toBeNull()
   })
 
-  it('writes no backup when the file is gone', async () => {
-    const { folder, heal } = await failing()
-    folder.files.delete(FILES.layer)
-    heal()
-    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
-    expect(folder.files.has(FILES.layerBackup)).toBe(false)
-    expect(notice()).toBeNull()
-  })
-
-  it('leaves the file alone and stays unsaved while the backup cannot be written', async () => {
-    const { folder, working, broken, heal, tryAgain } = await failing()
-    const other = JSON.stringify({ written: 'by another tab' })
-    await working(FILES.layer, other)
+  it('leaves the file alone and stays unsaved while the copy cannot be written', async () => {
+    const { folder, broken, heal, tryAgain } = await failing()
+    put(folder, FILES.layer, bad)
     broken.delete(FILES.layer)
-    broken.add(FILES.layerBackup)
+    broken.add(await copyOf(bad))
     tryAgain()
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
-    expect(folder.files.get(FILES.layer)?.text).toBe(other)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.'))
+    expect(folder.files.get(FILES.layer)?.text).toBe(bad)
     heal()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
-    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
+    expect(folder.files.get(await copyOf(bad))?.text).toBe(bad)
   })
 
-  it('is named by the notice when the backup was written and the save failed again, and is not kept twice', async () => {
-    const { folder, working, tryAgain, heal } = await failing()
-    const other = JSON.stringify({ written: 'by another tab' })
-    await working(FILES.layer, other)
-    tryAgain()
-    await waitFor(() => expect(notice()).not.toBeNull())
-    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
-    expect(folder.files.get(FILES.layer)?.text).toBe(other)
-    expect(document.querySelector('[data-save-state="saved"]')).toBeNull()
-    folder.files.delete(FILES.layerBackup)
-    heal()
-    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
-    expect(folder.files.has(FILES.layerBackup)).toBe(false)
-  })
-
-  /** A page whose next save keeps a backup and then waits in the write of the layer until `release`. */
+  /** A page whose next save keeps a copy and then waits in the write of the layer until `release`. */
   async function hanging() {
     const { folder, working, broken, tryAgain } = await failing()
-    const other = JSON.stringify({ written: 'by another tab' })
-    await working(FILES.layer, other)
+    put(folder, FILES.layer, bad)
     broken.clear()
-    let release = () => {}
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text) => {
-      if (name === FILES.layer) await gate
-      return working(name, text)
+    const gate = gated()
+    let layers = 0
+    vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+      if (name === FILES.layer && ++layers === 2) await gate.promise
+      return working(name, text, options)
     })
     tryAgain()
-    await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.stringContaining('Kept in the page')))
-    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
-    expect(folder.files.get(FILES.layer)?.text).toBe(other)
-    return { folder, release }
+    await waitFor(() => expect(layers).toBe(2))
+    expect(folder.files.get(await copyOf(bad))?.text).toBe(bad)
+    expect(folder.files.get(FILES.layer)?.text).toBe(bad)
+    return { folder, release: gate.resolve }
   }
 
-  it('is named by the notice while the save that follows the backup still waits', async () => {
+  it('is named by the notice while the save that follows the copy still waits', async () => {
     const { folder, release } = await hanging()
-    await waitFor(() => expect(notice()).not.toBeNull())
+    await waitFor(async () => expect(await notice()).not.toBeNull())
     release()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
   })
@@ -787,12 +928,12 @@ describe('a layer file that changed while the page could not save', () => {
     })
     const warning = () => screen.queryByText(/names the lesson "no-such-lesson"/)
     await waitFor(() => expect(warning()).not.toBeNull())
-    expect(notice()).toBeNull()
+    expect(await notice()).toBeNull()
     release()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
     // The new board is saved after the write that waited, so everything that write says was said by now.
     await saved()
-    expect(notice()).toBeNull()
+    expect(await notice()).toBeNull()
     expect(warning()).not.toBeNull()
   })
 
@@ -806,41 +947,114 @@ describe('a layer file that changed while the page could not save', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
   })
 
-  it('is the file it opened when the first save fails, so the next save writes no backup', async () => {
-    const before = serializeLayer(emptyLayer((JSON.parse(refundRaw) as { id: string }).id))
-    const folder = repo({ [FILES.board]: refundRaw, [FILES.layer]: before })
-    const working = folder.write.bind(folder)
-    const write = vi.spyOn(folder, 'write').mockImplementation((name, text) => {
-      if (name === FILES.layer) return Promise.reject(new Error('disk full'))
-      return working(name, text)
+  it('says that another program keeps changing the file, and saves when it stops', async () => {
+    const { folder, working, broken, tryAgain } = await failing()
+    broken.clear()
+    let n = 0
+    const write = vi.spyOn(folder, 'write').mockImplementation((name, text, options) => {
+      if (name === FILES.layer) addThere(folder, plus(`there ${++n}`, `note-there${n}`))
+      return working(name, text, options)
     })
-    app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
-    await opened()
-    await addNote('Kept in the page')
-    await screen.findByRole('alert')
-    expect(folder.files.get(FILES.layer)?.text).toBe(before)
+    tryAgain()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Another program keeps changing layer.json.'))
     write.mockImplementation(working)
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
-    await saved()
-    expect(folder.files.has(FILES.layerBackup)).toBe(false)
-    expect(notice()).toBeNull()
+    tryAgain()
+    await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['Kept in the page', 'there 1', 'there 2', 'there 3']))
   })
 
-  it('stays unsaved while the file cannot be read', async () => {
-    const { folder, working, broken, tryAgain } = await failing()
-    const other = JSON.stringify({ written: 'by another tab' })
-    await working(FILES.layer, other)
+  it('stays unsaved while the file cannot be read, and merges with it when it can', async () => {
+    const { folder, broken, tryAgain } = await failing()
+    addThere(folder, plus('theirs', 'note-theirs'))
+    const there = folder.files.get(FILES.layer)?.text
     broken.clear()
     const read = vi.spyOn(folder, 'read').mockRejectedValue(new DOMException('no', 'NotReadableError'))
     tryAgain()
     await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
-    expect(folder.files.get(FILES.layer)?.text).toBe(other)
+    expect(await screen.findByText('Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.'))
+    expect(folder.files.get(FILES.layer)?.text).toBe(there)
     read.mockRestore()
     tryAgain()
-    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
-    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
+    await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['Kept in the page', 'theirs']))
+  })
+
+  it('shows every notice of an open, next to the warnings of the board', async () => {
+    const board = JSON.parse(refundRaw) as { components: { lesson?: string }[] }
+    board.components[0]!.lesson = 'no-such-lesson'
+    const parked = serializeLayer({ ...NOTHING, notes: [noteOf('parked', 'note-aaaaaa')] })
+    const live = JSON.stringify({ ...NOTHING, notes: [noteOf('live', 'note-aaaaaa')], somethingNew: 1 })
+    await page(repo({ [FILES.board]: JSON.stringify(board), [FILES.layer]: live, [parkedFile(NOTHING.boardId)]: parked }))
+    expect(screen.getByText(/names the lesson "no-such-lesson"/)).toBeInTheDocument()
+    expect(screen.getByText(/Some saved work is from a newer version of Anatomy/)).toBeInTheDocument()
+    expect(screen.getByText(/Another window changed the same notes/)).toBeInTheDocument()
+  })
+
+  it('a server that stops and comes back leaves the notice of a copy', async () => {
+    const folder = repo({ [FILES.board]: refundRaw, [FILES.layer]: bad })
+    bridge.access = memoryFolderAccess(folder)
+    render(
+      <AppStoreProvider>
+        <WorkspaceProvider>
+          <Shell />
+        </WorkspaceProvider>
+      </AppStoreProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await opened()
+    const stopped = () => screen.queryByText('Anatomy stopped. Start it again and keep this page open.')
+    await waitFor(async () => expect(await notice()).not.toBeNull())
+    act(() => bridge.events!.stopped())
+    await waitFor(() => expect(stopped()).not.toBeNull())
+    expect(await notice()).not.toBeNull()
+    act(() => bridge.events!.back())
+    await waitFor(() => expect(stopped()).toBeNull())
+    expect(await notice()).not.toBeNull()
+  })
+
+  describe('when the agent writes another board', () => {
+    const later = (raw: string, revision: number) => JSON.stringify({ ...(JSON.parse(raw) as object), revision })
+    const look = () => act(() => vi.advanceTimersByTimeAsync(6100))
+
+    it('keeps the notes of both boards, and they come back', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const { folder } = await page()
+        await addNote('On the first board')
+        await waitFor(() => expect(mine(folder)).toEqual(['On the first board']))
+        await folder.write(FILES.board, later(otherBoard, 2))
+        await look()
+        await panel().findByRole('heading', { name: 'Another board' })
+        expect(screen.getByText('The notes of the board that was here before are kept. They come back when that board does.')).toBeInTheDocument()
+        await addNote('On the second board')
+        await waitFor(() => expect(mine(folder)).toEqual(['On the second board']))
+        await folder.write(FILES.board, later(refundRaw, 3))
+        await look()
+        await opened()
+        expect(onPage('On the first board')).not.toBeNull()
+        expect(onPage('On the second board')).toBeNull()
+        await folder.write(FILES.board, later(otherBoard, 4))
+        await look()
+        await panel().findByRole('heading', { name: 'Another board' })
+        expect(onPage('On the second board')).not.toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('stays with the notes that are not saved, and opens the other board once they are', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const { folder, heal } = await failing()
+        await folder.write(FILES.board, later(otherBoard, 2))
+        await look()
+        expect(onPage('Kept in the page')).not.toBeNull()
+        heal()
+        await panel().findByRole('heading', { name: 'Another board' })
+        const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
+        expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })
