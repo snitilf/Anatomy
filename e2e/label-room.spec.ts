@@ -115,6 +115,8 @@ test.describe('labels and group names at every zoom', () => {
         await page.setViewportSize(size)
         await open(page, file)
         await settle(page)
+        // Every label of an example shows in its first view.
+        await expect(page.getByText(/\d+ labels? hidden/)).toHaveCount(0)
         let crossed = 0
         // The fit, then two steps in, which cover the label scales from the fit up to full size.
         for (let step = 0; step < 3; step++) {
