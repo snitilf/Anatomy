@@ -14,7 +14,7 @@ async function openExample(page: Page, title: string) {
   await page.getByRole('button', { name: title, exact: true }).click()
   await expect(page.locator('[data-detail]')).toBeAttached()
   const overview = page.getByTestId('overview')
-  if (await overview.isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
+  if (await overview.isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   // Between 760 and 1100 px the sidebar is a drawer that starts closed.
   const width = page.viewportSize()?.width ?? 0
   if (width > 760 && width < 1100) await showSidebar(page)
@@ -28,7 +28,7 @@ async function openStates(page: Page) {
   await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('[data-detail]')).toBeAttached()
   const overview = page.getByTestId('overview')
-  if (await overview.isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
+  if (await overview.isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
 }
 
 /**
@@ -420,7 +420,7 @@ test.describe('the other sidebar views read as Props rows', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('[data-detail]')).toBeAttached()
-    if (await page.getByTestId('overview').isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
+    if (await page.getByTestId('overview').isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   }
 
   const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })

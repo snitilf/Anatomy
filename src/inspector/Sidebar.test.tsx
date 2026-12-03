@@ -91,20 +91,27 @@ describe('the sidebar at mid width', () => {
     expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull()
   })
 
-  it('is live on the Overview when wide', () => {
+  it('is shut when the Overview comes to the front, live once it is opened there, and the Map keeps its own choice', () => {
     layout(false)
     mount()
+    expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeInTheDocument()
     act(() => ui.setViewState('overview'))
+    expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull()
+    act(() => ui.setSidebarOpen(true))
     expect(screen.getByRole('complementary', { name: 'Sidebar' })).not.toHaveAttribute('inert')
     act(() => ui.setViewState('map'))
     expect(screen.getByRole('complementary', { name: 'Sidebar' })).not.toHaveAttribute('inert')
+    act(() => ui.setViewState('overview'))
+    expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull()
   })
 
-  it('keeps the drawer open and live over the Overview at mid width', () => {
+  it('closes the drawer when the Overview comes to the front, and is live over it once it is opened there', () => {
     layout(true)
     mount()
     act(() => ui.setSidebarOpen(true))
     act(() => ui.setViewState('overview'))
+    expect(document.querySelector('aside[data-drawer]')).not.toHaveAttribute('data-open')
+    act(() => ui.setSidebarOpen(true))
     const aside = document.querySelector('aside[data-drawer]')!
     expect(aside).toHaveAttribute('data-open')
     expect(aside).not.toHaveAttribute('inert')

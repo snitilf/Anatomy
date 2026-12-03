@@ -86,7 +86,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test(`axe finds no violation on the Overview, ${scheme} at ${size.width}`, async ({ page }) => {
       await openEveryState(page, scheme, size)
-      await page.getByRole('tab', { name: 'Overview' }).click()
+      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
       await expect(page.getByTestId('overview')).toBeVisible()
       expect(await scan(page, 'overview')).toEqual([])
     })
@@ -135,7 +135,7 @@ test('Skip to map is the first stop on the map and takes focus onto a card, and 
   await expect(skip).toBeInViewport()
   await page.keyboard.press('Enter')
   await expect(page.locator('.react-flow__node-card:focus')).toHaveCount(1)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(page.getByTestId('overview')).toBeVisible()
   await expect(skip).toHaveCount(0)
 })

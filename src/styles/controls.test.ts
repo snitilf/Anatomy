@@ -162,7 +162,7 @@ describe('surfaces that open at once', () => {
     expect(rule.slice(0, rule.indexOf('{', rule.indexOf('{') + 1))).toContain('*::backdrop')
   })
 
-  it.each(['src/app/BoardCrumbs.tsx', 'src/app/SettingsMenu.tsx', 'src/app/SendMenu.tsx', 'src/app/OpenMenu.tsx'])(
+  it.each(['src/app/SettingsMenu.tsx', 'src/app/SendMenu.tsx', 'src/app/OpenMenu.tsx'])(
     'opens the menu of %s 4px under its button, so it does not land on the top line of the page',
     (file) => {
       expect(readFileSync(resolve(process.cwd(), file), 'utf8').match(/sideOffset=\{\d+\}/g)).toEqual(['sideOffset={4}'])

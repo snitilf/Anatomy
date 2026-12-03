@@ -32,7 +32,7 @@ test('an item shows the same glyph on the map, in the sidebar, in Send, and on t
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
   await expect(glyphOf(popover.getByText(/sent before that has no answer yet/))).toHaveAttribute('data-state', 'sent')
   await page.keyboard.press('Escape')
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   const overview = page.getByTestId('overview')
   await expect(glyphOf(overview.locator('[data-row="part:visitor-browser"]'))).toHaveAttribute('data-state', 'sent')
 
@@ -50,7 +50,7 @@ for (const { part, state, text } of NOTE_STATES) {
     const badge = page.locator(`.react-flow__node-card[data-id="${part}"]`).getByRole('img', { name: /from you/ })
     await expect(glyphOf(badge)).toHaveAttribute('data-state', state)
     await expect(glyphOf(sidebar.getByRole('button', { name: new RegExp(text) }))).toHaveAttribute('data-state', state)
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     const label = page.getByTestId('overview').locator(`[data-row="part:${part}"]`)
     await expect(glyphOf(label)).toHaveAttribute('data-state', state)
   })
@@ -63,7 +63,7 @@ test('a note whose part was removed, and a broken link, show the relink glyph in
   if (await showAll.count()) await showAll.click()
   await expect(glyphOf(sidebar.getByRole('button', { name: new RegExp(RELINK_TEXT) }))).toHaveAttribute('data-state', 'relinking')
   await expect(glyphOf(sidebar.getByRole('button', { name: /Broken link/ }))).toHaveAttribute('data-state', 'relinking')
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   const needs = page.getByTestId('overview').getByRole('region', { name: 'Needs you' }).or(page.getByTestId('overview').locator('[data-section="needs"]'))
   await expect(needs.locator('svg[data-state="relinking"]')).toHaveCount(1)
   await expect(needs.locator('svg[data-state="outdated"]')).toHaveCount(1)
@@ -145,9 +145,9 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   await popover.getByRole('button', { name: 'Show' }).click()
   await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Left out')
 
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(overview()).toContainText('2 items not sent')
-  await page.getByRole('tab', { name: 'Map' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
 
   // A note on the stroke gives it a meaning, so it is sent: all three numbers read 3.
   await sidebar.getByRole('textbox', { name: 'Note' }).fill('A sketch of a cache')
@@ -159,6 +159,6 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
     .click()
   await expect(sidebar.getByRole('button', { name: 'Yours 3' })).toBeVisible()
   await expect(sidebar.getByRole('button', { name: /A sketch of a cache/ }).locator('svg[data-state="unsent"]')).toHaveCount(1)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(overview()).toContainText('3 items not sent')
 })

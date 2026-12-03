@@ -12,7 +12,7 @@ export interface Trail {
 }
 
 /**
- * The segments after the board in the top bar: where the selection sits. Nothing for the board itself, a drawing,
+ * The trail in the top bar, after the name of the board and the places: where the selection sits. Nothing for the board itself, a drawing,
  * or something that is no longer on the board.
  */
 export function trailOf(board: Board, layer: Layer | undefined, selection: Selection | undefined): Trail | undefined {

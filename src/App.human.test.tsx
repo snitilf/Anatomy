@@ -13,6 +13,7 @@ import { openBoardFile } from './test/openFile'
 import { press } from './test/press'
 import { ITEM_STATES, STATE_MEANING, STATE_WORD } from './status/state'
 import { mapLoaded } from './test/mapLoaded'
+import { boardMenu } from './test/boardMenu'
 
 // A test can make saving fail by setting this. The store itself stays the real one.
 const failing = vi.hoisted(() => ({ on: false }))
@@ -87,8 +88,8 @@ function positionOf(stored: { layer?: unknown } | undefined, id: string): { x: n
 }
 const flow = () => within(screen.getByTestId('inspector')).getByRole('region', { name: 'Connections' })
 const panel = () => within(screen.getByTestId('inspector'))
-/** The board segment of the top bar's crumb, which clears the selection. */
-const backToBoard = () => fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: /Refund approval/ }))
+/** The button after the selection trail in the top bar, which clears the selection. */
+const backToBoard = () => fireEvent.click(within(screen.getByRole('navigation', { name: 'Selection' })).getByRole('button', { name: 'Back to board' }))
 
 /** Picks a row in an open picker or the command menu. */
 async function pick(name: RegExp | string) {
@@ -370,7 +371,7 @@ describe('saving', () => {
     render(<App />)
     await loadRefund()
     await saved()
-    press(within(screen.getByRole('banner')).getByRole('button', { name: 'Local file' }))
+    press(boardMenu())
     const open = within(await screen.findByRole('dialog', { name: 'Open' }))
     expect(open.getByRole('heading', { name: 'Recent' })).toBeInTheDocument()
     fireEvent.click(open.getByRole('button', { name: `Delete ${refund.title}` }))

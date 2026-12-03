@@ -182,14 +182,17 @@ for (const win of WINDOWS) {
       await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true)
     })
 
-    test('the Overview keeps an open drawer, over the page, and the toggle closes it', async ({ page }) => {
+    test('the Overview starts with the drawer shut, the toggle opens it over the page, and the toggle closes it', async ({ page }) => {
       await open(page, HARNESS)
       await toggle(page).click()
       await expect(drawer(page)).toBeVisible()
-      await page.getByRole('tab', { name: 'Overview' }).click()
+      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
       await expect(page.getByTestId('overview')).toBeVisible()
+      await expect(drawer(page)).toBeHidden()
+      await toggle(page).click()
       await expect(drawer(page)).toBeVisible()
       await expect(drawer(page)).not.toHaveAttribute('inert')
+      await drawerRested(page)
       // The page keeps the whole panel, and the drawer floats over its right edge.
       const [pageBox, drawerBox] = await Promise.all([page.getByTestId('overview').boundingBox(), drawer(page).boundingBox()])
       expect(pageBox!.x + pageBox!.width).toBeGreaterThan(drawerBox!.x + 1)
@@ -200,7 +203,7 @@ for (const win of WINDOWS) {
 
     test('Escape closes the drawer over the Overview and gives focus back to the page', async ({ page }) => {
       await open(page, HARNESS)
-      await page.getByRole('tab', { name: 'Overview' }).click()
+      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
       await expect(page.getByTestId('overview')).toBeVisible()
       await page.keyboard.press(']')
       await expect(drawer(page)).toBeVisible()
@@ -213,7 +216,7 @@ for (const win of WINDOWS) {
 
     test('on the Overview a click on a row opens the drawer, the row keys leave it alone, and Escape closes it before it clears the row', async ({ page }) => {
       await open(page, HARNESS)
-      await page.getByRole('tab', { name: 'Overview' }).click()
+      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
       const overview = page.getByTestId('overview')
       await expect(overview).toBeVisible()
       await expect(drawer(page)).toBeHidden()

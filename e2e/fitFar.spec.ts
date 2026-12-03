@@ -8,10 +8,10 @@ const RP_LOOP = 'src/canvas/fixtures/rp-loop.board.json'
 
 test.use({ reducedMotion: 'reduce' })
 
-// At 390 px the loop board fits in the title level, and at 340 px in the far view, whose lines route around the cards.
+// In a 900x700 window the loop board fits in the title level, and in a 640x480 one in the far view, whose lines route around the cards.
 for (const size of [
-  { width: 390, height: 844, far: false },
-  { width: 340, height: 844, far: true },
+  { width: 900, height: 700, far: false },
+  { width: 640, height: 480, far: true },
   { width: 1440, height: 900, far: false },
 ]) {
   test(`Fit keeps every drawn line and card of the loop board inside the map at ${size.width}x${size.height}`, async ({ page }) => {
@@ -54,9 +54,11 @@ async function insideMap(page: Page) {
 }
 
 test('Fit frames the lines of the board that was opened last, not the one before', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 640, height: 480 })
   await open(page, 'e2e/fixtures/forty-parts.board.json')
   await page.getByLabel('Board file').setInputFiles(RP_LOOP)
+  // A board with no remembered view may open on the Overview; the fit is the map's.
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.getByRole('button', { name: 'Fit board' })).toBeVisible()
   await page.keyboard.press('Shift+1')
   let last = ''

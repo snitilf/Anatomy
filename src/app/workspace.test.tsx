@@ -17,6 +17,7 @@ import { Shell } from './Shell'
 import { AppStoreContext, createAppStore, useAppDispatch } from './store'
 import { WorkspaceProvider } from './workspace'
 import { useWorkspace } from './workspaceContext'
+import { boardMenu } from '../test/boardMenu'
 
 /** The folder access of a page that looks for its own, and what it hears of the server. */
 const bridge = vi.hoisted(() => ({ access: undefined as FolderAccess | undefined, events: undefined as BridgeEvents | undefined }))
@@ -432,8 +433,8 @@ describe('folder mode', () => {
     await addNote('Kept in the repository')
     await waitFor(() => expect(layerOf(folder)?.notes.map((n) => n.text)).toEqual(['Kept in the repository']), { timeout: 10_000 })
     await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
-    // The crumb names the folder.
-    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'shop' })).toBeInTheDocument()
+    // The name of the board says which folder it is in.
+    expect(boardMenu()).toHaveAttribute('aria-description', 'From shop')
     first.unmount()
 
     app(access)

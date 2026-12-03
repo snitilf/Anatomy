@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { CrumbButton } from './BoardCrumbs'
+import { CrumbButton } from './SelectionTrail'
 
 const SHORT = 'Backend'
 const LONG = 'A very long name for a group that cannot fit on one line of the bar'

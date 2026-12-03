@@ -284,7 +284,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     // The 1024 window is short, because its map has the whole panel and a taller one would fit the board above the far view.
     for (const [width, height] of [
-      [390, 844],
+      [640, 480],
       [1024, 576],
     ] as const) {
       test(`keeps clear of group names and bundle lines in the far view of the harness at ${width}`, async ({ page }) => {

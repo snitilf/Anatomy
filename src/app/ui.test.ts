@@ -115,3 +115,39 @@ describe('the sidebar drawer at mid width', () => {
     expect(ui.store.getState().drawerInstant).toBe(false)
   })
 })
+
+describe('the sidebar on the Overview', () => {
+  const toOverview = () => {
+    const ui = createUi()
+    ui.setViewState('map')
+    ui.setSidebarOpen(true)
+    ui.setViewState('overview')
+    return ui
+  }
+
+  it('is closed each time the Overview comes to the front, and the Map keeps its stored choice', () => {
+    const ui = toOverview()
+    expect(sidebarShown(ui.store.getState(), false)).toBe(false)
+    ui.toggleSidebar()
+    expect(sidebarShown(ui.store.getState(), false)).toBe(true)
+    ui.setViewState('map')
+    expect(sidebarShown(ui.store.getState(), false)).toBe(true)
+    ui.setViewState('overview')
+    expect(sidebarShown(ui.store.getState(), false)).toBe(false)
+  })
+
+  it('does not change the Map choice that is stored on disk', () => {
+    const ui = toOverview()
+    ui.toggleSidebar()
+    ui.toggleSidebar()
+    expect(ui.store.getState().sidebar.open).toBe(true)
+  })
+
+  it('opens and closes on its own state, and leaves the Map choice alone', () => {
+    const ui = toOverview()
+    ui.setSidebarOpen(true)
+    expect(ui.store.getState().overviewSidebar).toBe(true)
+    ui.setSidebarOpen(false)
+    expect(ui.store.getState().overviewSidebar).toBe(false)
+  })
+})

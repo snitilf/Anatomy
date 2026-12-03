@@ -341,7 +341,7 @@ test('hovering the rows of a part on forty parts stays smooth, and the map rende
       for (const end of (g.getAttribute('data-ends') ?? '').split(' ')) counts.set(end, (counts.get(end) ?? 0) + 1)
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
   })
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await page.getByTestId('overview').locator(`[data-row="part:${id}"]`).click()
   const rows = page.getByTestId('inspector').locator('li[class*="row"]')
   const count = await rows.count()

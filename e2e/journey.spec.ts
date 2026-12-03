@@ -37,10 +37,7 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
   await expect(inspector.getByText('Triggers', { exact: true })).toBeVisible()
 
   // Play a walkthrough.
-  await page
-    .getByRole('navigation', { name: 'Breadcrumb' })
-    .getByRole('button', { name: /Refund approval/ })
-    .click()
+  await page.getByRole('navigation', { name: 'Selection' }).getByRole('button', { name: 'Back to board' }).click()
   await inspector.getByRole('button', { name: 'Play Approve and pay' }).click()
   const player = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(player.getByText('Step 1 of 5')).toBeVisible()

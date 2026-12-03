@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { nextFrame, open, pickPart, settleMap, viewport } from './helpers.ts'
+import { nextFrame, open, pickPart, settleMap, showSidebar, viewport } from './helpers.ts'
 import { openStates } from './states.ts'
 import type { Locator, Page } from '@playwright/test'
 
@@ -13,16 +13,19 @@ const EXAMPLES = [
   { name: 'How an LLM works', file: 'src/examples/how-an-llm-works.board.json' },
 ] as const
 
-const tab = (page: Page, name: 'Map' | 'Overview') => page.getByRole('tab', { name })
+const tab = (page: Page, name: 'Map' | 'Overview') => page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name })
 
 test('a board opens on the map, and the tabs switch the view and the address', async ({ page }) => {
   await open(page, SHORTENER)
-  await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true')
+  await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('overview')).toHaveCount(0)
   await tab(page, 'Overview').click()
   await expect(page.getByTestId('overview')).toBeVisible()
   expect(new URL(page.url()).hash).toBe('#overview')
-  // The sidebar and its toggle are the same on the Overview.
+  // The sidebar is shut on the Overview until it is asked for, and its toggle says so.
+  await expect(page.getByTestId('inspector')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show sidebar' })).toHaveAttribute('aria-pressed', 'false')
+  await showSidebar(page)
   await expect(page.getByTestId('inspector')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
   await tab(page, 'Map').click()
@@ -73,6 +76,7 @@ test('the last view is remembered per board', async ({ page }) => {
 test('a click on a part row selects it in the sidebar and keeps the Overview, and a double click opens it on the map', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
+  await showSidebar(page)
   const overview = page.getByTestId('overview')
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
   const row = overview.getByRole('option', { name: /^Redirect handler/ })
@@ -82,7 +86,7 @@ test('a click on a part row selects it in the sidebar and keeps the Overview, an
   await expect(sidebar.getByRole('heading', { name: 'Redirect handler', level: 2 })).toBeVisible()
   await row.dblclick()
   await expect(overview).toHaveCount(0)
-  await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true')
+  await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')
   await expect(sidebar.getByRole('heading', { name: 'Redirect handler', level: 2 })).toBeVisible()
   await expect(page.locator('.react-flow__node-card[data-id="redirect-handler"]')).toHaveClass(/selected/)
   // The map is framed on the part: its card is on screen.
@@ -300,6 +304,7 @@ test('back at the Overview, the scroll position returns and the row you left fro
 test('the filter narrows the parts, / focuses it, and J and K move between rows and select them', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
+  await showSidebar(page)
   const overview = page.getByTestId('overview')
   // The page loads on its own script, so it is in front once its content shows.
   await expect(overview).toBeVisible()
@@ -355,6 +360,7 @@ test('a group bar collapses its rows', async ({ page }) => {
 test('Connections lists one row per connection, a click shows it in the sidebar, and Enter opens it on the map', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
+  await showSidebar(page)
   const overview = page.getByTestId('overview')
   await overview.getByRole('tab', { name: /^Connections/ }).click()
   const connection = overview.locator('[data-row^="conn:"]').first()
@@ -374,6 +380,7 @@ test.describe('Open questions', () => {
 
   const questionsTab = async (page: Page) => {
     await tab(page, 'Overview').click()
+    await showSidebar(page)
     const overview = page.getByTestId('overview')
     await overview.getByRole('tab', { name: /^Questions/ }).click()
     return overview
@@ -540,6 +547,7 @@ test('the Parts count is the number of rows, with the new parts the user propose
   await page.keyboard.press('Escape')
   await expect(page.locator('.react-flow__node-proposal')).toContainText('Rate limiter')
   await tab(page, 'Overview').click()
+  await showSidebar(page)
   const overview = page.getByTestId('overview')
   await expect(overview.locator('[data-row^="part:"]')).toHaveCount(9)
   await expect(overview.getByRole('tab', { name: /^Parts 9$/ })).toBeVisible()
@@ -589,6 +597,7 @@ test('undo does nothing on the Overview, and the sidebar holds the scope beside 
   await composer.fill('Stays after a hidden undo')
   await composer.press('ControlOrMeta+Enter')
   await tab(page, 'Overview').click()
+  await showSidebar(page)
   await page.keyboard.press('ControlOrMeta+z')
   await page.keyboard.press('ControlOrMeta+k')
   // The menu loads on demand: wait for it before reading what it lacks.
@@ -603,6 +612,8 @@ test('undo does nothing on the Overview, and the sidebar holds the scope beside 
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
   // With nothing selected, the sidebar beside the Overview holds the scope and the page does not.
   await tab(page, 'Overview').click()
+  await showSidebar(page)
+  await showSidebar(page)
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
   await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope' })).toHaveCount(0)
 })
@@ -651,7 +662,7 @@ test('Back and Forward never carry the view of one board onto another', async ({
   await expect(page.getByRole('heading', { name: /Refund approval/, level: 2 })).toBeVisible()
   await page.goBack()
   await expect(page.getByTestId('overview')).toHaveCount(0)
-  await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true')
+  await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')
   expect(new URL(page.url()).hash).toBe('')
 })
 
@@ -702,7 +713,8 @@ test('a walkthrough step in the far view names the tiles it highlights', async (
   const path = testInfo.outputPath('sixty-with-tour.board.json')
   await writeFile(path, JSON.stringify(board))
   await open(page, path)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+  await showSidebar(page)
   await page.getByRole('button', { name: 'Play A tour' }).click()
   await expect(page.getByRole('region', { name: 'Walkthrough: A tour' })).toBeVisible()
   await expect(page.locator('[data-far]')).toBeVisible()

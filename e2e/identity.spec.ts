@@ -50,10 +50,7 @@ test.describe('the icon of the page', () => {
         const seen = new Set<string>()
         const data = ctx.getImageData(0, 0, 64, 64).data
         for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) seen.add(`${data[i]},${data[i + 1]},${data[i + 2]}`)
-        return {
-          seen: [...seen],
-          corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]),
-        }
+        return { seen: [...seen], corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]) }
       }, svg)
       // One flat color on no tile, the same in both schemes because a tab bar does not always match the scheme: every solid pixel is Coral 500, #e2664b.
       expect(result.seen).toEqual(['226,102,75'])
@@ -148,7 +145,7 @@ test.describe('the mark beside the word Anatomy', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
     await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible()
     const mark = page.getByRole('banner').getByTestId('brand-mark')
     await expect(mark).toBeVisible()
     const m = (await mark.boundingBox())!

@@ -39,7 +39,8 @@ async function openFromPart(page: Page): Promise<Locator> {
 /** The lesson row in the sidebar, which sits beside the Overview page. */
 async function openFromOverview(page: Page): Promise<Locator> {
   await openHarness(page)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+  await showSidebar(page)
   await page
     .getByRole('complementary', { name: 'Sidebar' })
     .getByRole('button', { name: /^Approval gate/ })
@@ -128,7 +129,8 @@ test('a resize in the middle of a send keeps the dialog, and the send ends settl
 test('with the part selected first, the lesson opens from the sidebar beside the Overview and focus returns to it', async ({ page }) => {
   await openHarness(page)
   await selectPart(page)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+  await showSidebar(page)
   // The Overview page has no lesson row of its own: the sidebar's lesson card is the one opener.
   await expect(page.locator('[data-lesson-opener="permission-check"]')).toHaveCount(1)
   await page.locator('[data-lesson-opener="permission-check"]').click()

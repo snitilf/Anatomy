@@ -21,7 +21,7 @@ interface Box {
 const WINDOWS = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
-  { width: 390, height: 844 },
+  { width: 640, height: 480 },
 ]
 
 /** Moves one card, so that Tidy layout has something to put back. */
@@ -149,7 +149,7 @@ test.describe('a toast away from the map', () => {
 
   test('on the Overview tab it is centered on the window, not on the map under it', async ({ page }) => {
     await open(page, SHORTENER)
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview')).toBeVisible()
     await page.keyboard.press('ControlOrMeta+k')
     const menu = page.getByRole('dialog', { name: 'Command menu' })
@@ -163,7 +163,7 @@ test.describe('a toast away from the map', () => {
     const box = await toast.boundingBox()
     expect(box!.x + box!.width / 2, 'centered on the window').toBeCloseTo(720, 0)
     // The map keeps its own place for its toasts after the tab changes back.
-    await page.getByRole('tab', { name: 'Map' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--toast-x'))).not.toBe('')
   })
 

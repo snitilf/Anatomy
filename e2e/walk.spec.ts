@@ -12,7 +12,7 @@ interface Raw {
 }
 const raw = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Raw
 
-const here = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="location"]')
+const here = (page: Page) => page.getByRole('navigation', { name: 'Selection' }).locator('[aria-current="location"]')
 
 test('Alt with the arrows walks from a part to its target and back to its source', async ({ page }) => {
   await open(page, REFUND)
@@ -105,7 +105,7 @@ test('Alt with the arrows never navigates the browser history', async ({ page })
   await page.waitForTimeout(300)
   expect(page.url()).toBe(url)
   expect(new URL(page.url()).hash).toBe('')
-  await expect(page.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('overview')).toHaveCount(0)
   // The keys were taken by the walk, not left to the browser: the selection moved there and back.
   await expect(here(page)).toHaveText('Policy check')

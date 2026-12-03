@@ -280,7 +280,7 @@ async function openAnswered(page: Page, items: Record<string, unknown[]>, replie
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
   // A crowded window opens on the Overview. The steps are on the map.
-  if ((await openedView(page)) === 'overview') await page.getByRole('tab', { name: 'Map' }).click()
+  if ((await openedView(page)) === 'overview') await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await review(page)
     .getByRole('tab', { name: /^Review/ })

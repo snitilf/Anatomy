@@ -67,7 +67,7 @@ async function expectBannerStill(page: Page, file: string, prepare?: () => Promi
 
 test('url-shortener at 1440x900 stays at 0.9 with the banner and after Dismiss', async ({ page }) => {
   await expectBannerStill(page, BOARDS['url-shortener'])
-  expect(await zoomOf(page)).toBeCloseTo(0.8997, 3)
+  expect(await zoomOf(page)).toBeCloseTo(0.8893, 3)
 })
 
 test('url-shortener at 1440x900 stays still after a key press', async ({ page }) => {
@@ -104,7 +104,7 @@ test('a board file with many problems over a fitted board leaves the zoom and th
 test('a banner over thirteen parts frames them once at 0.45 below it, and Dismiss leaves 0.45', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   const board = await openStandInFolder(page, BOARDS['thirteen-parts'])
-  expect(await zoomOf(page)).toBeCloseTo(0.4597, 3)
+  expect(await zoomOf(page)).toBeCloseTo(0.4531, 3)
   await reviseSummary(page, board)
   expect(await zoomOf(page)).toBeCloseTo(0.45, 3)
   const shown = await page.evaluate(() => {

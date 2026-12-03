@@ -26,6 +26,10 @@
   box-shadow: var(--ring);
 }
 
+.input[data-opened]:focus-visible {
+  box-shadow: none;
+}
+
 .input[aria-invalid='true'] {
   border-color: var(--danger);
 }

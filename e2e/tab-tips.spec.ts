@@ -5,7 +5,7 @@ import { expect, test } from './test.ts'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the view tabs show their name and keys on hover, in the ${scheme} theme`, async ({ page }) => {
+  test(`the places show their name and keys on hover, in the ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme })
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, REFUND)
@@ -14,7 +14,7 @@ for (const scheme of ['light', 'dark'] as const) {
       ['Overview', ['G', 'O']],
     ] as const) {
       await page.mouse.move(0, 400)
-      const tab = page.getByRole('tab', { name, exact: true })
+      const tab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name, exact: true })
       await expect(tab).not.toHaveAttribute('title', /.+/)
       await tab.hover()
       const tip = page.getByRole('tooltip')
