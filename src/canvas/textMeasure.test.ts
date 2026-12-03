@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { charWidth, textWidth } from './textMeasure'
+import { charWidth, labelSize, measuringForLayout, textWidth } from './textMeasure'
 
 describe('textWidth', () => {
   it('has a width for every printable ASCII character', () => {
@@ -10,13 +10,24 @@ describe('textWidth', () => {
   })
 
   it('measures a phrase close to what the browser draws in the interface font', () => {
+    // 115px at 12px Inter Variable with -0.15px of tracking (108px at 11px with none), plus the allowance for kerning.
+    expect(textWidth('Hello world and stuff', 'label')).toBeGreaterThan(114)
+    expect(textWidth('Hello world and stuff', 'label')).toBeLessThan(121)
+  })
+
+  it('keeps the room of a label in the layout apart from its size on the map, so a new size never moves a card', () => {
     // 108px at 11px Inter Variable, measured in Chrome, plus the allowance for kerning.
-    expect(textWidth('Hello world and stuff', 'label')).toBeGreaterThan(108)
-    expect(textWidth('Hello world and stuff', 'label')).toBeLessThan(114)
+    const room = measuringForLayout(() => textWidth('Hello world and stuff', 'label'))
+    expect(room).toBeGreaterThan(108)
+    expect(room).toBeLessThan(114)
+    expect(measuringForLayout(labelSize)).toBe(11)
+    expect(labelSize()).toBe(12)
+    expect(measuringForLayout(() => charWidth('日', 'label'))).toBe(11)
+    expect(textWidth('Hello world and stuff', 'label')).toBeGreaterThan(room)
   })
 
   it('counts wide scripts and emoji as a full em', () => {
-    expect(charWidth('日', 'label')).toBe(11)
+    expect(charWidth('日', 'label')).toBe(12)
     expect(charWidth('😀', 'title')).toBe(12)
   })
 
@@ -58,7 +69,7 @@ describe('textWidth', () => {
     m.textWidth(text, 'label')
     m.textWidth('\u03bb'.repeat(21), 'label')
     expect(load).toHaveBeenCalledTimes(2)
-    expect(fallback).toBeCloseTo(20 * 11 * 0.6 * 1.03)
+    expect(fallback).toBeCloseTo(20 * 12 * 0.6 * 1.03)
     resolve()
     await new Promise((r) => setTimeout(r, 0))
     expect(told).toHaveBeenCalledTimes(1)

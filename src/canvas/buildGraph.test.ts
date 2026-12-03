@@ -7,7 +7,8 @@ import type { Point, Rect } from '../layout/geometry'
 import { anatomyBoard, refundBoard } from '../layer/testBoards'
 import { assembleGraph, buildGraph, type EdgeData, GraphCache, moveCard } from './buildGraph'
 import { computeGeometry } from './mapGeometry'
-import { MAX_WIDTH, RunIndex } from './labelPlacement'
+import { FAR_ENTER, farLabelScale, labelScale } from './far'
+import { RunIndex } from './labelPlacement'
 
 const isEdgeData = (data: unknown): data is EdgeData =>
   typeof data === 'object' && data !== null && 'labelX' in data && typeof data.labelX === 'number' && 'labelY' in data && typeof data.labelY === 'number'
@@ -99,11 +100,12 @@ describe.each([
       expect({ ...again.data, tint: '' }).toEqual({ ...edge.data, tint: '' })
       expect(again.data!.tint).not.toBe(edge.data!.tint)
       expect(edge.data!.tint !== '' || again.data!.tint !== '').toBe(true)
-      const reach = MAX_WIDTH / 2 + 8
       const near = [geometry, movedGeometry].some((geo) => {
         const g = geo.groups.find((b) => b.id === group)!
         if (!isEdgeData(edge.data)) throw new Error('expected the edge to carry its label place')
-        const { labelX, labelY } = edge.data
+        const { labelX, labelY, labelWidth } = edge.data
+        // The label is drawn larger as the map zooms out, so its reach is half its width at the largest of those sizes, and the margin.
+        const reach = (labelWidth / 2) * Math.max(labelScale(FAR_ENTER, false), farLabelScale(FAR_ENTER)) + 8
         return labelX > g.x - reach && labelX < g.x + g.width + reach && labelY > g.y - reach && labelY < g.y + g.height + reach
       })
       expect(near).toBe(true)

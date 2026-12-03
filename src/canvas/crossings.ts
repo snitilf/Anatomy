@@ -132,7 +132,7 @@ export function checkLines(board: Board, rects: Readonly<Record<string, Rect>>, 
     own: -1,
     frame,
   }
-  // How much labels grow at the zoom that fits the board, so their text is not under 11 px on screen.
+  // How much labels grow at the zoom that fits the board, so their text is not under 12 px on screen.
   const needed = labelScale(Math.min(FITTED.width / frame.width, FITTED.height / frame.height), false)
   // The cards and the group names as large as they are drawn at that zoom: what a label needs room from.
   const near = [...boxes, ...groups.map((g) => groupNameRect(g, needed))]

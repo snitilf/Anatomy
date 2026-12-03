@@ -91,7 +91,7 @@ describe('readable text at every level', () => {
     }
   })
 
-  it('draws a title-only card a step above the 11 px line labels, at about 12 px on screen', () => {
+  it('draws a title-only card at about 12 px on screen, the size of the line labels', () => {
     for (const zoom of [FAR_ENTER, 0.5, 0.55, 0.6, 0.65, 0.7, TITLE_ENTER, TITLE_EXIT - 0.001]) {
       const onScreen = 13 * titleScale(zoom, TITLE_LEVEL_PX) * zoom
       expect(onScreen).toBeGreaterThanOrEqual(TITLE_LEVEL_PX)
@@ -126,10 +126,10 @@ describe('readable text at every level', () => {
     }
   })
 
-  it('keeps line labels at least 11 px on screen at every zoom', () => {
+  it('keeps line labels at least 12 px on screen at every zoom', () => {
     for (const zoom of [0.45, 0.5, 0.55, 0.65, 0.75, 0.85, 1, 1.5]) {
-      const onScreen = 11 * labelScale(zoom, false) * zoom
-      expect(onScreen).toBeGreaterThanOrEqual(11)
+      const onScreen = 12 * labelScale(zoom, false) * zoom
+      expect(onScreen).toBeGreaterThanOrEqual(12)
       if (zoom >= 1) expect(labelScale(zoom, false)).toBe(1)
     }
   })
@@ -174,6 +174,6 @@ describe('names on tiles', () => {
     expect(nameLines(0.3, 240, 80)).toBe(0)
     expect(nameLines(0.45, 240, 40)).toBe(1)
     expect(nameLines(0.45, 240, 112)).toBe(2)
-    expect(nameLines(0.36, 240, 112)).toBe(1)
+    expect(nameLines(0.38, 240, 112)).toBe(1)
   })
 })
