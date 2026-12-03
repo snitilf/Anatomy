@@ -359,8 +359,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       }
       const free = async (): Promise<boolean> => {
         while (!clear()) {
-          const saving = saveOpen()
-          await (wait ? saving : Promise.race([saving, new Promise((resolve) => setTimeout(resolve, SLOW_SAVE_MS))]))
+          await Promise.race([saveOpen(), new Promise((resolve) => setTimeout(resolve, SLOW_SAVE_MS))])
           if (gen !== generation.current) return false
           if (clear()) break
           const { board, layer } = appStore.getState()
@@ -372,7 +371,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
             }
             if (!(await ask(board.title)) || gen !== generation.current) return false
           }
-          if (unsavedJob()) givenUp = appStore.getState().layer
+          givenUp = appStore.getState().layer
         }
         return true
       }
@@ -755,7 +754,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         take(existing ? { ...action, previous: existing.board } : action)
       }
       // The notes on the page stay when the file is the board that is open.
-      if (open && store) {
+      if (open) {
         decide(open)
         return
       }
