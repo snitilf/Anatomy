@@ -1092,6 +1092,16 @@ describe('the pairs that the redesign measured', () => {
 })
 
 describe('the type and the shapes', () => {
+  const files: string[] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+      const path = `${dir}/${entry.name}`
+      if (entry.isDirectory()) walk(path)
+      else if (/\.(css|ts|tsx)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) files.push(path)
+    }
+  }
+  walk('src')
+  const sources = files.map((path) => [path, readSource(path).replace(/\/\*[\s\S]*?\*\//g, '')] as const)
   const root = tokensCss.slice(tokensCss.lastIndexOf('\n:root {'))
   const value = (name: string) => root.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]
 
@@ -1114,23 +1124,32 @@ describe('the type and the shapes', () => {
       expect(radius(`src/app/${path}.module.css`, selector), path).toBe('--radius-lg')
     }
     expect(radius('src/lessons/LessonDialog.module.css', '.dialog {')).toBe('--radius-lg')
-    expect(radius('src/commands/CommandMenu.module.css', '.dialog {')).toBe('--radius-lg')
+    expect(radius('src/commands/CommandMenu.module.css', '.root {')).toBe('--radius-lg')
     expect(radius('src/app/menu.module.css', '.popup {')).toBe('--radius-md')
     expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-pill')
     for (const flat of ['.icon {', '.quiet {', '.link {']) expect(radius('src/app/buttons.module.css', flat), flat).toBe('--radius-sm')
   })
 
-  it('reads no token that does not exist', () => {
-    const files: string[] = []
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
-        const path = `${dir}/${entry.name}`
-        if (entry.isDirectory()) walk(path)
-        else if (/\.(css|ts|tsx)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) files.push(path)
+  it('rounds no corner and sets no weight with a number of its own, outside the lessons', () => {
+    const found: string[] = []
+    for (const [path, source] of sources) {
+      if (!path.endsWith('.css') || path.startsWith('src/lessons/') || path === 'src/styles/tokens.css') continue
+      // A mark of a few pixels takes 1 or 2, and a dot is a circle.
+      for (const [, radius] of source.matchAll(/border(?:-[a-z]+)*-radius:\s*([^;}]+)/g)) {
+        const numbers = radius!.replaceAll('var(--label-scale, 1)', '').match(/(?<![-\w])\d[\d.]*[a-z%]*/g) ?? []
+        if (numbers.some((number) => !['0', '1px', '2px', '50%'].includes(number))) found.push(`${path}: ${radius}`)
       }
+      for (const [, weight] of source.matchAll(/font-weight:\s*([^;}]+)/g))
+        if (!/^(inherit|var\(--weight-[a-z]+\))/.test(weight!)) found.push(`${path}: ${weight}`)
     }
-    walk('src')
-    const sources = files.map((path) => [path, readSource(path).replace(/\/\*[\s\S]*?\*\//g, '')] as const)
+    expect(found).toEqual([])
+  })
+
+  it('has one palette: a theme is the only choice, and no attribute picks another set of colors', () => {
+    expect(sources.filter(([, source]) => /data-palette|dataset\.palette/.test(source)).map(([path]) => path)).toEqual([])
+  })
+
+  it('reads no token that does not exist', () => {
     // Base UI sets this one on the popup that it places.
     const known = new Set<string>(['--available-height'])
     for (const [, source] of sources) for (const [, name] of source.matchAll(/(--[a-z][a-z0-9-]*)['"]?\]?\s*:/g)) known.add(name!)
