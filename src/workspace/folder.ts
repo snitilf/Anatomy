@@ -5,6 +5,7 @@ import { openStore, StorageError, type BoardStore } from './db'
 import { must } from '../util/must.ts'
 import { folderAccess, stayAwake } from './access'
 import { bridgeFolderAccess, bridgeToken, type AskPath, type BridgeEvents } from './bridge'
+import { recentRows } from './recent'
 
 /** The files Anatomy reads and writes inside the `.anatomy` folder of a repository. */
 export const ANATOMY_DIR = '.anatomy'
@@ -217,6 +218,39 @@ export interface Folder {
   write(file: FileName, text: string, options?: WriteOptions): Promise<{ version: FileVersion }>
   /** Removes a parked layer. Does nothing when the file is missing. Rejects with a `FileChangedError` when it is another version. */
   remove(file: ParkedFile, options: { ifVersion: FileVersion }): Promise<void>
+  /**
+   * Whether the folder itself is not there any more. False when it is there, and when the answer cannot be found out: no
+   * permission, or a server that does not answer. Absent in a folder that cannot tell.
+   */
+  gone?(): Promise<boolean>
+}
+
+/** What is left of a remembered folder that is not there any more: its name, and its path when it was opened through the bridge. */
+export interface GoneFolder {
+  readonly kind: 'gone'
+  readonly name: string
+  readonly path?: string
+}
+
+/** Whether a recalled folder is only what is left of one that is gone. */
+export const isGoneFolder = (found: Folder | GoneFolder): found is GoneFolder => 'kind' in found
+
+/** What opening a recent folder gives: the folder, or why it did not open. `denied` is for a folder that the user did not allow. */
+export type RecentOpened = { folder: Folder } | 'gone' | 'denied' | 'stopped'
+
+/** One folder of the list of recent folders. */
+export interface RecentFolder {
+  /** The same for the same entry in one list, and different for another. */
+  readonly key: string
+  readonly name: string
+  /** The absolute path, for a folder that is reached through the bridge. */
+  readonly path?: string
+  /** Whether the folder is not there any more. False while that cannot be found out. */
+  gone(): Promise<boolean>
+  /** Opens the folder. A folder of the browser that needs permission asks for it first, so call this in a click. */
+  open(): Promise<RecentOpened>
+  /** Takes the folder out of the list. */
+  forget(): Promise<void>
 }
 
 /** Where folders come from: the folder picker or a path, the folder remembered from the last visit, and the command that opened the page. */
@@ -224,7 +258,9 @@ export interface FolderAccess {
   /** Undefined when the user cancels. */
   pick(): Promise<Folder | undefined>
   remember(folder: Folder | undefined): Promise<void>
-  recall(): Promise<Folder | undefined>
+  recall(): Promise<Folder | GoneFolder | undefined>
+  /** The folders opened before, newest first. Undefined where the access keeps no list. */
+  recent?(): Promise<RecentFolder[]>
   /** The folder a launch ticket or this tab names, or why a ticket was refused. Undefined when there is none. A ticket is answered once, and then the tab. */
   launched?(): Promise<{ folder: Folder } | { notice: string } | undefined>
   /** The tab shows a board that is in no folder now. What the browser opened last is not touched. */
@@ -304,7 +340,7 @@ const unlessMissing = async <T>(work: () => Promise<T>): Promise<T | undefined> 
   }
 }
 
-function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHandle } {
+export function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHandle } {
   const dirOf = async (name: FileName, create: boolean) => {
     const path = filePath(name)
     const anatomy = await handle.getDirectoryHandle(ANATOMY_DIR, { create })
@@ -383,6 +419,17 @@ function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHan
         throw folderError(error)
       }
     },
+    async gone() {
+      try {
+        // A folder that was removed cannot be listed. A folder that is there but not allowed fails in another way.
+        const names = handle.keys()[Symbol.asyncIterator]()
+        await names.next()
+        await names.return?.()
+        return false
+      } catch (error) {
+        return isMissing(error)
+      }
+    },
     async remove(name, { ifVersion }) {
       checkRemove(name)
       try {
@@ -429,11 +476,18 @@ export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
     },
     async remember(folder) {
       const handle = folder && 'handle' in folder ? (folder as { handle: unknown }).handle : undefined
-      await withStore((store) => store.setFolder(handle))
+      await withStore(async (store) => {
+        await store.setFolder(handle)
+        if (handle !== undefined) await store.rememberRecentFolder(handle)
+      })
     },
     async recall() {
       const handle = await withStore((store) => store.getFolder())
       return isHandle(handle) ? browserFolder(handle) : undefined
+    },
+    async recent() {
+      const entries = await withStore((store) => store.getRecentFolders())
+      return recentRows(entries, { handleFolder: browserFolder, forget: (entry) => withStore((store) => store.forgetRecentFolder(entry)) })
     },
   }
 }

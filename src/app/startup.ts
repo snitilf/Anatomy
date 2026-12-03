@@ -1,5 +1,5 @@
 import type { LastOpened } from '../workspace/db'
-import type { Folder, FolderAccess } from '../workspace/folder'
+import { isGoneFolder, type Folder, type FolderAccess } from '../workspace/folder'
 
 /** What a page opens when it starts. */
 export type StartSource =
@@ -9,8 +9,8 @@ export type StartSource =
   | { kind: 'folder'; folder: Folder; notice?: string }
   /** The browser must ask for permission again, in a click. */
   | { kind: 'reopen'; folder: Folder; notice?: string }
-  /** The folder does not exist anymore. */
-  | { kind: 'gone'; name: string; path?: string }
+  /** The folder is not there any more. */
+  | { kind: 'gone'; name: string; path?: string; notice?: string }
 
 interface StartDeps {
   lastOpened(): Promise<LastOpened | undefined>
@@ -18,7 +18,7 @@ interface StartDeps {
 }
 
 /** The board or the folder that was open last. */
-async function lastSource(deps: StartDeps): Promise<Exclude<StartSource, { kind: 'gone' }>> {
+async function lastSource(deps: StartDeps): Promise<StartSource> {
   let last
   try {
     last = await deps.lastOpened()
@@ -29,6 +29,10 @@ async function lastSource(deps: StartDeps): Promise<Exclude<StartSource, { kind:
   if (last.mode === 'file') return { kind: 'file', id: last.boardId }
   const remembered = await deps.access?.recall().catch(() => undefined)
   if (!remembered) return { kind: 'none' }
+  if (isGoneFolder(remembered)) return remembered
+  // Before the permission: a folder that is gone cannot be allowed, and asking would only hide why it does not open.
+  if (await remembered.gone?.().catch(() => false))
+    return { kind: 'gone', name: remembered.name, ...(remembered.path === undefined ? {} : { path: remembered.path }) }
   const permission = await remembered.permission(false).catch(() => 'denied' as const)
   return permission === 'granted' ? { kind: 'folder', folder: remembered } : { kind: 'reopen', folder: remembered }
 }

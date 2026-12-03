@@ -1,12 +1,13 @@
 import { bridgePath, bridgeToken, type BridgeAccess } from './bridge'
-import type { Folder, FolderAccess } from './folder'
+import { browserFolder, isGoneFolder, withStore, type Folder, type FolderAccess, type GoneFolder } from './folder'
+import { folderName, goneMessage, recentRows } from './recent'
 import { untilReady } from './untilReady'
 
 /** Said when the server refuses a launch ticket. */
 export const REFUSED_TICKET = 'That link was used already, or is older than 5 minutes. Run anatomy again.'
 
 /** Said when the folder of a ticket or of the tab cannot be opened. */
-const folderGone = (path: string) => `Anatomy could not find the folder at ${path}.`
+const folderGone = (path: string) => goneMessage(folderName(path), path)
 
 /** Where a tab keeps its folder. The storage of a tab belongs to it alone and lives through a reload. */
 const TAB_KEY = 'anatomy:tab-folder'
@@ -82,13 +83,36 @@ async function whenBack<T>(ask: () => Promise<T>): Promise<T> {
 
 /** The folders of a page with a bridge. `picker` is the folder picker of the browser, where there is one. */
 export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefined): FolderAccess {
+  /** A folder of the bridge that can tell when its path leads nowhere any more. */
+  const withGone = (folder: Folder): Folder => {
+    const { path } = folder
+    if (path === undefined) return folder
+    return {
+      ...folder,
+      async gone() {
+        const found = await bridge.open(path)
+        return typeof found === 'string' && found !== 'stopped'
+      },
+    }
+  }
+  const open: BridgeAccess['open'] = async (path) => {
+    const found = await bridge.open(path)
+    return typeof found === 'string' ? found : withGone(found)
+  }
+  /** The folder that the browser remembers, when it is a path that the server cannot open. */
+  const lostPath = async (): Promise<GoneFolder | undefined> => {
+    const path = bridgePath(await withStore((store) => store.getFolder()))
+    if (path === undefined) return undefined
+    const found = await bridge.open(path)
+    return typeof found === 'string' && found !== 'stopped' ? { kind: 'gone', name: folderName(path), path } : undefined
+  }
   /** Whether the page opened something. A folder of a ticket or of the tab that is found later does not take the tab. */
   let chosen = false
   /** The folder of this tab. The tab forgets one that cannot be opened, but not while the server does not answer. */
   const openTab = async (): Promise<{ folder: Folder } | { notice: string } | undefined> => {
     const path = tabPath()
     if (path === undefined) return undefined
-    const folder = await bridge.open(path)
+    const folder = await open(path)
     if (typeof folder !== 'string') return { folder }
     if (folder === 'stopped') return undefined
     if (!chosen) setTabPath(undefined)
@@ -101,7 +125,7 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     if (path === undefined) return { notice: REFUSED_TICKET }
     const before = tabPath()
     const folder = await whenBack(async () => {
-      const found = await bridge.open(path)
+      const found = await open(path)
       if (found !== 'stopped') return found
       // The ticket is spent, so a reload finds the folder in the tab, unless the user opened another one while the page waits.
       if (!chosen) setTabPath(path)
@@ -113,18 +137,31 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     return found ? { folder } : { notice: folderGone(path) }
   }
   return {
-    pick: () => (picker ?? bridge).pick(),
+    async pick() {
+      const folder = await (picker ?? bridge).pick()
+      return folder && withGone(folder)
+    },
     async remember(folder) {
       chosen = true
       setTabPath(folder?.path)
       await (folder?.path === undefined && picker ? picker : bridge).remember(folder)
+      // A folder of the browser is listed by the picker, which remembers it.
+      if (folder?.path !== undefined) await withStore((store) => store.rememberRecentFolder({ bridgePath: folder.path }))
     },
     async recall() {
       const tab = await openTab()
       if (tab && 'folder' in tab) return tab.folder
       // A server that does not answer is no reason to show another project in this tab.
       if (tabPath() !== undefined) return undefined
-      return (await bridge.recall()) ?? (await picker?.recall())
+      const remembered = await bridge.recall()
+      if (remembered) return isGoneFolder(remembered) ? remembered : withGone(remembered)
+      return (await lostPath()) ?? (await picker?.recall())
+    },
+    async recent() {
+      const entries = await withStore((store) => store.getRecentFolders())
+      const handleFolder = picker ? browserFolder : undefined
+      const forget = (entry: unknown) => withStore((store) => store.forgetRecentFolder(entry))
+      return recentRows(entries, { open, handleFolder, forget })
     },
     leave() {
       chosen = true
