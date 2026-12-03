@@ -481,7 +481,7 @@ export function createBridge({ tickets, copies } = {}) {
     await inTurn(await queueOf(root, parsed), async () => {
       const realRoot = await writeInTurn(root, parsed, bytes, version, ifVersion)
       // Called in the turn, so the copies come in the order of the writes. Nothing waits for one before the answer.
-      if (realRoot !== undefined && (name === 'layer.json' || parsed.kind === 'parked')) copied = keepCopy(realRoot, bytes)
+      if (name === 'layer.json' || parsed.kind === 'parked') copied = keepCopy(realRoot, bytes)
     })
     send(res, 204, { [VERSION_HEADER]: version })
     // The request is done when its copy is, so a server that stops waits for it like for a save.
