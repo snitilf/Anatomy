@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { StorageError } from './db'
-import { checkReadSize, withStore, type FileName, type FileStamp, type Folder, type FolderAccess } from './folder'
+import { checkReadSize, checkRemove, versionOf, versionOfText, withStore, type FileName, type FileStamp, type Folder, type FolderAccess } from './folder'
 
 /*
  * The folder bridge, seen from the page. The local server that served the page reads and writes the `.anatomy` folder of a
@@ -234,10 +234,16 @@ export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<
       if (!res.ok) throw await refusal(res, READ_FAILED)
       const bytes = await res.arrayBuffer()
       const stamp: FileStamp = { lastModified: Number(res.headers.get('X-Anatomy-Modified') ?? before.lastModified), size: bytes.byteLength }
-      return { text: new TextDecoder().decode(bytes), stamp }
+      return { text: new TextDecoder().decode(bytes), stamp, version: await versionOf(bytes) }
     },
     async write(file, text) {
       const res = await send('file', file, WRITE_FAILED, { method: 'PUT', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: text })
+      if (!res.ok) throw await refusal(res, WRITE_FAILED)
+      return { version: await versionOfText(text) }
+    },
+    async remove(file) {
+      checkRemove(file)
+      const res = await send('file', file, WRITE_FAILED, { method: 'DELETE' })
       if (!res.ok) throw await refusal(res, WRITE_FAILED)
     },
   }

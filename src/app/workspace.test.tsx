@@ -334,7 +334,9 @@ describe('agent files on open', () => {
   it('opens the board when a write fails', async () => {
     const folder = repo()
     // Only the agent files fail: a layer that cannot be saved is a different problem, and it says so.
-    const write = vi.spyOn(folder, 'write').mockImplementation((name) => (name === FILES.layer ? Promise.resolve() : Promise.reject(new Error('disk full'))))
+    const write = vi
+      .spyOn(folder, 'write')
+      .mockImplementation((name) => (name === FILES.layer ? repo().write(name, '') : Promise.reject(new Error('disk full'))))
     const rejected = vi.fn()
     window.addEventListener('unhandledrejection', rejected)
     try {
@@ -670,7 +672,7 @@ describe('a layer file that changed while the page could not save', () => {
     const broken = new Set<string>([FILES.layer])
     folder.write = async (name, text) => {
       if (broken.has(name)) throw new Error('disk full')
-      await working(name, text)
+      return working(name, text)
     }
     await addNote('Kept in the page')
     await screen.findByRole('alert')

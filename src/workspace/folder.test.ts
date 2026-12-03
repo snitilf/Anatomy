@@ -11,7 +11,6 @@ import {
   type CopyFile,
   type DirectoryHandle,
   type FileName,
-  type FileVersion,
   type Folder,
   type ParkedFile,
 } from './folder'
@@ -491,7 +490,8 @@ describe.each(benches)('versions in %s', (_, make) => {
 
   it('takes null as "only when the file does not exist"', async () => {
     await folder.write(FILES.layer, 'first', { ifVersion: null })
-    await expect(folder.write(FILES.layer, 'second', { ifVersion: null })).rejects.toMatchObject({ name: 'FileChangedError', actual: await version('first') })
+    const actual = await version('first')
+    await expect(folder.write(FILES.layer, 'second', { ifVersion: null })).rejects.toMatchObject({ name: 'FileChangedError', actual })
     expect(bench.get(FILES.layer)).toBe('first')
     bench.put(FILES.layer, '')
     await expect(folder.write(FILES.layer, 'third', { ifVersion: null })).rejects.toBeInstanceOf(FileChangedError)
@@ -518,14 +518,6 @@ describe.each(benches)('versions in %s', (_, make) => {
     expect((done[1 - winner] as PromiseRejectedResult).reason).toMatchObject({ name: 'FileChangedError', actual: await version(['one', 'two'][winner]!) })
   })
 
-  it('lets a write lose against another program, and keeps what that program wrote', async () => {
-    bench.put(FILES.layer, 'base')
-    const pending = folder.write(FILES.layer, 'mine', { ifVersion: await version('base') })
-    bench.put(FILES.layer, 'theirs')
-    await expect(pending).rejects.toBeInstanceOf(FileChangedError)
-    expect(bench.get(FILES.layer)).toBe('theirs')
-  })
-
   it('never writes the board with a check', async () => {
     bench.put(FILES.board, 'agent')
     await expect(folder.write(FILES.board, 'mine', { ifVersion: await version('agent') })).rejects.toMatchObject({ name: 'StorageError' })
@@ -547,7 +539,8 @@ describe.each(benches)('versions in %s', (_, make) => {
     const name = parkedFile('shop')
     await folder.write(name, 'theirs')
     await expect(folder.write(name, 'mine', { ifVersion: null })).rejects.toBeInstanceOf(FileChangedError)
-    await expect(folder.remove(name, { ifVersion: await version('old') })).rejects.toMatchObject({ name: 'FileChangedError', actual: await version('theirs') })
+    const actual = await version('theirs')
+    await expect(folder.remove(name, { ifVersion: await version('old') })).rejects.toMatchObject({ name: 'FileChangedError', actual })
     expect(bench.get(name)).toBe('theirs')
   })
 
@@ -674,12 +667,21 @@ describe('the browser folder on a disk that fails', () => {
     },
   )
 
+  it('refuses a write when another program changed the file before its turn', async () => {
+    const { folder, root, now } = await holding('base')
+    const pending = folder.write(FILES.layer, 'mine', { ifVersion: await version('base') })
+    root.dirs.get('.anatomy')!.files.set(FILES.layer, 'theirs')
+    await expect(pending).rejects.toBeInstanceOf(FileChangedError)
+    expect(now()).toBe('theirs')
+  })
+
   it('aborts when the file changes while the new text is written', async () => {
     for (const base of ['base', undefined]) {
+      const actual = await version('theirs')
       const { folder, root, disk, now } = await holding(base)
       disk.onWrite = () => void root.dirs.get('.anatomy')!.files.set(FILES.layer, 'theirs')
       const refused = folder.write(FILES.layer, 'mine', { ifVersion: base === undefined ? null : await version(base) })
-      await expect(refused).rejects.toMatchObject({ name: 'FileChangedError', actual: await version('theirs') })
+      await expect(refused).rejects.toMatchObject({ name: 'FileChangedError', actual })
       expect(now()).toBe('theirs')
       expect(disk.swaps).toBe(0)
     }
@@ -725,14 +727,13 @@ describe('the browser folder on a disk that fails', () => {
   })
 })
 
-describe('a version of one folder', () => {
-  it('is the version of the same bytes in every folder', async () => {
-    const found = new Set<FileVersion>()
+describe('a version', () => {
+  it('is the version of the same bytes in every folder, at every length around a block of the hash', async () => {
+    const texts = [0, 1, 55, 56, 63, 64, 65, 119, 120, 200_000].map((length) => 'a\u00e9\u4e2d'.repeat(length).slice(0, length))
     for (const [, make] of benches) {
       const { folder } = await make()
-      found.add((await folder.write(FILES.layer, 'h\u00e9llo')).version)
+      for (const text of texts) expect((await folder.write(FILES.layer, text)).version).toBe(await version(text))
     }
     noLocks()
-    expect(found.size).toBe(1)
   })
 })
