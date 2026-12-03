@@ -236,7 +236,7 @@ describe('the start of the server', () => {
   })
 })
 
-const RELEASE = ['launch.mjs', 'serve.mjs', 'bridge.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs']
+const RELEASE = ['launch.mjs', 'serve.mjs', 'bridge.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs', 'copies.mjs']
 const PAGE =
   '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="connect-src &#39;none&#39;"><title>Anatomy</title></head><body></body></html>'
 

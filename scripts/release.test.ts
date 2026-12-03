@@ -30,6 +30,7 @@ describe('the files of a release', () => {
       'scripts/release/home.mjs',
       'scripts/release/tickets.mjs',
       'scripts/release/lifecycle.mjs',
+      'scripts/release/copies.mjs',
       'scripts/release/smoke.mjs',
       'scripts/release/README-run.txt',
       'docs/command.md',
@@ -161,7 +162,7 @@ function fakeBuild(parent: string) {
 }
 
 /** Everything in the folder of a release. */
-const FOLDER = ['README-run.txt', 'bridge.mjs', 'dist', 'home.mjs', 'launch.mjs', 'lifecycle.mjs', 'package.json', 'serve.mjs', 'tickets.mjs']
+const FOLDER = ['README-run.txt', 'bridge.mjs', 'copies.mjs', 'dist', 'home.mjs', 'launch.mjs', 'lifecycle.mjs', 'package.json', 'serve.mjs', 'tickets.mjs']
 
 describe('scripts/package-release.ts', () => {
   const run = (dist: string, out: string) =>
@@ -184,7 +185,7 @@ describe('scripts/package-release.ts', () => {
     fakeBuild(base)
     run(join(base, 'dist'), join(base, 'out'))
     const folder = join(base, 'out', `anatomy-${pkg.version}`)
-    for (const file of ['launch.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs']) {
+    for (const file of ['launch.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs', 'copies.mjs']) {
       expect(readFileSync(join(folder, file), 'utf8'), file).toBe(text(`scripts/release/${file}`))
     }
     expect(JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))).toEqual({
@@ -224,7 +225,7 @@ describe('scripts/package-release.ts', () => {
 })
 
 /** The files of the server, and an app data folder of its own for every server that a test starts. */
-const SERVER = ['serve.mjs', 'bridge.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs']
+const SERVER = ['serve.mjs', 'bridge.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs', 'copies.mjs']
 const env = { ...process.env, ANATOMY_HOME: join(scratch, 'home') }
 
 describe('scripts/release/serve.mjs', () => {

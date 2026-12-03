@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { CopyStore } from './copies.mjs'
 
 export interface Bridge {
   /** The secret of this server run. The page sends it in the header `X-Anatomy-Bridge`. */
@@ -15,6 +16,8 @@ export function isOwnHost(req: IncomingMessage): boolean
 export interface BridgeOptions {
   /** Turns a launch ticket (32 hex characters) into the path of a folder, once. Without it, no ticket is known. */
   tickets?: { claim(id: string): Promise<string | undefined> }
+  /** Keeps the safety copies of the layers that are written. Without it, there are none. */
+  copies?: CopyStore
 }
 
 export function createBridge(options?: BridgeOptions): Bridge

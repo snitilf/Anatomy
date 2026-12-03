@@ -23,6 +23,7 @@ const READ_TRIES = 5
 const TURN_WAIT_MS = 10_000
 const MAX_ROOTS = 16
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE']
+const ENDPOINTS = [PREFIX, ...['open', 'stat', 'file', 'ticket', 'copies', 'copy'].map((name) => `${PREFIX}/${name}`)]
 
 /** The only names the bridge reads or writes, written out here and never built from a request. */
 const FIXED_NAMES = new Map(
@@ -30,9 +31,11 @@ const FIXED_NAMES = new Map(
 )
 const GUIDE_TOPIC = /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 const MAX_TOPIC_LENGTH = 100
-/** A layer of a board that is not the one on disk now. The name holds the ID of the board, in the form of the board schema. */
-const PARKED = /^parked\.([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/
+/** The form of a board ID in the board schema. */
+const BOARD_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const MAX_BOARD_ID_LENGTH = 64
+/** A layer of a board that is not the one on disk now. The name holds the ID of the board. */
+const PARKED = /^parked\.(.+)\.json$/s
 /** A layer file that could not be used or merged. The name holds the start of its version. */
 const COPY = /^copy\.([0-9a-f]{16})\.json$/
 const MAX_COPIES = 200
@@ -41,6 +44,7 @@ const KEPT_IGNORE = { base: '.gitignore', text: '*\n' }
 const VERSION = /^[0-9a-f]{64}$/
 const TICKET = /^[0-9a-f]{32}$/
 const ROOT_ID = /^[0-9a-f]{32}$/
+const COPY_ID = /^[0-9a-f]{32}$/
 const LOOPBACK = /^(?:::1|(?:::ffff:)?127(?:\.\d{1,3}){3})$/
 
 class Refusal extends Error {
@@ -67,6 +71,9 @@ const sha256 = (text) => createHash('sha256').update(text).digest()
 const versionOf = (bytes) => sha256(bytes).toString('hex')
 const EMPTY_VERSION = versionOf('')
 
+/** Whether a value is a board ID, which may become part of a path. */
+const isBoardId = (value) => typeof value === 'string' && value.length <= MAX_BOARD_ID_LENGTH && BOARD_ID.test(value)
+
 /**
  * The file a name stands for, as a folder inside `.anatomy` and the name of the file in it.
  * The result holds only text from the lists above or text that matched the topic pattern.
@@ -81,8 +88,7 @@ function parseName(name) {
   }
   if (name.startsWith('kept/')) {
     const base = name.slice('kept/'.length)
-    const boardId = PARKED.exec(base)?.[1]
-    if (boardId !== undefined && boardId.length <= MAX_BOARD_ID_LENGTH) return { folder: 'kept', base, kind: 'parked' }
+    if (isBoardId(PARKED.exec(base)?.[1])) return { folder: 'kept', base, kind: 'parked' }
     if (COPY.test(base)) return { folder: 'kept', base, kind: 'copy' }
   }
   return undefined
@@ -109,7 +115,7 @@ const realRootOf = (rootPath) =>
 /**
  * Checks the way to a file of `.anatomy` with `lstat`, so that no link on the way can lead out of the project.
  * With `create`, the missing folders are made. Without it, a missing folder or file is reported as missing.
- * @returns {Promise<{ dir: string, file: string } | undefined>} `undefined` when the folder is missing.
+ * @returns {Promise<{ realRoot: string, dir: string, file: string } | undefined>} `undefined` when the folder is missing.
  */
 async function reach(rootPath, { folder, base }, create) {
   const realRoot = await realRootOf(rootPath)
@@ -134,7 +140,7 @@ async function reach(rootPath, { folder, base }, create) {
   const file = join(dir, base)
   const info = await lstatOrUndefined(file)
   if (info && !isPlainFile(info)) throw new Refusal(403, 'forbidden')
-  return { dir, file }
+  return { realRoot, dir, file }
 }
 
 /** Reads the request body, or refuses it as soon as it is over `limit`. The rest of an oversized body is dropped by the server. */
@@ -341,6 +347,16 @@ function ifVersionOf(req) {
   return sent
 }
 
+/** The ID that a board file gives itself, or undefined. The file is data: only its own field `id` is read. */
+function idInBoard(bytes) {
+  try {
+    const board = JSON.parse(bytes.toString('utf8'))
+    return typeof board === 'object' && board !== null && Object.hasOwn(board, 'id') ? board.id : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** The value of one field of a JSON body, whatever it is. */
 async function fieldOf(req, limit, field) {
   const body = await readBody(req, limit)
@@ -351,8 +367,11 @@ async function fieldOf(req, limit, field) {
   }
 }
 
-/** `tickets` turns a single-use launch ticket into the path of a folder. Without it, no ticket is known. */
-export function createBridge({ tickets } = {}) {
+/**
+ * `tickets` turns a single-use launch ticket into the path of a folder. Without it, no ticket is known.
+ * `copies` keeps the safety copies of the layers that are written. Without it, there are none.
+ */
+export function createBridge({ tickets, copies } = {}) {
   const token = randomBytes(32).toString('hex')
   const tokenDigest = sha256(token)
   /** Root id to the real path of a project folder. A Map keeps the order of insertion, so the first key is the oldest. */
@@ -458,11 +477,27 @@ export function createBridge({ tickets } = {}) {
     const bytes = await readBody(req, MAX_BYTES)
     const version = versionOf(bytes)
     if (parsed.kind === 'copy' && COPY.exec(parsed.base)?.[1] !== version.slice(0, 16)) throw new Refusal(400, 'bad-name')
-    await inTurn(await queueOf(root, parsed), () => writeInTurn(root, parsed, bytes, version, ifVersion))
+    let copied = Promise.resolve()
+    await inTurn(await queueOf(root, parsed), async () => {
+      const realRoot = await writeInTurn(root, parsed, bytes, version, ifVersion)
+      // Called in the turn, so the copies come in the order of the writes. Nothing waits for one before the answer.
+      if (name === 'layer.json' || parsed.kind === 'parked') copied = keepCopy(realRoot, bytes)
+    })
     send(res, 204, { [VERSION_HEADER]: version })
+    // The request is done when its copy is, so a server that stops waits for it like for a save.
+    await copied
   }
 
-  /** The check and the write of one `PUT`. The caller holds the turn of the file. */
+  /** A copy that fails never fails the save. */
+  async function keepCopy(realRoot, bytes) {
+    try {
+      await copies?.keep(realRoot, bytes)
+    } catch {
+      // The store logs it.
+    }
+  }
+
+  /** The check and the write of one `PUT`. The caller holds the turn of the file. Gives the real path of the project it wrote in. */
   async function writeInTurn(root, parsed, bytes, version, ifVersion) {
     const isCopy = parsed.kind === 'copy'
     // The folders are not made yet, so a refused write leaves nothing behind.
@@ -470,7 +505,7 @@ export function createBridge({ tickets } = {}) {
     const found = before ? await versionAt(before.file) : null
     if (isCopy) {
       // A copy is written once. One that is there already is done, and an empty one is left of a crash.
-      if (found === version) return
+      if (found === version) return undefined
       if (found !== null && found !== EMPTY_VERSION) throw new Refusal(409, 'other-copy')
     } else if (ifVersion !== undefined && found !== ifVersion) {
       throw new Changed(found)
@@ -484,6 +519,7 @@ export function createBridge({ tickets } = {}) {
       const now = await versionAt(reached.file)
       if (now !== found) throw isCopy ? new Refusal(409, 'other-copy') : new Changed(now)
     })
+    return reached.realRoot
   }
 
   async function remove(req, res, query) {
@@ -512,6 +548,33 @@ export function createBridge({ tickets } = {}) {
     const path = await tickets?.claim(id)
     if (typeof path !== 'string' || path === '') throw new Refusal(404, 'no-ticket')
     sendJson(res, 200, { path })
+  }
+
+  /**
+   * The board that a request asks the copies of, when the opened folder holds it. The page never writes the board, so it cannot
+   * choose which boards it learns of.
+   */
+  async function heldBoard(query) {
+    const ids = query.getAll('board')
+    if (ids.length !== 1 || !isBoardId(ids[0])) throw new Refusal(400, 'bad-request')
+    const reached = await reach(rootPath(query), { folder: '', base: 'board.json' }, false)
+    const found = reached && (await readWhole(reached.file))
+    if (!found || idInBoard(found.bytes) !== ids[0]) throw new Refusal(404, 'no-board')
+    return { boardId: ids[0], realRoot: reached.realRoot }
+  }
+
+  async function listCopies(res, query) {
+    const { boardId, realRoot } = await heldBoard(query)
+    sendJson(res, 200, { copies: copies ? await copies.list(realRoot, boardId) : [] })
+  }
+
+  async function readCopy(res, query) {
+    const ids = query.getAll('id')
+    if (ids.length !== 1 || !COPY_ID.test(ids[0])) throw new Refusal(400, 'bad-request')
+    const { boardId } = await heldBoard(query)
+    const text = await copies?.read(boardId, ids[0])
+    if (text === undefined) throw new Refusal(404, 'no-copy')
+    send(res, 200, { 'content-type': 'text/plain; charset=utf-8' }, text)
   }
 
   async function answer(req, res) {
@@ -544,8 +607,12 @@ export function createBridge({ tickets } = {}) {
         return await remove(req, res, url.searchParams)
       case `POST ${PREFIX}/ticket`:
         return await claimTicket(req, res)
+      case `GET ${PREFIX}/copies`:
+        return await listCopies(res, url.searchParams)
+      case `GET ${PREFIX}/copy`:
+        return await readCopy(res, url.searchParams)
     }
-    if ([PREFIX, `${PREFIX}/open`, `${PREFIX}/stat`, `${PREFIX}/file`, `${PREFIX}/ticket`].includes(url.pathname)) {
+    if (ENDPOINTS.includes(url.pathname)) {
       send(res, 405, { allow: METHODS.join(', ') })
       return
     }

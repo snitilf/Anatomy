@@ -61,7 +61,7 @@ const stopKey = randomBytes(16).toString('hex')
 let log
 const app = await appData()
 // One bridge per server run. It answers the page that this server serves, and nothing else (see bridge.mjs).
-const bridge = createBridge({ tickets: app?.tickets })
+const bridge = createBridge({ tickets: app?.tickets, copies: app?.copies })
 /** Counts the time with no request. Only a server that the command started in the background stops by itself. */
 let idle
 /** The bridge requests that run. One of them may be a save that still writes after its client is gone, so a connection is no measure of it. */
@@ -70,7 +70,7 @@ const jobs = new Set()
 let stopping
 
 /**
- * The app data folder, with the launch tickets and the state file of this server.
+ * The app data folder, with the launch tickets, the safety copies and the state file of this server.
  * A server in a terminal also runs without it: in a folder that holds only this file and the bridge, and when the folder cannot be made.
  */
 async function appData() {
@@ -78,9 +78,10 @@ async function appData() {
     if (background) fail('The files for a background server are missing.')
     return undefined
   }
-  const [{ home, ensurePrivateFolder }, { ticketStore }, lifecycle] = await Promise.all([
+  const [{ home, ensurePrivateFolder }, { ticketStore }, { copyStore }, lifecycle] = await Promise.all([
     import('./home.mjs'),
     import('./tickets.mjs'),
+    import('./copies.mjs'),
     import('./lifecycle.mjs'),
   ])
   const dir = home()
@@ -94,7 +95,8 @@ async function appData() {
     log = (text) => lifecycle.logError(dir, text)
     process.on('uncaughtExceptionMonitor', (error) => log(error?.stack ?? String(error)))
   }
-  return { dir, tickets: ticketStore(dir), ...lifecycle }
+  const copies = copyStore(dir, { log: (text) => lifecycle.logError(dir, text) })
+  return { dir, tickets: ticketStore(dir), copies, ...lifecycle }
 }
 
 function fail(message, code = 1) {

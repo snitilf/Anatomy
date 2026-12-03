@@ -24,6 +24,7 @@ import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createBridge } from './release/bridge.mjs'
+import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
 
 // Lets a test make one step of a write fail, to prove what is left on disk.
@@ -217,6 +218,8 @@ describe('rule: only the page the server served can call the bridge (the token)'
       ['PUT', `${BRIDGE}/file?${query(root, 'layer.json')}`, 'x'],
       ['DELETE', `${BRIDGE}/file?${query(root, 'kept/parked.shop.json')}`, undefined],
       ['POST', `${BRIDGE}/ticket`, JSON.stringify({ ticket: '0'.repeat(32) })],
+      ['GET', `${BRIDGE}/copies?root=${root}&board=shop`, undefined],
+      ['GET', `${BRIDGE}/copy?root=${root}&board=shop&id=${'0'.repeat(32)}`, undefined],
       ['GET', `${BRIDGE}/nothing`, undefined],
     ] as const) {
       const reply = await call(method, path, { token: null, ...(body === undefined ? {} : { body }) })
@@ -1900,6 +1903,340 @@ describe('rule: every check holds for every new request', () => {
       expect(reply.status).toBe(404)
       expect(json(reply)).toEqual({ error: 'no-root' })
     }
+  })
+})
+
+describe('safety copies', () => {
+  const boardText = (id: unknown) => JSON.stringify({ id, revision: 1 })
+  const layerText = (boardId: string, note = 'note-aaaaaa') => JSON.stringify({ boardId, notes: [{ id: note }] })
+
+  /** A bridge with a store in a home of its own, and a project whose board has the ID `shop`. */
+  async function withCopies(store?: CopyStore) {
+    const home = join(scratch, `home-${counter++}`)
+    const copies = store ?? copyStore(home)
+    const own = createBridge({ copies })
+    let handled = 0
+    const other = createServer((req, res) => void own.handle(req, res).finally(() => handled++))
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve))
+    const to = { port: (other.address() as AddressInfo).port, token: own.token }
+    const ask = (method: string, path: string, options: Options = {}) => call(method, `${BRIDGE}${path}`, { ...to, ...options })
+    const shop = (id: unknown = 'shop') => {
+      const dir = project(false)
+      mkdirSync(join(dir, '.anatomy'))
+      writeFileSync(join(dir, '.anatomy', 'board.json'), boardText(id))
+      return dir
+    }
+    const openIn = async (dir: string) => json(await ask('POST', '/open', { body: JSON.stringify({ path: dir }) })).root as string
+    const dir = shop()
+    const root = await openIn(dir)
+    return {
+      home,
+      dir,
+      root,
+      ask,
+      shop,
+      openIn,
+      to,
+      handled: () => handled,
+      put: (name: string, body: string, headers: Record<string, string> = {}, at = root) => ask('PUT', `/file?${query(at, name)}`, { body, headers }),
+      list: async (board = 'shop', at = root) => (json(await ask('GET', `/copies?root=${at}&board=${board}`)).copies ?? []) as Record<string, unknown>[],
+      copy: (id: string, board = 'shop', at = root) => ask('GET', `/copy?root=${at}&board=${board}&id=${id}`),
+      stop: () =>
+        new Promise<void>((resolve) => {
+          other.close(() => resolve())
+          other.closeAllConnections()
+        }),
+    }
+  }
+  type Copies = Awaited<ReturnType<typeof withCopies>>
+  const served: Copies[] = []
+  const withServer = async (store?: CopyStore) => {
+    const server = await withCopies(store)
+    served.push(server)
+    return server
+  }
+  afterAll(() => Promise.all(served.map((server) => server.stop())))
+
+  const MADE_UP = 'ab'.repeat(16)
+
+  it('keeps a copy of a layer and of a parked layer, and of no other file', async () => {
+    const s = await withServer()
+    expect((await s.put('layer.json', layerText('shop'))).status).toBe(204)
+    const parked = layerText('other', 'note-parked')
+    expect((await s.put('kept/parked.other.json', parked, { 'x-anatomy-if-version': 'none' })).status).toBe(204)
+    for (const name of ['feedback.json', 'layer.backup.json', 'README.md', 'guide/ask.md', copyName(layerText('third'))]) {
+      expect((await s.put(name, layerText('third'))).status, name).toBe(204)
+    }
+    expect(await s.list()).toMatchObject([{ folder: s.dir, here: true }])
+    expect(listing(join(s.home, 'copies'))).toEqual(['other', 'shop'])
+    expect(readFileSync(join(s.home, 'copies', 'other', listing(join(s.home, 'copies', 'other'))[1]!), 'utf8')).toBe(parked)
+  })
+
+  it('keeps no copy of a write that was refused', async () => {
+    const s = await withServer()
+    expect((await s.put('layer.json', layerText('shop'), { 'x-anatomy-if-version': sha('x') })).status).toBe(412)
+    expect((await s.put('kept/parked.shop.json', layerText('shop'))).status).toBe(400)
+    expect((await s.put('layer.json', layerText('shop'), { 'x-anatomy-if-version': 'no' })).status).toBe(400)
+    expect(await s.list()).toEqual([])
+    expect(existsSync(s.home)).toBe(false)
+  })
+
+  it('writes the same files into the project as without copies', async () => {
+    const s = await withServer()
+    await s.put('layer.json', layerText('shop'))
+    await s.list()
+    expect(tree(s.dir)).toEqual(['/.anatomy', '/.anatomy/board.json', '/.anatomy/layer.json'])
+    expect(readFileSync(join(s.dir, '.anatomy', 'layer.json'), 'utf8')).toBe(layerText('shop'))
+  })
+
+  it('gives the text of a copy, as text and with no other header than a file', async () => {
+    const s = await withServer()
+    await s.put('layer.json', layerText('shop'))
+    const [copy] = await s.list()
+    expect(Object.keys(copy!).sort()).toEqual(['folder', 'here', 'id', 'items', 'savedAt'])
+    expect(copy!.items).toBe(1)
+    const reply = await s.copy(copy!.id as string)
+    expect(reply.status).toBe(200)
+    expect(reply.text).toBe(layerText('shop'))
+    expect(reply.headers['content-type']).toBe('text/plain; charset=utf-8')
+    expect(reply.headers['cache-control']).toBe('no-store')
+    expect(reply.headers['x-content-type-options']).toBe('nosniff')
+  })
+
+  it('offers a second checkout of the board the copy of the first', async () => {
+    const s = await withServer()
+    await s.put('layer.json', layerText('shop'))
+    const second = s.shop()
+    const root = await s.openIn(second)
+    const copies = await s.list('shop', root)
+    expect(copies).toMatchObject([{ folder: s.dir, here: false }])
+    expect((await s.copy(copies[0]!.id as string, 'shop', root)).text).toBe(layerText('shop'))
+  })
+
+  it('counts the real folder: a link to it and another spelling of it are here, and a name with a space at its end is not', async () => {
+    const s = await withServer()
+    await s.put('layer.json', layerText('shop'))
+    const link = join(scratch, `link-${counter++}`)
+    symlinkSync(s.dir, link)
+    expect(await s.list('shop', await s.openIn(link))).toMatchObject([{ folder: s.dir, here: true }])
+    const upper = join(scratch, basename(s.dir).toUpperCase())
+    // Only where the file system does not tell the two spellings apart.
+    if (existsSync(upper)) expect(await s.list('shop', await s.openIn(upper))).toMatchObject([{ folder: s.dir, here: true }])
+    if (process.platform === 'win32') return
+    const spaced = `${s.dir} `
+    mkdirSync(join(spaced, '.anatomy'), { recursive: true })
+    writeFileSync(join(spaced, '.anatomy', 'board.json'), boardText('shop'))
+    expect(await s.list('shop', await s.openIn(spaced))).toMatchObject([{ folder: s.dir, here: false }])
+  })
+
+  it('names the real folder of the moment to the copies, also when the opened folder became a link', async () => {
+    const asked: string[] = []
+    const s = await withServer({
+      keep: async (root) => void asked.push(root),
+      list: async (root) => (asked.push(root), []),
+      read: async () => undefined,
+    })
+    const moved = `${s.dir}-moved`
+    renameSync(s.dir, moved)
+    symlinkSync(moved, s.dir)
+    expect((await s.put('layer.json', layerText('shop'))).status).toBe(204)
+    expect(readFileSync(join(moved, '.anatomy', 'layer.json'), 'utf8')).toBe(layerText('shop'))
+    await s.list()
+    expect(asked).toEqual([moved, moved])
+  })
+
+  it('refuses a board ID that the opened folder does not hold, and reads no home for it', async () => {
+    const asked: string[] = []
+    const s = await withServer({
+      keep: async () => {},
+      list: async (_root, board) => (asked.push(board), []),
+      read: async (board) => (asked.push(board), 'SECRET'),
+    })
+    const boards: (string | undefined)[] = [
+      boardText('another'),
+      boardText(['shop']),
+      boardText('shop2'),
+      '{"__proto__":{"id":"shop"}}',
+      '"shop"',
+      '["shop"]',
+      'null',
+      '{"id":"shop"',
+      '',
+      undefined,
+    ]
+    for (const board of boards) {
+      const dir = s.shop()
+      const file = join(dir, '.anatomy', 'board.json')
+      if (board === undefined) unlinkSync(file)
+      else writeFileSync(file, board)
+      const root = await s.openIn(dir)
+      for (const reply of [await s.ask('GET', `/copies?root=${root}&board=shop`), await s.copy(MADE_UP, 'shop', root)]) {
+        expect(reply.status, board).toBe(404)
+        expect(json(reply)).toEqual({ error: 'no-board' })
+      }
+    }
+    expect(asked).toEqual([])
+  })
+
+  it('reads the board at each request, and never through a link', async () => {
+    const s = await withServer()
+    await s.put('layer.json', layerText('shop'))
+    const [copy] = await s.list()
+    const file = join(s.dir, '.anatomy', 'board.json')
+    writeFileSync(file, boardText('another'))
+    expect((await s.copy(copy!.id as string)).status).toBe(404)
+    const outside = join(scratch, `outside-${counter++}.json`)
+    writeFileSync(outside, boardText('shop'))
+    unlinkSync(file)
+    symlinkSync(outside, file)
+    expect((await s.ask('GET', `/copies?root=${s.root}&board=shop`)).status).toBe(403)
+    expect((await s.copy(copy!.id as string)).status).toBe(403)
+  })
+
+  it('refuses a board or an ID of another form, one that is missing, and one that is given twice', async () => {
+    const s = await withServer()
+    const boards = ['', '..', '.', '../shop', 'shop/', 'a%2fb', 'Shop', 'a--b', 'a'.repeat(65), 'shop%00', '%2e%2e', 'shop&board=shop']
+    for (const board of boards) {
+      for (const path of [`/copies?root=${s.root}&board=${board}`, `/copy?root=${s.root}&board=${board}&id=${MADE_UP}`]) {
+        const reply = await s.ask('GET', path)
+        expect(reply.status, path).toBe(400)
+        expect(json(reply)).toEqual({ error: 'bad-request' })
+      }
+    }
+    expect((await s.ask('GET', `/copies?root=${s.root}`)).status).toBe(400)
+    for (const id of ['', '..', MADE_UP.slice(1), `${MADE_UP}0`, MADE_UP.toUpperCase(), `${MADE_UP}&id=${MADE_UP}`, '%2e%2e%2fshop']) {
+      const reply = await s.copy(id)
+      expect(reply.status, id).toBe(400)
+      expect(json(reply)).toEqual({ error: 'bad-request' })
+    }
+    expect((await s.ask('GET', `/copy?root=${s.root}&board=shop`)).status).toBe(400)
+  })
+
+  it('does not know a made-up copy ID, nor the ID of a copy of another board', async () => {
+    const s = await withServer()
+    await s.put('layer.json', layerText('shop'))
+    const [copy] = await s.list()
+    const made = await s.copy(MADE_UP)
+    expect(made.status).toBe(404)
+    expect(json(made)).toEqual({ error: 'no-copy' })
+    const root = await s.openIn(s.shop('another'))
+    expect((await s.copy(copy!.id as string, 'another', root)).status).toBe(404)
+    expect((await s.copy(copy!.id as string, 'shop', root)).status).toBe(404)
+  })
+
+  it('never lists a board that the page did not open, whatever it asks', async () => {
+    const s = await withServer()
+    await s.put('layer.json', layerText('shop'))
+    const root = await s.openIn(s.shop('another'))
+    expect(await s.list('another', root)).toEqual([])
+    for (const path of ['/copies', `/copies?root=${root}`, `/copies?root=${root}&board=*`, '/copies/', '/copies/shop', `/copy?root=${root}`]) {
+      const reply = await s.ask('GET', path)
+      expect(reply.status, path).not.toBe(200)
+      expect(reply.text).not.toContain(s.dir)
+    }
+  })
+
+  it('needs the token, the own origin, the own host, and a root that open gave', async () => {
+    const s = await withServer()
+    await s.put('layer.json', layerText('shop'))
+    const [copy] = await s.list()
+    const paths = [`/copies?root=${s.root}&board=shop`, `/copy?root=${s.root}&board=shop&id=${copy!.id as string}`]
+    const wrongPlaces: Options[] = [
+      { token: null },
+      { token: createBridge().token },
+      { headers: { origin: 'http://evil.example' } },
+      { headers: { origin: 'null' } },
+      { headers: { 'sec-fetch-site': 'cross-site' } },
+      { headers: { 'sec-fetch-site': 'same-site' } },
+      { headers: { host: `rebind.example:${s.to.port}` } },
+      { headers: { host: `127.0.0.1:${s.to.port + 1}` } },
+    ]
+    for (const path of paths) {
+      for (const place of wrongPlaces) {
+        const reply = await s.ask('GET', path, place)
+        expect(reply.status, JSON.stringify(place)).toBe(403)
+        expect(reply.text).not.toContain(s.dir)
+        expect(reply.text).not.toContain('note-')
+      }
+      for (const root of ['', '0'.repeat(32), s.dir, '..', s.root.toUpperCase()]) {
+        const reply = await s.ask('GET', path.replace(s.root, encodeURIComponent(root)))
+        expect(reply.status, root).toBe(404)
+        expect(json(reply)).toEqual({ error: 'no-root' })
+      }
+      for (const method of ['POST', 'PUT', 'DELETE', 'HEAD']) expect((await s.ask(method, path)).status, method).toBe(405)
+    }
+  })
+
+  it('answers with no copies when the server keeps none', async () => {
+    const other = await serveAnother()
+    try {
+      const dir = project()
+      writeFileSync(join(dir, '.anatomy', 'board.json'), boardText('shop'))
+      const to = { port: other.port, token: other.token }
+      const root = json(await call('POST', `${BRIDGE}/open`, { ...to, body: JSON.stringify({ path: dir }) })).root as string
+      expect((await call('PUT', `${BRIDGE}/file?${query(root, 'layer.json')}`, { ...to, body: layerText('shop') })).status).toBe(204)
+      expect(json(await call('GET', `${BRIDGE}/copies?root=${root}&board=shop`, to))).toEqual({ copies: [] })
+      expect((await call('GET', `${BRIDGE}/copy?root=${root}&board=shop&id=${MADE_UP}`, to)).status).toBe(404)
+    } finally {
+      await other.stop()
+    }
+  })
+
+  it('answers io and no word of the reason when the copies cannot be read', async () => {
+    const fails = async (): Promise<never> => {
+      throw new Error('cannot read /home/me/copies')
+    }
+    const s = await withServer({ keep: async () => {}, list: fails, read: fails })
+    for (const reply of [await s.ask('GET', `/copies?root=${s.root}&board=shop`), await s.copy(MADE_UP)]) {
+      expect(reply.status).toBe(500)
+      expect(json(reply)).toEqual({ error: 'io' })
+    }
+  })
+
+  it('answers a save as if there were no copies, when a copy fails and when the store throws at once', async () => {
+    const keeps: (() => Promise<void>)[] = [
+      async () => {
+        throw new Error('no copy')
+      },
+      () => {
+        throw new Error('no copy at once')
+      },
+    ]
+    for (const keep of keeps) {
+      const s = await withServer({ keep, list: async () => [], read: async () => undefined })
+      const reply = await s.put('layer.json', layerText('shop'), { 'x-anatomy-if-version': 'none' })
+      expect(reply.status).toBe(204)
+      expect(reply.headers['x-anatomy-version']).toBe(sha(layerText('shop')))
+      expect(readFileSync(join(s.dir, '.anatomy', 'layer.json'), 'utf8')).toBe(layerText('shop'))
+      expect(s.handled()).toBe(2)
+    }
+  })
+
+  it('answers a save before its copy is made, lets the next save through, and is done only when the copy is', async () => {
+    const free: (() => void)[] = []
+    const texts: string[] = []
+    const s = await withServer({
+      keep: (_root, bytes) => {
+        texts.push(bytes.toString('utf8'))
+        return new Promise((resolve) => free.push(resolve))
+      },
+      list: async () => [],
+      read: async () => undefined,
+    })
+    for (const id of ['note-aaaaaa', 'note-bbbbbb']) expect((await s.put('layer.json', layerText('shop', id))).status).toBe(204)
+    // Only `open` is done. The two saves are answered, and a server that stops still waits for their copies.
+    expect(s.handled()).toBe(1)
+    for (const go of free) go()
+    await vi.waitFor(() => expect(s.handled()).toBe(3))
+    expect(texts).toEqual([layerText('shop', 'note-aaaaaa'), layerText('shop', 'note-bbbbbb')])
+  })
+
+  it('keeps the copies in the order of the saves of two pages', async () => {
+    const texts: string[] = []
+    const s = await withServer({ keep: async (_root, bytes) => void texts.push(bytes.toString('utf8')), list: async () => [], read: async () => undefined })
+    await Promise.all(Array.from({ length: 20 }, (_, n) => s.put('layer.json', layerText('shop', `note-aaaa${10 + n}`))))
+    expect(texts).toHaveLength(20)
+    expect(texts.at(-1)).toBe(readFileSync(join(s.dir, '.anatomy', 'layer.json'), 'utf8'))
   })
 })
 

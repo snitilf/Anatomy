@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util'
 const { values } = parseArgs({ options: { dist: { type: 'string', default: 'dist' }, out: { type: 'string', default: 'release' } } })
 
 /** Every file of `scripts/release` that a release holds. */
-const FILES = ['serve.mjs', 'bridge.mjs', 'launch.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs', 'README-run.txt']
+const FILES = ['serve.mjs', 'bridge.mjs', 'launch.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs', 'copies.mjs', 'README-run.txt']
 
 const root = resolve(import.meta.dirname, '..')
 const { version, engines } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string; engines: { node: string } }

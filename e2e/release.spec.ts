@@ -49,7 +49,18 @@ test.afterAll(() => {
 
 test('the folder holds the build, the server, the command, and the instructions, and nothing else', () => {
   const listing = readdirSync(FOLDER).sort()
-  expect(listing).toEqual(['README-run.txt', 'bridge.mjs', 'dist', 'home.mjs', 'launch.mjs', 'lifecycle.mjs', 'package.json', 'serve.mjs', 'tickets.mjs'])
+  expect(listing).toEqual([
+    'README-run.txt',
+    'bridge.mjs',
+    'copies.mjs',
+    'dist',
+    'home.mjs',
+    'launch.mjs',
+    'lifecycle.mjs',
+    'package.json',
+    'serve.mjs',
+    'tickets.mjs',
+  ])
 })
 
 test('the page loads from the folder server, with its own files only', async ({ page }) => {
