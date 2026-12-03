@@ -3,7 +3,7 @@ import type { Selection } from '../app/state'
 import { createContext, useContext } from 'react'
 import type { Rect } from '../layout/geometry'
 import type { Scene } from '../whiteboard/geometry'
-import type { Frame, Limits, Size } from './camera'
+import type { Frame, Limits, Size } from './framing'
 
 /** Moves the map's camera, always inside the zoom and pan limits of what is on the map. */
 export interface Camera {

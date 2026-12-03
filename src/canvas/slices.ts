@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Link, Reconnect } from '../layer/model'
 import type { Rect } from '../layout/geometry'
-import { geometrySteps, type Geometry } from './buildGraph'
+import { geometrySteps, type Geometry } from './mapGeometry'
 import { primeBundles } from './bundleRoutes'
 import { bundleGroups } from './bundles'
 

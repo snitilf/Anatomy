@@ -5,7 +5,7 @@ import type { Point, Rect } from '../layout/geometry'
 import { addLink, addMark, addNote, addProposal, archiveItems, deleteNote, editNote, reconnect, recordSent } from '../layer/edits'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
 import { allBoards, refundBoard } from '../layer/testBoards'
-import { nearestOnLine, pointAlong } from '../whiteboard/geometry'
+import { nearestOnLine, pointAlong } from '../whiteboard/nearLine'
 import { buildFeedback, describeMarkFor, mapSceneOf, previewFeedback, unsentCount } from './build'
 
 const t0 = new Date('2026-05-01T10:00:00.000Z')

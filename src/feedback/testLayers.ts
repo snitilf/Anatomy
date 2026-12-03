@@ -2,7 +2,7 @@ import type { Board } from '../board/schema'
 import type { Point } from '../layout/geometry'
 import { addLink, addMark, addNote, addProposal, moveCards, reconnect } from '../layer/edits'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
-import { pointAlong } from '../whiteboard/geometry'
+import { pointAlong } from '../whiteboard/nearLine'
 import { must } from '../util/must.ts'
 import { mapSceneOf } from './build'
 

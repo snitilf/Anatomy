@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { FocusEventHandler, PointerEventHandler } from 'react'
 import type { Selection } from '../app/state'
-import { MANUAL_PREFIX } from '../canvas/buildGraph'
+import { MANUAL_PREFIX } from '../canvas/mapGeometry'
 import { spotlight, type Spot } from '../canvas/emphasis'
 
 /** What a sidebar row about this selection points at on the map. A board, a note on the board, and a drawing point at nothing. */

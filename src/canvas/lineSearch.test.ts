@@ -5,7 +5,7 @@ import { parseBoard } from '../board/validate'
 import { emptyLayer } from '../layer/model'
 import { placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
-import { computeGeometry } from './buildGraph'
+import { computeGeometry } from './mapGeometry'
 import { Drawn, LaneRuns, Obstacles, resetRouteStats, routeConnection, routeConnectionSteps, routeStats, TRACK, type Plan } from './routing'
 
 /** What the search of each board does, counted before the search read its runs by lane. Less work or more work is another search. */

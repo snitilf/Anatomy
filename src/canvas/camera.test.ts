@@ -3,21 +3,17 @@ import {
   backInLimits,
   bannerCover,
   covers,
-  boardFitZoom,
   boxInView,
-  clampViewport,
   contentBounds,
   coveredBottom,
   fitBounds,
   freeBottom,
-  frameViewport,
   freeWidth,
   LEGIBLE_ZOOM,
   MAX_ZOOM,
   SELECT_ROOM,
   PAN_MARGIN,
   stepZoom,
-  uncoveredArea,
   uncoveredMiddle,
   shiftBesideDrawer,
   zoomAround,
@@ -26,6 +22,7 @@ import {
   zoomLimits,
 } from './camera'
 import { FAR_ENTER, FAR_EXIT } from './far'
+import { boardFitZoom, clampViewport, frameViewport, uncoveredArea } from './framing'
 
 const map = { width: 1000, height: 700 }
 const board = { x: 0, y: 0, width: 2000, height: 1000 }

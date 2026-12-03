@@ -631,7 +631,11 @@ A test checks the index and the outlines against the real board files, so they c
 The start screen draws a miniature preview of each example from its outline, so it loads no example board.
 If a script cannot load, the user sees a short notice, and the rest of the app keeps working.
 
-`scripts/firstLoad.test.ts` builds the app and checks that the first script holds no example board, no part of the command line tool, and no map view, and that it stays under a byte budget.
+The bundler puts each module in one script, whole.
+So one import from the first script is enough to load all of a module at start.
+Code that the first script shares with the map or the Overview page is in a module of its own: `mapGeometry.ts`, `framing.ts`, `nearLine.ts`, and `src/overview/model.ts`.
+
+`scripts/firstLoad.test.ts` builds the app and checks that the first script holds no example board, no part of the command line tool, no map view, and no module that only the map or the Overview page uses, and that it stays under a byte budget.
 
 ## The hosted copy
 

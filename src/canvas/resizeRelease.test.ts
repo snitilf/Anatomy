@@ -6,7 +6,8 @@ import { placeCards } from '../layout/cards'
 import type { Rect } from '../layout/geometry'
 import { settleMoves } from '../layout/groups'
 import { allBoards } from '../layer/testBoards'
-import { computeGeometry, geometrySteps, moveCard } from './buildGraph'
+import { moveCard } from './buildGraph'
+import { computeGeometry, geometrySteps } from './mapGeometry'
 import { hitsAnyCard } from './routing'
 
 /**

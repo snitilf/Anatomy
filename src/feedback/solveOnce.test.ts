@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as graph from '../canvas/buildGraph'
+import * as graph from '../canvas/mapGeometry'
 import fortyText from '../../e2e/fixtures/forty-parts.board.json?raw'
 import sixtyText from '../../e2e/fixtures/sixty-parts.board.json?raw'
 import type { Board } from '../board/schema'
@@ -23,7 +23,7 @@ const iso = at.toISOString()
 const options = { id: 'feedback-solve', now: at }
 
 // Counts the times the whole map is solved. A search count cannot say, because the router keeps its last work.
-vi.mock('../canvas/buildGraph', async (importOriginal) => {
+vi.mock('../canvas/mapGeometry', async (importOriginal) => {
   const original = await importOriginal<typeof graph>()
   return { ...original, computeGeometry: vi.fn(original.computeGeometry) }
 })
