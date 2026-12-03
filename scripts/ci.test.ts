@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -260,6 +260,36 @@ describe('the CodeQL workflow', () => {
     const uses = [...codeql.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
     expect(uses.length).toBeGreaterThan(2)
     for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+  })
+})
+
+describe('the platforms workflow', () => {
+  const path = join(root, '.github/workflows/platforms.yml')
+  const platforms = existsSync(path) ? readFileSync(path, 'utf8') : 'MISSING FILE platforms.yml'
+
+  it('starts on a push to main and by hand, and never on a pull request, so it does not take runners from one', () => {
+    expect(platforms).toMatch(/^on:\n {2}push:\n {4}branches: \[main\]\n {2}workflow_dispatch:\n\n/m)
+    expect(platforms).not.toMatch(/pull_request|workflow_call|schedule/)
+  })
+
+  it('runs the smoke of the tarball in one job on macOS and one on Windows, each with a limit of 5 minutes', () => {
+    expect([...jobsOf(platforms).keys()]).toEqual(['smoke'])
+    const text = jobsOf(platforms).get('smoke') ?? ''
+    expect(text).toMatch(/^ {8}os: \[macos-latest, windows-latest\]$/m)
+    expect(text).toMatch(/^ {6}fail-fast: false$/m)
+    expect(text).toMatch(/^ {4}timeout-minutes: 5$/m)
+    expect(text).toContain('node scripts/package-release.ts')
+    expect(text).toContain('node scripts/release/smoke.mjs')
+  })
+
+  it('may only read, and pins every action by a full commit hash that ci.yml pins too', () => {
+    expect(platforms).toMatch(/^permissions:\n {2}contents: read\n\n/m)
+    const usesOf = (workflow: string) => [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
+    expect(usesOf(platforms).length).toBeGreaterThan(1)
+    for (const line of usesOf(platforms)) {
+      expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+      expect(usesOf(ci)).toContain(line)
+    }
   })
 })
 

@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { request } from 'node:http'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -26,7 +26,13 @@ describe('the files of a release', () => {
       'scripts/package-release.ts',
       'scripts/release/serve.mjs',
       'scripts/release/bridge.mjs',
+      'scripts/release/launch.mjs',
+      'scripts/release/home.mjs',
+      'scripts/release/tickets.mjs',
+      'scripts/release/lifecycle.mjs',
+      'scripts/release/smoke.mjs',
       'scripts/release/README-run.txt',
+      'docs/command.md',
     ]
     expect(files.filter((file) => !existsSync(join(root, file)))).toEqual([])
   })
@@ -86,6 +92,28 @@ describe('the release workflow', () => {
     expect(release).not.toContain('--generate-notes')
     expect(release).not.toMatch(/python/i)
   })
+
+  it('installs the tarball and runs the smoke before it publishes the zip and the tarball under both names', () => {
+    const smoke = release.indexOf('node scripts/release/smoke.mjs "release/anatomy-$version.tgz"')
+    const create = release.indexOf('gh release create')
+    expect(smoke).toBeGreaterThan(release.indexOf('node scripts/package-release.ts'))
+    expect(create).toBeGreaterThan(smoke)
+    for (const file of ['"anatomy-$version.zip"', '"release/anatomy-$version.tgz"', 'release/anatomy.tgz']) expect(release.slice(create), file).toContain(file)
+  })
+})
+
+/** The line never changes, so it can stand in any document. */
+const INSTALL = 'npm install -g https://github.com/snitilf/anatomy/releases/latest/download/anatomy.tgz'
+
+describe('the documents of the command', () => {
+  it('have the install line', () => {
+    for (const file of ['README.md', 'docs/command.md']) expect(text(file), file).toContain(INSTALL)
+    expect(text('docs/command.md')).not.toContain('\u2014')
+  })
+
+  it('do not name the settings that only the tests use', () => {
+    for (const file of ['README.md', 'docs/command.md', 'scripts/release/README-run.txt']) expect(text(file), file).not.toMatch(/ANATOMY_(?:PORT|HOME)/)
+  })
 })
 
 describe('the run instructions in the zip', () => {
@@ -96,6 +124,11 @@ describe('the run instructions in the zip', () => {
     expect(instructions).toContain('node serve.mjs')
     expect(instructions).toContain('http://127.0.0.1:4173')
     expect(instructions).not.toContain('\u2014')
+  })
+
+  it('name the command and the line that installs it', () => {
+    expect(instructions).toContain(INSTALL)
+    expect(instructions).toMatch(/run anatomy in your project folder/i)
   })
 
   it('say how a folder opens, without naming a browser', () => {
@@ -131,6 +164,9 @@ function fakeBuild(parent: string) {
   writeFileSync(join(parent, 'secret.txt'), 'outside the build')
 }
 
+/** Everything in the folder of a release. */
+const FOLDER = ['README-run.txt', 'bridge.mjs', 'dist', 'home.mjs', 'launch.mjs', 'lifecycle.mjs', 'package.json', 'serve.mjs', 'tickets.mjs']
+
 describe('scripts/package-release.ts', () => {
   const run = (dist: string, out: string) =>
     execFileSync(process.execPath, [join(root, 'scripts/package-release.ts'), '--dist', dist, '--out', out], { encoding: 'utf8', cwd: scratch, stdio: 'pipe' })
@@ -147,6 +183,36 @@ describe('scripts/package-release.ts', () => {
     expect(readFileSync(join(folder, 'README-run.txt'), 'utf8')).toBe(text('scripts/release/README-run.txt'))
   })
 
+  it('adds the command, the files it needs, and a package.json with exactly the fields of an install', () => {
+    const base = join(scratch, 'command')
+    fakeBuild(base)
+    run(join(base, 'dist'), join(base, 'out'))
+    const folder = join(base, 'out', `anatomy-${pkg.version}`)
+    for (const file of ['launch.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs']) {
+      expect(readFileSync(join(folder, file), 'utf8'), file).toBe(text(`scripts/release/${file}`))
+    }
+    expect(JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))).toEqual({
+      name: '@snitilf/anatomy',
+      version: pkg.version,
+      type: 'module',
+      bin: { anatomy: 'launch.mjs' },
+      engines: { node: '>=24' },
+    })
+    expect(readdirSync(folder).sort()).toEqual(FOLDER)
+  })
+
+  it('packs that folder, and nothing else, as one tarball under two names', () => {
+    const base = join(scratch, 'tarball')
+    fakeBuild(base)
+    run(join(base, 'dist'), join(base, 'out'))
+    const out = join(base, 'out')
+    expect(readdirSync(out).sort()).toEqual([`anatomy-${pkg.version}`, `anatomy-${pkg.version}.tgz`, 'anatomy.tgz'])
+    expect(readFileSync(join(out, 'anatomy.tgz')).equals(readFileSync(join(out, `anatomy-${pkg.version}.tgz`)))).toBe(true)
+    const names = execFileSync('tar', ['-tzf', 'anatomy.tgz'], { cwd: out, encoding: 'utf8' }).trim().split(/\r?\n/)
+    const files = ['dist/assets/app.js', 'dist/assets/font.woff2', 'dist/index.html', 'dist/manifest.webmanifest', ...FOLDER.filter((name) => name !== 'dist')]
+    expect(names.sort()).toEqual(files.map((name) => `package/${name}`).sort())
+  })
+
   it('replaces an older folder, so a stale file never reaches the zip', () => {
     const base = join(scratch, 'again')
     fakeBuild(base)
@@ -161,18 +227,22 @@ describe('scripts/package-release.ts', () => {
   })
 })
 
+/** The files of the server, and an app data folder of its own for every server that a test starts. */
+const SERVER = ['serve.mjs', 'bridge.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs']
+const env = { ...process.env, ANATOMY_HOME: join(scratch, 'home') }
+
 describe('scripts/release/serve.mjs', () => {
   const base = join(scratch, 'serve')
   beforeAll(() => {
     fakeBuild(base)
-    for (const file of ['serve.mjs', 'bridge.mjs']) {
+    for (const file of SERVER) {
       if (existsSync(join(root, 'scripts/release', file))) cpSync(join(root, 'scripts/release', file), join(base, file))
     }
   })
 
   /** Starts the server the way the instructions do, on a free port, and waits for the address it prints. */
   async function start() {
-    const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd: base })
+    const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd: base, env })
     let out = ''
     let problem = ''
     child.stderr.on('data', (chunk: Buffer) => (problem += chunk.toString()))
@@ -276,9 +346,8 @@ describe('scripts/release/serve.mjs', () => {
       join(broken, 'dist', 'index.html'),
       '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'"><meta http-equiv="Content-Security-Policy" content="connect-src https://x.example"></head></html>',
     )
-    cpSync(join(root, 'scripts/release/serve.mjs'), join(broken, 'serve.mjs'))
-    cpSync(join(root, 'scripts/release/bridge.mjs'), join(broken, 'bridge.mjs'))
-    const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd: broken })
+    for (const file of SERVER) cpSync(join(root, 'scripts/release', file), join(broken, file))
+    const child = spawn(process.execPath, ['serve.mjs', '0'], { cwd: broken, env })
     let out = ''
     const url = await new Promise<string>((resolve, reject) => {
       child.stdout.on('data', (chunk: Buffer) => {
