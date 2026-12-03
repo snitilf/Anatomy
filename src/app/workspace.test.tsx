@@ -1550,6 +1550,29 @@ describe('a layer file that somebody else writes', () => {
       expect(onPage('after the answer')).not.toBeNull()
     })
 
+    it('saves an undo that comes back to what the question was about, after the save answered it', async () => {
+      const there = await unsaved()
+      const gate = gated()
+      const working = there.second.read.bind(there.second)
+      const read = vi.spyOn(there.second, 'read').mockImplementation(async (name) => {
+        if (name === FILES.layer) await gate.promise
+        return working(name)
+      })
+      there.access.pick = async () => there.second
+      click('Pick again')
+      await waitFor(() => expect(question()).not.toBeNull())
+      there.broken.clear()
+      act(() => void window.dispatchEvent(new Event('pagehide')))
+      await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
+      await addNote('taken back')
+      await waitFor(() => expect(mine(there.folder)).toEqual(['Kept in the page', 'taken back']))
+      await saved()
+      act(() => there.dispatch({ type: 'undo' }))
+      gate.resolve()
+      await other()
+      expect(mine(there.folder)).toEqual(['Kept in the page'])
+    })
+
     it('asks again for what the user adds while the notes of a board file are read from this browser', async () => {
       const there = await unsaved()
       act(() => openBoardFile(otherBoard, 'other.board.json'))
