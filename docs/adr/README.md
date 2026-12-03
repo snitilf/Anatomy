@@ -17,5 +17,6 @@ A new record replaces it, and the old one gets the status `superseded`.
 | [0009](0009-ink-on-paper-and-one-job-per-color.md) | Ink on paper, and one job for each color. |
 | [0010](0010-a-tree-that-passed-is-not-tested-again-on-main.md) | A tree that passed is not tested again on main. |
 | [0011](0011-one-command-starts-one-server.md) | One command starts one server, and a single-use ticket hands it a folder. |
+| [0013](0013-safety-copies-outside-the-project.md) | Safety copies outside the project are copies only. |
 
 The shape of a record: Status, Context, Decision, Alternatives, Consequences.

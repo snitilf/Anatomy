@@ -121,10 +121,10 @@ A server that you start in a terminal with `node serve.mjs` runs until Ctrl+C.
 | Windows | `%LOCALAPPDATA%\Anatomy` |
 | Linux and others | `$XDG_STATE_HOME/anatomy`, or `~/.local/state/anatomy` |
 
-It holds `server.json` (the server that runs), `tickets` (launch tickets), and `server.log` (errors of the background server).
+It holds `server.json` (the server that runs), `tickets` (launch tickets), `server.log` (errors of the server), and `copies` (safety copies of your notes, as plain text).
 Only your user can read it.
-It holds none of your work.
-Your work is in the `.anatomy` folder of the project.
+Your work is in the `.anatomy` folder of the project, and the safety copies are copies only.
+To delete them, run `anatomy stop` and delete the `copies` folder.
 
 If you delete the folder while Anatomy runs, the command no longer knows that server.
 The command then says that another Anatomy is running.
