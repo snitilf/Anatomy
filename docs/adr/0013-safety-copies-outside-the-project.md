@@ -44,9 +44,19 @@ So the notes are still on disk when another program puts an older `layer.json` u
 A layer that cannot be read for this comparison counts as one that drops items, and so does one over 8 MB, which is not read because a hostile text of that size takes much memory.
 Only IDs are compared, so a text that another program changed back to older words is not a drop.
 30 dated copies of a board and folder stay.
-When there are more, the inner copy whose two neighbours are closest in saved time goes, and of several as close, the oldest of them.
-The neighbours are those in the order in which the copies were kept, and the oldest and the newest copy always stay.
-So an hour of deleting thins itself and not the days before it.
+When there are more, the copy that loses the least goes: the one with the fewest item IDs that no other copy of this board and folder holds, dated or latest.
+Of several with as few, the one whose two neighbours are closest in saved time goes, and then the oldest.
+The neighbours are those in the order in which the copies were kept.
+The newest dated copy never goes, and the oldest goes only when no other one loses as little.
+An empty copy goes before all others.
+A copy that cannot be read goes after those that lose nothing and before one that holds an item of its own.
+So the last copy of many notes stays longer than the last copy of one undone drawing.
+The items are counted only when a copy must go, in a turn after the save and its copy.
+A copy that comes meanwhile waits for the reading of one file, and the thinning goes on after it.
+Only above 60 dated copies, it waits for the whole thinning.
+A layer with more than 10,000 items, or with an ID of more than 64 characters, counts as one that cannot be read, here and in the list.
+Before a copy is removed, the server looks again at the names of the copies, and removes nothing when one came or went.
+
 Copies of a folder that is gone stay too.
 
 **A save does not depend on a copy.**
@@ -93,8 +103,9 @@ The next save makes a new copy, and there is no setting that turns the copies of
 - A folder that the picker of the browser opened has no copies, because the server never sees it. The command always uses the bridge.
 - The development server and the preview server keep no copies, also with `ANATOMY_HOME`.
 - One folder with two real paths, such as a firmlink of macOS or a mount, counts as two folders. A folder that moved counts as a new one.
-- Dated copies are thinned by time and not by what they hold. After hours of work, the copy from just before a loss can be thinned away, and then an older one with fewer notes is the best one left.
+- When each of the 30 dated copies holds more items of its own than the copy from before a loss, that one goes. A copy with one lost note can go when 30 others hold more.
+- Only IDs are counted, so of copies with the same items and other words, some go by time.
 - A crash or a stop between a save and its copy leaves the copy one save behind. The save itself is in the project.
-- One board in one folder takes 31 times the size of its layer at most, and the number of boards and folders has no limit.
+- One board in one folder takes 31 times the size of its layer at most, and for a moment up to 62 times, and the number of boards and folders has no limit.
 - With two servers on one app data folder, the keep of a copy can fail or miss a text, but never a save. One machine has one server (0011).
 - A project whose board is `other` can park a layer of `shop`. Its path is then listed for `shop`.
