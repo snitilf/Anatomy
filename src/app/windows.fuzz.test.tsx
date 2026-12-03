@@ -48,7 +48,7 @@ function channelOf(seed: number) {
 }
 
 /** What the runs of this file did, for the report of a long one: how many copies of the notes of a page each way of telling made. */
-const totals = new Map<string, { seeds: number; copies: number }>()
+const totals = new Map<string, { seeds: number; copies: number; most: number }>()
 const STEPS = 40
 
 /** One history of two windows. Throws when a note is lost, when the windows do not agree in the end, or when they do not stop writing. */
@@ -214,8 +214,10 @@ async function play(seed: number) {
   }
   // Not a race of its own: the file holds what neither user took away, next to what went to a copy.
   check()
-  const total = totals.get(channel.kind) ?? { seeds: 0, copies: 0 }
-  totals.set(channel.kind, { seeds: total.seeds + 1, copies: total.copies + d.copies().length })
+  // A doubt costs a copy, and the same text is kept once, so the copies do not run away: at most one for each step of the history.
+  expect(d.copies().length, `seed ${seed}: copies`).toBeLessThanOrEqual(STEPS)
+  const total = totals.get(channel.kind) ?? { seeds: 0, copies: 0, most: 0 }
+  totals.set(channel.kind, { seeds: total.seeds + 1, copies: total.copies + d.copies().length, most: Math.max(total.most, d.copies().length) })
   for (const w of windows) w.close()
 }
 
