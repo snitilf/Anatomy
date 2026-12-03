@@ -85,6 +85,7 @@ For the same reason the port never changes by itself.
 
 - If another program uses the port, the command says so and stops.
 - If an Anatomy from before 0.3.0 runs there, stop it with Ctrl+C in its terminal.
+- If an Anatomy runs there that the command does not know, for example one of another user, the command says so and stops.
 - If another version of Anatomy runs in the background, the command stops it and starts its own version.
 - If another version runs in a terminal (`node serve.mjs`), stop it there with Ctrl+C.
 
@@ -126,6 +127,7 @@ It holds none of your work.
 Your work is in the `.anatomy` folder of the project.
 
 If you delete the folder while Anatomy runs, the command no longer knows that server.
+The command then says that another Anatomy is running.
 Close the Anatomy tabs, wait 5 minutes, and run `anatomy` again.
 
 ## Windows

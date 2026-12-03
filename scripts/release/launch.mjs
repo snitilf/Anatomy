@@ -199,11 +199,13 @@ const anotherAnatomy = ({ port }) =>
   `Another Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, or close its tabs and wait 5 minutes. Then run anatomy again.`
 
 /** The end for a server that cannot be used. `undefined` while it may still be starting or stopping. */
-function verdict({ port }, found, waited) {
+function verdict(run, found, waited) {
+  const { port } = run
   if (found.free) return undefined
   if (found.isOld) return new Stop(`An older Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, then run anatomy again.`)
   // A server that ends cuts its connections off.
   if ((found.instance !== undefined || found.wasCutOff) && waited < STATE_LIMIT_MS) return undefined
+  if (found.instance !== undefined) return new Stop(anotherAnatomy(run))
   return new Stop(`Port ${port} is in use by another program. Stop that program, then run anatomy again.`)
 }
 
