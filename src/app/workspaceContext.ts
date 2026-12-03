@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import type { Board } from '../board/schema'
 import { hasUserWork, type Layer } from '../layer/model'
 import type { BoardSummary, StorageError } from '../workspace/db'
-import type { FileName, GuideFile } from '../workspace/folder'
+import { FileChangedError, FILES, type FileName, type GuideFile } from '../workspace/folder'
 import type { Action } from './state'
 
 /** What the toolbar says about saving. It says "saved" only after the write was confirmed. */
@@ -132,7 +132,7 @@ export function storageProblem(error: StorageError): string {
     case 'blocked':
       return 'Another tab is holding this storage'
     case 'failed':
-      return 'The browser could not save'
+      return error.cause instanceof FileChangedError ? `Another program keeps changing ${FILES.layer}` : 'The browser could not save'
     case 'folder':
       return 'Anatomy could not write to the folder'
     case 'stopped':

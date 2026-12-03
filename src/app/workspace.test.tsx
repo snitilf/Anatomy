@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
+import { mergeLayers } from '../layer/merge'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
 import { copyFile, FILES, parkedFile, versionOfText, type FileName, type Folder, type FolderAccess } from '../workspace/folder'
@@ -139,9 +140,9 @@ describe('folder mode with a file that is too large', () => {
     await expect(read.mock.results.find((_, n) => read.mock.calls[n]![0] === FILES.layer)!.value).rejects.toMatchObject({ name: 'FileTooLargeError' })
     expect(folder.files.get(FILES.layer)?.text).toBe('x'.repeat(17_000_000))
     expect(asksToStay()).toBe(true)
-    // Somebody puts a file there that can be read. The page merges with it.
+    // Somebody takes the file away.
     folder.files.delete(FILES.layer)
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(layerOf(folder)?.notes.map((n) => n.text)).toEqual(['Only in this page']))
   })
 
@@ -686,13 +687,12 @@ describe('leaving with work that is not saved', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
+    const known = await versionOfText(folder.files.get(FILES.layer)!.text)
     const write = vi.spyOn(folder, 'write')
     await addNote('Written on the way out')
     write.mockClear()
     expect(asksToStay()).toBe(true)
-    expect(write).toHaveBeenCalledWith(FILES.layer, expect.stringContaining('Written on the way out'), {
-      ifVersion: await versionOfText(folder.files.get(FILES.layer)!.text),
-    })
+    expect(write).toHaveBeenCalledWith(FILES.layer, expect.stringContaining('Written on the way out'), { ifVersion: known })
     await waitFor(() => expect(asksToStay()).toBe(false))
   })
 
@@ -823,7 +823,7 @@ describe('a layer file that somebody else writes', () => {
       if (name.startsWith('kept/')) return Promise.reject(new Error('disk full'))
       return working(name, text, options)
     })
-    act(() => dispatch({ type: 'layerMerged', base: NOTHING, theirs }))
+    act(() => dispatch({ type: 'layerMerged', merge: mergeLayers, base: NOTHING, theirs }))
     await addNote('mine')
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.')
     expect(mine(folder)).toEqual(['v2'])

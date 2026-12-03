@@ -10,7 +10,8 @@ import { readLayer } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
 import { detectFolderAccess, FILES, FileTooLargeError, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
 import type { AskPath, BridgeEvents, OpenPath } from '../workspace/bridge'
-import { LayerSaveError, openLayerFile, saveLayerFile, writeKept, type LayerFileState } from '../workspace/layerFile'
+import type * as LayerFileModule from '../workspace/layerFile'
+import { must } from '../util/must'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
 import { untilReady } from '../workspace/untilReady'
 import { watchBoard } from '../workspace/watch'
@@ -30,13 +31,24 @@ interface Job {
   sink: Sink
   board: Board
   layer: Layer
+  /** Layers that this one replaces and does not hold all of. Each is a copy on the disk before this one is written. */
+  toKeep: readonly Layer[]
 }
+
+/** The rules of the layer file. They load with the first folder, so they are no part of the first script. */
+type LayerFileCode = typeof LayerFileModule
 
 /** What was last confirmed as written. The toolbar says "saved" when it matches the state. */
 interface Persisted {
   sink: Sink
   board: Board
   json: string
+}
+
+/** What a save wrote over the layer it was given, for a page that shows something else by now. */
+interface Adrift {
+  base: Layer | undefined
+  theirs: Layer
 }
 
 const BROWSER: Sink = { kind: 'browser' }
@@ -95,7 +107,7 @@ function asStorageError(error: unknown): StorageError {
  * Brings the agent files in a folder that was just opened up to date: missing ones are written and Anatomy's own are
  * refreshed. It runs only with write permission, never throws, and the open does not wait for it.
  */
-function refreshAgentFiles(folder: Folder): void {
+function refreshAgentFiles(folder: Folder, { writeKept }: LayerFileCode): void {
   void (async () => {
     try {
       if ((await folder.permission(false)) !== 'granted') return
@@ -132,7 +144,12 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   /** The layer most recently handed to the save queue. It may not be written yet. */
   const scheduledRef = useRef<Persisted | undefined>(undefined)
   /** What each folder that work is saved in holds in `layer.json`, as far as the page knows. */
-  const layerFiles = useRef(new WeakMap<Sink, LayerFileState>())
+  const layerFiles = useRef(new WeakMap<Sink, LayerFileModule.LayerFileState>())
+  const layerCode = useRef<LayerFileCode | undefined>(undefined)
+  /** Places that the page left while a save merged there. What still waits for them gets the merge first. */
+  const adrift = useRef(new WeakMap<Sink, Adrift>())
+  /** A folder whose next board waits until the notes of the open one are saved. */
+  const pendingOpen = useRef<Folder | undefined>(undefined)
   const stopWatching = useRef<() => void>(() => {})
   const savedRef = useRef<readonly BoardSummary[]>(saved)
   const sinkRef = useRef<Sink>(sink)
@@ -146,7 +163,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     const server = bridgeNews()
     return { server, access: folderAccess ?? detectFolderAccess(askPath, window, document, server) }
   })
-  const openFolderLater = useRef<(folder: Folder) => Promise<void>>(async () => {})
+  const openFolderLater = useRef<(folder: Folder, options?: { onlyWhenSaved?: boolean }) => Promise<void>>(async () => {})
 
   useEffect(() => {
     savedRef.current = saved
@@ -155,6 +172,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   const layerJson = useMemo(() => (layer ? JSON.stringify(layer) : ''), [layer])
 
   const notice = useCallback((message: string) => dispatch({ type: 'noticeShown', message }), [dispatch])
+  /** A notice about files. It leaves the ones that are shown, since each names a file of its own. */
+  const alsoNotice = useCallback((message: string) => dispatch({ type: 'noticeShown', message, also: true }), [dispatch])
 
   const markPersisted = useCallback((value: Persisted | undefined) => {
     persistedRef.current = value
@@ -172,16 +191,47 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     }
   }, [])
 
+  const queueRef = useRef<SaveQueue<Job> | undefined>(undefined)
   const write = useCallback(
     async (job: Job) => {
+      let { layer } = job
       if (job.sink.kind === 'folder') {
-        const before = layerFiles.current.get(job.sink) ?? { knownText: undefined, doubt: false }
+        const { sink } = job
+        // It loaded before the folder became the place where work is saved.
+        const { keepLayers, LayerSaveError, mergeLayers, saveLayerFile } = must(layerCode.current)
+        const target = sink.folder
+        const live = () => sinkRef.current === sink && appStore.getState().board?.id === job.board.id
+        const say = (message: string) => {
+          if (live()) alsoNotice(message)
+        }
+        let toKeep = job.toKeep
+        const moved = adrift.current.get(sink)
+        if (moved) {
+          const merged = mergeLayers(moved.base, layer, moved.theirs)
+          if (merged.ok) ({ layer } = merged)
+          if (!merged.ok || !merged.keepsTheirs) toKeep = [...toKeep, moved.theirs]
+        }
+        if (toKeep.length > 0) {
+          await keepLayers(target, toKeep, say)
+          dispatch({ type: 'copiesKept', layers: toKeep })
+        }
+        const before = layerFiles.current.get(sink) ?? { version: null, base: undefined }
         try {
-          const { state } = await saveLayerFile(job.sink.folder, job.board, before, job.layer, notice)
-          layerFiles.current.set(job.sink, state)
+          const { state, merged } = await saveLayerFile(target, job.board, before, layer, say)
+          layerFiles.current.set(sink, state)
+          if (merged) layer = merged.theirs
+          if ((merged || moved) && !live()) adrift.current.set(sink, { base: job.layer, theirs: layer })
+          else if (merged) {
+            dispatch({ type: 'layerMerged', base: job.layer, theirs: layer, merge: mergeLayers })
+            // A job that waits was made before the merge, and reads as if the user had deleted what came in. It must not be written.
+            const now = appStore.getState()
+            scheduledRef.current = now.board && { sink, board: now.board, json: JSON.stringify(now.layer) }
+            if (!now.board || !now.layer || now.layer === layer) queueRef.current?.cancel()
+            else queueRef.current?.schedule({ sink, board: now.board, layer: now.layer, toKeep: now.toKeep ?? [] })
+          }
         } catch (error) {
           if (!(error instanceof LayerSaveError)) throw error
-          layerFiles.current.set(job.sink, error.state)
+          layerFiles.current.set(sink, error.state)
           throw error.cause
         }
       } else {
@@ -192,20 +242,26 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
           await store.saveBoard(job.board)
           await store.setLastOpened({ mode: 'file', boardId: job.board.id })
         }
-        await store.saveLayer(job.layer)
+        await store.saveLayer(layer)
       }
       // The write is confirmed. Only now does the toolbar say "saved".
-      persistedRef.current = { sink: job.sink, board: job.board, json: JSON.stringify(job.layer) }
+      persistedRef.current = { sink: job.sink, board: job.board, json: JSON.stringify(layer) }
       setPersisted(persistedRef.current)
       if (job.sink.kind === 'browser') void refreshList()
     },
-    [notice, refreshList],
+    [alsoNotice, appStore, dispatch, refreshList],
   )
-  const queueRef = useRef<SaveQueue<Job> | undefined>(undefined)
+  /** The last save failed, so what it wanted to write is only on this page. */
+  const failed = useRef(false)
   useEffect(() => {
     const queue = createSaveQueue<Job>(write)
     queueRef.current = queue
-    const off = queue.onStatus(setQueueStatus)
+    const off = queue.onStatus((status) => {
+      setQueueStatus(status)
+      if (status === 'saved' || typeof status === 'object') failed.current = status !== 'saved'
+      const next = pendingOpen.current
+      if (status === 'saved' && next) void openFolderLater.current(next)
+    })
     return () => {
       off()
       void queue.flush()
@@ -224,6 +280,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
 
   const leaveFolder = useCallback(() => {
     stopWatch()
+    pendingOpen.current = undefined
     setFolder(undefined)
     if (sinkRef.current.kind === 'folder') switchSink(BROWSER)
   }, [stopWatch, switchSink])
@@ -268,9 +325,23 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
 
   /** Opens the board in a repository folder, reads the layer next to it, and starts watching for new revisions. */
   const openFolderNow = useCallback(
-    async (target: Folder): Promise<void> => {
+    async (target: Folder, { onlyWhenSaved = false }: { onlyWhenSaved?: boolean } = {}): Promise<void> => {
       const gen = ++generation.current
+      pendingOpen.current = undefined
       await queueRef.current?.flush()
+      if (gen !== generation.current) return
+      const { layer } = appStore.getState()
+      if (onlyWhenSaved && failed.current && layer && hasUserWork(layer)) {
+        pendingOpen.current = target
+        return
+      }
+      let code: LayerFileCode
+      try {
+        code = layerCode.current ??= await import('../workspace/layerFile')
+      } catch {
+        if (gen === generation.current) notice(`Anatomy could not read the folder ${target.name}.`)
+        return
+      }
       if (gen !== generation.current) return
       let file: { text: string; stamp: FileStamp } | undefined
       let tooLarge: FileTooLargeError | undefined
@@ -302,8 +373,13 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
           onBoard: (next, warnings) => {
             const open = appStore.getState().board
             // A new revision of the open board goes through the update review. Anything else opens like the folder itself.
-            if (open?.id === next.id) dispatch({ type: 'boardOpened', board: next, warnings, previous: open, now: new Date() })
-            else void openFolderLater.current(target)
+            if (open?.id === next.id) {
+              pendingOpen.current = undefined
+              dispatch({ type: 'boardOpened', board: next, warnings, previous: open, now: new Date() })
+              return
+            }
+            // Nobody at this page asked for the other board, so it waits for notes that could not be saved.
+            void openFolderLater.current(target, { onlyWhenSaved: true })
           },
           onProblem: (problem) => {
             const open = appStore.getState().board
@@ -320,6 +396,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
               })
               return
             }
+            if (problem.board.id === open.id) pendingOpen.current = undefined
             // A file that is the board that is open, written again, is no problem. One with other words and the same number is.
             const differs =
               problem.board.id === open.id &&
@@ -339,7 +416,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         dispatch({ type: 'closed' })
         dispatch({ type: 'openFailed', fileName: `${target.name}/.anatomy/${FILES.board}`, errors: [{ path: '', message: tooLarge.message }] })
         watch(undefined)
-        refreshAgentFiles(target)
+        refreshAgentFiles(target, code)
         return
       }
       if (!file) {
@@ -361,12 +438,12 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
           ...(parsed.omitted === undefined ? {} : { omitted: parsed.omitted }),
         })
         watch(file.stamp)
-        refreshAgentFiles(target)
+        refreshAgentFiles(target, code)
         return
       }
       let found
       try {
-        found = await openLayerFile(target, parsed.board)
+        found = await code.openLayerFile(target, parsed.board)
       } catch {
         found = undefined
       }
@@ -381,11 +458,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       setOrigin('folder')
       markPersisted({ sink: sinkRef.current, board: parsed.board, json: JSON.stringify(found.layer) })
       dispatch({ type: 'boardOpened', board: parsed.board, layer: found.layer, warnings: parsed.warnings, now: new Date() })
-      found.notices.forEach(notice)
+      found.notices.forEach(alsoNotice)
       watch(file.stamp)
-      refreshAgentFiles(target)
+      refreshAgentFiles(target, code)
     },
-    [access, appStore, dispatch, markPersisted, notice, stopWatch, switchSink],
+    [access, alsoNotice, appStore, dispatch, markPersisted, notice, stopWatch, switchSink],
   )
 
   useEffect(() => {
@@ -450,6 +527,9 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     const queue = queueRef.current
     if (!board || !layer || !queue) return
     if (sink.kind === 'browser' && phase !== 'ready') return
+    // A save that merged put a newer layer on the page after this render, and the render of that one follows.
+    const newest = appStore.getState()
+    if (sinkRef.current === sink && newest.board?.id === board.id && newest.layer !== layer) return
     const done = persistedRef.current
     // The folder's board is the agent's file, so only the layer counts there.
     const same = (p: Persisted | undefined): p is Persisted => p?.sink === sink && (sink.kind === 'folder' || p.board === board)
@@ -460,7 +540,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     if (sameBoard && (same(waiting) ? waiting.json : done.json) === layerJson) return
     if (sameBoard) {
       scheduledRef.current = { sink, board, json: layerJson }
-      queue.schedule({ sink, board, layer })
+      queue.schedule({ sink, board, layer, toKeep: newest.toKeep ?? [] })
       return
     }
     scheduledRef.current = undefined
@@ -468,7 +548,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     void queue.flush().then(() => {
       const s = appStore.getState()
       if (s.board && s.layer && sinkRef.current === sink) {
-        queue.schedule({ sink, board: s.board, layer: s.layer })
+        queue.schedule({ sink, board: s.board, layer: s.layer, toKeep: s.toKeep ?? [] })
         void queue.flush()
       }
     })
@@ -507,8 +587,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
 
   const writeFolderFile = useCallback<WorkspaceApi['writeFolderFile']>(
     async (file, text, options = {}) => {
-      if (!folder || folder.state === 'reopen') return false
-      return writeKept(folder.folder, file, text, options)
+      if (!folder || folder.state === 'reopen' || !layerCode.current) return false
+      return layerCode.current.writeKept(folder.folder, file, text, options)
     },
     [folder],
   )
@@ -645,18 +725,17 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       server.listen({
         stopped: () => {
           setStopped(true)
-          notice(STOPPED_NOTICE)
+          alsoNotice(STOPPED_NOTICE)
         },
         back: () => {
           setStopped(false)
-          const { warnings } = appStore.getState()
-          if (warnings.length === 1 && warnings[0]?.message === STOPPED_NOTICE) dispatch({ type: 'dismissWarnings' })
+          dispatch({ type: 'dismissWarnings', message: STOPPED_NOTICE })
           void retrySave().then((saved) => {
             if (saved) toast('Anatomy is back. Your work is saved.')
           })
         },
       }),
-    [appStore, dispatch, notice, retrySave, server],
+    [alsoNotice, dispatch, retrySave, server],
   )
 
   const save: SaveState = useMemo(() => {
