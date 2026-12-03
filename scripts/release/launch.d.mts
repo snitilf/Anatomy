@@ -9,8 +9,8 @@ export function nodeProblem(version: string): string | undefined
 
 export type Words = { action: 'start'; here: boolean; open: boolean } | { action: 'stop' | 'status' | 'help' | 'version' } | { problem: string }
 
-/** What the words after `anatomy` ask for. `isFolder` says whether a word names a folder. */
-export function readWords(words: readonly string[], isFolder: (word: string) => boolean): Words
+/** What the words after `anatomy` ask for. `isFolder` says whether a word names a folder. `platform` decides how a path is quoted. */
+export function readWords(words: readonly string[], isFolder: (word: string) => boolean, platform?: NodeJS.Platform): Words
 
 export interface ProjectLook {
   /** `--here`: the current folder and none above it. */

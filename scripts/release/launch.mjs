@@ -62,14 +62,24 @@ export function nodeProblem(version) {
   return Number(version.split('.')[0]) >= OLDEST_NODE ? undefined : `Anatomy needs Node.js ${OLDEST_NODE} or later. This is ${version}.`
 }
 
-export function readWords(words, isFolder) {
+/** A path for the line of a shell, as one word: quoted when it needs that, and never read as an option. */
+function shellPath(text, platform) {
+  const path = text.startsWith('-') ? `./${text}` : text
+  const isWindows = platform === 'win32'
+  const safe = isWindows ? /^[\p{L}\p{N}_.:/\\-]+$/u : /^[\p{L}\p{N}_.:/@%+=-]+$/u
+  if (safe.test(path)) return path
+  // A Windows path never holds a double quote.
+  return isWindows ? `"${path}"` : `'${path.replaceAll("'", `'\\''`)}'`
+}
+
+export function readWords(words, isFolder, platform = process.platform) {
   const [first] = words
   if (BOARD_TOOL.includes(first)) return { problem: `"${first}" is a command of the board tool. Run: node .anatomy/anatomy.mjs ${first}` }
   const known = ['stop', 'status', '--here', '--no-open', '--help', '--version']
   const unknown = words.find((word) => !known.includes(word))
   if (unknown !== undefined) {
     const isOne = unknown !== '' && isFolder(unknown)
-    return { problem: isOne ? `anatomy takes no folder. Go to the project folder first: cd ${plain(unknown)}, then run anatomy.` : HELP }
+    return { problem: isOne ? `anatomy takes no folder. Go to the project folder first: cd ${shellPath(plain(unknown), platform)}, then run anatomy.` : HELP }
   }
   if (words.includes('--help')) return { action: 'help' }
   if (words.includes('--version')) return { action: 'version' }
