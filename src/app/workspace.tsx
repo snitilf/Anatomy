@@ -271,7 +271,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       setQueueStatus(status)
       statusRef.current = status
       const next = pendingOpen.current
-      if (status === 'saved' && next) void openFolderLater.current(next)
+      // Nobody at this page asked for it, so it waits again for what cannot be saved meanwhile.
+      if (status === 'saved' && next) void openFolderLater.current(next, { onlyWhenSaved: true })
     })
     return () => {
       off()
