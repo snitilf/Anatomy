@@ -1,5 +1,6 @@
 import { LIMITS } from '../board/schema'
 import { boardTooLargeMessage } from '../board/validate'
+import { boardId as boardIdSchema } from '../layer/model'
 import { openStore, StorageError, type BoardStore } from './db'
 import { must } from '../util/must.ts'
 import { bridgeFolderAccess, bridgeToken, type AskPath, type BridgeEvents } from './bridge'
@@ -23,25 +24,91 @@ export const FILES = {
   schema: 'board.schema.json',
 } as const
 
-/** The one folder inside `.anatomy` that Anatomy writes to: the topics of the authoring guide. */
+/** The folder inside `.anatomy` for the topics of the authoring guide. */
 export const GUIDE_DIR = 'guide'
+/** The folder inside `.anatomy` for layers that are set aside. It holds a `.gitignore` that ignores the whole folder. */
+export const KEPT_DIR = 'kept'
+/** The file that makes the kept folder ignore itself. Written with the first kept file. No caller can name it. */
+export const KEPT_IGNORE = { file: '.gitignore', text: '*\n' } as const
 /** A topic file, `guide/<name>.md`. */
 export type GuideFile = `${typeof GUIDE_DIR}/${string}.md`
-export type FileName = (typeof FILES)[keyof typeof FILES] | GuideFile
+/** The layer of a board that is not the one on disk now, kept until its board comes back. */
+export type ParkedFile = `kept/parked.${string}.json`
+/** A layer file that could not be used or merged. Written once and never replaced. */
+export type CopyFile = `kept/copy.${string}.json`
+export type FileName = (typeof FILES)[keyof typeof FILES] | GuideFile | ParkedFile | CopyFile
+
+/** The SHA-256 of a file's bytes, as 64 lowercase hex characters. */
+export type FileVersion = string & { readonly __brand: 'FileVersion' }
+
+export async function versionOf(bytes: BufferSource): Promise<FileVersion> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('') as FileVersion
+}
+
+/** The version of a text, as the bytes a write puts on disk. */
+export const versionOfText = (text: string): Promise<FileVersion> => versionOf(new TextEncoder().encode(text))
+
+/** The version of a file with no bytes. */
+const EMPTY_VERSION = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' as FileVersion
+
+/** Thrown by `write` and `remove` when the file on disk is not the expected version. `actual` is null when the file is missing. */
+export class FileChangedError extends Error {
+  readonly file: string
+  readonly actual: FileVersion | null
+  constructor(file: string, actual: FileVersion | null) {
+    super(`${file} changed on disk.`)
+    this.name = 'FileChangedError'
+    this.file = file
+    this.actual = actual
+  }
+}
+
+export interface WriteOptions {
+  /** The version this write replaces. `null` means "only if the file does not exist". Left out: write without a check. */
+  ifVersion?: FileVersion | null
+}
+
+/** Throws for a board ID that the board schema does not take, so no text from a file becomes part of a path. */
+export function parkedFile(boardId: string): ParkedFile {
+  if (!boardIdSchema.safeParse(boardId).success) {
+    throw new StorageError('folder', `Anatomy writes only inside .anatomy, so it refused the board ID "${boardId}".`)
+  }
+  return `${KEPT_DIR}/parked.${boardId}.json`
+}
+
+/** The name of the kept copy of a text: `kept/copy.` plus the first 16 hex characters of its version. */
+export function copyFile(version: FileVersion): CopyFile {
+  return `${KEPT_DIR}/copy.${version.slice(0, 16)}.json`
+}
 
 /** The files straight inside `.anatomy`. */
 const TOP_FILES = new Set<string>(Object.values(FILES))
 /** A topic file name: lowercase words joined by single hyphens, then `.md`. */
 const TOPIC_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
+const PARKED_FILE = /^parked\.([^.]+)\.json$/
+const COPY_FILE = /^copy\.[0-9a-f]{16}\.json$/
+/** The most kept copies of one folder. One more is refused, so the save that needs it waits and nothing is dropped. */
+const MAX_COPIES = 200
+
+const WRITE_FAILED = 'Anatomy could not write to the folder.'
+
+const isParked = (file: string): boolean => {
+  const id = PARKED_FILE.exec(file)?.[1]
+  return id !== undefined && boardIdSchema.safeParse(id).success
+}
 
 /**
- * Where a file goes inside `.anatomy`: straight in it when it is one of `FILES`, or in its `guide` folder when it is a
- * topic file. Throws for any other name, so no caller can reach a file outside `.anatomy`, whatever name it passes.
+ * Where a file goes inside `.anatomy`: straight in it when it is one of `FILES`, in its `guide` folder when it is a topic
+ * file, or in its `kept` folder when it is a parked layer or a kept copy. Throws for any other name, so no caller can reach
+ * a file outside `.anatomy`, whatever name it passes.
  */
-export function filePath(name: string): { dir: typeof GUIDE_DIR | undefined; file: string } {
+export function filePath(name: string): { dir: typeof GUIDE_DIR | typeof KEPT_DIR | undefined; file: string } {
   if (TOP_FILES.has(name)) return { dir: undefined, file: name }
   const slash = name.indexOf('/')
-  if (slash !== -1 && name.slice(0, slash) === GUIDE_DIR && TOPIC_FILE.test(name.slice(slash + 1))) return { dir: GUIDE_DIR, file: name.slice(slash + 1) }
+  const [dir, file] = [name.slice(0, Math.max(slash, 0)), name.slice(slash + 1)]
+  if (dir === GUIDE_DIR && TOPIC_FILE.test(file)) return { dir, file }
+  if (dir === KEPT_DIR && (COPY_FILE.test(file) || isParked(file))) return { dir, file }
   throw new StorageError('folder', `Anatomy writes only inside .anatomy, so it refused the name "${name}".`)
 }
 
@@ -55,7 +122,11 @@ const READ_LIMITS: Record<string, number> = {
   [FILES.layer]: 16_000_000,
 }
 const HELPER_READ_LIMIT = 2_000_000
-export const readLimit = (name: string): number => (Object.hasOwn(READ_LIMITS, name) ? must(READ_LIMITS[name]) : HELPER_READ_LIMIT)
+export const readLimit = (name: string): number => {
+  if (Object.hasOwn(READ_LIMITS, name)) return must(READ_LIMITS[name])
+  // A kept file holds a whole layer.
+  return name.startsWith(`${KEPT_DIR}/`) ? must(READ_LIMITS[FILES.layer]) : HELPER_READ_LIMIT
+}
 
 /** A file is over the size `read` accepts. Nothing of it was read. */
 export class FileTooLargeError extends Error {
@@ -87,19 +158,64 @@ export interface FileStamp {
   size: number
 }
 
+const inKept = (name: string) => filePath(name).dir === KEPT_DIR
+const isCopy = (name: string) => inKept(name) && COPY_FILE.test(filePath(name).file)
+
+/** Whether a write looks at the file on disk first: when it names a version, and always for a kept file. */
+export const isChecked = (name: FileName, options: WriteOptions): boolean => options.ifVersion !== undefined || inKept(name)
+
+/**
+ * Decides a checked write of a text with the version `next` over a file with the version `found`, null when it is missing.
+ * Throws when the file must not be replaced. False when there is nothing to write: the same kept copy is there already.
+ */
+export function mayWrite(name: FileName, next: FileVersion, found: FileVersion | null, { ifVersion }: WriteOptions): boolean {
+  if (name === FILES.board) throw new StorageError('folder', WRITE_FAILED, { cause: new Error('Only the agent writes the board.') })
+  if (isCopy(name)) {
+    if (name !== copyFile(next)) throw new StorageError('folder', WRITE_FAILED, { cause: new Error(`${name} is not the name of this text.`) })
+    if (found === next) return false
+    // A crash in the middle of the first write leaves the copy empty. Then there is nothing in it to lose.
+    if (found === null || found === EMPTY_VERSION) return true
+    throw new StorageError('folder', WRITE_FAILED, { cause: new Error(`${name} holds another text.`) })
+  }
+  if (ifVersion !== undefined && ifVersion !== found) throw new FileChangedError(name, found)
+  return true
+}
+
+/** Throws when a folder with these file names in `kept` has no room for a copy that is not there yet. */
+export function checkCopyRoom(name: FileName, keptFiles: string[]): void {
+  if (!isCopy(name) || keptFiles.includes(filePath(name).file)) return
+  if (keptFiles.filter((file) => COPY_FILE.test(file)).length >= MAX_COPIES) {
+    throw new StorageError('folder', WRITE_FAILED, { cause: new Error(`The folder holds ${MAX_COPIES} kept copies already.`) })
+  }
+}
+
+/** Throws unless the name is a parked layer, the only file Anatomy removes. */
+export function checkRemove(name: string): void {
+  if (inKept(name) && !isCopy(name)) return
+  throw new StorageError('folder', `Anatomy removes only parked layers, so it refused the name "${name}".`)
+}
+
 export type Permission = 'granted' | 'prompt' | 'denied'
 
 /** A repository folder the user opened. Files are named inside its `.anatomy` folder. */
 export interface Folder {
   readonly name: string
+  /** The absolute path, when the folder is reached through the bridge. */
+  readonly path?: string
   /** Whether the app may read and write the folder. Asking (`ask: true`) must happen in a user gesture. */
   permission(ask: boolean): Promise<Permission>
   /** Undefined when the file does not exist. */
   stat(file: FileName): Promise<FileStamp | undefined>
   /** Undefined when the file does not exist. Throws a `FileTooLargeError`, without reading the file, when it is over its limit. */
-  read(file: FileName): Promise<{ text: string; stamp: FileStamp } | undefined>
-  /** Creates `.anatomy`, its `guide` folder for a topic, and the file when they are missing. Refuses any other path. */
-  write(file: FileName, text: string): Promise<void>
+  read(file: FileName): Promise<{ text: string; stamp: FileStamp; version: FileVersion } | undefined>
+  /**
+   * Creates `.anatomy`, the folder in it that the file belongs to, and the file when they are missing. Refuses any other path.
+   * Resolves with the version of the bytes it wrote. Rejects with a `FileChangedError`, and leaves the file as it is, when the
+   * file is not the version in `ifVersion`.
+   */
+  write(file: FileName, text: string, options?: WriteOptions): Promise<{ version: FileVersion }>
+  /** Removes a parked layer. Does nothing when the file is missing. Rejects with a `FileChangedError` when it is another version. */
+  remove(file: ParkedFile, options: { ifVersion: FileVersion }): Promise<void>
 }
 
 /** Where folders come from: the folder picker, and the folder remembered from the last visit. */
@@ -116,12 +232,14 @@ export interface DirectoryHandle {
   name: string
   getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<DirectoryHandle>
   getFileHandle(name: string, options?: { create?: boolean }): Promise<FileHandle>
+  removeEntry(name: string): Promise<void>
+  keys(): AsyncIterable<string>
   queryPermission(options: { mode: 'readwrite' }): Promise<PermissionState>
   requestPermission(options: { mode: 'readwrite' }): Promise<PermissionState>
 }
 interface FileHandle {
   getFile(): Promise<File>
-  createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>
+  createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void>; abort(): Promise<void> }>
 }
 declare global {
   interface Window {
@@ -132,9 +250,9 @@ type PickerWindow = Pick<Window, 'showDirectoryPicker'>
 
 const isMissing = (error: unknown) => error instanceof DOMException && (error.name === 'NotFoundError' || error.name === 'TypeMismatchError')
 
-function folderError(error: unknown): StorageError {
-  if (error instanceof StorageError) return error
-  return new StorageError('folder', 'Anatomy could not write to the folder.', { cause: error })
+function folderError(error: unknown): StorageError | FileChangedError {
+  if (error instanceof StorageError || error instanceof FileChangedError) return error
+  return new StorageError('folder', WRITE_FAILED, { cause: error })
 }
 
 function isHandle(value: unknown): value is DirectoryHandle {
@@ -146,21 +264,92 @@ function isHandle(value: unknown): value is DirectoryHandle {
   )
 }
 
+/** How long a checked write waits for its turn. A wait that ends fails like any other write, so the page tries it again. */
+const TURN_WAIT_MS = 10_000
+
+/**
+ * One turn at a time for every checked write to folders with this name, in all tabs of this browser profile and origin.
+ * The wait is bounded, and a turn that has started is never cut off.
+ */
+async function inTurn<T>(folder: string, work: () => Promise<T>): Promise<T> {
+  const { locks } = navigator as { locks?: LockManager }
+  return locks === undefined ? work() : locks.request(`anatomy:layer-write:${folder}`, { signal: AbortSignal.timeout(TURN_WAIT_MS) }, work)
+}
+
+/** Puts a text into a file, whole or not at all. `beforeClose` runs last, and nothing is replaced when it throws. */
+async function putText(file: FileHandle, text: string, beforeClose?: () => Promise<void>): Promise<void> {
+  const writable = await file.createWritable()
+  try {
+    await writable.write(text)
+    await beforeClose?.()
+    await writable.close()
+  } catch (error) {
+    // Without this, the swap file stays next to the file. The first error is the one that counts.
+    await writable.abort().catch(() => undefined)
+    throw error
+  }
+}
+
+const unlessMissing = async <T>(work: () => Promise<T>): Promise<T | undefined> => {
+  try {
+    return await work()
+  } catch (error) {
+    if (isMissing(error)) return undefined
+    throw error
+  }
+}
+
 function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHandle } {
-  const file = async (name: FileName, create: boolean) => {
+  const dirOf = async (name: FileName, create: boolean) => {
     const path = filePath(name)
     const anatomy = await handle.getDirectoryHandle(ANATOMY_DIR, { create })
-    const dir = path.dir === undefined ? anatomy : await anatomy.getDirectoryHandle(path.dir, { create })
-    return dir.getFileHandle(path.file, { create })
+    return path.dir === undefined ? anatomy : anatomy.getDirectoryHandle(path.dir, { create })
   }
-  const open = async (name: FileName): Promise<File | undefined> => {
+  const handleOf = async (name: FileName, create: boolean) => (await dirOf(name, create)).getFileHandle(filePath(name).file, { create })
+  const open = (name: FileName): Promise<File | undefined> => unlessMissing(async () => (await handleOf(name, false)).getFile())
+  const versionAt = async (name: FileName): Promise<FileVersion | null> => {
+    const f = await open(name)
+    return f ? versionOf(await f.arrayBuffer()) : null
+  }
+
+  const prepareKept = async (name: FileName) => {
+    const dir = await dirOf(name, true)
+    const files: string[] = []
+    for await (const file of dir.keys()) files.push(file)
+    checkCopyRoom(name, files)
+    const ignore = await unlessMissing(async () => (await dir.getFileHandle(KEPT_IGNORE.file)).getFile())
+    if (!ignore?.size) await putText(await dir.getFileHandle(KEPT_IGNORE.file, { create: true }), KEPT_IGNORE.text)
+  }
+
+  /** Takes back the empty file that opening a new file for a write creates, when that write failed. */
+  const dropEmpty = async (name: FileName) => {
     try {
-      return await (await file(name, false)).getFile()
-    } catch (error) {
-      if (isMissing(error)) return undefined
-      throw error
+      if ((await open(name))?.size === 0) await (await dirOf(name, false)).removeEntry(filePath(name).file)
+    } catch {
+      // The write failed already, and its error is the one that counts.
     }
   }
+
+  const checkedWrite = async (name: FileName, text: string, options: WriteOptions): Promise<{ version: FileVersion }> => {
+    const version = await versionOfText(text)
+    const found = await versionAt(name)
+    if (!mayWrite(name, version, found, options)) return { version }
+    if (inKept(name)) await prepareKept(name)
+    try {
+      await putText(await handleOf(name, true), text, async () => {
+        if (options.ifVersion === undefined && !isCopy(name)) return
+        // Another program takes no part in the lock, so the file is compared again just before it is replaced. A new file is
+        // empty now, because opening it for the write created it.
+        const now = await versionAt(name)
+        if (now !== (found ?? EMPTY_VERSION)) throw new FileChangedError(name, now)
+      })
+    } catch (error) {
+      if (found === null) await dropEmpty(name)
+      throw error
+    }
+    return { version }
+  }
+
   return {
     handle,
     name: handle.name,
@@ -176,13 +365,28 @@ function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHan
       const f = await open(name)
       if (!f) return undefined
       checkReadSize(name, f.size)
-      return { text: await f.text(), stamp: { lastModified: f.lastModified, size: f.size } }
+      // The text and the version come from one read, so they are of the same bytes.
+      const bytes = await f.arrayBuffer()
+      return { text: new TextDecoder().decode(bytes), stamp: { lastModified: f.lastModified, size: f.size }, version: await versionOf(bytes) }
     },
-    async write(name, text) {
+    async write(name, text, options = {}) {
       try {
-        const writable = await (await file(name, true)).createWritable()
-        await writable.write(text)
-        await writable.close()
+        if (isChecked(name, options)) return await inTurn(handle.name, () => checkedWrite(name, text, options))
+        await putText(await handleOf(name, true), text)
+        return { version: await versionOfText(text) }
+      } catch (error) {
+        throw folderError(error)
+      }
+    },
+    async remove(name, { ifVersion }) {
+      checkRemove(name)
+      try {
+        await inTurn(handle.name, async () => {
+          const found = await versionAt(name)
+          if (found === null) return
+          if (found !== ifVersion) throw new FileChangedError(name, found)
+          await unlessMissing(async () => (await dirOf(name, false)).removeEntry(filePath(name).file))
+        })
       } catch (error) {
         throw folderError(error)
       }

@@ -1,5 +1,5 @@
-import { checkReadSize, filePath, type FileName, type FolderAccess, type Folder } from './folder'
-import type { MemoryFile } from './memoryFolder'
+import type { FolderAccess, Folder } from './folder'
+import { shelfFiles, type MemoryFile } from './shelf'
 
 /** The localStorage key an end-to-end test sets to stand in a repository folder. */
 export const TEST_FOLDER_KEY = 'anatomy:test-folder'
@@ -29,31 +29,29 @@ const save = (stored: Stored) => localStorage.setItem(TEST_FOLDER_KEY, JSON.stri
 export function testFolderAccess(): FolderAccess | undefined {
   const first = read()
   if (!first) return undefined
-  const file = (name: FileName) => {
-    filePath(name)
-    const files = read()?.files
-    return files !== undefined && Object.hasOwn(files, name) ? files[name] : undefined
+  const change = (edit: (files: Stored['files']) => void) => {
+    const stored = read() ?? { ...first, files: {} }
+    edit(stored.files)
+    save(stored)
   }
-  const stampOf = (f: MemoryFile) => ({ lastModified: f.lastModified, size: new TextEncoder().encode(f.text).length })
   const folder: Folder = {
     name: first.name,
     permission: async () => 'granted',
-    stat: async (name) => {
-      const f = file(name)
-      return f ? stampOf(f) : undefined
-    },
-    read: async (name) => {
-      const f = file(name)
-      if (!f) return undefined
-      checkReadSize(name, stampOf(f).size)
-      return { text: f.text, stamp: stampOf(f) }
-    },
-    write: async (name, text) => {
-      filePath(name)
-      const stored = read() ?? { ...first, files: {} }
-      stored.files[name] = { text, lastModified: Date.now() }
-      save(stored)
-    },
+    ...shelfFiles({
+      get(name) {
+        const files = read()?.files
+        return files !== undefined && Object.hasOwn(files, name) ? files[name] : undefined
+      },
+      set: (name, text) =>
+        change((files) => {
+          files[name] = { text, lastModified: Date.now() }
+        }),
+      delete: (name) =>
+        change((files) => {
+          delete files[name]
+        }),
+      names: () => Object.keys(read()?.files ?? {}),
+    }),
   }
   const remember = (on: boolean) => {
     const stored = read()

@@ -1,9 +1,7 @@
-import { checkReadSize, filePath, type FileName, type FileStamp, type Folder, type FolderAccess, type Permission } from './folder'
+import type { Folder, FolderAccess, Permission } from './folder'
+import { shelfFiles, type MemoryFile } from './shelf'
 
-export interface MemoryFile {
-  text: string
-  lastModified: number
-}
+export type { MemoryFile }
 
 /**
  * A folder that lives in memory, for tests. `onWrite` sees every write, so a caller can keep the files somewhere.
@@ -16,7 +14,6 @@ export function createMemoryFolder(
 ): Folder & { files: Map<string, MemoryFile>; grant(permission: Permission): void } {
   let permission: Permission = options.permission ?? 'granted'
   const clock = options.clock ?? (() => Date.now())
-  const stampOf = (f: MemoryFile): FileStamp => ({ lastModified: f.lastModified, size: new TextEncoder().encode(f.text).length })
   const check = () => {
     if (permission !== 'granted') throw new DOMException('Permission is needed.', 'NotAllowedError')
   }
@@ -30,26 +27,21 @@ export function createMemoryFolder(
       if (ask && permission === 'prompt') permission = 'granted'
       return permission
     },
-    async stat(file: FileName) {
-      check()
-      filePath(file)
-      const f = files.get(file)
-      return f ? stampOf(f) : undefined
-    },
-    async read(file: FileName) {
-      check()
-      filePath(file)
-      const f = files.get(file)
-      if (!f) return undefined
-      checkReadSize(file, stampOf(f).size)
-      return { text: f.text, stamp: stampOf(f) }
-    },
-    async write(file: FileName, text: string) {
-      check()
-      filePath(file)
-      files.set(file, { text, lastModified: clock() })
-      options.onWrite?.(files)
-    },
+    ...shelfFiles(
+      {
+        get: (file) => files.get(file),
+        set(file, text) {
+          files.set(file, { text, lastModified: clock() })
+          options.onWrite?.(files)
+        },
+        delete(file) {
+          files.delete(file)
+          options.onWrite?.(files)
+        },
+        names: () => [...files.keys()],
+      },
+      check,
+    ),
   }
 }
 
