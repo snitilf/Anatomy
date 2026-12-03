@@ -9,7 +9,7 @@ import { WorkspaceProvider } from '../app/workspace'
 import { useWorkspace, type WorkspaceApi } from '../app/workspaceContext'
 import type { Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
-import { FILES, type Folder } from '../workspace/folder'
+import { FILES, versionOfText, type FileVersion, type Folder } from '../workspace/folder'
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
 import { createSaveLog, type Announcement, type SaveLog } from '../workspace/saveLog'
 
@@ -38,6 +38,8 @@ export interface Line {
   failKept?: boolean | undefined
   /** The computer sleeps: nothing happens until it wakes. */
   asleep?: Promise<void> | undefined
+  /** What a read found is not told to the page until this is done. The file is read at once, and can change before the page hears. */
+  readAnswer?: Promise<void> | undefined
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -71,8 +73,19 @@ export function bus(deliver: Delivery = () => 0): Bus {
   }
 }
 
-export function desk(files: Record<string, string> = { [FILES.board]: refundRaw }, windows: Bus = bus()) {
+export interface DeskOptions {
+  /** The folder is behind a server that keeps a line for `layer.json`, as the bridge does. The windows may be in other browsers. */
+  server?: boolean
+}
+
+export function desk(files: Record<string, string> = { [FILES.board]: refundRaw }, windows: Bus = bus(), options: DeskOptions = {}) {
   let time = 1000
+  let serverLine = { id: 0, version: null as FileVersion | null }
+  /** What the server does with each version that it finds: another line when it did not write the file last. */
+  const observe = (found: FileVersion | null) => {
+    if (serverLine.version !== found) serverLine = { id: serverLine.id + 1, version: found }
+    return `line${serverLine.id}`
+  }
   const map = new Map<string, MemoryFile>(Object.entries(files).map(([name, text]) => [name, { text, lastModified: ++time }]))
   const disk = createMemoryFolder('shop', map, { clock: () => ++time })
   const writes: string[] = []
@@ -99,8 +112,20 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
       name: 'shop',
       permission: disk.permission,
       stat: through(disk.stat),
-      read: through(disk.read),
-      write: through(disk.write, true),
+      read: async (file) => {
+        const read = await through(disk.read)(file)
+        await line.readAnswer
+        if (!options.server || file !== FILES.layer || !read) return read
+        return { ...read, line: observe(read.version) }
+      },
+      write: async (file, text, how) => {
+        if (!options.server || file !== FILES.layer) return through(disk.write, true)(file, text, how)
+        const there = disk.files.get(FILES.layer)
+        observe(there ? await versionOfText(there.text) : null)
+        const done = await through(disk.write, true)(file, text, how)
+        serverLine.version = done.version
+        return { ...done, line: `line${serverLine.id}` }
+      },
       remove: through(disk.remove, true),
     }
     const saveLog = windows.join()

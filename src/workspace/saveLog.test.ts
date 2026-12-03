@@ -118,6 +118,8 @@ describe('the saves of the windows', () => {
     expect(log.explains(KEY, late, v(300), v(310))).toBe(true)
     const old: Place = { epoch: late.epoch, at: 43 }
     expect(log.explains(KEY, old, v(43), v(310))).toBe(false)
+    // A place from before the dropped saves says nothing of them, also when the last saves lead from what the page knows.
+    expect(log.explains(KEY, { epoch: late.epoch, at: 0 }, v(309), v(310))).toBe(false)
   })
 
   it('keep 16 folders, and a folder that was dropped has no place that fits again', () => {
