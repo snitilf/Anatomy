@@ -519,14 +519,19 @@ Every rule below has a test in `scripts/bridge.test.ts`.
 | No other host name reaches it (DNS rebinding) | `Host` must be `127.0.0.1:<port>` or `localhost:<port>`, with the port the socket listens on. The remote address must be loopback. `serve.mjs` also answers 403 to every file request with another `Host`, so a rebound page cannot read the token in the HTML. |
 | No other site reaches it | When `Origin` is present it must be `http://127.0.0.1:<port>` or `http://localhost:<port>`. When `Sec-Fetch-Site` is present it must be `same-origin`. The bridge never sends an `Access-Control-Allow-*` header and answers `OPTIONS` with 405. |
 | The page cannot be framed | The server sends `X-Frame-Options: DENY` with the HTML. |
-| A path never leaves `.anatomy` | The page never sends a file path. It sends a root id (16 random bytes, given by `open`) and a name. The name must be in the allow list: `board.json`, `layer.json`, `layer.backup.json`, `feedback.json`, `README.md`, `anatomy.mjs`, `board.schema.json`, or `guide/<topic>.md` where the topic matches `^[a-z0-9]+(?:-[a-z0-9]+)*\.md$`. Anything else is 400. The list is written out in the bridge, not built from the request. |
-| A link on disk cannot lead out | `.anatomy`, `.anatomy/guide` and the file are checked with `lstat`: a symbolic link is refused (403), and so is a file with more than one hard link. The real path of the folder that holds the file must start with the real path of the root plus a separator. |
+| A path never leaves `.anatomy` | The page never sends a file path. It sends a root id (16 random bytes, given by `open`) and a name. The name must be in the allow list: `board.json`, `layer.json`, `layer.backup.json`, `feedback.json`, `README.md`, `anatomy.mjs`, `board.schema.json`, `guide/<topic>.md` where the topic matches `^[a-z0-9]+(?:-[a-z0-9]+)*\.md$`, `kept/parked.<board ID>.json` with a board ID of the board schema, or `kept/copy.<16 hex>.json`. Anything else is 400. The list is written out in the bridge, not built from the request. |
+| A link on disk cannot lead out | `.anatomy`, `.anatomy/guide`, `.anatomy/kept` and the file are checked with `lstat`: a symbolic link is refused (403), and so is a file with more than one hard link. The real path of the folder that holds the file must start with the real path of the root plus a separator. |
 | The app never writes the board | `PUT` of `board.json` is 403. The agent writes the board; the app only reads it. |
 | Size | A read or a write over 16,000,000 bytes is 413, checked before the bytes are read. The page still applies its own smaller limit for each file (`readLimit`). |
-| A write is whole or absent | The bridge writes `<name>.<random>.tmp` in the same folder and renames it. On any error it removes the temporary file. |
+| A write is whole or absent | The bridge writes `<name>.<random>.tmp` in the same folder and renames it. On any error it removes the temporary file. After the rename it syncs the folder where the platform allows it. |
+| A write replaces only the version it names | A version is the SHA-256 of the bytes on disk. All writes and removals of one file run one after another, in one queue for all bridges of the process. The check and the write are in one turn of that queue. The file is compared again just before the rename, because another program takes no part in the queue. A version that is not `none` or 64 hex characters is 400, never a write without a check. |
+| A copy is written once | The name of a copy must hold the first 16 hex characters of the SHA-256 of the body, else 400. The same copy again is 204 and writes nothing. A copy that holds another text is never replaced (`409 other-copy`). At most 200 copies exist (`409 too-many-copies`). |
+| The kept folder ignores itself | The first file in `.anatomy/kept` is `.gitignore` with `*`. No request can name it. |
+| Only a parked layer is removed | `DELETE` takes `kept/parked.<board ID>.json` and needs the version. Any other name is 400. |
+| A launch ticket gives a path once | The server claims the ticket in the store it was made with, after every other check. The ticket opens nothing: the page sends the path to `open`. |
 | The files are data | The bridge returns bytes as `text/plain; charset=utf-8` with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. The page parses them with the same Zod schemas as today. Nothing is ever executed or served as a page. |
 | The connect rule opens only for the bridge | The built `index.html` on disk keeps `connect-src 'none'`. Only the HTML that a bridge server sends has `connect-src 'self'`. The hosted copy has no bridge and keeps `'none'`. |
-| Limits | At most 16 open roots; the oldest is dropped. The body of `open` is at most 65,536 bytes, and a typed path at most 4,096 characters. Methods other than `GET`, `POST`, `PUT` are 405. |
+| Limits | At most 16 open roots; the oldest is dropped. The body of `open` is at most 65,536 bytes, the body of `ticket` at most 1,024 bytes, and a typed path at most 4,096 characters. Methods other than `GET`, `POST`, `PUT`, `DELETE` are 405. |
 
 What the bridge does not defend against: another program of the same user on the same computer.
 Such a program can already read the user's files, so the bridge gives it nothing new.
@@ -540,13 +545,19 @@ Errors are JSON `{ "error": "<code>" }`.
 | `GET /__anatomy/bridge` | | 204. A check that the token is right. The app does not call it. |
 | `POST /__anatomy/bridge/open` | `{ "path": "<what the user typed>" }` | 200 `{ "root": "<id>", "name": "<folder name>" }`. The bridge trims the path, turns a leading `~` into the home folder, needs an absolute path (`400 not-absolute`), takes its real path, and needs a folder (`404 missing`, `400 not-a-folder`). |
 | `GET /__anatomy/bridge/stat?root=&name=` | | 200 `{ "lastModified": <ms>, "size": <bytes> }`, or `404 missing`. |
-| `GET /__anatomy/bridge/file?root=&name=` | | 200 with the text and the header `X-Anatomy-Modified: <ms>`, or `404 missing`, `413 too-large`. |
-| `PUT /__anatomy/bridge/file?root=&name=` | the text | 204. Creates `.anatomy` and `.anatomy/guide` when they are missing. `403 read-only` for `board.json`, `413 too-large`. |
+| `GET /__anatomy/bridge/file?root=&name=` | | 200 with the text and the headers `X-Anatomy-Modified: <ms>` and `X-Anatomy-Version: <64 hex>`, or `404 missing`, `413 too-large`. |
+| `PUT /__anatomy/bridge/file?root=&name=` | the text | 204 with `X-Anatomy-Version`. Creates `.anatomy`, `.anatomy/guide` and `.anatomy/kept` when they are missing. The optional header `X-Anatomy-If-Version: <64 hex>` or `none` names the version it replaces. Another version on disk is 412 `{ "error": "changed", "version": "<64 hex or none>" }`. A copy does not use this header. `403 read-only` for `board.json`, `413 too-large`, also when the file on disk is over the limit and a version is named. |
+| `DELETE /__anatomy/bridge/file?root=&name=` | | 204, also when the file is missing. Only for a parked layer. Needs `X-Anatomy-If-Version: <64 hex>` (`400 bad-request` without it). Another version on disk is 412, as for `PUT`. |
+| `POST /__anatomy/bridge/ticket` | `{ "ticket": "<32 hex>" }` | 200 `{ "path": "<absolute path>" }`, or `404 no-ticket`. |
 
 Other codes: `403 bad-token` (the token is not this server's, which happens when the server restarted), `403 forbidden` (host, origin, or a link in `.anatomy`), `400 bad-name`, `400 bad-request`, `404 no-root` (the id is unknown, for example after the server restarted), `404 not-found` (no such endpoint), and `500 io`.
 When the app gets `bad-token` or `no-root`, or no answer, it joins the run that answers now.
 It reads its own page (`GET /`) again for the new token, opens the typed path again, and repeats the request once.
 A restart that the app never saw as a stop is silent.
+A write that is sent again after its answer was lost gets 412 with the version of its own text, so the caller can tell that it worked.
+A server of 0.2.0 tells no version and checks none.
+Then the app computes the version from the bytes, and reads the file just before a write that names a version.
+That look is not exact, but the write is refused when the file changed before it.
 When the page does not answer, or has no token, Anatomy stopped.
 A notice says so once, the save indicator and the Send menu say it too, and Try again is offered.
 While it is stopped, each call makes one request, for the page.
