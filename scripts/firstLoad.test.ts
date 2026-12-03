@@ -210,31 +210,10 @@ describe('the first script', () => {
   })
 })
 
-describe('the font preload', () => {
-  const page = () => String(assets.find((a) => a.fileName === 'index.html')?.source ?? '')
-  const preloads = () => page().match(/<link\b[^>]*\brel="preload"[^>]*>/g) ?? []
-
-  it('is exactly one, for a font, with crossorigin', () => {
-    const links = preloads()
-    expect(links).toHaveLength(1)
-    expect(links[0]).toContain('as="font"')
-    expect(links[0]).toContain('type="font/woff2"')
-    expect(links[0]).toMatch(/\bcrossorigin\b/)
-  })
-
-  it('points at the Latin file of Inter that the style sheet loads, and the file is in the build', () => {
-    const href = preloads()[0]!.match(/href="([^"]+)"/)![1]!
-    // Relative to the page, like every other file the page asks for.
-    expect(href).toMatch(/^\.\/assets\/inter-latin-wght-normal-[^/]+\.woff2$/)
-    const file = href.slice(2)
-    expect(
-      assets.some((a) => a.fileName === file),
-      `${file} is not in the build`,
-    ).toBe(true)
-    const css = assets.filter((a) => a.fileName.endsWith('.css')).map((a) => String(a.source))
-    expect(
-      css.some((text) => text.includes(file.slice('assets/'.length))),
-      'the style sheet does not load it',
-    ).toBe(true)
+describe('the font', () => {
+  it('is never asked for before it is used, because Apple devices use their own', () => {
+    const page = String(assets.find((a) => a.fileName === 'index.html')?.source ?? '')
+    expect(page).not.toMatch(/as="font"/)
+    expect(assets.some((a) => /^assets\/inter-latin-wght-normal-[^/]+\.woff2$/.test(a.fileName))).toBe(true)
   })
 })

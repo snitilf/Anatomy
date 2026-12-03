@@ -85,7 +85,8 @@ test('a built-in example opens from the folder server with no error, no violatio
   expect(seen.failed).toEqual([])
   // The map and the board load as scripts of their own, relative to the page.
   expect(seen.requests.some((u) => /\/Canvas-[^/]*\.js$/.test(u))).toBe(true)
-  expect(seen.requests.some((u) => /\.woff2$/.test(u))).toBe(true)
+  // Apple devices draw with their system font and never ask for Inter.
+  expect(seen.requests.some((u) => /\.woff2$/.test(u))).toBe(process.platform !== 'darwin')
   expect(seen.requests.filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith(`${origin}/`))).toEqual([])
 })
 

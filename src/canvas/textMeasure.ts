@@ -1,6 +1,9 @@
+import { isMac } from '../commands/keys'
+
 /**
- * Text widths measured in the interface font, Inter Variable, so a label is sized by what it will really take.
+ * Text widths measured in the interface font, so a label is sized by what it will really take.
  * One table per style, one entry per printable ASCII character from space to tilde, in CSS pixels at that style.
+ * The tables are Inter. SF Pro draws whole labels within `SLACK` of them, and only a few short words and figures go a little over.
  * Characters outside the table take an average width for their script.
  */
 export type TextStyle = 'label' | 'title'
@@ -35,9 +38,13 @@ export function charWidth(char: string, style: TextStyle): number {
   return em * 0.6
 }
 
-const FONTS: Record<TextStyle, string> = { label: '400 11px "Inter Variable"', title: '500 12px "Inter Variable"' }
+/** The family that `--font-sans` resolves to. It names one family, because `document.fonts.check` would wait for Inter where it is not used. */
+const FAMILY = isMac ? 'system-ui' : '"Inter Variable"'
+/** `--tracking`. A browser that cannot set it on a canvas measures a little wide, which is safe. */
+const TRACKING = '-0.15px'
+const FONTS: Record<TextStyle, string> = { label: `400 11px ${FAMILY}`, title: `500 12px ${FAMILY}` }
 
-let context: { font: string; measureText(text: string): { width: number } } | null | undefined
+let context: { font: string; letterSpacing?: string; measureText(text: string): { width: number } } | null | undefined
 const cache = new Map<string, number>()
 
 /** The canvas of the browser, where there is one. Unit tests run without. */
@@ -95,6 +102,7 @@ function measured(text: string, style: TextStyle): number | undefined {
   let width = cache.get(key)
   if (width === undefined) {
     ctx.font = FONTS[style]
+    ctx.letterSpacing = TRACKING
     width = ctx.measureText(text).width
     if (cache.size > 5000) cache.clear()
     cache.set(key, width)

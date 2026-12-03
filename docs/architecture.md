@@ -630,7 +630,8 @@ Every file the built page asks for is addressed relative to the page, so the sam
 `public/manifest.webmanifest` lets Chrome and Edge install the page as an app in its own window.
 Its `start_url` and `scope` are relative, so it works under `/Anatomy/` too, and there is no service worker.
 The icons are drawn from `public/favicon.svg` by `node scripts/app-icons.ts`.
-The built page also preloads the Latin file of Inter (`scripts/lib/fontPreload.ts`), so the font arrives with the style sheet and not after it.
+The interface font is SF Pro on Apple devices, where it is the system font, and Inter everywhere else.
+Inter is in the build, and a browser asks for it only when it draws with it.
 
 `e2e/pages.spec.ts` builds the app into `dist-pages/` and serves it under `/Anatomy/` on the loopback interface (`scripts/lib/subpathServer.ts`).
 For each example, the test fails on a console error, on a policy violation, on a response with an error status, and on a request outside the subpath.
@@ -674,7 +675,7 @@ The app has these safety rules:
 - The app shows paths in references as text and never opens them.
 - The app makes no network requests after the page loads, except for its own files from the same origin and, where a bridge serves the page, the bridge of that same server.
   No request leaves `127.0.0.1`.
-  Inter is bundled with the app.
+  SF Pro comes with the system, and Inter is bundled with the app for the other systems.
 - The built app carries a Content Security Policy in a meta tag: `default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
   The build adds it (`scripts/lib/csp.ts`), and the dev server does not have it.
   A server with the bridge changes `connect-src 'none'` to `'self'` in the HTML it sends, and the file on disk keeps `'none'`.

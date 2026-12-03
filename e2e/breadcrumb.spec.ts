@@ -183,14 +183,14 @@ for (const size of LAPTOPS) {
   }
 }
 
-test('at 1280 px the example board keeps its board and group crumbs; at 1024 px they fold', async ({ page }) => {
+test('at 1280 px the example board keeps its board and group crumbs; at 960 px they fold', async ({ page }) => {
   const [board] = GROUPED
   await page.setViewportSize(LAPTOPS[0])
   await open(page, board.file)
   await pickPart(page, board.part)
   await expect(crumb(page).getByRole('button', { name: board.group })).toBeVisible()
   await expect(crumb(page).getByRole('button', { name: 'Board and group' })).toHaveCount(0)
-  await page.setViewportSize(LAPTOPS[1])
+  await page.setViewportSize({ width: 960, height: 768 })
   await expect(crumb(page).getByRole('button', { name: 'Board and group' })).toBeVisible()
   await expect.poll(() => lastCrumb(page).then((c) => c.full <= c.shown)).toBe(true)
 })

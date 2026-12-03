@@ -213,7 +213,6 @@
   font-size: calc(var(--text-xs) * var(--label-scale, 1));
   line-height: 1;
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-label);
   white-space: nowrap;
   pointer-events: none;
   transition: opacity 120ms var(--ease-out);

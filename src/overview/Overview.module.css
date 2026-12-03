@@ -58,7 +58,6 @@
   font-size: var(--text-xl);
   line-height: var(--leading-xl);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-title);
   text-wrap: balance;
 }
 
