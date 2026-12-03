@@ -80,8 +80,8 @@ Names for the concepts of the product are in [the glossary](docs/GLOSSARY.md).
 - Every color comes from `src/styles/tokens.css`.
   No literal color in a component or a style sheet.
   Use the type, spacing, radius, and shadow tokens before a literal size ([ADR 0007](docs/adr/0007-design-tokens-and-no-color-only-meaning.md)).
-- Each color has one job ([ADR 0009](docs/adr/0009-ink-on-paper-and-one-job-per-color.md)).
-  The jobs and the scales are in [docs/design.md](docs/design.md).
+- Each color has one job, and each job has one value ([ADR 0014](docs/adr/0014-neutral-surfaces-and-one-value-per-job.md)).
+  The jobs and the values are in [docs/design.md](docs/design.md).
 - Never carry meaning by color alone.
   Add a shape, a glyph, a dash, or a word.
 - Use the shared control classes in `src/app/buttons.module.css`, `rows.module.css`, and `Segmented.tsx`.

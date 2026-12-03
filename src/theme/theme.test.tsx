@@ -44,7 +44,7 @@ describe('theme', () => {
 })
 
 describe('theme color of the page', () => {
-  const COLORS = { light: '#dad6cd', dark: '#1f1e1c' }
+  const COLORS = { light: '#ffffff', dark: '#1a1a1a' }
   const metas = () => [...document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')]
 
   beforeEach(() => {

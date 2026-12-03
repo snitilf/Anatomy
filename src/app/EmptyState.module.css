@@ -7,6 +7,8 @@
   align-items: start;
   padding: var(--space-8) var(--space-6);
   background: var(--bg);
+  /* A control that takes the focus scrolls into view with its ring. */
+  scroll-padding-block: var(--space-4);
 }
 
 /* A centered workspace-width column, so the three example maps sit side by side on desktop. */
@@ -26,9 +28,9 @@
 
 .title {
   margin: 0;
-  font-size: var(--text-2xl);
-  line-height: var(--leading-2xl);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: var(--weight-medium);
   text-wrap: balance;
   color: var(--fg);
 }
@@ -46,6 +48,7 @@
 
 .path {
   font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: var(--text-sm);
   white-space: nowrap;
 }
@@ -136,7 +139,6 @@
   background: var(--raised);
   color: var(--fg);
   text-align: left;
-  box-shadow: var(--card-shadow);
   overflow: hidden;
   outline: none;
   cursor: pointer;
@@ -245,7 +247,7 @@
 .cardBody > strong {
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   color: var(--fg);
   overflow-wrap: anywhere;
 }
@@ -296,12 +298,12 @@
   height: var(--space-5);
   margin-top: 1px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--raised);
   color: var(--fg-2);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   line-height: 1;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .step > span:last-child {
@@ -336,7 +338,6 @@
 @media (hover: none) {
   .card:hover {
     border-color: var(--border);
-    box-shadow: var(--card-shadow);
     transform: none;
   }
 

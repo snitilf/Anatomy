@@ -2,16 +2,16 @@
 //
 //   node scripts/app-icons.ts
 //
-// The mark sits on a Paper tile with rounded corners, so it reads in a Dock and in a window title bar.
-// The color is Paper 50, the canvas color of the light theme (`--bg` in src/styles/tokens.css).
+// The mark sits on a light tile with rounded corners, so it reads in a Dock and in a window title bar.
+// The color of the tile is the ground of the map in the light theme (`--bg` in src/styles/tokens.css).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 
 const root = resolve(import.meta.dirname, '..')
 const SIZES = [192, 512] as const
-/** Paper 50 */
-const GROUND = '#f3f1ec'
+/** `--bg` of the light theme. */
+const GROUND = '#fafafa'
 /** The share of the tile that holds the mark. */
 const MARK = 0.62
 /** The corner radius, as a share of the tile. */

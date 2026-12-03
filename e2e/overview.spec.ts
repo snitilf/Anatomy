@@ -168,7 +168,7 @@ test('the swatch of a group has its hue, and its bar has the hue of the area on 
   const [swatch, token] = await first.evaluate((el) => {
     const swatchEl = el.querySelector('span[aria-hidden="true"]')!
     const probe = document.createElement('span')
-    probe.style.backgroundColor = 'var(--group-line-1)'
+    probe.style.backgroundColor = 'var(--group-mark-1)'
     document.body.appendChild(probe)
     const expected = getComputedStyle(probe).backgroundColor
     probe.remove()

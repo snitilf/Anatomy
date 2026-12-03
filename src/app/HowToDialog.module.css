@@ -49,7 +49,7 @@
   margin: 0;
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .steps {
@@ -88,6 +88,7 @@
 
 .path {
   font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: var(--text-sm);
 }
 
@@ -107,10 +108,11 @@
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  /* A well: the frame, a clear step down from the dialog. */
-  background: var(--frame);
+  /* A well: the ground of the map, a step down from the dialog, inside a hairline. */
+  background: var(--bg);
   color: var(--fg);
   font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: var(--text-sm);
   line-height: 18px;
 }

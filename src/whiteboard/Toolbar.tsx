@@ -31,7 +31,7 @@ function ToolButton({ tool, active }: { tool: Tool; active: boolean }) {
         tabIndex={active ? 0 : -1}
         onClick={view.run}
       >
-        <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+        <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </Tip>
   )
@@ -42,11 +42,11 @@ function ShapeItem({ shape, current }: { shape: Shape; current: boolean }) {
   const Icon = view.command.icon
   return (
     <Menu.Item className={menu.item} onClick={view.run}>
-      <Icon className={menu.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+      <Icon className={menu.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
       <span className={menu.itemText}>{view.label}</span>
       {view.shortcut && <Kbd className={styles.menuKey}>{view.shortcut}</Kbd>}
       <span className={menu.check} style={{ visibility: current ? 'visible' : 'hidden' }}>
-        <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+        <Check size={14} strokeWidth={1.5} aria-hidden="true" />
       </span>
     </Menu.Item>
   )

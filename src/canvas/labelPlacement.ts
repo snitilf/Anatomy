@@ -1,6 +1,6 @@
 import { inflate, type Point, type Rect } from '../layout/geometry'
 import { FAR_ENTER, labelScale } from './far'
-import { charWidth, textWidth } from './textMeasure'
+import { charWidth, labelCutY, labelSize, textWidth } from './textMeasure'
 
 export interface LabelSpot {
   x: number
@@ -33,7 +33,7 @@ export function pillHeight(lines: number): number {
 }
 
 /**
- * The room a pill keeps from other labels. A label is drawn larger as the map zooms out, so its words hold 11px on screen
+ * The room a pill keeps from other labels. A label is drawn larger as the map zooms out, so its words hold 12px on screen
  * (`labelScale` in `far.ts`), and placement does not know the zoom, so each label holds back room to grow into.
  * Every label keeps at least this much.
  */
@@ -384,11 +384,10 @@ export const LABEL_STEPS: readonly number[] = Array.from({ length: Math.round(LA
 
 /** The room a painted label keeps from a card, a group name, and another label, in pixels on screen. */
 export const LABEL_CLEAR = 4
-/** The height of a line of words at 11px in the interface font, before the cutout's padding: its content area. */
-const WORDS_HEIGHT = 11 * 1.22
-/** The cutout pads the words this much on the left and right, and `CUT_Y` above and below (`.cutout` in RelationshipEdge.module.css). */
+/** The height of a line of words in the interface font, before the cutout's padding: its content area. */
+const wordsHeight = () => labelSize() * 1.22
+/** The cutout pads the words this much on the left and right, and `labelCutY` above and below (`.cutout` in RelationshipEdge.module.css). */
 const CUT_X = 4
-const CUT_Y = 2
 
 /**
  * What a label paints at a scale: its words on their cutout, about the middle of the pill. The pill's own padding is not
@@ -396,7 +395,7 @@ const CUT_Y = 2
  */
 export function paintedRect(spot: { x: number; y: number; width: number; lines: number }, scale: number): Rect {
   const width = Math.max(0, spot.width - PAD_X * 2 - 2) * scale + CUT_X * 2
-  const height = ((spot.lines - 1) * LINE_HEIGHT + WORDS_HEIGHT) * scale + CUT_Y * 2
+  const height = ((spot.lines - 1) * LINE_HEIGHT + wordsHeight()) * scale + labelCutY() * 2
   return { x: spot.x - width / 2, y: spot.y - height / 2, width, height }
 }
 
@@ -408,12 +407,12 @@ export function roomAmongCards(spot: { x: number; y: number; width: number; line
   const words = Math.max(0, spot.width - PAD_X * 2 - 2)
   // Half the painted label and its clear room, as `k * scale + c`.
   const kx = words / 2 + LABEL_CLEAR
-  const ky = ((spot.lines - 1) * LINE_HEIGHT + WORDS_HEIGHT) / 2 + LABEL_CLEAR
+  const ky = ((spot.lines - 1) * LINE_HEIGHT + wordsHeight()) / 2 + LABEL_CLEAR
   let room = Infinity
   for (const c of cards) {
     const gapX = Math.abs(spot.x - (c.x + c.width / 2)) - c.width / 2
     const gapY = Math.abs(spot.y - (c.y + c.height / 2)) - c.height / 2
-    room = Math.min(room, Math.max((gapX - CUT_X) / kx, (gapY - CUT_Y) / ky))
+    room = Math.min(room, Math.max((gapX - CUT_X) / kx, (gapY - labelCutY()) / ky))
   }
   return room
 }
@@ -431,7 +430,7 @@ export function roomAt(spot: ShownLabel, ctx: Pick<LabelContext, 'cards' | 'name
   for (const other of ctx.placed) {
     const o = halfWords(other)
     const byX = (Math.abs(spot.x - other.x) - CUT_X * 2) / (half.x + o.x + LABEL_CLEAR)
-    const byY = (Math.abs(spot.y - other.y) - CUT_Y * 2) / (half.y + o.y + LABEL_CLEAR)
+    const byY = (Math.abs(spot.y - other.y) - labelCutY() * 2) / (half.y + o.y + LABEL_CLEAR)
     room = Math.min(room, Math.max(byX, byY))
   }
   return room
@@ -439,7 +438,7 @@ export function roomAt(spot: ShownLabel, ctx: Pick<LabelContext, 'cards' | 'name
 
 /** Half the painted words of a label at scale 1, without the cutout's padding, which does not grow. */
 function halfWords(spot: ShownLabel): { x: number; y: number } {
-  return { x: Math.max(0, spot.width - PAD_X * 2 - 2) / 2, y: ((spot.lines - 1) * LINE_HEIGHT + WORDS_HEIGHT) / 2 }
+  return { x: Math.max(0, spot.width - PAD_X * 2 - 2) / 2, y: ((spot.lines - 1) * LINE_HEIGHT + wordsHeight()) / 2 }
 }
 
 /** One shown label, for `stepsWithoutRoom`. */

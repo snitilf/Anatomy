@@ -18,7 +18,7 @@ export function LineKey() {
     <Popover.Root open={open} onOpenChange={ui.setLineKeyOpen}>
       <Tip label="Line key" side="top">
         <Popover.Trigger className={styles.button} aria-label="Line key">
-          <KeyRound size={16} strokeWidth={1.5} aria-hidden="true" />
+          <KeyRound size={14} strokeWidth={1.5} aria-hidden="true" />
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>

@@ -20,10 +20,10 @@ export interface Palette {
   cardEdge: string
   /** The wash of a group area for each hue, in the order of `hueOf`: index 0 is hue 1. */
   washes: readonly [string, string, string, string]
-  groupEdge: string
+  /** The outline of a group area for each hue, in the same order. */
+  edges: readonly [string, string, string, string]
   text: string
   text2: string
-  text3: string
   line: string
   yoursInk: string
   yoursText: string
@@ -139,6 +139,9 @@ export function boardToSvg(board: Board, layer: Layer, palette: Palette): string
   return measuringByTable(() => draw(board, layer, palette))
 }
 
+/** The outline of the area of this hue. */
+const edgeOf = (p: Palette, hue: number) => p.edges[hue - 1] ?? p.edges[GROUP_HUES - 1]
+
 /** The wash of the area of this hue. */
 const washOf = (p: Palette, hue: number) => p.washes[hue - 1] ?? p.washes[GROUP_HUES - 1]
 
@@ -153,8 +156,8 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     el(
       'g',
       { class: 'group', 'aria-label': g.label },
-      el('rect', { x: g.x, y: g.y, width: g.width, height: g.height, rx: 12, fill: washOf(p, g.hue), stroke: p.groupEdge }) +
-        words(wrap(g.label, g.width - 32, CHAR(12, true), 1), { x: g.x + 16, top: g.y + 12, lineHeight: 16, size: 12, weight: 500, fill: p.text3 }),
+      el('rect', { x: g.x, y: g.y, width: g.width, height: g.height, rx: 16, fill: washOf(p, g.hue), stroke: edgeOf(p, g.hue) }) +
+        words(wrap(g.label, g.width - 32, CHAR(12, true), 1), { x: g.x + 16, top: g.y + 12, lineHeight: 16, size: 12, weight: 500, fill: p.text }),
     ),
   )
 
@@ -193,7 +196,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     const top = shape.labelY - (rows.length * 16) / 2
     // Behind each row of words, as in the map: the canvas, then every group area under the row painted again, so the line is cut to the words and the cut matches the group around it.
     const cutouts = rows.flatMap((row, i) => {
-      const width = textWidth(row, 'label') + 8
+      const width = Math.ceil(textWidth(row, 'label')) + 8
       const box = { x: shape.labelX - width / 2, y: top + i * 16, width, height: 16 }
       const wash = geometry.groups.flatMap((g) => {
         const x1 = Math.max(box.x, g.x)
@@ -204,7 +207,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
       })
       return [el('rect', { ...box, fill: p.canvas }), ...wash]
     })
-    const said = words(rows, { x: shape.labelX, top, lineHeight: 16, size: 11, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle' })
+    const said = words(rows, { x: shape.labelX, top, lineHeight: 16, size: 12, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle' })
     labels.push(el('g', { class: 'label' }, cutouts.join('') + said))
     routes.push({ x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16 })
   }
@@ -243,7 +246,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
         'g',
         { class: 'part', 'aria-label': label },
         el('title', {}, esc(label)) +
-          el('rect', { x: at.x, y: at.y, width: size.width, height: size.height, rx: 8, fill: p.card, ...edge, ...lead }) +
+          el('rect', { x: at.x, y: at.y, width: size.width, height: size.height, rx: 12, fill: p.card, ...edge, ...lead }) +
           words(title, { x, top, lineHeight: CARD_TEXT.titleLine, size: 13, weight: 500, fill: p.text }) +
           words(summary === '' ? [] : body, {
             x,

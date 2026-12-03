@@ -38,7 +38,7 @@
   margin: 0 0 var(--space-2);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }

@@ -46,14 +46,13 @@ export function nextFar(was: boolean, zoom: number): boolean {
   return was ? zoom < FAR_EXIT : zoom < FAR_ENTER
 }
 
-/** Smallest readable text on screen, in CSS pixels. */
-const MIN_TEXT_PX = 11
+/** The smallest a card title is drawn on screen, in CSS pixels. */
+const MIN_TITLE_PX = 11
 const TITLE_BASE_PX = 13
-const LABEL_BASE_PX = 11
 
-/** Quarter steps of growth in the far view, so group and bundle labels hold 11 to 13px on screen. */
+/** Quarter steps of growth in the far view, so group and bundle labels hold 12 to 14px on screen. */
 const FAR_STEP = 4
-/** Tenth steps in full and title views, so text stays >= 11px on screen with small discrete jumps. */
+/** Tenth steps in full and title views, so text keeps its least size on screen with small discrete jumps. */
 const NEAR_STEP = 10
 
 /** How much line and group labels are drawn larger on the board in the far view, so their text stays at its base size on screen. */
@@ -61,10 +60,10 @@ export function farLabelScale(zoom: number): number {
   return Math.ceil((1 / Math.max(zoom, 0.01)) * FAR_STEP - 1e-6) / FAR_STEP
 }
 
-/** How much line and group labels grow on the board so they never draw under 11px on screen. */
+/** How much line and group labels grow on the board so they never draw under their own 12px on screen. */
 export function labelScale(zoom: number, far: boolean): number {
   if (far) return farLabelScale(zoom)
-  const needed = MIN_TEXT_PX / (LABEL_BASE_PX * Math.max(zoom, 0.01))
+  const needed = 1 / Math.max(zoom, 0.01)
   if (needed <= 1) return 1
   return Math.ceil(needed * NEAR_STEP - 1e-6) / NEAR_STEP
 }
@@ -78,13 +77,13 @@ export function labelStep(zoom: number): number {
  * How much card titles grow on the board so they never draw under `px` on screen: 11px on a full card, and
  * `TITLE_LEVEL_PX` on a title-only card.
  */
-export function titleScale(zoom: number, px = MIN_TEXT_PX): number {
+export function titleScale(zoom: number, px = MIN_TITLE_PX): number {
   const needed = px / (TITLE_BASE_PX * Math.max(zoom, 0.01))
   if (needed <= 1) return 1
   return Math.ceil(needed * NEAR_STEP - 1e-6) / NEAR_STEP
 }
 
-/** A title-only card draws its title at this size on screen, a step above the 11px line labels around it. */
+/** A title-only card draws its title at this size on screen: the size of the line labels around it, in medium and full ink. */
 export const TITLE_LEVEL_PX = 12
 /** The line height of a title-only card's title, as a share of its font size. Matches `CardNode.module.css`. */
 export const TITLE_LINE_HEIGHT = 17 / 13
@@ -119,13 +118,13 @@ export function hiddenDetailText(detail: DetailLevel, quiet: boolean, hiddenLabe
 /** The zoom a group is framed at, at least, when it is picked in the far view: cards show their text there. */
 export const GROUP_FRAME_ZOOM = 0.8
 
-/** The name on a tile is 11px medium, 6px in from each edge, and cut with an ellipsis. */
+/** The name on a tile is 12px medium, 6px in from each edge, and cut with an ellipsis. */
 const NAME_PADDING = 12
 const NAME_ELLIPSIS = 10
 /** A name always shows at least this many characters before the ellipsis. */
 const NAME_CHARS = 8
 
-/** The width of eight typical letters of a name at 11px medium, from the interface font's own table. */
+/** The width of eight typical letters of a name at 12px medium, from the interface font's own table. */
 const NAME_SAMPLE = Array.from('Componen').reduce((sum, c) => sum + charWidth(c, 'label'), 0) * 1.06
 
 /** A tile at least this wide on screen carries its part's name in the far view. Narrower ones rely on the pointer. */

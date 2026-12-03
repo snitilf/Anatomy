@@ -37,8 +37,10 @@
   box-sizing: border-box;
   width: calc(var(--label-width, 150px) * var(--label-scale, 1));
   padding: 3px 6px;
+  /* `labelCutY` in textMeasure.ts. */
+  --cut-y: 1px;
   color: var(--fg-2);
-  font-size: calc(var(--text-xs) * var(--label-scale, 1));
+  font-size: calc(var(--text-sm) * var(--label-scale, 1));
   line-height: calc(16px * var(--label-scale, 1));
   text-align: center;
   text-wrap: balance;
@@ -57,7 +59,7 @@
 /* The words sit above the cutout, which is one box for each line of them (see LabelCutout). */
 .cutout {
   position: relative;
-  padding: 2px 4px;
+  padding: var(--cut-y, 2px) 4px;
   /* Every line gets its own padding, so the lines stay centered and each cutout is as wide as its line. */
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -210,18 +212,18 @@
   border-radius: calc(var(--radius-xs) * var(--label-scale, 1));
   background: var(--raised);
   color: var(--fg-2);
-  font-size: calc(var(--text-xs) * var(--label-scale, 1));
+  font-size: calc(var(--text-sm) * var(--label-scale, 1));
   line-height: 1;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   pointer-events: none;
   transition: opacity 120ms var(--ease-out);
 }
 
 .revision[data-edge-revision='new'] {
-  border-color: var(--fg);
-  background: var(--fg);
-  color: var(--raised);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
 }
 
 .revision[data-edge-revision='changed'] {

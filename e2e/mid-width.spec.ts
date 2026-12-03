@@ -14,8 +14,8 @@ const ENDS = Object.fromEntries(
 ) as Record<string, string[]>
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const WINDOWS = [
-  { width: 1024, height: 768, panel: 1006 },
-  { width: 900, height: 700, panel: 882 },
+  { width: 1024, height: 768, panel: 1024 },
+  { width: 900, height: 700, panel: 900 },
 ] as const
 
 const drawer = (page: Page) => page.locator('aside[data-drawer]')
@@ -647,5 +647,5 @@ test('crossing a breakpoint: the docked sidebar comes back as it was, and a narr
   await expect(page.locator('aside[data-testid="inspector"]')).not.toHaveAttribute('data-drawer')
   await page.setViewportSize({ width: 1024, height: 768 })
   await expect(drawer(page)).toBeHidden()
-  await expect.poll(async () => (await mapBox(page)).width).toBe(1006)
+  await expect.poll(async () => (await mapBox(page)).width).toBe(1024)
 })

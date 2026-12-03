@@ -20,7 +20,7 @@ function HistoryButton({ view }: { view: CommandView }) {
         aria-label={view.label}
         aria-keyshortcuts={ariaShortcut(view.command.keys?.[0])}
       >
-        <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+        <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </Tip>
   )
@@ -32,7 +32,7 @@ function ZoomButton({ view, zoom, disabled }: { view: CommandView; zoom: ZoomCom
   return (
     <Tip label={view.label} keys={view.shortcut} side="top">
       <button type="button" className={styles.button} data-zoom={zoom} onClick={() => camera.zoom(zoom, true)} disabled={disabled} aria-label={view.label}>
-        <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+        <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </Tip>
   )

@@ -33,7 +33,7 @@ export function BoardProblem({ className }: { className?: string | undefined }) 
   const why = problemWords(problem, board.revision)
   return (
     <section className={clsx(styles.banner, className)} role="status" aria-label="Board file problem" data-notice="">
-      <FileWarning className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+      <FileWarning className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
       <div className={styles.text}>
         <p className={styles.line}>{why.text}</p>
         {why.detail && <code className={styles.detail}>{why.detail}</code>}
@@ -81,7 +81,7 @@ export function RevisionBanner() {
     <>
       {line && notice && (
         <section className={styles.banner} role="status" aria-label="Revision update" data-notice="revision">
-          <FileClock className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+          <FileClock className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
           <p className={styles.text}>{line}</p>
           <div className={styles.actions}>
             <button

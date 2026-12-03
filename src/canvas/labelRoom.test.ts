@@ -20,6 +20,7 @@ import {
   wraps,
   type LabelContext,
 } from './labelPlacement'
+import { labelCutY, measuringForLayout } from './textMeasure'
 
 const card = (x: number, y: number, width = 200, height = 60): Rect => ({ x, y, width, height })
 const spot = (x: number, y: number, text: string) => ({ x, y, ...(wrap(text) as { lines: number; width: number }) })
@@ -51,6 +52,25 @@ describe('the painted label', () => {
     expect(big.width).toBeGreaterThan(paintedRect(s, 1).width * 1.8)
     expect(big.x + big.width / 2).toBeCloseTo(100)
     expect(big.y + big.height / 2).toBeCloseTo(50)
+  })
+})
+
+describe('the cutout of a 12px label', () => {
+  const height = () => paintedRect({ x: 0, y: 0, width: 60, lines: 1 }, 1).height
+
+  it('is no taller than the room that the layout keeps for it, so a board shows each label that it showed at 11px', () => {
+    expect(height()).toBeLessThanOrEqual(measuringForLayout(height))
+  })
+
+  it('reaches less than 1px past its 16px line on each side, so a label is about as tall as the lines it takes', () => {
+    expect(height()).toBeLessThan(18)
+    expect((height() - 12 * 1.22) / 2).toBeLessThanOrEqual(1)
+  })
+
+  it('is drawn with the padding that the placement counts with', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/canvas/RelationshipEdge.module.css'), 'utf8')
+    expect(css).toContain(`--cut-y: ${labelCutY()}px;`)
+    expect(css).toContain('padding: var(--cut-y, 2px) 4px;')
   })
 })
 

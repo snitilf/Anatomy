@@ -38,7 +38,7 @@ export function Notices() {
         <section className={clsx(styles.panel, styles.error)} role="alert" aria-labelledby="open-error-title" data-notice="">
           <div className={styles.top}>
             <div className={styles.head}>
-              <CircleAlert className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+              <CircleAlert className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
               <h2 className={styles.title} id="open-error-title">
                 <span className={styles.file}>{breakAfterSlashes(openErrors.fileName)}</span> was not opened
               </h2>
@@ -76,7 +76,7 @@ export function Notices() {
       {warnings.length > 0 && (
         <section className={clsx(styles.panel, styles.warning)} role="status" aria-label="Notice" data-notice="">
           <div className={styles.head}>
-            <Info className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            <Info className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
             <ul className={styles.list}>
               {warnings.map((w, i) => (
                 <li key={i} className={styles.problem}>
