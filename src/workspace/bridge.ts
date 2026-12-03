@@ -287,17 +287,27 @@ export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<
       return { text: new TextDecoder().decode(bytes), stamp, version: toldVersion(res) ?? (await versionOf(bytes)) }
     },
     async write(file, text, { ifVersion } = {}) {
+      const version = await versionOfText(text)
       const headers = { 'Content-Type': 'text/plain; charset=utf-8', ...(ifVersion === undefined ? {} : ifVersionHeader(ifVersion)) }
       const res = await attempt(async () => {
         const refused = ifVersion === undefined || checks ? undefined : await look(file, ifVersion)
-        return refused ?? call('file', file, { method: 'PUT', headers, body: text })
+        if (refused) return refused
+        const answer = await call('file', file, { method: 'PUT', headers, body: text })
+        // Only a server of 0.2.0 tells no version. Any other answer is not the bridge's, so the text may be nowhere.
+        const told = answer.headers.get(VERSION_HEADER)
+        if (answer.ok && !(answer.status === 204 && (told === null ? !checks : told === version))) throw new Error('Not an answer of the bridge.')
+        return answer
       }, WRITE_FAILED)
       if (!res.ok) throw await writeRefusal(res, file)
-      return { version: toldVersion(res) ?? (await versionOfText(text)) }
+      return { version }
     },
     async remove(file, { ifVersion }) {
       checkRemove(file)
-      const res = await send('file', file, WRITE_FAILED, { method: 'DELETE', headers: ifVersionHeader(ifVersion) })
+      const res = await attempt(async () => {
+        const answer = await call('file', file, { method: 'DELETE', headers: ifVersionHeader(ifVersion) })
+        if (answer.ok && answer.status !== 204) throw new Error('Not an answer of the bridge.')
+        return answer
+      }, WRITE_FAILED)
       if (!res.ok) throw await writeRefusal(res, file)
     },
   }

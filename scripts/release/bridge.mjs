@@ -17,6 +17,10 @@ const MAX_BYTES = 16_000_000
 const MAX_OPEN_BODY = 65_536
 const MAX_TICKET_BODY = 1024
 const MAX_PATH_LENGTH = 4096
+/** How often a file that is replaced during the read is opened. */
+const READ_TRIES = 5
+/** How long a request waits for its turn at a file. */
+const TURN_WAIT_MS = 10_000
 const MAX_ROOTS = 16
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE']
 
@@ -86,12 +90,12 @@ function parseName(name) {
 
 /**
  * A plain file with one name. A hard link is another name of a file that may live outside the project,
- * so a file with more than one name is refused like a symbolic link.
+ * so a file with more than one name is refused like a symbolic link. A file that was replaced a moment ago has no name left.
  */
-const isPlainFile = (info) => !info.isSymbolicLink() && info.isFile() && info.nlink === 1
+const isPlainFile = (info) => !info.isSymbolicLink() && info.isFile() && info.nlink <= 1
 
-const lstatOrUndefined = (path) =>
-  lstat(path).catch((error) => {
+const lstatOrUndefined = (path, options) =>
+  lstat(path, options).catch((error) => {
     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return undefined
     throw error
   })
@@ -163,10 +167,19 @@ function readBody(req, limit) {
 }
 
 /**
- * The bytes of a plain file and its modification time, or undefined when it is missing.
- * The size is checked before any byte is read.
+ * The bytes of a plain file and its modification time, or undefined when it is missing. A file that is replaced during the read
+ * is read again, so the bytes are never those of a file that has no name any more.
  */
 async function readWhole(file) {
+  for (let tries = 0; tries < READ_TRIES; tries++) {
+    const found = await readOnce(file)
+    if (found !== 'replaced') return found
+  }
+  throw new Error('The file is replaced again and again.')
+}
+
+/** One try of `readWhole`. The size is checked before any byte is read. */
+async function readOnce(file) {
   let handle
   try {
     // The file is opened without following a link, so a link made after the check of `reach` is still refused.
@@ -189,6 +202,7 @@ async function readWhole(file) {
       if (bytesRead === 0) break
       filled += bytesRead
     }
+    if ((await handle.stat()).nlink === 0) return 'replaced'
     return { bytes: bytes.subarray(0, filled), mtimeMs: info.mtimeMs }
   } finally {
     await handle.close()
@@ -218,27 +232,42 @@ async function syncFolder(dir) {
 /** The last turn of each queue that has one. One map for all bridges of the process. */
 const turns = new Map()
 
-/** Runs `work` after everything that came before it under the same key, whether that worked or failed. */
+/**
+ * Runs `work` after everything that came before it under the same key, whether that worked or failed. The wait is bounded, so a
+ * file operation that hangs fails the requests behind it. A request that gave up never runs, and one that has started is never cut off.
+ */
 function inTurn(key, work) {
-  const turn = (turns.get(key) ?? Promise.resolve()).then(work)
-  const settled = turn.then(
-    () => undefined,
-    () => undefined,
-  )
-  turns.set(key, settled)
-  void settled.then(() => {
-    if (turns.get(key) === settled) turns.delete(key)
+  return new Promise((resolveTurn, reject) => {
+    let waiting = work
+    const timer = setTimeout(() => {
+      // Nothing is kept of it, so the requests behind a hanging one hold no text.
+      waiting = undefined
+      reject(new Error('The file is busy.'))
+    }, TURN_WAIT_MS)
+    const turn = (turns.get(key) ?? Promise.resolve()).then(() => {
+      clearTimeout(timer)
+      return waiting?.()
+    })
+    turn.then(resolveTurn, reject)
+    const settled = turn.then(
+      () => undefined,
+      () => undefined,
+    )
+    turns.set(key, settled)
+    void settled.then(() => {
+      if (turns.get(key) === settled) turns.delete(key)
+    })
   })
-  return turn
 }
 
 /**
- * The queue of a file: its real path. The kept folder has one queue for all its files, because the limit on copies counts them.
- * `reach` follows no link below the project, so the real path of the project is enough.
+ * The queue of a file: the identity of the project folder and the name. A folder can have two real paths (a firmlink of macOS, a
+ * mount), so its path is not enough. The kept folder has one queue for all its files, because the limit on copies counts them.
  */
 async function queueOf(rootPath, { folder, base }) {
-  const realRoot = await realRootOf(rootPath)
-  return folder === 'kept' ? join(realRoot, '.anatomy', folder) : join(realRoot, '.anatomy', folder, base)
+  const info = await lstatOrUndefined(await realRootOf(rootPath), { bigint: true })
+  if (!info) throw new Refusal(404, 'missing')
+  return `${info.dev}:${info.ino}/${folder === 'kept' ? folder : `${folder}/${base}`}`
 }
 
 /**
@@ -362,7 +391,8 @@ export function createBridge({ tickets } = {}) {
   async function open_(req, res) {
     const typed = await fieldOf(req, MAX_OPEN_BODY, 'path')
     if (typeof typed !== 'string' || typed.length > MAX_PATH_LENGTH || typed.includes('\0')) throw new Refusal(400, 'bad-request')
-    let path = typed.trim()
+    // The path is taken as it is. A folder whose name ends with a space is not the folder without it.
+    let path = typed
     if (path === '~' || path.startsWith('~/') || path.startsWith(`~${sep}`)) path = homedir() + path.slice(1)
     if (!isAbsolute(path)) throw new Refusal(400, 'not-absolute')
     let real
@@ -421,6 +451,8 @@ export function createBridge({ tickets } = {}) {
     if (name === 'board.json') throw new Refusal(403, 'read-only')
     const root = rootPath(query)
     const ifVersion = ifVersionOf(req)
+    // A parked layer holds the only notes of its board, so it is never replaced unseen.
+    if (parsed.kind === 'parked' && ifVersion === undefined) throw new Refusal(400, 'bad-request')
     // Refuse a link before any byte is read, and again after the folders are made.
     await reach(root, parsed, false)
     const bytes = await readBody(req, MAX_BYTES)
