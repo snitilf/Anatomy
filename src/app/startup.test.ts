@@ -110,3 +110,47 @@ describe('what a page opens for its tab', () => {
     expect(await startSource({ lastOpened: opened({ mode: 'file', boardId: 'refund' }), access })).toEqual({ kind: 'file', id: 'refund' })
   })
 })
+
+describe('what a page opens when the remembered folder is not there any more', () => {
+  const lastOpened = opened({ mode: 'folder' })
+  const goneFolder = (path?: string) => ({
+    ...createMemoryFolder('shop', undefined, { permission: 'granted' }),
+    ...(path === undefined ? {} : { path }),
+    gone: async () => true,
+  })
+
+  it('is gone for a picked folder that says so', async () => {
+    const access = memoryFolderAccess(undefined, goneFolder())
+    expect(await startSource({ lastOpened, access })).toEqual({ kind: 'gone', name: 'shop' })
+  })
+
+  it('is gone with its path for a folder of the bridge that says so', async () => {
+    const access = memoryFolderAccess(undefined, goneFolder('/code/shop'))
+    expect(await startSource({ lastOpened, access })).toEqual({ kind: 'gone', name: 'shop', path: '/code/shop' })
+  })
+
+  it('is gone for a path that the bridge cannot open, as access says', async () => {
+    const access = { ...memoryFolderAccess(undefined), recall: async () => ({ kind: 'gone' as const, name: 'shop', path: '/code/shop' }) }
+    expect(await startSource({ lastOpened, access })).toEqual({ kind: 'gone', name: 'shop', path: '/code/shop' })
+  })
+
+  it('is the folder when it cannot tell, or fails to tell, and the folder is there', async () => {
+    const folder = shop()
+    expect(await startSource({ lastOpened, access: remembers(folder).access })).toEqual({ kind: 'folder', folder })
+    const fails = { ...shop(), gone: () => Promise.reject(new Error('no')) }
+    expect(await startSource({ lastOpened, access: memoryFolderAccess(undefined, fails) })).toEqual({ kind: 'folder', folder: fails })
+    const there = { ...shop(), gone: async () => false }
+    expect(await startSource({ lastOpened, access: memoryFolderAccess(undefined, there) })).toEqual({ kind: 'folder', folder: there })
+  })
+
+  it('is gone before the browser is asked about permission', async () => {
+    const folder = { ...goneFolder(), permission: vi.fn(async () => 'prompt' as const) }
+    expect(await startSource({ lastOpened, access: memoryFolderAccess(undefined, folder) })).toEqual({ kind: 'gone', name: 'shop' })
+    expect(folder.permission).not.toHaveBeenCalled()
+  })
+
+  it('keeps the reason of a refused ticket beside a folder that is gone', async () => {
+    const access = { ...memoryFolderAccess(undefined, goneFolder()), launched: async () => ({ notice: 'Run anatomy again.' }) }
+    expect(await startSource({ lastOpened, access })).toEqual({ kind: 'gone', name: 'shop', notice: 'Run anatomy again.' })
+  })
+})
