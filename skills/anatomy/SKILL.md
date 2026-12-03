@@ -23,7 +23,8 @@ If `.anatomy/README.md` exists, read it and skip to the next section.
    - `anatomy.mjs`: a script that checks and edits the board.
      Run it, do not read it.
 3. Tell the user before you change their `.gitignore`.
-   Commit `board.json`, and ignore `.anatomy/layer.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json`.
+   Commit `board.json`, and ignore `.anatomy/layer.json`, `.anatomy/layer.backup.json`, `.anatomy/feedback.json`, `.anatomy/anatomy.mjs`, `.anatomy/patch.json`, and `.anatomy/board.prev.json`.
+   The folder `.anatomy/kept/` ignores itself.
 
 The script needs Node.js 24 or later.
 Do not edit `layer.json` or `feedback.json`.

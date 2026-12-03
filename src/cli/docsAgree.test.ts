@@ -113,6 +113,65 @@ describe('changing a board', () => {
   })
 })
 
+describe('the setup section of the agent instructions', () => {
+  const claude = docs['CLAUDE.md']!
+  const section = (heading: string) => claude.split(new RegExp(`^## ${heading}\\n`, 'm'))[1]!.split(/^## /m)[0]!
+  const setup = section('Set up Anatomy for the user')
+  const own = section('Changing Anatomy itself')
+
+  it('has the user run anatomy in the project folder', () => {
+    expect(setup).toMatch(/run `anatomy` in the project folder/)
+  })
+
+  it('has the agent check for the command, and install it as docs/command.md says', () => {
+    expect(setup).toContain('run `anatomy --version`')
+    expect(setup).toContain('section "Install" of `docs/command.md`')
+    expect(setup).not.toContain('section "Install" of `README.md`')
+  })
+
+  it('says that its paths are relative to the Anatomy repository, and never says "this repository"', () => {
+    expect(claude).toContain('Paths in this file are relative to the Anatomy repository, https://github.com/snitilf/Anatomy.')
+    expect(claude).not.toMatch(/this repository/i)
+  })
+
+  it('has README.md send the reader to the command, and to Open folder only without it', () => {
+    expect(docs['README.md']).toContain(
+      '1. Install the command, as the section "Install" of [the command](docs/command.md) says, then open a terminal in your project folder and run `anatomy`.',
+    )
+    expect(docs['README.md']).toContain(
+      '2. If you do not use the command, click **Open folder** and pick your project, or paste its path when your browser has no folder picker.',
+    )
+  })
+
+  it('does not send the user to the dev server, to a clone, or to port 5173', () => {
+    expect(setup).not.toMatch(/5173|npm run dev|npm install(?! -g)|[Cc]lone this repository/)
+  })
+
+  it('names the board tool as node .anatomy/anatomy.mjs', () => {
+    expect(setup).toContain('`node .anatomy/anatomy.mjs`')
+  })
+
+  it('keeps the steps for the dev server under the work on Anatomy itself', () => {
+    expect(own).toContain('npm run dev')
+    expect(own).toContain('http://127.0.0.1:5173')
+    expect(own).toContain('Users of Anatomy need it only when they cannot install the command.')
+  })
+
+  it('names no word of the command that this test reads as a board tool command', () => {
+    // `anatomy stop` in a span would be read as `stop` of the board tool, so the text says "the word stop" or leaves it out.
+    expect(spans(claude).filter((span) => /^anatomy [a-z]/.test(span))).toEqual([])
+  })
+})
+
+describe('the .gitignore lines of the user documents', () => {
+  // The README core that the app writes is left out on purpose: `layer.backup.json` is no longer written, and no new project has one.
+  it.each(['README.md', 'CLAUDE.md', 'skills/anatomy/SKILL.md'])('%s also names the old layer backup, and says that kept/ ignores itself', (name) => {
+    const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
+    expect(paragraph, name).toContain('.anatomy/layer.backup.json')
+    expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
+  })
+})
+
 describe('the .gitignore lines', () => {
   const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
 

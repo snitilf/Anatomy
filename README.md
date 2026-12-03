@@ -27,8 +27,9 @@ Your agent does the thinking, and Anatomy shows it.
 
 ## How it works
 
-1. Start Anatomy (see [Quick start](#quick-start)) and open it in your browser.
-2. Click **Open folder** and pick your project, or paste its path when your browser has no folder picker.
+1. Install the command, as the section "Install" of [the command](docs/command.md) says, then open a terminal in your project folder and run `anatomy`.
+   Your project opens in your browser.
+2. If you do not use the command, click **Open folder** and pick your project, or paste its path when your browser has no folder picker.
 3. Click **Copy prompt**.
    Anatomy writes these files into `.anatomy/` in your project:
    - `README.md`: a short page with the rules for your agent, and topics in `guide/` that it reads when it needs them.
@@ -58,11 +59,15 @@ Commit `.anatomy/board.json` with the code it explains.
 Add the other `.anatomy` files to `.gitignore`, because they hold your working state or Anatomy writes them again:
 ```gitignore
 .anatomy/layer.json
+.anatomy/layer.backup.json
 .anatomy/feedback.json
 .anatomy/anatomy.mjs
 .anatomy/patch.json
 .anatomy/board.prev.json
 ```
+
+Older versions of Anatomy wrote `layer.backup.json`.
+The folder `.anatomy/kept/` ignores itself, so it needs no line.
 
 To give your agent the same steps as a skill, copy the [`skills/anatomy`](skills/anatomy) folder into the skills folder of your agent.
 
@@ -120,6 +125,7 @@ In Chrome or Edge, use the install button in the address bar to open the hosted 
 ## The anatomy tool
 
 `.anatomy/anatomy.mjs` is a command line tool for your agent.
+It is not the `anatomy` command, which starts the app.
 It needs Node.js 24 or later and nothing else.
 In this repository, run the same tool from the source with `npm run anatomy -- <command>`.
 Run `node .anatomy/anatomy.mjs help` to see every command and option.
