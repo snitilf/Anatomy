@@ -101,8 +101,8 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     const folder = await whenBack(async () => {
       const found = await bridge.open(path)
       if (found !== 'stopped') return found
-      // The ticket is spent, so a reload finds the folder in the tab.
-      setTabPath(path)
+      // The ticket is spent, so a reload finds the folder in the tab, unless the user opened another one while the page waits.
+      if (tabPath() === before) setTabPath(path)
       throw new Error(found)
     })
     if (typeof folder !== 'string') {

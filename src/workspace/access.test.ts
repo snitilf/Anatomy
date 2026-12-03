@@ -53,6 +53,16 @@ function server(folders: string[], tickets: Record<string, string> = {}) {
   return { state, calls, fetcher }
 }
 
+/** The same server, which stops as soon as it has answered a ticket. */
+function stopsAfterTicket(from: ReturnType<typeof server>): typeof from {
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const answer = await from.fetcher(input, init)
+    if ((input as string).endsWith('/ticket')) from.state.up = false
+    return answer
+  }) as typeof fetch
+  return { ...from, fetcher }
+}
+
 /** A picker, as a browser that has one gives it. It remembers a handle and never a path. */
 function pickerAccess(picked?: Folder) {
   return {
@@ -258,13 +268,8 @@ describe('what a page opens for its tab', () => {
     try {
       const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
       sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/blog' }))
-      const stopsAfterTicket = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const answer = await from.fetcher(input, init)
-        if ((input as string).endsWith('/ticket')) from.state.up = false
-        return answer
-      }) as typeof fetch
       arrive(`#open=${TICKET}`)
-      const found = launch(page({ ...from, fetcher: stopsAfterTicket }))
+      const found = launch(page(stopsAfterTicket(from)))
       await vi.advanceTimersByTimeAsync(5_000)
       // The ticket is spent, so a reload must find the folder in the tab.
       expect(tab()).toEqual({ bridgePath: '/code/shop' })
@@ -290,6 +295,26 @@ describe('what a page opens for its tab', () => {
     expect(tab()).toEqual({ bridgePath: '/code/shop' })
     from.state.up = true
     expect((await launch(page(from, picker)))?.folder?.name).toBe('shop')
+  })
+
+  it('keeps a folder that the user opened while the page waited, when the one of the ticket is gone', async () => {
+    vi.useFakeTimers()
+    try {
+      const from = server([], { [TICKET]: '/code/gone' })
+      arrive(`#open=${TICKET}`)
+      const found = launch(page(stopsAfterTicket(from)))
+      await vi.advanceTimersByTimeAsync(2_000)
+      // As `remember` does for a folder that the user opens.
+      sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/typed' }))
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(tab()).toEqual({ bridgePath: '/code/typed' })
+      from.state.up = true
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect((await found)?.notice).toBe('Anatomy could not find the folder at /code/gone.')
+      expect(tab()).toEqual({ bridgePath: '/code/typed' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each(['not JSON', '{}', '{"bridgePath":1}', 'null'])('ignores %s as the folder of the tab', async (text) => {
