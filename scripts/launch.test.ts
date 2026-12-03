@@ -226,13 +226,18 @@ function project(name = 'shop', board = true) {
   return folder
 }
 
-function freePort() {
-  return new Promise<number>((resolve) => {
+const given = new Set<number>()
+/** A free port that no other test of this file got. */
+async function freePort(): Promise<number> {
+  const port = await new Promise<number>((resolve) => {
     const server = createServer().listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as AddressInfo
-      server.close(() => resolve(port))
+      const address = server.address() as AddressInfo
+      server.close(() => resolve(address.port))
     })
   })
+  if (given.has(port)) return freePort()
+  given.add(port)
+  return port
 }
 
 /** An install, an app data folder and a port of their own. */
@@ -253,7 +258,7 @@ const setups: Setup[] = []
 afterAll(async () => {
   for (const { home } of setups) {
     const state = await readState(home)
-    if (state?.background) process.kill(state.pid, 'SIGKILL')
+    if (state?.background && state.pid !== process.pid) process.kill(state.pid, 'SIGKILL')
   }
   rmSync(scratch, { recursive: true, force: true })
 })
@@ -484,7 +489,8 @@ describe('anatomy', () => {
   })
 })
 
-describe.runIf(posixOnly)('anatomy with a browser', () => {
+// The slow runs wait for a time limit of the command, so these two groups run their tests side by side.
+describe.runIf(posixOnly)('anatomy with a browser', { concurrent: true }, () => {
   /** A folder for the PATH whose opener runs a script. */
   function opener(script: string) {
     const bin = fresh('bin')
@@ -545,7 +551,7 @@ describe.runIf(posixOnly)('anatomy with a browser', () => {
   })
 })
 
-describe('another server on the port', () => {
+describe('another server on the port', { concurrent: true }, () => {
   const servers = new Set<Server>()
   afterAll(() => {
     for (const server of servers) server.close()
