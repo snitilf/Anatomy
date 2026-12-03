@@ -169,6 +169,9 @@ describe('opening the layer file', () => {
     expect(words(p.layer())).toEqual(['one', 'late'])
     await p.save()
     expect(notesIn(folder, FILES.layer)).toEqual(['one', 'late'])
+    p.add('two')
+    await p.save()
+    expect(notesIn(folder, FILES.layer)).toEqual(['one', 'late', 'two'])
     expect(folder.files.has(parkedFile(board.id))).toBe(false)
   })
 
@@ -269,7 +272,8 @@ describe('opening the layer file', () => {
     const folder = repo({ [FILES.layer]: found })
     const { layer, state, notices } = await openLayerFile(folder, board)
     expect(layer).toEqual(emptyLayer(board.id))
-    expect(state).toEqual({ version: await versionOfText(found), base: undefined })
+    const version = await versionOfText(found)
+    expect(state).toEqual({ version, base: undefined, toPark: { boardId: other.id, text: found, version } })
     expect(notices).toEqual([N3])
     expect(text(folder, parkedFile(other.id))).toBe(found)
     expect(copies(folder)).toEqual([])
@@ -360,6 +364,14 @@ describe('opening the layer file', () => {
     const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
     const stopped = new StorageError('stopped', 'Anatomy stopped.')
     vi.spyOn(folder, 'read').mockRejectedValue(stopped)
+    await expect(openLayerFile(folder, board)).rejects.toBe(stopped)
+  })
+
+  it('does not open the board when the server stops while it reads the parked file', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const stopped = new StorageError('stopped', 'Anatomy stopped.')
+    const working = folder.read.bind(folder)
+    vi.spyOn(folder, 'read').mockImplementation((name) => (name === parkedFile(board.id) ? Promise.reject(stopped) : working(name)))
     await expect(openLayerFile(folder, board)).rejects.toBe(stopped)
   })
 
@@ -672,6 +684,7 @@ describe('saving the layer file', () => {
       return found
     })
     await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['one', 'two'])
     p.add('three')
     await p.save()
     const again = await page(folder)

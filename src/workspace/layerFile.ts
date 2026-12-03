@@ -35,11 +35,11 @@ export interface LayerFileState {
   version: FileVersion | null
   /** The last layer that the page and the file shared. Undefined when they never did. */
   base: Layer | undefined
-  /** The file could not be read. No save writes over it until one can read it. */
-  blocked?: true
-  /** The layer of another board that could not be parked. The next save does it first. */
+  /** The files that could not be read, which a notice names. No save writes over one until it can be read. */
+  blocked?: readonly FileName[]
+  /** The layer of another board that `layer.json` held at open. The save that replaces it parks it first. */
   toPark?: Foreign
-  /** The parked file whose notes the page holds, and the layer in it. It goes once they are in `layer.json`. */
+  /** The parked file whose notes the page holds, and the layer in it. It goes with the save that puts another text in `layer.json`. */
   parked?: { version: FileVersion; base: Layer; said?: true }
   /** Texts whose write failed without an answer. One of them may be in the file all the same, with the layer it was made from. */
   tried?: readonly { version: FileVersion; layer: Layer }[]
@@ -62,7 +62,8 @@ const SAY = {
   newer: (copy: CopyFile) => `Some saved work is from a newer version of Anatomy. It was kept as ${copy}.`,
   conflict: (copy: CopyFile) => `Another window changed the same notes. Its version was kept as ${copy}.`,
   parked: 'The notes of the board that was here before are kept. They come back when that board does.',
-  blocked: `Anatomy cannot read ${FILES.layer}, so it will not replace it. Your changes stay on this page.`,
+  blocked: (file: FileName) => `Anatomy cannot read ${file}, so it will not replace it. Your changes stay on this page.`,
+  hidden: (file: FileName) => `Anatomy cannot read ${file}, so the notes in it are not shown.`,
   moved: 'This folder now holds another board. Your notes on this one are kept for when it returns.',
   busy: `Another program keeps changing ${FILES.layer}.`,
 } as const
@@ -75,6 +76,16 @@ type Say = (notice: string) => void
 /** How often a save starts again because somebody else wrote the file meanwhile. */
 const ROUNDS = 3
 const MAX_TRIED = 4
+
+/** A file that is there and cannot be read, or whose bytes are not text. */
+class UnreadableError extends Error {
+  readonly file: FileName
+  constructor(file: FileName, cause?: unknown) {
+    super(`${file} cannot be read.`, { cause })
+    this.name = 'UnreadableError'
+    this.file = file
+  }
+}
 
 /** What a layer file holds. A file with no text is a missing one with a version. */
 type Found =
@@ -102,11 +113,14 @@ function parse(text: string, board?: Board): { layer: Layer; newer: boolean } | 
  * are not text, since a copy of what was read would not hold them.
  */
 async function readText(folder: Folder, file: FileName): Promise<{ text: string; version: FileVersion } | undefined> {
+  const unreadable = (error: unknown) => {
+    throw isStopped(error) ? error : new UnreadableError(file, error)
+  }
   const found = await folder.read(file).catch((error: unknown) => {
-    if (isStopped(error) || error instanceof FileTooLargeError) throw error
-    return folder.read(file)
+    if (isStopped(error) || error instanceof FileTooLargeError) return unreadable(error)
+    return folder.read(file).catch(unreadable)
   })
-  if (found?.text.includes('�') && (await versionOfText(found.text)) !== found.version) throw new Error(`${file} is not text.`)
+  if (found?.text.includes('�') && (await versionOfText(found.text)) !== found.version) throw new UnreadableError(file)
   return found
 }
 
@@ -163,6 +177,15 @@ async function park(folder: Folder, { boardId, text }: Foreign): Promise<void> {
   }
 }
 
+/** Parks the layer of another board again when the parked file went away while `layer.json` was replaced. */
+async function parkAgain(folder: Folder, { boardId, text }: Foreign): Promise<void> {
+  try {
+    await folder.write(parkedFile(boardId), text, { ifVersion: null })
+  } catch {
+    // It is still there, or it was there before the write.
+  }
+}
+
 /**
  * Parks the layer in the backup that an earlier version of Anatomy kept, when nothing is parked for its board. `live` is the
  * board whose layer is in the folder. The backup stays. The copy says that it was adopted, so it is adopted once. A failure
@@ -183,38 +206,58 @@ async function adoptBackup(folder: Folder, live: string | undefined): Promise<vo
   }
 }
 
-/** Reads the layer of a board from its folder, and brings back a parked one. Rejects only while the server is stopped. */
-export async function openLayerFile(folder: Folder, board: Board): Promise<{ layer: Layer; state: LayerFileState; notices: string[] }> {
+/**
+ * Reads the layer of a board from its folder, and brings back a parked one. `unsaved` says that the layer holds notes which are
+ * not in `layer.json` yet. Rejects only while the server is stopped.
+ */
+export async function openLayerFile(folder: Folder, board: Board): Promise<{ layer: Layer; state: LayerFileState; notices: string[]; unsaved: boolean }> {
   const notices: string[] = []
+  const mine = parkedFile(board.id)
   let layer = emptyLayer(board.id)
+  let unsaved = false
   let found: Found
   try {
     found = await look(folder, FILES.layer, board)
   } catch (error) {
     if (isStopped(error)) throw error
-    return { layer, state: { version: null, base: undefined, blocked: true }, notices: [SAY.blocked] }
+    return { layer, state: { version: null, base: undefined, blocked: [FILES.layer] }, notices: [SAY.blocked(FILES.layer)], unsaved }
   }
   const state: LayerFileState = { version: found.version, base: undefined }
   await adoptBackup(folder, found.kind === 'layer' ? board.id : undefined)
 
+  let free = found.kind === 'missing'
   if (found.kind === 'other') {
     const { boardId, text, version } = found
+    state.toPark = { boardId, text, version }
     notices.push(SAY.parked)
     try {
-      await park(folder, { boardId, text, version })
+      await park(folder, state.toPark)
+      free = true
     } catch (error) {
       if (isStopped(error)) throw error
-      state.toPark = { boardId, text, version }
+      if (error instanceof UnreadableError) {
+        state.blocked = [error.file]
+        notices.push(SAY.blocked(error.file))
+      }
     }
   }
   const parked = async () => {
-    const there = await look(folder, parkedFile(board.id), board).catch(() => undefined)
-    return there?.kind === 'layer' ? there : undefined
+    try {
+      const there = await look(folder, mine, board)
+      return there.kind === 'layer' ? there : undefined
+    } catch (error) {
+      if (isStopped(error)) throw error
+      notices.push(SAY.hidden(mine))
+      return undefined
+    }
   }
   let own = await parked()
-  if (own && (found.kind === 'missing' || found.kind === 'other') && !state.toPark) {
+  if (own && free) {
     try {
       found = { ...own, version: await replace(folder, FILES.layer, own.text, found.version) }
+      if (state.toPark) await parkAgain(folder, state.toPark)
+      delete state.toPark
+      own = await parked()
     } catch (error) {
       if (isStopped(error)) throw error
       // The page has the notes, and the next save puts them in place.
@@ -235,31 +278,28 @@ export async function openLayerFile(folder: Folder, board: Board): Promise<{ lay
     }
   }
 
-  if (own && found.kind === 'layer' && own.text === found.text) {
-    const same = await folder.remove(parkedFile(board.id), { ifVersion: own.version }).then(
-      () => true,
-      () => false,
-    )
-    own = same ? undefined : await parked()
-  }
-  if (own && !(found.kind === 'layer' && own.text === found.text)) {
+  if (own) {
     const merged = mergeLayers(undefined, layer, own.layer)
     try {
-      if (!merged.ok || !merged.keepsTheirs || own.newer) notices.push(SAY[own.newer ? 'newer' : 'conflict'](await keep(folder, own.text)))
-      if (merged.ok) layer = merged.layer
+      if (!(found.kind === 'layer' && own.text === found.text)) {
+        if (!merged.ok || !merged.keepsTheirs || own.newer) notices.push(SAY[own.newer ? 'newer' : 'conflict'](await keep(folder, own.text)))
+        if (merged.ok) layer = merged.layer
+        unsaved = true
+      }
       state.parked = { version: own.version, base: own.layer }
     } catch (error) {
       if (isStopped(error)) throw error
       // It waits in its own file for the next open.
     }
   }
-  return { layer, state, notices }
+  return { layer, state, notices, unsaved }
 }
 
 /**
  * Writes the layer to the folder, over the version the page knows. When somebody else wrote the file, both versions become
  * one, and `merged` is what the page takes: the layer it handed in, and the one that is in the file now. Rejects with a
- * `LayerSaveError` when the layer is not written, and then nothing in the folder is lost.
+ * `LayerSaveError` when the layer is not written, and then nothing in the folder is lost. `over` are the notices of files that
+ * can be read again.
  */
 export async function saveLayerFile(
   folder: Folder,
@@ -267,12 +307,24 @@ export async function saveLayerFile(
   before: LayerFileState,
   layer: Layer,
   say: Say,
-): Promise<{ state: LayerFileState; merged?: { base: Layer | undefined; theirs: Layer } }> {
+): Promise<{ state: LayerFileState; merged?: { base: Layer | undefined; theirs: Layer }; over: readonly string[] }> {
   const state = { ...before }
   let mine = layer
   let base = state.base
   let { version } = state
-  const merged = () => (mine === layer ? {} : { merged: { base: layer, theirs: mine } })
+  /** What the save gives back when it worked. */
+  const done = (after: LayerFileState) => {
+    const { blocked = [], ...rest } = after
+    return { state: rest, ...(mine === layer ? {} : { merged: { base: layer, theirs: mine } }), over: blocked.map(SAY.blocked) }
+  }
+  /** What a failure of the folder is for the page. A file that cannot be read is named once. */
+  const failed = (error: unknown): StorageError => {
+    if (error instanceof UnreadableError && !state.blocked?.includes(error.file)) {
+      state.blocked = [...(state.blocked ?? []), error.file]
+      say(SAY.blocked(error.file))
+    }
+    return inFolder(error)
+  }
 
   /** Keeps a copy of a version, and says so unless the last save did. */
   const keepFound = async (text: string, notice: (copy: CopyFile) => string) => {
@@ -283,19 +335,14 @@ export async function saveLayerFile(
       state.told = [...(state.told ?? []), id]
       say(notice(copy))
     } catch (error) {
-      throw inFolder(error)
+      throw failed(error)
     }
   }
   const read = async (): Promise<Found> => {
     try {
-      const found = await look(folder, FILES.layer, board)
-      delete state.blocked
-      return found
+      return await look(folder, FILES.layer, board)
     } catch (error) {
-      if (isStopped(error)) throw error
-      if (!state.blocked) say(SAY.blocked)
-      state.blocked = true
-      throw inFolder(error)
+      throw failed(error)
     }
   }
   /** Makes one of both versions. What one layer cannot hold of theirs is kept first. */
@@ -320,24 +367,33 @@ export async function saveLayerFile(
   }
 
   try {
-    if (state.toPark) {
-      try {
-        await park(folder, state.toPark)
-      } catch (error) {
-        throw inFolder(error)
-      }
-      delete state.toPark
+    let found = state.blocked || state.toPark ? await read() : undefined
+    if (state.toPark && found) {
+      // Whoever replaced the layer of the other board saw it, so it is not this page's to park.
+      if (found.version !== state.toPark.version) delete state.toPark
+      else found = undefined
     }
-    let found = state.blocked ? await read() : undefined
     for (let round = 1; ; round++) {
       let changed: FileChangedError | undefined
       if (!found) {
         const text = serializeLayer(mine)
+        if (state.toPark) {
+          try {
+            await park(folder, state.toPark)
+          } catch (error) {
+            throw failed(error)
+          }
+        }
         try {
           const written = await replace(folder, FILES.layer, text, version)
+          if (state.toPark) await parkAgain(folder, state.toPark)
+          const { parked, blocked } = state
+          const after = { version: written, base: mine, ...(blocked ? { blocked } : {}) }
+          // While both files hold one text, a window on another board may count on the parked one.
+          if (parked?.version === written) return done({ ...after, parked })
           // A parked file that somebody changed stays, and opens with the board the next time.
-          if (state.parked) await folder.remove(parkedFile(board.id), { ifVersion: state.parked.version }).catch(() => {})
-          return { state: { version: written, base: mine }, ...merged() }
+          if (parked) await folder.remove(parkedFile(board.id), { ifVersion: parked.version }).catch(() => {})
+          return done(after)
         } catch (error) {
           if (!(error instanceof FileChangedError)) {
             state.tried = [...(state.tried ?? []), { version: await versionOfText(text), layer }].slice(-MAX_TRIED)
@@ -358,13 +414,13 @@ export async function saveLayerFile(
           await parkMine()
         } catch (error) {
           if (error instanceof FileChangedError) continue
-          throw inFolder(error)
+          throw failed(error)
         }
         // The board may have returned meanwhile, and whoever opened it did not see what was just parked.
         const next = await read().catch(() => undefined)
         if (!next || next.kind === 'other') {
           delete state.told
-          return { state, ...merged() }
+          return done(state)
         }
         found = next
         continue
