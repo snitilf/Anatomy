@@ -85,6 +85,20 @@ test.describe.serial('the cutout under a label', () => {
     expect(Math.max(...counts)).toBeGreaterThan(1)
   })
 
+  test('leaves no strip of a line between the two rows of a label', async ({ page }) => {
+    await open(page, BOARDS[1] as string)
+    await settle(page)
+    const gaps = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-label]')].flatMap((l) => {
+        const rows = [...l.querySelectorAll('[data-cutout]')].map((c) => c.getBoundingClientRect())
+        return rows.slice(1).map((row, i) => row.top - rows[i]!.bottom)
+      }),
+    )
+    expect(gaps.length).toBeGreaterThan(1)
+    // Half a pixel is the rounding of the cutout.
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(0.5)
+  })
+
   test('paints each piece in the color of the group area it repeats, and each area takes the next of four hues', async ({ page }) => {
     await open(page, BOARDS[1] as string)
     await settle(page)
