@@ -192,6 +192,30 @@ function settling(view: View, base: CardPlacement | undefined, proposals: View['
   return { ...view, base, proposals, rects, geometry, interaction: next(view.interaction, { type: 'external', change: 'moved' }) }
 }
 
+/**
+ * The cards where another window put them, with what the user is moving here where it is: the card in hand, and cards that the
+ * arrow keys moved and that are not saved yet.
+ */
+function keepMoving(view: View, rects: Record<string, Rect>): Record<string, Rect> {
+  const held = heldOf(view.interaction)
+  const out = { ...rects }
+  for (const id of held === undefined ? pendingMoves(view.interaction) : [held, ...pendingMoves(view.interaction)]) {
+    const here = view.rects[id]
+    if (here && out[id]) out[id] = here
+  }
+  return out
+}
+
+/** The map with the card in hand back where it was, or where another window put it meanwhile. */
+function putBack(view: View, { id, before }: Hold): View {
+  const interaction = next(view.interaction, { type: 'escape' })
+  if (view.base === before.base && view.links === before.links && view.proposals === before.proposals && view.reconnects === before.reconnects)
+    return { ...view, rects: before.rects, geometry: before.geometry, interaction }
+  const home = before.rects[id]
+  const was = { ...view, interaction, rects: home ? { ...view.rects, [id]: home } : view.rects }
+  return fullView(view.board, view.base, view, keepMoving(was, placeAll(view.board, view.base, view.proposals)), view.geometry, interaction)
+}
+
 /** How long one frame may spend on the build that follows a drop or a resize. */
 const SLICE_MS = 8
 
@@ -278,27 +302,46 @@ const CROWDED_LINES = 20
 const CROWDED_RATIO = 1.5
 
 export function Canvas() {
-  const { board, positions, sizes, placed, links, notes, answers, kept, sent, marks, proposals, reconnects, selection, walkthrough, changes, previousBoard } =
-    useAppStore(
-      useShallow((s) => ({
-        board: s.board,
-        positions: s.layer?.positions,
-        sizes: s.layer?.sizes,
-        placed: s.layer?.placed,
-        changes: s.changes,
-        previousBoard: s.previousBoard,
-        links: s.layer?.links,
-        notes: s.layer?.notes,
-        answers: s.layer?.answers,
-        kept: s.layer?.kept,
-        sent: s.layer?.sent,
-        marks: s.layer?.marks,
-        proposals: s.layer?.proposals,
-        reconnects: s.layer?.reconnects,
-        selection: s.selection,
-        walkthrough: s.walkthrough,
-      })),
-    )
+  const {
+    board,
+    positions,
+    sizes,
+    placed,
+    links,
+    notes,
+    answers,
+    kept,
+    sent,
+    marks,
+    proposals,
+    reconnects,
+    selection,
+    walkthrough,
+    changes,
+    previousBoard,
+    cameIn,
+  } = useAppStore(
+    useShallow((s) => ({
+      board: s.board,
+      positions: s.layer?.positions,
+      sizes: s.layer?.sizes,
+      placed: s.layer?.placed,
+      changes: s.changes,
+      previousBoard: s.previousBoard,
+      links: s.layer?.links,
+      notes: s.layer?.notes,
+      answers: s.layer?.answers,
+      kept: s.layer?.kept,
+      sent: s.layer?.sent,
+      marks: s.layer?.marks,
+      proposals: s.layer?.proposals,
+      reconnects: s.layer?.reconnects,
+      selection: s.selection,
+      walkthrough: s.walkthrough,
+      // The layer is what the work of another window made of it.
+      cameIn: s.layer !== undefined && s.layer === s.merged,
+    })),
+  )
   const stored = useMemo(() => (positions && sizes ? { positions, sizes, placed } : undefined), [positions, sizes, placed])
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
@@ -310,19 +353,33 @@ export function Canvas() {
   const [view, setView] = useState<View | undefined>(() => (board ? fullView(board, stored, { links, proposals, reconnects }) : undefined))
   // The map is rebuilt in full when the board or the links change. When positions, sizes, proposed parts, or moved
   // connection ends change from outside the map, only the lines that changed are solved again.
+  // What the user is moving stays where it is when another window changes any of it.
   let shown = view
-  if (board && (!view || view.board !== board || view.links !== links)) {
+  if (view && view.board === board && cameIn && isBusy(view.interaction) && view.links !== links) {
+    const rects = keepMoving(view, placeAll(board, stored, proposals))
+    shown = fullView(board, stored, { links, proposals, reconnects }, rects, view.geometry, next(view.interaction, { type: 'external', change: 'moved' }))
+    setView(shown)
+  } else if (board && (!view || view.board !== board || view.links !== links)) {
     shown = fullView(board, stored, { links, proposals, reconnects })
     setView(shown)
   } else if (view && (stored !== view.base || proposals !== view.proposals || reconnects !== view.reconnects)) {
-    const rects = placeAll(view.board, stored, proposals)
+    const moving = cameIn && isBusy(view.interaction)
+    const laid = placeAll(view.board, stored, proposals)
+    const rects = moving ? keepMoving(view, laid) : laid
     const user = { links: view.links, proposals, reconnects }
     shown =
       sameRects(rects, view.rects) && reconnects === view.reconnects
         ? { ...view, base: stored, proposals, interaction: next(view.interaction, { type: 'external', change: 'same' }) }
         : movedOnly(view, rects, reconnects)
           ? settling(view, stored, proposals, rects)
-          : fullView(view.board, stored, user, rects, reusesLines(view.interaction) ? view.geometry : undefined, next(view.interaction, { type: 'rebuilt' }))
+          : fullView(
+              view.board,
+              stored,
+              user,
+              rects,
+              reusesLines(view.interaction) ? view.geometry : undefined,
+              next(view.interaction, moving ? { type: 'external', change: 'moved' } : { type: 'rebuilt' }),
+            )
     setView(shown)
   }
   // Text measured before its font faces loaded was sized with the fallback. When they are in, the map is built again, once.
@@ -849,7 +906,16 @@ export function Canvas() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new board starts an opening, not a new revision of the one that is open
   }, [boardId])
-  /** Whether the board is still opening: the reader has not pressed, typed, or scrolled, and no new revision came. */
+  // A card that another window moves must not move the view, also when nobody has touched it yet.
+  const cameBefore = useRef(cameIn)
+  useLayoutEffect(() => {
+    if (cameIn && !cameBefore.current) opening.current.open = false
+    cameBefore.current = cameIn
+  }, [cameIn])
+  /**
+   * Whether the board is still opening: the reader has not pressed, typed, or scrolled, and no new revision or work of
+   * another window came.
+   */
   const stillOpening = useCallback(() => opening.current.open && opening.current.board === board, [board])
   useEffect(() => {
     // Moving the view under a held card would move it away from the pointer. The resize waits for the drop (`Camera`).
@@ -1145,11 +1211,7 @@ export function Canvas() {
       if (held.cancelled) return
       held.cancelled = true
       guides.current?.hide()
-      setView((v) =>
-        v && isHolding(v.interaction)
-          ? { ...v, rects: held.before.rects, geometry: held.before.geometry, interaction: next(v.interaction, { type: 'escape' }) }
-          : v,
-      )
+      setView((v) => (v && isHolding(v.interaction) ? putBack(v, held) : v))
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -1195,6 +1257,11 @@ export function Canvas() {
     setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'release' }) } : v))
     return held && !held.cancelled ? held : undefined
   }, [])
+
+  // A card that went while it was in hand, such as a part that another window deleted, is in no hand any more.
+  useLayoutEffect(() => {
+    if (shown && hold.current && !shown.rects[hold.current.id]) letGo()
+  }, [shown, letGo])
 
   /** Text and sticky notes move and resize on their own: no lines, no guides, no push. One change on drop. */
   const markNodeChange = useCallback(

@@ -79,10 +79,7 @@ function open() {
 type Open = ReturnType<typeof open>
 
 const aNote = (l: Layer): Partial<Layer> => ({
-  notes: [
-    ...l.notes,
-    { id: 'note-theirs', kind: 'note', text: 'theirs', target: { type: 'board' }, targetFingerprint: 'x', createdAt: at, updatedAt: at },
-  ],
+  notes: [...l.notes, { id: 'note-theirs', kind: 'note', text: 'theirs', target: { type: 'board' }, targetFingerprint: 'x', createdAt: at, updatedAt: at }],
 })
 const aLink = (l: Layer): Partial<Layer> => ({ links: [...l.links, { id: 'link-theirs', from: theirs, to: third, label: 'theirs', createdAt: at }] })
 const aPart = (l: Layer): Partial<Layer> => ({
@@ -157,6 +154,27 @@ describe('a card in hand while another window writes', () => {
   })
 })
 
+describe('a part of the user in hand while another window deletes it', () => {
+  it('goes, and the next card can be moved', () => {
+    const t = open()
+    const part = { id: 'part-aaaaaa', label: 'mine', summary: '', x: 600, y: 900, width: 200, height: 100, createdAt: at }
+    act(() => t.dispatch({ type: 'proposalAdded', proposal: part }))
+    t.press(part.id)
+    t.move(110, 104)
+    t.move(170, 144)
+    t.comesIn(() => ({ proposals: [] }))
+    expect(t.node(part.id)).toBeNull()
+    t.move(180, 150)
+    t.release(180, 150)
+    expect(t.moves()).toEqual([])
+    // Nothing is in hand, so the map does not take Escape for itself.
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true)
+    const { home } = dragging(t)
+    t.release(170, 144)
+    expect(t.layer().positions[mine]).toEqual({ x: home.x + 60, y: home.y + 40 })
+  })
+})
+
 describe('a card that the arrow keys moved, and that is not saved yet, while another window writes', () => {
   it.each(EVERY)('stays there and is saved when %s comes in', (_, change) => {
     vi.useFakeTimers()
@@ -171,7 +189,7 @@ describe('a card that the arrow keys moved, and that is not saved yet, while ano
     t.key('ArrowRight')
     const further = t.place(mine)
     expect(further.x).toBeGreaterThan(there.x)
-    act(() => vi.advanceTimersByTime(2000))
+    act(() => void vi.advanceTimersByTime(2000))
     expect(t.layer().positions[mine]).toEqual(further)
   })
 })
