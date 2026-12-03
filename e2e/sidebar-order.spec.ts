@@ -332,12 +332,13 @@ test.describe('new note visibility and reduced motion', () => {
 test.describe('two left edges across sidebar views', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('part, connection, and Review each use at most two distinct text left edges, and the board view three', async ({ page }) => {
+  test('part, connection, and Review each use at most two distinct text left edges, and the board view four', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
 
-    // Board view: the panel edge, the lead of the outline and the scope, and the value column of the facts.
-    expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(3)
+    // Board view: the panel edge, the value column of the facts, and the names that stand after the marker of a group (one edge for the
+    // name of a group and for the names of its parts). The marker is a tiny map, wider than the square it replaced, so the names moved in.
+    expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(4)
 
     // Part view (with lesson, explanation, connections, open items, notes)
     await pickPart(page, 'permission-check')
