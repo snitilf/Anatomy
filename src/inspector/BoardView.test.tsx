@@ -61,12 +61,19 @@ describe('the board view as a navigator', () => {
     expect(all).toHaveLength(board.components.length)
   })
 
-  it('gives each group its hue by place on the board, and none to parts with no group', () => {
+  it('gives each group its marker with the hue of its place on the board, and parts with no group their own form', () => {
     const board = refundBoard()
     mount(board)
-    const swatches = [...outline()!.querySelectorAll<HTMLElement>('[class*="swatch"]')]
-    swatches.forEach((el, i) => {
-      if (i < board.groups.length) expect(el.dataset.hue).toBe(String((i % 4) + 1))
+    const markers = [...outline()!.querySelectorAll<HTMLElement>('[data-group-marker]')]
+    expect(markers.length).toBeGreaterThanOrEqual(board.groups.length)
+    markers.forEach((el, i) => {
+      if (i < board.groups.length) {
+        expect(el.dataset.form).toBe('group')
+        expect(el.dataset.hue).toBe(String((i % 4) + 1))
+      } else {
+        expect(el.dataset.form).toBe('ungrouped')
+        expect(el.dataset.hue).toBeUndefined()
+      }
     })
   })
 
@@ -91,7 +98,9 @@ describe('the board view as a navigator', () => {
     const mine = outline()!.querySelector<HTMLElement>('[data-yours]')!
     expect(within(mine).getByText('New parts')).toBeInTheDocument()
     expect(within(mine).getByRole('button', { name: /My idea/ })).toBeInTheDocument()
-    expect(mine.querySelector<HTMLElement>('[class*="swatch"]')!.dataset.hue).toBeUndefined()
+    const marker = mine.querySelector<HTMLElement>('[data-group-marker]')!
+    expect(marker.dataset.form).toBe('yours')
+    expect(marker.dataset.hue).toBeUndefined()
   })
 
   it('shows the title, the facts and the outline on the map', () => {

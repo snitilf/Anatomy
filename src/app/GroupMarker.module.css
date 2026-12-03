@@ -1,0 +1,67 @@
+/*
+ * The marker of a group. Its colors are its own (--group-mark-tint and --group-mark-card per hue, and the outline that the area
+ * of the group has on the map), never the line colors, which are darkened for thin lines. The room it takes is --marker-list or
+ * --marker-head, so every name of a list starts on one edge.
+ */
+.box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.box svg {
+  display: block;
+  flex: none;
+}
+
+.ground {
+  fill: var(--group-mark-tint);
+  stroke: var(--group-edge);
+  stroke-width: 1;
+}
+
+.card {
+  fill: var(--group-mark-card);
+}
+
+/* Parts with no group: a broken line and no ground. */
+[data-form='ungrouped'] .ground {
+  fill: none;
+  stroke: var(--fg-4);
+  stroke-dasharray: 2.5 2;
+}
+
+[data-form='ungrouped'] .card {
+  fill: color-mix(in srgb, var(--fg-4) 55%, transparent);
+}
+
+/* The user's new parts: the dash and the color of the user's own cards on the map, and a plus. */
+[data-form='yours'] .ground {
+  fill: var(--yours-tint);
+  stroke: var(--yours-ink);
+  stroke-dasharray: 4 2;
+}
+
+.plus {
+  fill: none;
+  stroke: var(--yours-ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@media (forced-colors: active) {
+  .ground,
+  [data-form='ungrouped'] .ground,
+  [data-form='yours'] .ground {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .card,
+  [data-form='ungrouped'] .card {
+    fill: CanvasText;
+  }
+  .plus {
+    stroke: CanvasText;
+  }
+}

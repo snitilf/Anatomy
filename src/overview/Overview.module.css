@@ -327,7 +327,7 @@
   position: relative;
 }
 
-/* A group bar: a neutral step under the label, and the hue of the group in its swatch only. It sticks under the column header while its rows pass. */
+/* A group bar: a neutral step under the label, and the marker of the group beside its name. It sticks under the column header while its rows pass. */
 .groupBar {
   position: sticky;
   z-index: 2;
@@ -342,17 +342,10 @@
   font-weight: var(--weight-medium);
 }
 
-/* The user's own new parts carry no group hue: they are Sky, the color of the user's own work, under the bar, in the swatch, and in the word. */
+/* The user's own new parts carry no group hue: they are Sky, the color of the user's own work, under the bar and in the word, and their marker has a plus. */
 .groupBar[data-tone='yours'] {
-  --group-mark: var(--yours);
   background: color-mix(in srgb, var(--yours) 14%, var(--bg));
   color: var(--yours-text);
-}
-
-/* Parts with no group have no hue: their swatch is an outline. */
-.groupBar:not([data-hue], [data-tone]) .swatch {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--fg-4);
 }
 
 /* Opaque, so rows do not show through the bar as they pass under it. */
@@ -394,14 +387,6 @@
 
 .groupToggle[aria-expanded='true'] .chevron {
   rotate: 90deg;
-}
-
-.swatch {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--group-mark);
 }
 
 .groupLabel {

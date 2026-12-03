@@ -2,7 +2,7 @@ import { CircleHelp, GraduationCap } from 'lucide-react'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { SourceNote } from '../app/SourceNote'
 import type { Selection } from '../app/state'
-import { hueOf } from '../board/hue'
+import { markerTarget } from '../app/markerTarget'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { overviewMemory } from './memory'
 import { rowSlots, type PartGroup, type PartRow } from './model'
@@ -67,7 +67,7 @@ export function PartsSection({ groups, groupIds, filter, boardId, selection, onS
               label={g.label}
               count={g.rows.length}
               closed={closed}
-              hue={at >= 0 ? hueOf(at) : undefined}
+              marker={markerTarget(g, at)}
               tone={g.yours ? 'yours' : undefined}
               onToggle={() => toggle(g.key)}
             />

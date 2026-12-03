@@ -150,7 +150,7 @@ test('1, 2 and 3 switch the tabs, and Escape clears the selection', async ({ pag
   await expect(overview.getByRole('searchbox', { name: 'Filter parts' })).toHaveValue('2')
 })
 
-test('the swatch of a group has its hue, and its bar has the hue of the area on the map', async ({ page }) => {
+test('the marker of a group has its hue, and its bar has the hue of the area on the map', async ({ page }) => {
   await open(page, EXAMPLES[0].file)
   const areas = await page
     .locator('.react-flow__node-group-area')
@@ -165,19 +165,25 @@ test('the swatch of a group has its hue, and its bar has the hue of the area on 
     .evaluateAll((els) => els.map((el) => [el.getAttribute('data-head')!, el.parentElement!.getAttribute('data-hue')] as const))
   for (const [id, hue] of areas) expect(bars.find(([key]) => key === id)?.[1], `the bar of ${id}`).toBe(hue)
   const first = overview.locator('[data-head]').first().locator('xpath=..')
-  const [swatch, token] = await first.evaluate((el) => {
-    const swatchEl = el.querySelector('span[aria-hidden="true"]')!
-    const probe = document.createElement('span')
-    probe.style.backgroundColor = 'var(--group-mark-1)'
-    document.body.appendChild(probe)
-    const expected = getComputedStyle(probe).backgroundColor
-    probe.remove()
-    return [getComputedStyle(swatchEl).backgroundColor, expected]
+  // The marker is a tiny map: the tint of the hue under the cards, never the color that the lines of the group are drawn in.
+  const [ground, tint, line] = await first.evaluate((el) => {
+    const paint = (token: string) => {
+      const probe = document.createElement('span')
+      probe.style.backgroundColor = `var(${token})`
+      el.appendChild(probe)
+      const value = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return value
+    }
+    const hue = el.getAttribute('data-hue')
+    const marker = el.querySelector('[data-group-marker]')!
+    return [getComputedStyle(marker.querySelector('svg > rect')!).fill, paint(`--group-mark-tint-${hue}`), paint(`--group-line-${hue}`)]
   })
-  expect(swatch).toBe(token)
+  expect(ground).toBe(tint)
+  expect(ground).not.toBe(line)
   // The bar itself is a neutral step: it takes no tint from the hue.
   const barColor = await first.evaluate((el) => getComputedStyle(el).backgroundColor)
-  expect(barColor).not.toBe(token)
+  expect(barColor).not.toBe(tint)
 })
 
 for (const [width, height] of [
