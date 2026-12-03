@@ -34,6 +34,7 @@ import {
 } from '../layer/edits'
 import { revisionSummary, summaryTotal, type RevisionSummary } from '../layer/revisionSummary'
 import { layoutStamp } from '../layer/fingerprint'
+import { KEPT_DIR } from '../workspace/folder'
 import type { mergeLayers } from '../layer/merge'
 import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
 import { emptyLayer, type Layer, type Mark, type Note, type Proposal, type Response, type Sent, type Target } from '../layer/model'
@@ -308,7 +309,9 @@ export function reducer(state: AppState, action: Action): AppState {
       // A new revision is a barrier: undo never reaches back into the version before it. When the layout was tidied to make
       // room for a new part, one undo goes back to the still layout, with that part where it found a place.
       const history = placed.untidied ? remember(emptyHistory, placed.untidied) : emptyHistory
-      const next: AppState = { board, layer, warnings: action.warnings, history }
+      // A copy that a notice names stays in the folder, and so does what is in it.
+      const copies = sameBoard ? state.warnings.filter((w) => w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`)) : []
+      const next: AppState = { board, layer, warnings: [...action.warnings, ...copies], history }
       if (placed.untidied) next.roomMade = true
       if (state.toKeep && state.layer?.boardId === board.id) next.toKeep = state.toKeep
       if (was && changes) {
