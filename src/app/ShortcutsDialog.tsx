@@ -146,7 +146,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
           />
         </label>
         <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
-          <X size={16} strokeWidth={1.5} aria-hidden="true" />
+          <X size={14} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
       {/* The list scrolls, so the keyboard needs a way in to scroll it. */}

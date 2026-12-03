@@ -57,7 +57,7 @@
   color: var(--fg);
   font-size: var(--text-xl);
   line-height: var(--leading-xl);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   text-wrap: balance;
 }
 
@@ -149,7 +149,7 @@
   color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .needsDot {
@@ -344,7 +344,7 @@
 
 /* The user's own new parts carry no group hue: they are Sky, the color of the user's own work, under the bar, in the swatch, and in the word. */
 .groupBar[data-tone='yours'] {
-  --group-line: var(--yours);
+  --group-mark: var(--yours);
   background: color-mix(in srgb, var(--yours) 14%, var(--bg));
   color: var(--yours-text);
 }
@@ -401,7 +401,7 @@
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: var(--group-line);
+  background: var(--group-mark);
 }
 
 .groupLabel {

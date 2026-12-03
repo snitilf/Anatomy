@@ -3,8 +3,8 @@
 }
 
 .panel {
-  /* Concentric with the panel: 8px outside, 4px of padding, 4px inside. */
-  --row-radius: var(--radius-xs);
+  /* Concentric with the panel: 12px outside, 4px of padding, 8px inside. */
+  --row-radius: var(--radius-sm);
   display: grid;
   /* Rows meet, and a row's own hover fill marks where it ends. */
   gap: 0;

@@ -1,6 +1,6 @@
 /*
  * The floating chrome at the bottom of the map (zoom bar, tool dock, first-run hint) shares one surface and one control.
- * Surface (each user sets its own display, so a media query can hide it): raised plane, hairline, 8px radius, floating shadow, 4px padding. Control: 28px, 16px icon, 6px radius.
+ * Surface (each user sets its own display, so a media query can hide it): raised plane, hairline, 12px radius, floating shadow, 4px padding. Control: 28px, 14px icon, 8px radius.
  */
 .surface {
   box-sizing: border-box;

@@ -75,7 +75,7 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
           setOpen(false)
         }}
       >
-        <X size={16} strokeWidth={1.5} aria-hidden="true" />
+        <X size={14} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </div>
   )

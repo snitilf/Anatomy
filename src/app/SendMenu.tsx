@@ -198,7 +198,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     body = (
       <>
         <p ref={sentRef} className={styles.sentHead} role="status" tabIndex={-1}>
-          <StatusGlyph state="sent" size={16} withWord />
+          <StatusGlyph state="sent" size={14} withWord />
           {outcome.count === 1 ? 'Sent 1 item' : `Sent ${outcome.count} items`}
         </p>
         {outcome.downloaded ? <p className={styles.line}>Downloaded feedback.json.</p> : <p className={styles.path}>.anatomy/feedback.json</p>}

@@ -12,7 +12,7 @@ const LOOK = {
   '--normal-bg': 'var(--raised)',
   '--normal-text': 'var(--fg)',
   '--normal-border': 'var(--border)',
-  '--border-radius': 'var(--radius-md)',
+  '--border-radius': 'var(--radius-lg)',
   '--width': 'max-content',
   fontFamily: 'inherit',
 } as CSSProperties

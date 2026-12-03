@@ -37,7 +37,7 @@
   min-width: 0;
   max-width: 100%;
   margin-inline: calc(var(--space-1) * -1);
-  color: var(--fg-2);
+  color: var(--fg);
   font-weight: var(--weight-regular);
 }
 
@@ -57,7 +57,7 @@
   margin: 0;
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   text-wrap: balance;
   color: var(--fg);
 }
@@ -141,7 +141,7 @@
   margin-inline: calc(var(--space-2) * -1);
   padding: var(--space-3) var(--space-3) var(--space-3) 7px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--raised);
   color: var(--fg);
   font: inherit;
@@ -344,7 +344,7 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* Lists of rows. Negative margin puts row icons on edge A (16px) and row text on edge B (36px). */
@@ -502,7 +502,8 @@ ul.bleed {
 
 .prose code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  letter-spacing: 0;
+  font-size: var(--text-sm);
 }
 
 .prose a {
@@ -560,7 +561,8 @@ ul.bleed {
 
 .path {
   font-family: var(--font-mono);
-  font-size: 12px;
+  letter-spacing: 0;
+  font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--fg-2);
 }
@@ -767,7 +769,7 @@ ul.bleed {
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: var(--group-line);
+  background: var(--group-mark);
 }
 
 /* Parts with no group have no hue: their swatch is an outline. */
@@ -787,8 +789,8 @@ ul.bleed {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--fg-2);
-  font-size: var(--text-sm);
+  color: var(--fg);
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
 }
 

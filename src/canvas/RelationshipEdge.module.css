@@ -38,7 +38,7 @@
   width: calc(var(--label-width, 150px) * var(--label-scale, 1));
   padding: 3px 6px;
   color: var(--fg-2);
-  font-size: calc(var(--text-xs) * var(--label-scale, 1));
+  font-size: calc(var(--text-sm) * var(--label-scale, 1));
   line-height: calc(16px * var(--label-scale, 1));
   text-align: center;
   text-wrap: balance;
@@ -210,18 +210,18 @@
   border-radius: calc(var(--radius-xs) * var(--label-scale, 1));
   background: var(--raised);
   color: var(--fg-2);
-  font-size: calc(var(--text-xs) * var(--label-scale, 1));
+  font-size: calc(var(--text-sm) * var(--label-scale, 1));
   line-height: 1;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   pointer-events: none;
   transition: opacity 120ms var(--ease-out);
 }
 
 .revision[data-edge-revision='new'] {
-  border-color: var(--fg);
-  background: var(--fg);
-  color: var(--raised);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
 }
 
 .revision[data-edge-revision='changed'] {

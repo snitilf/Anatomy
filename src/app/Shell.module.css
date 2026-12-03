@@ -21,11 +21,11 @@
   transform: none;
 }
 
-/* The frame: the top bar and an 8px margin sit on it, and the panel inside holds the map and the sidebar. */
+/* Everything under the top bar. One hairline parts it from the bar, and the sidebar draws its own. */
 .main {
   flex: 1;
   min-height: 0;
-  padding: 0 var(--space-2) var(--space-2);
+  border-top: 1px solid var(--border);
   background: var(--frame);
   /* What the drawer takes below the wide layout, in its own panel's room. In a small window it keeps the least width the sidebar has. */
   --drawer-width: min(var(--sidebar-width), max(280px, calc(100% - 440px)));
@@ -39,10 +39,7 @@
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
   background: var(--bg);
-  box-shadow: var(--shadow-page);
 }
 
 .main[data-sidebar] .panel {

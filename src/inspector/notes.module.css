@@ -92,7 +92,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--fg-2);
+  color: var(--fg);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -351,8 +351,8 @@
 .hint,
 .addHint {
   font: inherit;
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
   color: var(--fg-3);
 }
 
