@@ -1,45 +1,35 @@
-/* Three zones: left (mark and breadcrumb), center (view switch, fixed in the middle), right (Search, Send, sidebar, Settings). */
+/*
+ * The top bar: 48px high, flat, one baseline. The name of the board, the places (Map and Overview), where the selection sits, and at
+ * the right a search field, the one filled pill, and three icon buttons. The shell draws the hairline under the bar, so the bar has no
+ * bottom border. The place you are in has a quiet ground and full ink; the others have nothing around them. Nothing slides, and menus
+ * do not animate. Every control takes its shape from the shared button classes, and this file only sizes and places them.
+ * The text tiers here are 1 and 2: a pressed control must hold 4.5:1.
+ */
 .bar {
   position: relative;
   z-index: 30;
-  display: grid;
-  /* The right zone never gives up its own width. Where the bar is too narrow to keep the view switch in the middle, the switch moves left instead of running into Search. */
-  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  display: flex;
   align-items: center;
-  column-gap: var(--space-3);
-  height: 40px;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  height: 48px;
   flex: none;
   padding: 0 var(--space-3);
   background: var(--frame);
 }
 
 .start {
-  grid-column: 1;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
-  min-width: 0;
 }
 
-/* The mark and the word, on one line. The mark is 16px and sits 4px from the word; its drawing keeps 2px of air, so the stem ends 6px from it. */
 .brand {
-  grid-column: 1;
   display: flex;
   align-items: center;
   gap: var(--space-1);
   padding: 0 var(--space-2);
-  min-width: 0;
-}
-
-.center {
-  grid-column: 2;
-  justify-self: center;
-  display: flex;
-  align-items: center;
-}
-
-.mark {
-  display: block;
-  flex: none;
 }
 
 .wordmark {
@@ -50,103 +40,147 @@
   color: var(--fg);
 }
 
-/* The crumb, the board, the group, and the part. Under pressure the middle ones give up room first, then the folder, then the part. */
-.trail {
-  display: flex;
-  align-items: center;
+/* ------------------------------------------------------------------ The name of the board: the mark, the name, a small chevron. */
+.bar .name {
+  --size: var(--control-lg);
   flex: 0 1 auto;
-  min-width: 0;
-}
-
-.crumb {
-  gap: var(--space-1);
-  flex: 0 0 auto;
-  min-width: 0;
-  max-width: 180px;
+  gap: var(--space-2);
+  min-width: 120px;
+  margin: 0 var(--space-3) 0 0;
   padding: 0 var(--space-2);
+  border: 0;
   justify-content: flex-start;
   color: var(--fg);
-}
-
-.chevron {
-  flex: none;
-  color: var(--fg-2);
-}
-
-.crumbText {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.segment {
-  display: block;
-  min-width: 0;
-  color: var(--fg);
-  padding: 0 var(--space-2);
-  line-height: calc(var(--size) - 2px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   text-align: left;
 }
 
-.middle {
-  flex: 0 4 auto;
+.bar .name > svg {
+  flex: none;
 }
 
-/* The group says where the part sits and its name is short, so it stays whole up to 180 px: the board's long name,
- * which the reader already knows, gives way first. */
-.groupCrumb {
-  flex: 0 0 auto;
-  max-width: 180px;
+.nameText {
+  min-width: 0;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* The part is where the reader is, so its crumb stays whole up to 240 px: the board gives up room first, and the board
- * and the group fold into one segment once the board would show a few letters. Only after the fold, with the room still
- * short, does the part's crumb shrink as well. */
-.last {
-  flex: 0 0 auto;
-  max-width: 240px;
+.bar .name .chevron {
+  margin-left: -2px;
+  color: var(--fg-2);
+}
+
+/* ------------------------------------------------------------------ The places. The one you are in has a ground, full ink and the medium weight. */
+.tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bar .tab {
+  --size: var(--control-lg);
+  --pad: 10px;
+  border: 0;
+  color: var(--fg);
+  font-weight: var(--weight-regular);
+}
+
+.bar .tab svg {
+  color: var(--fg-2);
+}
+
+/* The room of the medium weight is kept from the start, so nothing moves when the place changes. */
+.label {
+  display: grid;
+}
+
+.label > span,
+.label::after {
+  grid-area: 1 / 1;
+}
+
+.label::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  visibility: hidden;
+}
+
+.bar .tab[aria-current]:not(:disabled) {
+  background: var(--active);
   color: var(--fg);
 }
 
-.fold ~ .last {
-  flex-shrink: 1;
+.bar .tab[aria-current] .label > span {
+  font-weight: var(--weight-medium);
 }
 
-.fold {
+.bar .tab[aria-current] svg {
+  color: var(--fg);
+}
+
+/* ------------------------------------------------------------------ The hairline, then where the selection sits. */
+.rule {
   flex: none;
-  padding: 0 var(--space-2);
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--space-3);
+  background: var(--border-strong);
+}
+
+.trail {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  /* Never below the least width of its crumbs: past that the whole trail goes (see data-tight="trail"). */
+  min-width: 150px;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+.bar .crumb {
+  --size: var(--control-md);
+  --pad: 6px;
+  display: block;
+  min-width: 0;
+  border: 0;
+  color: var(--fg-2);
+  font-weight: var(--weight-regular);
+  line-height: var(--control-md);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trail:has(.group) {
+  min-width: 226px;
+}
+
+/* The group gives way first, the name of the part last. */
+.bar .group {
+  flex: 0 8 auto;
+  min-width: 56px;
+  max-width: 220px;
+}
+
+.bar .part {
+  flex: 0 1 auto;
+  min-width: 72px;
+  max-width: 360px;
+}
+
+.bar .last {
+  color: var(--fg);
 }
 
 .slash {
   flex: none;
-  margin: 0 2px;
+  margin: 0 1px;
   color: var(--fg-2);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-}
-
-.title {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin: 0;
-  padding: 0 var(--space-2) 0 var(--space-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-  font-weight: var(--weight-medium);
-  color: var(--fg);
-}
-
-.title.step {
-  display: flex;
-  flex: 0 4 auto;
-  padding: 0;
 }
 
 .save {
@@ -155,35 +189,34 @@
   align-items: center;
 }
 
-/* Saved says nothing, so the slot takes no room until a slow or failed save has something to say. */
 .save > :not([hidden], :empty) {
   margin-left: var(--space-3);
 }
 
-/* Three groups, 16px apart: find, send, view. Inside a group the controls sit 4px apart. */
+/* ------------------------------------------------------------------ The right side. */
 .end {
-  grid-column: 3;
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
   flex: none;
-}
-
-.group {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-3);
 }
 
-.search {
+/* A field, not a button: a line, a raised ground, the word in a quiet color, the key cap at the right. */
+.bar .search {
+  --size: var(--control-lg);
   gap: var(--space-2);
-  padding: 0 var(--space-2);
+  width: 220px;
+  padding: 0 var(--space-2) 0 10px;
+  border-radius: var(--radius-sm);
+  justify-content: flex-start;
+  color: var(--fg-2);
+  font-weight: var(--weight-regular);
 }
 
 .searchWord {
-  color: var(--fg-2);
-  font-weight: var(--weight-regular);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
 }
 
 .keys {
@@ -192,38 +225,129 @@
   color: var(--fg-2);
 }
 
-/* The word leaves the eye but stays the button's name. */
-@media (max-width: 1100px) {
-  .searchWord {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+/* Send to agent. With a count it is the one filled pill of the bar. It keeps the room of a two-digit count, so Search does not move when one comes. */
+.bar .send {
+  --size: var(--control-lg);
+  --pad: 14px;
+  min-width: 136px;
+  padding: 0 var(--pad);
 }
 
-/* The narrowest window needs the room of the key caps for the first crumb. The tooltip still names the keys. */
-@media (max-width: 700px) {
-  .keys {
-    display: none;
-  }
+.cluster {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.toggle[aria-pressed='true'] {
+.bar .iconButton {
+  --size: var(--control-md);
+  color: var(--fg-2);
+}
+
+.bar .iconButton[aria-pressed='true'] {
   color: var(--fg);
 }
 
-/* A small window keeps only the crumb that opens the Open menu: the board's name would show a letter or two between it and the view switch. */
-@media (max-width: 760px) {
-  .trail > :not(:first-child) {
-    display: none;
+.bar .leave {
+  --size: var(--control-sm);
+  flex: none;
+  margin-left: 2px;
+}
+
+.bar .iconButton svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bar .tab:not(:disabled, [aria-current]):hover {
+    background: var(--hover);
+    color: var(--fg);
+  }
+
+  .bar .search:not(:disabled):hover {
+    background: var(--raised);
+    border-color: var(--border-strong);
   }
 }
 
-/* A failed save and its two ways out leave the names a letter or two, so the folder stays alone until the work is saved. */
-@media (max-width: 1240px) {
-  .start:has(.save [role='alert']) .trail > :not(:first-child) {
-    display: none;
+/* ------------------------------------------------------------------ The fold. The bar measures itself and writes data-tight. */
+/* 1: the word Search goes. The field keeps its icon and its key cap. */
+.bar[data-tight] .search {
+  width: auto;
+  padding: 0 var(--space-2);
+}
+
+.bar[data-tight] .searchWord {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* 2: the key cap goes. The field is its icon. */
+.bar[data-tight='keys'] .keys,
+.bar[data-tight='trail'] .keys,
+.bar[data-tight='labels'] .keys {
+  display: none;
+}
+
+.bar[data-tight='keys'] .search,
+.bar[data-tight='trail'] .search,
+.bar[data-tight='labels'] .search {
+  width: var(--control-lg);
+  padding: 0;
+  justify-content: center;
+}
+
+/* 3: where the selection sits goes (after it was cut to its least). */
+.bar[data-tight='trail'] .trail,
+.bar[data-tight='labels'] .trail {
+  display: none;
+}
+
+/* 4: the labels of the places go, both, so nothing moves when another one is lit. They stay for the accessible name. */
+.bar[data-tight='labels'] .tab {
+  --pad: 0;
+  width: var(--control-lg);
+  justify-content: center;
+}
+
+.bar[data-tight='labels'] .tab .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* At 1000px and below a failed save does not fit in the row. Its notice hangs under the bar, at the right, on top of the page. */
+@media (max-width: 1000px) {
+  .save > [role='alert'] {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: var(--space-3);
+    z-index: 5;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--raised);
+  }
+
+  .save > :not([hidden], :empty) {
+    margin-left: 0;
+  }
+}
+
+/* Forced colors: the place you are in is told apart by a line, since a ground is not drawn. */
+@media (forced-colors: active) {
+  .bar .tab[aria-current] {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  .rule {
+    background: ButtonText;
   }
 }
