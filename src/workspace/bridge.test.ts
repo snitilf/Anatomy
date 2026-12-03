@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { bridgeFolder, bridgeFolderAccess, bridgeServer, bridgeToken, LINK_MESSAGE, STOPPED_MESSAGE, tokenInPage, type AskPath, type OpenPath } from './bridge'
-import { FILES, FileTooLargeError, readLimit, type Folder } from './folder'
+import { FILES, FileTooLargeError, parkedFile, readLimit, versionOf, type Folder } from './folder'
 
 const TOKEN = 'a'.repeat(64)
 
@@ -38,6 +38,10 @@ function fakeServer(files: Record<string, string> = {}, options: { sizes?: Recor
     }
     if (init?.method === 'PUT') {
       store.set(name, body)
+      return new Response(null, { status: 204 })
+    }
+    if (init?.method === 'DELETE') {
+      store.delete(name)
       return new Response(null, { status: 204 })
     }
     const text = store.get(name)
@@ -107,7 +111,11 @@ describe('the bridge folder', () => {
 
   it('reads the text with the time the server reports', async () => {
     const server = fakeServer({ [FILES.board]: 'héllo' })
-    expect(await folderOf(server).read(FILES.board)).toEqual({ text: 'héllo', stamp: { lastModified: 7, size: 6 } })
+    expect(await folderOf(server).read(FILES.board)).toEqual({
+      text: 'héllo',
+      stamp: { lastModified: 7, size: 6 },
+      version: await versionOf(new TextEncoder().encode('héllo')),
+    })
     expect(server.calls.map((c) => c.url.pathname)).toEqual(['/__anatomy/bridge/stat', '/__anatomy/bridge/file'])
     expect(server.calls.every((c) => c.token === TOKEN)).toBe(true)
   })
@@ -131,6 +139,34 @@ describe('the bridge folder', () => {
     await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'stopped', message: STOPPED_MESSAGE })
     await expect(folder.read(FILES.layer)).rejects.toMatchObject({ kind: 'stopped', message: STOPPED_MESSAGE })
     await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'stopped', message: STOPPED_MESSAGE })
+  })
+
+  it('returns the version of the bytes it read and wrote, a byte order mark included', async () => {
+    const server = fakeServer({ [FILES.layer]: '\uFEFF{}' })
+    const folder = folderOf(server)
+    expect(await folder.read(FILES.layer)).toMatchObject({ text: '{}', version: await versionOf(new TextEncoder().encode('\uFEFF{}')) })
+    expect(await folder.write(FILES.layer, 'héllo')).toEqual({ version: await versionOf(new TextEncoder().encode('héllo')) })
+  })
+
+  it('asks the server to remove a parked layer, and refuses any other name by itself', async () => {
+    const name = parkedFile('shop')
+    const server = fakeServer({ [name]: 'notes', [FILES.layer]: '{}' })
+    const folder = folderOf(server)
+    const version = await versionOf(new TextEncoder().encode('notes'))
+    await folder.remove(name, { ifVersion: version })
+    expect(server.calls.map((c) => [c.method, c.url.pathname, c.url.searchParams.get('name')])).toEqual([['DELETE', '/__anatomy/bridge/file', name]])
+    expect(server.calls[0]!.token).toBe(TOKEN)
+    await expect(folder.remove(FILES.layer as never, { ifVersion: version })).rejects.toThrow(/refused/)
+    expect([...server.store.keys()]).toEqual([FILES.layer])
+  })
+
+  it('says the folder could not be written when the server does not remove', async () => {
+    const folder = folderOf(fakeServer({}, { refuse: 405, code: null }))
+    const version = await versionOf(new TextEncoder().encode('notes'))
+    await expect(folder.remove(parkedFile('shop'), { ifVersion: version })).rejects.toMatchObject({
+      kind: 'folder',
+      message: 'Anatomy could not write to the folder.',
+    })
   })
 
   it("takes an answer that is not the bridge's as a server that stopped", async () => {

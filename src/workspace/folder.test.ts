@@ -1,27 +1,53 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { browserFolderAccess, detectFolderAccess, FILES, filePath, type FileName, type DirectoryHandle, type Folder } from './folder'
-import { createMemoryFolder } from './memoryFolder'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  browserFolderAccess,
+  copyFile,
+  detectFolderAccess,
+  FileChangedError,
+  FILES,
+  filePath,
+  parkedFile,
+  versionOf,
+  type CopyFile,
+  type DirectoryHandle,
+  type FileName,
+  type FileVersion,
+  type Folder,
+  type ParkedFile,
+} from './folder'
+import { createMemoryFolder, type MemoryFile } from './memoryFolder'
 import { TEST_FOLDER_KEY, testFolderAccess } from './testFolder'
 
 // The folder layer writes inside `.anatomy` and in one folder below it, `.anatomy/guide`, and nowhere else.
+
+/** What a directory in memory does during a write. `fail` is the step that throws, and `onWrite` runs while the text goes into the swap file. */
+interface Disk {
+  fail?: 'create' | 'write' | 'close' | undefined
+  onWrite?: (() => void) | undefined
+  aborted: number
+  /** Swap files that were neither closed nor aborted. */
+  swaps: number
+}
 
 /** A directory in memory with the parts of the File System Access API that folder.ts uses. */
 class FakeDir implements DirectoryHandle {
   readonly kind = 'directory'
   readonly dirs = new Map<string, FakeDir>()
-  readonly files = new Map<string, string>()
+  readonly files = new Map<string, string | Uint8Array<ArrayBuffer>>()
   readonly name: string
+  readonly disk: Disk
   /** Files that report a size and count reads of their content, instead of holding text. */
   readonly huge = new Map<string, { size: number; text: ReturnType<typeof vi.fn> }>()
-  constructor(name: string) {
+  constructor(name: string, disk: Disk = { aborted: 0, swaps: 0 }) {
     this.name = name
+    this.disk = disk
   }
   async getDirectoryHandle(name: string, options?: { create?: boolean }) {
     if (name.includes('/') || name === '..' || name === '.') throw new TypeError(`Bad name ${name}`)
     let dir = this.dirs.get(name)
     if (!dir) {
       if (!options?.create) throw new DOMException('Missing', 'NotFoundError')
-      dir = new FakeDir(name)
+      dir = new FakeDir(name, this.disk)
       this.dirs.set(name, dir)
     }
     return dir
@@ -35,17 +61,45 @@ class FakeDir implements DirectoryHandle {
     return {
       getFile: async () => {
         const huge = this.huge.get(name)
-        if (huge) return Object.defineProperties(new File([], name, { lastModified: 1 }), { size: { value: huge.size }, text: { value: huge.text } })
-        return new File([this.files.get(name)!], name, { lastModified: 1 })
+        if (huge)
+          return Object.defineProperties(new File([], name, { lastModified: 1 }), {
+            size: { value: huge.size },
+            text: { value: huge.text },
+            arrayBuffer: { value: huge.text },
+          })
+        const content = this.files.get(name)
+        if (content === undefined) throw new DOMException('Missing', 'NotFoundError')
+        return new File([content], name, { lastModified: 1 })
       },
       createWritable: async () => {
+        const { disk } = this
+        if (disk.fail === 'create') throw new DOMException('Disk', 'NoModificationAllowedError')
         let text = ''
+        disk.swaps++
         return {
-          write: async (data: string) => void (text += data),
-          close: async () => void this.files.set(name, text),
+          write: async (data: string) => {
+            if (disk.fail === 'write') throw new DOMException('Full', 'QuotaExceededError')
+            disk.onWrite?.()
+            text += data
+          },
+          close: async () => {
+            if (disk.fail === 'close') throw new DOMException('Disk', 'InvalidStateError')
+            disk.swaps--
+            this.files.set(name, text)
+          },
+          abort: async () => {
+            disk.aborted++
+            disk.swaps--
+          },
         }
       },
     }
+  }
+  async removeEntry(name: string) {
+    if (!this.files.delete(name)) throw new DOMException('Missing', 'NotFoundError')
+  }
+  async *keys() {
+    yield* [...this.dirs.keys(), ...this.files.keys()]
   }
   async queryPermission() {
     return 'granted' as const
@@ -66,6 +120,21 @@ async function browserFolder(): Promise<{ folder: Folder; root: FakeDir }> {
   return { folder: folder!, root }
 }
 
+/** A stand-in for `navigator.locks`: one turn at a time for each name, in the order of the requests. */
+function fakeLocks() {
+  const names: string[] = []
+  let turn: Promise<unknown> = Promise.resolve()
+  const request = <T>(name: string, work: () => Promise<T>): Promise<T> => {
+    names.push(name)
+    const mine = turn.then(work)
+    turn = mine.catch(() => undefined)
+    return mine
+  }
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } })
+  return names
+}
+const noLocks = () => Reflect.deleteProperty(navigator, 'locks')
+
 // Names inside .anatomy that are still not Anatomy's: the guide folder itself, unknown files, names an object already
 // has, and topic names that are not lowercase words.
 const unknown = [
@@ -82,8 +151,32 @@ const unknown = [
   'guide/ask.txt',
   'guide/ask-.md',
 ]
+const badKept = [
+  'kept',
+  'kept/',
+  'kept/.gitignore',
+  'kept/layer.json',
+  'kept/parked..json',
+  'kept/parked.Shop.json',
+  'kept/parked.a--b.json',
+  'kept/parked.-a.json',
+  'kept/parked.a.b.json',
+  'kept/parked.a/b.json',
+  'kept/parked...json',
+  `kept/parked.${'a'.repeat(65)}.json`,
+  'kept/copy.0123456789abcde.json',
+  'kept/copy.0123456789abcdef0.json',
+  'kept/copy.0123456789ABCDEF.json',
+  'kept/copy.0123456789abcdef.json.tmp',
+  'kept/../layer.json',
+  'kept/guide/parked.a.json',
+  'guide/parked.a.json',
+  'parked.a.json',
+  'copy.0123456789abcdef.json',
+]
 const outside = [
   ...unknown,
+  ...badKept,
   '../escape.md',
   'guide/../../escape.md',
   'guide/../README.md',
@@ -238,5 +331,408 @@ describe('detectFolderAccess', () => {
 
   it('has no folder access with neither', () => {
     expect(detectFolderAccess(ask, bare, without())).toBeUndefined()
+  })
+})
+
+describe('versionOf', () => {
+  it('is the SHA-256 of the bytes, as lowercase hex', async () => {
+    expect(await versionOf(new TextEncoder().encode('abc'))).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+    expect(await versionOf(new ArrayBuffer(0))).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
+  })
+})
+
+describe('the names of kept files', () => {
+  it('names a parked layer after its board, up to 64 characters', () => {
+    expect(parkedFile('shop-2')).toBe('kept/parked.shop-2.json')
+    const longest = 'a'.repeat(64)
+    expect(filePath(parkedFile(longest))).toEqual({ dir: 'kept', file: `parked.${longest}.json` })
+  })
+
+  it.each(['', '..', 'Shop', 'a/b', 'a.b', 'a--b', '-a', 'a'.repeat(65)])('refuses the board ID "%s"', (id) => {
+    expect(() => parkedFile(id)).toThrow(/board ID/)
+  })
+
+  it('names a kept copy after the start of its version', async () => {
+    const version = await versionOf(new TextEncoder().encode('abc'))
+    expect(copyFile(version)).toBe('kept/copy.ba7816bf8f01cfea.json')
+    expect(filePath(copyFile(version))).toEqual({ dir: 'kept', file: 'copy.ba7816bf8f01cfea.json' })
+  })
+
+  it('may be read up to the size of a layer', () => {
+    const folder = createMemoryFolder('shop', new Map([[parkedFile('shop'), { text: 'l'.repeat(3_000_000), lastModified: 1 }]]))
+    return expect(folder.read(parkedFile('shop'))).resolves.toMatchObject({ stamp: { size: 3_000_000 } })
+  })
+})
+
+/** A folder with a way to see and change its files without going through it. */
+interface Bench {
+  folder: Folder
+  put(name: string, text: string): void
+  get(name: string): string | undefined
+  paths(): string[]
+}
+
+const benches: [string, () => Promise<Bench>][] = [
+  [
+    'the browser folder',
+    async () => {
+      fakeLocks()
+      const { folder, root } = await browserFolder()
+      const at = (name: string, create: boolean) => {
+        const parts = ['.anatomy', ...name.split('/')]
+        const file = parts.pop()!
+        let dir: FakeDir | undefined = root
+        for (const part of parts) {
+          if (create && !dir!.dirs.has(part)) dir!.dirs.set(part, new FakeDir(part, dir!.disk))
+          dir = dir?.dirs.get(part)
+        }
+        return { dir, file }
+      }
+      return {
+        folder,
+        put: (name, text) => {
+          const { dir, file } = at(name, true)
+          dir!.files.set(file, text)
+        },
+        get: (name) => {
+          const { dir, file } = at(name, false)
+          return dir?.files.get(file) as string | undefined
+        },
+        paths: () => root.paths().map((path) => path.replace('.anatomy/', '')),
+      }
+    },
+  ],
+  [
+    'the memory folder',
+    async () => {
+      const folder = createMemoryFolder('shop')
+      return {
+        folder,
+        put: (name, text) => void folder.files.set(name, { text, lastModified: 1 }),
+        get: (name) => folder.files.get(name)?.text,
+        paths: () => [...folder.files.keys()].sort(),
+      }
+    },
+  ],
+  [
+    'the end-to-end test folder',
+    async () => {
+      localStorage.setItem(TEST_FOLDER_KEY, JSON.stringify({ name: 'shop', files: {}, remembered: false }))
+      const folder = (await testFolderAccess()!.pick())!
+      const stored = () => JSON.parse(localStorage.getItem(TEST_FOLDER_KEY)!) as { files: Record<string, MemoryFile> }
+      return {
+        folder,
+        put: (name, text) => {
+          const now = stored()
+          now.files[name] = { text, lastModified: 1 }
+          localStorage.setItem(TEST_FOLDER_KEY, JSON.stringify(now))
+        },
+        get: (name) => stored().files[name]?.text,
+        paths: () => Object.keys(stored().files).sort(),
+      }
+    },
+  ],
+]
+
+const bytesOf = (text: string) => new TextEncoder().encode(text)
+const version = (text: string) => versionOf(bytesOf(text))
+const copyOf = async (text: string): Promise<CopyFile> => copyFile(await version(text))
+
+describe.each(benches)('versions in %s', (_, make) => {
+  let bench: Bench
+  let folder: Folder
+  beforeEach(async () => {
+    bench = await make()
+    folder = bench.folder
+  })
+  afterEach(noLocks)
+
+  it('reads the version of the bytes, also of an empty file and one with a byte order mark', async () => {
+    for (const text of ['{"a":"\u00e9"}', '', '\uFEFF{}']) {
+      bench.put(FILES.layer, text)
+      const read = await folder.read(FILES.layer)
+      expect(read?.version).toBe(await version(text))
+      expect(read?.text).toBe(text.replace('\uFEFF', ''))
+      expect(read?.stamp.size).toBe(bytesOf(text).length)
+    }
+  })
+
+  it('returns the version it wrote, with a check and without one', async () => {
+    const first = await folder.write(FILES.layer, 'h\u00e9llo')
+    expect(first.version).toBe(await version('h\u00e9llo'))
+    expect((await folder.read(FILES.layer))?.version).toBe(first.version)
+    const second = await folder.write(FILES.layer, 'two', { ifVersion: first.version })
+    expect(second.version).toBe(await version('two'))
+    expect(bench.get(FILES.layer)).toBe('two')
+  })
+
+  it('replaces a file with a byte order mark when its version is named', async () => {
+    bench.put(FILES.layer, '\uFEFF{}')
+    const read = await folder.read(FILES.layer)
+    await folder.write(FILES.layer, '{"a":1}', { ifVersion: read!.version })
+    expect(bench.get(FILES.layer)).toBe('{"a":1}')
+  })
+
+  it('refuses a write with the wrong version, and leaves the file as it was', async () => {
+    bench.put(FILES.layer, 'theirs')
+    const refused = await folder.write(FILES.layer, 'mine', { ifVersion: await version('old') }).catch((error: unknown) => error)
+    expect(refused).toBeInstanceOf(FileChangedError)
+    expect((refused as FileChangedError).actual).toBe(await version('theirs'))
+    expect(bench.get(FILES.layer)).toBe('theirs')
+    expect(bench.paths()).toEqual([FILES.layer])
+  })
+
+  it('refuses an expected file that is missing, and creates nothing', async () => {
+    const refused = await folder.write(FILES.layer, 'mine', { ifVersion: await version('old') }).catch((error: unknown) => error)
+    expect(refused).toBeInstanceOf(FileChangedError)
+    expect((refused as FileChangedError).actual).toBeNull()
+    expect(bench.paths()).toEqual([])
+  })
+
+  it('takes null as "only when the file does not exist"', async () => {
+    await folder.write(FILES.layer, 'first', { ifVersion: null })
+    await expect(folder.write(FILES.layer, 'second', { ifVersion: null })).rejects.toMatchObject({ name: 'FileChangedError', actual: await version('first') })
+    expect(bench.get(FILES.layer)).toBe('first')
+    bench.put(FILES.layer, '')
+    await expect(folder.write(FILES.layer, 'third', { ifVersion: null })).rejects.toBeInstanceOf(FileChangedError)
+    expect(bench.get(FILES.layer)).toBe('')
+  })
+
+  it('writes without a check when no version is named', async () => {
+    bench.put(FILES.layer, 'theirs')
+    await folder.write(FILES.layer, 'mine')
+    expect(bench.get(FILES.layer)).toBe('mine')
+    expect(bench.paths()).toEqual([FILES.layer])
+  })
+
+  it.each([
+    ['a version', 'base'],
+    ['null', undefined],
+  ])('lets exactly one of two writes through that start together with %s', async (_label, base) => {
+    if (base !== undefined) bench.put(FILES.layer, base)
+    const ifVersion = base === undefined ? null : await version(base)
+    const done = await Promise.allSettled(['one', 'two'].map((text) => folder.write(FILES.layer, text, { ifVersion })))
+    expect(done.map((d) => d.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const winner = done.findIndex((d) => d.status === 'fulfilled')
+    expect(bench.get(FILES.layer)).toBe(['one', 'two'][winner])
+    expect((done[1 - winner] as PromiseRejectedResult).reason).toMatchObject({ name: 'FileChangedError', actual: await version(['one', 'two'][winner]!) })
+  })
+
+  it('lets a write lose against another program, and keeps what that program wrote', async () => {
+    bench.put(FILES.layer, 'base')
+    const pending = folder.write(FILES.layer, 'mine', { ifVersion: await version('base') })
+    bench.put(FILES.layer, 'theirs')
+    await expect(pending).rejects.toBeInstanceOf(FileChangedError)
+    expect(bench.get(FILES.layer)).toBe('theirs')
+  })
+
+  it('never writes the board with a check', async () => {
+    bench.put(FILES.board, 'agent')
+    await expect(folder.write(FILES.board, 'mine', { ifVersion: await version('agent') })).rejects.toMatchObject({ name: 'StorageError' })
+    await expect(folder.write(FILES.board, 'mine', { ifVersion: null })).rejects.toMatchObject({ name: 'StorageError' })
+    expect(bench.get(FILES.board)).toBe('agent')
+  })
+
+  it('parks a layer, reads it back and removes it, for a board ID of 64 characters', async () => {
+    const name = parkedFile('a'.repeat(64))
+    const { version: parked } = await folder.write(name, 'notes', { ifVersion: null })
+    expect(await folder.read(name)).toMatchObject({ text: 'notes', version: parked })
+    expect(bench.paths()).toEqual(['kept/.gitignore', name])
+    await folder.remove(name, { ifVersion: parked })
+    expect(await folder.read(name)).toBeUndefined()
+    expect(bench.paths()).toEqual(['kept/.gitignore'])
+  })
+
+  it('refuses to replace another parked layer, and to remove one that changed', async () => {
+    const name = parkedFile('shop')
+    await folder.write(name, 'theirs')
+    await expect(folder.write(name, 'mine', { ifVersion: null })).rejects.toBeInstanceOf(FileChangedError)
+    await expect(folder.remove(name, { ifVersion: await version('old') })).rejects.toMatchObject({ name: 'FileChangedError', actual: await version('theirs') })
+    expect(bench.get(name)).toBe('theirs')
+  })
+
+  it('removes nothing, without an error, when the parked layer is missing', async () => {
+    await folder.remove(parkedFile('shop'), { ifVersion: await version('x') })
+    expect(bench.paths()).toEqual([])
+  })
+
+  it('removes parked layers only', async () => {
+    const copy = await copyOf('copy')
+    await folder.write(copy, 'copy')
+    await folder.write(FILES.layer, 'layer')
+    for (const [name, text] of [
+      [copy, 'copy'],
+      [FILES.layer, 'layer'],
+      ['kept/.gitignore', '*\n'],
+      ['../layer.json', 'layer'],
+    ] as const) {
+      await expect(folder.remove(name as string as ParkedFile, { ifVersion: await version(text) })).rejects.toThrow(/refused/)
+    }
+    expect(bench.paths()).toEqual(['kept/.gitignore', copy, FILES.layer])
+  })
+
+  it('makes the kept folder ignore itself with its first file', async () => {
+    await folder.write(FILES.layer, 'layer')
+    expect(bench.paths()).toEqual([FILES.layer])
+    await folder.write(parkedFile('shop'), 'notes')
+    expect(bench.get('kept/.gitignore')).toBe('*\n')
+  })
+
+  it('completes an ignore file that is missing or empty, and leaves any other one alone', async () => {
+    bench.put('kept/.gitignore', '')
+    await folder.write(parkedFile('shop'), 'one')
+    expect(bench.get('kept/.gitignore')).toBe('*\n')
+    bench.put('kept/.gitignore', '# mine\n')
+    await folder.write(parkedFile('shop'), 'two')
+    expect(bench.get('kept/.gitignore')).toBe('# mine\n')
+  })
+
+  it('writes a kept copy once', async () => {
+    const name = await copyOf('copy')
+    const first = await folder.write(name, 'copy')
+    const before = await folder.stat(name)
+    bench.put('kept/.gitignore', '')
+    // The same content again succeeds and writes nothing, not even the ignore file.
+    expect(await folder.write(name, 'copy', { ifVersion: null })).toEqual(first)
+    expect(await folder.stat(name)).toEqual(before)
+    expect(bench.get('kept/.gitignore')).toBe('')
+  })
+
+  it('refuses a second, different copy under one name', async () => {
+    const name = await copyOf('copy')
+    await folder.write(name, 'copy')
+    await expect(folder.write(name, 'other')).rejects.toMatchObject({ name: 'StorageError' })
+    await expect(folder.write(name, 'other', { ifVersion: await version('copy') })).rejects.toMatchObject({ name: 'StorageError' })
+    expect(bench.get(name)).toBe('copy')
+    // A file that somebody changed on disk is not replaced either.
+    bench.put(name, 'changed by hand')
+    await expect(folder.write(name, 'copy')).rejects.toMatchObject({ name: 'StorageError' })
+    expect(bench.get(name)).toBe('changed by hand')
+  })
+
+  it('refuses a copy whose name is not the start of the hash of its text', async () => {
+    await expect(folder.write(await copyOf('other'), 'copy')).rejects.toMatchObject({ name: 'StorageError' })
+    expect(bench.paths()).toEqual([])
+  })
+
+  it('completes an empty copy that a crash left behind', async () => {
+    const name = await copyOf('copy')
+    bench.put(name, '')
+    await folder.write(name, 'copy', { ifVersion: null })
+    expect(bench.get(name)).toBe('copy')
+  })
+
+  it('refuses the copy after 200, writes the same copy again, and still parks', async () => {
+    for (let i = 0; i < 199; i++) bench.put(`kept/copy.${i.toString(16).padStart(16, '0')}.json`, String(i))
+    const last = await copyOf('last')
+    await folder.write(last, 'last')
+    const before = bench.paths()
+    expect(before.filter((path) => path.startsWith('kept/copy.'))).toHaveLength(200)
+    await expect(folder.write(await copyOf('one more'), 'one more')).rejects.toMatchObject({ name: 'StorageError' })
+    expect(bench.paths()).toEqual(before)
+    await folder.write(last, 'last')
+    await folder.write(parkedFile('shop'), 'notes', { ifVersion: null })
+    expect(bench.get(parkedFile('shop'))).toBe('notes')
+  })
+})
+
+describe('the browser folder on a disk that fails', () => {
+  let names: string[]
+  beforeEach(() => {
+    names = fakeLocks()
+  })
+  afterEach(noLocks)
+
+  const holding = async (text?: string) => {
+    const { folder, root } = await browserFolder()
+    if (text !== undefined) await folder.write(FILES.layer, text)
+    return { folder, root, disk: root.disk, now: () => root.dirs.get('.anatomy')?.files.get(FILES.layer) }
+  }
+
+  it.each(['write', 'close'] as const)('aborts a write that fails at "%s", and leaves the file and no swap file', async (fail) => {
+    const { folder, disk, now } = await holding('base')
+    disk.fail = fail
+    for (const options of [{}, { ifVersion: await version('base') }]) {
+      disk.aborted = 0
+      await expect(folder.write(FILES.layer, 'mine', options)).rejects.toMatchObject({ name: 'StorageError', kind: 'folder' })
+      expect(disk.aborted).toBe(1)
+      expect(disk.swaps).toBe(0)
+      expect(now()).toBe('base')
+    }
+  })
+
+  it.each(['create', 'write', 'close'] as const)(
+    'leaves no empty file after a first checked write that fails at "%s", so the same write works later',
+    async (fail) => {
+      const { folder, disk, now } = await holding()
+      disk.fail = fail
+      await expect(folder.write(FILES.layer, 'mine', { ifVersion: null })).rejects.toMatchObject({ kind: 'folder' })
+      expect(now()).toBeUndefined()
+      disk.fail = undefined
+      await folder.write(FILES.layer, 'mine', { ifVersion: null })
+      expect(now()).toBe('mine')
+    },
+  )
+
+  it('aborts when the file changes while the new text is written', async () => {
+    for (const base of ['base', undefined]) {
+      const { folder, root, disk, now } = await holding(base)
+      disk.onWrite = () => void root.dirs.get('.anatomy')!.files.set(FILES.layer, 'theirs')
+      const refused = folder.write(FILES.layer, 'mine', { ifVersion: base === undefined ? null : await version(base) })
+      await expect(refused).rejects.toMatchObject({ name: 'FileChangedError', actual: await version('theirs') })
+      expect(now()).toBe('theirs')
+      expect(disk.swaps).toBe(0)
+    }
+  })
+
+  it('takes a version from bytes that are not text', async () => {
+    const { folder, root, now } = await holding('x')
+    const broken = new Uint8Array([0x7b, 0xff, 0x7d])
+    root.dirs.get('.anatomy')!.files.set(FILES.layer, broken)
+    const read = await folder.read(FILES.layer)
+    expect(read?.version).toBe(await versionOf(broken))
+    await expect(folder.write(FILES.layer, 'mine', { ifVersion: await version(read!.text) })).rejects.toBeInstanceOf(FileChangedError)
+    expect(now()).toBe(broken)
+    await folder.write(FILES.layer, 'mine', { ifVersion: read!.version })
+    expect(now()).toBe('mine')
+  })
+
+  it('never takes a folder it may not read for a missing file', async () => {
+    const { folder, root, now } = await holding('base')
+    const anatomy = root.dirs.get('.anatomy')!
+    const spy = vi.spyOn(anatomy, 'getFileHandle').mockRejectedValue(new DOMException('No', 'NotAllowedError'))
+    await expect(folder.write(FILES.layer, 'mine', { ifVersion: null })).rejects.toMatchObject({ kind: 'folder' })
+    spy.mockRestore()
+    expect(now()).toBe('base')
+  })
+
+  it('takes the layer lock for a check, a kept file and a removal, and not for any other write', async () => {
+    const { folder } = await holding('base')
+    await folder.write(FILES.readme, 'readme')
+    expect(names).toEqual([])
+    await folder.write(FILES.layer, 'mine', { ifVersion: await version('base') })
+    const parked = await folder.write(parkedFile('shop'), 'notes')
+    await folder.remove(parkedFile('shop'), { ifVersion: parked.version })
+    expect(names).toEqual(['anatomy:layer-write', 'anatomy:layer-write', 'anatomy:layer-write'])
+  })
+
+  it('checks without a lock when the browser has none', async () => {
+    noLocks()
+    const { folder, now } = await holding('base')
+    await expect(folder.write(FILES.layer, 'mine', { ifVersion: null })).rejects.toBeInstanceOf(FileChangedError)
+    await folder.write(FILES.layer, 'mine', { ifVersion: await version('base') })
+    expect(now()).toBe('mine')
+  })
+})
+
+describe('a version of one folder', () => {
+  it('is the version of the same bytes in every folder', async () => {
+    const found = new Set<FileVersion>()
+    for (const [, make] of benches) {
+      const { folder } = await make()
+      found.add((await folder.write(FILES.layer, 'h\u00e9llo')).version)
+    }
+    noLocks()
+    expect(found.size).toBe(1)
   })
 })
