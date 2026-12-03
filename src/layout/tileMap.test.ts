@@ -141,6 +141,12 @@ describe('the tile of a group', () => {
     expect(whole(out.rects)).toBe(true)
   })
 
+  it.each(sizes)('shows where the parts are for nine parts in three rows of three, though each could be drawn alone (%s)', (_name, size) => {
+    const grid = Array.from({ length: 9 }, (_, i) => card((i % 3) * 320, Math.floor(i / 3) * 176))
+    expect(tileRects(grid, size).simplified).toBe(true)
+    expect(tileRects(grid.slice(0, 8), size).rects.length).toBeGreaterThan(0)
+  })
+
   it.each(sizes)('simplifies when a part would be under 2 px: eight cards in one row (%s)', (_name, size) => {
     const parts = Array.from({ length: 8 }, (_, i) => card(i * 320, 0))
     const out = tileRects(parts, size)

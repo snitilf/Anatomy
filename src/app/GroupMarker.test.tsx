@@ -133,6 +133,23 @@ describe('the marker of a group', () => {
     expect(markers().map((m) => m.outerHTML)).toEqual(html)
   })
 
+  it('does no work when the list around it draws again with the same target', () => {
+    const board = crowded()
+    const store = open(board)
+    const list = () => board.groups.map((g, i) => ({ form: 'group' as const, id: g.id, hue: (i % 4) + 1 }))
+    const tree = (targets: readonly MarkerTarget[]) => (
+      <AppStoreContext.Provider value={store}>
+        {targets.map((target, i) => (
+          <GroupMarker key={i} target={target} size="list" />
+        ))}
+      </AppStoreContext.Provider>
+    )
+    const { rerender } = render(tree(list()))
+    drawn.mockClear()
+    rerender(tree(list()))
+    expect(drawn).not.toHaveBeenCalled()
+  })
+
   it('follows a drop once, at the end of the drag', () => {
     const board = crowded()
     const store = open(board)
