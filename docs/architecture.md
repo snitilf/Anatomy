@@ -465,7 +465,15 @@ The app keeps the folder handle in IndexedDB, or the path that the user typed wh
 After a reload, the app opens the folder again if the browser still allows it.
 Otherwise, it shows "Reopen" with the folder name, because the browser needs a click to ask again.
 With the bridge, no click is needed: the app opens the typed path again.
-When that folder is gone, the app shows the start screen.
+When that folder is gone, the app shows the start screen, with the message "Anatomy could not find the folder" and its name or path, and never "has no board yet".
+A folder is gone when the folder itself is missing: the bridge answers `404 missing` to `open`, and for a picked folder the handle cannot list its entries.
+`Folder.gone()` asks that question on both paths, and the save queue asks it again when a save into a folder fails, so a save into a folder that was removed or renamed says so (and keeps Try again and Download a copy).
+
+The start screen and the Open menu list the last 5 folders that were opened, newest first.
+The list is the `recentFolders` key of the `meta` store, with one entry for each folder: a handle of the picker, or `{ bridgePath }` for a folder of the bridge, which includes a folder that the command `anatomy` opened.
+Two tabs can add at the same moment, so a write reads and changes the list inside one Web Lock (`anatomy:recent-folders`), or one queue in the page where there is no lock.
+A row of a folder that is gone says so and offers only "Remove from the list".
+Opening a row goes through the same check for unsaved notes as any other open, and a folder of the picker asks for its permission in the click itself.
 
 When the page closes or reloads while a save waits or failed, the browser asks the user first (`beforeunload`), and the app tries the save once more.
 With `npm run dev`, the Vite client reloads the page when its server is back, and that reload waits until every change is saved.
@@ -640,7 +648,8 @@ The user opens a board file or an example.
 The app keeps the board and its layer in IndexedDB, with the board ID as the key.
 The Open menu lists the boards saved in this browser.
 
-IndexedDB holds one database, `anatomy`, with three stores: `boards`, `layers`, and `meta`, which holds what was opened last and the folder handle.
+IndexedDB holds one database, `anatomy`, with three stores: `boards`, `layers`, and `meta`, which holds what was opened last, the folder handle, and the recent folders.
+When a board is first kept in the browser, the app asks the browser once to keep the store (`navigator.storage.persist()`), so that the browser does not clear it when space is low. The answer is not shown.
 The top bar shows the save state: saved, saving, or not saved.
 If saving fails, the app keeps the work in memory and offers an export.
 

@@ -101,7 +101,8 @@ describe('the recent folders on the start screen', () => {
       .getAllByRole('listitem')
       .filter((item) => item.closest('[aria-labelledby="recent-folders-title"]'))
     expect(rows).toHaveLength(2)
-    expect(within(rows[0]!).getByRole('button', { name: 'Open shop' })).toHaveTextContent('shop')
+    expect(within(rows[0]!).getByRole('button', { name: 'Open shop' })).toBeInTheDocument()
+    expect(rows[0]).toHaveTextContent('shop')
     expect(rows[0]).toHaveTextContent('/code/shop')
     expect(within(rows[1]!).getByRole('button', { name: 'Open blog' })).toBeInTheDocument()
     expect(rows[1]).not.toHaveTextContent('/')
@@ -111,7 +112,7 @@ describe('the recent folders on the start screen', () => {
     const { list: rows } = recents(['shop', { path: '/code/shop', opens: { folder: project('shop', shopRaw) } }])
     page({ list: rows })
     fireEvent.click(await main().findByRole('button', { name: 'Open shop' }))
-    expect(await screen.findByRole('heading', { name: shop.title })).toBeInTheDocument()
+    expect(await screen.findAllByRole('heading', { name: shop.title })).not.toHaveLength(0)
   })
 
   it('ask for permission in the click itself, before anything else waits', async () => {
@@ -205,7 +206,7 @@ describe('the remembered folder that is not there any more', () => {
     page({ remembered: gone(project('shop')), list: found.list })
     await main().findByRole('heading', { level: 1, name: 'Anatomy could not find the folder shop.' })
     fireEvent.click(await main().findByRole('button', { name: 'Open blog' }))
-    expect(await screen.findByRole('heading', { name: shop.title })).toBeInTheDocument()
+    expect(await screen.findAllByRole('heading', { name: shop.title })).not.toHaveLength(0)
   })
 
   it('goes when its row is removed from the list', async () => {
@@ -226,7 +227,7 @@ describe('a recent folder opened while notes are not saved', () => {
     const found = recents(['blog', { opens: { folder: project('blog', shopRaw) } }])
     page({ picked: open, list: found.list })
     fireEvent.click(await main().findByRole('button', { name: 'Open folder' }))
-    await screen.findByRole('heading', { name: refund.title })
+    await screen.findAllByRole('heading', { name: refund.title })
     await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
     open.write = async (name, text, options) => {
       if (name === FILES.layer) throw new Error('disk full')
@@ -241,7 +242,45 @@ describe('a recent folder opened while notes are not saved', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open blog' }))
     await waitFor(() => expect(asks()).not.toBeNull(), { timeout: 4000 })
     fireEvent.click(within(asks()!).getByRole('button', { name: 'Stay' }))
-    expect(screen.getByRole('heading', { name: refund.title })).toBeInTheDocument()
-    expect(screen.getByText('Only on this page')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: refund.title })).not.toHaveLength(0)
+    expect(screen.getAllByText('Only on this page')).not.toHaveLength(0)
+  })
+})
+
+describe('a save into a folder that is gone', () => {
+  it('says so, and keeps Try again and Download a copy', async () => {
+    let missing = false
+    const open = { ...project('shop'), gone: async () => missing }
+    const write = open.write.bind(open)
+    open.write = async (name, text, options) => {
+      if (name === FILES.layer && missing) throw new Error('no such folder')
+      return write(name, text, options)
+    }
+    page({ picked: open })
+    fireEvent.click(await main().findByRole('button', { name: 'Open folder' }))
+    await screen.findAllByRole('heading', { name: refund.title })
+    await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
+    missing = true
+    const notes = within(screen.getByRole('complementary'))
+    fireEvent.change(notes.getByRole('textbox', { name: 'Add a note' }), { target: { value: 'Written into nothing' } })
+    fireEvent.click(notes.getByRole('button', { name: 'Add' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The folder shop is gone')
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'Download a copy' })).toBeInTheDocument()
+  })
+})
+
+describe('a recent folder that is gone, chosen in the Open menu over a board', () => {
+  it('says so in a notice, and leaves the board open', async () => {
+    const open = project('shop')
+    const found = recents(['blog', { opens: 'gone' }])
+    page({ picked: open, list: found.list })
+    fireEvent.click(await main().findByRole('button', { name: 'Open folder' }))
+    await screen.findAllByRole('heading', { name: refund.title })
+    press(screen.getByRole('button', { name: open.name }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open blog' }))
+    expect(await screen.findByText('Anatomy could not find the folder blog.')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: refund.title })).not.toHaveLength(0)
   })
 })

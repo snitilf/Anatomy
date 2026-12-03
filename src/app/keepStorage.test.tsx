@@ -46,7 +46,7 @@ describe('asking the browser to keep the store', () => {
   it('happens when an example is kept in the browser, once', async () => {
     page()
     const [first] = EXAMPLES
-    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: new RegExp(first!.title) }))
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: first!.title }))
     await screen.findByRole('heading', { level: 2 })
     expect(persist).toHaveBeenCalledOnce()
   })

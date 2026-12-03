@@ -1,17 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
-import { folderName, recentRows } from './recent'
+import { StorageError } from './db'
+import { folderName, recentRows, saveFailure } from './recent'
 import type { DirectoryHandle, Folder } from './folder'
 import { createMemoryFolder } from './memoryFolder'
 
 const shop = createMemoryFolder('shop')
-const handle = (name: string, permission: 'granted' | 'prompt' | 'denied' = 'granted') =>
-  ({
-    kind: 'directory',
-    name,
-    getFileHandle: async () => ({}),
-    isSameEntry: async () => false,
-    queryPermission: async () => permission,
-  }) as unknown as DirectoryHandle
+const refuse = () => Promise.reject(new Error('not used'))
+const handle = (name: string, permission: 'granted' | 'prompt' | 'denied' = 'granted'): DirectoryHandle => ({
+  kind: 'directory',
+  name,
+  getDirectoryHandle: refuse,
+  getFileHandle: refuse,
+  removeEntry: refuse,
+  keys: () => ({ [Symbol.asyncIterator]: () => ({ next: async () => ({ done: true, value: undefined }) }) }),
+  queryPermission: async () => permission,
+  requestPermission: async () => permission,
+})
 
 /** The folder that a picked handle stands for, as the page makes it. */
 const picked = (permission: 'granted' | 'prompt' | 'denied' = 'granted', gone = false, name = 'picked'): ((h: DirectoryHandle) => Folder) => {
@@ -36,7 +40,11 @@ describe('the name of a folder', () => {
 
 describe('the rows of the recent folders', () => {
   it('follow the stored list, a bridge folder by its path and a picked folder by its name', () => {
-    const rows = recentRows([{ bridgePath: '/code/shop' }, handle('blog')], { open: async () => 'stopped', handleFolder: picked(), forget: async () => {} })
+    const rows = recentRows([{ bridgePath: '/code/shop' }, handle('blog')], {
+      open: async () => 'stopped',
+      handleFolder: picked('granted', false, 'blog'),
+      forget: async () => {},
+    })
     expect(rows.map(({ name, path }) => ({ name, path }))).toEqual([
       { name: 'shop', path: '/code/shop' },
       { name: 'blog', path: undefined },
@@ -113,5 +121,58 @@ describe('the rows of the recent folders', () => {
     const entry = { bridgePath: '/code/shop' }
     await recentRows([entry], { open: async () => 'stopped', forget })[0]!.forget()
     expect(forget).toHaveBeenCalledWith(entry)
+  })
+})
+
+describe('the failure of a save into a folder', () => {
+  const failed = new Error('io')
+  const folder = (gone: Folder['gone'], path?: string): Folder => ({
+    ...createMemoryFolder('shop'),
+    ...(gone ? { gone } : {}),
+    ...(path === undefined ? {} : { path }),
+  })
+
+  it('says the folder is gone when it is, by its name', async () => {
+    const error = await saveFailure(
+      folder(async () => true),
+      failed,
+    )
+    expect(error).toBeInstanceOf(StorageError)
+    expect(error).toMatchObject({ kind: 'gone', message: 'The folder shop is gone.', cause: failed })
+  })
+
+  it('says where the folder was when it has a path', async () => {
+    expect(
+      await saveFailure(
+        folder(async () => true, '/code/shop'),
+        failed,
+      ),
+    ).toMatchObject({ kind: 'gone', message: 'The folder is not at /code/shop any more.' })
+  })
+
+  it('leaves the error as it was when the folder is there, cannot tell, or the question fails', async () => {
+    expect(
+      await saveFailure(
+        folder(async () => false),
+        failed,
+      ),
+    ).toBe(failed)
+    expect(await saveFailure(folder(undefined), failed)).toBe(failed)
+    expect(
+      await saveFailure(
+        folder(() => Promise.reject(new Error('no'))),
+        failed,
+      ),
+    ).toBe(failed)
+  })
+
+  it('leaves a server that stopped alone', async () => {
+    const stopped = new StorageError('stopped', 'Anatomy stopped.')
+    expect(
+      await saveFailure(
+        folder(async () => true),
+        stopped,
+      ),
+    ).toBe(stopped)
   })
 })
