@@ -455,6 +455,8 @@ export async function saveLayerFile(
       found = undefined
     }
   } catch (error) {
+    // The page did not take what this save merged, so what it parked was made from the layer of the page.
+    if (state.parked && state.parked !== before.parked) state.parked = { ...state.parked, base: layer }
     throw new LayerSaveError(error, state)
   }
 }
