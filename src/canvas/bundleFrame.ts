@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import { groupAreas } from '../layout/cards'
 import type { Rect } from '../layout/geometry'
-import { frameViewport, type Frame } from './camera'
+import { frameViewport, type Frame } from './framing'
 import { GLIDE_MS, prefersStillness, type Camera } from './cameraContext'
 import { FAR_EXIT, GROUP_FRAME_ZOOM } from './far'
 

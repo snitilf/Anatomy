@@ -1,52 +1,30 @@
-import type { CoordinateExtent, ReactFlowInstance, Viewport } from '@xyflow/react'
+import type { ReactFlowInstance, Viewport } from '@xyflow/react'
 import type { Rect } from '../layout/geometry'
 import type { Mark, Proposal } from '../layer/model'
 import { FAR_ENTER } from './far'
+import {
+  boardFitZoom,
+  clampViewport,
+  CORNER_ROOM,
+  FIT_ROOM,
+  frameViewport,
+  LEAST_ROOM,
+  uncoveredArea,
+  type Frame,
+  type Limits,
+  type MapArea,
+  type Size,
+} from './framing'
+
+// The map reads these with the rest of the camera. They sit apart because the first script needs them and the rest of this file loads with the map.
+export { clampViewport, frameViewport, type Frame, type Limits, type MapArea }
 
 /** The closest the map can zoom in. */
 export const MAX_ZOOM = 2
-/** Fitting never enlarges a small board past its real size. */
-export const FIT_MAX_ZOOM = 1
-/** Room around the content when it is fitted, in screen pixels. */
-const FIT_ROOM = 32
-/** The least room at the sides of a fitted board: a notice or the drawer squeezes the room down to this before the map leaves the near view. */
-const FIT_ROOM_LEAST = 4
 /** How far past the content the map can be panned, in board pixels. */
 export const PAN_MARGIN = 320
-/** Keeps the zoom bar off the bottom row of cards when no taller overlay is measured. */
-const CORNER_ROOM = 48
-/** Room between the top of the map and a framed box when a floor zoom is hit. */
-const EDGE_ROOM = 24
 /** The zoom steps of the zoom buttons and keys. */
 export const ZOOM_STEPS = [0.1, 0.15, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2] as const
-
-export interface Size {
-  width: number
-  height: number
-}
-
-/** A map size with the room reserved at its top and bottom for overlays (notices, toolbars, hint). */
-export interface MapArea extends Size {
-  top?: number
-  bottom?: number
-  /** The room at the right that the sidebar drawer covers while it is open. */
-  right?: number
-  /** The room at the bottom with the drawer closed, while the open drawer takes more: it lifts the tool bar above the zoom bar. */
-  bottomOpen?: number | undefined
-  /** The zoom the view is at, which sets how far the pan extent reaches into that room. The lowest zoom when it is left out. */
-  zoom?: number | undefined
-}
-
-/** How far the map can zoom and pan, worked out from what is on it and the size of the map. */
-export interface Limits {
-  minZoom: number
-  maxZoom: number
-  /** The zoom that shows all the content. */
-  fitZoom: number
-  extent: CoordinateExtent
-  /** Everything on the map: cards, group areas, marks, proposed parts, and, when the fit lands in the far view, the lines of the far view. */
-  bounds: Rect
-}
 
 export function union(rects: readonly Rect[]): Rect | undefined {
   if (rects.length === 0) return undefined
@@ -108,21 +86,6 @@ export function fitBounds(base: Rect | undefined, routes: () => Rect | undefined
   return lines ? union([base, lines]) : base
 }
 
-/** The least height the camera frames in, however much of the map the notices and the bottom controls cover. */
-const LEAST_ROOM = 120
-
-/**
- * The part of the map that nothing covers, as a rectangle in map coordinates: below the notices, above the bottom controls
- * or the walkthrough bar, and left of the open sidebar drawer. Every fit and every framing fits into it (D242), and the
- * lowest zoom is the one that fits the content into it, so a fit with the drawer open is never held back by the limits.
- * It is never shorter or narrower than `LEAST_ROOM`, so a small window still frames something.
- */
-export function uncoveredArea(map: MapArea): Rect {
-  const top = map.top ?? 0
-  const bottom = map.bottom ?? CORNER_ROOM
-  return { x: 0, y: top, width: Math.max(LEAST_ROOM, map.width - (map.right ?? 0)), height: Math.max(LEAST_ROOM, map.height - top - bottom) }
-}
-
 /** The middle of the uncovered rectangle: where the zoom buttons and keys keep the view still. */
 export function uncoveredMiddle(map: MapArea): { x: number; y: number } {
   const { x, y, width, height } = uncoveredArea(map)
@@ -148,41 +111,12 @@ export function shiftBesideDrawer(span: { left: number; right: number }, area: R
   return Math.min(0, shift)
 }
 
-const fitArea = (map: MapArea): Size => {
-  const { width, height } = uncoveredArea(map)
-  return { width, height }
-}
-
 /**
  * Whether a fit of the cards alone lands in the far view, where the routes of its lines matter. A map that is already in the
  * far view stays there up to `FAR_EXIT`, so a frame of the board made then passes that threshold as `below`.
  */
 export function mayReachFar(base: Rect | undefined, map: MapArea, below = FAR_ENTER): boolean {
   return base !== undefined && map.width > 0 && map.height > 0 && boardFitZoom(base, map, below) < below
-}
-
-/** The zoom that shows the whole box in an area, with some room around it. */
-export function fitZoomFor(bounds: Rect, area: Size, room = { x: FIT_ROOM, y: FIT_ROOM }): number {
-  const width = Math.max(1, area.width - room.x * 2)
-  const height = Math.max(1, area.height - room.y * 2)
-  return Math.min(width / Math.max(1, bounds.width), height / Math.max(1, bounds.height))
-}
-
-/**
- * The zoom of a fit of the whole board. A notice or the open drawer never takes a board out of the near view while the board
- * still fits beside them: the room around the board gives way first. So a fit that lands under `FAR_ENTER` only because of
- * what a notice and the drawer cover stays at `FAR_ENTER` while the board fits the uncovered area with `FIT_ROOM_LEAST` at
- * its sides, and nothing of the board goes under either. The top and the bottom need no room of their own there: the
- * covered strips end 8px or more clear of what covers them. A map with no notice and no drawer fits as before, and so
- * does a map that is in the far view already (`below` is `FAR_EXIT`): its fit frames the far-view lines. The map with no
- * drawer has the room at the bottom that the closed drawer left (`bottomOpen`), not the room under the tool bar it lifts.
- */
-export function boardFitZoom(bounds: Rect, map: MapArea, below = FAR_ENTER): number {
-  const area = fitArea(map)
-  const roomy = fitZoomFor(bounds, area)
-  if (roomy >= FAR_ENTER || below > FAR_ENTER) return roomy
-  const open = fitZoomFor(bounds, fitArea({ ...map, top: 0, right: 0, ...(map.bottomOpen === undefined ? {} : { bottom: map.bottomOpen }) }))
-  return open >= FAR_ENTER && fitZoomFor(bounds, area, { x: FIT_ROOM_LEAST, y: 0 }) >= FAR_ENTER ? FAR_ENTER : roomy
 }
 
 /**
@@ -211,26 +145,6 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
 }
 
 /**
- * Keeps a viewport inside the limits: the zoom between the minimum and the maximum, and the view inside the pan extent.
- * When the extent is smaller than the map on an axis, the content is centered on that axis. React Flow applies the
- * same rule to the user's own panning, but not to `setViewport`, so every move the app makes goes through here.
- */
-export function clampViewport(viewport: Viewport, limits: Pick<Limits, 'minZoom' | 'maxZoom' | 'extent'>, map: MapArea): Viewport {
-  const zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, viewport.zoom))
-  const [[x0, y0], [x1, y1]] = limits.extent
-  const axis = (offset: number, low: number, high: number, start: number, end: number) => {
-    // How far the two edges of the free area reach past the two ends of the extent, in board units.
-    const before = (start - offset) / zoom - low
-    const after = (end - offset) / zoom - high
-    const shift = after > before ? (before + after) / 2 : Math.min(0, before) || Math.max(0, after)
-    return offset + shift * zoom
-  }
-  const top = map.top ?? 0
-  const bottom = map.bottom ?? 0
-  return { x: axis(viewport.x, x0, x1, 0, map.width), y: axis(viewport.y, y0, y1, top, Math.max(top + 1, map.height - bottom)), zoom }
-}
-
-/**
  * Where a view goes when the limits change under it, or `undefined` when it stays. A view that still shows the whole
  * content stays: a card dropped near the edge of a fitted map lands under the pointer, and when the hint goes from under a
  * fitted view, the view is not zoomed in. Only an empty margin is past the new limits, or the zoom is a little under the
@@ -247,19 +161,6 @@ export function backInLimits(now: Viewport, limits: Pick<Limits, 'minZoom' | 'ma
   if (Math.abs(next.zoom - now.zoom) > 1e-4) return showsX && showsY && now.zoom <= next.zoom ? undefined : next
   const moves = (!showsX && Math.abs(next.x - now.x) > 0.5) || (!showsY && Math.abs(next.y - now.y) > 0.5)
   return moves ? next : undefined
-}
-
-export interface Frame {
-  /** The rectangles to frame. The whole content when it is left out. */
-  box?: Rect
-  padding?: number
-  maxZoom?: number
-  /** Whole-board opening frame: fits the parts box centered in the free area. */
-  readable?: boolean
-  /** Never frame below this zoom: a box too big for it shows its top left corner, so text stays readable. */
-  floorZoom?: number
-  /** A frame of the whole board in the near view: a notice or the drawer takes its room before its lines and labels (`boardFitZoom`). */
-  holdNear?: boolean
 }
 
 /** The room at the top of the map that notices cover. */
@@ -394,31 +295,6 @@ export function coveredBottom(map: HTMLElement): number {
 export function toastPlace(map: HTMLElement): { bottom: number; center: number } {
   const box = map.getBoundingClientRect()
   return { bottom: Math.max(0, window.innerHeight - box.bottom) + toolbarRoom(map), center: (box.left + box.right - coveredRight()) / 2 }
-}
-
-/**
- * The viewport that frames a box in the uncovered area of the map (`uncoveredArea`): below the notices, above the bottom
- * controls or the walkthrough bar, and left of the open drawer. Content smaller than that is centered in it and never shown
- * larger than `maxZoom`.
- */
-export function frameViewport(limits: Limits, map: Size & { top: number; bottom?: number; right?: number }, options: Frame = {}): Viewport {
-  const { box = limits.bounds, padding = 0, maxZoom = FIT_MAX_ZOOM, floorZoom } = options
-  const area = uncoveredArea(map)
-  const inflated = {
-    x: box.x - box.width * padding,
-    y: box.y - box.height * padding,
-    width: box.width * (1 + padding * 2),
-    height: box.height * (1 + padding * 2),
-  }
-  let zoom = Math.min(maxZoom, options.holdNear ? boardFitZoom(inflated, map) : fitZoomFor(inflated, area))
-  zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, zoom))
-  if (floorZoom !== undefined && zoom < floorZoom) {
-    zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, floorZoom))
-    return clampViewport({ x: area.x + EDGE_ROOM - inflated.x * zoom, y: area.y + EDGE_ROOM - inflated.y * zoom, zoom }, limits, map)
-  }
-  const x = area.x + (area.width - inflated.width * zoom) / 2 - inflated.x * zoom
-  const y = area.y + (area.height - inflated.height * zoom) / 2 - inflated.y * zoom
-  return clampViewport({ x, y, zoom }, limits, map)
 }
 
 /** The next zoom step up or down from the current zoom, within the limits. */

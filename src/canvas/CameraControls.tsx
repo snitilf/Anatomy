@@ -6,10 +6,11 @@ import { useUi, useUiApi } from '../app/ui'
 import { onSmall } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
-import { backInLimits, boxInView, freeWidth, shiftBesideDrawer, uncoveredArea, viewportFor, zoomAround, type Limits } from './camera'
+import { backInLimits, boxInView, freeWidth, shiftBesideDrawer, viewportFor, zoomAround } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
+import { uncoveredArea, type Limits } from './framing'
 import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, labelStep, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step whose targets are out of view. */

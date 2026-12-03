@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Rect } from '../layout/geometry'
 import { frameConnection } from './bundleFrame'
-import type { Frame, Limits } from './camera'
+import type { Frame, Limits } from './framing'
 import type { Camera } from './cameraContext'
 import { FAR_EXIT, GROUP_FRAME_ZOOM } from './far'
 
