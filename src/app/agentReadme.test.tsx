@@ -38,6 +38,10 @@ describe('the README core', () => {
     expect(core).not.toMatch(/\b20\d\d-\d\d-\d\d\b/)
   })
 
+  it('says where the user sees the board, and how to bring it up when it is closed', () => {
+    expect(core).toContain('The user sees this board in Anatomy.\nIf it is not open, tell the user to run anatomy in this folder.\n')
+  })
+
   it('leaves the JSON Schema and the full guide out', () => {
     expect(core).not.toContain('"$schema"')
     expect(core).not.toContain('# Authoring an Anatomy board')

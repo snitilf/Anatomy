@@ -113,6 +113,43 @@ describe('changing a board', () => {
   })
 })
 
+describe('the setup section of the agent instructions', () => {
+  const claude = docs['CLAUDE.md']!
+  const section = (heading: string) => claude.split(new RegExp(`^## ${heading}\\n`, 'm'))[1]!.split(/^## /m)[0]!
+  const setup = section('Set up Anatomy for the user')
+  const own = section('Changing Anatomy itself')
+
+  it('has the user run anatomy in the project folder', () => {
+    expect(setup).toMatch(/run `anatomy` in the project folder/)
+  })
+
+  it('does not send the user to the dev server, to a clone, or to port 5173', () => {
+    expect(setup).not.toMatch(/5173|npm run dev|npm install(?! -g)|[Cc]lone this repository/)
+  })
+
+  it('names the board tool as node .anatomy/anatomy.mjs', () => {
+    expect(setup).toContain('`node .anatomy/anatomy.mjs`')
+  })
+
+  it('keeps the steps for the dev server under the work on Anatomy itself', () => {
+    expect(own).toContain('npm run dev')
+    expect(own).toContain('http://127.0.0.1:5173')
+  })
+
+  it('names no word of the command that this test reads as a board tool command', () => {
+    // `anatomy stop` in a span would be read as `stop` of the board tool, so the text says "the word stop" or leaves it out.
+    expect(spans(claude).filter((span) => /^anatomy [a-z]/.test(span))).toEqual([])
+  })
+})
+
+describe('the .gitignore lines of the user documents', () => {
+  it.each(['README.md', 'CLAUDE.md'])('%s also names the old layer backup, and says that kept/ ignores itself', (name) => {
+    const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
+    expect(paragraph, name).toContain('.anatomy/layer.backup.json')
+    if (name === 'CLAUDE.md') expect(docs[name]).toMatch(/`\.anatomy\/kept\/` (?:ignores itself|has its own)/)
+  })
+})
+
 describe('the .gitignore lines', () => {
   const ignored = ['layer.json', 'feedback.json', 'anatomy.mjs', 'patch.json', 'board.prev.json']
 
