@@ -601,7 +601,7 @@ describe('the log of a background server', () => {
 
 describe('serve.mjs', () => {
   const PAGE = '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="connect-src &#39;none&#39;"></head><body></body></html>'
-  const FILES = ['serve.mjs', 'bridge.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs']
+  const FILES = ['serve.mjs', 'bridge.mjs', 'home.mjs', 'tickets.mjs', 'lifecycle.mjs', 'copies.mjs']
 
   function stage(files = FILES): string {
     const folder = fresh('app')
