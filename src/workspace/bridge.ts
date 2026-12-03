@@ -1,6 +1,18 @@
 import { z } from 'zod'
 import { StorageError } from './db'
-import { checkReadSize, checkRemove, versionOf, versionOfText, withStore, type FileName, type FileStamp, type Folder, type FolderAccess } from './folder'
+import {
+  checkReadSize,
+  checkRemove,
+  FileChangedError,
+  versionOf,
+  versionOfText,
+  withStore,
+  type FileName,
+  type FileStamp,
+  type FileVersion,
+  type Folder,
+  type FolderAccess,
+} from './folder'
 
 /*
  * The folder bridge, seen from the page. The local server that served the page reads and writes the `.anatomy` folder of a
@@ -10,6 +22,8 @@ import { checkReadSize, checkRemove, versionOf, versionOfText, withStore, type F
 
 const BASE = '/__anatomy/bridge'
 const TOKEN_HEADER = 'X-Anatomy-Bridge'
+const VERSION_HEADER = 'X-Anatomy-Version'
+const IF_VERSION_HEADER = 'X-Anatomy-If-Version'
 const TOKEN_META = 'meta[name="anatomy-bridge"]'
 
 /** What a user sees when the server does not answer, or something else answers in its place. */
@@ -39,6 +53,16 @@ export function tokenInPage(html: string): string | undefined {
 const opened = z.object({ root: z.string(), name: z.string() })
 const stamped = z.object({ lastModified: z.number(), size: z.number() })
 const failure = z.object({ error: z.string() })
+const fileVersion = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/)
+  .transform((text) => text as FileVersion)
+/** The answer to a write or a removal of a file that is another version. */
+const changed = z.object({ error: z.literal('changed'), version: z.union([fileVersion, z.literal('none').transform(() => null)]) })
+
+/** The version the server told, or undefined when it told none, as a server of 0.2.0 does. */
+const toldVersion = (res: Response): FileVersion | undefined => fileVersion.safeParse(res.headers.get(VERSION_HEADER)).data
+const ifVersionHeader = (version: FileVersion | null) => ({ [IF_VERSION_HEADER]: version ?? 'none' })
 
 /** The error code of a refused request, or undefined when the answer is not one of the bridge's. */
 async function codeOf(res: Response): Promise<string | undefined> {
@@ -67,6 +91,13 @@ export function isRestart(status: number, code: string | undefined): boolean {
 async function refusal(res: Response, message: string): Promise<StorageError> {
   if (res.status === 403 && (await codeOf(res)) === 'forbidden') return new StorageError('folder', LINK_MESSAGE)
   return new StorageError('folder', message)
+}
+
+/** The error for a refused write or removal. A file that is another version has an error of its own, with the version on disk. */
+async function writeRefusal(res: Response, file: FileName): Promise<StorageError | FileChangedError> {
+  if (res.status !== 412) return refusal(res, WRITE_FAILED)
+  const parsed = changed.safeParse(await res.json().catch(() => undefined))
+  return parsed.success ? new FileChangedError(file, parsed.data.version) : new StorageError('folder', WRITE_FAILED)
 }
 
 /** What the page is told about the server: once when it stops, and once when it answers again. */
@@ -204,13 +235,32 @@ const openRequest = (path: string): RequestInit => ({
  */
 export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<typeof opened>): Folder {
   let root = first.root
-  const send = (endpoint: string, file: FileName, message: string, init?: RequestInit) =>
-    server.send(
-      () => server.call(`${endpoint}?${new URLSearchParams({ root, name: file }).toString()}`, init),
-      async () => {
-        root = await server.join(path, message)
-      },
-    )
+  /** Whether the run that the folder talks to now has told a version. Such a run checks the version that a write names. */
+  let checks = false
+  const call = async (endpoint: string, file: FileName, init?: RequestInit) => {
+    const res = await server.call(`${endpoint}?${new URLSearchParams({ root, name: file }).toString()}`, init)
+    if (toldVersion(res) !== undefined) checks = true
+    return res
+  }
+  const attempt = (work: () => Promise<Response>, message: string) =>
+    server.send(work, async () => {
+      checks = false
+      root = await server.join(path, message)
+    })
+  const send = (endpoint: string, file: FileName, message: string, init?: RequestInit) => attempt(() => call(endpoint, file, init), message)
+
+  /**
+   * The answer of a server that checks, made here for one that may be too old to check: undefined when the file is the expected
+   * version. Not exact, because another page can write between this look and the write. A server of 0.2.0 has nothing better.
+   */
+  const look = async (file: FileName, expected: FileVersion | null): Promise<Response | undefined> => {
+    const res = await call('file', file)
+    const missing = res.status === 404 && (await codeOf(res.clone())) === 'missing'
+    if (!res.ok && !missing) return res
+    const found = missing ? null : await versionOf(await res.arrayBuffer())
+    return found === expected ? undefined : new Response(JSON.stringify({ error: 'changed', version: found ?? 'none' }), { status: 412 })
+  }
+
   return {
     name: first.name,
     async permission() {
@@ -234,17 +284,31 @@ export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<
       if (!res.ok) throw await refusal(res, READ_FAILED)
       const bytes = await res.arrayBuffer()
       const stamp: FileStamp = { lastModified: Number(res.headers.get('X-Anatomy-Modified') ?? before.lastModified), size: bytes.byteLength }
-      return { text: new TextDecoder().decode(bytes), stamp, version: await versionOf(bytes) }
+      return { text: new TextDecoder().decode(bytes), stamp, version: toldVersion(res) ?? (await versionOf(bytes)) }
     },
-    async write(file, text) {
-      const res = await send('file', file, WRITE_FAILED, { method: 'PUT', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: text })
-      if (!res.ok) throw await refusal(res, WRITE_FAILED)
-      return { version: await versionOfText(text) }
+    async write(file, text, { ifVersion } = {}) {
+      const version = await versionOfText(text)
+      const headers = { 'Content-Type': 'text/plain; charset=utf-8', ...(ifVersion === undefined ? {} : ifVersionHeader(ifVersion)) }
+      const res = await attempt(async () => {
+        const refused = ifVersion === undefined || checks ? undefined : await look(file, ifVersion)
+        if (refused) return refused
+        const answer = await call('file', file, { method: 'PUT', headers, body: text })
+        // Only a server of 0.2.0 tells no version. Any other answer is not the bridge's, so the text may be nowhere.
+        const told = answer.headers.get(VERSION_HEADER)
+        if (answer.ok && !(answer.status === 204 && (told === null ? !checks : told === version))) throw new Error('Not an answer of the bridge.')
+        return answer
+      }, WRITE_FAILED)
+      if (!res.ok) throw await writeRefusal(res, file)
+      return { version }
     },
-    async remove(file) {
+    async remove(file, { ifVersion }) {
       checkRemove(file)
-      const res = await send('file', file, WRITE_FAILED, { method: 'DELETE' })
-      if (!res.ok) throw await refusal(res, WRITE_FAILED)
+      const res = await attempt(async () => {
+        const answer = await call('file', file, { method: 'DELETE', headers: ifVersionHeader(ifVersion) })
+        if (answer.ok && answer.status !== 204) throw new Error('Not an answer of the bridge.')
+        return answer
+      }, WRITE_FAILED)
+      if (!res.ok) throw await writeRefusal(res, file)
     },
   }
 }

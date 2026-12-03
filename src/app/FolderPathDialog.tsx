@@ -40,7 +40,7 @@ export function FolderPathDialog({ open, done }: { open: OpenPath; done: (folder
     if (busy || path.trim() === '') return
     setBusy(true)
     setFailure(undefined)
-    const result = await open(path)
+    const result = await open(path.trim())
     if (!alive.current) return
     if (typeof result === 'string') {
       setFailure(result)

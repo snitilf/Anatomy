@@ -12,4 +12,9 @@ export interface Bridge {
 /** Whether `Host` names this server: `127.0.0.1` or `localhost` with the port of the socket. */
 export function isOwnHost(req: IncomingMessage): boolean
 
-export function createBridge(): Bridge
+export interface BridgeOptions {
+  /** Turns a launch ticket (32 hex characters) into the path of a folder, once. Without it, no ticket is known. */
+  tickets?: { claim(id: string): Promise<string | undefined> }
+}
+
+export function createBridge(options?: BridgeOptions): Bridge

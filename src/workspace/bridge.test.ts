@@ -2,9 +2,10 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { bridgeFolder, bridgeFolderAccess, bridgeServer, bridgeToken, LINK_MESSAGE, STOPPED_MESSAGE, tokenInPage, type AskPath, type OpenPath } from './bridge'
-import { FILES, FileTooLargeError, parkedFile, readLimit, versionOf, type Folder } from './folder'
+import { copyFile, FileChangedError, FILES, FileTooLargeError, parkedFile, readLimit, versionOf, versionOfText, type FileVersion, type Folder } from './folder'
 
 const TOKEN = 'a'.repeat(64)
+const MINE = await versionOfText('mine')
 
 interface Call {
   url: URL
@@ -408,6 +409,267 @@ describe('a server that restarts', () => {
     await access.pick()
     expect(answers[1]).toBe('stopped')
     expect(server.events.stopped).toHaveBeenCalledTimes(1)
+  })
+})
+
+/**
+ * A server that checks versions, as the real one does, and can be one of 0.2.0, which does not. Each `restart` is a new run.
+ * `lose` makes the answer of the next `PUT` or `DELETE` get lost after the server has done it.
+ */
+function versionedServer(start: Record<string, string> = {}) {
+  const state = { old: false, token: TOKEN, root: 'r'.repeat(32), lose: false }
+  const store = new Map(Object.entries(start))
+  const log: string[] = []
+  const json = (status: number, value: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(value), { status, headers })
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input as string, 'http://127.0.0.1:1')
+    const headers = new Headers(init?.headers)
+    const method = init?.method ?? 'GET'
+    if (!url.pathname.startsWith('/__anatomy/bridge')) {
+      return new Response(`<meta name="anatomy-bridge" content="${state.token}">`, { headers: { 'Content-Type': 'text/html' } })
+    }
+    const named = headers.get('X-Anatomy-If-Version')
+    log.push([method, url.pathname.slice('/__anatomy/bridge/'.length), ...(named === null ? [] : [named])].join(' '))
+    if (headers.get('X-Anatomy-Bridge') !== state.token) return json(403, { error: 'bad-token' })
+    if (url.pathname.endsWith('/open')) return json(200, { root: state.root, name: 'shop' })
+    if (url.searchParams.get('root') !== state.root) return json(404, { error: 'no-root' })
+    const name = url.searchParams.get('name')!
+    const text = store.get(name)
+    const found = text === undefined ? 'none' : await versionOfText(text)
+    const told = (version: string): Record<string, string> => (state.old ? {} : { 'X-Anatomy-Version': version })
+    if (method === 'GET') {
+      if (text === undefined) return json(404, { error: 'missing' })
+      if (url.pathname.endsWith('/stat')) return json(200, { lastModified: 5, size: text.length })
+      return new Response(text, { headers: told(found) })
+    }
+    if (method === 'DELETE' && state.old) return new Response(null, { status: 405 })
+    if (!state.old && named !== null && named !== found && !(method === 'DELETE' && found === 'none')) return json(412, { error: 'changed', version: found })
+    if (method === 'DELETE') store.delete(name)
+    else store.set(name, init?.body as string)
+    if (state.lose) {
+      state.lose = false
+      throw new TypeError('Failed to fetch')
+    }
+    return new Response(null, { status: 204, headers: method === 'PUT' ? told(await versionOfText(init?.body as string)) : {} })
+  }) as typeof fetch
+  const restart = (old: boolean) => Object.assign(state, { old, token: 'b'.repeat(64), root: 's'.repeat(32) })
+  const folder = bridgeFolder(
+    bridgeServer(TOKEN, fetcher, undefined, () => '/'),
+    '/home/me/shop',
+    { root: state.root, name: 'shop' },
+  )
+  return { state, store, log, restart, folder }
+}
+
+describe('the version of a file through the bridge', () => {
+  const changed = async (write: Promise<unknown>) => {
+    const error = await write.then(
+      () => undefined,
+      (e: unknown) => e,
+    )
+    expect(error).toBeInstanceOf(FileChangedError)
+    return (error as FileChangedError).actual
+  }
+
+  /** A server that answers every read with `{}` and every write and removal as told. */
+  const answering = (write: () => Response, read: HeadersInit = {}) => {
+    const methods: string[] = []
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = input as string
+      methods.push(init?.method ?? 'GET')
+      if (path.includes('/stat')) return new Response('{"lastModified":5,"size":2}')
+      if (init?.method === 'PUT' || init?.method === 'DELETE') return write()
+      if (path.includes('/file')) return new Response('{}', { headers: read })
+      return new Response('<!doctype html><title>Another app</title>', { headers: { 'Content-Type': 'text/html' } })
+    }) as typeof fetch
+    return {
+      folder: bridgeFolder(
+        bridgeServer(TOKEN, fetcher, undefined, () => '/'),
+        '/shop',
+        { root: 'r', name: 'shop' },
+      ),
+      methods,
+    }
+  }
+  const saved = (version?: string) => () => new Response(null, { status: 204, headers: version === undefined ? {} : { 'X-Anatomy-Version': version } })
+
+  it('takes the version that the server told, for a read and for a write', async () => {
+    const told = 'c'.repeat(64)
+    const { folder } = answering(saved(await versionOfText('text')), { 'X-Anatomy-Version': told })
+    expect((await folder.read(FILES.layer))!.version).toBe(told)
+    expect(await folder.write(FILES.layer, 'text')).toEqual({ version: await versionOfText('text') })
+  })
+
+  it.each(['', 'none', 'c'.repeat(63), 'C'.repeat(64)])('computes the version of a read itself when the server tells %j', async (told) => {
+    const { folder } = answering(saved(), { 'X-Anatomy-Version': told })
+    expect((await folder.read(FILES.layer))!.version).toBe(await versionOfText('{}'))
+  })
+
+  it.each<[string, () => Response]>([
+    ['a page of another app', () => new Response('<!doctype html>', { status: 200, headers: { 'Content-Type': 'text/html' } })],
+    ['200 and the right version', () => new Response('', { status: 200, headers: { 'X-Anatomy-Version': MINE } })],
+    ['201', () => new Response('', { status: 201 })],
+    ['the version of another text', saved('d'.repeat(64))],
+    ['a version that is not one', saved('none')],
+    ['an empty version', saved('')],
+  ])('never takes %s as a write that worked', async (_, answer) => {
+    const text = 'mine'
+    const copy = copyFile(MINE)
+    for (const write of [
+      (folder: Folder) => folder.write(FILES.layer, text),
+      (folder: Folder) => folder.write(copy, text),
+      async (folder: Folder) => folder.write(FILES.layer, text, { ifVersion: await versionOfText('{}') }),
+    ]) {
+      await expect(write(answering(answer).folder)).rejects.toMatchObject({ kind: 'stopped' })
+    }
+  })
+
+  it('never takes another 2xx answer as a removal that worked', async () => {
+    for (const status of [200, 201, 202]) {
+      const { folder } = answering(() => new Response('', { status }))
+      await expect(folder.remove(parkedFile('shop'), { ifVersion: 'a'.repeat(64) as FileVersion }), String(status)).rejects.toMatchObject({ kind: 'stopped' })
+    }
+  })
+
+  it('needs the version from a server that told one before', async () => {
+    const { folder } = answering(saved(), { 'X-Anatomy-Version': 'c'.repeat(64) })
+    await folder.read(FILES.layer)
+    await expect(folder.write(FILES.layer, 'mine')).rejects.toMatchObject({ kind: 'stopped' })
+  })
+
+  it.each([
+    [500, 'io'],
+    [413, 'too-large'],
+    [403, 'forbidden'],
+    [404, 'not-found'],
+    [400, 'bad-name'],
+  ])('writes nothing on a server of 0.2.0 when the look at the file fails with %s %s', async (status, code) => {
+    for (const ifVersion of [null, await versionOfText('{}')]) {
+      const methods: string[] = []
+      const fetcher = (async (_: RequestInfo | URL, init?: RequestInit) => {
+        methods.push(init?.method ?? 'GET')
+        return init?.method === 'PUT' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: code }), { status })
+      }) as typeof fetch
+      const folder = bridgeFolder(
+        bridgeServer(TOKEN, fetcher, undefined, () => '/'),
+        '/shop',
+        { root: 'r', name: 'shop' },
+      )
+      await expect(folder.write(FILES.layer, 'mine', { ifVersion })).rejects.toMatchObject({ kind: 'folder' })
+      expect(methods).toEqual(['GET'])
+    }
+  })
+
+  it('names the version it replaces, and none for a file that must not be there', async () => {
+    const { folder, log } = versionedServer({ [FILES.layer]: 'one' })
+    const { version } = (await folder.read(FILES.layer))!
+    await folder.write(FILES.layer, 'two', { ifVersion: version })
+    await folder.write(FILES.feedback, 'f', { ifVersion: null })
+    await folder.write(FILES.feedback, 'g')
+    expect(log.filter((line) => line.startsWith('PUT'))).toEqual([`PUT file ${version}`, 'PUT file none', 'PUT file'])
+  })
+
+  it('rejects with the version on disk when the file changed, and with null when it is gone', async () => {
+    const { folder, store } = versionedServer({ [FILES.layer]: 'one' })
+    const { version } = (await folder.read(FILES.layer))!
+    store.set(FILES.layer, 'theirs')
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: version }))).toBe(await versionOfText('theirs'))
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: null }))).toBe(await versionOfText('theirs'))
+    expect(store.get(FILES.layer)).toBe('theirs')
+    store.delete(FILES.layer)
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: version }))).toBeNull()
+  })
+
+  it.each([
+    ['another code', { error: 'other', version: 'a'.repeat(64) }],
+    ['no version', { error: 'changed' }],
+    ['a version that is not one', { error: 'changed', version: 'x' }],
+    ['no JSON', undefined],
+  ])('takes a 412 with %s as a folder that could not be written', async (_, body) => {
+    const fetcher = (async () => new Response(body ? JSON.stringify(body) : 'nope', { status: 412 })) as typeof fetch
+    const folder = bridgeFolder(bridgeServer(TOKEN, fetcher), '/shop', { root: 'r', name: 'shop' })
+    await expect(folder.remove(parkedFile('shop'), { ifVersion: 'a'.repeat(64) as FileVersion })).rejects.toMatchObject({ kind: 'folder' })
+  })
+
+  it('removes a parked layer only when it is the named version', async () => {
+    const name = parkedFile('shop')
+    const { folder, store, log } = versionedServer({ [name]: 'notes' })
+    expect(await changed(folder.remove(name, { ifVersion: await versionOfText('other') }))).toBe(await versionOfText('notes'))
+    expect(store.has(name)).toBe(true)
+    await folder.remove(name, { ifVersion: await versionOfText('notes') })
+    expect(store.has(name)).toBe(false)
+    await folder.remove(name, { ifVersion: await versionOfText('notes') })
+    expect(log[1]).toBe(`DELETE file ${await versionOfText('notes')}`)
+  })
+
+  it('joins a server that restarted, and names the same version again', async () => {
+    const { folder, store, log, restart } = versionedServer({ [FILES.layer]: 'one', [parkedFile('shop')]: 'notes' })
+    const { version } = (await folder.read(FILES.layer))!
+    restart(false)
+    store.set(FILES.layer, 'theirs')
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: version }))).toBe(await versionOfText('theirs'))
+    expect(store.get(FILES.layer)).toBe('theirs')
+    await folder.remove(parkedFile('shop'), { ifVersion: await versionOfText('notes') })
+    expect(store.has(parkedFile('shop'))).toBe(false)
+    expect(log.filter((line) => line.startsWith('PUT'))[0]).toBe(`PUT file ${version}`)
+  })
+
+  it('tells by the version on disk that its own text is there, when the answer to the write was lost', async () => {
+    const { folder, state, store } = versionedServer({ [FILES.layer]: 'one' })
+    const { version } = (await folder.read(FILES.layer))!
+    state.lose = true
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: version }))).toBe(await versionOfText('mine'))
+    expect(store.get(FILES.layer)).toBe('mine')
+  })
+
+  it('takes a lost answer to a removal as done', async () => {
+    const name = parkedFile('shop')
+    const { folder, state, store } = versionedServer({ [name]: 'notes' })
+    state.lose = true
+    await folder.remove(name, { ifVersion: await versionOfText('notes') })
+    expect(store.has(name)).toBe(false)
+  })
+
+  it('compares the file itself for a server of 0.2.0, which checks nothing', async () => {
+    const { folder, state, store } = versionedServer({ [FILES.layer]: 'one' })
+    state.old = true
+    const { version } = (await folder.read(FILES.layer))!
+    expect(version).toBe(await versionOfText('one'))
+    expect(await folder.write(FILES.layer, 'two', { ifVersion: version })).toEqual({ version: await versionOfText('two') })
+    store.set(FILES.layer, 'theirs')
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: await versionOfText('two') }))).toBe(await versionOfText('theirs'))
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: null }))).toBe(await versionOfText('theirs'))
+    expect(store.get(FILES.layer)).toBe('theirs')
+    store.delete(FILES.layer)
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: version }))).toBeNull()
+    expect(store.has(FILES.layer)).toBe(false)
+    await folder.write(FILES.layer, 'mine', { ifVersion: null })
+    expect(store.get(FILES.layer)).toBe('mine')
+  })
+
+  it('compares the file itself when the server becomes one of 0.2.0 between the read and the write', async () => {
+    const { folder, store, restart } = versionedServer({ [FILES.layer]: 'one' })
+    const { version } = (await folder.read(FILES.layer))!
+    restart(true)
+    store.set(FILES.layer, 'theirs')
+    expect(await changed(folder.write(FILES.layer, 'mine', { ifVersion: version }))).toBe(await versionOfText('theirs'))
+    expect(store.get(FILES.layer)).toBe('theirs')
+  })
+
+  it('asks a server that checks for nothing more than the write', async () => {
+    const { folder, log } = versionedServer({ [FILES.layer]: 'one' })
+    const { version } = (await folder.read(FILES.layer))!
+    log.length = 0
+    await folder.write(FILES.layer, 'two', { ifVersion: version })
+    expect(log).toEqual([`PUT file ${version}`])
+  })
+
+  it('keeps a parked layer when a server of 0.2.0 cannot remove it', async () => {
+    const name = parkedFile('shop')
+    const { folder, state, store } = versionedServer({ [name]: 'notes' })
+    state.old = true
+    await expect(folder.remove(name, { ifVersion: await versionOfText('notes') })).rejects.toMatchObject({ kind: 'folder' })
+    expect(store.get(name)).toBe('notes')
   })
 })
 
