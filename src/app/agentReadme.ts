@@ -23,7 +23,7 @@ A board explains a plan, feature, or project as 6 to 12 parts, the connections b
 In the file, a part is a \`component\` and a connection is a \`relationship\`.
 The user sends marks back in \`.anatomy/feedback.json\`, and you answer them in the next revision of the board.
 The user sees this board in Anatomy.
-If it is not open, tell the user to run anatomy in this folder.
+If it is not open, tell the user to run \`anatomy\` in this folder.
 
 This file holds the rules that you must always keep.
 The details are in topics: short files in \`.anatomy/guide/\`.

@@ -1,5 +1,5 @@
 {
-  "readme": { "characters": 6406, "tokens": 1602 },
+  "readme": { "characters": 6408, "tokens": 1602 },
   "hardCap": { "characters": 8000, "tokens": 2000 },
   "allowedGrowth": 0.05,
   "cli": {
