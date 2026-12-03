@@ -1576,7 +1576,7 @@ describe('a layer file that somebody else writes', () => {
 
     it('does not go on with an answer that another open has overtaken', async () => {
       const there = await unsaved()
-      click('Open example')
+      click('Start screen')
       await waitFor(() => expect(question()).not.toBeNull())
       there.access.pick = async () => there.second
       // The folder that the user picked last still saves.
@@ -1592,12 +1592,35 @@ describe('a layer file that somebody else writes', () => {
     it('tries the save of the board that the user left no more', async () => {
       const there = await unsaved()
       click('Open example')
-      await leaveAnyway()
-      await other()
+      await waitFor(() => expect(question()).not.toBeNull())
       const write = vi.spyOn(there.folder, 'write')
+      answer('Leave without saving')
+      await other()
       await addNote('on the example')
       await saved()
       expect(write).not.toHaveBeenCalled()
+    })
+
+    it('stays when what overtook the leaving could not be opened', async () => {
+      const { folder, access } = await page()
+      const gate = gated()
+      const working = folder.write.bind(folder)
+      vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+        await gate.promise
+        return working(name, text, options)
+      })
+      await addNote('slow')
+      click('Start screen')
+      const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
+      vi.spyOn(second, 'read').mockRejectedValue(new Error('no disk'))
+      access.pick = async () => second
+      click('Pick again')
+      await act(() => new Promise((resolve) => setTimeout(resolve)))
+      gate.resolve()
+      await waitFor(() => expect(second.read).toHaveBeenCalled())
+      await saved()
+      await opened()
+      expect(onPage('slow')).not.toBeNull()
     })
 
     it('keeps the save that failed after its board left, when the next one is left too', async () => {
@@ -1628,7 +1651,8 @@ describe('a layer file that somebody else writes', () => {
         const there = await unsaved()
         await there.folder.write(FILES.board, otherBoard.replace('"revision":1', '"revision":2'))
         await act(() => vi.advanceTimersByTimeAsync(6100))
-        click('Start screen')
+        there.access.pick = async () => there.second
+        click('Pick again')
         await waitFor(() => expect(question()).not.toBeNull())
         answer('Stay')
         there.heal()
