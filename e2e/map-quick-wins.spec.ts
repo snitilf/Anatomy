@@ -21,7 +21,7 @@ interface Box {
 const WINDOWS = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
-  { width: 390, height: 844 },
+  { width: 640, height: 480 },
 ]
 
 /** Moves one card, so that Tidy layout has something to put back. */
