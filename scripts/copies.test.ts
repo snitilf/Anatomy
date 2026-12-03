@@ -182,7 +182,48 @@ describe('a copy of a layer', () => {
   it('never reads a board ID that the text inherits', async () => {
     const s = setup()
     await s.keep('{"__proto__":{"boardId":"shop","notes":[]},"constructor":{"boardId":"shop"}}')
+    const proto = Object.prototype as Record<string, unknown>
+    proto.boardId = BOARD
+    try {
+      await s.keep('{}')
+    } finally {
+      delete proto.boardId
+    }
     expect(existsSync(join(s.home, 'copies'))).toBe(false)
+  })
+
+  it('is on the disk before it takes the place of the one before it', async () => {
+    const s = setup()
+    const steps: string[] = []
+    const open = vi.mocked(fsPromises.open).getMockImplementation()!
+    const rename = vi.mocked(fsPromises.rename).getMockImplementation()!
+    vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
+      const handle = await open(...args)
+      const sync = handle.sync.bind(handle)
+      if (String(args[0]).includes('.latest.json.')) vi.spyOn(handle, 'sync').mockImplementation(async () => (await sync(), void steps.push('sync')))
+      return handle
+    })
+    vi.mocked(fsPromises.rename).mockImplementation(async (from, to) => {
+      if (String(to) === s.latest) steps.push('rename')
+      return rename(from, to)
+    })
+    try {
+      await s.keep(layer())
+    } finally {
+      vi.mocked(fsPromises.open).mockImplementation(open)
+      vi.mocked(fsPromises.rename).mockImplementation(rename)
+    }
+    expect(steps).toEqual(['sync', 'rename'])
+  })
+
+  it('is made after the caller had time to answer', async () => {
+    const s = setup()
+    const parse = vi.spyOn(JSON, 'parse')
+    const done = s.keep(layer())
+    for (let n = 0; n < 100; n++) await Promise.resolve()
+    expect(parse).not.toHaveBeenCalled()
+    await done
+    expect(parse).toHaveBeenCalled()
   })
 
   it('is one for each folder: a folder whose name ends with a space is another folder', async () => {
@@ -270,6 +311,20 @@ describe('dated copies', () => {
     }
     expect(s.texts().slice(-3)).toEqual([step(41), step(42), step(43)])
     expect(s.dated()).toHaveLength(30)
+  })
+
+  it('come once when a clock goes back, and then with the spacing again', async () => {
+    const s = setup()
+    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
+    await s.keep(step(0))
+    s.at.now += MINUTE
+    await s.keep(step(1))
+    s.at.now -= 60 * MINUTE
+    for (let n = 2; n < 6; n++) {
+      await s.keep(step(n))
+      s.at.now += 1
+    }
+    expect(s.texts()).toEqual([step(0), step(1), step(5)])
   })
 
   it('are not made of the same text again', async () => {
@@ -369,6 +424,10 @@ describe('a save that drops an item', () => {
       { archive: [{ type: 'note', item: [] }] },
       { archive: [{ id: 'note-aaaaaa' }] },
     ]
+    const twice = setup()
+    await twice.keep(layer())
+    for (const label of ['a', 'b', 'c']) await twice.keep(layer({ links: [{ label }] }))
+    expect(twice.dated()).toHaveLength(3)
     for (const work of odd) {
       const s = setup()
       await s.keep(layer())
@@ -380,6 +439,18 @@ describe('a save that drops an item', () => {
       expect(s.texts().slice(-2), JSON.stringify(work)).toEqual([layer(work), layer({ notes: withIds('note-aaaaaa') })])
       expect(s.said).toEqual([])
     }
+  })
+
+  it('keeps an old copy that is over the size limit, without reading it', async () => {
+    const s = setup()
+    await s.keep(layer())
+    await s.keep(layer({ notes: withIds('note-aaaaaa') }))
+    writeFileSync(s.latest, layer({ notes: [{ id: 'note-bbbbbb', text: 'x'.repeat(16_000_000) }] }))
+    await s.keep(layer())
+    expect(s.dated()).toHaveLength(2)
+    expect(s.texts()[1]).toContain('note-bbbbbb')
+    // It is not offered, because the page could not open it.
+    expect(await s.store.list(s.root, BOARD)).toHaveLength(2)
   })
 
   it('keeps an old copy that is no JSON, and leaves an empty one of a crash', async () => {
@@ -511,10 +582,30 @@ describe('a copy that fails', () => {
     const texts = ['note-aaaaaa', 'note-bbbbbb', 'note-cccccc'].map((id) => layer({ notes: withIds(id) }))
     await Promise.all(texts.map((text) => store.keep(s.root, Buffer.from(text))))
     expect(s.names()).toEqual([])
-    await expect(store.list(s.root, BOARD)).rejects.toThrow('busy')
+    await expect(store.list(`${s.root}-other`, BOARD)).rejects.toThrow('busy')
     vi.mocked(fsPromises.open).mockImplementation(open)
+    vi.mocked(fsPromises.open).mockClear()
     free()
     await vi.waitFor(() => expect(s.texts()).toEqual(texts))
+    // A question that was given up is not asked later: only the second and the third copy look at the path file.
+    await store.read(BOARD, '0'.repeat(32))
+    expect(
+      vi
+        .mocked(fsPromises.open)
+        .mock.calls.map(([path]) => String(path))
+        .filter((path) => path.endsWith('.folder.json')),
+    ).toHaveLength(2)
+  })
+
+  it('does not stop the next ones', async () => {
+    if (!posix || process.getuid?.() === 0) return
+    const s = setup()
+    await s.keep(layer())
+    chmodSync(s.dir, 0o000)
+    await expect(s.store.list(s.root, BOARD)).rejects.toThrow('EACCES')
+    chmodSync(s.dir, 0o700)
+    await s.keep(layer({ notes: withIds('note-aaaaaa') }))
+    expect(await s.store.list(s.root, BOARD)).toHaveLength(2)
   })
 
   it('holds no more than 64 MB of text behind a hung disk, and drops the oldest', async () => {
@@ -615,6 +706,13 @@ describe('what is not a copy of this user', () => {
     await s.keep(layer())
     vi.spyOn(process as Required<Pick<typeof process, 'getuid'>>, 'getuid').mockReturnValue((process.getuid?.() ?? 0) + 1)
     expect(await s.store.list(s.root, BOARD)).toEqual([])
+    vi.restoreAllMocks()
+    // The folders are of this user, and only the file is of another.
+    const own = process.getuid!()
+    const getuid = vi.spyOn(process as Required<Pick<typeof process, 'getuid'>>, 'getuid').mockReturnValue(own + 1)
+    for (let n = 0; n < 3; n++) getuid.mockReturnValueOnce(own)
+    expect(await s.store.list(s.root, BOARD)).toEqual([])
+    expect(getuid).toHaveBeenCalledTimes(4)
   })
 
   it('temporary files that a crash left go when they are old, and a young one stays', async () => {
@@ -674,6 +772,25 @@ describe('the list', () => {
     expect(await s.store.list(s.root, 'nothing')).toEqual([])
   })
 
+  it('has the other folders by time, whatever their names', async () => {
+    const s = setup()
+    const others = Array.from({ length: 12 }, () => fresh('project'))
+    for (const other of others) {
+      await s.keep(layer(), other)
+      s.at.now += MINUTE
+    }
+    expect((await s.store.list(s.root, BOARD)).map((copy) => copy.folder)).toEqual(others.toReversed())
+  })
+
+  it('has the exact time of every save', async () => {
+    const s = setup()
+    for (let n = 0; n < 60; n++) {
+      s.at.now += 7
+      await s.keep(layer({ notes: withIds(`note-aaaa${10 + n}`) }))
+      expect((await s.store.list(s.root, BOARD))[0]).toMatchObject({ savedAt: new Date(s.at.now).toISOString() })
+    }
+  })
+
   it('has the copies of a folder that is gone, with its old path', async () => {
     const s = setup()
     const gone = fresh('project')
@@ -702,6 +819,10 @@ describe('the list', () => {
       writeFileSync(file, text, { mode: 0o600 })
       expect(await s.store.list(s.root, BOARD), text).toEqual([])
     }
+    const relative = keyOf('relative/path')
+    writeFileSync(join(s.dir, `${relative}.folder.json`), JSON.stringify({ path: 'relative/path' }), { mode: 0o600 })
+    writeFileSync(join(s.dir, `${relative}.latest.json`), layer(), { mode: 0o600 })
+    expect(await s.store.list(s.root, BOARD)).toEqual([])
     // The next save in that folder writes it again, also when the text is the same.
     await s.keep(layer(), other)
     expect(await s.store.list(s.root, BOARD)).toMatchObject([{ folder: other }])

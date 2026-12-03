@@ -1,0 +1,316 @@
+// Safety copies of the user's layers in the app data folder, so a note outlives `git clean -fdx`. They are copies only: the working
+// file is in the project, and nothing here is needed to open it. The decision is ADR 0013.
+// Plain Node, no packages, no top-level side effect. Every rule has a test in `scripts/copies.test.ts`.
+import { createHash, randomBytes } from 'node:crypto'
+import { constants } from 'node:fs'
+import { chmod, lstat, open, readdir, rename, rm, unlink, utimes } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
+import { ensurePrivateFolder, hasNoMode, isOwn, isPrivateFolder, readPrivate, removeOld } from './home.mjs'
+
+const SPACING_MS = 10 * 60_000
+const MAX_DATED = 30
+const MAX_LISTED_HERE = 5
+/** The most bytes of one copy: the size limit of a layer. */
+const MAX_BYTES = 16_000_000
+const MAX_PATH_FILE_BYTES = 65_536
+const WAIT_MS = 10_000
+/** The most bytes of text that wait for a disk that hangs. Above it, the oldest go. */
+const MAX_WAITING_BYTES = 64_000_000
+const OTHERS_WRITE = 0o022
+/** The rule of the bridge for a board ID, kept here too: this file makes a path of it and does not rely on its caller. */
+const BOARD_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const MAX_BOARD_ID_LENGTH = 64
+/** `<folder key>.latest.json`, or `<folder key>.<number>.<time of the save>.json`. A higher number was kept later, whatever the clock said. */
+const COPY_NAME = /^([0-9a-f]{16})\.(?:latest|(\d{6,15})\.(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z))\.json$/
+const LEFTOVER = /^[0-9a-f]{16}\.(?:latest|folder)\.json\.[0-9a-f]{16}\.tmp$/
+const MAX_LEFTOVER_AGE_MS = 5 * 60_000
+/** The last time that `toISOString` writes with a year of 4 digits. */
+const MAX_TIME = Date.UTC(9999, 11, 31, 23, 59, 59, 999)
+
+const isBoardId = (value) => typeof value === 'string' && value.length <= MAX_BOARD_ID_LENGTH && BOARD_ID.test(value)
+const sha256 = (text) => createHash('sha256').update(text).digest('hex')
+const keyOf = (rootPath) => sha256(rootPath).slice(0, 16)
+/** The ID goes with the save and not with the file, so it stays when the latest copy becomes a dated one. */
+const idOf = (boardId, key, savedAt) => sha256(`${boardId}/${key}/${savedAt}`).slice(0, 32)
+
+/** One field of a value from a file. Never an inherited one. */
+const own = (value, field) => (typeof value === 'object' && value !== null && Object.hasOwn(value, field) ? value[field] : undefined)
+
+function parse(text) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+const isMissing = (error) => error?.code === 'ENOENT'
+const lstatOrUndefined = (path) =>
+  lstat(path).catch((error) => {
+    if (isMissing(error)) return undefined
+    throw error
+  })
+
+/** A plain file of this user with one name. */
+const isOwnFile = (info) => info.isFile() && info.nlink === 1 && isOwn(info)
+const isReadable = (info) => isOwnFile(info) && hasNoMode(info, OTHERS_WRITE) && info.size > 0 && info.size <= MAX_BYTES
+
+/** The time of a save, from the time of its file. Not every file system keeps a part of a millisecond. */
+function timeOf(info) {
+  const time = Math.round(info.mtimeMs)
+  return time >= 0 && time <= MAX_TIME ? time : 0
+}
+
+const timeInName = (time) => new Date(time).toISOString().replaceAll(':', '-')
+const timeFromName = (text) => Date.parse(text.replace(/T(\d\d)-(\d\d)-/, 'T$1:$2:'))
+
+/**
+ * The IDs of the user's items in a layer, or undefined when they cannot be read. Nothing but IDs is looked at. A layer is data that
+ * another program may have written, so every part of it may have another form.
+ */
+function itemIds(layer) {
+  if (typeof layer !== 'object' || layer === null) return undefined
+  const ids = new Set()
+  const take = (id) => {
+    ids.add(id)
+    return typeof id === 'string'
+  }
+  for (const name of ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive']) {
+    const list = own(layer, name)
+    if (list === undefined) continue
+    if (!Array.isArray(list)) return undefined
+    if (!list.every((item) => take(own(name === 'archive' ? own(item, 'item') : item, 'id')))) return undefined
+  }
+  return ids
+}
+
+/** Whether a layer no longer holds an item that the text before it holds. What cannot be read may have held one. */
+function dropsItems(textBefore, layer) {
+  const before = itemIds(parse(textBefore))
+  const after = itemIds(layer)
+  return before === undefined || after === undefined || !before.isSubsetOf(after)
+}
+
+async function syncFolder(dir) {
+  try {
+    const handle = await open(dir, constants.O_RDONLY)
+    try {
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    // Windows cannot open a folder, and some file systems refuse the sync.
+  }
+}
+
+/**
+ * Writes a file for this user only, whole or not at all, with the time of the save. `beforeRename` runs when the bytes are on disk,
+ * and nothing is replaced when it throws. A link at the path is replaced and never followed.
+ */
+async function writeWhole(path, bytes, time, beforeRename) {
+  const temporary = `${path}.${randomBytes(8).toString('hex')}.tmp`
+  try {
+    const handle = await open(temporary, 'wx', 0o600)
+    try {
+      await handle.writeFile(bytes)
+      await handle.utimes(new Date(time), new Date(time))
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+    await beforeRename?.()
+    await rename(temporary, path)
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => undefined)
+    throw error
+  }
+}
+
+/** The dated copies of each folder of a board, the last one kept first. */
+async function datedCopies(dir) {
+  const folders = new Map()
+  for (const name of await readdir(dir)) {
+    const [, key, number, time] = COPY_NAME.exec(name) ?? []
+    if (key === undefined) continue
+    if (!folders.has(key)) folders.set(key, [])
+    const savedAt = number === undefined ? undefined : timeFromName(time)
+    if (Number.isFinite(savedAt)) folders.get(key).push({ name, number: Number(number), savedAt })
+  }
+  for (const dated of folders.values()) dated.sort((a, b) => b.number - a.number)
+  return folders
+}
+
+/**
+ * Runs works one after the other. So one disk that hangs holds one work and not every thread of the server, and a list has the save
+ * before it. A caller waits for a limited time: `late` gives its answer then.
+ */
+function line(waitMs) {
+  let last = Promise.resolve()
+  return (work, late) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => late(resolve, reject), waitMs)
+      const turn = last.then(work).finally(() => clearTimeout(timer))
+      turn.then(resolve, reject)
+      last = turn.catch(() => undefined)
+    })
+}
+
+export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {}) {
+  const top = join(homeDir, 'copies')
+  const inLine = line(waitMs)
+  /** The texts that wait for their turn, the oldest first. */
+  const waiting = new Set()
+  let logged = false
+
+  function failed(error) {
+    if (logged) return
+    logged = true
+    try {
+      log?.(`A safety copy could not be kept. Saving in the project is not affected. ${error instanceof Error ? error.message : String(error)}`)
+    } catch {
+      // A copy that fails never fails anything else, and neither does its log.
+    }
+  }
+
+  async function writePath(dir, key, rootPath) {
+    const file = join(dir, `${key}.folder.json`)
+    const text = JSON.stringify({ path: rootPath })
+    if ((await readPrivate(file, MAX_PATH_FILE_BYTES, 0o077)) !== text) await writeWhole(file, text, now())
+  }
+
+  /** The path that a key stands for. The file is believed only when the key is the hash of its path. */
+  async function pathOf(dir, key) {
+    const path = own(parse(await readPrivate(join(dir, `${key}.folder.json`), MAX_PATH_FILE_BYTES, OTHERS_WRITE)), 'path')
+    return typeof path === 'string' && isAbsolute(path) && keyOf(path) === key ? path : undefined
+  }
+
+  async function keepNow(rootPath, bytes) {
+    const text = bytes.toString('utf8')
+    const layer = parse(text)
+    const boardId = own(layer, 'boardId')
+    if (!isBoardId(boardId)) return
+    const dir = join(top, boardId)
+    for (const folder of [homeDir, top, dir]) await ensurePrivateFolder(folder)
+    const key = keyOf(rootPath)
+    await writePath(dir, key, rootPath)
+
+    const latest = join(dir, `${key}.latest.json`)
+    const found = await lstatOrUndefined(latest)
+    // Anything but a plain file of this user is not a copy, and is replaced.
+    const before = found && isOwnFile(found) && found.size > 0 ? found : undefined
+    if (before && !hasNoMode(before, 0o077)) await chmod(latest, 0o600)
+    const textBefore = before && (await readPrivate(latest, MAX_BYTES + 1, 0o077))
+    if (textBefore === text) return
+
+    const dated = (await datedCopies(dir)).get(key) ?? []
+    const taken = new Set(dated.map((copy) => copy.savedAt))
+    if (before) taken.add(timeOf(before))
+    let savedAt = Math.min(Math.max(now(), 0), MAX_TIME)
+    while (taken.has(savedAt)) savedAt += 1
+
+    await writeWhole(latest, bytes, savedAt, async () => {
+      if (!before) return
+      const drops = textBefore === undefined || dropsItems(textBefore, layer)
+      if (!drops && !(await isDue(dir, dated))) return
+      const number = (dated[0]?.number ?? 0) + 1
+      const name = `${key}.${String(number).padStart(6, '0')}.${timeInName(timeOf(before))}.json`
+      await rename(latest, join(dir, name))
+      dated.unshift({ name, number, savedAt: timeOf(before) })
+      // The time of the save is in the name, and the time of the file says when it was kept.
+      await utimes(join(dir, name), new Date(now()), new Date(now()))
+    })
+    await syncFolder(dir)
+    for (const { name } of dated.slice(MAX_DATED)) await unlink(join(dir, name)).catch(() => undefined)
+    await removeOld(dir, LEFTOVER, MAX_LEFTOVER_AGE_MS)
+  }
+
+  /** Whether the last dated copy was kept 10 minutes ago or more. A clock that went back also makes it due, once. */
+  async function isDue(dir, [last]) {
+    const info = last && (await lstatOrUndefined(join(dir, last.name)))
+    return !info || Math.abs(now() - Math.round(info.mtimeMs)) >= SPACING_MS
+  }
+
+  /** Every copy of a board that can be read, by folder: the latest one first, then the dated ones. */
+  async function copiesOf(boardId) {
+    const copies = new Map()
+    if (!isBoardId(boardId)) return { dir: '', copies }
+    const dir = join(top, boardId)
+    for (const folder of [homeDir, top, dir]) if (!(await isPrivateFolder(folder))) return { dir, copies }
+    for (const [key, dated] of await datedCopies(dir)) {
+      const found = []
+      for (const { name, savedAt } of [{ name: `${key}.latest.json` }, ...dated]) {
+        const path = join(dir, name)
+        const info = await lstatOrUndefined(path)
+        if (!info || !isReadable(info)) continue
+        const time = savedAt ?? timeOf(info)
+        found.push({ path, id: idOf(boardId, key, time), savedAt: time })
+      }
+      copies.set(key, found)
+    }
+    return { dir, copies }
+  }
+
+  async function listNow(rootPath, boardId) {
+    const here = keyOf(rootPath)
+    const { dir, copies } = await copiesOf(boardId)
+    const mine = []
+    const others = []
+    for (const [key, found] of copies) {
+      const folder = key === here ? rootPath : await pathOf(dir, key)
+      if (folder === undefined) continue
+      const offered = found.slice(0, key === here ? MAX_LISTED_HERE : 1).map(({ id, savedAt }) => ({ id, folder, here: key === here, savedAt }))
+      ;(key === here ? mine : others).push(...offered)
+    }
+    others.sort((a, b) => b.savedAt - a.savedAt)
+    return [...mine, ...others].map((copy) => ({ ...copy, savedAt: new Date(copy.savedAt).toISOString() }))
+  }
+
+  async function readNow(boardId, id) {
+    const { copies } = await copiesOf(boardId)
+    const copy = [...copies.values()].flat().find((found) => found.id === id)
+    return copy && (await readPrivate(copy.path, MAX_BYTES + 1, OTHERS_WRITE))
+  }
+
+  /** A question that waited too long is not asked any more. */
+  function ask(question) {
+    let late = false
+    return inLine(
+      () => (late ? undefined : question()),
+      (_resolve, reject) => {
+        late = true
+        reject(new Error('The safety copies are busy.'))
+      },
+    )
+  }
+
+  return {
+    keep(rootPath, bytes) {
+      const entry = { bytes }
+      waiting.add(entry)
+      let held = 0
+      for (const { bytes: text } of waiting) held += text.length
+      for (const oldest of waiting) {
+        if (held <= MAX_WAITING_BYTES) break
+        held -= oldest.bytes.length
+        waiting.delete(oldest)
+        oldest.bytes = undefined
+        failed(new Error('The disk is too slow.'))
+      }
+      const work = async () => {
+        waiting.delete(entry)
+        // The answer to the save goes out first.
+        await new Promise((resolve) => setImmediate(resolve))
+        try {
+          if (entry.bytes) await keepNow(rootPath, entry.bytes)
+        } catch (error) {
+          failed(error)
+        }
+        entry.bytes = undefined
+      }
+      return inLine(work, (resolve) => resolve(undefined))
+    },
+    list: (rootPath, boardId) => ask(() => listNow(rootPath, boardId)),
+    read: (boardId, id) => ask(() => readNow(boardId, id)),
+  }
+}
