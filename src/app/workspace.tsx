@@ -4,12 +4,13 @@ import type { Board } from '../board/schema'
 import { parseBoard, type BoardProblem } from '../board/validate'
 import { LESSON_IDS } from '../lessons/catalog'
 import { makeExport, serializeExport } from '../layer/files'
-import { emptyLayer, hasUserWork, serializeLayer, type Layer } from '../layer/model'
+import { emptyLayer, hasUserWork, type Layer } from '../layer/model'
 import { diffBoards } from '../layer/diff'
 import { readLayer } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
-import { detectFolderAccess, FILES, FileTooLargeError, type FileName, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
+import { detectFolderAccess, FILES, FileTooLargeError, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
 import type { AskPath, BridgeEvents, OpenPath } from '../workspace/bridge'
+import { LayerSaveError, openLayerFile, saveLayerFile, writeKept, type LayerFileState } from '../workspace/layerFile'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
 import { untilReady } from '../workspace/untilReady'
 import { watchBoard } from '../workspace/watch'
@@ -17,6 +18,7 @@ import { writeAgentFiles } from './agentFiles'
 import { downloadText } from './download'
 import { FolderPathDialog } from './FolderPathDialog'
 import { openFromText } from './openFile'
+import { startSource } from './startup'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { isExampleBoard } from './examples'
 import { unsavedWork, WorkspaceContext, type BoardOrigin, type FileChoice, type FolderStatus, type SaveState, type WorkspaceApi } from './workspaceContext'
@@ -30,14 +32,6 @@ interface Job {
   layer: Layer
 }
 
-/** What the page knows about `layer.json` in a folder. */
-interface LayerFile {
-  /** The text it last read or wrote. Undefined when there was no file. */
-  knownText: string | undefined
-  /** True after a write that failed. Until one is confirmed, the file may have changed without the page. */
-  doubt: boolean
-}
-
 /** What was last confirmed as written. The toolbar says "saved" when it matches the state. */
 interface Persisted {
   sink: Sink
@@ -49,9 +43,6 @@ const BROWSER: Sink = { kind: 'browser' }
 
 /** Said once when the server of the folder bridge stops answering. It goes by itself when the server is back. */
 const STOPPED_NOTICE = 'Anatomy stopped. Start it again and keep this page open.'
-
-/** Said once when a save found another version of the layer file in the folder. */
-const CHANGED_NOTICE = `${FILES.layer} changed on disk. The other version is in ${FILES.layerBackup}.`
 
 /** Passes on what the bridge says about its server. The access that speaks is made before the page can listen. */
 function bridgeNews(): BridgeEvents & { listen: (to: BridgeEvents) => () => void } {
@@ -101,67 +92,6 @@ function asStorageError(error: unknown): StorageError {
 }
 
 /**
- * Reads the user layer from the folder. A file that cannot be used is kept as a backup and an empty layer starts. A file
- * from a later version opens without the fields this version does not know, and the whole file is kept as a backup, since
- * the next save leaves those fields out.
- */
-async function readFolderLayer(folder: Folder, board: Board): Promise<{ layer: Layer; text: string | undefined; backedUp: boolean; keptNewer?: boolean }> {
-  const file = await folder.read(FILES.layer)
-  if (!file) return { layer: emptyLayer(board.id), text: undefined, backedUp: false }
-  let result
-  try {
-    result = readLayer(JSON.parse(file.text), board)
-  } catch {
-    result = undefined
-  }
-  if (result?.ok && result.layer.boardId === board.id) {
-    if (!result.dropped) return { layer: result.layer, text: file.text, backedUp: false }
-    await folder.write(FILES.layerBackup, file.text)
-    return { layer: result.layer, text: file.text, backedUp: false, keptNewer: true }
-  }
-  await folder.write(FILES.layerBackup, file.text)
-  return { layer: emptyLayer(board.id), text: file.text, backedUp: true }
-}
-
-/**
- * Keeps the layer file of a folder as a backup when it is not the text the page knows, because somebody else wrote it while
- * the page could not save. True when it did. Rejects when the file cannot be read or kept, so the save that follows waits.
- */
-async function keepChanged(folder: Folder, known: LayerFile): Promise<boolean> {
-  try {
-    const found = await folder.read(FILES.layer)
-    if (!found || found.text === known.knownText) return false
-    await folder.write(FILES.layerBackup, found.text)
-    known.knownText = found.text
-    return true
-  } catch (error) {
-    throw error instanceof StorageError ? error : new StorageError('folder', 'Anatomy could not write to the folder.', { cause: error })
-  }
-}
-
-/**
- * Writes one file into a folder's `.anatomy`. `onlyIfMissing` leaves any existing file alone, and `keep` leaves an
- * existing file alone when it returns true. A file too large to be one of Anatomy's is somebody else's, so it is kept
- * without being read. False when the write failed.
- */
-async function writeKept(folder: Folder, file: FileName, text: string, options: Parameters<WorkspaceApi['writeFolderFile']>[2] = {}): Promise<boolean> {
-  try {
-    if (options.onlyIfMissing && (await folder.stat(file)) !== undefined) return true
-    if (options.keep) {
-      const existing = await folder.read(file).catch((error: unknown) => {
-        if (error instanceof FileTooLargeError) return { text: '', stamp: undefined, large: true as const }
-        throw error
-      })
-      if (existing && ('large' in existing || options.keep(existing.text))) return true
-    }
-    await folder.write(file, text)
-    return true
-  } catch {
-    return false
-  }
-}
-
-/**
  * Brings the agent files in a folder that was just opened up to date: missing ones are written and Anatomy's own are
  * refreshed. It runs only with write permission, never throws, and the open does not wait for it.
  */
@@ -202,7 +132,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   /** The layer most recently handed to the save queue. It may not be written yet. */
   const scheduledRef = useRef<Persisted | undefined>(undefined)
   /** What each folder that work is saved in holds in `layer.json`, as far as the page knows. */
-  const layerFiles = useRef(new WeakMap<Sink, LayerFile>())
+  const layerFiles = useRef(new WeakMap<Sink, LayerFileState>())
   const stopWatching = useRef<() => void>(() => {})
   const savedRef = useRef<readonly BoardSummary[]>(saved)
   const sinkRef = useRef<Sink>(sink)
@@ -245,19 +175,18 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   const write = useCallback(
     async (job: Job) => {
       if (job.sink.kind === 'folder') {
-        const { folder } = job.sink
-        const file = layerFiles.current.get(job.sink) ?? { knownText: undefined, doubt: false }
-        layerFiles.current.set(job.sink, file)
-        if (file.doubt && (await keepChanged(folder, file))) notice(CHANGED_NOTICE)
-        const text = serializeLayer(job.layer)
+        const before = layerFiles.current.get(job.sink) ?? { knownText: undefined, doubt: false }
         try {
-          await folder.write(FILES.layer, text)
+          const { state, notices } = await saveLayerFile(job.sink.folder, job.board, before, job.layer)
+          layerFiles.current.set(job.sink, state)
+          notices.forEach(notice)
         } catch (error) {
-          file.doubt = true
-          throw error
+          if (!(error instanceof LayerSaveError)) throw error
+          layerFiles.current.set(job.sink, error.state)
+          // A server that stopped during the write said so already, and that notice is the newer one.
+          if (!(error.cause instanceof StorageError && error.cause.kind === 'stopped')) error.notices.forEach(notice)
+          throw error.cause
         }
-        file.knownText = text
-        file.doubt = false
       } else {
         const store = storeRef.current
         if (!store) throw new StorageError('unavailable', 'This browser does not allow local storage here.')
@@ -440,7 +369,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       }
       let found
       try {
-        found = await readFolderLayer(target, parsed.board)
+        found = await openLayerFile(target, parsed.board)
       } catch {
         found = undefined
       }
@@ -450,13 +379,12 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         return
       }
       settle()
-      layerFiles.current.set(sinkRef.current, { knownText: found.text, doubt: false })
+      layerFiles.current.set(sinkRef.current, found.state)
       setFolder({ folder: target, state: 'open' })
       setOrigin('folder')
       markPersisted({ sink: sinkRef.current, board: parsed.board, json: JSON.stringify(found.layer) })
       dispatch({ type: 'boardOpened', board: parsed.board, layer: found.layer, warnings: parsed.warnings, now: new Date() })
-      if (found.backedUp) notice(`${FILES.layer} could not be read, so it was kept as ${FILES.layerBackup} and a new one starts.`)
-      if (found.keptNewer) notice(`Some saved work from a newer version of Anatomy was kept in ${FILES.layerBackup}.`)
+      found.notices.forEach(notice)
       watch(file.stamp)
       refreshAgentFiles(target)
     },
@@ -500,30 +428,25 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         void store.setLastOpened({ mode: 'folder' }).catch(() => {})
       }
       await refreshList()
-      let last
-      try {
-        last = await store.getLastOpened()
-      } catch {
-        return
-      }
-      // A board the user opened while storage was starting wins over the last one.
-      if (!live || last === undefined || appStore.getState().board !== undefined || sinkRef.current.kind === 'folder') return
-      if (last.mode === 'file') {
-        await openStored(last.boardId, { quiet: true })
-        return
-      }
-      const remembered = await access?.recall().catch(() => undefined)
-      if (!remembered || !live) return
-      const permission = await remembered.permission(false).catch(() => 'denied' as const)
+      const source = await startSource({
+        async lastOpened() {
+          const last = await store.getLastOpened()
+          // A board the user opened while storage was starting wins over the last one.
+          return live && appStore.getState().board === undefined && sinkRef.current.kind !== 'folder' ? last : undefined
+        },
+        access,
+      })
       if (!live) return
-      if (permission === 'granted') await openFolderNow(remembered)
-      else setFolder({ folder: remembered, state: 'reopen' })
+      if (source.kind === 'file') await openStored(source.id, { quiet: true })
+      else if (source.kind === 'folder') await openFolderNow(source.folder)
+      else if (source.kind === 'reopen') setFolder({ folder: source.folder, state: 'reopen' })
+      if (live && source.kind !== 'gone' && source.notice !== undefined) notice(source.notice)
     })()
     return () => {
       live = false
       shutdown()
     }
-  }, [access, appStore, openFolderNow, openStored, refreshList, shutdown])
+  }, [access, appStore, notice, openFolderNow, openStored, refreshList, shutdown])
 
   // Save after every change to the board or the layer.
   useEffect(() => {
