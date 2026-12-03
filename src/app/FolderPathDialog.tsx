@@ -29,6 +29,8 @@ export function FolderPathDialog({ open, done }: { open: OpenPath; done: (folder
 
   useEffect(() => {
     alive.current = true
+    // Focus lands here by itself, so no ring is drawn until the person moves: the line of the field still says where focus is.
+    if (field.current) field.current.dataset['opened'] = ''
     field.current?.focus()
     return () => {
       alive.current = false
@@ -68,6 +70,7 @@ export function FolderPathDialog({ open, done }: { open: OpenPath; done: (folder
           autoCapitalize="off"
           spellCheck={false}
           value={path}
+          onBlur={(event) => delete event.currentTarget.dataset['opened']}
           aria-invalid={failure !== undefined}
           aria-describedby={noteId}
           onChange={(event) => {
