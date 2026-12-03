@@ -210,7 +210,7 @@ describe('a launch ticket', () => {
     const outside = join(dir, 'server.json')
     writeFileSync(outside, '{}')
     const ids = ['', 'a'.repeat(31), 'a'.repeat(33), 'A'.repeat(32), '../server', `${'a'.repeat(32)}.json`, `../tickets/${ID}`, `${'a'.repeat(31)}/`, `${ID}\n`]
-    for (const id of [...ids, undefined, null, 1, [ID], {}]) expect(await ticketStore(dir).claim(id as string), String(id)).toBeUndefined()
+    for (const id of [...ids, undefined, null, 1, [ID], {}]) expect(await ticketStore(dir).claim(id as string), JSON.stringify(id)).toBeUndefined()
     expect(readFileSync(outside, 'utf8')).toBe('{}')
     expect(await ticketStore(dir).claim(ID)).toBe(scratch)
   })
