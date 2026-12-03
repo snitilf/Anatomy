@@ -392,7 +392,7 @@ test('leads the row of badges when line labels take both top corners of a card w
     archive: { x: 0, y: 300 },
     pricing: { x: 416, y: 0 },
     billing: { x: 416, y: 300 },
-    review: { x: 166, y: 160 },
+    review: { x: 164, y: 160 },
     distant: { x: 166, y: 1400 },
   }
   const layer = {
@@ -400,7 +400,7 @@ test('leads the row of badges when line labels take both top corners of a card w
     schemaVersion: 2,
     boardId: board.id,
     positions,
-    sizes: { review: { width: 300, height: 128 } },
+    sizes: { review: { width: 304, height: 128 } },
     notes: [],
     links: [],
     marks: [],
