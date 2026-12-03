@@ -1182,6 +1182,37 @@ describe('a layer file that somebody else writes', () => {
         vi.useRealTimers()
       }
     })
+
+    it('asks nothing when a note that comes while the waiting board opens cannot be saved', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const { folder, heal, broken } = await failing()
+        await folder.write(FILES.board, later(otherBoard, 2))
+        await look()
+        const gate = gated()
+        const working = folder.read.bind(folder)
+        const read = vi.spyOn(folder, 'read').mockImplementation(async (name) => {
+          const found = await working(name)
+          if (name === FILES.board) await gate.promise
+          return found
+        })
+        heal()
+        await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.board))
+        broken.add(FILES.layer)
+        await addNote('late')
+        await screen.findByRole('alert')
+        gate.resolve()
+        await look()
+        expect(question()).toBeNull()
+        expect(onPage('late')).not.toBeNull()
+        heal()
+        await panel().findByRole('heading', { name: 'Another board' })
+        const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
+        expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page', 'late'])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 
   describe('what the user adds while something else opens', () => {
@@ -1681,6 +1712,55 @@ describe('a layer file that somebody else writes', () => {
         there.heal()
         await other()
         expect(question()).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    /** The agent writes another board while the question is there. */
+    async function arrives({ folder }: { folder: ReturnType<typeof repo> }) {
+      await folder.write(FILES.board, JSON.stringify({ ...JSON.parse(refundRaw), id: 'third-board', title: 'Third board', revision: 2 }))
+      await act(() => vi.advanceTimersByTimeAsync(6100))
+    }
+
+    it.each(ways.filter(([name]) => name !== 'the same folder'))(
+      'opens %s when the user goes on, although the agent wrote another board meanwhile',
+      async (name, go, arrived) => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        try {
+          const there = await unsaved()
+          go(there)
+          await waitFor(() => expect(question()).not.toBeNull())
+          await arrives(there)
+          answer('Leave without saving')
+          await arrived()
+          if (name === 'the start screen') return
+          // The board of the agent was for the folder that the user left.
+          await addNote('on the board that opened')
+          await saved()
+          await act(() => vi.advanceTimersByTimeAsync(6100))
+          await saved()
+          await other()
+          expect(panel().queryByRole('heading', { name: 'Third board' })).toBeNull()
+        } finally {
+          vi.useRealTimers()
+        }
+      },
+    )
+
+    it('opens the board that the agent wrote while the question was there once the user stayed and the notes are saved', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const there = await unsaved()
+        click('Open example')
+        await waitFor(() => expect(question()).not.toBeNull())
+        await arrives(there)
+        answer('Stay')
+        expect(onPage('Kept in the page')).not.toBeNull()
+        there.heal()
+        await panel().findByRole('heading', { name: 'Third board' })
+        const parked = there.folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
+        expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
       } finally {
         vi.useRealTimers()
       }
