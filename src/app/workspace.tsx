@@ -250,10 +250,15 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         await store.saveLayer(layer)
       }
       // The write is confirmed. Only now does the toolbar say "saved".
-      persistedRef.current = { sink: job.sink, board: job.board, json: JSON.stringify(layer) }
-      setPersisted(persistedRef.current)
+      const written = { sink: job.sink, board: job.board, json: JSON.stringify(layer) }
       const waiting = scheduledRef.current
-      if (waiting?.sink === job.sink && waiting.board === job.board && waiting.json === persistedRef.current.json) scheduledRef.current = undefined
+      if (waiting?.sink === job.sink && waiting.board === job.board && waiting.json === written.json) scheduledRef.current = undefined
+      // The save of a board that left says nothing about the one that is open.
+      const open = appStore.getState().board
+      if (sinkRef.current === job.sink && (!open || open.id === job.board.id)) {
+        persistedRef.current = written
+        setPersisted(written)
+      }
       if (job.sink.kind === 'browser') void refreshList()
     },
     [alsoNotice, appStore, dispatch, refreshList],
