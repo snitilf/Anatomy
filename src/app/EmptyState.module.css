@@ -29,7 +29,6 @@
   font-size: var(--text-2xl);
   line-height: var(--leading-2xl);
   font-weight: var(--weight-semibold);
-  letter-spacing: -0.02em;
   text-wrap: balance;
   color: var(--fg);
 }
@@ -104,11 +103,11 @@
 }
 
 /* The lead example offers its first walkthrough at the right end of its counts row, so the counts sit on one line in
- * every card. The button is centered on the counts line at every pointer, and the counts keep clear of it. */
+ * every card. The button is centered on the counts line at every pointer (the 1px is the card's border), and the counts keep clear of it. */
 .offer {
   position: absolute;
   right: var(--space-4);
-  bottom: calc(var(--space-4) + (var(--leading-xs) - var(--control-sm)) / 2);
+  bottom: calc(1px + var(--space-4) + (var(--leading-sm) - var(--control-sm)) / 2);
   transition:
     background-color var(--dur-hover) var(--ease-out),
     border-color var(--dur-hover) var(--ease-out),
@@ -261,9 +260,9 @@
 .cardBody > small {
   margin-top: auto;
   padding-top: var(--space-2);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
-  min-height: var(--leading-xs);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  min-height: var(--leading-sm);
   color: var(--fg-3);
 }
 
