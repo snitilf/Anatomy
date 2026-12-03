@@ -673,7 +673,7 @@ describe('leaving with work that is not saved', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
-    expect(asksToStay()).toBe(false)
+    await waitFor(() => expect(asksToStay()).toBe(false))
     const write = vi.spyOn(folder, 'write').mockRejectedValue(new Error('disk full'))
     await addNote('Not on the disk yet')
     await screen.findByRole('alert')
@@ -686,7 +686,7 @@ describe('leaving with work that is not saved', () => {
     fireEvent.click(again)
     await waitFor(() => expect(layerOf(folder)?.notes.map((n) => n.text)).toEqual(['Not on the disk yet']))
     await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
-    expect(asksToStay()).toBe(false)
+    await waitFor(() => expect(asksToStay()).toBe(false))
   })
 
   it('writes what waits at once when the page is asked to leave', async () => {
@@ -812,14 +812,14 @@ describe('a layer file that somebody else writes', () => {
       return working(name, text, options)
     })
     await addNote('mine')
-    await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(write.mock.calls.filter(([name]) => name === FILES.layer)).toHaveLength(2))
     // The save waits in the write of the merged layer. The user changes the note that the other window changed too.
     act(() => dispatch({ type: 'noteEdited', id: 'note-aaaaaa', text: 'v2', now: new Date() }))
     gate.resolve()
     await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['mine', 'theirs', 'v2']))
     await saved()
 
-    const calls = write.mock.calls.slice(2)
+    const calls = write.mock.calls.filter(([name]) => name === FILES.layer || name.startsWith('kept/')).slice(2)
     expect(calls).toHaveLength(2)
     // The version that this page replaced is a copy before the save that drops it, and that save has the rest of it.
     expect(calls[0]![0]).toMatch(/^kept\/copy\./)
@@ -860,7 +860,7 @@ describe('a layer file that somebody else writes', () => {
       return working(name, text, options)
     })
     await addNote('mine')
-    await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(write.mock.calls.filter(([name]) => name === FILES.layer)).toHaveLength(2))
     await addNote('late')
     act(() => {
       openBoardFile(otherBoard, 'other.board.json')
@@ -1519,7 +1519,7 @@ describe('a layer file that somebody else writes', () => {
         return working(name, text, options)
       })
       await addNote('first')
-      await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(write.mock.calls.filter(([name]) => name === FILES.layer)).toHaveLength(1))
       await addNote('late')
       click('Open example')
       await leaveAnyway()
@@ -1548,7 +1548,7 @@ describe('a layer file that somebody else writes', () => {
         throw new Error('disk full')
       })
       await addNote('late')
-      await waitFor(() => expect(write).toHaveBeenCalled())
+      await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
       // A folder that was open before needs no save when it opens again.
       access.pick = async () => second
       click('Pick again')
@@ -1688,11 +1688,14 @@ describe('a layer file that somebody else writes', () => {
         return working(name, text, options)
       })
       await addNote('late')
-      await waitFor(() => expect(write).toHaveBeenCalled())
+      await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
       click('Start screen')
       await leaveAnyway()
+      // The failure is there once the page knows the version of the text that it could not write.
+      const digest = vi.spyOn(crypto.subtle, 'digest')
       gate.resolve()
-      await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+      await waitFor(() => expect(digest.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'fulfilled' })))
+      await act(() => new Promise((resolve) => setTimeout(resolve)))
       click('Start screen')
       broken = false
       click('Open example')
