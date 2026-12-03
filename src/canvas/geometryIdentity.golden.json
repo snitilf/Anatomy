@@ -23,7 +23,7 @@
       "groups": "395c9b251046",
       "ends": "c361d6939744",
       "solved": "07c1e20c7007",
-      "noRoom": "dfc8f7da02e0"
+      "noRoom": "54e24cbb1bdf"
     },
     "movedOnce": {
       "edges": {
@@ -48,14 +48,14 @@
       "groups": "4ffffde1b771",
       "ends": "c361d6939744",
       "solved": "33c7aeccc2a3",
-      "noRoom": "8dc18a8f8591"
+      "noRoom": "9075b6888a45"
     },
-    "checked": "5240f4014cdf"
+    "checked": "c383e3c37452"
   },
   "src/examples/claude-code-harness.board.json": {
     "solved": {
       "edges": {
-        "you-to-loop": "9cad13aeff6d",
+        "you-to-loop": "e5c16da9b445",
         "loop-to-context": "2649cf1e6207",
         "loop-calls-model": "919d8e5a72f7",
         "loop-to-permission": "f4f7572d765c",
@@ -125,7 +125,7 @@
         "loop-calls-tool": "5e1f7515f674",
         "fine-tuning-after-pretraining": "322d3733e94c",
         "tokenizer-to-context": "b8f674272fdf",
-        "context-to-embeddings": "d39d411bf7d3"
+        "context-to-embeddings": "29f0a4fd9b70"
       },
       "groups": "ae13affaeeae",
       "ends": "fb237fc85ece",
@@ -152,7 +152,7 @@
         "r-12": "1fe0bd020d2c",
         "r-13": "0acc877ac392",
         "r-14": "f51bad365fa6",
-        "r-15": "398afc7ae83e",
+        "r-15": "2502a99fb4bc",
         "r-16": "bd9b76c52399",
         "r-17": "2cb5e762ec6d",
         "r-18": "ca9b229b3c9e",
@@ -163,7 +163,7 @@
         "r-23": "6d9163d0a300",
         "r-24": "5d2173db0967",
         "r-25": "f475cb56d52e",
-        "r-26": "e563c0ef70b9",
+        "r-26": "477c6bad4b14",
         "r-27": "766e49670fbe",
         "r-28": "17fdf109e6d9",
         "r-29": "1f1dc2a879c9",
@@ -175,7 +175,7 @@
         "r-35": "81d60c1c1ff8",
         "r-36": "cafaf14ff190",
         "r-37": "1a331759b2cc",
-        "r-38": "cf1cb6754440",
+        "r-38": "e99bfb83b263",
         "x-0": "25e117415b0d",
         "x-3": "8cb1953d2313",
         "x-6": "bfd67c5bf774",
@@ -210,7 +210,7 @@
         "r-12": "1fe0bd020d2c",
         "r-13": "0acc877ac392",
         "r-14": "f51bad365fa6",
-        "r-15": "398afc7ae83e",
+        "r-15": "2502a99fb4bc",
         "r-16": "bd9b76c52399",
         "r-17": "2cb5e762ec6d",
         "r-18": "ca9b229b3c9e",
@@ -220,7 +220,7 @@
         "r-22": "9c48f69b2c63",
         "r-24": "5d2173db0967",
         "r-25": "f475cb56d52e",
-        "r-26": "e563c0ef70b9",
+        "r-26": "477c6bad4b14",
         "r-27": "766e49670fbe",
         "r-28": "17fdf109e6d9",
         "r-29": "1f1dc2a879c9",
@@ -232,7 +232,7 @@
         "r-35": "81d60c1c1ff8",
         "r-36": "cafaf14ff190",
         "r-37": "1a331759b2cc",
-        "r-38": "cf1cb6754440",
+        "r-38": "e99bfb83b263",
         "x-3": "8cb1953d2313",
         "x-6": "bfd67c5bf774",
         "x-12": "3ab46b990ed8",
@@ -253,12 +253,12 @@
       "solved": "8095a7beda90",
       "noRoom": "4f53cda18c2b"
     },
-    "checked": "fd0647acd95c"
+    "checked": "62b876dc1922"
   },
   "e2e/fixtures/refund-approval.board.json": {
     "solved": {
       "edges": {
-        "request-to-policy-check": "3a2a32bfb8cd",
+        "request-to-policy-check": "cd252f49fc41",
         "limit-to-policy-check": "15ab8c1e4e2b",
         "policy-check-to-preview": "0f5acd5db452",
         "preview-to-approval": "428584beb713",
@@ -281,7 +281,7 @@
         "approval-to-ledger": "512700081c52",
         "payout-to-ledger": "d8e7e1a420a1",
         "payout-reads-ledger": "859b585f2155",
-        "request-to-policy-check": "8fd740ec0f7d"
+        "request-to-policy-check": "b66f4f0f401f"
       },
       "groups": "b0cccb16e05d",
       "ends": "755f603eb2ca",
@@ -316,7 +316,7 @@
       "groups": "bb1bb6555192",
       "ends": "e089c55d45bc",
       "solved": "2e89c3eaa508",
-      "noRoom": "bf27e511ab99"
+      "noRoom": "d363f67c7a6d"
     },
     "movedOnce": {
       "edges": {
@@ -343,9 +343,9 @@
       "groups": "0d6e22f61c08",
       "ends": "e089c55d45bc",
       "solved": "0c2b82eba80f",
-      "noRoom": "fb96f141820b"
+      "noRoom": "d413cad738c1"
     },
-    "checked": "a739c92fdcd8"
+    "checked": "0f474d6403de"
   },
   "e2e/fixtures/sixty-parts-walkthrough.board.json": {
     "solved": {
@@ -374,7 +374,7 @@
         "r-21": "94d92119deed",
         "r-22": "806021420f6b",
         "r-23": "1d23de9ed2f9",
-        "r-24": "4c0d1dca6119",
+        "r-24": "0f2751fb567c",
         "r-25": "6d1a102a7b6e",
         "r-26": "309ebf3bc202",
         "r-27": "286377bb8d92",
@@ -432,7 +432,7 @@
       "groups": "4a9e6481fa8a",
       "ends": "423ba568c262",
       "solved": "8bde2d6dbe9b",
-      "noRoom": "d52cfd843ace"
+      "noRoom": "ea972fa5365e"
     },
     "movedOnce": {
       "edges": {
@@ -458,7 +458,7 @@
         "r-21": "94d92119deed",
         "r-22": "806021420f6b",
         "r-23": "1d23de9ed2f9",
-        "r-24": "4c0d1dca6119",
+        "r-24": "0f2751fb567c",
         "r-25": "6d1a102a7b6e",
         "r-26": "309ebf3bc202",
         "r-27": "286377bb8d92",
@@ -518,9 +518,9 @@
       "groups": "4a9e6481fa8a",
       "ends": "423ba568c262",
       "solved": "73450257e579",
-      "noRoom": "48dfbf1bef09"
+      "noRoom": "a9176e6a0360"
     },
-    "checked": "398bb53e0235"
+    "checked": "88b4285eb2f7"
   },
   "e2e/fixtures/sixty-parts.board.json": {
     "solved": {
@@ -549,7 +549,7 @@
         "r-21": "94d92119deed",
         "r-22": "806021420f6b",
         "r-23": "1d23de9ed2f9",
-        "r-24": "4c0d1dca6119",
+        "r-24": "0f2751fb567c",
         "r-25": "6d1a102a7b6e",
         "r-26": "309ebf3bc202",
         "r-27": "286377bb8d92",
@@ -607,7 +607,7 @@
       "groups": "4a9e6481fa8a",
       "ends": "423ba568c262",
       "solved": "8bde2d6dbe9b",
-      "noRoom": "d52cfd843ace"
+      "noRoom": "ea972fa5365e"
     },
     "movedOnce": {
       "edges": {
@@ -633,7 +633,7 @@
         "r-21": "94d92119deed",
         "r-22": "806021420f6b",
         "r-23": "1d23de9ed2f9",
-        "r-24": "4c0d1dca6119",
+        "r-24": "0f2751fb567c",
         "r-25": "6d1a102a7b6e",
         "r-26": "309ebf3bc202",
         "r-27": "286377bb8d92",
@@ -693,9 +693,9 @@
       "groups": "4a9e6481fa8a",
       "ends": "423ba568c262",
       "solved": "73450257e579",
-      "noRoom": "48dfbf1bef09"
+      "noRoom": "a9176e6a0360"
     },
-    "checked": "398bb53e0235"
+    "checked": "88b4285eb2f7"
   },
   "e2e/fixtures/thirteen-parts.board.json": {
     "solved": {
@@ -720,7 +720,7 @@
       "groups": "356974b3a7d0",
       "ends": "3ec04d50cc56",
       "solved": "0538404ee96f",
-      "noRoom": "9e45fd893fed"
+      "noRoom": "36406858a2b6"
     },
     "movedOnce": {
       "edges": {
@@ -764,7 +764,7 @@
       "groups": "d5e7319d49c4",
       "ends": "47bf4f8a8d75",
       "solved": "644f64052909",
-      "noRoom": "2f313afcb9e6"
+      "noRoom": "ab2b99f5087c"
     },
     "movedOnce": {
       "edges": {
@@ -781,7 +781,7 @@
       "groups": "d7168a824ee9",
       "ends": "47bf4f8a8d75",
       "solved": "1aadbe692551",
-      "noRoom": "4420783aea8f"
+      "noRoom": "f2c69a913370"
     },
     "checked": "8092190e6724"
   },

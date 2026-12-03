@@ -44,6 +44,14 @@ export function labelSize(): number {
   return forLayout ? ROOM_EM : EM.label
 }
 
+/**
+ * How far the cutout of a connection label reaches above and below its words. The words fill more of their 16px line than
+ * the 11px words of the layout do, so they need less, and two lines of a label never paint over each other.
+ */
+export function labelCutY(): number {
+  return forLayout ? 2 : 1
+}
+
 /** Width of one character. Wide scripts and emoji take a full em, other letters outside ASCII an average one. */
 export function charWidth(char: string, style: TextStyle): number {
   const code = char.codePointAt(0) ?? 0

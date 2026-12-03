@@ -37,6 +37,8 @@
   box-sizing: border-box;
   width: calc(var(--label-width, 150px) * var(--label-scale, 1));
   padding: 3px 6px;
+  /* `labelCutY` in textMeasure.ts. */
+  --cut-y: 1px;
   color: var(--fg-2);
   font-size: calc(var(--text-sm) * var(--label-scale, 1));
   line-height: calc(16px * var(--label-scale, 1));
@@ -57,7 +59,7 @@
 /* The words sit above the cutout, which is one box for each line of them (see LabelCutout). */
 .cutout {
   position: relative;
-  padding: 2px 4px;
+  padding: var(--cut-y, 2px) 4px;
   /* Every line gets its own padding, so the lines stay centered and each cutout is as wide as its line. */
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
