@@ -16,7 +16,7 @@ export interface BoardSummary {
   savedAt: string
 }
 
-export type StorageErrorKind = 'unavailable' | 'quota' | 'blocked' | 'failed' | 'folder' | 'stopped'
+export type StorageErrorKind = 'unavailable' | 'quota' | 'blocked' | 'failed' | 'folder' | 'stopped' | 'gone'
 
 export class StorageError extends Error {
   readonly kind: StorageErrorKind
@@ -34,6 +34,10 @@ const LAYERS = 'layers'
 const META = 'meta'
 const LAST_OPENED = 'lastOpened'
 const FOLDER = 'folder'
+const RECENT_FOLDERS = 'recentFolders'
+
+/** The most folders the list of recent folders holds. */
+export const MAX_RECENT_FOLDERS = 5
 
 /** What to open again after a reload: a board saved in this browser, or the repository folder. */
 export type LastOpened = { mode: 'file'; boardId: string } | { mode: 'folder' }
@@ -57,7 +61,50 @@ export interface BoardStore {
   /** The stored handle of the repository folder. Untrusted: the caller checks what it is. */
   getFolder(): Promise<unknown>
   setFolder(handle: unknown): Promise<void>
+  /**
+   * The folders that were opened before, newest first, at most `MAX_RECENT_FOLDERS`, each as the value `getFolder` gives. A store
+   * that only knows the remembered folder lists that one. Untrusted: the caller checks what each entry is.
+   */
+  getRecentFolders(): Promise<unknown[]>
+  /**
+   * Puts a folder first in the list and takes out the entry for the same folder. Reads and writes the list in one turn, in all
+   * tabs of the browser, so two tabs that add at the same moment both keep their folder. `same` decides whether two entries name
+   * one folder, and a comparison that fails says no.
+   */
+  rememberRecentFolder(entry: unknown, same?: SameFolder): Promise<void>
+  /** Takes a folder out of the list, and out of the remembered folder when that is the same one. */
+  forgetRecentFolder(entry: unknown, same?: SameFolder): Promise<void>
   close(): void
+}
+
+export type SameFolder = (a: unknown, b: unknown) => Promise<boolean>
+
+const pathOf = (value: unknown): string | undefined =>
+  typeof value === 'object' && value !== null && typeof (value as { bridgePath?: unknown }).bridgePath === 'string'
+    ? (value as { bridgePath: string }).bridgePath
+    : undefined
+
+/** Whether two stored folders are one folder: the same path for the bridge, `isSameEntry` for handles. */
+export const sameFolder: SameFolder = async (a, b) => {
+  const [first, second] = [pathOf(a), pathOf(b)]
+  if (first !== undefined || second !== undefined) return first === second
+  const isSameEntry = (a as { isSameEntry?: unknown } | null | undefined)?.isSameEntry
+  if (typeof isSameEntry !== 'function') return false
+  const same: unknown = await (isSameEntry as (other: unknown) => Promise<unknown>).call(a, b)
+  return same === true
+}
+
+/** How long a turn waits for the one before it. A wait that ends fails like any other write to the store. */
+const TURN_WAIT_MS = 10_000
+let lastTurn: Promise<unknown> = Promise.resolve()
+
+/** One turn at a time for the list of recent folders: in every tab by the lock of the browser, and in this page by a queue where there is no lock. */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const { locks } = (typeof navigator === 'undefined' ? {} : navigator) as { locks?: LockManager }
+  if (locks) return locks.request('anatomy:recent-folders', { signal: AbortSignal.timeout(TURN_WAIT_MS) }, work)
+  const result = lastTurn.then(work, work)
+  lastTurn = result.catch(() => undefined)
+  return result
 }
 
 function errorName(error: unknown): string {
@@ -183,6 +230,19 @@ function createStore(db: IDBDatabase): BoardStore {
       (tx) => (value === undefined ? tx.objectStore(META).delete(key) : tx.objectStore(META).put(value, key)),
       () => undefined,
     )
+  /** The list as stored, or the remembered folder of a store that never kept a list. */
+  const readRecent = async (): Promise<unknown[]> => {
+    const list = await getMeta(RECENT_FOLDERS)
+    if (Array.isArray(list)) return list.slice(0, MAX_RECENT_FOLDERS)
+    if (list !== undefined) return []
+    const folder = await getMeta(FOLDER)
+    return folder === undefined ? [] : [folder]
+  }
+  const without = async (list: unknown[], entry: unknown, same: SameFolder) => {
+    const rest: unknown[] = []
+    for (const item of list) if (!(await same(entry, item).catch(() => false))) rest.push(item)
+    return rest
+  }
   return {
     listBoards() {
       return transact(
@@ -270,6 +330,20 @@ function createStore(db: IDBDatabase): BoardStore {
 
     setFolder(handle) {
       return setMeta(FOLDER, handle)
+    },
+
+    getRecentFolders: readRecent,
+
+    rememberRecentFolder(entry, same = sameFolder) {
+      return inTurn(async () => setMeta(RECENT_FOLDERS, [entry, ...(await without(await readRecent(), entry, same))].slice(0, MAX_RECENT_FOLDERS)))
+    },
+
+    forgetRecentFolder(entry, same = sameFolder) {
+      return inTurn(async () => {
+        await setMeta(RECENT_FOLDERS, await without(await readRecent(), entry, same))
+        const remembered = await getMeta(FOLDER)
+        if (remembered !== undefined && (await same(entry, remembered).catch(() => false))) await setMeta(FOLDER, undefined)
+      })
     },
 
     close() {

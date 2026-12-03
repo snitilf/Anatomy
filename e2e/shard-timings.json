@@ -44,6 +44,7 @@
  "e2e/overview.spec.ts": 3.48,
  "e2e/pages.spec.ts": 1.39,
  "e2e/problems-copy.spec.ts": 2.34,
+ "e2e/recent-folders.spec.ts": 1.5,
  "e2e/release.spec.ts": 1.11,
  "e2e/review-shape.spec.ts": 4.24,
  "e2e/review-step.spec.ts": 6.44,

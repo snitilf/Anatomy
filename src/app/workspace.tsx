@@ -14,12 +14,14 @@ import type { AskPath, BridgeEvents, OpenPath } from '../workspace/bridge'
 import type * as LayerFileModule from '../workspace/layerFile'
 import { must } from '../util/must'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
+import { goneMessage, saveFailure } from '../workspace/recent'
 import { untilReady } from '../workspace/untilReady'
 import { watchBoard } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
 import { downloadText } from './download'
 import { FolderPathDialog } from './FolderPathDialog'
 import { openFromText } from './openFile'
+import { useRecentFolders } from './recentFolders'
 import { startSource } from './startup'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { isExampleBoard } from './examples'
@@ -50,6 +52,15 @@ interface Persisted {
 interface Adrift {
   base: Layer | undefined
   theirs: Layer
+}
+
+/** The repository folder of the page. A folder that is gone is not open: only its name and path are left to say so. */
+type OpenedFolder = { folder: Folder; state: 'open' | 'missing' | 'reopen' } | { state: 'gone'; name: string; path?: string }
+
+const statusOf = (opened: OpenedFolder | undefined): FolderStatus | undefined => {
+  if (!opened) return undefined
+  if ('folder' in opened) return { name: opened.folder.name, state: opened.state }
+  return { name: opened.name, state: 'gone', ...(opened.path === undefined ? {} : { path: opened.path }) }
 }
 
 const BROWSER: Sink = { kind: 'browser' }
@@ -140,7 +151,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   const [deleting, setDeleting] = useState<BoardSummary | undefined>()
   const [choice, setChoice] = useState<FileChoice | undefined>()
   const [sink, setSink] = useState<Sink>(BROWSER)
-  const [folder, setFolder] = useState<{ folder: Folder; state: FolderStatus['state'] } | undefined>()
+  const [folder, setFolder] = useState<OpenedFolder | undefined>()
   const [origin, setOrigin] = useState<BoardOrigin | undefined>()
 
   const storeRef = useRef<BoardStore | undefined>(undefined)
@@ -168,6 +179,10 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     return { server, access: folderAccess ?? detectFolderAccess(askPath, window, document, server) }
   })
   const openFolderLater = useRef<(folder: Folder, options?: { onlyWhenSaved?: boolean }) => Promise<void>>(async () => {})
+  const recent = useRecentFolders(access)
+  const refreshRecent = recent.refresh
+  /** Whether the browser was asked to keep its store. It is asked once, when a board is kept in the browser. */
+  const askedToKeep = useRef(false)
 
   useEffect(() => {
     savedRef.current = saved
@@ -265,7 +280,14 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   )
   const statusRef = useRef<SaveStatus>('idle')
   useEffect(() => {
-    const queue = createSaveQueue<Job>(write)
+    // A save into a folder that is gone says so, instead of "could not write".
+    const queue = createSaveQueue<Job>(async (job) => {
+      try {
+        await write(job)
+      } catch (error) {
+        throw job.sink.kind === 'folder' ? await saveFailure(job.sink.folder, error) : error
+      }
+    })
     queueRef.current = queue
     const off = queue.onStatus((status) => {
       setQueueStatus(status)
@@ -478,16 +500,31 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       if (gen !== generation.current) return
       let file: { text: string; stamp: FileStamp } | undefined
       let tooLarge: FileTooLargeError | undefined
+      /** A folder that is not there cannot be read, and has no board: that is said as such, never as a missing board. */
+      const sayGone = async (): Promise<boolean> => {
+        if (!(await target.gone?.().catch(() => false))) return false
+        if (gen !== generation.current) return true
+        const message = goneMessage(target.name, target.path)
+        // A board that is open stays: the folder that was asked for is not there, and that is all there is to say.
+        if (appStore.getState().board) notice(message)
+        else {
+          go()
+          leaveFolder()
+          setFolder({ state: 'gone', name: target.name, ...(target.path === undefined ? {} : { path: target.path }) })
+        }
+        return true
+      }
       try {
         file = await target.read(FILES.board)
       } catch (error) {
         if (error instanceof FileTooLargeError) tooLarge = error
         else {
-          if (gen === generation.current) notice(`Anatomy could not read the folder ${target.name}.`)
+          if (gen === generation.current && !(await sayGone())) notice(`Anatomy could not read the folder ${target.name}.`)
           return
         }
       }
       if (gen !== generation.current) return
+      if (!file && !tooLarge && (await sayGone())) return
       // The folder becomes the place work is saved only once it is settled what opens, in the same step as the dispatch.
       // Until then the board that is open keeps its own place, so its layer is never written into this folder.
       const settle = () => {
@@ -495,7 +532,10 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         stopWatch()
         // What waited was for the board that leaves.
         pendingOpen.current = undefined
-        void access?.remember(target).catch(() => {})
+        void access
+          ?.remember(target)
+          .catch(() => {})
+          .then(refreshRecent)
         void storeRef.current?.setLastOpened({ mode: 'folder' }).catch(() => {})
         switchSink({ kind: 'folder', folder: target })
         markPersisted(undefined)
@@ -606,7 +646,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       watch(file.stamp)
       refreshAgentFiles(target, code)
     },
-    [access, alsoNotice, appStore, dispatch, leaveOpen, markPersisted, notice, stopWatch, switchSink],
+    [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, refreshRecent, stopWatch, switchSink],
   )
 
   // A board that arrives while the user is asked waits for the answer, so the answer still counts.
@@ -651,6 +691,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
           void store.setLastOpened({ mode: 'folder' }).catch(() => {})
         }
         await refreshList()
+        void refreshRecent()
         if (!live) return
       }
       const source = await startSource({
@@ -664,15 +705,18 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         if (source.kind === 'file') await openStored(source.id, { quiet: true })
         else if (source.kind === 'folder') await openFolderNow(source.folder)
         else if (source.kind === 'reopen') setFolder({ folder: source.folder, state: 'reopen' })
+        else if (source.kind === 'gone') setFolder({ state: 'gone', name: source.name, ...(source.path === undefined ? {} : { path: source.path }) })
       }
       // It stands beside what the open said, which may be why nothing opened.
-      if (live && source.kind !== 'gone' && source.notice !== undefined) alsoNotice(source.notice)
+      // The title of a gone folder says it already, so a notice that says the same adds nothing.
+      const repeats = source.kind === 'gone' && source.notice === goneMessage(source.name, source.path)
+      if (live && source.notice !== undefined && !repeats) alsoNotice(source.notice)
     })()
     return () => {
       live = false
       shutdown()
     }
-  }, [access, alsoNotice, openFolderNow, openStored, refreshList, shutdown])
+  }, [access, alsoNotice, openFolderNow, openStored, refreshRecent, refreshList, shutdown])
 
   // Save after every change to the board or the layer.
   useEffect(() => {
@@ -720,6 +764,12 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     }
   }, [])
 
+  // A folder can go while the page is open, so the start screen asks again when it comes back.
+  const onStart = phase !== 'starting' && !board
+  useEffect(() => {
+    if (onStart) void refreshRecent()
+  }, [onStart, refreshRecent])
+
   const openFolder = useCallback(() => {
     if (!access) return
     void access
@@ -729,7 +779,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   }, [access, notice, openFolderNow])
 
   const reopenFolder = useCallback(() => {
-    const remembered = folder?.folder
+    const remembered = folder && 'folder' in folder ? folder.folder : undefined
     if (!remembered) return
     void remembered
       .permission(true)
@@ -737,9 +787,43 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       .catch(() => notice(`Anatomy could not open ${remembered.name}.`))
   }, [folder, notice, openFolderNow])
 
+  /** One click on a recent folder. The folder is asked for in the click itself, because a browser asks for permission only there. */
+  const openRecent = useCallback(
+    (key: string) => {
+      const opening = recent.open(key)
+      const row = recent.find(key)
+      if (!opening || !row) return
+      void opening
+        .then((opened) => {
+          if (opened === 'gone') {
+            recent.markGone(key)
+            // On the start screen the row says it. Over a board, only the notice does.
+            if (appStore.getState().board) notice(goneMessage(row.name, row.path))
+          } else if (opened === 'stopped') notice(STOPPED_NOTICE)
+          else if (opened !== 'denied') return openFolderNow(opened.folder)
+        })
+        .catch(() => notice(`Anatomy could not open ${row.name}.`))
+    },
+    [appStore, notice, openFolderNow, recent],
+  )
+
+  const forgetRecent = useCallback(
+    (key: string) => {
+      const row = recent.find(key)
+      void recent
+        .forget(key)
+        .then(() => {
+          // The title that said this folder is gone has nothing left to say.
+          setFolder((now) => (row && now?.state === 'gone' && now.name === row.name && now.path === row.path ? undefined : now))
+        })
+        .catch(() => notice('Anatomy could not remove that folder from the list.'))
+    },
+    [notice, recent],
+  )
+
   const writeFolderFile = useCallback<WorkspaceApi['writeFolderFile']>(
     async (file, text, options = {}) => {
-      if (!folder || folder.state === 'reopen' || !layerCode.current) return false
+      if (!folder || folder.state === 'gone' || folder.state === 'reopen' || !layerCode.current) return false
       return layerCode.current.writeKept(folder.folder, file, text, options)
     },
     [folder],
@@ -759,6 +843,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       const open = b?.id === id && l ? { board: b, layer: l } : undefined
       const store = storeRef.current
       const take = (next: Action) => {
+        // The board is kept in this browser from here on, so ask the browser not to clear it. Once, and quietly.
+        if (!askedToKeep.current) {
+          askedToKeep.current = true
+          void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})
+        }
         go()
         leaveTab()
         setOrigin(from)
@@ -930,7 +1019,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
 
   const api = useMemo<WorkspaceApi>(
     () => ({
-      folder: folder ? { name: folder.folder.name, state: folder.state } : undefined,
+      folder: statusOf(folder),
       origin: board ? origin : undefined,
       canOpenFolder: access !== undefined,
       starting: phase === 'starting',
@@ -943,6 +1032,9 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       leaving: leaving?.title,
       resolveLeaving,
       leave,
+      recentFolders: recent.rows,
+      openRecent,
+      forgetRecent,
       openFolder,
       reopenFolder,
       writeFolderFile,
@@ -970,6 +1062,9 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       leaving,
       resolveLeaving,
       leave,
+      recent.rows,
+      openRecent,
+      forgetRecent,
       openFolder,
       reopenFolder,
       writeFolderFile,

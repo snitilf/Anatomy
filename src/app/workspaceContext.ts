@@ -23,10 +23,21 @@ export interface FileChoice {
 /**
  * The repository folder. `open`: the app reads the board from it and saves the layer into it.
  * `missing`: it is open, but has no `.anatomy/board.json` yet. `reopen`: it was open last time and needs a click to allow access again.
+ * `gone`: it was open last time, and is not where it was. Nothing is open.
  */
 export interface FolderStatus {
   name: string
-  state: 'open' | 'missing' | 'reopen'
+  state: 'open' | 'missing' | 'reopen' | 'gone'
+  /** For a folder that is gone and was reached through the bridge. */
+  path?: string
+}
+
+/** One folder of the recent folders. A row that is `gone` has no folder to open. */
+export interface RecentRow {
+  key: string
+  name: string
+  path?: string
+  gone: boolean
 }
 
 /** Where the open board came from. The top bar names it. */
@@ -55,6 +66,12 @@ export interface WorkspaceApi {
   leave: (then: () => void) => void
   openFolder: () => void
   reopenFolder: () => void
+  /** The folders opened before, newest first. */
+  recentFolders: readonly RecentRow[]
+  /** Opens a recent folder. Call it in the click: a folder that needs permission asks for it first. */
+  openRecent: (key: string) => void
+  /** Takes a recent folder out of the list. */
+  forgetRecent: (key: string) => void
   /**
    * Writes a file into the open folder's `.anatomy` folder. False when no folder is open or the write failed.
    * `onlyIfMissing` leaves any existing file alone, and `keep` leaves an existing file alone when it returns true.
@@ -94,6 +111,9 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   leave: (then) => then(),
   openFolder: nothing,
   reopenFolder: nothing,
+  recentFolders: [],
+  openRecent: nothing,
+  forgetRecent: nothing,
   writeFolderFile: async () => false,
   openText: nothing,
   openSaved: nothing,
@@ -147,5 +167,8 @@ export function storageProblem(error: StorageError): string {
       return 'Anatomy could not write to the folder'
     case 'stopped':
       return 'Anatomy stopped. Start it again'
+    case 'gone':
+      // The message names the folder, and ends in a period that the caller adds.
+      return error.message.replace(/\.$/, '')
   }
 }
