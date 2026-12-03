@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
@@ -1407,6 +1407,25 @@ describe('a layer file that somebody else writes', () => {
       await other()
       expect(question()).toBeNull()
       expect(mine(folder)).toEqual(['slow'])
+    })
+
+    it('ends when the save fails after the page is gone', async () => {
+      const { folder } = await page()
+      const gate = gated()
+      let tries = 0
+      vi.spyOn(folder, 'write').mockImplementation(async () => {
+        // A page that tries for good would never let this test end.
+        if (++tries > 20) return new Promise<never>(() => {})
+        await gate.promise
+        throw new Error('disk full')
+      })
+      await addNote('slow')
+      click('Open example')
+      await waitFor(() => expect(tries).toBe(1))
+      cleanup()
+      gate.resolve()
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(tries).toBeLessThan(5)
     })
 
     it('does not ask when the board file is the board that is open, because its notes stay', async () => {
