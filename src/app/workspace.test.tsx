@@ -1452,6 +1452,37 @@ describe('a layer file that somebody else writes', () => {
       await waitFor(() => expect(mine(folder)).toEqual(['first', 'late']))
     })
 
+    it('says that the next board is saved when the save of the one that left is tried again there', async () => {
+      const { folder, access } = await page()
+      const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
+      access.pick = async () => second
+      click('Pick again')
+      await other()
+      await saved()
+      access.pick = async () => folder
+      click('Pick again')
+      await opened()
+      await saved()
+      const gate = gated()
+      const write = vi.spyOn(folder, 'write').mockImplementation(async () => {
+        await gate.promise
+        throw new Error('disk full')
+      })
+      await addNote('late')
+      await waitFor(() => expect(write).toHaveBeenCalled())
+      // A folder that was open before needs no save when it opens again.
+      access.pick = async () => second
+      click('Pick again')
+      await leaveAnyway()
+      await other()
+      gate.resolve()
+      await screen.findByRole('alert')
+      write.mockRestore()
+      click('Try again')
+      await waitFor(() => expect(mine(folder)).toEqual(['late']))
+      await saved()
+    })
+
     it('ends when the save fails after the page is gone', async () => {
       const { folder } = await page()
       const gate = gated()
