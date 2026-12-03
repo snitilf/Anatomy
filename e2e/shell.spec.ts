@@ -27,14 +27,23 @@ test('the command menu opens on the first Cmd+K after a fresh load, with the fie
   await expect(menu.getByRole('option', { name: /^Go to Map/ })).toBeVisible()
 })
 
-test('? opens the shortcut sheet with the search field focused, and Esc closes it and gives focus back', async ({ page }) => {
+test('? opens the shortcut sheet to read, and Esc closes it and gives focus back', async ({ page }) => {
   await open(page, REFUND)
   const card = page.locator('.react-flow__node-card').first()
   await card.focus()
   await page.keyboard.press('?')
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
   await expect(sheet).toBeVisible()
-  await expect(sheet.getByRole('searchbox', { name: 'Find a shortcut' })).toBeFocused()
+  // The list has the focus, so the arrow keys scroll it, and nothing is drawn as focused.
+  const list = sheet.getByRole('region', { name: 'Shortcuts' })
+  await expect(list).toBeFocused()
+  expect(await list.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none')
+  await page.keyboard.press('PageDown')
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  await page.keyboard.press('/')
+  const field = sheet.getByRole('searchbox', { name: 'Find a shortcut' })
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue('')
   await page.keyboard.press('Escape')
   await expect(sheet).toBeHidden()
   await expect(card).toBeFocused()

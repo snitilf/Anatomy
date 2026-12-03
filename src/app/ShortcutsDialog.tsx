@@ -63,6 +63,8 @@ export interface ShortcutsDialogProps {
 export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
   const { context } = useCommands()
   const dialog = useRef<HTMLDialogElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   // A close the sheet made itself, because `open` turned false. Its `close` event comes a task later, and by then the sheet may have been opened again.
   const closedByProp = useRef(false)
@@ -73,6 +75,11 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
     if (open && !el.open) {
       if (typeof el.showModal === 'function') el.showModal()
       else el.setAttribute('open', '')
+      // The browser would focus the search field. The sheet is there to be read, so the list takes the focus, with no ring until the user tabs.
+      if (list.current) {
+        list.current.dataset.opened = ''
+        list.current.focus()
+      }
     } else if (!open && el.open) {
       if (typeof el.close === 'function') {
         closedByProp.current = true
@@ -128,6 +135,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
         <label className={styles.filter}>
           <Search size={14} strokeWidth={1.5} aria-hidden="true" />
           <input
+            ref={search}
             type="search"
             name="shortcut-search"
             placeholder="Find a shortcut"
@@ -142,7 +150,20 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
         </button>
       </div>
       {/* The list scrolls, so the keyboard needs a way in to scroll it. */}
-      <div className={styles.scroll} tabIndex={0} role="region" aria-label="Shortcuts">
+      <div
+        ref={list}
+        className={styles.scroll}
+        tabIndex={0}
+        role="region"
+        aria-label="Shortcuts"
+        onBlur={(event) => delete event.currentTarget.dataset.opened}
+        onKeyDown={(event) => {
+          // Typing searches. The field has the focus before the letter arrives, so it takes the letter. Space still scrolls.
+          if (event.key.length !== 1 || event.key === ' ' || event.metaKey || event.ctrlKey || event.altKey) return
+          if (event.key === '/') event.preventDefault()
+          search.current?.focus()
+        }}
+      >
         <div className={styles.cols}>
           {shown.map(({ name, rows }) => (
             <section key={name} className={styles.section} aria-labelledby={`shortcuts-${name}`}>
