@@ -5,6 +5,10 @@ import { afterEach } from 'vitest'
 // findBy and waitFor give up after one second by default, which a busy machine can exceed without anything being wrong.
 configure({ asyncUtilTimeout: 5000 })
 
+// Windows of the page tell each other about their saves over a channel. Tests run in one process, so a channel would reach the
+// pages of other tests, and a test that wants two windows hands each one its own log.
+Reflect.deleteProperty(globalThis, 'BroadcastChannel')
+
 // React Flow measures elements. jsdom has no layout, so it gets stand-ins.
 class ResizeObserverStub {
   observe() {}

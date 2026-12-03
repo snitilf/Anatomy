@@ -11,6 +11,7 @@ import type { Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { FILES, type Folder } from '../workspace/folder'
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
+import { createSaveLog, type Announcement, type SaveLog } from '../workspace/saveLog'
 
 /*
  * Pages of one folder, for tests. Each window is a whole page with its own store, and all of them read and write one set of
@@ -41,7 +42,36 @@ export interface Line {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export function desk(files: Record<string, string> = { [FILES.board]: refundRaw }) {
+/** What the windows of one folder tell each other: each window joins and gets the log of its own. */
+export interface Bus {
+  join(): SaveLog
+}
+
+/** How a message gets to one other window. Undefined: it is lost. A number: after that many milliseconds, and 0 is at once. */
+export type Delivery = (message: Announcement) => number | undefined | readonly number[]
+
+/** A channel of windows. Each message goes to every other window as `deliver` says, so it can be late, out of order, lost or twice. */
+export function bus(deliver: Delivery = () => 0): Bus {
+  const logs: SaveLog[] = []
+  return {
+    join() {
+      const log: SaveLog = createSaveLog((message) => {
+        for (const other of logs) {
+          if (other === log) continue
+          const told = deliver(message)
+          for (const delay of told === undefined ? [] : typeof told === 'number' ? [told] : told) {
+            if (delay <= 0) other.receive(message)
+            else setTimeout(() => other.receive(message), delay)
+          }
+        }
+      })
+      logs.push(log)
+      return log
+    },
+  }
+}
+
+export function desk(files: Record<string, string> = { [FILES.board]: refundRaw }, windows: Bus = bus()) {
   let time = 1000
   const map = new Map<string, MemoryFile>(Object.entries(files).map(([name, text]) => [name, { text, lastModified: ++time }]))
   const disk = createMemoryFolder('shop', map, { clock: () => ++time })
@@ -73,6 +103,7 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
       write: through(disk.write, true),
       remove: through(disk.remove, true),
     }
+    const saveLog = windows.join()
     const { store, dispatch } = createAppStore()
     let api!: WorkspaceApi
     const hold = (value: WorkspaceApi) => {
@@ -84,7 +115,7 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
     }
     const view = render(
       <AppStoreContext.Provider value={{ store, dispatch }}>
-        <WorkspaceProvider folderAccess={memoryFolderAccess(folder)}>
+        <WorkspaceProvider folderAccess={memoryFolderAccess(folder)} saveLog={saveLog}>
           <Spy />
         </WorkspaceProvider>
       </AppStoreContext.Provider>,
@@ -96,9 +127,15 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
     const layer = () => store.getState().layer!
     return {
       line,
+      saveLog,
       store,
       layer,
       save: () => api.save,
+      /** What the Retry button does. */
+      retry: () =>
+        act(async () => {
+          await api.retrySave()
+        }),
       notes: () => layer().notes.map((n) => n.text),
       /** What the page says to the user. */
       said: () => store.getState().warnings.map((warning) => warning.message),

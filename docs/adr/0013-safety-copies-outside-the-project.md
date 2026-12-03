@@ -42,7 +42,8 @@ When a save replaces the latest copy, that copy becomes a dated one if none was 
 It always becomes a dated one when the new layer no longer holds an item that it holds: a note, a link, a mark, a proposal, a reconnect or an archive entry.
 So the notes are still on disk when another program puts an older `layer.json` under an open page.
 A layer that cannot be read for this comparison counts as one that drops items, and so does one over 8 MB, which is not read because a hostile text of that size takes much memory.
-Only IDs are compared, so a text that another program changed back to older words is not a drop.
+An item is compared by its ID and by its words (the text, label, note, and summary), so a text that another program changed back to older words is a drop, and the newer words stay in a dated copy.
+The items are counted by the same key when copies are thinned.
 30 dated copies of a board and folder stay.
 When there are more, the copy that loses the least goes: the one with the fewest item IDs that no other copy of this board and folder holds, dated or latest.
 Of several with as few, the one whose two neighbours are closest in saved time goes, and then the oldest.

@@ -4,6 +4,7 @@ import type { Layer } from '../layer/model'
 import { readLayer } from '../layer/upgrade'
 import { FILES, FileTooLargeError, versionOfText, type FileStamp, type FileVersion, type Folder } from './folder'
 import type { LayerFileState } from './layerFile'
+import type { Place } from './saveLog'
 
 /**
  * Notices new revisions of `.anatomy/board.json` while an agent writes them.
@@ -142,6 +143,10 @@ export function watchBoard(folder: Folder, options: WatchOptions): () => void {
 export interface FoundLayer {
   layer: Layer
   version: FileVersion
+  /** The line of the file, when the server told one. */
+  line?: string
+  /** Where the saves of the windows stood before the file was read. Undefined when the watch was given no log. */
+  place?: Place
   /** What the page knew of the file when it was read. Nothing was saved since. */
   known: LayerFileState
 }
@@ -154,6 +159,8 @@ export interface LayerWatchOptions extends Timing {
   onLayer: (found: FoundLayer) => void
   /** The file that the page knows of is not there any more. */
   onGone: (known: LayerFileState) => void
+  /** Where the saves of the windows stand now. It is asked before every read of the file. */
+  place?: () => Place
 }
 
 async function layerIn({ text, version }: { text: string; version: FileVersion }, board: Board): Promise<Layer | undefined> {
@@ -195,12 +202,13 @@ export function watchLayer(folder: Folder, options: LayerWatchOptions): () => vo
       const step = observe(state, stamp)
       state = step.state
       if (!step.read) return
+      const place = options.place?.()
       const file = await folder.read(FILES.layer)
       const board = options.board()
       const layer = file && board && file.version !== known.version ? await layerIn(file, board) : undefined
       if (!file || isOver()) return
       state = { seen: file.stamp }
-      if (layer) options.onLayer({ layer, version: file.version, known })
+      if (layer) options.onLayer({ layer, version: file.version, known, ...(file.line === undefined ? {} : { line: file.line }), ...(place ? { place } : {}) })
     } catch (error) {
       // A file over the size limit is looked at again only when it changes, and any other failure as often as a quiet file.
       const seen = error instanceof FileTooLargeError ? state.pending : state.seen

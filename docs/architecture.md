@@ -451,7 +451,7 @@ The app uses these files in the folder:
 | `.anatomy/board.json` | The agent | The board. The app only reads it. |
 | `.anatomy/layer.json` | The app | The user layer, saved a moment after each change. |
 | `.anatomy/kept/parked.<board ID>.json` | The app | The user layer of a board that is no longer in the folder. It returns with that board. |
-| `.anatomy/kept/copy.<16 hex>.json` | The app | A text that a save would have dropped. The name comes from the text, so the same text is kept once. |
+| `.anatomy/kept/copy.<16 hex>.json` | The app | A text that a save would have dropped, or the layer of the page before it took in a version that no window saved. The name comes from the text, so the same text is kept once. |
 | `.anatomy/kept/.gitignore` | The app | It keeps the `kept` folder out of git. |
 | `.anatomy/layer.backup.json` | An earlier version | A layer that 0.2.0 or older kept. The app reads it and never writes it. |
 | `.anatomy/feedback.json` | The app | What the user sends to the agent. |
@@ -505,6 +505,17 @@ When the file holds another version, the save reads it and does one of these ste
 4. It holds the layer of another board: the save leaves it and parks its own layer.
 5. It cannot be read: the save fails with a notice that names the file, and each later one looks again.
    The notice goes when the file can be read and the save worked.
+
+A version of `layer.json` that lacks or rewords an item of the page is also a case for a kept copy, and the page keeps its own layer first, unless the version is explained.
+A version is explained when this page wrote or parked it, when the server names the same line as for the version that the page knew, or when the save log holds an unbroken row of saves from the version that the page knew to the one it found (ADR 0012).
+Whatever is not explained was put there by a program outside Anatomy, and the page says so: "Another program changed layer.json. Your notes from before are kept as <copy>."
+A version that only adds items needs no copy, and an item that another window deleted goes with no copy.
+When the copy cannot be written, the page keeps the notes and says that it did not save.
+
+The save log is in `src/workspace/saveLog.ts`.
+It holds the last 256 saves for each of 16 folders, with an absolute counter, so that a page reads where the log stands (its place) before it reads the file.
+The windows of one browser announce their saves over a `BroadcastChannel` named `anatomy-saves`, with the folder key, the version replaced, and the version written.
+A message that is late, out of order, twice, or lost can cost one more copy and never a note.
 
 The page gets a notice for each thing that was kept, as it happens, and the notice of a stopped server does not replace one.
 When a save merged, the page takes the merged layer before anything else is written (the action `layerMerged`).
@@ -613,8 +624,8 @@ Errors are JSON `{ "error": "<code>" }`.
 | `GET /__anatomy/bridge` | | 204. A check that the token is right. The app does not call it. |
 | `POST /__anatomy/bridge/open` | `{ "path": "<what the user typed>" }` | 200 `{ "root": "<id>", "name": "<folder name>", "folder": "<64 hex>" }`. `folder` is the SHA-256 of the real path: after a restart of the server, the page goes on only when its path still gives the same one. The bridge takes the path as it is (the dialog trims what the user types), turns a leading `~` into the home folder, needs an absolute path (`400 not-absolute`), takes its real path, and needs a folder (`404 missing`, `400 not-a-folder`). |
 | `GET /__anatomy/bridge/stat?root=&name=` | | 200 `{ "lastModified": <ms>, "size": <bytes> }`, or `404 missing`. |
-| `GET /__anatomy/bridge/file?root=&name=` | | 200 with the text and the headers `X-Anatomy-Modified: <ms>` and `X-Anatomy-Version: <64 hex>`, or `404 missing`, `413 too-large`. |
-| `PUT /__anatomy/bridge/file?root=&name=` | the text | 204 with `X-Anatomy-Version`. Creates `.anatomy`, `.anatomy/guide` and `.anatomy/kept` when they are missing. The optional header `X-Anatomy-If-Version: <64 hex>` or `none` names the version it replaces. Another version on disk is 412 `{ "error": "changed", "version": "<64 hex or none>" }`. A parked layer needs this header, and a copy does not use it. `403 read-only` for `board.json`, `413 too-large`, also when the file on disk is over the limit and a version is named. |
+| `GET /__anatomy/bridge/file?root=&name=` | | 200 with the text and the headers `X-Anatomy-Modified: <ms>` and `X-Anatomy-Version: <64 hex>`, or `404 missing`, `413 too-large`. For `layer.json` it adds `X-Anatomy-Line: <32 hex>`: the line of the file, which names a run of versions that this server wrote one after the other. The line changes when a write finds a file that the server did not write last. |
+| `PUT /__anatomy/bridge/file?root=&name=` | the text | 204 with `X-Anatomy-Version`, and with `X-Anatomy-Line` for `layer.json`. Creates `.anatomy`, `.anatomy/guide` and `.anatomy/kept` when they are missing. The optional header `X-Anatomy-If-Version: <64 hex>` or `none` names the version it replaces. Another version on disk is 412 `{ "error": "changed", "version": "<64 hex or none>" }`. A parked layer needs this header, and a copy does not use it. `403 read-only` for `board.json`, `413 too-large`, also when the file on disk is over the limit and a version is named. |
 | `DELETE /__anatomy/bridge/file?root=&name=` | | 204, also when the file is missing. Only for a parked layer. Needs `X-Anatomy-If-Version: <64 hex>` (`400 bad-request` without it). Another version on disk is 412, as for `PUT`. |
 | `POST /__anatomy/bridge/ticket` | `{ "ticket": "<32 hex>" }` | 200 `{ "path": "<absolute path>" }`, or `404 no-ticket`. |
 

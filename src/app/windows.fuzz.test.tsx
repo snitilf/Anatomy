@@ -1,7 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import type { Layer, Mark } from '../layer/model'
 import { FILES } from '../workspace/folder'
-import { board, card, card2, desk, newNote, nextId, now, pass, random, refundRaw, SEEN, textsOf, setUpWindows, type Line, type Window } from '../test/windows'
+import {
+  board,
+  bus,
+  card,
+  card2,
+  desk,
+  newNote,
+  nextId,
+  now,
+  pass,
+  random,
+  refundRaw,
+  SEEN,
+  textsOf,
+  setUpWindows,
+  type Line,
+  type Window,
+} from '../test/windows'
 
 /*
  * Random histories of three windows of one folder, with a program outside Anatomy that puts an older layer.json back now and then.
@@ -11,6 +28,27 @@ setUpWindows()
 
 /** A fast run in the suite. The long run sets `TWO_WINDOWS_SEEDS`, and `FROM` moves where it starts. */
 const SEEDS = Number(process.env.TWO_WINDOWS_SEEDS ?? 12)
+const FROM = Number(process.env.FROM ?? 0)
+
+/**
+ * What the windows tell each other about their saves. Every seed has one way: at once, late, lost now and then, or twice and late.
+ * A message that is late, lost, or out of order may cost a copy of the notes of a page, and must never cost a note.
+ */
+const CHANNELS = ['at once', 'late', 'lost now and then', 'twice, the second late'] as const
+function channelOf(seed: number) {
+  const next = random(seed ^ 0x5bd1e995)
+  const kind = CHANNELS[seed % CHANNELS.length]!
+  const delivery = {
+    'at once': () => 0,
+    late: () => Math.floor(next() * 3000),
+    'lost now and then': () => (next() < 0.3 ? undefined : Math.floor(next() * 1500)),
+    'twice, the second late': () => [0, Math.floor(next() * 5000)],
+  }[kind]
+  return { kind, bus: bus(delivery) }
+}
+
+/** What the runs of this file did, for the report of a long one: how many copies of the notes of a page each way of telling made. */
+const totals = new Map<string, { seeds: number; copies: number }>()
 const STEPS = 40
 
 /** One history of two windows. Throws when a note is lost, when the windows do not agree in the end, or when they do not stop writing. */
@@ -18,7 +56,8 @@ async function play(seed: number) {
   const next = random(seed)
   const pick = (n: number) => Math.floor(next() * n)
   const one = <T,>(list: readonly T[]): T | undefined => list[pick(list.length)]
-  const d = desk()
+  const channel = channelOf(seed)
+  const d = desk(undefined, channel.bus)
   const slow = pick(3)
   const lines: Line[] = [0, 1, 2].map(() => ({ delay: () => (slow === 0 ? 0 : pick(slow === 1 ? 40 : 700)) }))
   const windows: Window[] = [await d.open(lines[0]), await d.open(lines[1]), await d.open(lines[2])]
@@ -110,7 +149,7 @@ async function play(seed: number) {
     ) {
       const onDisk = textsOf(d.file())
       if (windows.every((x) => [...textsOf(x.layer())].every((t) => onDisk.has(t)) && textsOf(x.layer()).size === onDisk.size)) d.disk.files.delete(FILES.layer)
-    } else if (choice === 26) {
+    } else if (choice === 26 && !process.env.NO_ROLLBACK) {
       const older = one(d.writes)
       if (older) {
         await d.disk.write(FILES.layer, older)
@@ -175,15 +214,21 @@ async function play(seed: number) {
   }
   // Not a race of its own: the file holds what neither user took away, next to what went to a copy.
   check()
+  const total = totals.get(channel.kind) ?? { seeds: 0, copies: 0 }
+  totals.set(channel.kind, { seeds: total.seeds + 1, copies: total.copies + d.copies().length })
   for (const w of windows) w.close()
 }
+
+afterAll(() => {
+  if (process.env.TWO_WINDOWS_SEEDS) process.stdout.write(`copies by channel: ${JSON.stringify(Object.fromEntries(totals))}\n`)
+})
 
 describe('random histories of three windows', () => {
   it.each(Array.from({ length: 6 }, (_, part) => part))(
     'lose no note, agree in the end, and stop writing (%i)',
     { timeout: Math.max(60_000, SEEDS * 2000) },
     async (part) => {
-      for (let seed = part + Number(process.env.FROM ?? 0); seed < SEEDS + Number(process.env.FROM ?? 0); seed += 6) await play(seed)
+      for (let seed = part + FROM; seed < SEEDS + FROM; seed += 6) await play(seed)
     },
   )
 })

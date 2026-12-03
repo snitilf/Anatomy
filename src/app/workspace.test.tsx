@@ -1,14 +1,16 @@
 import 'fake-indexeddb/auto'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
+import { createHash } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { mergeLayers } from '../layer/merge'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
-import { copyFile, FILES, parkedFile, versionOfText, type FileName, type Folder, type FolderAccess } from '../workspace/folder'
+import { copyFile, FILES, parkedFile, versionOfText, type FileName, type FileVersion, type Folder, type FolderAccess } from '../workspace/folder'
 import type { BridgeEvents } from '../workspace/bridge'
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
+import { folderKey, windowSaves } from '../workspace/saveLog'
 import { agentFiles, agentReadme, README_MARK } from './agentReadme'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import { openBoardFile } from '../test/openFile'
@@ -730,9 +732,14 @@ describe('a layer file that somebody else writes', () => {
   const onPage = (text: string) => within(panel().getByRole('region', { name: 'Notes' })).queryByText(text)
   const saved = () => waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
   const put = (folder: ReturnType<typeof repo>, name: FileName, text: string) => folder.files.set(name, { text, lastModified: 5 })
-  /** Another window adds to the layer in the folder. */
-  const addThere = (folder: ReturnType<typeof repo>, change: (layer: Layer) => Layer) =>
-    put(folder, FILES.layer, serializeLayer(change(JSON.parse(folder.files.get(FILES.layer)!.text) as Layer)))
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex') as FileVersion
+  /** Another window of this browser saves the layer in the folder. Like every save, it tells the windows of the folder. */
+  const addThere = (folder: ReturnType<typeof repo>, change: (layer: Layer) => Layer) => {
+    const before = folder.files.get(FILES.layer)!.text
+    const text = serializeLayer(change(JSON.parse(before) as Layer))
+    put(folder, FILES.layer, text)
+    windowSaves.announce(folderKey(folder), sha(before), sha(text))
+  }
   const plus = (text: string, id: string) => (layer: Layer) => ({ ...layer, notes: [...layer.notes, noteOf(text, id)] })
   const bad = '{ not json'
   const copyOf = async (text: string) => copyFile(await versionOfText(text))

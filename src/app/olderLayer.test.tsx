@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { serializeLayer } from '../layer/model'
 import { copyFile, FILES, versionOfText } from '../workspace/folder'
 import { desk, newNote, now, pass, SEEN, setUpWindows } from '../test/windows'
 
@@ -80,7 +81,8 @@ describe('an older layer.json that a program outside Anatomy puts back', () => {
     expect(a.save().kind).toBe('error')
     expect(d.copies()).toEqual([])
     a.line.failKept = false
-    await pass(60_000)
+    await a.retry()
+    await pass(SEEN)
     expect(d.copies()).toHaveLength(1)
     expect(a.save()).toEqual({ kind: 'saved', where: 'folder' })
     expect(a.notes()).toEqual(['ONE'])
@@ -110,9 +112,8 @@ describe('an older layer.json that a program outside Anatomy puts back', () => {
     const a = await d.open()
     a.do(newNote('ONE'))
     await pass(SEEN)
-    const text = d.disk.files.get(FILES.layer)!.text
-    const layer = JSON.parse(text) as { notes: { id: string }[] }
-    await d.disk.write(FILES.layer, text.replace('"notes": [', `"notes": [\n${JSON.stringify({ ...layer.notes[0], id: 'note-added', text: 'by hand' })},`))
+    const layer = d.file()!
+    await d.disk.write(FILES.layer, serializeLayer({ ...layer, notes: [...layer.notes, { ...layer.notes[0]!, id: 'note-byhand', text: 'by hand' }] }))
     await pass(SEEN)
     expect(a.notes().toSorted()).toEqual(['ONE', 'by hand'])
     expect(d.copies()).toEqual([])
@@ -145,5 +146,52 @@ describe('a note that another window deletes', () => {
     await pass(SEEN)
     expect(d.notes().toSorted()).toEqual(['ONE', 'THREE'])
     expect(d.copies()).toEqual([])
+  })
+})
+
+describe('a page whose save could not be written', () => {
+  it('saves its note with the note of another window when the folder can be written again', async () => {
+    const d = desk()
+    const [a, b] = [await d.open(), await d.open()]
+    a.line.fail = 'before'
+    a.do(newNote('from a'))
+    await pass(SEEN)
+    expect(a.save().kind).toBe('error')
+    expect(d.file()?.notes ?? []).toEqual([])
+    b.do(newNote('from b'))
+    await pass(SEEN)
+    expect(d.notes()).toEqual(['from b'])
+    a.line.fail = undefined
+    await a.retry()
+    await pass(SEEN)
+    expect(d.notes().toSorted()).toEqual(['from a', 'from b'])
+    expect(a.notes().toSorted()).toEqual(['from a', 'from b'])
+    expect(b.notes().toSorted()).toEqual(['from a', 'from b'])
+    expect(a.save()).toEqual({ kind: 'saved', where: 'folder' })
+    expect(d.copies()).toEqual([])
+  })
+  it('does not bring back a note that its user deleted after a write that got no answer', async () => {
+    const d = desk()
+    const [a, b] = [await d.open(), await d.open()]
+    // The write is done, and the page does not hear that it worked.
+    a.line.fail = 'after'
+    a.do(newNote('X', 'note-xxxxxx'))
+    await pass(500)
+    expect(a.save().kind).toBe('error')
+    expect(d.notes()).toEqual(['X'])
+    // The folder cannot be written, and the user takes the note away again.
+    a.line.fail = 'before'
+    a.do({ type: 'noteDeleted', id: 'note-xxxxxx' })
+    await pass(500)
+    expect(a.save().kind).toBe('error')
+    // The page looks at the folder, and the note that it wrote is there. That is its own note, which it took away.
+    await pass(SEEN)
+    expect(a.notes()).toEqual([])
+    a.line.fail = undefined
+    await a.retry()
+    await pass(SEEN)
+    expect(a.notes()).toEqual([])
+    expect(b.notes()).toEqual([])
+    expect(d.notes()).toEqual([])
   })
 })
