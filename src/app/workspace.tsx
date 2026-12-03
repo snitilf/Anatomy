@@ -565,9 +565,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         return
       }
       let found
+      let held
       // What the user adds meanwhile belongs to the board that is open. When that is saved in this folder, the file is another one.
       do {
         if (!(await free())) return
+        held = persistedRef.current
         try {
           found = await code.openLayerFile(target, parsed.board)
         } catch {
@@ -578,7 +580,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
           notice(`Anatomy could not read ${FILES.layer} in ${target.name}, so the board was not opened.`)
           return
         }
-      } while (!clear())
+      } while (!clear() || persistedRef.current !== held)
       settle()
       layerFiles.current.set(sinkRef.current, found.state)
       setFolder({ folder: target, state: 'open' })
