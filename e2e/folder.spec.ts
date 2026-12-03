@@ -189,4 +189,63 @@ test.describe('notes are never replaced unseen', () => {
     expect(copies.map(([, file]) => file.text).sort()).toEqual(['{ first problem', '{ second problem'])
     for (const [name] of copies) await expect(page.getByText(`it was kept as ${name} and a new one starts.`)).toBeVisible()
   })
+
+  test('an open editor does not write over the words of another window', async ({ page, context }) => {
+    await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
+    await addNote(page, 'First words')
+    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['First words'])
+    const other = await context.newPage()
+    await other.goto('/')
+    const edit = async (on: Page, name: string | RegExp) => {
+      const notes = inspector(on).getByRole('region', { name: 'Notes' })
+      await notes.getByText(name).hover()
+      await notes.getByRole('button', { name: /^Edit/ }).click()
+      return inspector(on).getByRole('textbox', { name: 'Edit note' })
+    }
+    await edit(page, 'First words')
+    await (await edit(other, 'First words')).fill('Words of window two')
+    await other.keyboard.press('ControlOrMeta+Enter')
+    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Words of window two'])
+    // A save of the first window brings the new words in, under its open editor.
+    await inspector(page).getByRole('textbox', { name: 'Add a note' }).fill('Another note')
+    await inspector(page).getByRole('button', { name: 'Add', exact: true }).click()
+    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Another note', 'Words of window two'])
+    await inspector(page).getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(inspector(page).getByRole('region', { name: 'Notes' }).getByText('Words of window two')).toBeVisible()
+    await addNote(page, 'And one more')
+    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['And one more', 'Another note', 'Words of window two'])
+  })
+
+  test('work that is not saved is left only when the user says so', async ({ page }) => {
+    await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
+    await addNote(page, 'Saved')
+    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['Saved'])
+    await page.evaluate((key) => {
+      const set = Storage.prototype.setItem
+      Storage.prototype.setItem = function (name: string, value: string) {
+        if (name === key) throw new Error('The folder is read only.')
+        return set.call(this, name, value)
+      }
+    }, KEY)
+    await addNote(page, 'Not saved')
+    await expect(page.getByRole('alert')).toContainText('Not saved')
+    const openOther = async () =>
+      page
+        .locator('input[type="file"]')
+        .setInputFiles({ name: 'other.board.json', mimeType: 'application/json', buffer: Buffer.from(await boardText('other-board', 'Other board', 1)) })
+    await openOther()
+    const dialog = page.getByRole('dialog', { name: 'Leave First board without saving?' })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Stay' }).click()
+    await expect(inspector(page).getByRole('heading', { name: 'First board' })).toBeVisible()
+    await expect(inspector(page).getByRole('region', { name: 'Notes' }).getByText('Not saved')).toBeVisible()
+    await openOther()
+    await expect(dialog).toBeVisible()
+    const download = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Download a copy' }).click()
+    expect((await download).suggestedFilename()).toMatch(/^anatomy-first-board-/)
+    await dialog.getByRole('button', { name: 'Leave without saving' }).click()
+    await expect(inspector(page).getByRole('heading', { name: 'Other board' })).toBeVisible()
+    expect(await notesIn(page, 'layer.json')).toEqual(['Saved'])
+  })
 })
