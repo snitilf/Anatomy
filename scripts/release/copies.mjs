@@ -12,6 +12,11 @@ const MAX_DATED = 30
 const MAX_LISTED_HERE = 5
 /** The most bytes of one copy: the size limit of a layer. */
 const MAX_BYTES = 16_000_000
+/**
+ * The most bytes of a text whose items are read. A layer of a person is far below it: 1000 items with 2000 characters each are 2 MB.
+ * A hostile text of the 16 MB that a layer may have takes over 1 GB of memory to read.
+ */
+const MAX_READ_BYTES = 8_000_000
 const MAX_PATH_FILE_BYTES = 65_536
 const WAIT_MS = 10_000
 /** The most bytes of text that wait for a disk that hangs. Above it, the oldest go. */
@@ -21,7 +26,11 @@ const OTHERS_WRITE = 0o022
 const BOARD_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const MAX_BOARD_ID_LENGTH = 64
 /** `<folder key>.latest.json`, or `<folder key>.<number>.<time of the save>.json`. A higher number was kept later, whatever the clock said. */
-const COPY_NAME = /^([0-9a-f]{16})\.(?:latest|(\d{6,15})\.(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z))\.json$/
+const COPY_NAME = /^([0-9a-f]{16})\.(?:latest|(\d{6,9})\.(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z))\.json$/
+const MAX_NUMBER = 999_999_999
+/** The board ID at the start of a text, before any other list or object. Anatomy writes it third. */
+const BOARD_ID_AT_START = /^\s*\{[^[\]{}]*?"boardId"\s*:\s*"([^"\\]*)"/
+const START_BYTES = 1000
 const LEFTOVER = /^[0-9a-f]{16}\.(?:latest|folder)\.json\.[0-9a-f]{16}\.tmp$/
 const MAX_LEFTOVER_AGE_MS = 5 * 60_000
 /** The last time that `toISOString` writes with a year of 4 digits. */
@@ -84,11 +93,25 @@ function itemIds(layer) {
   return ids
 }
 
-/** Whether a layer no longer holds an item that the text before it holds. What cannot be read may have held one. */
-function dropsItems(textBefore, layer) {
-  const before = itemIds(parse(textBefore))
-  const after = itemIds(layer)
-  return before === undefined || after === undefined || !before.isSubsetOf(after)
+/** The board ID and the items of a text. The parsed text is not held, so two large ones are never in memory at once. */
+function readText(bytes, text) {
+  if (bytes.length > MAX_READ_BYTES) return { boardId: BOARD_ID_AT_START.exec(bytes.toString('utf8', 0, START_BYTES))?.[1], ids: undefined }
+  const layer = parse(text)
+  return { boardId: own(layer, 'boardId'), ids: itemIds(layer) }
+}
+
+/** Whether a layer with these items no longer holds one that the text before it holds. What cannot be read may have held one. */
+function dropsItems(textBefore, after) {
+  const before = after && itemIds(parse(textBefore))
+  return before === undefined || !before.isSubsetOf(after)
+}
+
+/** Of too many dated copies, the inner one whose neighbours are closest in time, the oldest of those. The two ends stay. */
+function mostCrowded(dated) {
+  let found = 1
+  const room = (at) => Math.abs(dated[at - 1].savedAt - dated[at + 1].savedAt)
+  for (let at = 2; at < dated.length - 1; at++) if (room(at) <= room(found)) found = at
+  return found
 }
 
 async function syncFolder(dir) {
@@ -120,6 +143,8 @@ async function writeWhole(path, bytes, time, beforeRename) {
       await handle.close()
     }
     await beforeRename?.()
+    // A rename replaces anything but a folder. A folder that someone put here is moved away, with all that is in it.
+    if ((await lstatOrUndefined(path))?.isDirectory()) await rename(path, `${path}.${randomBytes(8).toString('hex')}.aside`)
     await rename(temporary, path)
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined)
@@ -137,7 +162,7 @@ async function datedCopies(dir) {
     const savedAt = number === undefined ? undefined : timeFromName(time)
     if (Number.isFinite(savedAt)) folders.get(key).push({ name, number: Number(number), savedAt })
   }
-  for (const dated of folders.values()) dated.sort((a, b) => b.number - a.number)
+  for (const dated of folders.values()) dated.sort((a, b) => b.number - a.number || b.savedAt - a.savedAt)
   return folders
 }
 
@@ -187,8 +212,7 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
 
   async function keepNow(rootPath, bytes) {
     const text = bytes.toString('utf8')
-    const layer = parse(text)
-    const boardId = own(layer, 'boardId')
+    const { boardId, ids } = readText(bytes, text)
     if (!isBoardId(boardId)) return
     const dir = join(top, boardId)
     for (const folder of [homeDir, top, dir]) await ensurePrivateFolder(folder)
@@ -211,9 +235,10 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
 
     await writeWhole(latest, bytes, savedAt, async () => {
       if (!before) return
-      const drops = textBefore === undefined || dropsItems(textBefore, layer)
+      const drops = textBefore === undefined || before.size > MAX_READ_BYTES || dropsItems(textBefore, ids)
       if (!drops && !(await isDue(dir, dated))) return
-      const number = (dated[0]?.number ?? 0) + 1
+      // Someone may have put a name with the highest number here. Then the time gives the order.
+      const number = Math.min((dated[0]?.number ?? 0) + 1, MAX_NUMBER)
       const name = `${key}.${String(number).padStart(6, '0')}.${timeInName(timeOf(before))}.json`
       await rename(latest, join(dir, name))
       dated.unshift({ name, number, savedAt: timeOf(before) })
@@ -221,7 +246,10 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
       await utimes(join(dir, name), new Date(now()), new Date(now()))
     })
     await syncFolder(dir)
-    for (const { name } of dated.slice(MAX_DATED)) await unlink(join(dir, name)).catch(() => undefined)
+    while (dated.length > MAX_DATED) {
+      const [{ name }] = dated.splice(mostCrowded(dated), 1)
+      await unlink(join(dir, name)).catch(() => undefined)
+    }
     await removeOld(dir, LEFTOVER, MAX_LEFTOVER_AGE_MS)
   }
 
@@ -251,16 +279,39 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
     return { dir, copies }
   }
 
-  async function listNow(rootPath, boardId) {
+  /**
+   * The copies with items in them, newest first, read one at a time. The page writes an empty layer when a board opens, and a copy of
+   * that is no offer. `enough` ends the reading early.
+   */
+  async function withItems(found, enough) {
+    const offers = []
+    for (const copy of found) {
+      if (enough(offers)) break
+      const items = itemIds(parse(await readPrivate(copy.path, MAX_READ_BYTES + 1, OTHERS_WRITE)))?.size
+      if (items) offers.push({ ...copy, items })
+    }
+    return offers
+  }
+
+  /** The newest copies of the folder that asks. The one with the most items is among them: it may be from before a loss. */
+  function newestAndFullest(offers) {
+    const newest = offers.slice(0, MAX_LISTED_HERE)
+    const fullest = offers.reduce((best, copy) => (copy.items > best.items ? copy : best), offers[0])
+    return offers.indexOf(fullest) < MAX_LISTED_HERE ? newest : [...newest.slice(0, -1), fullest]
+  }
+
+  async function listNow(rootPath, boardId, isLate) {
     const here = keyOf(rootPath)
     const { dir, copies } = await copiesOf(boardId)
-    const mine = []
+    const entry =
+      (folder) =>
+      ({ id, savedAt, items }) => ({ id, folder, here: folder === rootPath, savedAt, items })
+    const mine = newestAndFullest(await withItems(copies.get(here) ?? [], isLate)).map(entry(rootPath))
     const others = []
     for (const [key, found] of copies) {
-      const folder = key === here ? rootPath : await pathOf(dir, key)
+      const folder = key === here ? undefined : await pathOf(dir, key)
       if (folder === undefined) continue
-      const offered = found.slice(0, key === here ? MAX_LISTED_HERE : 1).map(({ id, savedAt }) => ({ id, folder, here: key === here, savedAt }))
-      ;(key === here ? mine : others).push(...offered)
+      others.push(...(await withItems(found, (offers) => offers.length > 0 || isLate())).map(entry(folder)))
     }
     others.sort((a, b) => b.savedAt - a.savedAt)
     return [...mine, ...others].map((copy) => ({ ...copy, savedAt: new Date(copy.savedAt).toISOString() }))
@@ -276,7 +327,7 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
   function ask(question) {
     let late = false
     return inLine(
-      () => (late ? undefined : question()),
+      () => (late ? undefined : question(() => late)),
       (_resolve, reject) => {
         late = true
         reject(new Error('The safety copies are busy.'))
@@ -310,7 +361,7 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
       }
       return inLine(work, (resolve) => resolve(undefined))
     },
-    list: (rootPath, boardId) => ask(() => listNow(rootPath, boardId)),
+    list: (rootPath, boardId) => ask((isLate) => listNow(rootPath, boardId, isLate)),
     read: (boardId, id) => ask(() => readNow(boardId, id)),
   }
 }

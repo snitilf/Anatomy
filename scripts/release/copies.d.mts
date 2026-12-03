@@ -7,6 +7,8 @@ export interface SafetyCopy {
   here: boolean
   /** ISO time. */
   savedAt: string
+  /** How many items it holds: notes, links, marks, proposals, reconnects and archive entries. At least 1. */
+  items: number
 }
 
 export interface CopyStore {
@@ -15,7 +17,10 @@ export interface CopyStore {
    * are made one after the other in the order of the calls. Resolves when the copy is done, or after 10 seconds.
    */
   keep: (rootPath: string, bytes: Buffer) => Promise<void>
-  /** Up to 5 copies of this folder, newest first, and then the newest one of each other folder with this board, newest first. */
+  /**
+   * Up to 5 copies of this folder, newest first, with the one that has the most items among them. Then the newest one of each other
+   * folder with this board, newest first. A copy that cannot be read or holds no item is left out.
+   */
   list: (rootPath: string, boardId: string) => Promise<SafetyCopy[]>
   /** The text of one copy of this board. */
   read: (boardId: string, id: string) => Promise<string | undefined>
