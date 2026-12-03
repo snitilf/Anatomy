@@ -31,6 +31,18 @@ export function takeTicket(): void {
   ticket = tickets.find((text) => TICKET.test(text))
 }
 
+/**
+ * Opens the folder of a ticket that the user puts into the address of a page that is open. The browser loads nothing when only
+ * the part after `#` changes. Returns a stop function.
+ */
+export function followTickets(reload: () => void = () => window.location.reload()): () => void {
+  const onChange = () => {
+    if (ticketWaits(window.location.hash)) reload()
+  }
+  window.addEventListener('hashchange', onChange)
+  return () => window.removeEventListener('hashchange', onChange)
+}
+
 /** The folder of this tab. Storage that is turned off, or that holds something else, names none. */
 function tabPath(): string | undefined {
   try {
