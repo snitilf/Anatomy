@@ -7,7 +7,7 @@ import { forgetOpener, takeQuiet } from '../app/drawerFocus'
 import { Segmented, type SegmentedOption } from '../app/Segmented'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
-import { SIDEBAR, useUi, useUiApi } from '../app/ui'
+import { dockedOpen, SIDEBAR, useUi, useUiApi } from '../app/ui'
 import { useMid } from '../app/useMid'
 import { findItem } from '../layer/edits'
 import type { Layer, Target } from '../layer/model'
@@ -275,7 +275,7 @@ function DrawerFollowsSelection() {
 
 /** The right sidebar on a wide screen, and a drawer over the map below it. It is the same on the Map and on the Overview. */
 export function Sidebar() {
-  const open = useUi((u) => u.sidebar.open)
+  const open = useUi(dockedOpen)
   const drawer = useUi((u) => u.drawer)
   const instant = useUi((u) => u.drawerInstant)
   const mid = useMid()

@@ -13,6 +13,8 @@ import { viewFromHash, type View } from './view'
  */
 export interface UiState {
   sidebar: { open: boolean; width: number }
+  /** The docked sidebar on the Overview. It is closed each time the page comes to the front and is never kept; `sidebar` is the Map's own choice. */
+  overviewSidebar: boolean
   /** The sidebar drawer at mid width. It starts closed on every board and is never kept; `sidebar.open` is for the docked sidebar. */
   drawer: boolean
   /** The drawer was last moved with a key, so it moves without animation. */
@@ -87,8 +89,11 @@ function writeSidebar(sidebar: UiState['sidebar'], groups: UiState['groups']) {
   }
 }
 
+/** Whether the docked sidebar is open on the view in front. The Map keeps the stored choice, and the Overview has its own. */
+export const dockedOpen = (u: UiState) => (u.view === 'overview' ? u.overviewSidebar : u.sidebar.open)
+
 /** Whether the sidebar is on the screen: the drawer below the wide layout, the docked sidebar otherwise. */
-export const sidebarShown = (u: UiState, mid: boolean) => (mid ? u.drawer : u.sidebar.open)
+export const sidebarShown = (u: UiState, mid: boolean) => (mid ? u.drawer : dockedOpen(u))
 
 export function useSidebarShown(): boolean {
   const mid = useMid()
@@ -122,6 +127,7 @@ export interface UiApi {
 export function createUi(): UiApi {
   const store = createStore<UiState>(() => ({
     sidebar: typeof window === 'undefined' ? { open: true, width: SIDEBAR.width } : readSidebar(),
+    overviewSidebar: false,
     drawer: false,
     drawerInstant: false,
     groups: typeof window === 'undefined' ? {} : readGroups(),
@@ -144,9 +150,15 @@ export function createUi(): UiApi {
   const setDrawer = (drawer: boolean) => store.setState({ drawer, drawerInstant: lastInputWasKeyboard() })
   return {
     store,
-    setSidebarOpen: (open) => (onMid() ? setDrawer(open) : setSidebar({ ...store.getState().sidebar, open })),
+    setSidebarOpen: (open) => {
+      if (onMid()) return setDrawer(open)
+      // On the Overview the sidebar has its own state, so opening it there never changes what the Map keeps.
+      if (store.getState().view === 'overview') return store.setState({ overviewSidebar: open })
+      setSidebar({ ...store.getState().sidebar, open })
+    },
     toggleSidebar: () => {
       if (onMid()) return setDrawer(!store.getState().drawer)
+      if (store.getState().view === 'overview') return store.setState({ overviewSidebar: !store.getState().overviewSidebar })
       const s = store.getState().sidebar
       setSidebar({ ...s, open: !s.open })
     },
@@ -156,7 +168,11 @@ export function createUi(): UiApi {
       writeSidebar(store.getState().sidebar, store.getState().groups)
     },
     setTab: (tab) => store.setState({ tab }),
-    setViewState: (view) => store.setState({ view }),
+    setViewState: (view) => {
+      if (store.getState().view === view) return
+      // The Overview starts with the sidebar closed, docked or drawer. The Map gets its own stored choice back.
+      store.setState(view === 'overview' ? { view, overviewSidebar: false, drawer: false, drawerInstant: true } : { view })
+    },
     setMenuOpen: (menuOpen) => store.setState({ menuOpen }),
     setSendOpen: (sendOpen) => store.setState({ sendOpen }),
     setHowToOpen: (howToOpen) => store.setState({ howToOpen }),

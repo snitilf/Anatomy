@@ -38,7 +38,7 @@ import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { useTabTitle } from './tabTitle'
 import { TipProvider } from './Tip'
 import { TopBar } from './TopBar'
-import { createUi, UiContext, useUi, useUiApi } from './ui'
+import { createUi, dockedOpen, UiContext, useUi, useUiApi } from './ui'
 import { useMid } from './useMid'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { showView } from './viewActions'
@@ -148,6 +148,7 @@ function ShellBody() {
   const dispatch = useAppDispatch()
   const uiApi = useUiApi()
   const sidebar = useUi((u) => u.sidebar)
+  const docked = useUi(dockedOpen)
   const drawer = useUi((u) => u.drawer)
   const mid = useMid()
   const howTo = useUi((u) => u.howToOpen)
@@ -382,7 +383,7 @@ function ShellBody() {
           ref={main}
           className={styles.main}
           data-empty={hasBoard ? undefined : ''}
-          data-sidebar={hasBoard && !mid && sidebar.open ? '' : undefined}
+          data-sidebar={hasBoard && !mid && docked ? '' : undefined}
           data-drawer-open={hasBoard && mid && drawer ? '' : undefined}
           data-playing={walkthrough ? '' : undefined}
           data-view={hasBoard ? (overview ? 'overview' : 'map') : undefined}

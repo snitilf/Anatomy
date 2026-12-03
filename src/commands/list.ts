@@ -66,7 +66,7 @@ import { currentTrail, rememberStep, walkStep, type Walk } from './walk'
 import { type Deleted, deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { enterDrawer, leaveDrawer } from '../app/drawerFocus'
-import { sidebarShown } from '../app/ui'
+import { dockedOpen, sidebarShown } from '../app/ui'
 import { onMid } from '../app/useMid'
 import type { Tool } from '../whiteboard/tools'
 import type { Command, CommandContext } from './types'
@@ -332,13 +332,7 @@ export const COMMANDS: readonly Command[] = [
     visible: (c) => c.workspace.canOpenFolder,
     run: (c) => c.workspace.openFolder(),
   },
-  {
-    id: 'open.file',
-    group: 'Board',
-    label: 'Open file',
-    icon: FileUp,
-    run: (c) => c.shell.openFile(),
-  },
+  { id: 'open.file', group: 'Board', label: 'Open file', icon: FileUp, run: (c) => c.shell.openFile() },
   {
     id: 'copy.prompt',
     group: 'Board',
@@ -559,7 +553,7 @@ export const COMMANDS: readonly Command[] = [
         showView(c.uiApi, c.state.board?.id, 'map')
       }
       // A sidebar that was shut, or on another tab, has no note field yet: the ask comes after it mounts.
-      const ready = (onMid() ? c.ui.drawer : c.ui.sidebar.open) && c.ui.tab === 'details'
+      const ready = (onMid() ? c.ui.drawer : dockedOpen(c.ui)) && c.ui.tab === 'details'
       c.uiApi.setSidebarOpen(true)
       c.uiApi.setTab('details')
       // After the map is in front and the note field is there for the part.
@@ -761,14 +755,7 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['keys', 'cheat sheet', 'hotkeys', 'help'],
     run: (c) => c.uiApi.setShortcutsOpen(true),
   },
-  {
-    id: 'howto',
-    group: 'Help',
-    label: 'How to make a board',
-    icon: BookOpen,
-    keywords: ['guide', 'schema', 'prompt'],
-    run: (c) => c.uiApi.setHowToOpen(true),
-  },
+  { id: 'howto', group: 'Help', label: 'How to make a board', icon: BookOpen, keywords: ['guide', 'schema', 'prompt'], run: (c) => c.uiApi.setHowToOpen(true) },
 ]
 
 const BY_ID = new Map(COMMANDS.map((c) => [c.id, c]))
