@@ -1084,6 +1084,11 @@ describe('the pairs that the redesign measured', () => {
     })
   }
 
+  it('draws the name of a walkthrough in ink in its bar, and its count stays grey', () => {
+    expect(paintedWith('src/scenarios/WalkthroughBar.module.css', '.title', 'color')).toBe('--fg')
+    expect(paintedWith('src/scenarios/WalkthroughBar.module.css', '.count', 'color')).toBe('--fg-3')
+  })
+
   it('draws the name of a group in ink on the map, in the outline and in the file that is exported', () => {
     expect(paintedWith('src/canvas/GroupNode.module.css', '.name {', 'color')).toBe('--fg')
     expect(paintedWith('src/inspector/view.module.css', '.outlineLabel {', 'color')).toBe('--fg')
