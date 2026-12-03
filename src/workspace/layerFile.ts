@@ -143,17 +143,23 @@ async function replace(folder: Folder, file: FileName, text: string, ifVersion: 
   }
 }
 
+/** An item as text. The order of its keys does not count, since the file holds them in another one. */
+const textOf = (item: unknown) =>
+  JSON.stringify(item, (_, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1))) : value,
+  )
+
 /**
  * The base of a merge without what the page changed and changed back while its writes had no answer. Another window can have
  * taken such a write, and then its change is this page's own.
  */
 function settled(base: Layer, mine: Layer, tried: readonly { layer: Layer }[]): Layer {
   const settledList = <T>(list: (l: Layer) => readonly T[]): T[] => {
-    const told = (l: Layer) => new Set(list(l).map((item) => JSON.stringify(item)))
+    const told = (l: Layer) => new Set(list(l).map(textOf))
     const now = told(mine)
     const then = tried.map((t) => told(t.layer))
     return list(base).filter((item) => {
-      const it = JSON.stringify(item)
+      const it = textOf(item)
       return !now.has(it) || then.every((items) => items.has(it))
     })
   }
