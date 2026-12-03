@@ -485,6 +485,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       const settle = () => {
         go()
         stopWatch()
+        // What waited was for the board that leaves.
+        pendingOpen.current = undefined
         void access?.remember(target).catch(() => {})
         void storeRef.current?.setLastOpened({ mode: 'folder' }).catch(() => {})
         switchSink({ kind: 'folder', folder: target })
@@ -599,9 +601,10 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     [access, alsoNotice, appStore, dispatch, leaveOpen, markPersisted, notice, stopWatch, switchSink],
   )
 
+  // A board that arrives while the user is asked waits for the answer, so the answer still counts.
   useEffect(() => {
-    openFolderLater.current = openFolderNow
-  }, [openFolderNow])
+    openFolderLater.current = leaving ? async (target) => void (pendingOpen.current = target) : openFolderNow
+  }, [leaving, openFolderNow])
 
   const shutdown = useCallback(() => {
     generation.current++
