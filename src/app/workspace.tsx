@@ -342,7 +342,12 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   const leaveOpen = useCallback(
     (gen: number, wait?: () => void) => {
       let givenUp: Layer | undefined
-      const clear = () => unsavedJob() === undefined || (givenUp !== undefined && appStore.getState().layer === givenUp)
+      const clear = () => {
+        if (unsavedJob()) return givenUp !== undefined && appStore.getState().layer === givenUp
+        // What was saved after all is not given up any more, and an undo can bring back the same layer.
+        givenUp = undefined
+        return true
+      }
       const ask = async (title: string) => {
         let off = () => {}
         const answer = await new Promise<boolean>((resolve) => {
