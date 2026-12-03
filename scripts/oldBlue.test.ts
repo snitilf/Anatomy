@@ -8,6 +8,18 @@ const SELF = 'scripts/oldBlue.test.ts'
 // The blue of the first palette, which the redesign removed, as hex values and as the rgb() triples of two of them.
 const OLD_BLUE = ['0863dc', '0046a4', '0051bc', '1f6fe6', '92c1ff', '77b0ff', '8 99 220', '31 111 230', '8, 99, 220', '31, 111, 230']
 
+// The warm neutrals, the ink and the hues of the second palette (Paper, Stone, Graphite, Slate, Indigo, Coral, Amber, Sage, Crimson, Sky),
+// which Quartz replaced: every step that the app drew with.
+const OLD_PAPER = [
+  ...['f3f1ec', 'edebe6', 'dad6cd', 'fbf6ed', '3c3a36', '252420', '1f1e1c', 'ecebe8', 'f8f7f4', '3b3a38'],
+  ...['4f5359', '6b6f76', '82868e', 'b9bec6', '9da2a9', 'd3d8e0', '5b78fa', '3a4fd1', '7e9aff', 'b27901', 'e0a23a', 'cadfc6'],
+  ...['5b7457', '90aa8d', '8d2e1a', 'b1432c', 'ffa28c', 'ec7e65', '3071a1', '6ba8d9', '912727', 'ffa099', 'f17771', 'c23b3b'],
+  ...['31 30 28', '236 235 232', '31, 30, 28', '236, 235, 232', '48 113 161', '107 168 217'],
+]
+
+// The files that hold an old value on purpose: the decision records, which are never edited, and the notes of a release.
+const HISTORY = /^docs\/(adr|release-notes)\//
+
 // A literal color in the source of the interface. Everything that draws must read a token instead.
 const HEX_COLOR = /(#|%23)[0-9a-fA-F]{3,8}\b/
 const RGB_COLOR = /(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]/i
@@ -117,8 +129,31 @@ const GRADIENT_OK: Record<string, (declaration: Declaration) => boolean> = {
   'src/overview/Overview.module.css': ({ value }) => value.includes('linear-gradient(var(--hover), var(--hover)), var(--bg)'),
 }
 
+// A color that is made for a thin line or for words. It is darkened (in light) to hold 3:1 or 4.5:1 there, and turns brown and black as a fill.
+const LINE_INK = /var\(--group-line/
+const TEXT_INK = /var\(--(fg(-[234])?|[a-z]+-text|icon)\)/
+// The fills that may read a text token on its own: the 4px bullet of a list, which is a glyph.
+const TEXT_FILL_OK = (declaration: Declaration) => declaration.path === 'src/inspector/view.module.css' && declaration.selector === '.bullets li::before'
+
+/** A shape that is filled with a color made for lines or for words, or nothing. A marker has its own fills: --group-mark and --group-mark-tint. */
+function fillBreak(declaration: Declaration): string | undefined {
+  const { property, value } = declaration
+  const fills = /^(background(-color|-image)?|fill)$/.test(property)
+  if (fills && LINE_INK.test(value)) return `a filled shape takes a line color: ${value}`
+  // A mix of a text color into a ground is a wash, and a glyph or an arrowhead is words or a line that SVG draws with a fill.
+  if (property.startsWith('background') && !value.includes('color-mix(') && TEXT_INK.test(value) && !TEXT_FILL_OK(declaration)) {
+    return `a filled shape takes a text color: ${value}`
+  }
+  // A token that a fill reads may not stand for a line color either.
+  if (property.startsWith('--') && !/^--(group-line|lit)/.test(property) && LINE_INK.test(value)) return `a token stands for a line color: ${value}`
+  if (/^--group-(mark|ink)/.test(property) && /var\(--(fg|[a-z]+-text|line)/.test(value)) return `a mark takes a text color: ${value}`
+  return undefined
+}
+
 /** The rule of the palette that a declaration breaks, or nothing. */
 function ruleBreak(declaration: Declaration): string | undefined {
+  const fill = fillBreak(declaration)
+  if (fill) return fill
   // No halo: a shadow that names a hue is a halo, and the two card edges and the selected shell are the only edges drawn as a
   // shadow.
   if (declaration.property === 'box-shadow' && HUE.test(declaration.value)) {
@@ -138,14 +173,17 @@ function ruleBreak(declaration: Declaration): string | undefined {
 }
 
 describe('the palette of the redesign', () => {
-  it('keeps the old blue out of the source', () => {
+  it.each([
+    ['the old blue', OLD_BLUE],
+    ['the warm palette', OLD_PAPER],
+  ])('keeps %s out of the source', (_, values) => {
     const offenders: string[] = []
     for (const path of filesUnder(['src', 'e2e', 'public', 'scripts', 'docs', 'index.html'])) {
-      if (path === SELF) continue
+      if (path === SELF || (values === OLD_PAPER && HISTORY.test(path))) continue
       const bytes = readFileSync(join(root, path))
       if (bytes.includes(0)) continue // a file with a zero byte is binary, not text
       const text = bytes.toString('utf8').toLowerCase()
-      for (const value of OLD_BLUE) if (text.includes(value)) offenders.push(`${path} holds ${value}`)
+      for (const value of values) if (text.includes(value)) offenders.push(`${path} holds ${value}`)
     }
     expect(offenders).toEqual([])
   })
@@ -176,6 +214,41 @@ describe('the palette of the redesign', () => {
       offenders.push(`${path} a file that draws a line or an area names a state`)
     }
     expect(offenders).toEqual([])
+  })
+
+  it('fills no shape from a script with a color made for lines', () => {
+    const offenders: string[] = []
+    for (const path of filesUnder(['src'])) {
+      if (!/\.(ts|tsx)$/.test(path) || /\.test\.(ts|tsx)$/.test(path)) continue
+      for (const [index, line] of readFileSync(join(root, path), 'utf8').split('\n').entries()) {
+        if (/(background(Color)?|fill)['"]?\s*[:=]\s*\{?\s*[`'"]?[^,;]*var\(--group-line/.test(line)) offenders.push(`${path}:${index + 1} ${line.trim()}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it.each([
+    ['a swatch', '.swatch { background: var(--group-line) }'],
+    ['a swatch of one hue', '.swatch { background-color: var(--group-line-2) }'],
+    ['a dot that SVG draws', '.dot { fill: var(--group-line) }'],
+    ['a mix of the line color', '.tile { background: color-mix(in srgb, var(--group-line) 60%, white) }'],
+    ['a mark that stands for the line color', '.bar { --group-mark: var(--group-line-3) }'],
+    ['a mark that stands for the text color', '.bar { --group-mark: var(--fg-2) }'],
+    ['a block in ink', '.tab { background: var(--fg) }'],
+    ['a block in a state word', '.tab { background: var(--attention-text) }'],
+  ])('catches %s that is filled with a color made for lines or words', (_, css) => {
+    expect(parse('src/x.module.css', css).map(fillBreak).filter(Boolean)).toHaveLength(1)
+  })
+
+  it.each([
+    ['a marker with its own fill', '.swatch { background: var(--group-mark) }'],
+    ['a tile with its own tint', '.tile { background: var(--group-mark-tint) }'],
+    ['a line', '.line { stroke: var(--group-line); border-color: var(--group-line) }'],
+    ['a wash of the text color', '.bar { background: color-mix(in srgb, var(--fg) 4%, var(--bg)) }'],
+    ['a glyph', '.glyph { fill: var(--fg); color: var(--fg-2) }'],
+    ['a button', '.primary { background: var(--accent-fill) }'],
+  ])('lets %s pass', (_, css) => {
+    expect(parse('src/x.module.css', css).map(fillBreak).filter(Boolean)).toEqual([])
   })
 
   it('reads every declaration of a sheet, also the first one after a pseudo-class and the ones in a media query', () => {

@@ -108,16 +108,17 @@ describe('the buttons at rest', () => {
   const buttons = strip(readFileSync(resolve(ROOT, 'app/buttons.module.css'), 'utf8'))
   const rule = (selector: string) => buttons.match(new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
-  it('draws the Send button as the standard paper button while there is nothing new to send', () => {
+  it('draws the Send button as the standard button while there is nothing new to send', () => {
     expect(strip(readFileSync(resolve(ROOT, 'app/SendMenu.module.css'), 'utf8'))).not.toMatch(/:not\(\[data-new\]\)/)
   })
 
-  it('lifts a paper button with the shadow of a card, and no other button', () => {
-    expect(rule('.button')).toContain('box-shadow: var(--card-shadow)')
-    for (const flat of ['.primary', '.quiet', '.link']) expect(rule(flat), flat).toContain('box-shadow: none')
+  it('draws a button with a ground as a pill with an edge, and every button flat', () => {
+    expect(rule('.button')).toContain('border-radius: var(--radius-pill)')
+    expect(rule('.button')).toContain('border: 1px solid var(--border)')
+    for (const flat of ['.button', '.primary', '.quiet', '.link']) expect(rule(flat), flat).not.toMatch(/box-shadow: (?!none)/)
   })
 
-  it('shows the focus ring over the resting shadow', () => {
+  it('shows the focus ring', () => {
     expect(buttons).toMatch(/\.button:focus-visible\s*\{\s*box-shadow:\s*var\(--ring\)/)
   })
 })
@@ -168,9 +169,17 @@ describe('surfaces that open at once', () => {
     },
   )
 
-  it('makes the rows of a menu concentric with its box: 8px outside, 4px padding, 4px inside', () => {
-    expect(read('src/app/menu.module.css')).toMatch(/\.item\s*\{[^}]*border-radius:\s*var\(--radius-xs\)/)
-    expect(read('src/app/OpenMenu.module.css')).toMatch(/\.panel\s*\{[^}]*--row-radius:\s*var\(--radius-xs\)/)
+  it('makes the rows of a menu concentric with its box: 12px outside, 4px padding, 8px inside', () => {
+    expect(read('src/app/menu.module.css')).toMatch(/\.item\s*\{[^}]*border-radius:\s*var\(--radius-sm\)/)
+    expect(read('src/app/OpenMenu.module.css')).toMatch(/\.panel\s*\{[^}]*--row-radius:\s*var\(--radius-sm\)/)
+    for (const [path, selector] of [
+      ['src/app/menu.module.css', '.popup'],
+      ['src/app/OpenMenu.module.css', '.panel'],
+    ] as const) {
+      const rule = read(path).match(new RegExp(`\\${selector}\\s*\\{([^}]*)\\}`))?.[1]
+      expect(rule, path).toContain('border-radius: var(--radius-md)')
+      expect(rule, path).toContain('padding: var(--space-1)')
+    }
     // A row outside a menu keeps its own radius.
     expect(read('src/app/rows.module.css')).toMatch(/\.row\s*\{[^}]*border-radius:\s*var\(--row-radius, var\(--radius-sm\)\)/)
   })

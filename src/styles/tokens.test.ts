@@ -91,25 +91,23 @@ function rgbToOklch(color: Rgba): { L: number; C: number; H: number } {
   return { L, C, H }
 }
 
+const toLab = (color: Rgba) => {
+  const { L, C, H } = rgbToOklch(color)
+  return [L, C * Math.cos((H * Math.PI) / 180), C * Math.sin((H * Math.PI) / 180)] as const
+}
+
+/** How far two colors are from each other, in OKLab, times 100. */
+function distance(a: Rgba, b: Rgba): number {
+  const [x, y] = [toLab(a), toLab(b)]
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) * 100
+}
+
 function token(block: Record<string, string>, name: string): string {
   const value = block[name]
   if (!value) throw new Error(`Missing token ${name}`)
   return value
 }
 
-/** The tokens both themes share: the last plain `:root` block, which holds `--wash-3` and `--wash-3-2`. */
-function extractSharedBlock(): Record<string, string> {
-  const open = tokensCss.indexOf('{', tokensCss.lastIndexOf('\n:root {'))
-  const close = tokensCss.indexOf('}', open)
-  const tokens: Record<string, string> = {}
-  for (const match of tokensCss.slice(open + 1, close).matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
-    const [, name, value] = match
-    if (name && value) tokens[name] = value.trim()
-  }
-  return tokens
-}
-
-const shared = extractSharedBlock()
 const light = extractThemeBlock(":root[data-theme='light']")
 const dark = extractThemeBlock(":root[data-theme='dark']")
 const themes = [
@@ -123,7 +121,7 @@ function readSource(path: string): string {
 
 /** The token a component's rule paints a property with, as in `border: 1px solid var(--border);`. The rule is found by its first selector line. */
 function paintedWith(path: string, selector: string, property: string): string {
-  const css = readSource(path)
+  const css = `\n${readSource(path)}`
   const start = css.indexOf(`\n${selector}`)
   if (start === -1) throw new Error(`Missing rule ${selector} in ${path}`)
   const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start))
@@ -138,106 +136,103 @@ function over(block: Record<string, string>, name: string, ground: Rgba): Rgba {
 }
 
 const groupHues = ['--group-1', '--group-2', '--group-3', '--group-4'] as const
+const groupMarks = ['--group-mark-1', '--group-mark-2', '--group-mark-3', '--group-mark-4'] as const
+const groupTints = ['--group-mark-tint-1', '--group-mark-tint-2', '--group-mark-tint-3', '--group-mark-tint-4'] as const
 const groupLines = ['--group-line-1', '--group-line-2', '--group-line-3', '--group-line-4'] as const
 
 type WashShare = '--wash-share' | '--wash-share-2'
 
-// A group wash is the hue of the group at a small share over the ground, as `GroupNode.module.css` draws it.
-// Sage takes its own, larger share (`--wash-3` and `--wash-3-2`, shared by both themes), as the rule `[data-hue='3']` sets it.
+// A group wash is the hue of the group at a small share over the ground, as `GroupNode.module.css` draws it. Each hue has its
+// own share (`--wash-N`, and `--wash-N-2` where two areas of the hue overlap), as the rule `[data-hue='N']` sets it.
 function washOf(block: Record<string, string>, hue: (typeof groupHues)[number], share: WashShare): Rgba {
   const bg = parseColor(token(block, '--bg'))
-  const alpha =
-    (hue === '--group-3' ? Number.parseFloat(token(shared, share === '--wash-share' ? '--wash-3' : '--wash-3-2')) : Number.parseFloat(token(block, share))) /
-    100
-  return composite({ ...parseColor(token(block, hue)), a: alpha }, bg)
+  const name = hue.replace('--group-', '--wash-') + (share === '--wash-share' ? '' : '-2')
+  return composite({ ...parseColor(token(block, hue)), a: Number.parseFloat(token(block, name)) / 100 }, bg)
 }
 
-/** The Sage wash, a ground of its own where text and marks sit. */
-const sageWash = (block: Record<string, string>, share: WashShare): Rgba => washOf(block, '--group-3', share)
-
-// Of the four hues, this is the heaviest wash: the one furthest from the ground, where text and marks have the least contrast.
-function wash(block: Record<string, string>, share: WashShare): Rgba {
-  const bg = parseColor(token(block, '--bg'))
-  const washes = groupHues.map((hue) => washOf(block, hue, share))
-  return washes.reduce((worst, next) => (contrastRatio(next, bg) > contrastRatio(worst, bg) ? next : worst))
+/** The area of every group, and the place where two areas of it overlap: the grounds that text, marks and lines meet on the map. */
+function areas(block: Record<string, string>): Array<[string, Rgba]> {
+  return groupHues.flatMap((hue) =>
+    (['--wash-share', '--wash-share-2'] as const).map((share): [string, Rgba] => [`${hue} at ${share}`, washOf(block, hue, share)]),
+  )
 }
 
-describe('light theme surface separation and chroma', () => {
-  it('makes a card the lightest surface, one small step above the canvas, with the card edge for the rest', () => {
-    const bg = rgbToOklch(parseColor(token(light, '--bg')))
-    const raised = rgbToOklch(parseColor(token(light, '--raised')))
-    expect(raised.L).toBeGreaterThanOrEqual(0.97)
-    expect(raised.L - bg.L).toBeGreaterThanOrEqual(0.015)
-    // The lightest step of the scales is close to the canvas, so the edge of a card carries the separation.
-    expect(
-      contrastRatio(composite(parseColor(token(light, '--card-edge')), parseColor(token(light, '--bg'))), parseColor(token(light, '--bg'))),
-    ).toBeGreaterThanOrEqual(3)
+describe('the surfaces', () => {
+  const grounds = ['--bg', '--panel', '--frame', '--raised'] as const
+
+  it('keeps every surface, line, text and ink neutral: red, green and blue are equal', () => {
+    const neutral = [
+      ...grounds,
+      ...['--hover', '--active', '--border', '--border-strong', '--card-edge', '--scrim'],
+      ...['--fg', '--fg-2', '--fg-3', '--fg-4', '--icon'],
+      ...['--accent', '--accent-fill', '--accent-text', '--accent-tint', '--on-accent', '--focus'],
+    ]
+    for (const [theme, block] of themes)
+      for (const name of neutral) {
+        const { r, g, b } = parseColor(token(block, name))
+        expect([r, g, b], `${theme} ${name}`).toEqual([r, r, r])
+      }
   })
 
-  it('draws the card edge at 3:1 against the card and against the canvas, in each theme', () => {
+  it('gives the bar, the sidebar and the cards one white in light, with the canvas a step below', () => {
+    for (const name of ['--panel', '--frame', '--raised']) expect(token(light, name), name).toBe('#ffffff')
+    const step = rgbToOklch(parseColor(token(light, '--raised'))).L - rgbToOklch(parseColor(token(light, '--bg'))).L
+    expect(step).toBeGreaterThanOrEqual(0.014)
+    expect(step).toBeLessThanOrEqual(0.02)
+  })
+
+  it('steps up in dark from the canvas to the bar and the sidebar, and to the cards, and is never pure black', () => {
+    const L = (name: string) => rgbToOklch(parseColor(token(dark, name))).L
+    expect(token(dark, '--frame')).toBe(token(dark, '--panel'))
+    expect(L('--bg')).toBeGreaterThanOrEqual(0.19)
+    expect(L('--panel') - L('--bg')).toBeGreaterThanOrEqual(0.015)
+    expect(L('--raised') - L('--panel')).toBeGreaterThanOrEqual(0.025)
+  })
+
+  it('draws the card edge at 3:1 against the card, the canvas and the area of every group, in each theme', () => {
     const failures: string[] = []
     for (const [theme, block] of themes) {
       const edge = parseColor(token(block, '--card-edge'))
-      for (const ground of ['--raised', '--bg']) {
-        const base = parseColor(token(block, ground))
+      const under: Array<[string, Rgba]> = [
+        ['--raised', parseColor(token(block, '--raised'))],
+        ['--bg', parseColor(token(block, '--bg'))],
+        ...groupHues.map((hue): [string, Rgba] => [hue, washOf(block, hue, '--wash-share')]),
+      ]
+      for (const [name, base] of under) {
         const ratio = contrastRatio(composite(edge, base), base)
-        if (ratio < 3) failures.push(`${theme}: --card-edge on ${ground} is ${ratio.toFixed(2)}`)
+        if (ratio < 3) failures.push(`${theme}: --card-edge on ${name} is ${ratio.toFixed(2)}`)
       }
     }
     expect(failures).toEqual([])
   })
 
-  it('keeps the canvas, shell, and frame grounds warm and low-chroma: paper and stone, never yellow', () => {
-    const bg = rgbToOklch(parseColor(token(light, '--bg')))
-    const panel = rgbToOklch(parseColor(token(light, '--panel')))
-    const frame = rgbToOklch(parseColor(token(light, '--frame')))
-
-    expect(bg.C).toBeLessThanOrEqual(0.01)
-    expect(panel.C).toBeLessThanOrEqual(0.01)
-    expect(frame.C).toBeLessThanOrEqual(0.016)
-
-    // Warm paper hue family.
-    expect(bg.H).toBeGreaterThanOrEqual(70)
-    expect(bg.H).toBeLessThanOrEqual(105)
-    expect(panel.H).toBeGreaterThanOrEqual(70)
-    expect(panel.H).toBeLessThanOrEqual(105)
-    expect(frame.H).toBeGreaterThanOrEqual(70)
-    expect(frame.H).toBeLessThanOrEqual(105)
-  })
-
-  it('steps up from the frame to the shell, the canvas, and the cards, in that order', () => {
-    const L = (name: string) => rgbToOklch(parseColor(token(light, name))).L
-    expect(L('--panel') - L('--frame')).toBeGreaterThanOrEqual(0.05)
-    expect(L('--bg') - L('--panel')).toBeGreaterThanOrEqual(0.015)
-    expect(L('--raised') - L('--bg')).toBeGreaterThanOrEqual(0.015)
+  it('draws one flat shell: a hairline under the bar and beside the sidebar, and no margin, corner or shadow', () => {
+    const shell = readSource('src/app/Shell.module.css')
+    expect(shell).toMatch(/\n\.main \{[^}]*border-top: 1px solid var\(--border\)/)
+    expect(shell.match(/\n\.main \{([^}]*)\}/)?.[1]).not.toMatch(/padding/)
+    expect(shell.match(/\n\.panel \{([^}]*)\}/)?.[1]).not.toMatch(/border|shadow/)
   })
 
   it('shows a group area, a hover, and a press as a step of their own on the ground under them', () => {
     const L = (color: Rgba) => rgbToOklch(color).L
-    const bg = parseColor(token(light, '--bg'))
-    expect(L(bg) - L(wash(light, '--wash-share'))).toBeGreaterThanOrEqual(0.02)
-    for (const surface of ['--bg', '--panel', '--frame', '--raised'] as const) {
-      const base = parseColor(token(light, surface))
-      const hover = composite(parseColor(token(light, '--hover')), base)
-      const active = composite(parseColor(token(light, '--active')), base)
-      // Above the faint 0.05 hover of before, which stepped 0.034 on a card.
-      expect(L(base) - L(hover)).toBeGreaterThanOrEqual(0.034)
-      expect(L(hover) - L(active)).toBeGreaterThanOrEqual(0.015)
+    for (const [theme, block] of themes) {
+      const bg = parseColor(token(block, '--bg'))
+      for (const hue of groupHues) expect(Math.abs(L(bg) - L(washOf(block, hue, '--wash-share'))), `${theme} ${hue}`).toBeGreaterThanOrEqual(0.017)
+      for (const surface of grounds) {
+        const base = parseColor(token(block, surface))
+        const hover = composite(parseColor(token(block, '--hover')), base)
+        const active = composite(parseColor(token(block, '--active')), base)
+        expect(Math.abs(L(base) - L(hover)), `${theme} ${surface} hover`).toBeGreaterThanOrEqual(0.022)
+        expect(Math.abs(L(hover) - L(active)), `${theme} ${surface} press`).toBeGreaterThanOrEqual(0.015)
+      }
     }
   })
 })
 
 describe('accent', () => {
-  it('is ink: every accent token is a Graphite step, the text color of its theme, and never a hue', () => {
-    const GRAPHITE = 'f8f7f4 ecebe8 d9d7d4 bfbdbb a3a19f 878683 6d6c69 535250 3b3a38 1f1e1c'.split(' ')
-    for (const [, block] of themes) {
-      for (const name of ['--accent', '--accent-fill', '--accent-text', '--accent-tint', '--focus', '--on-accent']) {
-        const { r, g, b } = parseColor(token(block, name))
-        const hex = [r, g, b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')
-        expect(GRAPHITE, name).toContain(hex)
-      }
+  it('is ink: the accent, its fill, its words and the focus ring are the text color of the theme, and never a hue', () => {
+    for (const [, block] of themes)
       for (const name of ['--accent', '--accent-fill', '--accent-text', '--focus']) expect(token(block, name), name).toBe(token(block, '--fg'))
-    }
   })
 
   it('reads the words of a filled button at 4.5:1, at rest, hovered and pressed', () => {
@@ -257,45 +252,43 @@ describe('accent', () => {
     expect(rule).toContain('outline-offset: var(--ring-gap)')
   })
 
-  it('keeps the top bar on text tiers 1 and 2, because it sits on the frame, where tiers 3 and 4 do not hold 4.5:1 on a pressed control', () => {
+  it('keeps the top bar on text tiers 1 and 2, because a pressed control there must hold 4.5:1', () => {
     const css = readSource('src/app/TopBar.module.css')
     expect(css).not.toContain('var(--fg-3)')
     expect(css).not.toContain('var(--fg-4)')
   })
 
-  it('keeps a selected row apart from a hovered row and from the ground: its fill is nearly twice the hover fill', () => {
+  it('keeps a selected row apart from a hovered row and from the ground: its fill is at least twice the hover fill', () => {
     for (const [, block] of themes) {
       const selected = parseColor(token(block, '--accent-tint'))
       const hover = parseColor(token(block, '--hover'))
-      expect(selected.a / hover.a).toBeGreaterThanOrEqual(1.79)
+      expect(selected.a / hover.a).toBeGreaterThanOrEqual(2)
       for (const ground of ['--bg', '--panel', '--raised']) {
         const g = parseColor(token(block, ground))
-        expect(contrastRatio(composite(selected, g), composite(hover, g)), ground).toBeGreaterThanOrEqual(1.1)
+        expect(contrastRatio(composite(selected, g), composite(hover, g)), ground).toBeGreaterThanOrEqual(1.065)
+        expect(contrastRatio(composite(selected, g), g), ground).toBeGreaterThanOrEqual(1.13)
       }
     }
   })
 
   it('keeps the signal colors in one lightness family per theme, so they read as one set', () => {
-    for (const [, block] of themes) {
+    for (const [theme, block] of themes) {
       const L = ['--yours', '--attention', '--success', '--warning'].map((name) => rgbToOklch(parseColor(token(block, name))).L)
-      expect(Math.max(...L) - Math.min(...L)).toBeLessThanOrEqual(0.05)
+      // Amber is the light one in both themes: a darker yellow is a brown.
+      expect(Math.max(...L) - Math.min(...L), theme).toBeLessThanOrEqual(0.08)
     }
   })
 
-  it('keeps a group wash quiet: one small step from the canvas, with little chroma', () => {
-    for (const [, block] of themes) {
+  it('keeps a group area quiet: one small step from the canvas, with little chroma', () => {
+    for (const [theme, block] of themes) {
       const bg = parseColor(token(block, '--bg'))
       for (const hue of groupHues) {
         const area = washOf(block, hue, '--wash-share')
         const step = contrastRatio(area, bg)
-        expect(step, hue).toBeGreaterThanOrEqual(1.06)
-        expect(step, hue).toBeLessThanOrEqual(1.14)
-        expect(rgbToOklch(area).C, hue).toBeLessThanOrEqual(0.022)
+        expect(step, `${theme} ${hue}`).toBeGreaterThanOrEqual(1.05)
+        expect(step, `${theme} ${hue}`).toBeLessThanOrEqual(1.16)
+        expect(rgbToOklch(area).C, `${theme} ${hue}`).toBeLessThanOrEqual(0.032)
       }
-      // The hairline of an area is neutral: an alpha of the text color, never the hue of the group.
-      const edge = parseColor(token(block, '--group-edge'))
-      const fg = parseColor(token(block, '--fg'))
-      expect([edge.r, edge.g, edge.b]).toEqual([fg.r, fg.g, fg.b])
     }
   })
 
@@ -315,9 +308,7 @@ describe('accent', () => {
         ['--bg', parseColor(token(block, '--bg'))],
         ['--panel', parseColor(token(block, '--panel'))],
         ['--frame', parseColor(token(block, '--frame'))],
-        ['--wash-share', wash(block, '--wash-share')],
-        ['--wash-3', sageWash(block, '--wash-share')],
-        ['--wash-3-2', sageWash(block, '--wash-share-2')],
+        ...areas(block),
       ]
       for (const [name, ground] of grounds) {
         const edge = contrastRatio(parseColor(token(block, '--accent')), ground)
@@ -340,8 +331,7 @@ describe('accent', () => {
         ['--bg', bg],
         ['--raised', parseColor(token(block, '--raised'))],
       ]
-      for (const hue of groupHues)
-        for (const share of ['--wash-share', '--wash-share-2'] as const) grounds.push([`${hue} at ${share}`, washOf(block, hue, share)])
+      grounds.push(...areas(block))
       // The lit line of a group, the path of a walkthrough, the user's line, and the line to a part with no group.
       for (const name of [...groupLines, '--line-strong', '--yours-ink', '--fg'])
         for (const [ground, color] of grounds) {
@@ -352,25 +342,43 @@ describe('accent', () => {
     expect(failures).toEqual([])
   })
 
-  it('never gives a group the hue of the user or of the path: sky is always yours, and coral is always the path or what needs the user', () => {
-    for (const [, block] of themes) {
+  it('never gives a group the color of the user, of the path, of a state or of danger, as a mark, as a wash or as a line', () => {
+    const failures: string[] = []
+    for (const [theme, block] of themes) {
+      // A mark is the biggest patch of the hue, so it keeps the widest gap.
+      const families = [
+        [groupMarks, 12, 8],
+        [groupHues, 11.5, 7.5],
+        [groupLines, 11.5, 7.5],
+      ] as const
+      for (const [names, far, near] of families)
+        for (const name of names) {
+          const color = parseColor(token(block, name))
+          const limits = { '--yours': far, '--attention': far, '--line-strong': far, '--danger': far, '--warning': near, '--success': near }
+          for (const [other, limit] of Object.entries(limits)) {
+            const apart = distance(color, parseColor(token(block, other)))
+            if (apart < limit) failures.push(`${theme}: ${name} and ${other} (${apart.toFixed(1)}, at least ${limit})`)
+          }
+        }
+    }
+    expect(failures).toEqual([])
+  })
+
+  it('keeps every group 20 degrees of hue from coral, and from sky unless it is the cool grey, which has less than half the chroma of sky', () => {
+    for (const [theme, block] of themes) {
       const coral = rgbToOklch(parseColor(token(block, '--attention'))).H
-      for (const name of [...groupHues, ...groupLines]) {
+      const sky = rgbToOklch(parseColor(token(block, '--yours')))
+      for (const name of [...groupMarks, ...groupHues, ...groupLines]) {
         const c = rgbToOklch(parseColor(token(block, name)))
-        if (c.C >= 0.03) expect(Math.abs(c.H - coral), name).toBeGreaterThanOrEqual(20)
-      }
-      const yours = rgbToOklch(parseColor(token(block, '--yours'))).H
-      for (const name of [...groupHues, ...groupLines]) {
-        const c = rgbToOklch(parseColor(token(block, name)))
-        // A neutral has no hue to speak of.
-        if (c.C < 0.03) continue
-        expect(Math.abs(c.H - yours), name).toBeGreaterThanOrEqual(20)
+        expect(Math.abs(c.H - coral), `${theme} ${name}`).toBeGreaterThanOrEqual(20)
+        if (name.endsWith('4')) expect(c.C, `${theme} ${name}`).toBeLessThan(sky.C / 2)
+        else expect(Math.abs(c.H - sky.H), `${theme} ${name}`).toBeGreaterThanOrEqual(20)
       }
     }
   })
 })
 
-describe('light theme amber tokens', () => {
+describe('the sky of the user', () => {
   it('keeps --yours in the sky hue, with enough chroma to read as a color', () => {
     const yours = rgbToOklch(parseColor(token(light, '--yours')))
     expect(yours.H).toBeGreaterThanOrEqual(235)
@@ -424,17 +432,11 @@ describe('contrast matrix', () => {
 
   it('passes 4.5:1 for every light text token on a single and an overlapping group wash', () => {
     const failures: string[] = []
-    for (const share of ['--wash-share', '--wash-share-2'] as const) {
-      const grounds: Array<[string, Rgba]> = [
-        [share, wash(light, share)],
-        [`Sage at ${share}`, sageWash(light, share)],
-      ]
-      for (const [name, ground] of grounds)
-        for (const fg of textTokens) {
-          const ratio = contrastRatio(parseColor(token(light, fg)), ground)
-          if (ratio < 4.5) failures.push(`${fg} on ${name} (${ratio.toFixed(2)}:1)`)
-        }
-    }
+    for (const [name, ground] of areas(light))
+      for (const fg of textTokens) {
+        const ratio = contrastRatio(parseColor(token(light, fg)), ground)
+        if (ratio < 4.5) failures.push(`${fg} on ${name} (${ratio.toFixed(2)}:1)`)
+      }
     expect(failures).toEqual([])
   })
 
@@ -444,9 +446,7 @@ describe('contrast matrix', () => {
       ['--bg', parseColor(token(light, '--bg'))],
       ['--panel', parseColor(token(light, '--panel'))],
       ['--raised', parseColor(token(light, '--raised'))],
-      ['--wash-share', wash(light, '--wash-share')],
-      ['--wash-3', sageWash(light, '--wash-share')],
-      ['--wash-3-2', sageWash(light, '--wash-share-2')],
+      ...areas(light),
     ]
     const failures = grounds
       .map(([name, ground]) => [name, contrastRatio(yours, ground)] as const)
@@ -478,14 +478,7 @@ describe('contrast matrix', () => {
     // over the cutout. The cutout is the map color with the group areas under the label painted again on it,
     // so it is the ground, one group wash, or two overlapping ones. `--yours-text` fades the same way while a sidebar row is pointed at.
     const inks = ['--fg-2', '--yours-text'] as const
-    const grounds = ['--bg', '--wash-share', '--wash-share-2', '--wash-3', '--wash-3-2'] as const
-
-    function ground(block: Record<string, string>, name: (typeof grounds)[number]): Rgba {
-      if (name === '--bg') return parseColor(token(block, '--bg'))
-      if (name === '--wash-3') return sageWash(block, '--wash-share')
-      if (name === '--wash-3-2') return sageWash(block, '--wash-share-2')
-      return wash(block, name)
-    }
+    const grounds = (block: Record<string, string>): Array<[string, Rgba]> => [['--bg', parseColor(token(block, '--bg'))], ...areas(block)]
 
     function faded(block: Record<string, string>, ink: string, under: Rgba): Rgba {
       const share = Number.parseFloat(token(block, '--faded-label')) / 100
@@ -495,8 +488,7 @@ describe('contrast matrix', () => {
     it('passes 4.5:1 on the ground and on a single and an overlapping group wash, in both themes', () => {
       const failures: string[] = []
       for (const [theme, block] of themes) {
-        for (const name of grounds) {
-          const under = ground(block, name)
+        for (const [name, under] of grounds(block)) {
           for (const ink of inks) {
             const ratio = contrastRatio(faded(block, ink, under), under)
             if (ratio < 4.5) failures.push(`${theme}: ${ink} at --faded-label on ${name} (${ratio.toFixed(2)}:1)`)
@@ -509,8 +501,7 @@ describe('contrast matrix', () => {
     it('stays clearly behind the labels a walkthrough lights, which use --fg', () => {
       for (const [, block] of themes) {
         expect(Number.parseFloat(token(block, '--faded-label'))).toBeLessThan(100)
-        for (const name of grounds) {
-          const under = ground(block, name)
+        for (const [, under] of grounds(block)) {
           const lit = contrastRatio(parseColor(token(block, '--fg')), under)
           const dimmed = contrastRatio(faded(block, '--fg-2', under), under)
           expect(lit / dimmed).toBeGreaterThanOrEqual(1.75)
@@ -530,12 +521,12 @@ describe('contrast matrix', () => {
       expect(rule('.tint')).toContain('background: color-mix(in srgb, var(--group-ink) var(--wash-share), transparent);')
       // Two tints over each other are the overlapping wash.
       for (const [, block] of themes) {
-        const one = Number.parseFloat(token(block, '--wash-share')) / 100
-        const two = Number.parseFloat(token(block, '--wash-share-2')) / 100
-        expect(1 - (1 - one) ** 2).toBeCloseTo(two, 3)
+        for (const hue of ['1', '2', '3', '4']) {
+          const one = Number.parseFloat(token(block, `--wash-${hue}`)) / 100
+          const two = Number.parseFloat(token(block, `--wash-${hue}-2`)) / 100
+          expect(1 - (1 - one) ** 2, hue).toBeCloseTo(two, 3)
+        }
       }
-      const sage = Number.parseFloat(token(shared, '--wash-3')) / 100
-      expect(1 - (1 - sage) ** 2).toBeCloseTo(Number.parseFloat(token(shared, '--wash-3-2')) / 100, 3)
       const emphasis = readFileSync(resolve(process.cwd(), 'src/canvas/emphasis.ts'), 'utf8')
       expect(emphasis).toContain('color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent);')
       expect(emphasis).toContain('color: color-mix(in srgb, var(--yours-text) var(--faded-label), transparent);')
@@ -543,14 +534,13 @@ describe('contrast matrix', () => {
   })
 
   it('keeps dark theme contrast and values intact', () => {
-    // The dark grounds are Graphite 900 and three steps derived from it. The amber is Amber 400 and 200.
-    expect(token(dark, '--bg')).toBe('#252420')
-    expect(token(dark, '--panel')).toBe('#1f1e1c')
-    expect(token(dark, '--frame')).toBe('#1f1e1c')
-    expect(token(dark, '--raised')).toBe('#3c3a36')
-    expect(token(dark, '--yours')).toBe('#6ba8d9')
-    expect(token(dark, '--yours-text')).toBe('#b5ddff')
-    expect(token(dark, '--yours-ink')).toBe('#6ba8d9')
+    expect(token(dark, '--bg')).toBe('#161616')
+    expect(token(dark, '--panel')).toBe('#1a1a1a')
+    expect(token(dark, '--frame')).toBe('#1a1a1a')
+    expect(token(dark, '--raised')).toBe('#212121')
+    expect(token(dark, '--yours')).toBe('#4cb3f5')
+    expect(token(dark, '--yours-text')).toBe('#8fd0ff')
+    expect(token(dark, '--yours-ink')).toBe('#4cb3f5')
 
     const failures: string[] = []
     for (const surface of surfaces) {
@@ -593,11 +583,18 @@ describe('grounds, wells, fields, and tracks', () => {
       paintedWith('src/app/HowToDialog.module.css', '.prompt {', 'background'),
       paintedWith('src/app/SendMenu.module.css', '.promptBox {', 'background'),
     ]
+    // The ground is a step below the dialog, and a hairline closes it, so the well never rests on the step alone.
+    const edges = [paintedWith('src/app/HowToDialog.module.css', '.prompt {', 'border'), paintedWith('src/app/SendMenu.module.css', '.promptBox {', 'border')]
     const failures: string[] = []
     for (const [theme, block] of themes) {
+      const raised = parseColor(token(block, '--raised'))
       for (const well of wells) {
-        const ratio = contrastRatio(parseColor(token(block, well)), parseColor(token(block, '--raised')))
-        if (ratio < 1.2) failures.push(`${theme}: ${well} on --raised (${ratio.toFixed(2)}:1)`)
+        const ratio = contrastRatio(parseColor(token(block, well)), raised)
+        if (ratio < 1.04) failures.push(`${theme}: ${well} on --raised (${ratio.toFixed(2)}:1)`)
+      }
+      for (const edge of edges) {
+        const ratio = contrastRatio(over(block, edge, raised), raised)
+        if (ratio < 1.12) failures.push(`${theme}: ${edge} on --raised (${ratio.toFixed(2)}:1)`)
       }
     }
     expect(failures).toEqual([])
@@ -626,23 +623,33 @@ describe('grounds, wells, fields, and tracks', () => {
     expect(failures).toEqual([])
   })
 
-  it('draws a segmented track as a step on the shell and the top bar, and its thumb as a step on the track', () => {
-    const track = paintedWith('src/app/Segmented.module.css', '.track {', 'background')
+  it('marks the selected segment with a fill, and gives the others and the track nothing', () => {
+    const path = 'src/app/Segmented.module.css'
+    const fill = paintedWith(path, ".segment[aria-selected='true'],", 'background')
+    const css = readSource(path)
+    for (const selector of ['.track {', '.segment {']) {
+      const rule = css.slice(css.indexOf(`\n${selector}`), css.indexOf('}', css.indexOf(`\n${selector}`)))
+      expect(rule, selector).toContain('background: transparent')
+      expect(rule, selector).not.toContain('box-shadow')
+    }
+    // The fill is one step, so the word steps too: ink when selected, the second tier when not.
+    expect(paintedWith(path, ".segment[aria-selected='true'],", 'color')).toBe('--fg')
+    expect(paintedWith(path, '.segment {', 'color')).toBe('--fg-2')
     const failures: string[] = []
     for (const [theme, block] of themes) {
-      for (const ground of ['--panel', '--frame'] as const) {
+      expect(contrastRatio(parseColor(token(block, '--fg')), parseColor(token(block, '--fg-2')))).toBeGreaterThanOrEqual(1.7)
+      for (const ground of ['--panel', '--frame', '--raised'] as const) {
         const under = parseColor(token(block, ground))
-        const fill = over(block, track, under)
-        const step = contrastRatio(fill, under)
-        const thumb = contrastRatio(parseColor(token(block, '--raised')), fill)
-        if (step < 1.15) failures.push(`${theme}: ${track} on ${ground} (${step.toFixed(2)}:1)`)
-        if (thumb < 1.2) failures.push(`${theme}: thumb on ${track} on ${ground} (${thumb.toFixed(2)}:1)`)
+        const step = contrastRatio(over(block, fill, under), under)
+        const onHover = contrastRatio(over(block, fill, under), over(block, '--hover', under))
+        if (step < 1.11) failures.push(`${theme}: ${fill} on ${ground} (${step.toFixed(2)}:1)`)
+        if (onHover < 1.04) failures.push(`${theme}: ${fill} against the hover fill on ${ground} (${onHover.toFixed(2)}:1)`)
       }
     }
     expect(failures).toEqual([])
   })
 
-  it('marks the current item of a white menu or tool bar with a fill that stays apart from the hover fill', () => {
+  it('marks the current item of a menu or tool bar with a fill that stays apart from the hover fill', () => {
     // The arrow-key row, the picked item, the highlighted menu item, the tool in use, and the active Shape tool. A pointer hover is --hover; these stay.
     const current = [
       paintedWith('src/commands/CommandMenu.module.css', ".item[data-selected='true'] {", 'background'),
@@ -656,38 +663,30 @@ describe('grounds, wells, fields, and tracks', () => {
       const raised = parseColor(token(block, '--raised'))
       for (const fill of current) {
         const ratio = contrastRatio(over(block, fill, raised), raised)
-        if (ratio < 1.18) failures.push(`${theme}: ${fill} on --raised (${ratio.toFixed(2)}:1)`)
+        if (ratio < 1.11) failures.push(`${theme}: ${fill} on --raised (${ratio.toFixed(2)}:1)`)
+        const onHover = contrastRatio(over(block, fill, raised), over(block, '--hover', raised))
+        if (onHover < 1.04) failures.push(`${theme}: ${fill} against the hover fill (${onHover.toFixed(2)}:1)`)
       }
     }
     expect(failures).toEqual([])
   })
 
-  it('keeps a 1px ring visible on the canvas, for a raised block or a ringed figure with no fill', () => {
-    for (const [, block] of themes) {
-      const bg = parseColor(token(block, '--bg'))
-      expect(contrastRatio(over(block, '--border', bg), bg)).toBeGreaterThanOrEqual(1.2)
-      expect(contrastRatio(over(block, '--border-strong', bg), bg)).toBeGreaterThanOrEqual(1.4)
-    }
-  })
-
-  it('keeps the dark card a warm grey with little chroma, the same family as the light paper', () => {
-    const raised = rgbToOklch(parseColor(token(dark, '--raised')))
-    expect(raised.C).toBeLessThanOrEqual(0.012)
-    expect(raised.H).toBeGreaterThanOrEqual(70)
-    expect(raised.H).toBeLessThanOrEqual(105)
+  it('keeps a hairline visible on every ground it parts, and the strong one a step above it', () => {
+    for (const [theme, block] of themes)
+      for (const ground of ['--bg', '--panel', '--raised'] as const) {
+        const under = parseColor(token(block, ground))
+        const line = contrastRatio(over(block, '--border', under), under)
+        const strong = contrastRatio(over(block, '--border-strong', under), under)
+        expect(line, `${theme} ${ground}`).toBeGreaterThanOrEqual(1.12)
+        expect(strong, `${theme} ${ground}`).toBeGreaterThanOrEqual(1.29)
+        expect(strong / line, `${theme} ${ground}`).toBeGreaterThanOrEqual(1.1)
+      }
   })
 })
 
 describe('the map', () => {
   function mapGrounds(block: Record<string, string>): Array<[string, Rgba]> {
-    return [
-      ['--raised', parseColor(token(block, '--raised'))],
-      ['--bg', parseColor(token(block, '--bg'))],
-      ['--wash-share', wash(block, '--wash-share')],
-      ['--wash-share-2', wash(block, '--wash-share-2')],
-      ['--wash-3', sageWash(block, '--wash-share')],
-      ['--wash-3-2', sageWash(block, '--wash-share-2')],
-    ]
+    return [['--raised', parseColor(token(block, '--raised'))], ['--bg', parseColor(token(block, '--bg'))], ...areas(block)]
   }
 
   it('draws the edge of a selected card at 3:1 against the card fill, the ground, and one or two group washes', () => {
@@ -752,64 +751,114 @@ describe('the map', () => {
   })
 })
 
-describe('the scales', () => {
-  // The ten scales of the palette, steps 50 to 900. Every color token is one of these steps, alone or with an alpha.
-  const SCALES: Record<string, string> = {
-    paper: 'f3f1ec edebe6 d9d7d2 bfbdb9 a3a19d 888681 6d6c67 54524e 3c3a36 252420',
-    stone: 'fbf6ed efebe2 dad6cd c1bdb5 a5a199 89867e 6f6b63 56524b 3d3a33 27241d',
-    slate: 'f3f7fe e7ebf3 d3d8e0 b9bec6 9da2a9 82868e 6b6f76 4f5359 373b41 21242a',
-    graphite: 'f8f7f4 ecebe8 d9d7d4 bfbdbb a3a19f 878683 6d6c69 535250 3b3a38 1f1e1c',
-    indigo: 'f4f7ff e4ebfe c9d6fe a5bbff 7e9aff 5b78fa 3a4fd1 3245ac 202e84 10175f',
-    sky: 'f0f8fe dbeefe b5ddff 8ec4f1 6ba8d9 4c93c9 3071a1 1e5780 0a3e60 01263f',
-    coral: 'fff4f1 ffe4de fec9bd ffa28c ec7e65 e2664b b1432c 8d2e1a 6a1a08 470a01',
-    amber: 'fff5e8 ffe7c7 fcd090 e5b46c e0a23a b27901 906102 6f4a03 503400 332001',
-    sage: 'ebfde8 def2db cadfc6 aec5ab 90aa8d 6e8a6a 5b7457 445941 2e402c 1a2818',
-    crimson: 'fef4f3 ffe4e1 ffc8c3 ffa099 f17771 d95450 c23b3b 912727 6d1216 4a0107',
+describe('the palette', () => {
+  // Every color of the app. A color token is one of these, alone or with an alpha, and each of these has a token.
+  const QUARTZ: Record<string, string> = {
+    'neutrals, light': 'ffffff fafafa ebebeb dddddd 8a8a8a 666666 646464 5d5d5d 292929 000000',
+    'neutrals, dark': 'ededed b4b4b4 a0a0a0 7a7a7a 707070 383838 2a2a2a 212121 1a1a1a 161616',
+    violet: '6a5cf5 d6d0fe 5441d4 8a7dff 272439 9a8dff',
+    yellow: 'f2ab13 fee09c 8f5d06 f3cc52 2b2718 ecc650',
+    teal: '1cb394 b4ebdc 0f6f5c 55dcc5 4fd6be 1a2d29 5ddac4',
+    'cool grey': '7c99b8 cadcee 7b99b2 4b5d7a b4b9ca 282a31 adb3c6 bac0d2',
+    coral: 'cf3f27 c23a22 b0351f df4b32 ff7357 ff6b4f ff8f78',
+    sky: '0a74c0 075a98 0a7fd1 4cb3f5 8fd0ff',
+    amber: 'b4771e 84570b e3a032 f2c06a',
+    sage: '2a8554 1f6e43 4cc38a 7ad8a8',
+    crimson: 'bb2040 c9263f ff738b',
   }
-  const steps = new Set(Object.values(SCALES).flatMap((scale) => scale.split(' ')))
+  const steps = new Set(Object.values(QUARTZ).flatMap((family) => family.split(' ')))
 
-  it('takes every color from a step of the scales, alone or with an alpha', () => {
-    const css = readSource('src/styles/tokens.css')
-    const strays: string[] = []
-    for (const line of css.split('\n')) {
-      const name = line.match(/^\s*(--[a-z0-9-]+):/)?.[1]
-      if (!name) continue
-      for (const [, hex] of line.split('/*')[0]!.matchAll(/#([0-9a-fA-F]{6})\b/g)) {
-        if (!steps.has(hex!.toLowerCase())) strays.push(`${name}: #${hex}`)
-      }
-      for (const [, r, g, b] of line.split('/*')[0]!.matchAll(/rgb\((\d+) (\d+) (\d+)/g)) {
-        const hex = [r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('')
-        if (!steps.has(hex)) strays.push(`${name}: rgb(${r} ${g} ${b})`)
-      }
+  function colorsOf(css: string): Array<[string, string]> {
+    const out: Array<[string, string]> = []
+    for (const [, name, value] of css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+      for (const [, hex] of value!.matchAll(/#([0-9a-fA-F]{3,8})\b/g)) out.push([name!, hex!.toLowerCase()])
+      for (const [, r, g, b] of value!.matchAll(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/g))
+        out.push([name!, [r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('')])
     }
-    expect(strays).toEqual([])
+    return out
+  }
+
+  it('takes every color from the palette, alone or with an alpha', () => {
+    expect(
+      colorsOf(tokensCss)
+        .filter(([, hex]) => !steps.has(hex))
+        .map(([name, hex]) => `${name}: ${hex}`),
+    ).toEqual([])
+  })
+
+  it('lists no color that no token uses', () => {
+    const used = new Set(colorsOf(tokensCss).map(([, hex]) => hex))
+    expect([...steps].filter((hex) => !used.has(hex))).toEqual([])
+  })
+
+  it('writes no color in a form that the two checks above do not read', () => {
+    expect(tokensCss).not.toMatch(/(hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]|rgba?\(\s*[\d.]+%/)
+  })
+
+  it('has one theme attribute: no second palette switch', () => {
+    expect(tokensCss).not.toMatch(/data-(palette|hues|system)/)
   })
 })
 
 // Task C2: four hues for group areas.
 describe('group hues', () => {
-  it('sets --group-ink and --group-line from the hue by data-hue, and the wash share of Sage from --wash-3', () => {
+  it('sets the ink, the line, the mark, its tint and the two wash shares of a hue by data-hue', () => {
     const rules = [...tokensCss.matchAll(/\[data-hue='([^']+)'\]\s*\{([^}]*)\}/g)]
     expect(rules.map((m) => m[1])).toEqual(['1', '2', '3', '4'])
     for (const [, hue, body] of rules) {
-      const sage = hue === '3' ? ' --wash-share: var(--wash-3); --wash-share-2: var(--wash-3-2);' : ''
-      expect(body!.replace(/\s+/g, ' ').trim()).toBe(`--group-ink: var(--group-${hue}); --group-line: var(--group-line-${hue});${sage}`)
+      expect(body!.replace(/\s+/g, ' ').trim()).toBe(
+        `--group-ink: var(--group-${hue}); --group-line: var(--group-line-${hue}); --group-mark: var(--group-mark-${hue}); ` +
+          `--group-mark-tint: var(--group-mark-tint-${hue}); --wash-share: var(--wash-${hue}); --wash-share-2: var(--wash-${hue}-2);`,
+      )
+    }
+  })
+
+  it('outlines an area with the mark of its own hue, mixed again where the hue is set', () => {
+    const rule = tokensCss.match(/:root,\s*\[data-hue\]\s*\{([^}]*)\}/)?.[1]
+    expect(rule?.trim()).toBe('--group-edge: color-mix(in srgb, var(--group-mark) var(--mark-edge-share), transparent);')
+    for (const [theme, block] of themes) {
+      const share = Number.parseFloat(token(block, '--mark-edge-share')) / 100
+      const bg = parseColor(token(block, '--bg'))
+      for (const [i, mark] of groupMarks.entries()) {
+        const edge = composite({ ...parseColor(token(block, mark)), a: share }, bg)
+        // The outline says where an area ends: a step of its own on the canvas and on its wash. The name of the group says which one it is.
+        expect(contrastRatio(edge, bg), `${theme} ${mark} on the canvas`).toBeGreaterThanOrEqual(1.6)
+        expect(contrastRatio(edge, washOf(block, groupHues[i]!, '--wash-share')), `${theme} ${mark} on its area`).toBeGreaterThanOrEqual(1.5)
+      }
+    }
+  })
+
+  it('tells the four marks apart by at least 10, and the four tints by at least 1.5 (OKLab, times 100), in each theme', () => {
+    const failures: string[] = []
+    for (const [theme, block] of themes)
+      for (const [names, limit] of [
+        [groupMarks, 10],
+        [groupTints, 1.5],
+      ] as const)
+        for (let i = 0; i < names.length; i++)
+          for (let j = i + 1; j < names.length; j++) {
+            const apart = distance(parseColor(token(block, names[i]!)), parseColor(token(block, names[j]!)))
+            if (apart < limit) failures.push(`${theme}: ${names[i]} and ${names[j]} (${apart.toFixed(2)})`)
+          }
+    expect(failures).toEqual([])
+  })
+
+  it('keeps a mark bright: no mark is as dark as a line of its hue in light, and every mark is a real color or a clear grey', () => {
+    const L = (block: Record<string, string>, name: string) => rgbToOklch(parseColor(token(block, name))).L
+    for (const [i, mark] of groupMarks.entries()) {
+      expect(L(light, mark) - L(light, groupLines[i]!), mark).toBeGreaterThanOrEqual(0.08)
+      expect(L(dark, mark), mark).toBeGreaterThanOrEqual(0.65)
     }
   })
 
   it('tells the four washes apart: any two differ by at least 1.15 (OKLab, times 100) in each theme', () => {
-    const lab = (c: Rgba) => {
-      const { L, C, H } = rgbToOklch(c)
-      return [L, C * Math.cos((H * Math.PI) / 180), C * Math.sin((H * Math.PI) / 180)] as const
-    }
     const failures: string[] = []
     for (const [theme, block] of themes) {
-      const labs = groupHues.map((hue) => lab(washOf(block, hue, '--wash-share')))
-      for (let i = 0; i < labs.length; i++)
-        for (let j = i + 1; j < labs.length; j++) {
-          const [a, b] = [labs[i]!, labs[j]!]
-          const distance = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * 100
-          if (distance < 1.15) failures.push(`${theme}: hue ${i + 1} and hue ${j + 1} (${distance.toFixed(2)})`)
+      const washes = groupHues.map((hue) => washOf(block, hue, '--wash-share'))
+      for (let i = 0; i < washes.length; i++)
+        for (let j = i + 1; j < washes.length; j++) {
+          const apart = distance(washes[i]!, washes[j]!)
+          if (apart < 1.15) failures.push(`${theme}: hue ${i + 1} and hue ${j + 1} (${apart.toFixed(2)})`)
         }
     }
     expect(failures).toEqual([])
@@ -844,8 +893,7 @@ describe('Task C3: the colors of the states', () => {
       const failures: string[] = []
       // A state sits on a card or the sidebar, and a count or a tab can reach the single or the overlapping wash of any group.
       const grounds: [string, Rgba][] = surfaces.map((surface) => [surface, parseColor(token(block, surface))])
-      for (const hue of groupHues)
-        for (const share of ['--wash-share', '--wash-share-2'] as const) grounds.push([`${hue} at ${share}`, washOf(block, hue, share)])
+      grounds.push(...areas(block))
       for (const [surface, ground] of grounds) {
         for (const t of glyphTokens) {
           const ratio = contrastRatio(parseColor(token(block, t)), ground)
@@ -884,9 +932,13 @@ describe('Task C3: the colors of the states', () => {
 describe('surfaces and what holds them up', () => {
   const alphas = (value: string) => [...value.matchAll(/\/ ([\d.]+)\)/g)].map((match) => Number(match[1]))
 
-  it('reads a paper button on the top bar', () => {
+  it('shows a button with a ground by its edge, on the bar, on the sidebar and in a dialog', () => {
+    expect(paintedWith('src/app/buttons.module.css', '.button {', 'border')).toBe('--border')
     for (const [theme, block] of themes)
-      expect(contrastRatio(parseColor(token(block, '--raised')), parseColor(token(block, '--frame'))), theme).toBeGreaterThanOrEqual(1.3)
+      for (const ground of ['--frame', '--panel'] as const) {
+        const under = parseColor(token(block, ground))
+        expect(contrastRatio(over(block, '--border', under), under), `${theme} ${ground}`).toBeGreaterThanOrEqual(1.19)
+      }
   })
 
   it('dims the page behind a dialog without turning it to mud, and the dialog still stands off it', () => {
@@ -894,45 +946,57 @@ describe('surfaces and what holds them up', () => {
     expect(parseColor(token(dark, '--scrim')).a).toBeLessThanOrEqual(0.6)
     for (const [theme, block] of themes) {
       const dimmed = composite(parseColor(token(block, '--scrim')), parseColor(token(block, '--bg')))
-      expect(contrastRatio(parseColor(token(block, '--raised')), dimmed), theme).toBeGreaterThanOrEqual(1.4)
+      expect(contrastRatio(parseColor(token(block, '--raised')), dimmed), theme).toBeGreaterThanOrEqual(theme === 'dark' ? 1.23 : 1.4)
     }
   })
 
-  it('keeps every shadow low: at most 0.16 in light and 0.5 in dark', () => {
-    for (const [theme, block] of themes)
-      for (const name of ['--shadow-float', '--shadow-page', '--card-shadow'])
-        for (const alpha of alphas(token(block, name))) expect(alpha, `${theme} ${name}`).toBeLessThanOrEqual(theme === 'dark' ? 0.5 : 0.16)
+  it('keeps the one shadow low: at most 0.16 in light and 0.5 in dark, and no surface at rest wears one', () => {
+    for (const [theme, block] of themes) {
+      expect(Object.keys(block).filter((name) => name.includes('shadow'))).toEqual(['--shadow-float'])
+      for (const alpha of alphas(token(block, '--shadow-float'))) expect(alpha, theme).toBeLessThanOrEqual(theme === 'dark' ? 0.5 : 0.16)
+    }
+    for (const path of ['src/app/buttons.module.css', 'src/app/Segmented.module.css', 'src/app/Shell.module.css', 'src/app/Tip.module.css'])
+      expect(readSource(path), path).not.toContain('--shadow-float')
   })
 
   it('gives a floating surface an outer edge in dark, where a shadow alone does not show on a card', () => {
     const shadow = token(dark, '--shadow-float')
-    expect(shadow).toMatch(/^0 0 0 1px /)
+    expect(shadow).toMatch(/^0 0 0 1px rgb\(0 0 0 \//)
     const raised = parseColor(token(dark, '--raised'))
-    const ring = composite({ ...parseColor('#1f1e1c'), a: alphas(shadow)[0]! }, raised)
-    expect(contrastRatio(ring, raised)).toBeGreaterThanOrEqual(1.2)
+    const ring = composite({ r: 0, g: 0, b: 0, a: alphas(shadow)[0]! }, raised)
+    expect(contrastRatio(ring, raised)).toBeGreaterThanOrEqual(1.15)
   })
 
-  it('lifts the page off the frame in light only', () => {
-    expect(token(dark, '--shadow-page')).toBe('none')
-    expect(readSource('src/app/Shell.module.css')).toMatch(/\.panel\s*\{[^}]*box-shadow: var\(--shadow-page\)/)
-  })
-
-  it('gives a tooltip the small shadow and the strong edge', () => {
+  it('gives a tooltip the strong edge and no large shadow', () => {
     const css = readSource('src/app/Tip.module.css')
-    expect(css).toContain('var(--card-shadow)')
     expect(css).toContain('var(--border-strong)')
     expect(css).not.toContain('--shadow-float')
   })
 })
 
 describe('the line tones of the lesson kit', () => {
-  // The kit keeps its own small palette, because a lesson also renders outside the app. Its three line tones are steps of the
-  // Crimson, Sage and Indigo scales: the 400 step in dark and the 600 step in light, the same weight as the signal colors.
+  // The kit keeps its own small palette, because a lesson also renders outside the app. Its three line tones are the line colors of the app.
   const TONES = ['--anatomy-red', '--anatomy-green', '--anatomy-blue']
-  const DARK = ['#f17771', '#90aa8d', '#7e9aff']
-  const LIGHT = ['#c23b3b', '#5b7457', '#3a4fd1']
+  const DARK = ['#ff7357', '#4fc58a', '#9a8dff']
+  const LIGHT = ['#cf3f27', '#247250', '#5441d4']
 
-  it('sets the tones in src/lessons/kit/iso.css to scale steps, dark first and light second', () => {
+  it('keeps every other color of the kit neutral: no warm grey is left', () => {
+    const source = readSource('src/lessons/kit/iso.css')
+    const strays = [...source.matchAll(/(--anatomy-[a-z0-9-]+):(#[0-9a-f]{6})\b/gi)]
+      .filter(([, name]) => !TONES.includes(name!))
+      .filter(([, , hex]) => hex!.slice(1, 3) !== hex!.slice(3, 5) || hex!.slice(1, 3) !== hex!.slice(5, 7))
+    expect(strays.map((m) => m[0])).toEqual([])
+  })
+
+  it('draws the three tones at 3:1 on the plate of the lesson, in each theme', () => {
+    const plates = { dark: '#161616', light: '#fafafa' }
+    const source = readSource('src/lessons/kit/iso.css')
+    expect([...source.matchAll(/--anatomy-card:(#[0-9a-f]{6})/gi)].map((m) => m[1])).toEqual([plates.dark, plates.light])
+    for (const tone of DARK) expect(contrastRatio(parseColor(tone), parseColor(plates.dark)), tone).toBeGreaterThanOrEqual(3)
+    for (const tone of LIGHT) expect(contrastRatio(parseColor(tone), parseColor(plates.light)), tone).toBeGreaterThanOrEqual(3)
+  })
+
+  it('sets the tones in src/lessons/kit/iso.css dark first and light second', () => {
     const source = readSource('src/lessons/kit/iso.css')
     const found = TONES.map((tone) => [...source.matchAll(new RegExp(`${tone}:(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1]!.toLowerCase()))
     expect(found.map((values) => values[0])).toEqual(DARK)
@@ -974,5 +1038,107 @@ describe('lit line ink', () => {
     expect(readSource('src/canvas/RelationshipEdge.tsx')).toContain("'--lit': data.lit")
     expect(readSource('src/canvas/ManualEdge.tsx')).toContain("'--lit': 'var(--yours-ink)'")
     expect(readSource('src/canvas/buildGraph.ts')).not.toMatch(/lit = [^\n]*#[0-9a-f]{3,6}/i)
+  })
+})
+
+describe('the pairs that the redesign measured', () => {
+  // Every pair of words, marks and lines with the ground under it that the approved prototype was measured on.
+  const at = (block: Record<string, string>, name: string) => parseColor(token(block, name))
+
+  for (const [theme, block] of themes) {
+    it(`reads the names, words and lines of a group on its area, at rest and under the pointer, in ${theme}`, () => {
+      const failures: string[] = []
+      const check = (what: string, color: Rgba, ground: Rgba, least: number) => {
+        const ratio = contrastRatio(color, ground)
+        if (ratio < least) failures.push(`${what}: ${ratio.toFixed(2)}, at least ${least}`)
+      }
+      for (const [i, hue] of groupHues.entries()) {
+        const area = washOf(block, hue, '--wash-share')
+        const two = washOf(block, hue, '--wash-share-2')
+        // The pointer on an area doubles its wash (GroupNode.module.css).
+        for (const [state, ground] of [
+          ['', area],
+          [', pointer on it', two],
+        ] as const) {
+          check(`group name on ${hue}${state}`, at(block, '--fg'), ground, 11)
+          check(`connection words on ${hue}${state}`, at(block, '--fg-2'), ground, 4.5)
+          check(`quiet words on ${hue}${state}`, at(block, '--fg-3'), ground, 4.5)
+        }
+        check(`card edge on ${hue}`, at(block, '--card-edge'), area, 3)
+        check(`lit line of ${hue} on the canvas`, at(block, groupLines[i]!), at(block, '--bg'), 3)
+        check(`lit line of ${hue} on its area`, at(block, groupLines[i]!), area, 3)
+      }
+      for (const ground of ['--panel', '--bg'] as const) {
+        check(`--fg on ${ground}`, at(block, '--fg'), at(block, ground), 4.5)
+        for (const fill of ['--hover', '--active'] as const) {
+          const lit = over(block, fill, at(block, ground))
+          for (const ink of ['--fg', '--fg-2', '--fg-3'] as const) check(`${ink} on ${ground} with ${fill}`, at(block, ink), lit, 4.5)
+        }
+      }
+      check('symbol on the sidebar', at(block, '--fg-4'), at(block, '--panel'), 3)
+      check('symbol on a card', at(block, '--fg-4'), at(block, '--raised'), 3)
+      check('icon on the sidebar', at(block, '--icon'), at(block, '--panel'), 4.5)
+      check('words of the user on the sidebar', at(block, '--yours-text'), at(block, '--panel'), 4.5)
+      check('mark of the user on the sidebar', at(block, '--yours'), at(block, '--panel'), 3)
+      expect(failures).toEqual([])
+    })
+  }
+
+  it('draws the name of a group in ink on the map, in the outline and in the file that is exported', () => {
+    expect(paintedWith('src/canvas/GroupNode.module.css', '.name {', 'color')).toBe('--fg')
+    expect(paintedWith('src/inspector/view.module.css', '.outlineLabel {', 'color')).toBe('--fg')
+    expect(readSource('src/export/boardSvg.ts')).toMatch(/wrap\(g\.label[^\n]*fill: p\.text \}/)
+  })
+})
+
+describe('the type and the shapes', () => {
+  const root = tokensCss.slice(tokensCss.lastIndexOf('\n:root {'))
+  const value = (name: string) => root.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]
+
+  it('has four sizes, two weights and one tracking', () => {
+    expect([...root.matchAll(/--text-[a-z0-9]+:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['12px', '13px', '14px', '24px'])
+    expect([...root.matchAll(/--weight-[a-z]+:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['400', '500'])
+    expect(value('--tracking')).toBe('-0.15px')
+  })
+
+  it('has radii of 4, 8, 12 and 16, and a pill', () => {
+    expect([...root.matchAll(/--radius-[a-z]+:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['4px', '8px', '12px', '16px', '999px'])
+  })
+
+  it('rounds each kind of thing one way: a map card 12, an area, a card and a dialog 16, a menu 12, and a button with a ground a pill', () => {
+    const radius = (path: string, selector: string) => paintedWith(path, selector, 'border-radius')
+    expect(radius('src/canvas/CardNode.module.css', '.card {')).toBe('--radius-md')
+    expect(radius('src/canvas/GroupNode.module.css', '.area {')).toBe('--radius-lg')
+    for (const path of ['Modal', 'HowToDialog', 'ShortcutsDialog', 'SendMenu']) {
+      const selector = path === 'SendMenu' ? '.panel {' : '.dialog {'
+      expect(radius(`src/app/${path}.module.css`, selector), path).toBe('--radius-lg')
+    }
+    expect(radius('src/lessons/LessonDialog.module.css', '.dialog {')).toBe('--radius-lg')
+    expect(radius('src/commands/CommandMenu.module.css', '.dialog {')).toBe('--radius-lg')
+    expect(radius('src/app/menu.module.css', '.popup {')).toBe('--radius-md')
+    expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-pill')
+    for (const flat of ['.icon {', '.quiet {', '.link {']) expect(radius('src/app/buttons.module.css', flat), flat).toBe('--radius-sm')
+  })
+
+  it('reads no token that does not exist', () => {
+    const files: string[] = []
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`
+        if (entry.isDirectory()) walk(path)
+        else if (/\.(css|ts|tsx)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) files.push(path)
+      }
+    }
+    walk('src')
+    const sources = files.map((path) => [path, readSource(path).replace(/\/\*[\s\S]*?\*\//g, '')] as const)
+    // Base UI sets this one on the popup that it places.
+    const known = new Set<string>(['--available-height'])
+    for (const [, source] of sources) for (const [, name] of source.matchAll(/(--[a-z][a-z0-9-]*)['"]?\]?\s*:/g)) known.add(name!)
+    for (const [, source] of sources) for (const [, name] of source.matchAll(/setProperty\(\s*['"](--[a-z0-9-]+)/g)) known.add(name!)
+    const missing = new Set<string>()
+    // A name with a fallback may be unset. A name that a template string completes (`--group-${n}`) is not read here.
+    for (const [path, source] of sources)
+      for (const [, name] of source.matchAll(/var\((--[a-z][a-z0-9-]*[a-z0-9])\)/g)) if (!known.has(name!)) missing.add(`${path}: ${name}`)
+    expect([...missing]).toEqual([])
   })
 })
