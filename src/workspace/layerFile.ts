@@ -75,7 +75,7 @@ type Say = (notice: string) => void
 
 /** How often a save starts again because somebody else wrote the file meanwhile. */
 const ROUNDS = 3
-const MAX_TRIED = 4
+const MAX_TRIED = 16
 
 /** A file that is there and cannot be read, or whose bytes are not text. */
 class UnreadableError extends Error {
@@ -140,6 +140,32 @@ async function replace(folder: Folder, file: FileName, text: string, ifVersion: 
   } catch (error) {
     if (error instanceof FileChangedError && error.actual !== null && error.actual === (await versionOfText(text))) return error.actual
     throw error
+  }
+}
+
+/**
+ * The base of a merge without what the page changed and changed back while its writes had no answer. Another window can have
+ * taken such a write, and then its change is this page's own.
+ */
+function settled(base: Layer, mine: Layer, tried: readonly { layer: Layer }[]): Layer {
+  const settledList = <T>(list: (l: Layer) => readonly T[]): T[] => {
+    const told = (l: Layer) => new Set(list(l).map((item) => JSON.stringify(item)))
+    const now = told(mine)
+    const then = tried.map((t) => told(t.layer))
+    return list(base).filter((item) => {
+      const it = JSON.stringify(item)
+      return !now.has(it) || then.every((items) => items.has(it))
+    })
+  }
+  return {
+    ...base,
+    notes: settledList((l) => l.notes),
+    links: settledList((l) => l.links),
+    marks: settledList((l) => l.marks),
+    proposals: settledList((l) => l.proposals),
+    reconnects: settledList((l) => l.reconnects),
+    archive: settledList((l) => l.archive),
+    answers: settledList((l) => l.answers),
   }
 }
 
@@ -310,7 +336,7 @@ export async function saveLayerFile(
 ): Promise<{ state: LayerFileState; merged?: { base: Layer | undefined; theirs: Layer }; over: readonly string[] }> {
   const state = { ...before }
   let mine = layer
-  let base = state.base
+  let base = state.base && state.tried ? settled(state.base, layer, state.tried) : state.base
   let { version } = state
   /** What the save gives back when it worked. */
   const done = (after: LayerFileState) => {
@@ -396,7 +422,8 @@ export async function saveLayerFile(
           return done(after)
         } catch (error) {
           if (!(error instanceof FileChangedError)) {
-            state.tried = [...(state.tried ?? []), { version: await versionOfText(text), layer }].slice(-MAX_TRIED)
+            const tried = { version: await versionOfText(text), layer }
+            state.tried = [...(state.tried ?? []).filter((t) => t.version !== tried.version), tried].slice(-MAX_TRIED)
             throw error
           }
           changed = error
