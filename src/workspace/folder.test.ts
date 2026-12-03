@@ -17,11 +17,12 @@ import {
 import { createMemoryFolder, type MemoryFile } from './memoryFolder'
 import { TEST_FOLDER_KEY, testFolderAccess } from './testFolder'
 
-// The folder layer writes inside `.anatomy` and in one folder below it, `.anatomy/guide`, and nowhere else.
+// The folder layer writes inside `.anatomy` and in two folders below it, `guide` and `kept`, and nowhere else.
 
-/** What a directory in memory does during a write. `fail` is the step that throws, and `onWrite` runs while the text goes into the swap file. */
+/** What a directory in memory does during a write. `fail` is the step that throws, `abortFails` makes `abort` throw too, and `onWrite` runs while the text goes into the swap file. */
 interface Disk {
   fail?: 'create' | 'write' | 'close' | undefined
+  abortFails?: boolean
   onWrite?: (() => void) | undefined
   aborted: number
   /** Swap files that were neither closed nor aborted. */
@@ -89,6 +90,7 @@ class FakeDir implements DirectoryHandle {
           abort: async () => {
             disk.aborted++
             disk.swaps--
+            if (disk.abortFails) throw new DOMException('Gone', 'InvalidStateError')
           },
         }
       },
@@ -119,18 +121,34 @@ async function browserFolder(): Promise<{ folder: Folder; root: FakeDir }> {
   return { folder: folder!, root }
 }
 
-/** A stand-in for `navigator.locks`: one turn at a time for each name, in the order of the requests. */
+/**
+ * A stand-in for `navigator.locks`: one turn at a time for each name, in the order of the requests. A signal ends a wait, and
+ * no longer ends a turn that has started. `hold` takes a name until the function it returns is called.
+ */
 function fakeLocks() {
   const names: string[] = []
-  let turn: Promise<unknown> = Promise.resolve()
-  const request = <T>(name: string, work: () => Promise<T>): Promise<T> => {
+  const turns = new Map<string, Promise<unknown>>()
+  const request = <T>(name: string, options: { signal?: AbortSignal }, work: () => Promise<T>): Promise<T> => {
     names.push(name)
-    const mine = turn.then(work)
-    turn = mine.catch(() => undefined)
-    return mine
+    const { signal } = options
+    const wait = new Promise<void>((resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason as Error))
+      void (turns.get(name) ?? Promise.resolve()).then(() => resolve())
+    })
+    const done = wait.then(work)
+    turns.set(
+      name,
+      Promise.allSettled([turns.get(name), done]).then(() => undefined),
+    )
+    return done
+  }
+  const hold = (name: string) => {
+    let release = () => {}
+    void request(name, {}, () => new Promise<void>((resolve) => (release = resolve)))
+    return () => release()
   }
   Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } })
-  return names
+  return { names, hold }
 }
 const noLocks = () => Reflect.deleteProperty(navigator, 'locks')
 
@@ -627,14 +645,24 @@ describe.each(benches)('versions in %s', (_, make) => {
     await folder.write(parkedFile('shop'), 'notes', { ifVersion: null })
     expect(bench.get(parkedFile('shop'))).toBe('notes')
   })
+
+  it('does not count parked layers as copies', async () => {
+    for (let i = 0; i < 200; i++) bench.put(`kept/parked.board-${i}.json`, String(i))
+    const name = await copyOf('copy')
+    await folder.write(name, 'copy')
+    expect(bench.get(name)).toBe('copy')
+  })
 })
 
 describe('the browser folder on a disk that fails', () => {
-  let names: string[]
+  let locks: ReturnType<typeof fakeLocks>
   beforeEach(() => {
-    names = fakeLocks()
+    locks = fakeLocks()
   })
-  afterEach(noLocks)
+  afterEach(() => {
+    noLocks()
+    vi.restoreAllMocks()
+  })
 
   const holding = async (text?: string) => {
     const { folder, root } = await browserFolder()
@@ -711,11 +739,105 @@ describe('the browser folder on a disk that fails', () => {
   it('takes the layer lock for a check, a kept file and a removal, and not for any other write', async () => {
     const { folder } = await holding('base')
     await folder.write(FILES.readme, 'readme')
-    expect(names).toEqual([])
+    expect(locks.names).toEqual([])
     await folder.write(FILES.layer, 'mine', { ifVersion: await version('base') })
     const parked = await folder.write(parkedFile('shop'), 'notes')
     await folder.remove(parkedFile('shop'), { ifVersion: parked.version })
-    expect(names).toEqual(['anatomy:layer-write', 'anatomy:layer-write', 'anatomy:layer-write'])
+    expect(locks.names).toEqual(Array(3).fill('anatomy:layer-write:shop'))
+  })
+
+  it('waits at most 10 seconds for its turn, and a write that gave up can be tried again', async () => {
+    const { folder, now } = await holding('base')
+    const clock = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(clock.signal)
+    const release = locks.hold('anatomy:layer-write:shop')
+    const base = await version('base')
+    const refused = folder.write(FILES.layer, 'mine', { ifVersion: base }).catch((error: unknown) => error)
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledWith(10_000))
+    clock.abort(new DOMException('Too long', 'TimeoutError'))
+    expect(await refused).toMatchObject({ name: 'StorageError', kind: 'folder', cause: { name: 'TimeoutError' } })
+    expect(now()).toBe('base')
+    release()
+    await folder.write(FILES.layer, 'mine', { ifVersion: base })
+    expect(now()).toBe('mine')
+  })
+
+  it('gives up a removal that waits too long, and keeps the parked layer', async () => {
+    const { folder, root } = await holding()
+    const parked = await folder.write(parkedFile('shop'), 'notes')
+    const clock = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(clock.signal)
+    locks.hold('anatomy:layer-write:shop')
+    const refused = folder.remove(parkedFile('shop'), { ifVersion: parked.version }).catch((error: unknown) => error)
+    clock.abort(new DOMException('Too long', 'TimeoutError'))
+    expect(await refused).toMatchObject({ name: 'StorageError', kind: 'folder' })
+    expect(root.paths()).toContain('.anatomy/kept/parked.shop.json')
+  })
+
+  it('never cuts off a write whose turn has started', async () => {
+    const { folder, disk, now } = await holding('base')
+    const clock = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(clock.signal)
+    disk.onWrite = () => clock.abort(new DOMException('Too long', 'TimeoutError'))
+    await folder.write(FILES.layer, 'mine', { ifVersion: await version('base') })
+    expect(clock.signal.aborted).toBe(true)
+    expect(now()).toBe('mine')
+  })
+
+  it('does not wait for a write in a folder with another name', async () => {
+    const { folder, now } = await holding('base')
+    locks.hold('anatomy:layer-write:other')
+    await folder.write(FILES.layer, 'mine', { ifVersion: await version('base') })
+    expect(now()).toBe('mine')
+  })
+
+  it('keeps the first error when the abort fails too', async () => {
+    const { folder, disk, now } = await holding('base')
+    disk.fail = 'write'
+    disk.abortFails = true
+    await expect(folder.write(FILES.layer, 'mine')).rejects.toMatchObject({ cause: { name: 'QuotaExceededError' } })
+    expect(now()).toBe('base')
+  })
+
+  it('keeps a file that was empty before a write failed', async () => {
+    const { folder, disk, now } = await holding('')
+    disk.fail = 'write'
+    await expect(folder.write(FILES.layer, 'mine', { ifVersion: await version('') })).rejects.toMatchObject({ kind: 'folder' })
+    expect(now()).toBe('')
+  })
+
+  it('keeps what another program wrote into an empty copy while it was completed', async () => {
+    const { folder, root, disk } = await holding()
+    const name = await copyOf('copy')
+    const { file } = filePath(name)
+    const kept = await (await root.getDirectoryHandle('.anatomy', { create: true })).getDirectoryHandle('kept', { create: true })
+    kept.files.set('.gitignore', '*\n')
+    kept.files.set(file, '')
+    disk.onWrite = () => void kept.files.set(file, 'theirs')
+    await expect(folder.write(name, 'copy')).rejects.toThrow()
+    expect(kept.files.get(file)).toBe('theirs')
+    expect(disk.swaps).toBe(0)
+  })
+
+  it('parks without a check when no version is named, also when the file changes during the write', async () => {
+    const { folder, root, disk } = await holding()
+    const name = parkedFile('shop')
+    await folder.write(name, 'old')
+    const kept = root.dirs.get('.anatomy')!.dirs.get('kept')!
+    disk.onWrite = () => void kept.files.set('parked.shop.json', 'theirs')
+    await folder.write(name, 'mine')
+    expect(kept.files.get('parked.shop.json')).toBe('mine')
+  })
+
+  it('removes nothing, without an error, when the parked layer goes away just before the removal', async () => {
+    const { folder, root } = await holding()
+    const parked = await folder.write(parkedFile('shop'), 'notes')
+    const kept = root.dirs.get('.anatomy')!.dirs.get('kept')!
+    const remove = vi.spyOn(kept, 'removeEntry').mockRejectedValue(new DOMException('Missing', 'NotFoundError'))
+    await folder.remove(parkedFile('shop'), { ifVersion: parked.version })
+    expect(remove).toHaveBeenCalledOnce()
+    remove.mockRejectedValue(new DOMException('No', 'NotAllowedError'))
+    await expect(folder.remove(parkedFile('shop'), { ifVersion: parked.version })).rejects.toMatchObject({ kind: 'folder' })
   })
 
   it('checks without a lock when the browser has none', async () => {
@@ -729,7 +851,8 @@ describe('the browser folder on a disk that fails', () => {
 
 describe('a version', () => {
   it('is the version of the same bytes in every folder, at every length around a block of the hash', async () => {
-    const texts = [0, 1, 55, 56, 63, 64, 65, 119, 120, 200_000].map((length) => 'a\u00e9\u4e2d'.repeat(length).slice(0, length))
+    const lengths = [0, 1, 55, 56, 63, 64, 65, 119, 120, 200_000]
+    const texts = lengths.flatMap((length) => ['a'.repeat(length), 'a\u00e9\u4e2d'.repeat(length).slice(0, length)])
     for (const [, make] of benches) {
       const { folder } = await make()
       for (const text of texts) expect((await folder.write(FILES.layer, text)).version).toBe(await version(text))
