@@ -1176,6 +1176,69 @@ describe('a save that meets more than one change', () => {
     expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['new', 'one', 'three', 'two'])
   })
 
+  it('does not read a new layer as deletions while another window added to what this page parked', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(otherLayer('theirs')))
+    p.add('two')
+    await p.save()
+    put(folder, parkedFile(board.id), serializeLayer(layerOf('one', 'two', 'added')))
+    put(folder, FILES.layer, serializeLayer(layerOf('new')))
+    p.add('three')
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['new', 'one', 'three', 'two'])
+    expect(notesIn(folder, parkedFile(board.id))).toEqual(['one', 'two', 'added'])
+  })
+
+  it.each(['with', 'without'])('does not read its own parked deletion as one of another window, %s an answer', async (answer) => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one', 'two')) })
+    const p = await page(folder)
+    const before = p.layer()
+    put(folder, FILES.layer, serializeLayer(otherLayer('theirs')))
+    p.edit((l) => ({ ...l, notes: l.notes.slice(1) }))
+    if (answer === 'with') await p.save()
+    else {
+      const working = folder.write.bind(folder)
+      const write = vi.spyOn(folder, 'write').mockImplementation(async (name, content, options) => {
+        await working(name, content, options)
+        throw new Error('no answer')
+      })
+      await expect(p.save()).rejects.toThrow()
+      write.mockRestore()
+    }
+    expect(notesIn(folder, parkedFile(board.id))).toEqual(['two'])
+    // The user takes the deletion back while another window opens the board that returned.
+    p.edit(() => before)
+    const back = await page(folder)
+    back.add('more')
+    await back.save()
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['more', 'one', 'two'])
+  })
+
+  it('does not read its own deletion as one of another window when the save that parked it failed', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one', 'two')) })
+    const p = await page(folder)
+    const before = p.layer()
+    put(folder, FILES.layer, serializeLayer(otherLayer('theirs')))
+    p.edit((l) => ({ ...l, notes: l.notes.slice(1) }))
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, content, options) => {
+      if (name === FILES.layer) throw new FileChangedError(name, null)
+      const done = await working(name, content, options)
+      // The board returns right after the parking.
+      if (name === parkedFile(board.id)) put(folder, FILES.layer, serializeLayer(layerOf('two')))
+      return done
+    })
+    await expect(p.save()).rejects.toThrow()
+    write.mockRestore()
+    p.edit(() => before)
+    folder.files.delete(parkedFile(board.id))
+    put(folder, FILES.layer, serializeLayer(layerOf('two', 'more')))
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['more', 'one', 'two'])
+  })
+
   it('takes the deletions of a window that brought back what this page parked', async () => {
     const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
     const p = await page(folder)
