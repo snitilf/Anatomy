@@ -29,7 +29,7 @@ import { readState } from './release/lifecycle.mjs'
 // Lets a test make one step of a copy fail or hang, to prove what is left on disk.
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fsPromises>()
-  return { ...actual, open: vi.fn(actual.open), rename: vi.fn(actual.rename) }
+  return { ...actual, open: vi.fn(actual.open), rename: vi.fn(actual.rename), unlink: vi.fn(actual.unlink) }
 })
 
 // The safety copies of the local server. Every home is a temporary folder. Nothing touches the real app data folder.
@@ -91,7 +91,11 @@ function setup() {
     names,
     latest: join(dir, `${key}.latest.json`),
     dated: () => names().filter((name) => name.startsWith(`${key}.`) && /^[0-9a-f]{16}\.\d{6}\./.test(name)),
-    keep: (text: string | Buffer, folder = root) => store.keep(folder, Buffer.from(text)),
+    /** Also waits for the thinning, which no save waits for. */
+    async keep(text: string | Buffer, folder = root) {
+      await store.keep(folder, Buffer.from(text))
+      await store.read('nothing', '')
+    },
     /** Every text of this folder's copies, oldest first and the latest last. */
     texts() {
       return [...this.dated().map((name) => join(dir, name)), this.latest].filter((path) => existsSync(path)).map((path) => readFileSync(path, 'utf8'))
@@ -519,6 +523,46 @@ describe('thinning', () => {
     expect(best(s, drawn)).toBe(20)
   })
 
+  it('keeps 40 notes through 24 hours of work after them, also when the oldest copy is empty and the work grows past 40 items', async () => {
+    const s = setup()
+    const mine = await lose40(s)
+    for (let minute = 7; minute <= 24 * 60; minute += 7) {
+      s.at.now += 7 * MINUTE
+      await s.keep(notes(ids('later', Math.ceil(minute / 12))))
+    }
+    expect(s.dated()).toHaveLength(30)
+    expect(best(s, mine)).toBe(40)
+  })
+
+  it('keeps 40 notes through 24 hours with many draw and undo pairs of 3 items', async () => {
+    const s = setup()
+    const mine = await lose40(s)
+    for (let n = 0; n < 96; n++) {
+      const later = ids('later', Math.ceil(n / 4))
+      s.at.now += 14 * MINUTE
+      await s.keep(notes(later, ids(`draw${n}x`, 3)))
+      s.at.now += MINUTE
+      await s.keep(notes(later))
+    }
+    expect(s.dated()).toHaveLength(30)
+    expect(best(s, mine)).toBe(40)
+  })
+
+  it('keeps 90 older notes that go one by one over a day of other work', async () => {
+    const s = setup()
+    const old = ids('old', 90)
+    await s.keep(layer())
+    await s.keep(notes(old))
+    for (let n = 1; n <= 90; n++) {
+      s.at.now += 8 * MINUTE
+      await s.keep(notes(old.slice(n), ids('later', n - 1)))
+      s.at.now += 8 * MINUTE
+      await s.keep(notes(old.slice(n), ids('later', n)))
+    }
+    expect(s.dated()).toHaveLength(30)
+    expect(best(s, old)).toBe(90)
+  })
+
   it('keeps 40 notes through 5.2 hours of ordinary work after a clean', async () => {
     const s = setup()
     const mine = ids('mine', 40)
@@ -533,7 +577,7 @@ describe('thinning', () => {
     expect(best(s, mine)).toBe(40)
   })
 
-  it('keeps most notes of a loss at noon on day 2 to the end of day 5', async () => {
+  it('keeps all notes of a loss at noon on day 2 to the end of day 5', async () => {
     const s = setup()
     const day = 24 * 60 * MINUTE
     const before: string[] = []
@@ -553,8 +597,349 @@ describe('thinning', () => {
     }
     expect(s.dated()).toHaveLength(30)
     expect(before).toHaveLength(66)
-    expect(best(s, before)).toBeGreaterThanOrEqual(55)
+    expect(best(s, before)).toBe(66)
     expect(best(s, after)).toBe(after.length)
+  })
+})
+
+describe('the copy that goes', () => {
+  /** Items that no other copy has. */
+  const only = (name: string | number, count: number) => Array.from({ length: count }, (_, n) => `note-only${name}x${n}`)
+  const text = (...items: string[]) => layer({ notes: withIds(...items) })
+  /** Keeps the texts 20 minutes apart, so each one but the last becomes a dated copy. */
+  async function keepAll(s: ReturnType<typeof setup>, texts: string[]) {
+    for (const one of texts) {
+      await s.keep(one)
+      s.at.now += 20 * MINUTE
+    }
+  }
+  const eachOwn = (count: number, items = 5, name = 'a') => Array.from({ length: count }, (_, n) => text(...only(`${name}${n}`, items)))
+  const without = (texts: string[], ...gone: number[]) => texts.filter((_, n) => !gone.includes(n))
+
+  it('is the one with the fewest items that no other copy holds, wherever it is in time', async () => {
+    const s = setup()
+    const texts = eachOwn(32)
+    // It has the most items, and 3 of its own. It stands alone in time.
+    texts[12] = text(...only('a11', 5), ...only('a13', 5), ...only(12, 3))
+    for (const [n, one] of texts.entries()) {
+      await s.keep(one)
+      s.at.now += (n === 11 || n === 12 ? 500 : 20) * MINUTE
+    }
+    expect(s.texts()).toEqual(without(texts, 12))
+  })
+
+  it('is the empty one of the first open, also when others lose nothing and when it is the oldest', async () => {
+    const s = setup()
+    const texts = [layer(), ...eachOwn(31)]
+    texts[10] = text(...only('a8', 5))
+    await keepAll(s, texts)
+    expect(s.texts()).toEqual(without(texts, 0))
+  })
+
+  it('is an empty one before one that loses nothing', async () => {
+    const s = setup()
+    const texts = eachOwn(32)
+    texts[10] = text(...only('a9', 2))
+    texts[20] = layer()
+    await keepAll(s, texts)
+    expect(s.texts()).toEqual(without(texts, 20))
+  })
+
+  it('is not the oldest on a tie, and is the oldest when that loses the least', async () => {
+    for (const items of [5, 4]) {
+      const s = setup()
+      const texts = [text(...only('first', items)), ...eachOwn(31)]
+      await keepAll(s, texts)
+      expect(s.texts()).toEqual(without(texts, items === 5 ? 1 : 0))
+    }
+  })
+
+  it('is never the newest, also when that is empty', async () => {
+    const s = setup()
+    const texts = eachOwn(32)
+    texts[4] = text(...only('a4', 2))
+    texts[30] = layer()
+    await keepAll(s, texts)
+    expect(s.texts()).toEqual(without(texts, 4))
+  })
+
+  it('is one whose items the latest copy holds, and an item of another folder or of the archive of it counts for nothing', async () => {
+    const s = setup()
+    const texts = eachOwn(32)
+    texts[31] = text(...only('a17', 5))
+    await s.keep(text(...only('a3', 5)), fresh('project'))
+    await keepAll(s, texts)
+    expect(s.texts()).toEqual(without(texts, 17))
+  })
+
+  it('is one that cannot be read, after all that lose nothing and before one that holds an item', async () => {
+    const bad = ['{', layer({ notes: 'x' }), text('x'.repeat(65)), layer({ notes: [{ id: 'note-aaaaaa', text: 'x'.repeat(8_000_000) }] })]
+    for (const broken of bad) {
+      const s = setup()
+      const texts = eachOwn(33, 1)
+      await keepAll(s, texts.slice(0, 31))
+      expect(s.dated()).toHaveLength(30)
+      writeFileSync(join(s.dir, s.dated()[6]!), broken)
+      texts[6] = broken
+      writeFileSync(join(s.dir, s.dated()[20]!), texts[19]!)
+      texts[20] = texts[19]!
+      await keepAll(s, [texts[31]!])
+      const gone = s.texts().includes(broken)
+        ? s.texts().filter((one) => one === texts[19]).length === 1
+          ? 'the one that loses nothing'
+          : 'another'
+        : 'the broken one'
+      expect(gone).toBe('the one that loses nothing')
+      await keepAll(s, [texts[32]!])
+      expect(s.texts().includes(broken)).toBe(false)
+      expect(s.dated()).toHaveLength(30)
+    }
+  })
+
+  it('is counted with at most 10,000 items of a copy: one with more cannot be read', async () => {
+    for (const count of [10_000, 10_001]) {
+      const s = setup()
+      await s.keep(text(...Array.from({ length: count }, (_, n) => `n${n}`)))
+      expect(await s.store.list(s.root, BOARD)).toHaveLength(count === 10_000 ? 1 : 0)
+    }
+  })
+
+  it.runIf(posix)('is not one that the system refuses to remove: another goes, and the limit holds', async () => {
+    const s = setup()
+    const texts = eachOwn(36)
+    texts[2] = layer()
+    await keepAll(s, texts.slice(0, 31))
+    const stuck = join(s.dir, s.dated()[2]!)
+    const unlink = vi.mocked(fsPromises.unlink).getMockImplementation()!
+    vi.mocked(fsPromises.unlink).mockImplementation(async (path) => {
+      if (path === stuck) throw Object.assign(new Error('EPERM'), { code: 'EPERM' })
+      return unlink(path)
+    })
+    try {
+      await keepAll(s, texts.slice(31))
+    } finally {
+      vi.mocked(fsPromises.unlink).mockImplementation(unlink)
+    }
+    expect(existsSync(stuck)).toBe(true)
+    expect(s.dated()).toHaveLength(31)
+  })
+
+  it('takes no link, no hard link and no folder for a copy: they do not count and stay', async () => {
+    const s = setup()
+    await keepAll(s, eachOwn(10))
+    const secret = fresh('secret')
+    writeFileSync(secret, text(...only('a1', 5)))
+    const name = (n: number) => join(s.dir, `${s.key}.0000${50 + n}.2026-11-30T08-00-00.00${n}Z.json`)
+    symlinkSync(secret, name(1))
+    linkSync(secret, name(2))
+    mkdirSync(name(3))
+    await keepAll(s, eachOwn(40, 5, 'b'))
+    for (const n of [1, 2, 3]) expect(existsSync(name(n))).toBe(true)
+    expect(s.dated()).toHaveLength(33)
+    expect(readFileSync(secret, 'utf8')).toBe(text(...only('a1', 5)))
+  })
+})
+
+describe('the thinning', () => {
+  const text = (n: number) => layer({ notes: withIds(`note-aaaa${100 + n}`) })
+  const opened = () =>
+    vi
+      .mocked(fsPromises.open)
+      .mock.calls.map(([path]) => String(path))
+      .filter((path) => /\.json$/.test(path) && !path.endsWith('.folder.json'))
+  async function full(count = 31) {
+    const s = setup()
+    for (let n = 0; n < count; n++) {
+      await s.store.keep(s.root, Buffer.from(text(n)))
+      s.at.now += 20 * MINUTE
+    }
+    await s.store.read('nothing', '')
+    return s
+  }
+
+  it('reads nothing until one must go, then each copy once, one at a time, and after that only what is new', async () => {
+    const s = await full(30)
+    vi.mocked(fsPromises.open).mockClear()
+    await s.keep(text(30))
+    expect(s.dated()).toHaveLength(30)
+    // The save reads the latest copy to compare it.
+    expect(opened()).toEqual([s.latest])
+    let isOpen = 0
+    let most = 0
+    const open = vi.mocked(fsPromises.open).getMockImplementation()!
+    vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
+      const handle = await open(...args)
+      most = Math.max(most, ++isOpen)
+      const close = handle.close.bind(handle)
+      vi.spyOn(handle, 'close').mockImplementation(async () => (isOpen--, await close()))
+      return handle
+    })
+    try {
+      s.at.now += 20 * MINUTE
+      vi.mocked(fsPromises.open).mockClear()
+      await s.keep(text(31))
+      expect(opened()).toHaveLength(1 + 32)
+      expect(new Set(opened()).size).toBe(32)
+      expect(most).toBe(1)
+      s.at.now += 20 * MINUTE
+      vi.mocked(fsPromises.open).mockClear()
+      await s.keep(text(32))
+      expect(opened()).toHaveLength(1 + 2)
+    } finally {
+      vi.mocked(fsPromises.open).mockImplementation(open)
+    }
+  })
+
+  it('reads a copy again when it changed, and forgets the copies of another folder', async () => {
+    const s = await full(33)
+    const [, second] = s.dated()
+    writeFileSync(join(s.dir, second!), layer())
+    await s.keep(text(33))
+    expect(s.dated()).not.toContain(second)
+    const other = fresh('project')
+    for (let n = 0; n < 33; n++) {
+      await s.keep(text(n), other)
+      s.at.now += 20 * MINUTE
+    }
+    vi.mocked(fsPromises.open).mockClear()
+    await s.keep(text(34))
+    expect(opened()).toHaveLength(1 + 32)
+  })
+
+  it('holds no save and no stop: the copy is done before it, and it ends for the next copy and goes on later', async () => {
+    const s = await full()
+    const open = vi.mocked(fsPromises.open).getMockImplementation()!
+    let free = () => {}
+    let hold = true
+    const reached: string[] = []
+    vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
+      const name = String(args[0])
+      if (hold && /\.\d{6}\./.test(name)) {
+        reached.push(name)
+        await new Promise<void>((resolve) => (free = resolve))
+      }
+      return open(...args)
+    })
+    try {
+      // Text 30 becomes the 31st dated copy. The promise of the save is done while the thinning reads its first copy.
+      await s.store.keep(s.root, Buffer.from(text(31)))
+      await vi.waitFor(() => expect(reached).toHaveLength(1))
+      expect(readFileSync(s.latest, 'utf8')).toBe(text(31))
+      s.at.now += 20 * MINUTE
+      const next = s.store.keep(s.root, Buffer.from(text(32)))
+      hold = false
+      vi.mocked(fsPromises.open).mockClear()
+      free()
+      await next
+      // It ended after that one copy. Only then, the save read the latest one.
+      expect(opened()[0]).toBe(s.latest)
+      expect(s.dated()).toHaveLength(32)
+      await s.store.read('nothing', '')
+      expect(s.dated()).toHaveLength(30)
+      expect(opened().filter((name) => name === reached[0])).toEqual([])
+    } finally {
+      vi.mocked(fsPromises.open).mockImplementation(open)
+    }
+  })
+
+  it('does not end for the next copy when there are more than 60', async () => {
+    const s = await full()
+    for (let n = 0; n < 40; n++) cpSync(join(s.dir, s.dated()[0]!), join(s.dir, `${s.key}.000000.2026-11-29T08-00-00.0${10 + n}Z.json`))
+    await Promise.all([31, 32, 33].map((n) => s.store.keep(s.root, Buffer.from(text(n)))))
+    const open = vi.mocked(fsPromises.open).getMockImplementation()!
+    let asked: Promise<void> | undefined
+    vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
+      if (/\.\d{6}\./.test(String(args[0]))) asked ??= s.store.keep(s.root, Buffer.from(text(34))).then(() => expect(s.dated()).toHaveLength(31))
+      return open(...args)
+    })
+    try {
+      await s.store.read('nothing', '')
+      expect(asked).toBeDefined()
+      await asked
+    } finally {
+      vi.mocked(fsPromises.open).mockImplementation(open)
+    }
+    await s.store.read('nothing', '')
+    expect(s.dated()).toHaveLength(30)
+  })
+
+  it('removes nothing when a copy went away or came meanwhile, so two servers do not remove two', async () => {
+    const changes: ((s: ReturnType<typeof setup>) => void)[] = [
+      (s) => rmSync(join(s.dir, s.dated()[9]!)),
+      (s) => writeFileSync(join(s.dir, `${s.key}.000099.2026-12-30T08-00-00.000Z.json`), text(99), { mode: 0o600 }),
+    ]
+    for (const change of changes) {
+      const s = await full()
+      const open = vi.mocked(fsPromises.open).getMockImplementation()!
+      let before: string[] | undefined
+      vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
+        if (!before && /\.\d{6}\./.test(String(args[0]))) {
+          change(s)
+          before = s.dated()
+        }
+        return open(...args)
+      })
+      try {
+        await s.keep(text(31))
+      } finally {
+        vi.mocked(fsPromises.open).mockImplementation(open)
+      }
+      expect(s.dated()).toEqual(before)
+      s.at.now += 20 * MINUTE
+      await s.keep(text(32))
+      expect(s.dated()).toHaveLength(30)
+    }
+  })
+
+  it('stops when another server was faster with the same copy', async () => {
+    const s = await full()
+    for (let n = 0; n < 3; n++) cpSync(join(s.dir, s.dated()[0]!), join(s.dir, `${s.key}.000000.2026-11-29T08-00-00.00${n}Z.json`))
+    const unlink = vi.mocked(fsPromises.unlink).getMockImplementation()!
+    const asked: string[] = []
+    vi.mocked(fsPromises.unlink).mockImplementation(async (path) => {
+      asked.push(String(path))
+      await unlink(path)
+      return unlink(path)
+    })
+    try {
+      await s.keep(text(31))
+    } finally {
+      vi.mocked(fsPromises.unlink).mockImplementation(unlink)
+    }
+    expect(asked).toHaveLength(1)
+  })
+
+  it('by two servers at once keeps 29 copies at least, all the items and the newest copy', async () => {
+    for (let round = 0; round < 5; round++) {
+      const s = await full()
+      const stores = [s.store, copyStore(s.home, { now: () => s.at.now })]
+      const newest = text(31)
+      await s.store.keep(s.root, Buffer.from(newest))
+      await Promise.all(stores.map((store) => store.keep(s.root, Buffer.from(text(32)))))
+      await Promise.all(stores.map((store) => store.read('nothing', '')))
+      expect(s.dated().length).toBeGreaterThanOrEqual(29)
+      expect(s.texts()).toContain(newest)
+    }
+  })
+
+  it('that fails is logged, and fails nothing', async () => {
+    const s = await full()
+    const unlink = vi.mocked(fsPromises.unlink).getMockImplementation()!
+    const open = vi.mocked(fsPromises.open).getMockImplementation()!
+    vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
+      // The folder goes away while the thinning reads.
+      if (/\.\d{6}\./.test(String(args[0])) && existsSync(s.dir)) rmSync(s.dir, { recursive: true })
+      return open(...args)
+    })
+    try {
+      await s.keep(text(31))
+    } finally {
+      vi.mocked(fsPromises.open).mockImplementation(open)
+      vi.mocked(fsPromises.unlink).mockImplementation(unlink)
+    }
+    expect(s.said).toHaveLength(1)
+    await s.keep(text(32))
+    expect(s.texts()).toEqual([text(32)])
   })
 })
 
