@@ -220,7 +220,7 @@ interface Layer {
 The Zod schema in `src/layer/model.ts` is the source of the types.
 It sets a cap on every list, on the points of a stroke (2000), on text lengths, and on coordinates.
 When the layer has a top-level field that this version does not know, the app leaves the field out and the user's work still opens.
-In a project folder, the app first keeps the whole file once as `layer.backup.json`, and a notice says so.
+In a project folder, the app first keeps the whole file as a kept copy, and a notice names it.
 
 The IDs of the items that the user makes have a prefix:
 
@@ -259,6 +259,9 @@ The history holds up to 100 steps, in memory.
 Every change to the layer is one step: a drop of one or more cards, a run of arrow keys, a resize, a tidy of the layout, and a change to a note, link, mark, proposal, reconnect, or archive.
 Selection, tool, theme, camera, and walkthroughs are not part of the history.
 Opening a revision and sending feedback are barriers, so nothing before them can be undone.
+A merge with the notes of another window is no step.
+It makes every step again on top of the merged layer (`takeMerged` in `src/app/state.ts`), so an undo takes back only what this page did.
+When a step cannot be made again, the history starts new.
 
 Cmd or Ctrl with Z undoes.
 Cmd or Ctrl with Shift and Z redoes, and so does Ctrl+Y.
@@ -447,7 +450,10 @@ The app uses these files in the folder:
 | --- | --- | --- |
 | `.anatomy/board.json` | The agent | The board. The app only reads it. |
 | `.anatomy/layer.json` | The app | The user layer, saved a moment after each change. |
-| `.anatomy/layer.backup.json` | The app | A layer file that the app cannot read, kept before a new one starts, or one that changed while the app could not save. |
+| `.anatomy/kept/parked.<board ID>.json` | The app | The user layer of a board that is no longer in the folder. It returns with that board. |
+| `.anatomy/kept/copy.<16 hex>.json` | The app | A text that a save would have dropped. The name comes from the text, so the same text is kept once. |
+| `.anatomy/kept/.gitignore` | The app | It keeps the `kept` folder out of git. |
+| `.anatomy/layer.backup.json` | An earlier version | A layer that 0.2.0 or older kept. The app reads it and never writes it. |
 | `.anatomy/feedback.json` | The app | What the user sends to the agent. |
 | `.anatomy/README.md` | The app | The short core for agents: the files, the commands, the rules an agent must keep, and the topic index. |
 | `.anatomy/guide/<topic>.md` | The app | One topic of the authoring guide, read on demand. |
@@ -464,10 +470,36 @@ When that folder is gone, the app shows the start screen.
 When the page closes or reloads while a save waits or failed, the browser asks the user first (`beforeunload`), and the app tries the save once more.
 With `npm run dev`, the Vite client reloads the page when its server is back, and that reload waits until every change is saved.
 Browser storage that failed at start saves nothing, so there the browser asks only when the user has work on the board.
-After a save to the folder failed, the next save reads `layer.json` first.
-If its text is not the text that the app last read or wrote, the app keeps it as `layer.backup.json`, says so in a notice, and then saves.
-If it cannot be read or kept, the save fails again and nothing is overwritten.
-An ordinary save does not read the file first.
+
+A layer is never replaced unseen (ADR 0012).
+The rules are in `src/workspace/layerFile.ts`, which loads with the first folder.
+
+| What an open finds in `layer.json` | What happens |
+| --- | --- |
+| The layer of the board | It opens. A file from a later version is first kept as a copy. |
+| No file, or an empty one | The parked layer of the board is written there, if one exists. Then the parked file goes. |
+| The layer of another board | That layer is parked, then as above. A different text that is parked there already becomes a kept copy first. |
+| A text that is no layer | It is kept as a copy, and the board opens with no notes. |
+| A file that cannot be read | The board opens with no notes, and no save writes over the file until it can be read. |
+
+A parked layer of the board that is there next to a layer of the board is merged into it.
+When a copy or a parked layer cannot be written, the board opens all the same, and the first save does that before it writes.
+
+A save of `layer.json` names the version of the file that it replaces.
+An ordinary save reads nothing.
+When the file holds another version, the save reads it and does one of these steps, at most 3 times:
+
+1. The file is gone: the save writes it again, and only when it is still gone.
+2. It holds a layer of the same board: the save writes what `mergeLayers` makes of both.
+   What the merged layer does not hold of theirs is kept as a copy first.
+3. It holds no layer, or fields of a later version: the text is kept as a copy first.
+4. It holds the layer of another board: the save leaves it and parks its own layer.
+5. It cannot be read: the save fails, and each later one looks again.
+
+The page gets a notice for each thing that was kept, as it happens, and the notice of a stopped server does not replace one.
+When a save merged, the page takes the merged layer before anything else is written (the action `layerMerged`).
+When the user changed the same item while that save ran, the version that the page does not show waits in `toKeep` of the app state, and it is a kept copy before the next save.
+A board with another ID that the agent writes while the last save failed waits until the notes of the open board are saved.
 
 If `board.json` is missing, the app says so and offers **Copy prompt** and **How to make a board**.
 
@@ -494,13 +526,13 @@ The topics come from `docs/authoring-guide.md` and nowhere else.
 `src/cli/topics.ts` maps each topic to one or more `##` sections of the guide and takes them word for word.
 A test fails when a section has no topic, so a new heading cannot drop out of the agent's text.
 
-The folder layer writes only inside `.anatomy` and in one folder below it, `.anatomy/guide`.
+The folder layer writes only inside `.anatomy` and in two folders below it, `.anatomy/guide` and `.anatomy/kept`.
 `filePath` in `src/workspace/folder.ts` turns a file name into that place and refuses any other name, such as one with `..`, a slash in the wrong place, or a hidden file.
 
 The app checks the size of a file before it reads the file.
 The limit is 1,000,000 bytes for `board.json`, 16,000,000 bytes for `layer.json`, and 2,000,000 bytes for every file that Anatomy writes itself.
 A board that is too large is reported like any other board that cannot open.
-A layer that is too large stops the board from opening and is left as it is.
+A layer that is too large is left as it is, and the board opens without it.
 A helper file that is too large is taken to be the user's own, and is kept.
 
 #### With the bridge
@@ -619,6 +651,7 @@ The first script holds React, Base UI, Zod, the app shell, the sidebar, and the 
 These load on their own scripts, when they are needed:
 
 - the map view and the whiteboard tools, when a board opens;
+- the rules of the layer file and the merge, when the first folder opens;
 - the Overview page, after the first paint;
 - each example board, when the user opens it;
 - the map outlines of the examples, right after the start screen first paints;
@@ -703,6 +736,8 @@ The app has these safety rules:
   Both `src/main.tsx` and `src/board/schema.ts` import `src/cli/jitless.ts` first, which turns off the code generation of Zod, because the policy blocks `new Function` and Zod loads in a shared script that runs before the body of `main.tsx`.
   Keep both imports first.
   The browser tests record every `securitypolicyviolation` event and fail on any (`e2e/test.ts`).
+- The app never replaces a layer file that it did not read, and never drops a note that is not kept in another file (ADR 0012).
+  It removes only a parked layer whose notes are in `layer.json`, and it never writes `board.json`.
 - The `anatomy` tool imports only `node:fs`, `node:path`, and `node:url`.
   It reads the board, the `feedback.json` next to it, and a patch, only as regular files and with a size cap.
   It writes only the board and its `board.prev.json`, and never runs anything from them.

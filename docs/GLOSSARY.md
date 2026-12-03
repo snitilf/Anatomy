@@ -411,6 +411,27 @@ UI: Open folder (the action that picks the project).
 Code: `src/workspace/`.
 _Avoid_: Project folder, repository folder, workspace
 
+**File version**:
+The SHA-256 of the bytes of a file, which a save names so that it replaces only the file that the page knows.
+File: -.
+UI: -.
+Code: `FileVersion`.
+_Avoid_: Revision (that counts the changes of a board), hash, etag
+
+**Parked layer**:
+The user layer of a board that is no longer in the folder, kept until a board with that ID returns.
+File: `.anatomy/kept/parked.<board ID>.json`.
+UI: -.
+Code: `parkedFile`.
+_Avoid_: Backup, archive (that holds items the agent adopted)
+
+**Kept copy**:
+A text that a save would have dropped, kept in a file that Anatomy never replaces or removes.
+File: `.anatomy/kept/copy.<16 hex>.json`.
+UI: kept as (in a notice that names the file).
+Code: `copyFile`.
+_Avoid_: Backup, version, snapshot
+
 **Agent files**:
 The files Anatomy writes into the Anatomy folder so that an agent can write a board: a README, guide topics, the board schema, and the `anatomy` tool.
 File: `.anatomy/README.md`, `guide/`, `board.schema.json`, `anatomy.mjs`.
