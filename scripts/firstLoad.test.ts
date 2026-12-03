@@ -168,6 +168,29 @@ describe('the first script', () => {
     expect(loadedAtStart().has(map!.fileName), 'the map loads at start').toBe(false)
   })
 
+  it('has none of the modules that only the map or the Overview page use', () => {
+    // One import of one of these from a module of the first script brings the whole module back in, because the bundler puts a module in
+    // one script. Code that both need belongs in a module of its own: `mapGeometry.ts`, `framing.ts`, `overview/model.ts`, `nearLine.ts`.
+    const late = [
+      'src/canvas/buildGraph.ts',
+      'src/canvas/camera.ts',
+      'src/canvas/kinds.ts',
+      'src/canvas/labelTint.ts',
+      'src/canvas/revisionMarkers.ts',
+      'src/canvas/startMarks.ts',
+      'src/overview/pageModel.ts',
+      'src/scenarios/starts.ts',
+      'src/whiteboard/geometry.ts',
+    ]
+    const modules = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.map((id) => relative(root, id).replaceAll('\\', '/'))
+    const atStart = new Set([entry, ...chunks.filter((c) => loadedAtStart().has(c.fileName))].flatMap(modules))
+    const elsewhere = new Set(chunks.flatMap(modules))
+    for (const module of late) {
+      expect(atStart.has(module), `${module} loads at start`).toBe(false)
+      expect(elsewhere.has(module), `${module} is in no script`).toBe(true)
+    }
+  })
+
   it('runs every schema behind the jitless setting, so the Content Security Policy never sees new Function', () => {
     // Zod compiles a fast parser with `new Function` while a schema is defined, and the page's policy blocks that.
     // The bundler is free to move Zod and the schemas into a script that loads beside the first one and runs before
