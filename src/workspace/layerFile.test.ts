@@ -1093,6 +1093,51 @@ describe('a save that meets more than one change', () => {
     expect(copies(folder)).toEqual([])
   })
 
+  it('does not read its own deletion as one of another window after a later write that had the note again failed', async () => {
+    const before = layerOf('one', 'two')
+    const { folder, p } = await unheard(before, (l) => ({ ...l, notes: l.notes.slice(1) }))
+    p.edit(() => layerOf('one', 'two', 'more'))
+    const write = breakWrites(folder, (name) => name === FILES.layer)
+    await expect(p.save()).rejects.toThrow()
+    write.mockRestore()
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['more', 'one', 'theirs', 'two'])
+  })
+
+  it('deletes what it deleted in a write that failed, when another window writes', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one', 'two')) })
+    const p = await page(folder)
+    p.edit(() => layerOf('two'))
+    const write = breakWrites(folder, (name) => name === FILES.layer)
+    await expect(p.save()).rejects.toThrow()
+    write.mockRestore()
+    put(folder, FILES.layer, serializeLayer(layerOf('one', 'two', 'theirs')))
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['theirs', 'two'])
+  })
+
+  const part = { id: 'part-aaaaaa', label: 'New', summary: '', x: 0, y: 0, width: 10, height: 10, createdAt: T0 }
+  const response = { respondsTo: 'feedback-aaaaaa', status: 'adopted' as const, text: 'Done.', changed: [] }
+  it.each<Partial<Layer>>([
+    { notes: [note('one')] },
+    { links: [{ id: 'link-aaaaaa', from: 'one', to: 'two', label: 'x', createdAt: T0 }] },
+    { marks: [{ id: 'mark-aaaaaa', kind: 'sticky', x: 0, y: 0, width: 10, height: 10, text: 'x', createdAt: T0 }] },
+    { proposals: [part] },
+    { reconnects: [{ id: 'edit-aaaaaa', relationshipId: 'line', from: 'one', createdAt: T0 }] },
+    { archive: [{ type: 'note', item: note('one'), response, archivedAt: T0 }] },
+    { answers: [{ id: 'note-oneaaaa', response }] },
+  ])('keeps an item that it deleted unheard and that the user took back: %o', async (list) => {
+    // The note that an answer belongs to is on both sides.
+    const rest: Partial<Layer> = list.answers ? { notes: [note('one')] } : {}
+    const before = { ...emptyLayer(board.id), ...rest, ...list }
+    const { folder, p } = await unheard(before, () => ({ ...emptyLayer(board.id), ...rest }))
+    p.edit(() => before)
+    await p.save()
+    const layer = JSON.parse(text(folder, FILES.layer)!) as Layer
+    const [name] = Object.keys(list) as (keyof typeof list)[]
+    expect(layer[name!]).toEqual(expect.arrayContaining(before[name!] as unknown[]))
+  })
+
   it('does not read its own words as those of another window after the user took them back', async () => {
     const before = saying('v1')
     const { folder, p } = await unheard(before, () => saying('v2'))
@@ -1110,7 +1155,10 @@ describe('a save that meets more than one change', () => {
     expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['theirs', 'three'])
   })
 
-  it('knows its own write after many tries that failed', async () => {
+  it.each([
+    ['the same', 20, () => layerOf('one')],
+    ['different', 6, (i: number) => layerOf('one', `try ${i}`)],
+  ])('knows its own write after many tries of %s text that failed', async (_, tries, next) => {
     const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
     const p = await page(folder)
     const working = folder.write.bind(folder)
@@ -1120,11 +1168,12 @@ describe('a save that meets more than one change', () => {
     })
     p.edit(() => layerOf('one', 'two'))
     await expect(p.save()).rejects.toThrow()
-    p.edit(() => layerOf('one'))
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < tries; i++) {
+      p.edit(() => next(i))
       write.mockRejectedValueOnce(new Error('no answer'))
       await expect(p.save()).rejects.toThrow()
     }
+    p.edit(() => layerOf('one'))
     await p.save()
     expect(notesIn(folder, FILES.layer)).toEqual(['one'])
   })
@@ -1237,6 +1286,71 @@ describe('a save that meets more than one change', () => {
     put(folder, FILES.layer, serializeLayer(layerOf('two', 'more')))
     await p.save()
     expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['more', 'one', 'two'])
+  })
+
+  it('does not read what it merged into the parked layer as deleted by this page when the save failed', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(otherLayer('alpha')))
+    put(folder, parkedFile(board.id), serializeLayer(layerOf('one', 'theirs')))
+    p.add('mine')
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, content, options) => {
+      if (name === FILES.layer && text(folder, FILES.layer) === serializeLayer(layerOf('one'))) throw new Error('disk full')
+      const done = await working(name, content, options)
+      // The board returns right after the parking.
+      if (name === parkedFile(board.id)) put(folder, FILES.layer, serializeLayer(layerOf('one')))
+      return done
+    })
+    await expect(p.save()).rejects.toThrow()
+    write.mockRestore()
+    expect(notesIn(folder, parkedFile(board.id)).toSorted()).toEqual(['mine', 'one', 'theirs'])
+    // Another window opened the board with what was parked, and added to it.
+    folder.files.delete(parkedFile(board.id))
+    put(folder, FILES.layer, serializeLayer(layerOf('one', 'mine', 'theirs', 'more')))
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['mine', 'more', 'one', 'theirs'])
+  })
+
+  it('does not read its own note as deleted when a save fails while both files hold one text', async () => {
+    const one = serializeLayer(layerOf('one'))
+    const folder = repo({ [FILES.layer]: one, [parkedFile(board.id)]: one })
+    const p = await page(folder)
+    p.add('mine')
+    const write = breakWrites(folder, (name) => name === FILES.layer)
+    await expect(p.save()).rejects.toThrow()
+    write.mockRestore()
+    folder.files.delete(parkedFile(board.id))
+    put(folder, FILES.layer, serializeLayer(layerOf('one', 'theirs')))
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['mine', 'one', 'theirs'])
+  })
+
+  it('takes the deletions of a window that brought the board back while this page parked', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(otherLayer('alpha')))
+    p.add('two')
+    const working = folder.write.bind(folder)
+    vi.spyOn(folder, 'write').mockImplementation(async (name, content, options) => {
+      const done = await working(name, content, options)
+      if (name === parkedFile(board.id)) {
+        folder.files.delete(parkedFile(board.id))
+        put(folder, FILES.layer, serializeLayer(layerOf('one', 'more')))
+      }
+      return done
+    })
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['more', 'one'])
+  })
+
+  it('takes the deletions of another window next to a parked file that is none of this page', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one', 'two')), [parkedFile(board.id)]: '{ not json' })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(layerOf('two')))
+    p.add('mine')
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['mine', 'two'])
   })
 
   it('takes the deletions of a window that brought back what this page parked', async () => {
