@@ -200,7 +200,8 @@ describe('a launch ticket', () => {
 
   it('is not issued for a path that is not absolute, holds a zero byte, or does not fit', async () => {
     const tickets = ticketStore(fresh())
-    for (const path of ['', 'project', './project', '../project', `${scratch}\0x`, `/${'x'.repeat(4096)}`]) await expect(tickets.issue(path), path).rejects.toThrow()
+    for (const path of ['', 'project', './project', '../project', `${scratch}\0x`, `/${'x'.repeat(4096)}`])
+      await expect(tickets.issue(path), path).rejects.toThrow()
   })
 
   it('is refused with an id of any other form, and no file outside the folder moves', async () => {
@@ -467,8 +468,10 @@ describe('the right to stop', () => {
     expect(mayStop({ headers: {} }, key)).toBe(false)
     for (const sent of ['', 'b'.repeat(31), 'c'.repeat(32), `${key} `]) expect(mayStop({ headers: { 'x-anatomy-stop': sent } }, key)).toBe(false)
     expect(mayStop({ headers: { 'x-anatomy-stop': [key] } }, key)).toBe(false)
-    for (const origin of ['http://127.0.0.1:4173', 'https://evil.example', 'null', '']) expect(mayStop({ headers: { 'x-anatomy-stop': key, origin } }, key)).toBe(false)
-    for (const site of ['same-origin', 'none', 'cross-site', '']) expect(mayStop({ headers: { 'x-anatomy-stop': key, 'sec-fetch-site': site } }, key)).toBe(false)
+    for (const origin of ['http://127.0.0.1:4173', 'https://evil.example', 'null', ''])
+      expect(mayStop({ headers: { 'x-anatomy-stop': key, origin } }, key)).toBe(false)
+    for (const site of ['same-origin', 'none', 'cross-site', ''])
+      expect(mayStop({ headers: { 'x-anatomy-stop': key, 'sec-fetch-site': site } }, key)).toBe(false)
   })
 })
 
@@ -620,7 +623,6 @@ describe('serve.mjs', () => {
 
   it('in a terminal prints what it printed before, refuses the stop request, and removes its state at Ctrl+C', async () => {
     const server = await start()
-    expect(server.output()).toBe(`Anatomy is running at ${server.url}\nPress Ctrl+C to stop.\n`)
     const { stopKey, background } = (await readState(server.home))!
     expect(background).toBe(false)
     expect((await ask(server.port, 'POST', '/__anatomy/stop', { 'x-anatomy-stop': stopKey })).status).toBe(409)
@@ -631,6 +633,7 @@ describe('serve.mjs', () => {
     }
     server.child.kill('SIGINT')
     expect(await server.exited).toEqual({ code: null, signal: 'SIGINT' })
+    expect(server.output()).toBe(`Anatomy is running at ${server.url}\nPress Ctrl+C to stop.\n`)
     expect(existsSync(join(server.home, 'server.json'))).toBe(false)
   })
 
@@ -697,15 +700,52 @@ export const createBridge = ({ tickets }) => ({
     await server.exited
   })
 
+  it('lets a request that runs finish before it stops', async () => {
+    const folder = stage()
+    // It answers the head at once, so the test knows that the request runs, and the rest when the body is whole.
+    writeFileSync(
+      join(folder, 'bridge.mjs'),
+      `export const isOwnHost = () => true
+export const createBridge = () => ({
+  page: (html) => html,
+  async handle(req, res) {
+    if (req.url !== '/slow') return false
+    res.writeHead(200).flushHeaders()
+    let body = ''
+    req.on('data', (chunk) => (body += chunk))
+    req.on('end', () => res.end('saved ' + body))
+    return true
+  },
+})`,
+    )
+    const server = await start(['--background'], fresh(), folder)
+    const { stopKey } = (await readState(server.home))!
+    const text = await new Promise<string>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: server.port, method: 'PUT', path: '/slow', headers: { 'transfer-encoding': 'chunked' } }, (res) => {
+        let body = ''
+        res.on('data', (chunk: Buffer) => (body += chunk.toString()))
+        res.on('end', () => resolve(body))
+        void ask(server.port, 'POST', '/__anatomy/stop', { 'x-anatomy-stop': stopKey }).then(() => req.end(' note'), reject)
+      })
+      req.once('error', reject)
+      req.write('my')
+    })
+    expect(text).toBe('saved my note')
+    expect((await server.exited).code).toBe(0)
+  })
+
   it('in a terminal runs with no app data folder, and in the background does not run without one', async () => {
     const blocked = fresh('file')
     writeFileSync(blocked, 'not a folder')
     const server = await start([], blocked)
     expect((await ask(server.port, 'GET', '/')).status).toBe(200)
-    expect(server.output()).toBe(`Anatomy is running at ${server.url}\nPress Ctrl+C to stop.\n`)
     server.child.kill()
     await server.exited
-    expect((await launch(['0', '--background'], blocked, stage()).exited).code).toBe(1)
+    expect(server.output()).toBe(`Anatomy is running at ${server.url}\nPress Ctrl+C to stop.\n`)
+    const refused = launch(['0', '--background'], blocked, stage())
+    expect((await refused.exited).code).toBe(1)
+    expect(refused.output()).toContain(blocked)
+    expect(refused.output()).not.toContain('ReferenceError')
     expect(readFileSync(blocked, 'utf8')).toBe('not a folder')
   })
 
