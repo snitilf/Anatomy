@@ -152,7 +152,7 @@ function ask(port, { method = 'GET', path = '/', headers = {}, limit = ANSWER_LI
     })
     const timer = setTimeout(() => end({}), limit)
     // A sandbox may refuse the connection itself. The server then cannot listen, and that is what the user is told.
-    req.on('error', (error) => end({ free: ['ECONNREFUSED', 'EPERM', 'EACCES'].includes(error.code) }))
+    req.on('error', (error) => end({ free: ['ECONNREFUSED', 'EPERM', 'EACCES'].includes(error.code), wasCutOff: error.code === 'ECONNRESET' }))
     req.end()
   })
 }
@@ -195,11 +195,15 @@ function launch({ port, homeDir, env }) {
   return launched
 }
 
+const anotherAnatomy = ({ port }) =>
+  `Another Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, or close its tabs and wait 5 minutes. Then run anatomy again.`
+
 /** The end for a server that cannot be used. `undefined` while it may still be starting or stopping. */
 function verdict({ port }, found, waited) {
   if (found.free) return undefined
   if (found.isOld) return new Stop(`An older Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, then run anatomy again.`)
-  if (found.instance !== undefined && waited < STATE_LIMIT_MS) return undefined
+  // A server that ends cuts its connections off.
+  if ((found.instance !== undefined || found.wasCutOff) && waited < STATE_LIMIT_MS) return undefined
   return new Stop(`Port ${port} is in use by another program. Stop that program, then run anatomy again.`)
 }
 
@@ -216,10 +220,16 @@ async function ensureServer(run) {
         throw new Stop(`Anatomy ${found.server.version} is running in a terminal. Stop it there with Ctrl+C, then run anatomy again.`)
       }
       // Once only, so two commands of two versions do not stop the server of each other for ever.
-      if (replaced || !(await askToStop(run, found.server))) throw verdict(run, {}, 0)
-      replaced = true
-      since = Date.now()
-      child = undefined
+      if (replaced || Date.now() - since > START_LIMIT_MS) throw new Stop(anotherAnatomy(run))
+      if (await askToStop(run, found.server)) {
+        replaced = true
+        since = Date.now()
+        // A server that this command started, and that the old one replaced, has ended.
+        child = undefined
+      } else {
+        // It may be stopping already, for another command, so the next look decides.
+        await delay(POLL_MS)
+      }
       continue
     }
     const waited = Date.now() - since
@@ -228,7 +238,9 @@ async function ensureServer(run) {
     if (found.free) {
       // A server that found the port in use lost to another one. When that one is gone by now, this one starts again.
       if (child !== undefined && child.code !== undefined && child.code !== PORT_IN_USE) throw new Stop(CANNOT_START)
-      if (waited > START_LIMIT_MS) throw new Stop(CANNOT_START)
+      if (child !== undefined && waited > START_LIMIT_MS) throw new Stop(CANNOT_START)
+      // The time to stop an old server is not taken from the time to start a new one.
+      if (child === undefined) since = Date.now()
       if (child === undefined || child.code !== undefined) child = launch(run)
     }
     await delay(POLL_MS)
