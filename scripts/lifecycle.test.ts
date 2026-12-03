@@ -838,16 +838,16 @@ export const createBridge = () => ({
 
   /** Sends a whole request, and leaves once the server has all of it. Resolves when the connection is closed. */
   async function leave(port: number, path: string, arrived: () => boolean) {
-    const left = Promise.withResolvers<void>()
-    const req = request({ host: '127.0.0.1', port, method: 'PUT', path, agent: false })
-    req.on('error', () => undefined)
-    req.on('close', () => left.resolve())
-    req.on('response', (res) => {
-      res.on('error', () => undefined)
-      void vi.waitUntil(arrived, { timeout: 10_000, interval: 5 }).then(() => req.destroy())
+    await new Promise<void>((resolve) => {
+      const req = request({ host: '127.0.0.1', port, method: 'PUT', path, agent: false })
+      req.on('error', () => undefined)
+      req.on('close', resolve)
+      req.on('response', (res) => {
+        res.on('error', () => undefined)
+        void vi.waitUntil(arrived, { timeout: 10_000, interval: 5 }).then(() => req.destroy())
+      })
+      req.end('my note')
     })
-    req.end('my note')
-    await left.promise
   }
 
   for (const by of posix ? ['the stop request', 'SIGTERM'] : ['the stop request']) {
