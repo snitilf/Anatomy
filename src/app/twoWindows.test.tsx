@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { act, cleanup, render } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { createHash } from 'node:crypto'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { serializeLayer, type Layer, type Mark } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
@@ -86,6 +86,7 @@ function desk(files: Record<string, string> = { [FILES.board]: refundRaw }) {
     await pass(50)
     act(() => api.openFolder())
     for (let i = 0; i < 100 && !store.getState().layer; i++) await pass(50)
+    if (!store.getState().layer) throw new Error('the window did not open the folder')
     const layer = () => store.getState().layer!
     return {
       line,
@@ -115,7 +116,7 @@ type Window = Awaited<ReturnType<ReturnType<typeof desk>['open']>>
 const pass = (ms: number) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
-    // What the timers do not know: the module that loads with the first folder, and the browser database.
+    // What the timers do not know: the browser database.
     for (let i = 0; i < 4; i++) await new Promise((resolve) => setImmediate(resolve))
     await vi.advanceTimersByTimeAsync(0)
   })
@@ -125,6 +126,8 @@ let ids = 0
 const newNote = (text: string, id = `note-${String(++ids).padStart(6, '0')}`) =>
   ({ type: 'noteAdded', kind: 'note', text, target: { type: 'board' }, id, now }) as const
 
+// The page loads it with the first folder, and the fake timers do not wait for that.
+beforeAll(() => import('../workspace/layerFile'))
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
