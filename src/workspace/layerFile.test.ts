@@ -1049,6 +1049,69 @@ describe('a save that meets more than one change', () => {
     expect(copies(folder)).toEqual([])
   })
 
+  /** A page whose change is in the file without its answer, and another window that writes on top of it. */
+  async function unheard(before: Layer, change: (l: Layer) => Layer) {
+    const folder = repo({ [FILES.layer]: serializeLayer(before) })
+    const p = await page(folder)
+    p.edit(change)
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, content, options) => {
+      await working(name, content, options)
+      throw new Error('no answer')
+    })
+    await expect(p.save()).rejects.toThrow()
+    write.mockRestore()
+    const theirs = await page(folder)
+    theirs.add('theirs')
+    await theirs.save()
+    return { folder, p, theirs }
+  }
+
+  it('does not read its own deletion as one of another window after the user took it back', async () => {
+    const before = layerOf('one', 'two')
+    const { folder, p } = await unheard(before, (l) => ({ ...l, notes: [l.notes[1]!] }))
+    p.edit(() => before)
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['one', 'theirs', 'two'])
+    expect(copies(folder)).toEqual([])
+  })
+
+  it('does not read its own words as those of another window after the user took them back', async () => {
+    const before = saying('v1')
+    const { folder, p } = await unheard(before, () => saying('v2'))
+    p.edit(() => before)
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['theirs', 'v1'])
+  })
+
+  it('deletes what it deleted in a write without an answer, and takes the deletions of another window', async () => {
+    const before = layerOf('one', 'two', 'three')
+    const { folder, p, theirs } = await unheard(before, (l) => ({ ...l, notes: l.notes.slice(1) }))
+    theirs.edit((l) => ({ ...l, notes: l.notes.filter((n) => n.text !== 'two') }))
+    await theirs.save()
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['theirs', 'three'])
+  })
+
+  it('knows its own write after many tries that failed', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementationOnce(async (name, content, options) => {
+      await working(name, content, options)
+      throw new Error('no answer')
+    })
+    p.edit(() => layerOf('one', 'two'))
+    await expect(p.save()).rejects.toThrow()
+    p.edit(() => layerOf('one'))
+    for (let i = 0; i < 6; i++) {
+      write.mockRejectedValueOnce(new Error('no answer'))
+      await expect(p.save()).rejects.toThrow()
+    }
+    await p.save()
+    expect(notesIn(folder, FILES.layer)).toEqual(['one'])
+  })
+
   it('measures the second change from the first one', async () => {
     const folder = repo({ [FILES.layer]: serializeLayer(saying('v1')) })
     const p = await page(folder)
