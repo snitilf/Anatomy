@@ -47,6 +47,8 @@ The board tool is for your agent, and it stays `node .anatomy/anatomy.mjs <comma
 2. If no folder has one, the project is the top folder of the git work tree.
 3. If there is no git work tree, the project is the current folder.
 
+A `.anatomy` or a `.git` that another user owns does not count in steps 1 and 2 (macOS and Linux).
+
 If the project is not the current folder, the command prints `Using the project folder <path>.`
 With `--here`, the current folder is the project.
 Use it for a package in a larger repository.

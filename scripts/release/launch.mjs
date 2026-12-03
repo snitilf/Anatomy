@@ -3,7 +3,7 @@
 // Plain Node, no packages. The decision is ADR 0011, and the guide for users is docs/command.md.
 // An older Node must be able to read this file and say that it is too old, so the other files load later, in `main`.
 import { spawn } from 'node:child_process'
-import { realpathSync, statSync } from 'node:fs'
+import { lstatSync, realpathSync, statSync } from 'node:fs'
 import { request } from 'node:http'
 import { homedir } from 'node:os'
 import * as nodePath from 'node:path'
@@ -79,7 +79,7 @@ export function readWords(words, isFolder) {
 }
 
 /** The project of a folder, found the way git finds a repository. The walk never takes the home folder or the top of a disk. */
-export function projectFolder(cwd, { here: exact, user, isFolder, exists, paths = nodePath }) {
+export function projectFolder(cwd, { here: exact, user, isFolder, exists, isMine, paths = nodePath }) {
   const isTop = (path) => paths.dirname(path) === path
   if (isTop(cwd) || cwd === user) {
     // With a board there, the user made that choice.
@@ -89,8 +89,13 @@ export function projectFolder(cwd, { here: exact, user, isFolder, exists, paths 
   if (exact) return { path: cwd }
   const candidates = []
   for (let at = cwd; !isTop(at); at = paths.dirname(at)) if (at !== user) candidates.push(at)
-  const path = candidates.find((folder) => isFolder(paths.join(folder, '.anatomy'))) ?? candidates.find((folder) => exists(paths.join(folder, '.git'))) ?? cwd
-  return { path }
+  // A marker of another user, for example in a shared folder such as /tmp, must not choose the project of this user.
+  const marked = (name, has) =>
+    candidates.find((folder) => {
+      const marker = paths.join(folder, name)
+      return has(marker) && isMine(marker)
+    })
+  return { path: marked('.anatomy', isFolder) ?? marked('.git', exists) ?? cwd }
 }
 
 const isSsh = (env) => Boolean(env.SSH_CONNECTION || env.SSH_TTY)
@@ -249,6 +254,8 @@ function openBrowser(run, address) {
 
 const isFolder = (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false
 const exists = (path) => statSync(path, { throwIfNoEntry: false }) !== undefined
+/** The owner of a link is who made it, so what it points to does not count. Windows has no user ids. */
+const isMine = (path) => process.getuid === undefined || lstatSync(path).uid === process.getuid()
 
 /** A question about a path that cannot be answered, for example under a file or in a closed folder, has the answer no. */
 const orNo = (question) => (path) => {
@@ -276,7 +283,7 @@ async function start(run, { here: exact, open }) {
     throw new Stop(CANNOT_START)
   }
   const look = { isFolder: orNo(isFolder), exists: orNo(exists) }
-  const found = projectFolder(cwd, { here: exact, user: real(homedir()), ...look })
+  const found = projectFolder(cwd, { here: exact, user: real(homedir()), isMine: orNo(isMine), ...look })
   if (found.problem) throw new Stop(found.problem, 2)
   const { path } = found
   if (path !== cwd) console.log(`Using the project folder ${plain(path)}.`)

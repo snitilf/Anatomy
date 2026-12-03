@@ -19,6 +19,8 @@ export interface ProjectLook {
   user: string
   isFolder: (path: string) => boolean
   exists: (path: string) => boolean
+  /** Whether this user owns a `.anatomy` or a `.git` itself, and not what a link points to. */
+  isMine: (marker: string) => boolean
   paths?: PlatformPath
 }
 
