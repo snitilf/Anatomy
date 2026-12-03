@@ -18,13 +18,10 @@ const CHANGED_NOTICE = `${FILES.layer} changed on disk. The other version is in 
 /** The layer could not be written. `cause` is what the folder said, and `state` is for the next save. */
 export class LayerSaveError extends Error {
   readonly state: LayerFileState
-  /** What to say although the save failed. */
-  readonly notices: string[]
-  constructor(cause: unknown, state: LayerFileState, notices: string[]) {
+  constructor(cause: unknown, state: LayerFileState) {
     super('The layer could not be written.', { cause })
     this.name = 'LayerSaveError'
     this.state = state
-    this.notices = notices
   }
 }
 
@@ -58,31 +55,31 @@ export async function openLayerFile(folder: Folder, board: Board): Promise<{ lay
 
 /**
  * Writes the user layer to the folder. After a failed write it first looks at the file, and keeps one that changed as a
- * backup. Rejects with a `LayerSaveError` when the layer itself could not be written. Any other rejection leaves the state
- * as it was.
+ * backup and says so before it writes over it. Rejects with a `LayerSaveError` when the layer itself could not be written.
+ * Any other rejection leaves the state as it was.
  */
 export async function saveLayerFile(
   folder: Folder,
   _board: Board,
   state: LayerFileState,
   layer: Layer,
-): Promise<{ state: LayerFileState; merged?: { base: Layer | undefined; theirs: Layer }; notices: string[] }> {
+  say: (notice: string) => void,
+): Promise<{ state: LayerFileState; merged?: { base: Layer | undefined; theirs: Layer } }> {
   let { knownText } = state
-  const notices: string[] = []
   if (state.doubt) {
     const changed = await keepChanged(folder, knownText)
     if (changed !== undefined) {
       knownText = changed
-      notices.push(CHANGED_NOTICE)
+      say(CHANGED_NOTICE)
     }
   }
   const text = serializeLayer(layer)
   try {
     await folder.write(FILES.layer, text)
   } catch (error) {
-    throw new LayerSaveError(error, { knownText, doubt: true }, notices)
+    throw new LayerSaveError(error, { knownText, doubt: true })
   }
-  return { state: { knownText: text, doubt: false }, notices }
+  return { state: { knownText: text, doubt: false } }
 }
 
 /**

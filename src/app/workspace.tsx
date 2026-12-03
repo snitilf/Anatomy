@@ -177,14 +177,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       if (job.sink.kind === 'folder') {
         const before = layerFiles.current.get(job.sink) ?? { knownText: undefined, doubt: false }
         try {
-          const { state, notices } = await saveLayerFile(job.sink.folder, job.board, before, job.layer)
+          const { state } = await saveLayerFile(job.sink.folder, job.board, before, job.layer, notice)
           layerFiles.current.set(job.sink, state)
-          notices.forEach(notice)
         } catch (error) {
           if (!(error instanceof LayerSaveError)) throw error
           layerFiles.current.set(job.sink, error.state)
-          // A server that stopped during the write said so already, and that notice is the newer one.
-          if (!(error.cause instanceof StorageError && error.cause.kind === 'stopped')) error.notices.forEach(notice)
           throw error.cause
         }
       } else {
