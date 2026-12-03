@@ -1290,6 +1290,26 @@ describe('a layer file that somebody else writes', () => {
       }
     })
 
+    it('is on the page when it was saved while its own folder opens again', async () => {
+      const { folder } = await page()
+      const gate = gated()
+      const working = folder.read.bind(folder)
+      const read = vi.spyOn(folder, 'read').mockImplementation(async (name) => {
+        const found = await working(name)
+        if (name === FILES.layer) await gate.promise
+        return found
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
+      await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
+      await addNote('late')
+      await waitFor(() => expect(mine(folder)).toEqual(['late']))
+      await saved()
+      gate.resolve()
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+      await saved()
+      expect(onPage('late')).not.toBeNull()
+    })
+
     it('is on the page when its own board opens again from this browser', async () => {
       appWithPicker(memoryFolderAccess(undefined))
       await waitFor(() => expect(document.querySelector('input[type="file"]')).not.toBeNull())
