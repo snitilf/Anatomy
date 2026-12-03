@@ -255,10 +255,18 @@ describe('How to make a board matches the start screen', () => {
   })
   afterEach(() => {
     vi.unstubAllGlobals()
+    document.querySelector('meta[name="anatomy-bridge"]')?.remove()
   })
 
-  async function dialogSteps() {
+  /** `bridge`: the page came from the local server, which writes its token into the page. The hosted copy has none. */
+  async function dialogSteps(bridge = false) {
     render(<App />)
+    if (bridge) {
+      const meta = document.createElement('meta')
+      meta.name = 'anatomy-bridge'
+      meta.content = 'a'.repeat(64)
+      document.head.append(meta)
+    }
     press(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     const dialog = await screen.findByRole('dialog', { name: 'How to make a board', hidden: true })
@@ -280,10 +288,17 @@ describe('How to make a board matches the start screen', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(AGENT_PROMPT)
   })
 
-  it('with folder access, names the command that opens the project in the browser', async () => {
+  it('on a page of the local server, names the command that opens the project in the browser', async () => {
+    vi.stubGlobal('showDirectoryPicker', async () => ({}))
+    const { steps } = await dialogSteps(true)
+    expect(steps[2]).toContain('Open the project folder here, or run anatomy in it on your computer.')
+  })
+
+  it('on the hosted copy, names no command, because the hosted copy has no server of its own', async () => {
     vi.stubGlobal('showDirectoryPicker', async () => ({}))
     const { steps } = await dialogSteps()
-    expect(steps[2]).toContain('run anatomy in it')
+    expect(steps[2]).toContain('Open the project folder here.')
+    expect(steps[2]).not.toMatch(/anatomy in it/)
   })
 
   it('without folder access, ends with the file, as the start screen does', async () => {

@@ -123,6 +123,26 @@ describe('the setup section of the agent instructions', () => {
     expect(setup).toMatch(/run `anatomy` in the project folder/)
   })
 
+  it('has the agent check for the command, and install it as docs/command.md says', () => {
+    expect(setup).toContain('run `anatomy --version`')
+    expect(setup).toContain('section "Install" of `docs/command.md`')
+    expect(setup).not.toContain('section "Install" of `README.md`')
+  })
+
+  it('says that its paths are relative to the Anatomy repository, and never says "this repository"', () => {
+    expect(claude).toContain('Paths in this file are relative to the Anatomy repository, https://github.com/snitilf/Anatomy.')
+    expect(claude).not.toMatch(/this repository/i)
+  })
+
+  it('has README.md send the reader to the command, and to Open folder only without it', () => {
+    expect(docs['README.md']).toContain(
+      '1. Install the command, as the section "Install" of [the command](docs/command.md) says, then open a terminal in your project folder and run `anatomy`.',
+    )
+    expect(docs['README.md']).toContain(
+      '2. If you do not use the command, click **Open folder** and pick your project, or paste its path when your browser has no folder picker.',
+    )
+  })
+
   it('does not send the user to the dev server, to a clone, or to port 5173', () => {
     expect(setup).not.toMatch(/5173|npm run dev|npm install(?! -g)|[Cc]lone this repository/)
   })
@@ -134,6 +154,7 @@ describe('the setup section of the agent instructions', () => {
   it('keeps the steps for the dev server under the work on Anatomy itself', () => {
     expect(own).toContain('npm run dev')
     expect(own).toContain('http://127.0.0.1:5173')
+    expect(own).toContain('Users of Anatomy need it only when they cannot install the command.')
   })
 
   it('names no word of the command that this test reads as a board tool command', () => {
@@ -143,10 +164,11 @@ describe('the setup section of the agent instructions', () => {
 })
 
 describe('the .gitignore lines of the user documents', () => {
-  it.each(['README.md', 'CLAUDE.md'])('%s also names the old layer backup, and says that kept/ ignores itself', (name) => {
+  // The README core that the app writes is left out on purpose: `layer.backup.json` is no longer written, and no new project has one.
+  it.each(['README.md', 'CLAUDE.md', 'skills/anatomy/SKILL.md'])('%s also names the old layer backup, and says that kept/ ignores itself', (name) => {
     const paragraph = docs[name]!.split(/\n\s*\n/).find((p) => p.includes('.gitignore'))!
     expect(paragraph, name).toContain('.anatomy/layer.backup.json')
-    if (name === 'CLAUDE.md') expect(docs[name]).toMatch(/`\.anatomy\/kept\/` (?:ignores itself|has its own)/)
+    expect(docs[name], name).toContain('The folder `.anatomy/kept/` ignores itself')
   })
 })
 
