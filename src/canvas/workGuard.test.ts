@@ -6,7 +6,7 @@ import { parseBoard } from '../board/validate'
 import { placeCards } from '../layout/cards'
 import { bundleGroups } from './bundles'
 import { computeBundles } from './bundleRoutes'
-import { computeGeometry } from './buildGraph'
+import { computeGeometry } from './mapGeometry'
 import { labelStats, resetLabelStats } from './labelPlacement'
 import { resetRouteStats, routeStats } from './routing'
 

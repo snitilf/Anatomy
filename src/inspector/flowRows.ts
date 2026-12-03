@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import { MANUAL_PREFIX } from '../canvas/buildGraph'
+import { MANUAL_PREFIX } from '../canvas/mapGeometry'
 import type { Layer } from '../layer/model'
 
 export type Side = 'in' | 'out'

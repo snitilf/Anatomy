@@ -5,7 +5,8 @@ import { parseBoard } from '../board/validate'
 import { CARD_SIZE, placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
 import { anatomyBoard, refundBoard } from '../layer/testBoards'
-import { assembleGraph, buildGraph, type EdgeData, computeGeometry, GraphCache, moveCard } from './buildGraph'
+import { assembleGraph, buildGraph, type EdgeData, GraphCache, moveCard } from './buildGraph'
+import { computeGeometry } from './mapGeometry'
 import { MAX_WIDTH, RunIndex } from './labelPlacement'
 
 const isEdgeData = (data: unknown): data is EdgeData =>

@@ -31,6 +31,7 @@ const LINE_FILES = [
   'src/canvas/ManualEdge.tsx',
   'src/canvas/GroupNode.module.css',
   'src/canvas/buildGraph.ts',
+  'src/canvas/mapGeometry.ts',
   'src/canvas/emphasis.ts',
   'src/board/hue.ts',
 ]

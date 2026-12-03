@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { allBoards } from '../layer/testBoards'
 import { CARD_SIZE, placeCards } from '../layout/cards'
-import { computeGeometry } from './buildGraph'
+import { computeGeometry } from './mapGeometry'
 import { pillHeight, placeLabel, Pills, RunIndex, textArea, wrap, type LabelContext } from './labelPlacement'
 import {
   Drawn,

@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import { computeGeometry } from '../canvas/buildGraph'
+import { computeGeometry } from '../canvas/mapGeometry'
 import { contentBounds } from '../canvas/camera'
 import { pillHeight, wrap } from '../canvas/labelPlacement'
 import { groupAreas, placeCards } from '../layout/cards'

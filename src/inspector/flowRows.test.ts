@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLayer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
-import { MANUAL_PREFIX } from '../canvas/buildGraph'
+import { MANUAL_PREFIX } from '../canvas/mapGeometry'
 import { connectionRows, flowRows } from './flowRows'
 
 describe('the flow block', () => {

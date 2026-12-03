@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import { MANUAL_PREFIX, editedId } from '../canvas/buildGraph'
+import { MANUAL_PREFIX, editedId } from '../canvas/mapGeometry'
 import { KIND_STYLE, MANUAL_STYLE } from '../canvas/kinds'
 import { contentBounds } from '../canvas/camera'
 import { measuringByTable, textWidth } from '../canvas/textMeasure'

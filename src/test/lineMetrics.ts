@@ -1,6 +1,6 @@
 import type { Board } from '../board/schema'
 import { groupBand, groupTitle } from '../canvas/bands'
-import { computeGeometry, type EdgeShape, type Geometry } from '../canvas/buildGraph'
+import { computeGeometry, type EdgeShape, type Geometry } from '../canvas/mapGeometry'
 import { pillHeight, textArea } from '../canvas/labelPlacement'
 import { placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'

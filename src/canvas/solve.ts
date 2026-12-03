@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Rect } from '../layout/geometry'
 import type { Link, Reconnect } from '../layer/model'
-import { computeGeometry, type Geometry } from './buildGraph'
+import { computeGeometry, type Geometry } from './mapGeometry'
 
 /** The last solve. React may render the same change twice, and the second render must not solve again. */
 let lastSolve:

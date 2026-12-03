@@ -1,6 +1,6 @@
 import type { PackedOutline } from '../../src/app/outline.ts'
 import type { Board } from '../../src/board/schema.ts'
-import { computeGeometry } from '../../src/canvas/buildGraph.ts'
+import { computeGeometry } from '../../src/canvas/mapGeometry.ts'
 import { placeCards } from '../../src/layout/cards.ts'
 import type { Point, Rect } from '../../src/layout/geometry.ts'
 import { must } from '../../src/util/must.ts'

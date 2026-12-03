@@ -7,7 +7,7 @@ import { parseBoard } from '../board/validate'
 import { placeCards } from '../layout/cards'
 import type { Rect } from '../layout/geometry'
 import { emptyLayer } from '../layer/model'
-import { computeGeometry, type Geometry } from './buildGraph'
+import { computeGeometry, type Geometry } from './mapGeometry'
 import { checkLines } from './crossings'
 
 /**

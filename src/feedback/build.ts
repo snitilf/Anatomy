@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import { computeGeometry, editedId, type Geometry } from '../canvas/buildGraph'
+import { computeGeometry, editedId, type Geometry } from '../canvas/mapGeometry'
 import { placeCards } from '../layout/cards'
 import { center, contains, inflate, overlaps, type Point, type Rect } from '../layout/geometry'
 import { fingerprintValue } from '../layer/fingerprint'
