@@ -11,7 +11,8 @@ const other = urlShortenerBoard()
 const T0 = '2026-01-01T00:00:00.000Z'
 
 const N3 = 'The notes of the board that was here before are kept. They come back when that board does.'
-const N5 = 'Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.'
+const n5 = (file: string) => `Anatomy cannot read ${file}, so it will not replace it. Your changes stay on this page.`
+const N5 = n5('layer.json')
 const N6 = 'This folder now holds another board. Your notes on this one are kept for when it returns.'
 const copyOf = async (text: string) => copyFile(await versionOfText(text))
 const n1 = async (text: string) => `layer.json could not be read, so it was kept as ${await copyOf(text)} and a new one starts.`
@@ -84,6 +85,7 @@ async function page(folder: Repo, on = board) {
         state = done.state
         // The page did not change while the save ran, so it has what was written.
         if (done.merged) layer = done.merged.theirs
+        return done.over
       } catch (error) {
         if (!(error instanceof LayerSaveError)) throw error
         state = error.state
@@ -112,15 +114,21 @@ describe('opening the layer file', () => {
     expect(folder.files.size).toBe(0)
   })
 
-  it('brings back the parked layer of the board when there is no file, and removes the parked file', async () => {
+  it('brings back the parked layer of the board when there is no file, and removes the parked file with the first change', async () => {
     const saved = serializeLayer(layerOf('one'))
     const folder = repo({ [parkedFile(board.id)]: saved })
-    const { layer, state, notices } = await openLayerFile(folder, board)
-    expect(words(layer)).toEqual(['one'])
-    expect(notices).toEqual([])
+    const p = await page(folder)
+    expect(words(p.layer())).toEqual(['one'])
+    expect(p.notices).toEqual([])
     expect(text(folder, FILES.layer)).toBe(saved)
+    // Until then a window on another board may count on it.
+    expect(text(folder, parkedFile(board.id))).toBe(saved)
+    const version = await versionOfText(saved)
+    expect(p.state()).toEqual({ version, base: p.layer(), parked: { version, base: p.layer() } })
+    p.add('two')
+    await p.save()
+    expect(notesIn(folder, FILES.layer)).toEqual(['one', 'two'])
     expect(folder.files.has(parkedFile(board.id))).toBe(false)
-    expect(state).toEqual({ version: await versionOfText(saved), base: layer })
   })
 
   it.each([
@@ -173,13 +181,6 @@ describe('opening the layer file', () => {
     expect(state).toEqual({ version: await versionOfText(saved), base: layer })
     expect(notices).toEqual([])
     expect(write).not.toHaveBeenCalled()
-  })
-
-  it('removes a parked file that holds the same text as the layer', async () => {
-    const saved = serializeLayer(layerOf('one'))
-    const folder = repo({ [FILES.layer]: saved, [parkedFile(board.id)]: saved })
-    await openLayerFile(folder, board)
-    expect([...folder.files.keys()]).toEqual([FILES.layer])
   })
 
   it('adds the notes of another parked layer of the board, and removes it once they are saved', async () => {
@@ -283,7 +284,7 @@ describe('opening the layer file', () => {
     expect(notices).toEqual([N3])
     expect(notesIn(folder, FILES.layer)).toEqual(['one'])
     expect(notesIn(folder, parkedFile(other.id))).toEqual(['theirs'])
-    expect(folder.files.has(parkedFile(board.id))).toBe(false)
+    expect(notesIn(folder, parkedFile(board.id))).toEqual(['one'])
   })
 
   it('keeps a different parked file as a copy before it parks another layer of that board', async () => {
@@ -319,7 +320,7 @@ describe('opening the layer file', () => {
       const write = vi.spyOn(folder, 'write')
       const p = await page(folder)
       expect(p.layer()).toEqual(emptyLayer(board.id))
-      expect(p.state().blocked).toBe(true)
+      expect(p.state().blocked).toEqual([FILES.layer])
       expect(p.notices).toEqual([N5])
       p.add('mine')
       await expect(p.save()).rejects.toThrow()
@@ -583,7 +584,7 @@ describe('saving the layer file', () => {
     p.add('two')
     const read = vi.spyOn(folder, 'read').mockRejectedValue(new DOMException('no', 'NotReadableError'))
     await expect(p.save()).rejects.toThrow()
-    expect(p.state().blocked).toBe(true)
+    expect(p.state().blocked).toEqual([FILES.layer])
     await expect(p.save()).rejects.toThrow()
     expect(said()).toEqual([N5])
     expect(notesIn(folder, FILES.layer)).toEqual(['one', 'theirs'])
@@ -765,6 +766,295 @@ describe('saving the layer file', () => {
     expect(error.cause).toBe(full)
     expect(error.state).toMatchObject({ version: null, base: undefined } satisfies Partial<LayerFileState>)
     expect(folder.files.size).toBe(0)
+  })
+})
+
+describe('a layer of another board is in no moment the only one that is gone', () => {
+  const foreign = serializeLayer(otherLayer('alpha'))
+
+  it('parks it again before the first save when another window took the parked file away', async () => {
+    const folder = repo({ [FILES.layer]: foreign })
+    const p = await page(folder)
+    folder.files.delete(parkedFile(other.id))
+    p.add('mine')
+    await p.save()
+    expect(notesIn(folder, FILES.layer)).toEqual(['mine'])
+    expect(text(folder, parkedFile(other.id))).toBe(foreign)
+    expect(p.state().toPark).toBeUndefined()
+  })
+
+  it('keeps the notes of a board that another window opened meanwhile', async () => {
+    const folder = repo({ [FILES.layer]: foreign })
+    const one = await page(folder)
+    // The board of the file returns, and a second window opens it.
+    const two = await page(folder, other)
+    expect(words(two.layer())).toEqual(['alpha'])
+    one.add('mine')
+    await one.save()
+    expect(notesIn(folder, parkedFile(other.id))).toEqual(['alpha'])
+    expect(notesIn(folder, FILES.layer)).toEqual(['mine'])
+  })
+
+  it('keeps them too when the other window went back to the very text it opened', async () => {
+    const folder = repo({ [FILES.layer]: foreign })
+    const one = await page(folder)
+    const two = await page(folder, other)
+    const before = two.layer()
+    two.add('beta')
+    await two.save()
+    expect(folder.files.has(parkedFile(other.id))).toBe(false)
+    two.edit(() => before)
+    await two.save()
+    one.add('mine')
+    await one.save()
+    expect(text(folder, parkedFile(other.id))).toBe(foreign)
+  })
+
+  it('does not replace newer notes of the other board with the ones it found at open', async () => {
+    const folder = repo({ [FILES.layer]: foreign })
+    const one = await page(folder)
+    const two = await page(folder, other)
+    two.add('beta')
+    await two.save()
+    one.add('mine')
+    await one.save()
+    expect(notesIn(folder, FILES.layer)).toEqual(['alpha', 'beta'])
+    expect(notesIn(folder, parkedFile(board.id))).toEqual(['mine'])
+    expect(folder.files.has(parkedFile(other.id))).toBe(false)
+    expect(copies(folder)).toEqual([])
+    expect(one.state().toPark).toBeUndefined()
+  })
+
+  it('parks it again when the parked file goes while the layer is written', async () => {
+    const folder = repo({ [FILES.layer]: foreign })
+    const p = await page(folder)
+    const working = folder.write.bind(folder)
+    vi.spyOn(folder, 'write').mockImplementation((name, content, options) => {
+      if (name === FILES.layer) folder.files.delete(parkedFile(other.id))
+      return working(name, content, options)
+    })
+    p.add('mine')
+    await p.save()
+    expect(text(folder, parkedFile(other.id))).toBe(foreign)
+  })
+
+  it('does not replace a parked file that somebody wrote while the layer was written', async () => {
+    const folder = repo({ [FILES.layer]: foreign })
+    const p = await page(folder)
+    const later = serializeLayer(otherLayer('alpha', 'beta'))
+    const working = folder.write.bind(folder)
+    vi.spyOn(folder, 'write').mockImplementation((name, content, options) => {
+      if (name === FILES.layer) put(folder, parkedFile(other.id), later)
+      return working(name, content, options)
+    })
+    p.add('mine')
+    await p.save()
+    expect(text(folder, parkedFile(other.id))).toBe(later)
+    expect(copies(folder)).toEqual([])
+  })
+
+  it('parks it again when it brings back the layer of its board', async () => {
+    const folder = repo({ [FILES.layer]: foreign, [parkedFile(board.id)]: serializeLayer(layerOf('one')) })
+    const working = folder.write.bind(folder)
+    vi.spyOn(folder, 'write').mockImplementation((name, content, options) => {
+      if (name === FILES.layer) folder.files.delete(parkedFile(other.id))
+      return working(name, content, options)
+    })
+    const p = await page(folder)
+    expect(notesIn(folder, FILES.layer)).toEqual(['one'])
+    expect(text(folder, parkedFile(other.id))).toBe(foreign)
+    expect(p.state().toPark).toBeUndefined()
+  })
+
+  it('does not bring back a parked layer over one that it could not park', async () => {
+    const folder = repo({ [FILES.layer]: foreign, [parkedFile(board.id)]: serializeLayer(layerOf('one')) })
+    breakWrites(folder, (name) => name === parkedFile(other.id))
+    const p = await page(folder)
+    expect(words(p.layer())).toEqual(['one'])
+    expect(text(folder, FILES.layer)).toBe(foreign)
+  })
+
+  it('removes the parked file only with a save that changed the text', async () => {
+    const saved = serializeLayer(layerOf('one'))
+    const folder = repo({ [FILES.layer]: saved, [parkedFile(board.id)]: saved })
+    const p = await page(folder)
+    await p.save()
+    expect(text(folder, parkedFile(board.id))).toBe(saved)
+    p.add('two')
+    await p.save()
+    expect([...folder.files.keys()]).toEqual([FILES.layer])
+  })
+
+  it('names a parked file that it cannot read, and parks when it can', async () => {
+    const file = parkedFile(other.id)
+    const unreadable: [string, (folder: Repo) => void][] = [
+      ['too large', (folder) => put(folder, file, 'x'.repeat(17_000_000))],
+      [
+        'locked',
+        (folder) => {
+          put(folder, file, 'locked')
+          const working = folder.read.bind(folder)
+          vi.spyOn(folder, 'read').mockImplementation((name) =>
+            name === file && text(folder, file) === 'locked' ? Promise.reject(new DOMException('no', 'NotReadableError')) : working(name),
+          )
+        },
+      ],
+      [
+        'not text',
+        (folder) => {
+          put(folder, file, 'bytes')
+          const working = folder.read.bind(folder)
+          vi.spyOn(folder, 'read').mockImplementation(async (name) => {
+            const found = await working(name)
+            return found?.text === 'bytes' ? { ...found, text: '�' } : found
+          })
+        },
+      ],
+    ]
+    for (const [kind, make] of unreadable) {
+      say.mockReset()
+      const folder = repo({ [FILES.layer]: foreign })
+      make(folder)
+      const p = await page(folder)
+      expect(p.notices, kind).toEqual([N3, n5(file)])
+      p.add('mine')
+      await expect(p.save(), kind).rejects.toThrow()
+      expect(said(), kind).toEqual([])
+      expect(text(folder, FILES.layer), kind).toBe(foreign)
+      // The user takes the file away.
+      folder.files.delete(file)
+      expect(await p.save(), kind).toEqual([n5(file)])
+      expect(text(folder, file), kind).toBe(foreign)
+      expect(notesIn(folder, FILES.layer), kind).toEqual(['mine'])
+    }
+  })
+
+  it('names its own parked file when it cannot read it', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, foreign)
+    put(folder, parkedFile(board.id), 'x'.repeat(17_000_000))
+    p.add('two')
+    await expect(p.save()).rejects.toThrow()
+    await expect(p.save()).rejects.toThrow()
+    expect(said()).toEqual([n5(parkedFile(board.id))])
+    folder.files.delete(parkedFile(board.id))
+    expect(await p.save()).toEqual([n5(parkedFile(board.id))])
+    expect(notesIn(folder, parkedFile(board.id))).toEqual(['one', 'two'])
+  })
+
+  it('says at open that the notes in an unreadable parked file are not shown', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')), [parkedFile(board.id)]: 'x'.repeat(17_000_000) })
+    const p = await page(folder)
+    expect(words(p.layer())).toEqual(['one'])
+    expect(p.notices).toEqual([`Anatomy cannot read ${parkedFile(board.id)}, so the notes in it are not shown.`])
+    p.add('two')
+    expect(await p.save()).toEqual([])
+    expect(notesIn(folder, FILES.layer)).toEqual(['one', 'two'])
+  })
+})
+
+describe('what is not in the layer file yet', () => {
+  it('is said at open when the notes of a parked file came to it', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')), [parkedFile(board.id)]: serializeLayer(layerOf('two')) })
+    expect((await openLayerFile(folder, board)).unsaved).toBe(true)
+  })
+
+  it('is nothing when the file holds what the page shows', async () => {
+    const saved = serializeLayer(layerOf('one'))
+    expect((await openLayerFile(repo(), board)).unsaved).toBe(false)
+    expect((await openLayerFile(repo({ [FILES.layer]: saved }), board)).unsaved).toBe(false)
+    expect((await openLayerFile(repo({ [parkedFile(board.id)]: saved }), board)).unsaved).toBe(false)
+    expect((await openLayerFile(repo({ [FILES.layer]: saved, [parkedFile(board.id)]: saved }), board)).unsaved).toBe(false)
+  })
+
+  it('is said when a parked layer could not be put back', async () => {
+    const folder = repo({ [parkedFile(board.id)]: serializeLayer(layerOf('one')) })
+    breakWrites(folder, (name) => name === FILES.layer)
+    expect((await openLayerFile(folder, board)).unsaved).toBe(true)
+  })
+})
+
+describe('the notice of a file that could not be read', () => {
+  it('is over once the file can be read and the save worked', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const read = vi.spyOn(folder, 'read').mockRejectedValue(new DOMException('no', 'NotReadableError'))
+    const p = await page(folder)
+    p.add('mine')
+    await expect(p.save()).rejects.toThrow()
+    read.mockRestore()
+    const broken = breakWrites(folder, (name) => name === FILES.layer)
+    // It can be read, but the save did not work.
+    await expect(p.save()).rejects.toThrow()
+    broken.mockRestore()
+    expect(await p.save()).toEqual([N5])
+    p.add('more')
+    expect(await p.save()).toEqual([])
+  })
+
+  it('is over when the file that can be read is that of another board', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(otherLayer('alpha')) })
+    const read = vi.spyOn(folder, 'read').mockRejectedValue(new DOMException('no', 'NotReadableError'))
+    const p = await page(folder)
+    read.mockRestore()
+    p.add('mine')
+    expect(await p.save()).toEqual([N5])
+    expect(notesIn(folder, parkedFile(board.id))).toEqual(['mine'])
+  })
+})
+
+describe('a save that meets more than one change', () => {
+  it('keeps a bad parked file as a copy before it parks its own layer there', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(otherLayer('alpha')))
+    put(folder, parkedFile(board.id), '{ not json')
+    p.add('two')
+    await p.save()
+    expect(copies(folder)).toEqual(['{ not json'])
+    expect(notesIn(folder, parkedFile(board.id))).toEqual(['one', 'two'])
+  })
+
+  it('does not read what a write without an answer added as deleted by this page', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(layerOf('one', 'theirs')))
+    p.add('mine')
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, content, options) => {
+      const done = await working(name, content, options)
+      // The merge is in the file, but this page never hears of it.
+      if (name === FILES.layer) throw new Error('no answer')
+      return done
+    })
+    await expect(p.save()).rejects.toThrow()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['mine', 'one', 'theirs'])
+    write.mockRestore()
+    p.add('more')
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['mine', 'more', 'one', 'theirs'])
+    expect(copies(folder)).toEqual([])
+  })
+
+  it('measures the second change from the first one', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(saying('v1')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer({ ...saying('v2'), notes: [note('v2', 'same'), note('added')] }))
+    p.add('mine')
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation((name, content, options) => {
+      if (name === FILES.layer && content.includes('v2')) {
+        write.mockRestore()
+        // The other window goes on before this one writes.
+        put(folder, FILES.layer, serializeLayer(saying('v3')))
+        return folder.write(name, content, options)
+      }
+      return working(name, content, options)
+    })
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['mine', 'v3'])
+    expect(copies(folder)).toEqual([])
+    expect(said()).toEqual([])
   })
 })
 
