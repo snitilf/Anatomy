@@ -21,7 +21,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { ensurePrivateFolder, home } from './release/home.mjs'
-import { clearState, idleCounter, logError, mayStop, readState, versionIn, watchIdle, writeState, type ServerState } from './release/lifecycle.mjs'
+import { clearState, idleCounter, logError, mayStop, readState, sweepState, versionIn, watchIdle, writeState, type ServerState } from './release/lifecycle.mjs'
 import { ticketStore } from './release/tickets.mjs'
 
 // The life of the local server: its state file, the launch tickets, the stop request, and the idle stop.
@@ -139,6 +139,20 @@ describe('the idle stop', () => {
     expect(stop).not.toHaveBeenCalled()
   })
 
+  it('waits while a request runs, and counts from its end', () => {
+    vi.useFakeTimers()
+    const stop = vi.fn()
+    let runs = true
+    watchIdle(stop, () => runs)
+    vi.advanceTimersByTime(3_600_000)
+    expect(stop).not.toHaveBeenCalled()
+    runs = false
+    vi.advanceTimersByTime(299_000)
+    expect(stop).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1_000)
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+
   it('does not come when the computer slept for an hour, which is one tick', () => {
     vi.useFakeTimers()
     const stop = vi.fn()
@@ -234,8 +248,18 @@ describe('a launch ticket', () => {
     expect(readdirSync(join(dir, 'tickets'))).toEqual([])
   })
 
-  it('is refused from the future, so a ticket never lives longer than 5 minutes', async () => {
+  it('is claimed after the clock went back by some seconds', async () => {
+    const tickets = ticketStore(fresh())
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const id = await tickets.issue(scratch)
+    vi.setSystemTime(Date.now() - 4_000)
+    expect(await tickets.claim(id)).toBe(scratch)
+  })
+
+  it('is refused from the future, so a ticket never lives much longer than 5 minutes', async () => {
     const dir = fresh()
+    plant(dir, { path: scratch, issuedAt: new Date(Date.now() + 10_000).toISOString() })
+    expect(await ticketStore(dir).claim(ID)).toBeUndefined()
     plant(dir, { path: scratch, issuedAt: new Date(Date.now() + 60_000).toISOString() })
     expect(await ticketStore(dir).claim(ID)).toBeUndefined()
   })
@@ -282,10 +306,16 @@ describe('a launch ticket', () => {
   it.runIf(posix)('is refused when another user owns it, or could have written it', async () => {
     const dir = fresh()
     const file = plant(dir, good(scratch))
-    const other = asAnotherUser()
+    const uid = process.getuid!()
+    // The folder is of this user and the file is not.
+    const other = asAnotherUser().mockReturnValueOnce(uid)
     expect(await ticketStore(dir).claim(ID)).toBeUndefined()
-    other.mockRestore()
+    expect(existsSync(file)).toBe(false)
+    // The folder is of another user, so nothing in it is touched.
     plant(dir, good(scratch))
+    expect(await ticketStore(dir).claim(ID)).toBeUndefined()
+    expect(existsSync(file)).toBe(true)
+    other.mockRestore()
     chmodSync(file, 0o622)
     expect(await ticketStore(dir).claim(ID)).toBeUndefined()
   })
@@ -364,6 +394,34 @@ describe('the state file', () => {
     expect(await readState(fresh())).toBeUndefined()
   })
 
+  it('counts as the state of a running server when the system refuses to say whether its process runs', async () => {
+    const dir = fresh()
+    await writeState(dir, state())
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+      throw Object.assign(new Error('not permitted'), { code: 'EPERM' })
+    })
+    expect(await readState(dir)).toEqual(state())
+    expect(kill).toHaveBeenCalledWith(process.pid, 0)
+  })
+
+  it('leaves no temporary file when it cannot be written', async () => {
+    const dir = fresh()
+    mkdirSync(join(dir, 'server.json', 'in the way'), { recursive: true })
+    await expect(writeState(dir, state())).rejects.toThrow()
+    expect(readdirSync(dir)).toEqual(['server.json'])
+  })
+
+  it('has its temporary files swept away when a crash left them, and a fresh one and other files stay', async () => {
+    const dir = fresh()
+    await writeState(dir, state())
+    const past = new Date(Date.now() - 301_000)
+    const [old, young] = ['0', '1'].map((digit) => `server.json.${digit.repeat(16)}.tmp`) as [string, string]
+    for (const name of [old, young, 'server.json.txt']) writeFileSync(join(dir, name), 'x')
+    for (const name of [old, 'server.json.txt', 'server.json']) utimesSync(join(dir, name), past, past)
+    await sweepState(dir)
+    expect(readdirSync(dir).sort()).toEqual(['server.json', young, 'server.json.txt'].sort())
+  })
+
   it('is ignored when its process is gone', async () => {
     const dir = fresh()
     await writeState(dir, state({ pid: await deadPid() }))
@@ -421,6 +479,10 @@ describe('the state file', () => {
       { ...state(), stopKey: 'B'.repeat(32) },
       { ...state(), background: 'yes' },
       { ...state(), startedAt: 'today' },
+      { ...state(), startedAt: '2026-12-02' },
+      { ...state(), startedAt: '2026-99-02T10:00:00.000Z' },
+      { ...state(), startedAt: '2026-12-02T10:00:00.000Z\n' },
+      { ...state(), startedAt: '2 Dec 2026 (\u001b[31m) 10:00' },
     ]
     for (const value of bad) {
       writeFileSync(join(dir, 'server.json'), JSON.stringify(value), { mode: 0o600 })
@@ -486,7 +548,43 @@ describe('the log of a background server', () => {
     if (posix) expect(mode(file)).toBe(0o600)
     writeFileSync(file, 'x'.repeat(1_000_001))
     logError(dir, 'third')
-    expect(readFileSync(file, 'utf8')).toMatch(/^\S+ third\n$/)
+    expect(readFileSync(file, 'utf8')).toMatch(/^\d{4}-\S{1,30} third\n$/)
+    expect(statSync(file).size).toBeLessThan(100)
+  })
+
+  it('takes no entry that is larger than its limit', () => {
+    const dir = fresh()
+    mkdirSync(dir)
+    logError(dir, 'ü'.repeat(1_000_000))
+    const { size } = statSync(join(dir, 'server.log'))
+    expect(size).toBeGreaterThan(900_000)
+    expect(size).toBeLessThanOrEqual(1_000_000)
+    expect(readFileSync(join(dir, 'server.log'), 'utf8').endsWith('\n')).toBe(true)
+  })
+
+  it.runIf(posix)('is closed to other users again when it was open', () => {
+    const dir = fresh()
+    mkdirSync(dir)
+    const file = join(dir, 'server.log')
+    writeFileSync(file, '')
+    chmodSync(file, 0o666)
+    logError(dir, 'text')
+    expect(mode(file)).toBe(0o600)
+  })
+
+  it('is never written through a hard link, or into a file of another user', () => {
+    const dir = fresh()
+    mkdirSync(dir)
+    const target = fresh('target')
+    writeFileSync(target, 'kept')
+    linkSync(target, join(dir, 'server.log'))
+    logError(dir, 'text')
+    expect(readFileSync(target, 'utf8')).toBe('kept')
+    if (!posix) return
+    rmSync(target)
+    asAnotherUser()
+    logError(dir, 'text')
+    expect(readFileSync(join(dir, 'server.log'), 'utf8')).toBe('kept')
   })
 
   it('is never written through a link, and a log that cannot be written stops nothing', () => {
@@ -523,12 +621,16 @@ describe('serve.mjs', () => {
     exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>
   }
 
-  function launch(args: string[], homeDir: string, folder: string) {
-    const child = spawn(process.execPath, ['serve.mjs', ...args], { cwd: folder, env: { ...process.env, ANATOMY_HOME: homeDir } })
+  function launch(args: string[], homeDir: string, folder: string, messages = false) {
+    const child = spawn(process.execPath, ['serve.mjs', ...args], {
+      cwd: folder,
+      env: { ...process.env, ANATOMY_HOME: homeDir },
+      stdio: ['ignore', 'pipe', 'pipe', messages ? 'ipc' : 'ignore'],
+    })
     running.add(child)
     let out = ''
-    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()))
-    child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()))
+    child.stdout!.on('data', (chunk: Buffer) => (out += chunk.toString()))
+    child.stderr!.on('data', (chunk: Buffer) => (out += chunk.toString()))
     const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) =>
       child.once('close', (code, signal) => {
         running.delete(child)
@@ -539,14 +641,14 @@ describe('serve.mjs', () => {
   }
 
   /** Starts a server on a free port and waits for the line it prints, which comes after the state file is written. */
-  async function start(args: string[] = [], homeDir = fresh(), folder = stage()): Promise<Running> {
-    const { child, exited, output } = launch(['0', ...args], homeDir, folder)
+  async function start(args: string[] = [], homeDir = fresh(), folder = stage(), messages = false): Promise<Running> {
+    const { child, exited, output } = launch(['0', ...args], homeDir, folder, messages)
     const url = await new Promise<string>((resolve, reject) => {
       const look = () => {
         const found = /http:\/\/127\.0\.0\.1:\d+(?=\n)/.exec(output())
         if (found) resolve(found[0])
       }
-      child.stdout.on('data', look)
+      child.stdout!.on('data', look)
       child.once('close', () => reject(new Error(`the server stopped: ${output()}`)))
     })
     return { url, port: Number(new URL(url).port), home: homeDir, child, exited, output }
@@ -675,6 +777,9 @@ describe('serve.mjs', () => {
   it('removes old tickets when it starts, and hands the bridge a store that claims a ticket once', async () => {
     const dir = fresh()
     const id = await ticketStore(dir).issue(scratch)
+    const left = join(dir, `server.json.${'0'.repeat(16)}.tmp`)
+    writeFileSync(left, '{}')
+    utimesSync(left, new Date(0), new Date(0))
     const old = join(dir, 'tickets', `${'e'.repeat(32)}.json`)
     writeFileSync(old, '{}')
     utimesSync(old, new Date(0), new Date(0))
@@ -694,44 +799,172 @@ export const createBridge = ({ tickets }) => ({
     )
     const server = await start([], dir, folder)
     expect(existsSync(old)).toBe(false)
+    expect(existsSync(left)).toBe(false)
     expect((await ask(server.port, 'GET', `/claim/${id}`)).text).toBe(scratch)
     expect((await ask(server.port, 'GET', `/claim/${id}`)).text).toBe('undefined')
     server.child.kill()
     await server.exited
   })
 
-  it('lets a request that runs finish before it stops', async () => {
-    const folder = stage()
-    // It answers the head at once, so the test knows that the request runs, and the rest when the body is whole.
-    writeFileSync(
-      join(folder, 'bridge.mjs'),
-      `export const isOwnHost = () => true
+  /** Replaces text of a staged file, and fails when the text is not there. */
+  function edit(folder: string, file: string, from: string, to: string) {
+    const text = readFileSync(join(folder, file), 'utf8')
+    expect(text.split(from), from).toHaveLength(2)
+    writeFileSync(join(folder, file), text.replace(from, to))
+  }
+
+  /** A bridge with two slow requests. Each one answers its head at once, so a test knows that it runs. */
+  const SLOW_BRIDGE = `import { existsSync, writeFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
+export const isOwnHost = () => true
 export const createBridge = () => ({
   page: (html) => html,
   async handle(req, res) {
-    if (req.url !== '/slow') return false
+    if (!['/save', '/never'].includes(req.url)) return false
     res.writeHead(200).flushHeaders()
+    if (req.url === '/never') return new Promise(() => undefined)
     let body = ''
-    req.on('data', (chunk) => (body += chunk))
-    req.on('end', () => res.end('saved ' + body))
+    for await (const chunk of req) body += chunk
+    writeFileSync('got', '')
+    while (!existsSync('go')) await delay(5)
+    // The client is gone by now. A server that does not wait for this request ends in this time.
+    await delay(200)
+    writeFileSync('saved', body)
+    res.end()
     return true
   },
-})`,
-    )
+})`
+
+  /** Sends a whole request, and leaves once the server has all of it. Resolves when the connection is closed. */
+  async function leave(port: number, path: string, arrived: () => boolean) {
+    const left = Promise.withResolvers<void>()
+    const req = request({ host: '127.0.0.1', port, method: 'PUT', path, agent: false })
+    req.on('error', () => undefined)
+    req.on('close', () => left.resolve())
+    req.on('response', (res) => {
+      res.on('error', () => undefined)
+      void vi.waitUntil(arrived, { timeout: 10_000, interval: 5 }).then(() => req.destroy())
+    })
+    req.end('my note')
+    await left.promise
+  }
+
+  for (const by of posix ? ['the stop request', 'SIGTERM'] : ['the stop request']) {
+    it(`finishes a save before it stops by ${by}, also when the client is gone`, async () => {
+      const folder = stage()
+      writeFileSync(join(folder, 'bridge.mjs'), SLOW_BRIDGE)
+      const server = await start(['--background'], fresh(), folder)
+      const { stopKey } = (await readState(server.home))!
+      await leave(server.port, '/save', () => existsSync(join(folder, 'got')))
+      if (by === 'SIGTERM') {
+        server.child.kill('SIGTERM')
+        await vi.waitUntil(() => !existsSync(join(server.home, 'server.json')), { timeout: 10_000, interval: 5 })
+      } else {
+        expect((await ask(server.port, 'POST', '/__anatomy/stop', { 'x-anatomy-stop': stopKey })).status).toBe(204)
+      }
+      writeFileSync(join(folder, 'go'), '')
+      expect(await server.exited).toEqual({ code: 0, signal: null })
+      expect(existsSync(join(folder, 'saved')) && readFileSync(join(folder, 'saved'), 'utf8')).toBe('my note')
+    })
+  }
+
+  it('lets a client that waits have its answer before it stops', async () => {
+    const folder = stage()
+    writeFileSync(join(folder, 'bridge.mjs'), SLOW_BRIDGE)
     const server = await start(['--background'], fresh(), folder)
     const { stopKey } = (await readState(server.home))!
-    const text = await new Promise<string>((resolve, reject) => {
-      const req = request({ host: '127.0.0.1', port: server.port, method: 'PUT', path: '/slow', headers: { 'transfer-encoding': 'chunked' } }, (res) => {
-        let body = ''
-        res.on('data', (chunk: Buffer) => (body += chunk.toString()))
-        res.on('end', () => resolve(body))
-        void ask(server.port, 'POST', '/__anatomy/stop', { 'x-anatomy-stop': stopKey }).then(() => req.end(' note'), reject)
+    const answered = new Promise<void>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: server.port, method: 'PUT', path: '/save' }, (res) => {
+        res.resume()
+        res.once('end', resolve)
+        res.once('error', reject)
+        void ask(server.port, 'POST', '/__anatomy/stop', { 'x-anatomy-stop': stopKey }).then(() => {
+          req.end(' note')
+          writeFileSync(join(folder, 'go'), '')
+        }, reject)
       })
       req.once('error', reject)
       req.write('my')
     })
-    expect(text).toBe('saved my note')
+    await answered
     expect((await server.exited).code).toBe(0)
+    expect(readFileSync(join(folder, 'saved'), 'utf8')).toBe('my note')
+  })
+
+  it('stops after its time limit when a request never ends', async () => {
+    const folder = stage()
+    writeFileSync(join(folder, 'bridge.mjs'), SLOW_BRIDGE)
+    edit(folder, 'serve.mjs', 'const STOP_LIMIT_MS = 3000', 'const STOP_LIMIT_MS = 100')
+    const server = await start(['--background'], fresh(), folder)
+    const { stopKey } = (await readState(server.home))!
+    await leave(server.port, '/never', () => true)
+    expect((await ask(server.port, 'POST', '/__anatomy/stop', { 'x-anatomy-stop': stopKey })).status).toBe(204)
+    expect((await server.exited).code).toBe(0)
+  })
+
+  /** A server whose idle watch ticks when the test says so. `tick` resolves to the number of watches that ticked. */
+  async function startWithTicks(args: string[]) {
+    const folder = stage()
+    writeFileSync(join(folder, 'bridge.mjs'), SLOW_BRIDGE)
+    edit(folder, 'lifecycle.mjs', 'setInterval(', 'everyTick(')
+    const file = join(folder, 'lifecycle.mjs')
+    const ticker = `
+const ticks = []
+function everyTick(tick) { ticks.push(tick); return undefined }
+process.on('message', () => { for (const tick of ticks) tick(); process.send(ticks.length) })
+`
+    writeFileSync(file, readFileSync(file, 'utf8') + ticker)
+    const server = await start(args, fresh(), folder, true)
+    const tick = async (count: number) => {
+      let watches = -1
+      for (let i = 0; i < count; i++) {
+        const answer = new Promise<number>((resolve) => server.child.once('message', (value) => resolve(value as number)))
+        server.child.send('tick')
+        watches = await answer
+      }
+      return watches
+    }
+    return { ...server, folder, tick }
+  }
+
+  it('in the background stops after ten quiet ticks, and a request starts the count again', async () => {
+    const server = await startWithTicks(['--background'])
+    expect(await server.tick(9)).toBe(1)
+    expect((await ask(server.port, 'GET', '/')).status).toBe(200)
+    await server.tick(9)
+    expect((await ask(server.port, 'GET', '/')).status).toBe(200)
+    await server.tick(10)
+    expect((await server.exited).code).toBe(0)
+    expect(existsSync(join(server.home, 'server.json'))).toBe(false)
+  })
+
+  it('in the background does not stop while a save runs, also when the client is gone', async () => {
+    const server = await startWithTicks(['--background'])
+    await leave(server.port, '/save', () => existsSync(join(server.folder, 'got')))
+    await server.tick(20)
+    expect((await ask(server.port, 'GET', '/')).status).toBe(200)
+    expect(existsSync(join(server.home, 'server.json'))).toBe(true)
+    writeFileSync(join(server.folder, 'go'), '')
+    await vi.waitUntil(() => existsSync(join(server.folder, 'saved')), { timeout: 10_000, interval: 5 })
+    await server.tick(10)
+    expect((await server.exited).code).toBe(0)
+  })
+
+  it('in a terminal has no idle watch', async () => {
+    const server = await startWithTicks([])
+    expect(await server.tick(1)).toBe(0)
+    server.child.kill()
+    await server.exited
+  })
+
+  it('in the background does not run when its state cannot be written, and says so in the log', async () => {
+    const dir = fresh()
+    mkdirSync(join(dir, 'server.json', 'in the way'), { recursive: true })
+    const server = launch(['0', '--background'], dir, stage())
+    expect((await server.exited).code).toBe(1)
+    expect(server.output()).not.toContain('Anatomy is running')
+    expect(readFileSync(join(dir, 'server.log'), 'utf8')).toContain('server.json')
+    expect(readdirSync(dir).filter((name) => name.endsWith('.tmp'))).toEqual([])
   })
 
   it('in a terminal runs with no app data folder, and in the background does not run without one', async () => {
