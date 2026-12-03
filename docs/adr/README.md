@@ -16,5 +16,6 @@ A new record replaces it, and the old one gets the status `superseded`.
 | [0008](0008-a-loopback-bridge-opens-folders-without-the-picker.md) | A loopback bridge opens folders where the browser has no picker. |
 | [0009](0009-ink-on-paper-and-one-job-per-color.md) | Ink on paper, and one job for each color. |
 | [0010](0010-a-tree-that-passed-is-not-tested-again-on-main.md) | A tree that passed is not tested again on main. |
+| [0011](0011-one-command-starts-one-server.md) | One command starts one server, and a single-use ticket hands it a folder. |
 
 The shape of a record: Status, Context, Decision, Alternatives, Consequences.
