@@ -12,6 +12,7 @@ const PREFIX = '/__anatomy/bridge'
 const TOKEN_HEADER = 'x-anatomy-bridge'
 const VERSION_HEADER = 'x-anatomy-version'
 const IF_VERSION_HEADER = 'x-anatomy-if-version'
+const LINE_HEADER = 'x-anatomy-line'
 /** The most bytes of one read or write. The page applies a smaller limit of its own to each file. */
 const MAX_BYTES = 16_000_000
 const MAX_OPEN_BODY = 65_536
@@ -99,6 +100,9 @@ function parseName(name) {
   }
   return undefined
 }
+
+/** `layer.json`, the one file that has a line. */
+const isLayer = (parsed) => parsed.folder === '' && parsed.base === 'layer.json'
 
 /**
  * A plain file with one name. A hard link is another name of a file that may live outside the project,
@@ -239,6 +243,25 @@ async function syncFolder(dir) {
   } catch {
     // Windows cannot open a folder, and some file systems refuse the sync.
   }
+}
+
+/**
+ * The line of each `layer.json`: a random name that stays while every version of the file is one that this server wrote. A page
+ * that finds the file with the line it knows, in any browser, knows that a window wrote what it found, and not a program outside
+ * (a checkout of git, a sync service) that put another text there. Only the id and the last version are kept, in memory. The
+ * oldest folders go first, and a folder that lost its line gets a new one, which only makes a page doubt.
+ */
+const lines = new Map()
+const MAX_LINES = 64
+
+/** The line that `layer.json` is on when it is found as this version (null: not there). Another version than the last one written starts a new line. */
+function observeLine(key, found) {
+  let line = lines.get(key)
+  if (line?.version !== found) line = { id: randomBytes(16).toString('hex'), version: found }
+  lines.delete(key)
+  lines.set(key, line)
+  if (lines.size > MAX_LINES) lines.delete(lines.keys().next().value)
+  return line
 }
 
 /** The last turn of each queue that has one. One map for all bridges of the process. */
@@ -458,13 +481,17 @@ export function createBridge({ tickets, copies } = {}) {
     const found = await readWhole(reached.file)
     if (!found) throw new Refusal(404, 'missing')
     const { bytes, mtimeMs } = found
+    const version = versionOf(bytes)
+    // A line is told for `layer.json` only.
+    const line = isLayer(parsed) ? observeLine(await queueOf(root, parsed), version) : undefined
     send(
       res,
       200,
       {
         'content-type': 'text/plain; charset=utf-8',
         'x-anatomy-modified': String(Math.floor(mtimeMs)),
-        [VERSION_HEADER]: versionOf(bytes),
+        [VERSION_HEADER]: version,
+        ...(line ? { [LINE_HEADER]: line.id } : {}),
         'content-length': String(bytes.length),
       },
       bytes,
@@ -485,12 +512,15 @@ export function createBridge({ tickets, copies } = {}) {
     const version = versionOf(bytes)
     if (parsed.kind === 'copy' && COPY.exec(parsed.base)?.[1] !== version.slice(0, 16)) throw new Refusal(400, 'bad-name')
     let copied = Promise.resolve()
-    await inTurn(await queueOf(root, parsed), async () => {
-      const realRoot = await writeInTurn(root, parsed, bytes, version, ifVersion)
+    const queue = await queueOf(root, parsed)
+    /** Where `writeInTurn` puts the line of the layer that it wrote. */
+    const told = isLayer(parsed) ? { key: queue, id: undefined } : undefined
+    await inTurn(queue, async () => {
+      const realRoot = await writeInTurn(root, parsed, bytes, version, ifVersion, told)
       // Called in the turn, so the copies come in the order of the writes. Nothing waits for one before the answer.
       if (name === 'layer.json' || parsed.kind === 'parked') copied = keepCopy(realRoot, bytes)
     })
-    send(res, 204, { [VERSION_HEADER]: version })
+    send(res, 204, { [VERSION_HEADER]: version, ...(told?.id ? { [LINE_HEADER]: told.id } : {}) })
     // The request is done when its copy is, so a server that stops waits for it like for a save.
     await copied
   }
@@ -505,11 +535,13 @@ export function createBridge({ tickets, copies } = {}) {
   }
 
   /** The check and the write of one `PUT`. The caller holds the turn of the file. Gives the real path of the project it wrote in. */
-  async function writeInTurn(root, parsed, bytes, version, ifVersion) {
+  async function writeInTurn(root, parsed, bytes, version, ifVersion, told) {
     const isCopy = parsed.kind === 'copy'
     // The folders are not made yet, so a refused write leaves nothing behind.
-    const before = isCopy || ifVersion !== undefined ? await reach(root, parsed, false) : undefined
+    const before = isCopy || ifVersion !== undefined || told ? await reach(root, parsed, false) : undefined
     const found = before ? await versionAt(before.file) : null
+    // A write that names no version finds the file too, so a text that another program put there is never taken for the server's.
+    const line = told && observeLine(told.key, found)
     if (isCopy) {
       // A copy is written once. One that is there already is done, and an empty one is left of a crash.
       if (found === version) return undefined
@@ -526,6 +558,13 @@ export function createBridge({ tickets, copies } = {}) {
       const now = await versionAt(reached.file)
       if (now !== found) throw isCopy ? new Refusal(409, 'other-copy') : new Changed(now)
     })
+    if (line) {
+      // The file is this server's now. It is the newest of the line, whatever a read saw meanwhile.
+      line.version = version
+      lines.delete(told.key)
+      lines.set(told.key, line)
+      told.id = line.id
+    }
     return reached.realRoot
   }
 

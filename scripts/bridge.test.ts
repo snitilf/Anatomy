@@ -1413,13 +1413,13 @@ describe('rule: a write that names a version replaces that version and no other'
   it('keeps nothing of a queue that is empty again', async () => {
     const { dir, root } = await withLayer('one')
     const { dev, ino } = lstatSync(dir, { bigint: true })
-    // The queues are private, so the map that gets a key of this folder is found by its `set`.
+    // The queues are private, so the map that gets a key of this folder is found by its `set`. The lines are kept on purpose, and hold no turn.
     const set = vi.spyOn(Map.prototype, 'set')
-    const ours = (key: unknown) => typeof key === 'string' && key.startsWith(`${dev}:${ino}`)
+    const ours = (key: unknown, turn: unknown) => typeof key === 'string' && key.startsWith(`${dev}:${ino}`) && turn instanceof Promise
     let queues = new Set<unknown>()
     try {
       await Promise.all([put(root, 'layer.json', 'a'), put(root, 'layer.json', 'b', 'none'), put(root, 'kept/parked.shop.json', 'c', 'none')])
-      queues = new Set(set.mock.contexts.filter((_, i) => ours(set.mock.calls[i]?.[0])))
+      queues = new Set(set.mock.contexts.filter((_, i) => ours(set.mock.calls[i]?.[0], set.mock.calls[i]?.[1])))
     } finally {
       set.mockRestore()
     }
