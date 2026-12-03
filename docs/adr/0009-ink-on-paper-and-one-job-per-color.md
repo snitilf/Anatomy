@@ -1,6 +1,6 @@
 # 0009. Ink on paper, and one job for each color
 
-Status: accepted. Amends 0007.
+Status: superseded by 0014. Amends 0007.
 
 ## Context
 
