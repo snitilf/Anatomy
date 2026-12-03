@@ -29,6 +29,8 @@ When the file holds another version, the page reads it and makes one layer of bo
 The page shows the merged layer, and the undo steps are made again on top of it.
 When both sides changed one item, the words of this page stay, and the other version becomes a kept copy before the write.
 A save tries this 3 times, then it fails, and it stays queued.
+A write without an answer can be in the file all the same, and another window can write on top of it.
+So what the page changed in such a write and then changed back is not read as a change of that window.
 
 **A kept copy.**
 A text that the next write would drop goes to `kept/copy.<16 hex>.json`, named by its own version.
@@ -38,8 +40,11 @@ A folder holds at most 200 copies, and a save that needs one more waits and says
 **A parked layer.**
 The layer of a board that is no longer in the folder goes to `kept/parked.<board ID>.json`.
 It returns when a board with that ID returns.
+What the page parked is the layer that it shared last, so the layer that returns is measured from it.
+While a parked layer of the board is still there, the layer in `layer.json` was not made from it, and then nothing that is missing there is read as deleted.
 An open only looks: the layer of the other board is parked, and it is parked again right before and right after the save that replaces it, because a window on that board can take it back and go in between.
 When somebody else replaced it, that window saw it, and nothing is parked again.
+The version that the page found is dropped then, because the same text can come back.
 An open never removes a parked layer.
 A save removes it when its notes are in `layer.json` and that save wrote another text than the parked one.
 Anatomy removes no other file.
@@ -53,6 +58,7 @@ The notice names the file, also when it is a parked layer, and it goes when the 
 **Something else opens.**
 A board leaves the page only when its layer is saved, and this is checked in the same step as the switch.
 What the user adds while something opens is saved first, and the layer file is read again after that save.
+The same holds when the save ended while the layer file was read.
 When the save fails twice, or takes longer than a second, the page asks before it goes on.
 A board that the agent writes does not ask, and waits.
 
