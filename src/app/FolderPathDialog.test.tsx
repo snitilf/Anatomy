@@ -100,6 +100,15 @@ describe('the folder path dialog', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('opens the path without the spaces around it, and keeps the ones inside', async () => {
+    const open = vi.fn<OpenPath>(async () => 'missing')
+    shown(open)
+    type('  /home/me/my shop \t')
+    fireEvent.click(openButton())
+    await screen.findByRole('alert')
+    expect(open).toHaveBeenCalledExactlyOnceWith('/home/me/my shop')
+  })
+
   it('turns Open off while the bridge answers', async () => {
     let answer: (value: OpenFailure) => void = () => {}
     const open = vi.fn<OpenPath>(() => new Promise((resolve) => (answer = resolve)))

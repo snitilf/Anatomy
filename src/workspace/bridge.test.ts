@@ -2,9 +2,10 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { bridgeFolder, bridgeFolderAccess, bridgeServer, bridgeToken, LINK_MESSAGE, STOPPED_MESSAGE, tokenInPage, type AskPath, type OpenPath } from './bridge'
-import { FileChangedError, FILES, FileTooLargeError, parkedFile, readLimit, versionOf, versionOfText, type FileVersion, type Folder } from './folder'
+import { copyFile, FileChangedError, FILES, FileTooLargeError, parkedFile, readLimit, versionOf, versionOfText, type FileVersion, type Folder } from './folder'
 
 const TOKEN = 'a'.repeat(64)
+const MINE = await versionOfText('mine')
 
 interface Call {
   url: URL
@@ -470,27 +471,93 @@ describe('the version of a file through the bridge', () => {
     return (error as FileChangedError).actual
   }
 
+  /** A server that answers every read with `{}` and every write and removal as told. */
+  const answering = (write: () => Response, read: HeadersInit = {}) => {
+    const methods: string[] = []
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = input as string
+      methods.push(init?.method ?? 'GET')
+      if (path.includes('/stat')) return new Response('{"lastModified":5,"size":2}')
+      if (init?.method === 'PUT' || init?.method === 'DELETE') return write()
+      if (path.includes('/file')) return new Response('{}', { headers: read })
+      return new Response('<!doctype html><title>Another app</title>', { headers: { 'Content-Type': 'text/html' } })
+    }) as typeof fetch
+    return {
+      folder: bridgeFolder(
+        bridgeServer(TOKEN, fetcher, undefined, () => '/'),
+        '/shop',
+        { root: 'r', name: 'shop' },
+      ),
+      methods,
+    }
+  }
+  const saved = (version?: string) => () => new Response(null, { status: 204, headers: version === undefined ? {} : { 'X-Anatomy-Version': version } })
+
   it('takes the version that the server told, for a read and for a write', async () => {
     const told = 'c'.repeat(64)
-    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if ((input as string).includes('/stat')) return new Response('{"lastModified":5,"size":2}')
-      return init?.method === 'PUT'
-        ? new Response(null, { status: 204, headers: { 'X-Anatomy-Version': 'd'.repeat(64) } })
-        : new Response('{}', { headers: { 'X-Anatomy-Version': told } })
-    }) as typeof fetch
-    const folder = bridgeFolder(bridgeServer(TOKEN, fetcher), '/shop', { root: 'r', name: 'shop' })
+    const { folder } = answering(saved(await versionOfText('text')), { 'X-Anatomy-Version': told })
     expect((await folder.read(FILES.layer))!.version).toBe(told)
-    expect((await folder.write(FILES.layer, '{}')).version).toBe('d'.repeat(64))
+    expect(await folder.write(FILES.layer, 'text')).toEqual({ version: await versionOfText('text') })
   })
 
-  it.each(['', 'none', 'c'.repeat(63), 'C'.repeat(64)])('computes the version itself when the server tells %j', async (told) => {
-    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if ((input as string).includes('/stat')) return new Response('{"lastModified":5,"size":2}')
-      return new Response(init?.method === 'PUT' ? null : '{}', { status: init?.method === 'PUT' ? 204 : 200, headers: { 'X-Anatomy-Version': told } })
-    }) as typeof fetch
-    const folder = bridgeFolder(bridgeServer(TOKEN, fetcher), '/shop', { root: 'r', name: 'shop' })
+  it.each(['', 'none', 'c'.repeat(63), 'C'.repeat(64)])('computes the version of a read itself when the server tells %j', async (told) => {
+    const { folder } = answering(saved(), { 'X-Anatomy-Version': told })
     expect((await folder.read(FILES.layer))!.version).toBe(await versionOfText('{}'))
-    expect((await folder.write(FILES.layer, 'x')).version).toBe(await versionOfText('x'))
+  })
+
+  it.each<[string, () => Response]>([
+    ['a page of another app', () => new Response('<!doctype html>', { status: 200, headers: { 'Content-Type': 'text/html' } })],
+    ['200 and the right version', () => new Response('', { status: 200, headers: { 'X-Anatomy-Version': MINE } })],
+    ['201', () => new Response('', { status: 201 })],
+    ['the version of another text', saved('d'.repeat(64))],
+    ['a version that is not one', saved('none')],
+    ['an empty version', saved('')],
+  ])('never takes %s as a write that worked', async (_, answer) => {
+    const text = 'mine'
+    const copy = copyFile(MINE)
+    for (const write of [
+      (folder: Folder) => folder.write(FILES.layer, text),
+      (folder: Folder) => folder.write(copy, text),
+      async (folder: Folder) => folder.write(FILES.layer, text, { ifVersion: await versionOfText('{}') }),
+    ]) {
+      await expect(write(answering(answer).folder)).rejects.toMatchObject({ kind: 'stopped' })
+    }
+  })
+
+  it('never takes another 2xx answer as a removal that worked', async () => {
+    for (const status of [200, 201, 202]) {
+      const { folder } = answering(() => new Response('', { status }))
+      await expect(folder.remove(parkedFile('shop'), { ifVersion: 'a'.repeat(64) as FileVersion }), String(status)).rejects.toMatchObject({ kind: 'stopped' })
+    }
+  })
+
+  it('needs the version from a server that told one before', async () => {
+    const { folder } = answering(saved(), { 'X-Anatomy-Version': 'c'.repeat(64) })
+    await folder.read(FILES.layer)
+    await expect(folder.write(FILES.layer, 'mine')).rejects.toMatchObject({ kind: 'stopped' })
+  })
+
+  it.each([
+    [500, 'io'],
+    [413, 'too-large'],
+    [403, 'forbidden'],
+    [404, 'not-found'],
+    [400, 'bad-name'],
+  ])('writes nothing on a server of 0.2.0 when the look at the file fails with %s %s', async (status, code) => {
+    for (const ifVersion of [null, await versionOfText('{}')]) {
+      const methods: string[] = []
+      const fetcher = (async (_: RequestInfo | URL, init?: RequestInit) => {
+        methods.push(init?.method ?? 'GET')
+        return init?.method === 'PUT' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: code }), { status })
+      }) as typeof fetch
+      const folder = bridgeFolder(
+        bridgeServer(TOKEN, fetcher, undefined, () => '/'),
+        '/shop',
+        { root: 'r', name: 'shop' },
+      )
+      await expect(folder.write(FILES.layer, 'mine', { ifVersion })).rejects.toMatchObject({ kind: 'folder' })
+      expect(methods).toEqual(['GET'])
+    }
   })
 
   it('names the version it replaces, and none for a file that must not be there', async () => {

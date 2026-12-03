@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
@@ -11,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -27,7 +29,7 @@ import { bridgeFolderAccess } from '../src/workspace/bridge'
 // Lets a test make one step of a write fail, to prove what is left on disk.
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fsPromises>()
-  return { ...actual, open: vi.fn(actual.open), rename: vi.fn(actual.rename) }
+  return { ...actual, open: vi.fn(actual.open), realpath: vi.fn(actual.realpath), rename: vi.fn(actual.rename) }
 })
 
 // The folder bridge reads and writes files for a typed path, so every rule of its security table has an attack in this file.
@@ -688,6 +690,162 @@ describe('rule: a link on disk cannot lead out', () => {
   })
 })
 
+describe('rule: a file swapped in after the first look cannot lead out', () => {
+  /** Runs `swap` once, just before the server opens the file, which is after its first look at it. */
+  function swapBeforeOpen(file: string, swap: () => void) {
+    const real = vi.mocked(fsPromises.open).getMockImplementation()!
+    vi.mocked(fsPromises.open).mockImplementation(async (path, ...rest) => {
+      if (path === file) {
+        vi.mocked(fsPromises.open).mockImplementation(real)
+        swap()
+      }
+      return real(path, ...rest)
+    })
+  }
+
+  const secretFile = () => {
+    const secret = join(scratch, `secret-${counter++}.txt`)
+    writeFileSync(secret, 'SECRET text')
+    return secret
+  }
+
+  it.runIf(process.platform !== 'win32').each<[string, (file: string) => void]>([
+    ['a symbolic link', (file) => symlinkSync(secretFile(), file)],
+    ['a hard link', (file) => linkSync(secretFile(), file)],
+    // Without O_NONBLOCK, opening the pipe would hold the server until someone writes to it.
+    ['a pipe', (file) => execFileSync('mkfifo', [file])],
+  ])('refuses %s, to read it and to compare it', async (_, put_) => {
+    const attempts: ((root: string) => Promise<Reply>)[] = [
+      (root) => call('GET', `${BRIDGE}/file?${query(root, 'layer.json')}`),
+      (root) => put(root, 'layer.json', 'owned', sha('SECRET text')),
+    ]
+    for (const attempt of attempts) {
+      const dir = project()
+      const file = join(dir, '.anatomy', 'layer.json')
+      writeFileSync(file, 'mine')
+      const root = await open(dir)
+      swapBeforeOpen(file, () => {
+        unlinkSync(file)
+        put_(file)
+      })
+      const reply = await attempt(root)
+      expect(reply.status).toBe(403)
+      expect(json(reply)).toEqual({ error: 'forbidden' })
+    }
+  })
+
+  it('refuses a .anatomy that becomes a link after the look at it', async () => {
+    const outside = join(scratch, `outside-${counter++}`)
+    mkdirSync(outside)
+    writeFileSync(join(outside, 'layer.json'), 'SECRET text')
+    const dir = project()
+    const root = await open(dir)
+    const anatomy = join(dir, '.anatomy')
+    const real = vi.mocked(fsPromises.realpath).getMockImplementation()!
+    vi.mocked(fsPromises.realpath).mockImplementation((async (path: string) => {
+      if (path === anatomy && !lstatSync(anatomy).isSymbolicLink()) {
+        renameSync(anatomy, `${anatomy}.old`)
+        symlinkSync(outside, anatomy)
+      }
+      return real(path)
+    }) as typeof fsPromises.realpath)
+    try {
+      for (const attempt of [() => call('GET', `${BRIDGE}/file?${query(root, 'layer.json')}`), () => put(root, 'layer.json', 'owned')]) {
+        expect((await attempt()).status).toBe(403)
+        unlinkSync(anatomy)
+        renameSync(`${anatomy}.old`, anatomy)
+      }
+    } finally {
+      vi.mocked(fsPromises.realpath).mockImplementation(real)
+    }
+    expect(readFileSync(join(outside, 'layer.json'), 'utf8')).toBe('SECRET text')
+    expect(listing(outside)).toEqual(['layer.json'])
+  })
+})
+
+describe('rule: a file that is replaced during a read is read again', () => {
+  /** Replaces the file right after the server opened it, `times` times, so the open file has no name left. */
+  function replaceAfterOpen(file: string, times: number) {
+    const real = vi.mocked(fsPromises.open).getMockImplementation()!
+    let left = times
+    vi.mocked(fsPromises.open).mockImplementation(async (path, ...rest) => {
+      const handle = await real(path, ...rest)
+      if (path === file && left > 0) {
+        left--
+        writeFileSync(`${file}.next`, `text with ${left} left`)
+        renameSync(`${file}.next`, file)
+      }
+      return handle
+    })
+    return () => vi.mocked(fsPromises.open).mockImplementation(real)
+  }
+
+  async function withLayer(text: string) {
+    const dir = project()
+    const file = join(dir, '.anatomy', 'layer.json')
+    writeFileSync(file, text)
+    return { file, root: await open(dir) }
+  }
+
+  it('answers the new file, up to 5 tries, and then io and never forbidden', async () => {
+    for (const [times, status] of [
+      [1, 200],
+      [4, 200],
+      [5, 500],
+    ] as const) {
+      const { file, root } = await withLayer('old')
+      const restore = replaceAfterOpen(file, times)
+      try {
+        const reply = await call('GET', `${BRIDGE}/file?${query(root, 'layer.json')}`)
+        expect(reply.status, `${times}`).toBe(status)
+        if (status === 200) {
+          expect(reply.text).toBe('text with 0 left')
+          expect(reply.headers['x-anatomy-version']).toBe(sha(reply.text))
+        } else {
+          expect(json(reply)).toEqual({ error: 'io' })
+        }
+      } finally {
+        restore()
+      }
+    }
+  })
+
+  it('never writes over a file that was replaced while the last look read the old one', async () => {
+    const { file, root } = await withLayer('one')
+    let restore = () => {}
+    failWrite(async (bytes, write) => {
+      await write(bytes)
+      restore = replaceAfterOpen(file, 1) as unknown as () => void
+    })
+    try {
+      const reply = await put(root, 'layer.json', 'mine', sha('one'))
+      expect(reply.status).toBe(412)
+      expect(json(reply)).toEqual({ error: 'changed', version: sha('text with 0 left') })
+    } finally {
+      restore()
+    }
+    expect(readFileSync(file, 'utf8')).toBe('text with 0 left')
+  })
+
+  it('reads while a page saves, and no read is refused', async () => {
+    const { root } = await withLayer('0')
+    const statuses = new Map<number, number>()
+    const state = { saving: true }
+    const saves = (async () => {
+      for (let i = 0; i < 100; i++) await put(root, 'layer.json', `text ${i}`)
+      state.saving = false
+    })()
+    const reader = async () => {
+      while (state.saving) {
+        const { status } = await call('GET', `${BRIDGE}/file?${query(root, 'layer.json')}`)
+        statuses.set(status, (statuses.get(status) ?? 0) + 1)
+      }
+    }
+    await Promise.all([saves, reader(), reader(), reader()])
+    expect([...statuses.keys()]).toEqual([200])
+  })
+})
+
 describe('rule: the app never writes the board', () => {
   it('refuses a write of board.json with 403 read-only, and leaves the file as it was', async () => {
     const dir = project()
@@ -876,9 +1034,12 @@ describe('the endpoint open', () => {
     expect(json(reply).name).toBe(basename(dir))
   })
 
-  it('trims the path', async () => {
+  it('takes the path as it is, so a folder whose name ends with a space never opens the one without it', async () => {
     const dir = project()
-    expect(json(await open_({ path: `  ${dir}\n` })).name).toBe(basename(dir))
+    for (const path of [`${dir} `, `${dir}\n`]) expect(json(await open_({ path })), JSON.stringify(path)).toEqual({ error: 'missing' })
+    expect(json(await open_({ path: ` ${dir}` }))).toEqual({ error: 'not-absolute' })
+    mkdirSync(`${dir} `)
+    expect(json(await open_({ path: `${dir} ` })).name).toBe(`${basename(dir)} `)
   })
 
   it('refuses a file with not-a-folder', async () => {
@@ -1104,6 +1265,145 @@ describe('rule: a write that names a version replaces that version and no other'
     expect(readFileSync(file, 'utf8')).toBe(`page ${replies.findIndex((r) => r.status === 204)}`)
   })
 
+  it('keeps one queue for a folder with two real paths, as a firmlink of macOS or a mount gives it', async () => {
+    const { dir, file } = await withLayer('0')
+    // The parent has a second name that the real path does not resolve.
+    const alias = join(scratch, `alias-${counter++}`)
+    symlinkSync(scratch, alias)
+    const real = vi.mocked(fsPromises.realpath).getMockImplementation()!
+    vi.mocked(fsPromises.realpath).mockImplementation((async (path: string) => (path.startsWith(alias) ? path : real(path))) as typeof fsPromises.realpath)
+    try {
+      const roots = [await open(dir), await open(join(alias, basename(dir)))]
+      expect(roots[0]).not.toBe(roots[1])
+      await expectOneQueue(roots, file)
+    } finally {
+      vi.mocked(fsPromises.realpath).mockImplementation(real)
+    }
+  })
+
+  const FIRMLINK = '/System/Volumes/Data'
+  it.runIf(process.platform === 'darwin' && existsSync(FIRMLINK + scratch))('keeps one queue for a folder opened under its firmlink on macOS', async () => {
+    const { dir, file } = await withLayer('0')
+    const roots = [await open(dir), await open(FIRMLINK + dir)]
+    expect(roots[0]).not.toBe(roots[1])
+    await expectOneQueue(roots, file)
+  })
+
+  /** The first write holds its turn until the second one waits for it. Without one queue, the second one never waits. */
+  async function expectOneQueue(roots: string[], file: string) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const held = holdWrite()
+    try {
+      const first = put(roots[0]!, 'layer.json', 'first', sha('0'))
+      await held.entered
+      const second = put(roots[1]!, 'layer.json', 'second', sha('0'))
+      await timers(1)
+      held.release()
+      expect([(await first).status, (await second).status]).toEqual([204, 412])
+    } finally {
+      held.release()
+      vi.useRealTimers()
+    }
+    expect(readFileSync(file, 'utf8')).toBe('first')
+  }
+
+  /** Holds the writing of the next temporary file. */
+  function holdWrite() {
+    let enter: () => void = () => {}
+    let release: () => void = () => {}
+    const entered = new Promise<void>((resolve) => (enter = resolve))
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    failWrite(async (bytes, write) => {
+      enter()
+      await gate
+      await write(bytes)
+    })
+    return { entered, release }
+  }
+
+  /** Waits until this many requests wait for their turn. */
+  async function timers(count: number) {
+    for (let i = 0; vi.getTimerCount() !== count; i++) {
+      if (i > 100_000) throw new Error(`${vi.getTimerCount()} requests wait, not ${count}.`)
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+  }
+
+  it('gives up after 10 seconds behind a write that hangs, and never runs the write that gave up', async () => {
+    const { file, root, names } = await withLayer('one')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const held = holdWrite()
+    try {
+      const first = put(root, 'layer.json', 'two', sha('one'))
+      await held.entered
+      const second = put(root, 'layer.json', 'late')
+      await timers(1)
+      // Another file does not wait for this one.
+      expect((await put(root, 'feedback.json', 'f')).status).toBe(204)
+      vi.advanceTimersByTime(9_999)
+      const third = put(root, 'layer.json', 'three', sha('two'))
+      await timers(2)
+      vi.advanceTimersByTime(1)
+      const gaveUp = await second
+      expect(gaveUp.status).toBe(500)
+      expect(json(gaveUp)).toEqual({ error: 'io' })
+      held.release()
+      expect((await first).status).toBe(204)
+      // With the write that gave up between them, this one would be a 412.
+      expect((await third).status).toBe(204)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      held.release()
+      vi.useRealTimers()
+    }
+    expect(readFileSync(file, 'utf8')).toBe('three')
+    expect(names()).toEqual(['board.json', 'feedback.json', 'layer.json'])
+  })
+
+  it('never cuts off a write that has started', async () => {
+    const { file, root } = await withLayer('one')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      failWrite(async (bytes, write) => {
+        vi.advanceTimersByTime(60_000)
+        await write(bytes)
+      })
+      expect((await put(root, 'layer.json', 'two', sha('one'))).status).toBe(204)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(readFileSync(file, 'utf8')).toBe('two')
+  })
+
+  it('keeps nothing of a queue that is empty again', async () => {
+    const { dir, root } = await withLayer('one')
+    const { dev, ino } = lstatSync(dir, { bigint: true })
+    // The queues are private, so the map that gets a key of this folder is found by its `set`.
+    const set = vi.spyOn(Map.prototype, 'set')
+    const ours = (key: unknown) => typeof key === 'string' && key.startsWith(`${dev}:${ino}`)
+    let queues = new Set<unknown>()
+    try {
+      await Promise.all([put(root, 'layer.json', 'a'), put(root, 'layer.json', 'b', 'none'), put(root, 'kept/parked.shop.json', 'c', 'none')])
+      queues = new Set(set.mock.contexts.filter((_, i) => ours(set.mock.calls[i]?.[0])))
+    } finally {
+      set.mockRestore()
+    }
+    expect(queues.size).toBe(1)
+    expect([...queues]).toEqual([new Map()])
+  })
+
+  it('compares the bytes of a file that has a byte order mark, or that is no text at all', async () => {
+    for (const bytes of [Buffer.from([0xef, 0xbb, 0xbf, 0x7b, 0x7d]), Buffer.from([0xff, 0xfe, 0x00, 0x80])]) {
+      const { file, root } = await withLayer(bytes)
+      const decoded = bytes.toString('utf8')
+      for (const wrong of [sha(decoded), sha(decoded.replace(/^\uFEFF/, ''))].filter((v) => v !== sha(bytes))) {
+        expect(json(await put(root, 'layer.json', 'x', wrong))).toEqual({ error: 'changed', version: sha(bytes) })
+      }
+      expect((await put(root, 'layer.json', 'x', sha(bytes))).status).toBe(204)
+      expect(readFileSync(file, 'utf8')).toBe('x')
+    }
+  })
+
   it('keeps one queue for all bridges of one process', async () => {
     const { dir, file, root } = await withLayer('0')
     const other = await serveAnother()
@@ -1259,7 +1559,7 @@ describe('rule: the kept folder', () => {
     expect(readFileSync(join(keptOf(dir), '.gitignore'), 'utf8')).toBe('*\n')
     // What the user put there stays.
     writeFileSync(join(keptOf(dir), '.gitignore'), '!parked.shop.json\n')
-    expect((await put(root, PARKED, 'x')).status).toBe(204)
+    expect((await put(root, PARKED, 'x', 'none')).status).toBe(204)
     expect(readFileSync(join(keptOf(dir), '.gitignore'), 'utf8')).toBe('!parked.shop.json\n')
   })
 
@@ -1276,6 +1576,34 @@ describe('rule: the kept folder', () => {
     const replies = await Promise.all([put(root, PARKED, 'left', sha('one')), put(root, PARKED, 'right', sha('one'))])
     expect(replies.map((r) => r.status).sort()).toEqual([204, 412])
     expect(json(await put(root, PARKED, 'x', 'none')).error).toBe('changed')
+  })
+
+  it('refuses a parked layer with no version, so it is never replaced unseen', async () => {
+    const dir = project()
+    const root = await open(dir)
+    const first = await put(root, PARKED, 'notes')
+    expect(first.status).toBe(400)
+    expect(json(first)).toEqual({ error: 'bad-request' })
+    expect(existsSync(keptOf(dir))).toBe(false)
+    await put(root, PARKED, 'notes', 'none')
+    expect((await put(root, PARKED, 'other')).status).toBe(400)
+    expect(readFileSync(join(dir, '.anatomy', PARKED), 'utf8')).toBe('notes')
+  })
+
+  it('looks again at a copy just before it writes it, because another program takes no part in the queue', async () => {
+    const dir = project()
+    const root = await open(dir)
+    // The .gitignore is there, so the next temporary file is the one of the copy.
+    await put(root, PARKED, 'x', 'none')
+    const file = join(dir, '.anatomy', copyName('one'))
+    failWrite(async (bytes, write) => {
+      await write(bytes)
+      writeFileSync(file, 'from a sync service')
+    })
+    const reply = await put(root, copyName('one'), 'one')
+    expect(reply.status).toBe(409)
+    expect(json(reply)).toEqual({ error: 'other-copy' })
+    expect(readFileSync(file, 'utf8')).toBe('from a sync service')
   })
 
   it('refuses a copy whose name does not match its body, and writes nothing', async () => {
@@ -1343,7 +1671,7 @@ describe('rule: the kept folder', () => {
       for (const reply of [
         await call('GET', `${BRIDGE}/file?${query(root, PARKED)}`),
         await call('GET', `${BRIDGE}/stat?${query(root, PARKED)}`),
-        await put(root, PARKED, 'owned'),
+        await put(root, PARKED, 'owned', sha('SECRET')),
         await put(root, PARKED, 'owned', 'none'),
         await put(root, copyName('owned'), 'owned'),
         await remove(root, PARKED, sha('SECRET')),
@@ -1372,7 +1700,7 @@ describe('rule: the kept folder', () => {
       const root = await open(dir)
       for (const reply of [
         await call('GET', `${BRIDGE}/file?${query(root, PARKED)}`),
-        await put(root, PARKED, 'owned'),
+        await put(root, PARKED, 'owned', 'none'),
         await put(root, PARKED, 'owned', sha('SECRET')),
         await put(root, copyName('owned'), 'owned'),
         await remove(root, PARKED, sha('SECRET')),
@@ -1384,7 +1712,7 @@ describe('rule: the kept folder', () => {
       const other = project()
       mkdirSync(keptOf(other))
       link(secret, join(keptOf(other), '.gitignore'))
-      expect((await put(await open(other), PARKED, 'x')).status).toBe(403)
+      expect((await put(await open(other), PARKED, 'x', 'none')).status).toBe(403)
       expect(listing(keptOf(other))).toEqual(['.gitignore'])
       rmSync(dir, { recursive: true })
       rmSync(other, { recursive: true })
@@ -1410,7 +1738,7 @@ describe('rule: the kept folder', () => {
     const dir = project()
     const root = await open(dir)
     for (let round = 0; round < 10; round++) {
-      await put(root, PARKED, 'old')
+      await put(root, PARKED, 'old', round === 0 || !existsSync(join(dir, '.anatomy', PARKED)) ? 'none' : sha('new'))
       const [write, removal] = await Promise.all([put(root, PARKED, 'new', sha('old')), remove(root, PARKED, sha('old'))])
       expect([write!.status, removal!.status]).toEqual(expect.arrayContaining([204, 412]))
       expect(existsSync(join(dir, '.anatomy', PARKED))).toBe(write!.status === 204)
