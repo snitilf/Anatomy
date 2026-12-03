@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
+import { emptyLayer, serializeLayer } from '../layer/model'
+import { StorageError } from '../workspace/db'
 import { FILES, type Folder } from '../workspace/folder'
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
 import { agentFiles, agentReadme, README_MARK } from './agentReadme'
@@ -746,6 +748,84 @@ describe('a layer file that changed while the page could not save', () => {
     heal()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
     expect(folder.files.has(FILES.layerBackup)).toBe(false)
+  })
+
+  /** A page whose next save keeps a backup and then waits in the write of the layer until `release`. */
+  async function hanging() {
+    const { folder, working, broken, tryAgain } = await failing()
+    const other = JSON.stringify({ written: 'by another tab' })
+    await working(FILES.layer, other)
+    broken.clear()
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text) => {
+      if (name === FILES.layer) await gate
+      return working(name, text)
+    })
+    tryAgain()
+    await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.stringContaining('Kept in the page')))
+    expect(folder.files.get(FILES.layerBackup)?.text).toBe(other)
+    expect(folder.files.get(FILES.layer)?.text).toBe(other)
+    return { folder, release }
+  }
+
+  it('is named by the notice while the save that follows the backup still waits', async () => {
+    const { folder, release } = await hanging()
+    await waitFor(() => expect(notice()).not.toBeNull())
+    release()
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+  })
+
+  it('is not named over a board that opened while the save waited, and the warnings of that board stay', async () => {
+    const { folder, release } = await hanging()
+    const next = JSON.parse(otherBoard) as { components: { lesson?: string }[] }
+    next.components[0]!.lesson = 'no-such-lesson'
+    act(() => {
+      openBoardFile(JSON.stringify(next), 'other.board.json')
+    })
+    const warning = () => screen.queryByText(/names the lesson "no-such-lesson"/)
+    await waitFor(() => expect(warning()).not.toBeNull())
+    expect(notice()).toBeNull()
+    release()
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+    // The new board is saved after the write that waited, so everything that write says was said by now.
+    await saved()
+    expect(notice()).toBeNull()
+    expect(warning()).not.toBeNull()
+  })
+
+  it.each([
+    ['folder', 'Not saved. Anatomy could not write to the folder.'],
+    ['stopped', 'Not saved. Anatomy stopped. Start it again.'],
+  ] as const)('a write that the folder refuses as "%s" says that in the alert', async (kind, message) => {
+    const { folder, tryAgain } = await failing()
+    vi.spyOn(folder, 'write').mockRejectedValue(new StorageError(kind, 'refused'))
+    tryAgain()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
+  })
+
+  it('is the file it opened when the first save fails, so the next save writes no backup', async () => {
+    const before = serializeLayer(emptyLayer((JSON.parse(refundRaw) as { id: string }).id))
+    const folder = repo({ [FILES.board]: refundRaw, [FILES.layer]: before })
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementation((name, text) => {
+      if (name === FILES.layer) return Promise.reject(new Error('disk full'))
+      return working(name, text)
+    })
+    app(memoryFolderAccess(folder))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await opened()
+    await addNote('Kept in the page')
+    await screen.findByRole('alert')
+    expect(folder.files.get(FILES.layer)?.text).toBe(before)
+    write.mockImplementation(working)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
+    await saved()
+    expect(folder.files.has(FILES.layerBackup)).toBe(false)
+    expect(notice()).toBeNull()
   })
 
   it('stays unsaved while the file cannot be read', async () => {

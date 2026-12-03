@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { refundBoard, urlShortenerBoard } from '../layer/testBoards'
 import { StorageError } from './db'
@@ -83,16 +83,23 @@ describe('opening the layer file', () => {
 })
 
 describe('saving the layer file', () => {
+  const say = vi.fn<(notice: string) => void>()
+  const said = () => say.mock.calls.flat()
+
+  beforeEach(() => {
+    say.mockReset()
+  })
+
   /** A folder whose file holds the layer at 1, and the state after a save of the layer at 2 that failed. */
   async function failed() {
     const folder = repo({ [FILES.layer]: serializeLayer(layerAt(1)) })
     const { state } = await openLayerFile(folder, board)
     const full = new Error('disk full')
     const write = vi.spyOn(folder, 'write').mockRejectedValueOnce(full)
-    const error = await failure(saveLayerFile(folder, board, state, layerAt(2)))
+    const error = await failure(saveLayerFile(folder, board, state, layerAt(2), say))
     write.mockRestore()
     expect(error.cause).toBe(full)
-    expect(error.notices).toEqual([])
+    expect(said()).toEqual([])
     expect(text(folder, FILES.layer)).toBe(serializeLayer(layerAt(1)))
     return { folder, state: error.state }
   }
@@ -111,11 +118,11 @@ describe('saving the layer file', () => {
     const { state } = await openLayerFile(folder, board)
     folder.files.set(FILES.layer, { text: 'by another tab', lastModified: 1 })
     const read = vi.spyOn(folder, 'read')
-    const saved = await saveLayerFile(folder, board, state, layerAt(1))
-    expect(saved.notices).toEqual([])
+    const saved = await saveLayerFile(folder, board, state, layerAt(1), say)
+    expect(said()).toEqual([])
     expect(saved.merged).toBeUndefined()
     expect(text(folder, FILES.layer)).toBe(serializeLayer(layerAt(1)))
-    await saveLayerFile(folder, board, saved.state, layerAt(2))
+    await saveLayerFile(folder, board, saved.state, layerAt(2), say)
     expect(text(folder, FILES.layer)).toBe(serializeLayer(layerAt(2)))
     expect(read).not.toHaveBeenCalled()
     expect(folder.files.has(FILES.layerBackup)).toBe(false)
@@ -126,15 +133,20 @@ describe('saving the layer file', () => {
     folder.files.set(FILES.layer, { text: 'by another tab', lastModified: 1 })
     const write = vi.spyOn(folder, 'write')
     const read = vi.spyOn(folder, 'read')
-    const saved = await saveLayerFile(folder, board, state, layerAt(2))
-    expect(saved.notices).toEqual([CHANGED])
+    const saved = await saveLayerFile(folder, board, state, layerAt(2), say)
+    expect(said()).toEqual([CHANGED])
+    // It is said once the copy is made, and before the layer is written.
+    const [backup, layer] = write.mock.invocationCallOrder
+    expect(say.mock.invocationCallOrder[0]).toBeGreaterThan(backup!)
+    expect(say.mock.invocationCallOrder[0]).toBeLessThan(layer!)
     expect(write.mock.calls.map(([name, written]) => [name, written])).toEqual([
       [FILES.layerBackup, 'by another tab'],
       [FILES.layer, serializeLayer(layerAt(2))],
     ])
     // The write is confirmed, so the next save does not look at the file.
     read.mockClear()
-    expect((await saveLayerFile(folder, board, saved.state, layerAt(3))).notices).toEqual([])
+    await saveLayerFile(folder, board, saved.state, layerAt(3), say)
+    expect(said()).toEqual([CHANGED])
     expect(read).not.toHaveBeenCalled()
     expect(text(folder, FILES.layerBackup)).toBe('by another tab')
   })
@@ -143,7 +155,8 @@ describe('saving the layer file', () => {
     for (const gone of [false, true]) {
       const { folder, state } = await failed()
       if (gone) folder.files.delete(FILES.layer)
-      expect((await saveLayerFile(folder, board, state, layerAt(2))).notices).toEqual([])
+      await saveLayerFile(folder, board, state, layerAt(2), say)
+      expect(said()).toEqual([])
       expect(text(folder, FILES.layer)).toBe(serializeLayer(layerAt(2)))
       expect(folder.files.has(FILES.layerBackup)).toBe(false)
     }
@@ -152,14 +165,15 @@ describe('saving the layer file', () => {
   it('compares with the text it last wrote, not only with the one it opened', async () => {
     const folder = repo({ [FILES.layer]: serializeLayer(layerAt(1)) })
     const { state } = await openLayerFile(folder, board)
-    const saved = await saveLayerFile(folder, board, state, layerAt(2))
+    const saved = await saveLayerFile(folder, board, state, layerAt(2), say)
     vi.spyOn(folder, 'write').mockRejectedValueOnce(new Error('disk full'))
-    const error = await failure(saveLayerFile(folder, board, saved.state, layerAt(3)))
-    expect((await saveLayerFile(folder, board, error.state, layerAt(3))).notices).toEqual([])
+    const error = await failure(saveLayerFile(folder, board, saved.state, layerAt(3), say))
+    await saveLayerFile(folder, board, error.state, layerAt(3), say)
+    expect(said()).toEqual([])
     expect(folder.files.has(FILES.layerBackup)).toBe(false)
   })
 
-  it('gives the notice with the error when the backup was written and the layer was not, and does not repeat either', async () => {
+  it('says the notice when the backup was written and the layer was not, and does not repeat either', async () => {
     const { folder, state } = await failed()
     folder.files.set(FILES.layer, { text: 'by another tab', lastModified: 1 })
     const working = folder.write.bind(folder)
@@ -167,12 +181,13 @@ describe('saving the layer file', () => {
       if (name === FILES.layer) return Promise.reject(new Error('disk full'))
       return working(name, written)
     })
-    const error = await failure(saveLayerFile(folder, board, state, layerAt(2)))
-    expect(error.notices).toEqual([CHANGED])
+    const error = await failure(saveLayerFile(folder, board, state, layerAt(2), say))
+    expect(said()).toEqual([CHANGED])
     expect(text(folder, FILES.layerBackup)).toBe('by another tab')
     write.mockReset().mockImplementation(working)
     write.mockClear()
-    expect((await saveLayerFile(folder, board, error.state, layerAt(2))).notices).toEqual([])
+    await saveLayerFile(folder, board, error.state, layerAt(2), say)
+    expect(said()).toEqual([CHANGED])
     expect(write.mock.calls.map(([name]) => name)).toEqual([FILES.layer])
   })
 
@@ -182,16 +197,18 @@ describe('saving the layer file', () => {
     const unreadable = new DOMException('no', 'NotReadableError')
     vi.spyOn(folder, 'read').mockRejectedValueOnce(unreadable)
     const problem = { name: 'StorageError', kind: 'folder', message: 'Anatomy could not write to the folder.' }
-    await expect(saveLayerFile(folder, board, state, layerAt(2))).rejects.toMatchObject({ ...problem, cause: unreadable })
+    await expect(saveLayerFile(folder, board, state, layerAt(2), say)).rejects.toMatchObject({ ...problem, cause: unreadable })
     const full = new Error('disk full')
     vi.spyOn(folder, 'write').mockRejectedValueOnce(full)
-    await expect(saveLayerFile(folder, board, state, layerAt(2))).rejects.toMatchObject({ ...problem, cause: full })
+    await expect(saveLayerFile(folder, board, state, layerAt(2), say)).rejects.toMatchObject({ ...problem, cause: full })
     // A problem the folder already put in words keeps them.
     const stopped = new StorageError('stopped', 'Anatomy stopped.')
     vi.spyOn(folder, 'read').mockRejectedValueOnce(stopped)
-    await expect(saveLayerFile(folder, board, state, layerAt(2))).rejects.toBe(stopped)
+    await expect(saveLayerFile(folder, board, state, layerAt(2), say)).rejects.toBe(stopped)
     expect(text(folder, FILES.layer)).toBe('by another tab')
-    expect((await saveLayerFile(folder, board, state, layerAt(2))).notices).toEqual([CHANGED])
+    expect(said()).toEqual([])
+    await saveLayerFile(folder, board, state, layerAt(2), say)
+    expect(said()).toEqual([CHANGED])
     expect(text(folder, FILES.layerBackup)).toBe('by another tab')
   })
 })
