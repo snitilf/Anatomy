@@ -5,7 +5,8 @@ import { center, contains, inflate, overlaps, type Point, type Rect } from '../l
 import { fingerprintValue } from '../layer/fingerprint'
 import { userItemsOf, type UserItem, type Layer, type Mark, type MarkEnd, type Note, type Sent } from '../layer/model'
 import { noteStatus } from '../layer/status'
-import { lineWithin, nearestOnLine, pointAlong, type Scene as MapScene } from '../whiteboard/geometry'
+import type { Scene as MapScene } from '../whiteboard/geometry'
+import { lineWithin, nearestOnLine, pointAlong } from '../whiteboard/nearLine'
 import type { ConnectionRef, Feedback, FeedbackItem, MissingRef, PartRef, Pointed, Ref, SkipReason, Snapshot } from './types'
 
 export interface FeedbackDraft {

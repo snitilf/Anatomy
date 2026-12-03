@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Mark } from '../layer/model'
-import { arrowEnds, attachAt, dragBox, lineWithin, markBounds, nearestOnLine, pointAlong, rectExit, sameEnd, translateMark, type Scene } from './geometry'
+import { arrowEnds, attachAt, dragBox, markBounds, rectExit, sameEnd, translateMark, type Scene } from './geometry'
+import { lineWithin, nearestOnLine, pointAlong } from './nearLine'
 
 const iso = '2026-01-01T00:00:00.000Z'
 const scene: Scene = {
