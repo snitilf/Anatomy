@@ -1,6 +1,9 @@
 // Serves the built app in the `dist` folder next to this file, on this computer only.
 // Start it with `node serve.mjs`, or `node serve.mjs 4200` for another port.
 // It has no packages to install and makes no request of its own.
+// With `--background` it stops when it is idle and when the command asks it to (ADR 0011).
+import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { dirname, extname, join, resolve, sep } from 'node:path'
@@ -9,7 +12,13 @@ import { createBridge, isOwnHost } from './bridge.mjs'
 
 const HOST = '127.0.0.1'
 const DEFAULT_PORT = 4173
-const folder = join(dirname(fileURLToPath(import.meta.url)), 'dist')
+const STOP_PATH = '/__anatomy/stop'
+/** The exit code that tells a launcher that the port is in use. */
+const PORT_IN_USE = 3
+/** The longest time that a server which stops waits for the requests that run. */
+const STOP_LIMIT_MS = 3000
+const here = dirname(fileURLToPath(import.meta.url))
+const folder = join(here, 'dist')
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -45,16 +54,112 @@ function fileFor(rawUrl) {
   return resolve(folder, file).startsWith(folder + sep) ? file : undefined
 }
 
+const background = process.argv.includes('--background')
+const instance = randomBytes(16).toString('hex')
+const stopKey = randomBytes(16).toString('hex')
+/** Where `fail` writes besides the terminal, once there is a place. A background server has no terminal. */
+let log
+const app = await appData()
 // One bridge per server run. It answers the page that this server serves, and nothing else (see bridge.mjs).
-const bridge = createBridge()
+const bridge = createBridge({ tickets: app?.tickets })
+/** Counts the time with no request. Only a server that the command started in the background stops by itself. */
+let idle
+/** The bridge requests that run. One of them may be a save that still writes after its client is gone, so a connection is no measure of it. */
+const jobs = new Set()
+/** Set once the server stops. */
+let stopping
+
+/**
+ * The app data folder, with the launch tickets and the state file of this server.
+ * A server in a terminal also runs without it: in a folder that holds only this file and the bridge, and when the folder cannot be made.
+ */
+async function appData() {
+  if (!existsSync(join(here, 'lifecycle.mjs'))) {
+    if (background) fail('The files for a background server are missing.')
+    return undefined
+  }
+  const [{ home, ensurePrivateFolder }, { ticketStore }, lifecycle] = await Promise.all([
+    import('./home.mjs'),
+    import('./tickets.mjs'),
+    import('./lifecycle.mjs'),
+  ])
+  const dir = home()
+  try {
+    await ensurePrivateFolder(dir)
+  } catch (error) {
+    if (background) fail(error.message)
+    return undefined
+  }
+  if (background) {
+    log = (text) => lifecycle.logError(dir, text)
+    process.on('uncaughtExceptionMonitor', (error) => log(error?.stack ?? String(error)))
+  }
+  return { dir, tickets: ticketStore(dir), ...lifecycle }
+}
+
+function fail(message, code = 1) {
+  log?.(message)
+  console.error(message)
+  process.exit(code)
+}
+
+/** Answers the request that stops a background server. Anything else on its path is refused. */
+async function answerStop(req, res) {
+  req.resume()
+  if (req.method !== 'POST') {
+    res.writeHead(405, { allow: 'POST' }).end('Method not allowed')
+  } else if (!app?.mayStop(req, stopKey)) {
+    res.writeHead(403).end('Forbidden')
+  } else if (!background) {
+    // Someone works with a server in a terminal. It stops there.
+    res.writeHead(409).end('This server runs in a terminal.')
+  } else {
+    // At the answer the state is gone and the port is free, so a new server can start at once.
+    await stop()
+    res.writeHead(204, { connection: 'close' }).end()
+  }
+}
+
+/** Takes no new request, lets the ones that run finish, up to the time limit, and ends the process. */
+function stop() {
+  stopping ??= end()
+  return stopping
+}
+
+async function end() {
+  idle?.end()
+  await app.clearState(app.dir, instance)
+  server.close(() => void Promise.allSettled(jobs).then(() => process.exit(0)))
+  setTimeout(() => process.exit(0), STOP_LIMIT_MS)
+}
+
+/** Lets the bridge answer, and holds the end of the server until it is done. */
+async function answerBridge(req, res) {
+  const job = bridge.handle(req, res)
+  jobs.add(job)
+  try {
+    return await job
+  } finally {
+    jobs.delete(job)
+  }
+}
 
 const server = createServer(async (req, res) => {
+  // It tells a launcher that this is the server of the state file. It is not a secret.
+  res.setHeader('x-anatomy-instance', instance)
+  // While the server stops, a connection that finished its request must not hold it.
+  res.once('close', () => stopping && setImmediate(() => server.closeIdleConnections()))
   // A page of another host name that points to 127.0.0.1 (DNS rebinding) gets nothing, so it never reads the token in the page.
   if (!isOwnHost(req)) {
     res.writeHead(403).end('Forbidden')
     return
   }
-  if (await bridge.handle(req, res)) return
+  idle?.seen()
+  if ((req.url ?? '').split('?', 1)[0] === STOP_PATH) {
+    await answerStop(req, res)
+    return
+  }
+  if (await answerBridge(req, res)) return
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { allow: 'GET, HEAD' }).end('Method not allowed')
     return
@@ -88,21 +193,54 @@ const server = createServer(async (req, res) => {
   )
 })
 
-const requested = process.argv[2]
+const requested = process.argv.slice(2).find((word) => word !== '--background')
 const port = requested === undefined ? DEFAULT_PORT : /^\d+$/.test(requested) ? Number(requested) : Number.NaN
 if (!Number.isInteger(port) || port < 0 || port > 65535) {
-  console.error(`"${requested}" is not a port. Use a number from 0 to 65535, for example: node serve.mjs 4200`)
-  process.exit(1)
+  fail(`"${requested}" is not a port. Use a number from 0 to 65535, for example: node serve.mjs 4200`)
 }
 
 server.once('error', (error) => {
-  console.error(
-    error.code === 'EADDRINUSE' ? `Port ${port} is in use. Try another one, for example: node serve.mjs ${port === 65535 ? 4200 : port + 1}` : error.message,
-  )
-  process.exit(1)
+  if (error.code !== 'EADDRINUSE') fail(error.message)
+  fail(`Port ${port} is in use. Try another one, for example: node serve.mjs ${port === 65535 ? 4200 : port + 1}`, PORT_IN_USE)
 })
-server.listen(port, HOST, () => {
+
+/** Writes the state file, so a launcher finds this server. */
+async function record(bound) {
+  const known = await app.readState(app.dir)
+  // The command looks for one server. A server in a terminal on another port does not take its place.
+  if (!background && bound !== DEFAULT_PORT && known && known.port !== bound) return
+  const version = await app.versionIn(here)
+  await app.writeState(app.dir, { port: bound, instance, pid: process.pid, version, stopKey, background, startedAt: new Date().toISOString() })
+}
+
+server.listen(port, HOST, async () => {
   const { port: bound } = server.address()
+  if (app) {
+    // Old files that cannot be removed are no reason not to run.
+    await Promise.allSettled([app.tickets.sweep(), app.sweepState(app.dir)])
+    try {
+      await record(bound)
+    } catch (error) {
+      if (background) fail(error.message)
+    }
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      if (background) {
+        // A system that shuts down sends a signal, and a save that runs must not be lost.
+        process.on(signal, () => void stop())
+        continue
+      }
+      // In a terminal the state goes first, and then the signal ends the process as it did before.
+      process.once(signal, async () => {
+        await app.clearState(app.dir, instance)
+        process.kill(process.pid, signal)
+      })
+    }
+    if (background)
+      idle = app.watchIdle(
+        () => void stop(),
+        () => jobs.size > 0,
+      )
+  }
   console.log(`Anatomy is running at http://${HOST}:${bound}`)
-  console.log('Press Ctrl+C to stop.')
+  if (!background) console.log('Press Ctrl+C to stop.')
 })
