@@ -382,6 +382,13 @@ export async function saveLayerFile(
   /** The layer that a version of the file was made from, when this page made it. */
   const origin = (of: FileVersion) => (state.parked?.version === of ? state.parked.base : state.tried?.find((t) => t.version === of)?.layer)
 
+  /** True when nobody has brought back what this page parked, so the layer that is in place was not made from it. */
+  const waits = async () => {
+    if (!state.parked) return false
+    const there = await readText(folder, parkedFile(board.id)).catch(() => state.parked)
+    return there?.version === state.parked.version
+  }
+
   const parkMine = async () => {
     const file = parkedFile(board.id)
     const there = await look(folder, file, board)
@@ -396,8 +403,12 @@ export async function saveLayerFile(
     let found = state.blocked || state.toPark ? await read() : undefined
     if (state.toPark && found) {
       // Whoever replaced the layer of the other board saw it, so it is not this page's to park.
-      if (found.version !== state.toPark.version) delete state.toPark
-      else found = undefined
+      if (found.version === state.toPark.version) found = undefined
+      else {
+        delete state.toPark
+        // That layer may come back as the same text, and nothing would park it then.
+        state.version = null
+      }
     }
     for (let round = 1; ; round++) {
       let changed: FileChangedError | undefined
@@ -433,7 +444,8 @@ export async function saveLayerFile(
       found ??= await read()
       ;({ version } = found)
       if (found.kind === 'layer') {
-        if (await take(found, origin(found.version) ?? base)) base = found.layer
+        const shared = origin(found.version) ?? ((await waits()) ? undefined : base)
+        if (await take(found, shared)) base = found.layer
       } else if (found.kind === 'bad') {
         await keepFound(found.text, SAY.unreadable)
       } else if (found.kind === 'other') {
