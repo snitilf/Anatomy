@@ -416,7 +416,7 @@ test.describe('the watched folder', () => {
   test('the Overview names the watched file in its facts, on one line', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, REFUND)
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview').locator('header').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
   })
 

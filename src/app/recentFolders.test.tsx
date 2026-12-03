@@ -11,6 +11,7 @@ import { AppStoreProvider } from './AppStoreProvider'
 import { press } from '../test/press'
 import { Shell } from './Shell'
 import { WorkspaceProvider } from './workspace'
+import { boardMenu } from '../test/boardMenu'
 
 const refund = JSON.parse(refundRaw) as Board
 const shop = JSON.parse(shopRaw) as Board
@@ -238,7 +239,7 @@ describe('a recent folder opened while notes are not saved', () => {
     fireEvent.click(notes.getByRole('button', { name: 'Add' }))
     await screen.findByRole('alert')
     // The menu of the open board lists the same folders.
-    press(screen.getByRole('button', { name: open.name }))
+    press(boardMenu())
     fireEvent.click(await screen.findByRole('button', { name: 'Open blog' }))
     await waitFor(() => expect(asks()).not.toBeNull(), { timeout: 4000 })
     fireEvent.click(within(asks()!).getByRole('button', { name: 'Stay' }))
@@ -278,7 +279,7 @@ describe('a recent folder that is gone, chosen in the Open menu over a board', (
     page({ picked: open, list: found.list })
     fireEvent.click(await main().findByRole('button', { name: 'Open folder' }))
     await screen.findAllByRole('heading', { name: refund.title })
-    press(screen.getByRole('button', { name: open.name }))
+    press(boardMenu())
     fireEvent.click(await screen.findByRole('button', { name: 'Open blog' }))
     expect(await screen.findByText('Anatomy could not find the folder blog.')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { name: refund.title })).not.toHaveLength(0)

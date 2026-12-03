@@ -34,7 +34,7 @@ test('with nothing selected the menu has no group named for a selection', async 
 test('a line has no Add link, and its name heads the group', async ({ page }) => {
   await open(page, REFUND)
   await pickConnection(page, 'proposes a payout')
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="location"]')).toHaveText('proposes a payout')
+  await expect(page.getByRole('navigation', { name: 'Selection' }).locator('[aria-current="location"]')).toHaveText('proposes a payout')
   await page.keyboard.press('ControlOrMeta+k')
   const first = menu(page).locator('[cmdk-group]').first()
   await expect(first.locator('[cmdk-group-heading]')).toHaveText('proposes a payout')
@@ -106,5 +106,5 @@ test('a walk command from the menu moves the selection', async ({ page }) => {
   await menu(page)
     .getByRole('option', { name: /^Go to target/ })
     .click()
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="location"]')).toHaveText('Payout preview')
+  await expect(page.getByRole('navigation', { name: 'Selection' }).locator('[aria-current="location"]')).toHaveText('Payout preview')
 })

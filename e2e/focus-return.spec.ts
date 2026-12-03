@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder, settleMap, viewport, writeStandInFile, type FolderFile } from './helpers.ts'
+import { open, openStandInFolder, settleMap, showSidebar, viewport, writeStandInFile, type FolderFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/url-shortener.board.json'
 
@@ -64,7 +64,8 @@ test.describe('Escape in the note box', () => {
   test('goes to the heading of the sidebar beside the Overview', async ({ page }) => {
     await open(page, BOARD)
     await settleMap(page)
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+    await showSidebar(page)
     const overview = page.getByTestId('overview')
     await overview.locator('[data-row^="part:"]').first().click()
     await noteBox(page).click()
@@ -131,7 +132,7 @@ test.describe('Dismiss on a notice', () => {
 
   test('on the Overview goes to the page', async ({ page }) => {
     const board = (await openStandInFolder(page, BOARD)) as FolderFile & { revision: number }
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     const overview = page.getByTestId('overview')
     await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
     await breakFile(page, board)

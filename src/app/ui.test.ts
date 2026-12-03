@@ -143,14 +143,11 @@ describe('the sidebar on the Overview', () => {
     expect(ui.store.getState().sidebar.open).toBe(true)
   })
 
-  it('opens for a selection and goes with it, unless the toggle opened it', () => {
+  it('opens and closes on its own state, and leaves the Map choice alone', () => {
     const ui = toOverview()
     ui.setSidebarOpen(true)
     expect(ui.store.getState().overviewSidebar).toBe(true)
-    expect(ui.store.getState().overviewPinned).toBe(false)
     ui.setSidebarOpen(false)
     expect(ui.store.getState().overviewSidebar).toBe(false)
-    ui.toggleSidebar()
-    expect(ui.store.getState().overviewPinned).toBe(true)
   })
 })

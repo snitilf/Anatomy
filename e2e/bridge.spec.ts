@@ -173,10 +173,7 @@ test.describe('a server that restarted', () => {
       const response = await route.fetch()
       return route.fulfill({ response, body: (await response.text()).replace(token, NEXT) })
     })
-    return {
-      stop: () => void (run = 'stopped'),
-      restart: () => void (run = 'second'),
-    }
+    return { stop: () => void (run = 'stopped'), restart: () => void (run = 'second') }
   }
 
   async function withServer(page: Page, testInfo: TestInfo) {
@@ -223,13 +220,18 @@ test.describe('a server that restarted', () => {
     await addNote(page, 'BRAVO while stopped')
     await expect(notSaved(page)).toBeVisible()
     await page.setViewportSize({ width: 1024, height: 768 })
-    const trail = page.getByRole('navigation', { name: 'Breadcrumb' })
-    await expect(trail.getByText('URL shortener: create and open a short link')).toBeHidden()
-    const left = (await trail.boundingBox())!
+    const bar = page.getByRole('banner')
+    const name = bar.locator('[data-board-menu]')
+    const left = (await name.boundingBox())!
     const right = (await notSaved(page).boundingBox())!
+    const search = (await bar.getByRole('button', { name: 'Search' }).boundingBox())!
+    // The notice has its own room: after the places, before Search, and the bar does not scroll.
     expect(left.x + left.width).toBeLessThanOrEqual(right.x)
+    expect(right.x + right.width).toBeLessThanOrEqual(search.x)
+    expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     run.restart()
-    await expect(trail.getByText('URL shortener: create and open a short link')).toBeVisible()
+    await expect(notSaved(page)).toBeHidden()
+    await expect(name).toContainText('URL shortener: create and open a short link')
   })
 
   test('a page that closes with unsaved work asks first', async ({ page }, testInfo) => {

@@ -38,7 +38,12 @@ async function boxes(page: Page): Promise<Box[]> {
       .filter((el) => el.getBoundingClientRect().width > 0)
       .map((el) => {
         const r = el.getBoundingClientRect()
-        const name = el.getAttribute('aria-label') ?? el.getAttribute('data-place') ?? (el.hasAttribute('data-board-menu') ? 'board' : (el.textContent ?? '').trim().slice(0, 20))
+        // The sidebar button says Hide or Show by where the page is, and it is the same button.
+        const name = (
+          el.getAttribute('aria-label') ??
+          el.getAttribute('data-place') ??
+          (el.hasAttribute('data-board-menu') ? 'board' : (el.textContent ?? '').trim().slice(0, 20))
+        ).replace(/^(Hide|Show) sidebar$/, 'sidebar')
         return { name, x: r.x, y: r.y, width: r.width, height: r.height }
       })
   })
@@ -55,7 +60,8 @@ async function overlaps(page: Page): Promise<string[]> {
   const found: string[] = []
   for (const [i, a] of all.entries())
     for (const b of all.slice(i + 1))
-      if (a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5) found.push(`${a.name} and ${b.name}`)
+      if (a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5)
+        found.push(`${a.name} and ${b.name}`)
   return found
 }
 
@@ -67,7 +73,7 @@ async function select(page: Page) {
 test('the bar lists the board name, Map and Overview, then Search, Send, the sidebar, the shortcuts and the settings, in that order', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
-  const names = ['board', 'Map', 'Overview', 'Search', 'Send to agent', 'Hide sidebar', 'Keyboard shortcuts', 'Settings']
+  const names = ['board', 'map', 'overview', 'Search', 'Send to agent', 'sidebar', 'Keyboard shortcuts', 'Settings']
   const found = await boxes(page)
   const order = names.map((n) => found.find((b) => b.name.startsWith(n) || b.name === n))
   for (const [i, box] of order.entries()) expect(box, `${names[i]} is in the bar`).toBeDefined()
@@ -99,7 +105,9 @@ for (const size of SIZES) {
   })
 }
 
-test('the bar folds in one order as the window narrows: the word Search, its key cap, the selection, then the labels of the places, and none of it overlaps', async ({ page }) => {
+test('the bar folds in one order as the window narrows: the word Search, its key cap, the selection, then the labels of the places, and none of it overlaps', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1600, height: 800 })
   await open(page, REFUND)
   await select(page)
@@ -124,12 +132,17 @@ test('the bar folds in one order as the window narrows: the word Search, its key
   }
   const ranks = ['', 'word', 'keys', 'trail', 'labels']
   const seen = stages.map((s) => ranks.indexOf(s))
-  expect(seen.every((r) => r >= 0), `known stages: ${stages.join(', ')}`).toBe(true)
+  expect(
+    seen.every((r) => r >= 0),
+    `known stages: ${stages.join(', ')}`,
+  ).toBe(true)
   expect(seen).toEqual([...seen].sort((a, b) => a - b))
   expect(stages.at(-1), 'the narrowest window folds furthest').not.toBe('')
 })
 
-test('a selected part shows its group and name beside the places, with a way back to the board, and clearing keeps the focus in the bar family', async ({ page }) => {
+test('a selected part shows its group and name beside the places, with a way back to the board, and clearing keeps the focus in the bar family', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
   await expect(page.getByRole('navigation', { name: 'Selection' })).toHaveCount(0)
@@ -143,7 +156,7 @@ test('a selected part shows its group and name beside the places, with a way bac
 
 test('a very long board name is cut, and every other control stays in the window', async ({ page }, testInfo) => {
   const board = JSON.parse(await readFile(REFUND, 'utf8')) as { title: string }
-  board.title = 'A very long name for one board that goes on and on, much further than any bar can hold on one line, to see where it is cut'
+  board.title = 'A very long name for one board that goes on and on, much further than any bar can hold on one line, to see it cut'
   const file = testInfo.outputPath('long.board.json')
   await writeFile(file, JSON.stringify(board))
   for (const size of [SIZES[0], SIZES[3], SIZES[4]]) {
@@ -151,14 +164,19 @@ test('a very long board name is cut, and every other control stays in the window
     await open(page, file)
     await settleBar(page)
     const name = page.locator('[data-board-menu]')
-    const cut = await name.locator('span').first().evaluate((el) => el.scrollWidth > el.clientWidth)
+    const cut = await name
+      .locator('span')
+      .first()
+      .evaluate((el) => el.scrollWidth > el.clientWidth)
     expect(cut, `${size.width}: the name is cut`).toBe(true)
     for (const b of await boxes(page)) expect(b.x + b.width, `${size.width}: ${b.name} is in the window`).toBeLessThanOrEqual(size.width + 0.5)
     expect(await overlaps(page)).toEqual([])
   }
 })
 
-test('the keys agree with the bar: G O and G M move the lit place, ] moves the sidebar, ? and Mod+K open their sheets, and each is in the command menu', async ({ page }) => {
+test('the keys agree with the bar: G O and G M move the lit place, ] moves the sidebar, ? and Mod+K open their sheets, and each is in the command menu', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
   await page.keyboard.press('g')
@@ -180,7 +198,9 @@ test('the keys agree with the bar: G O and G M move the lit place, ] moves the s
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
   await page.keyboard.press('Escape')
 
-  await bar(page).getByRole('button', { name: /^Search/ }).click()
+  await bar(page)
+    .getByRole('button', { name: /^Search/ })
+    .click()
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   await expect(menu).toBeVisible()
   // Each action of the bar is a command, found by the words of its button.
@@ -220,7 +240,12 @@ async function ring(el: Locator) {
     const s = getComputedStyle(node)
     const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0
     const shadow = s.boxShadow !== 'none' && !/^rgba?\(0, 0, 0, 0\)/.test(s.boxShadow)
-    return { outline, shadow, tag: node.tagName.toLowerCase(), name: node.getAttribute('aria-label') ?? node.getAttribute('name') ?? node.textContent?.slice(0, 20) ?? '' }
+    return {
+      outline,
+      shadow,
+      tag: node.tagName.toLowerCase(),
+      name: node.getAttribute('aria-label') ?? node.getAttribute('name') ?? node.textContent?.slice(0, 20) ?? '',
+    }
   })
 }
 
@@ -237,13 +262,16 @@ test.describe('no dialog shows a focus ring on the field it focuses at open', ()
       name: 'the shortcuts',
       title: 'Keyboard shortcuts',
       byPointer: (page) => bar(page).getByRole('button', { name: 'Keyboard shortcuts' }).click(),
-      byKeyboard: async (page) => void (await page.keyboard.press('Shift+?')),
+      byKeyboard: (page) => page.keyboard.press('Shift+?'),
     },
     {
       name: 'the command menu',
       title: 'Command menu',
-      byPointer: (page) => bar(page).getByRole('button', { name: /^Search/ }).click(),
-      byKeyboard: async (page) => void (await page.keyboard.press('ControlOrMeta+k')),
+      byPointer: (page) =>
+        bar(page)
+          .getByRole('button', { name: /^Search/ })
+          .click(),
+      byKeyboard: (page) => page.keyboard.press('ControlOrMeta+k'),
     },
   ]
 

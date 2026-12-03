@@ -9,6 +9,7 @@ import { openConnection, openPart } from './test/openOnMap'
 import { openBoardFile } from './test/openFile'
 import { press } from './test/press'
 import { mapLoaded } from './test/mapLoaded'
+import { boardMenu } from './test/boardMenu'
 
 async function loadRefund() {
   openBoardFile(refundRaw, 'refund-approval.board.json')
@@ -62,15 +63,15 @@ describe('App', () => {
     expect(panel.getByText('Covers')).toBeInTheDocument()
     expect(panel.queryByText('Open items')).not.toBeInTheDocument()
     expect(panel.getByRole('region', { name: 'Start here' })).toBeInTheDocument()
-    // The crumb names where the board came from.
-    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Example' })).toBeInTheDocument()
+    // The name of the board says where it came from.
+    expect(boardMenu()).toHaveAttribute('aria-description', 'From Example')
   })
 
   it('opens the Overview page on the goal, the facts, Needs you when it has content, and the tabs over the parts', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: /^How the Claude Code harness works$/ }))
     await screen.findByTestId('inspector')
-    press(screen.getByRole('tab', { name: 'Overview' }))
+    press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
     const goal = page.getByRole('heading', { level: 1 }).nextElementSibling!
     const tabs = page.getByRole('tablist', { name: 'Overview' })
@@ -102,8 +103,9 @@ describe('App', () => {
     render(<App />)
     await loadRefund()
     const part = refund.components.find((c) => c.explanation && c.source.kind !== 'agent-explanation')!
-    const panel = screen.getByTestId('inspector')
     await openPart(part.label)
+    // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
+    const panel = screen.getByTestId('inspector')
     expect(within(panel).getByRole('heading', { name: part.label })).toBeInTheDocument()
     expect(within(panel).getByText(SOURCE_LABEL[part.source.kind])).toBeInTheDocument()
     expect(within(panel).getByText('Explanation')).toBeInTheDocument()
@@ -114,8 +116,9 @@ describe('App', () => {
     render(<App />)
     await loadRefund()
     const part = refund.components.find((c) => c.source.kind === 'agent-explanation')!
-    const panel = screen.getByTestId('inspector')
     await openPart(part.label)
+    // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
+    const panel = screen.getByTestId('inspector')
     expect(within(panel).getByRole('heading', { name: part.label })).toBeInTheDocument()
     const source = panel.querySelector('[data-source="agent-explanation"]')!
     expect(source).toHaveTextContent(SOURCE_LABEL['agent-explanation'])
@@ -145,9 +148,10 @@ describe('App', () => {
   it('returns to the overview when Escape is pressed', async () => {
     render(<App />)
     await loadRefund()
-    const panel = screen.getByTestId('inspector')
     const first = refund.components[0]!
     await openPart(first.label)
+    // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
+    const panel = screen.getByTestId('inspector')
     expect(within(panel).getByRole('heading', { name: first.label })).toBeInTheDocument()
     key('Escape', {}, panel)
     expect(within(panel).getByRole('heading', { name: refund.title })).toBeInTheDocument()
@@ -174,7 +178,7 @@ describe('App', () => {
     const title = (JSON.parse(shortenerRaw) as { title: string }).title
     await waitFor(() => expect(within(screen.getByTestId('inspector')).getByRole('heading', { name: title })).toBeInTheDocument())
     expect(screen.queryByText('was not opened')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Local file' })).toBeInTheDocument()
+    expect(boardMenu()).toHaveAttribute('aria-description', 'From Local file')
   })
 
   it('opens every way to open a board from the folder crumb, and Escape closes it', async () => {
@@ -184,7 +188,7 @@ describe('App', () => {
     // Export, Open, and the help icon left the top bar.
     expect(header.queryByRole('button', { name: /Export/ })).not.toBeInTheDocument()
     expect(header.queryByRole('button', { name: 'How to make a board' })).not.toBeInTheDocument()
-    const trigger = header.getByRole('button', { name: 'Local file' })
+    const trigger = boardMenu()
     press(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const panel = within(await screen.findByRole('dialog', { name: 'Open' }))
@@ -200,7 +204,7 @@ describe('App', () => {
   it('opens another example from the Open popover', async () => {
     render(<App />)
     await loadRefund()
-    press(within(screen.getByRole('banner')).getByRole('button', { name: 'Local file' }))
+    press(boardMenu())
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: /^Anatomy itself$/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     // The example loads on demand, so the board changes a moment after the popover closes.

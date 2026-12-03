@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { ariaShortcut } from '../commands/keys'
@@ -7,7 +7,7 @@ import { COMMANDS } from '../commands/list'
 import { mapLoaded } from '../test/mapLoaded'
 import { openBoardFile } from '../test/openFile'
 import { press } from '../test/press'
-import { BAR_COMMANDS } from './TopBar'
+import { BAR_COMMANDS } from './barCommands'
 
 async function loadRefund() {
   render(<App />)
@@ -20,13 +20,20 @@ async function loadRefund() {
 const place = (name: 'Map' | 'Overview') => within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name })
 
 describe('the top bar', () => {
+  // The place of a board is kept per browser, so each test starts on the Map.
+  beforeEach(() => {
+    localStorage.clear()
+    window.history.replaceState(null, '', '/')
+  })
+
   it('holds the board name, the two places, Search, Send, the sidebar, the shortcuts and the settings, in that order', async () => {
     const bar = await loadRefund()
-    const names = ['Refund approval', 'Map', 'Overview', /^Search/, /^Send/, 'Hide sidebar', 'Keyboard shortcuts', 'Settings']
+    const names = [/^Refund approval/, 'Map', 'Overview', /^Search/, /^Send/, 'Hide sidebar', 'Keyboard shortcuts', 'Settings']
     const found = names.map((name) => bar.getByRole('button', { name }))
     for (const [i, el] of found.entries()) {
       const next = found[i + 1]
-      if (next) expect(el.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING, `${String(names[i])} comes before ${String(names[i + 1])}`).toBeTruthy()
+      if (next)
+        expect(el.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING, `${String(names[i])} comes before ${String(names[i + 1])}`).toBeTruthy()
     }
   })
 
@@ -43,18 +50,18 @@ describe('the top bar', () => {
 
   it('keeps its words and its order on the Overview: the bar has no second row and no view-only control', async () => {
     const bar = await loadRefund()
-    const before = bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    // The sidebar button says Hide or Show by where the page is, and it is the same button.
+    const names = (scope: { getAllByRole: (role: string) => HTMLElement[] }) =>
+      scope.getAllByRole('button').map((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/^(Hide|Show) sidebar$/, 'sidebar'))
+    const before = names(bar)
     press(place('Overview'))
     await screen.findByTestId('overview')
-    const after = within(screen.getByRole('banner'))
-      .getAllByRole('button')
-      .map((b) => b.getAttribute('aria-label') ?? b.textContent)
-    expect(after).toEqual(before)
+    expect(names(within(document.querySelector<HTMLElement>('[data-top-bar]')!))).toEqual(before)
   })
 
   it('names the heading of the board for a screen reader on the Map, where the page has none of its own', async () => {
     await loadRefund()
-    expect(screen.getByRole('heading', { level: 1, name: 'Refund approval' })).toHaveClass('sr-only')
+    expect(screen.getByRole('heading', { level: 1, name: /^Refund approval/ })).toHaveClass('sr-only')
   })
 
   it('shows the key of Search and of the shortcuts the way the command has it', async () => {

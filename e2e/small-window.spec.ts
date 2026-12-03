@@ -63,7 +63,7 @@ for (const size of SMALL) {
     await expect(page.getByTestId('inspector')).toHaveAttribute('data-open', 'true')
     await expectNoSideScroll(page, 'the map with the drawer')
 
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview')).toBeVisible()
     await expectNoSideScroll(page, 'the Overview')
 

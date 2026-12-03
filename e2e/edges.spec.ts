@@ -77,11 +77,11 @@ test('the first-run hint gives its words 12px of air past the border, and even a
   expect(Math.abs(text.top - hintBox.top - (hintBox.bottom - text.bottom)), 'the hint words top inset vs bottom inset').toBeLessThanOrEqual(1)
 })
 
-test('the breadcrumb slash sits at the base type size', async ({ page }) => {
+test('the slash of the selection trail sits at the base type size', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, EXAMPLE)
   await pickPart(page, 'agent-loop')
-  const slash = page.getByRole('navigation', { name: 'Breadcrumb' }).locator('span[aria-hidden="true"]').first()
+  const slash = page.getByRole('navigation', { name: 'Selection' }).locator('span[aria-hidden="true"]').nth(1)
   await expect(slash).toBeVisible()
   expect(await slash.evaluate((el) => getComputedStyle(el).fontSize)).toBe('13px')
 })
@@ -146,7 +146,7 @@ test('under reduced motion the hint and a focused row sit at their end states at
 test('the Open menu rows keep one lead, with every row icon drawn at the size of the others', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, EXAMPLE)
-  await page.getByRole('button', { name: 'Local file' }).click()
+  await page.getByRole('banner').locator('[data-board-menu]').click()
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu).toBeVisible()
   // The popover scales in, so measure once it stands still.

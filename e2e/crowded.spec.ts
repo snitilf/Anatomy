@@ -387,7 +387,7 @@ test.describe('the map says which view its first frame chose', () => {
   test('a board the reader left on the Overview opens on it, marked before the map is ever in front', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, SIXTY)
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview')).toBeVisible()
     await page.goto('/')
     await page.getByLabel('Board file').setInputFiles(SIXTY)

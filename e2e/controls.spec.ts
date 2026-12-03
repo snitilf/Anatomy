@@ -72,10 +72,7 @@ const LATER: { until: string; reason: string; match: (p: Probe) => boolean }[] =
  * The lesson dialog's drafting-table buttons keep their purposeful drafting-table style.
  */
 const ALLOWED_EXCEPTIONS: { reason: string; match: (p: Probe) => boolean }[] = [
-  {
-    reason: 'the lesson dialog drafting-table buttons keep their purposeful drafting-table style',
-    match: (p) => p.lessonDrafting,
-  },
+  { reason: 'the lesson dialog drafting-table buttons keep their purposeful drafting-table style', match: (p) => p.lessonDrafting },
 ]
 
 const later = (p: Probe) => LATER.some((entry) => entry.match(p))
@@ -164,7 +161,7 @@ async function openWithItems(page: Page) {
 
 /** A crowded or narrow window opens on the Overview. These tests are about the map, so they go there. */
 async function toMap(page: Page) {
-  if ((await openedView(page)) === 'overview') await page.getByRole('tab', { name: 'Map' }).click()
+  if ((await openedView(page)) === 'overview') await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
 }
 
@@ -285,10 +282,7 @@ test.describe('with a fine pointer', () => {
 
   test('the Open menu: its rows are 32 high, and a saved board has small buttons', async ({ page }) => {
     await open(page, REFUND)
-    await page
-      .getByRole('banner')
-      .getByRole('button', { name: /Local file/ })
-      .click()
+    await page.getByRole('banner').locator('[data-board-menu]').click()
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
     await settled(menu)
@@ -544,7 +538,7 @@ test.describe('with a fine pointer', () => {
     await page.keyboard.press('Escape')
 
     // On the Overview page, Go to Map is offered instead
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await page.keyboard.press('ControlOrMeta+k')
     await expect(menu).toBeVisible()
     await input.fill('Go to')
@@ -557,7 +551,7 @@ test.describe('with a fine pointer', () => {
     await page.getByRole('button', { name: /^How the Claude Code harness works$/ }).click()
     await expect(page.locator('[data-detail]')).toBeAttached()
     const overview = page.getByTestId('overview')
-    if (await overview.isVisible()) await page.getByRole('tab', { name: 'Map' }).click()
+    if (await overview.isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
     await pickPart(page, 'permission-check')
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await sidebar.getByRole('region', { name: 'Lesson' }).getByRole('button').click()
@@ -623,7 +617,7 @@ test.describe('with a coarse pointer', () => {
     await settled(popover(page))
     await expectHitAreas(page, popover(page))
     await page.keyboard.press('Escape')
-    await page.getByRole('banner').getByRole('button', { name: 'states', exact: true }).click()
+    await page.getByRole('banner').locator('[data-board-menu]').click()
     await expect(page.getByRole('dialog', { name: 'Open' })).toBeVisible()
     await settled(page.getByRole('dialog', { name: 'Open' }))
     await expectHitAreas(page, page.getByRole('dialog', { name: 'Open' }))

@@ -70,7 +70,9 @@ export async function openedView(page: Page): Promise<'map' | 'overview'> {
   // The map's script loads on its own, so the first frame can be a while on a slow machine.
   await expect(map).toHaveAttribute('data-opened', /^(map|overview)$/, { timeout: 30_000 })
   const opened = (await map.getAttribute('data-opened')) as 'map' | 'overview'
-  await expect(page.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', String(opened === 'map'))
+  const mapPlace = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })
+  if (opened === 'map') await expect(mapPlace).toHaveAttribute('aria-current', 'page')
+  else await expect(mapPlace).not.toHaveAttribute('aria-current', /.+/)
   return opened
 }
 
@@ -78,7 +80,7 @@ export async function open(page: Page, file: string) {
   await page.goto('/')
   await page.getByLabel('Board file').setInputFiles(file)
   // A board whose view the reader chose before opens on that view, decided at the map's first fit.
-  const mapTab = page.getByRole('tab', { name: 'Map' })
+  const mapTab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })
   const overview = page.getByTestId('overview')
   const card = page.locator('.react-flow__node-card').first()
   await expect(mapTab.or(page.getByRole('region', { name: 'Sidebar' })).first()).toBeVisible()
@@ -233,7 +235,7 @@ export const viewport = (page: Page) => page.evaluate(() => document.querySelect
  */
 export async function pickPart(page: Page, id: string) {
   const overview = page.getByTestId('overview')
-  if ((await overview.count()) === 0) await page.getByRole('tab', { name: 'Overview' }).click()
+  if ((await overview.count()) === 0) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await overview.locator(`[data-row="part:${id}"]`).dblclick()
   await expect(overview).toHaveCount(0)
   await drawerRested(page)

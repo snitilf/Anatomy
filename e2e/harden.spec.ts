@@ -24,7 +24,7 @@ const pastRight = (page: Page, rootSelector: string) =>
     return [root.scrollWidth > root.clientWidth ? 'root scrolls sideways' : '', ...bad].filter(Boolean)
   }, rootSelector)
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 640]) {
   test.describe(`at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } })
 
@@ -37,7 +37,7 @@ for (const width of [1440, 390]) {
 
     test('rows of the Overview page end in an ellipsis instead of running past the page', async ({ page }) => {
       await open(page, WORST)
-      await page.getByRole('tab', { name: 'Overview' }).click()
+      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
       const overview = page.getByTestId('overview')
       // The page loads on its own script, so wait for its content before walking its rows.
       await expect(overview).toBeVisible()

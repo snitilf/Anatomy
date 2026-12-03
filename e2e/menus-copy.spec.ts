@@ -53,10 +53,7 @@ const settled = (panel: Locator) => rested(panel)
  * board opens, and the Recent section lists it as soon as it does, with the menu open or not.
  */
 async function openMenuWith(page: Page, titles: readonly string[]): Promise<Locator> {
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: /Local file/ })
-    .click()
+  await page.getByRole('banner').locator('[data-board-menu]').click()
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu).toBeVisible()
   for (const title of titles) await expect(menu.locator(RECENT).getByText(title, { exact: true })).toBeVisible()

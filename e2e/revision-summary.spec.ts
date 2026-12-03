@@ -152,7 +152,7 @@ for (const size of [
   test(`on the Overview at ${size.name} width, a file problem sits in the page and never covers the title or the goal`, async ({ page }) => {
     const board = await openFolder(page)
     await page.setViewportSize({ width: size.width, height: size.height })
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     const overview = page.getByTestId('overview')
     await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
     const broken = structuredClone(board) as Partial<BoardFile>
@@ -174,7 +174,7 @@ for (const size of [
     // On the map it floats as before, and the Overview does not carry a second copy.
     await writeFile(page, 'board.json', JSON.stringify({ ...broken, revision: 3 }))
     await expect(problem(page)).toHaveCount(1, { timeout: 15_000 })
-    await page.getByRole('tab', { name: 'Map' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
     await expect(problem(page)).toHaveCount(1)
     await expect(overview).toHaveCount(0)
   })

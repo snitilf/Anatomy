@@ -35,11 +35,11 @@ async function openFolder(page: Page, file: string) {
   // A board the reader left on the Overview opens there. These tests are about the map, so they go there.
   // The map decides at its first fit, and the Overview page loads on its own script, a moment after the view is chosen,
   // so the tab in front says which way it went before the page's content is there.
-  const mapTab = page.getByRole('tab', { name: 'Map' })
+  const mapTab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })
   const overview = page.getByTestId('overview')
   const card = page.locator('.react-flow__node-card').first()
   const fitted = () => page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
-  const mapInFront = async () => (await mapTab.getAttribute('aria-selected')) === 'true'
+  const mapInFront = async () => (await mapTab.getAttribute('aria-current')) === 'page'
   await expect
     .poll(() => mapInFront().then((map) => (map ? fitted().then((t) => t !== '' && t !== 'translate(0px, 0px) scale(1)') : overview.isVisible())))
     .toBe(true)

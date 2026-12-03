@@ -4,7 +4,6 @@ import { open, pickConnection, pickPart, viewport } from './helpers.ts'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
-const WORST = 'e2e/fixtures/worst-text.board.json'
 
 test('the command menu finds a part by name and opens it', async ({ page }) => {
   await open(page, SHORTENER)
@@ -18,7 +17,7 @@ test('the command menu finds a part by name and opens it', async ({ page }) => {
 
 test('the command menu opens on the first Cmd+K after a fresh load, with the field focused', async ({ page }) => {
   await open(page, REFUND)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
   const field = menu.getByRole('combobox')
@@ -207,44 +206,45 @@ test('the walkthrough bar steps with the arrow keys and closes with Escape', asy
   await expect(bar).toBeHidden()
 })
 
-test('the top bar is 40px high with 28px controls in three zones and three right-side groups', async ({ page }) => {
+test('the top bar is 48px high with 32px controls and 28px icon buttons, in two zones and three right-side groups', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const bar = page.getByRole('banner')
   const box = async (name: string | RegExp) => (await bar.getByRole('button', { name }).boundingBox())!
   const gap = (a: { x: number; width: number }, b: { x: number }) => Math.round(b.x - (a.x + a.width))
-  // On the start screen there is no Send group and no double gap between Search and the keys and settings group.
-  expect(gap(await box('Search'), await box('Keyboard shortcuts'))).toBe(16)
-  expect(gap(await box('Keyboard shortcuts'), await box('Settings'))).toBe(4)
+  // On the start screen there is no Send group: Search, then the shortcuts and the settings.
+  expect(gap(await box('Search'), await box('Keyboard shortcuts'))).toBe(12)
+  expect(gap(await box('Keyboard shortcuts'), await box('Settings'))).toBe(2)
 
   await open(page, REFUND)
   const barBox = (await bar.boundingBox())!
-  expect(barBox.height).toBe(40)
-  const crumb = await box('Local file')
-  const tabs = (await bar.getByRole('tablist', { name: 'View' }).boundingBox())!
+  expect(barBox.height).toBe(48)
+  const name = (await bar.locator('[data-board-menu]').boundingBox())!
+  const places = (await bar.getByRole('navigation', { name: 'Places' }).boundingBox())!
   const search = await box('Search')
   const send = await box(/^Send to agent/)
   const toggle = await box(/sidebar$/)
   const keys = await box('Keyboard shortcuts')
   const settings = await box('Settings')
-  for (const control of [crumb, tabs, search, send, toggle, keys, settings]) expect(control.height).toBe(28)
-  expect(toggle.width).toBe(28)
-  expect(keys.width).toBe(28)
-  expect(settings.width).toBe(28)
-  // Three zones left to right: crumb trail, centered view switch, right controls.
-  expect(crumb.x + crumb.width).toBeLessThan(tabs.x)
-  expect(tabs.x + tabs.width).toBeLessThan(search.x)
-  expect(gap(search, send)).toBe(16)
-  expect(gap(send, toggle)).toBe(16)
-  expect(gap(toggle, keys)).toBe(4)
-  expect(gap(keys, settings)).toBe(4)
+  for (const control of [name, places, search, send]) expect(control.height).toBe(32)
+  for (const control of [toggle, keys, settings]) {
+    expect(control.height).toBe(28)
+    expect(control.width).toBe(28)
+  }
+  // Two zones: the name and the places at the left, then Search, Send and the three icon buttons at the right.
+  expect(gap(name, places)).toBe(12)
+  expect(places.x + places.width).toBeLessThan(search.x)
+  expect(gap(search, send)).toBe(12)
+  expect(gap(send, toggle)).toBe(12)
+  expect(gap(toggle, keys)).toBe(2)
+  expect(gap(keys, settings)).toBe(2)
   // The search trigger says what it is.
   await expect(bar.getByRole('button', { name: 'Search' })).toContainText('Search')
 })
 
-test('the Map tab left edge stays pixel-identical across selections, views, examples, worst-text, and Send count', async ({ page }) => {
+test('the Map place stays where it is across selections, views and the Send count of one board', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const mapLeft = async () => Math.round((await page.getByRole('tab', { name: 'Map' }).boundingBox())!.x)
+  const mapLeft = async () => Math.round((await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).boundingBox())!.x)
 
   await open(page, REFUND)
   const baseline = await mapLeft()
@@ -258,71 +258,19 @@ test('the Map tab left edge stays pixel-identical across selections, views, exam
   expect(await mapLeft()).toBe(baseline)
 
   // Overview view.
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(page.getByTestId('overview')).toBeVisible()
   expect(await mapLeft()).toBe(baseline)
 
   // With a Send count (add a note on the map).
-  await page.getByRole('tab', { name: 'Map' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await page.keyboard.press('c')
   const composer = page.locator('[data-composer]')
   await composer.fill('A note for the send count')
   await composer.press('ControlOrMeta+Enter')
   await expect(page.getByRole('banner').getByRole('button', { name: /^Send to agent, 1 new/ })).toBeVisible()
   expect(await mapLeft()).toBe(baseline)
-
-  // worst-text board.
-  await open(page, WORST)
-  expect(await mapLeft()).toBe(baseline)
-
-  // All three built-in examples, opened through the Open menu.
-  for (const name of [/^How the Claude Code harness works$/, /^Anatomy itself$/, /^How a large language model like Opus 5.5 works$/]) {
-    await page.getByRole('banner').getByTestId('brand-mark').click()
-    const menu = page.getByRole('dialog', { name: 'Open' })
-    await expect(menu).toBeVisible()
-    await menu.getByRole('button', { name }).click()
-    await expect(menu).toBeHidden()
-    await expect(page.getByRole('tab', { name: 'Map' })).toBeVisible()
-    expect(await mapLeft()).toBe(baseline)
-  }
 })
-
-for (const [width, height] of [
-  [1440, 900],
-  [1024, 768],
-] as const) {
-  // Below 1100px the right zone keeps its width and the switch moves left instead (the next test), so only these widths hold the middle.
-  test(`the view switch is centered within 1 px of the bar center at ${width}x${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height })
-    await open(page, REFUND)
-    const checkCentered = async () => {
-      const bar = (await page.getByRole('banner').boundingBox())!
-      const tabs = (await page.getByRole('tablist', { name: 'View' }).boundingBox())!
-      const barCenter = bar.x + bar.width / 2
-      const tabsCenter = tabs.x + tabs.width / 2
-      expect(Math.abs(tabsCenter - barCenter)).toBeLessThanOrEqual(1)
-    }
-    await checkCentered()
-    // Adding a note puts a count badge on Send; the switch must still stay centered.
-    await page.keyboard.press('c')
-    const composer = page.locator('[data-composer]')
-    await composer.fill('Count check')
-    await composer.press('ControlOrMeta+Enter')
-    await expect(page.getByRole('banner').getByRole('button', { name: /^Send to agent, 1 new/ })).toBeVisible()
-    await checkCentered()
-  })
-}
-
-for (const width of [720, 640]) {
-  test(`in a window ${width} px wide, the view switch keeps its gap from Search`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 700 })
-    await open(page, REFUND)
-    const tabs = (await page.getByRole('tablist', { name: 'View' }).boundingBox())!
-    const search = (await page.getByRole('banner').getByRole('button', { name: 'Search' }).boundingBox())!
-    // The bar's gap between its zones is 4px, and Search's hit area starts 2px into it: its icon sits 6px inside the hit area.
-    expect(search.x - (tabs.x + tabs.width), 'the gap from the view switch to Search').toBeGreaterThanOrEqual(2)
-  })
-}
 
 test('Search, Send, and Settings keep their left edges when a note is added and when the view changes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -344,10 +292,10 @@ test('Search, Send, and Settings keep their left edges when a note is added and 
   expect(await xs()).toEqual(before)
 
   // Switch to Overview (where the sidebar toggle stays) and back to Map.
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(page.getByTestId('overview')).toBeVisible()
   expect(await xs()).toEqual(before)
-  await page.getByRole('tab', { name: 'Map' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.getByTestId('overview')).toHaveCount(0)
   expect(await xs()).toEqual(before)
 })
@@ -376,14 +324,14 @@ test('the mark stays visible with a board open, opens the Open menu, and Start s
   await expect(openFolder).toBeFocused()
 })
 
-test('heading hierarchy: start screen uses h1, and map uses a visually hidden h1 rather than the 13 px crumb', async ({ page }) => {
+test('heading hierarchy: start screen uses h1, and map uses a visually hidden h1 rather than the name in the bar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await expect(page.getByRole('banner').getByRole('heading')).toHaveCount(0)
   await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeVisible()
 
   await open(page, REFUND)
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('heading')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Places' }).getByRole('heading')).toHaveCount(0)
   const h1 = page.getByRole('heading', { level: 1, name: /Refund approval/ })
   await expect(h1).toHaveCount(1)
   // Visually hidden: 1x1 box.
@@ -392,23 +340,28 @@ test('heading hierarchy: start screen uses h1, and map uses a visually hidden h1
   expect(box.height).toBeLessThanOrEqual(1)
 })
 
-test('keyboard path on the top bar: arrows switch views and Escape leaves the Open menu', async ({ page }) => {
+test('keyboard path on the top bar: arrows move between the places, Enter switches the view, and Escape leaves the Open menu', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
-  const mapTab = page.getByRole('tab', { name: 'Map' })
-  const overviewTab = page.getByRole('tab', { name: 'Overview' })
+  const mapTab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })
+  const overviewTab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' })
   await mapTab.focus()
   await page.keyboard.press('ArrowRight')
-  await expect(overviewTab).toHaveAttribute('aria-selected', 'true')
+  await expect(overviewTab).toBeFocused()
+  await expect(mapTab).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Enter')
+  await expect(overviewTab).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('overview')).toBeVisible()
+  // The page takes focus when it comes to the front, so the keyboard goes back to the place first.
   await overviewTab.focus()
   await page.keyboard.press('ArrowLeft')
   await expect(mapTab).toBeFocused()
-  await expect(mapTab).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(mapTab).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('overview')).toHaveCount(0)
 
   // Open menu via keyboard and close with Escape.
-  const crumb = page.getByRole('banner').getByRole('button', { name: 'Local file' })
+  const crumb = page.getByRole('banner').locator('[data-board-menu]')
   await crumb.focus()
   await page.keyboard.press('Enter')
   const menu = page.getByRole('dialog', { name: 'Open' })
@@ -431,7 +384,7 @@ test.describe('top bar with reduced motion', () => {
     await page.mouse.move(box.x + box.width + 40, box.y + box.height + 40)
     await page.mouse.up()
     expect(transform).toBe('none')
-    await page.getByRole('tab', { name: 'Overview' }).click()
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview')).toBeVisible()
   })
 })

@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open } from './helpers.ts'
+import { nextFrame, open, showSidebar } from './helpers.ts'
 
 /*
  * The Overview page loads on its own script. Whatever the timing of that script, no frame may show the map hidden
@@ -61,7 +61,7 @@ test('the switch from the map to the Overview shows the page in the frame the ma
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, EXAMPLE)
   await resetFrames(page)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expectNoEmptyFrame(page, 'tab switch')
 })
 
@@ -78,7 +78,7 @@ test('while the page script is still on its way, the map stays in front until th
   })
   await open(page, EXAMPLE)
   await resetFrames(page)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await asked
   for (let i = 0; i < 20; i++) await nextFrame(page)
   await expect(page.locator('.react-flow__node-card').first(), 'the map while the page loads').toBeVisible()
@@ -89,7 +89,7 @@ test('while the page script is still on its way, the map stays in front until th
 test('a reload on the Overview shows the page with no empty frame before it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, EXAMPLE)
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(page.getByTestId('overview')).toBeVisible()
   expect(new URL(page.url()).hash).toBe('#overview')
   await page.reload()
@@ -102,8 +102,11 @@ test('the sidebar has the same left edge and width on the Map and on the Overvie
   const sidebar = page.getByTestId('inspector')
   await expect(sidebar).toBeVisible()
   const onMap = await sidebar.boundingBox()
-  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(page.getByTestId('overview')).toBeVisible()
+  // The sidebar is shut on the Overview until it is asked for; opened, it sits where it sits on the map.
+  await expect(sidebar).toHaveCount(0)
+  await showSidebar(page)
   await expect(sidebar).toBeVisible()
   await expect(sidebar).not.toHaveAttribute('inert')
   const onOverview = await sidebar.boundingBox()
@@ -121,6 +124,6 @@ test('the sidebar has the same left edge and width on the Map and on the Overvie
   const grip = await page.evaluate((x) => [x - 3, x + 3].map((at) => document.elementFromPoint(at, 400)?.getAttribute('role')), onMap!.x)
   expect(grip).toEqual(['separator', 'separator'])
   // Back on the map it has not moved.
-  await page.getByRole('tab', { name: 'Map' }).click()
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   expect(await sidebar.boundingBox()).toEqual(onMap)
 })
