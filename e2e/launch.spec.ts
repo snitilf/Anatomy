@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import type { Page } from '@playwright/test'
 import { ticketStore } from '../scripts/release/tickets.mjs'
 import { expect, test } from './test.ts'
@@ -23,14 +24,18 @@ let code: string
 test.beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), 'anatomy-launch-home-'))
   code = await realpath(await mkdtemp(join(tmpdir(), 'anatomy-launch-code-')))
-  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '0'], { env: { ...process.env, ANATOMY_HOME: home, NO_COLOR: '1' } })
+  // The lock of Vite keeps one preview server for a project, which the shared one is.
+  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '0', '--bypass-lock'], {
+    env: { ...process.env, ANATOMY_HOME: home },
+  })
   let out = ''
   origin = await new Promise<string>((resolve, reject) => {
     server.stdout?.on('data', (chunk: Buffer) => {
       out += chunk.toString()
-      const found = /http:\/\/127\.0\.0\.1:\d+/.exec(out)
+      const found = /http:\/\/127\.0\.0\.1:\d+/.exec(stripVTControlCharacters(out))
       if (found) resolve(found[0])
     })
+    server.stderr?.on('data', (chunk: Buffer) => (out += chunk.toString()))
     server.once('exit', () => reject(new Error(`the server stopped: ${out}`)))
   })
 })
@@ -90,10 +95,10 @@ test('the folder of the ticket takes notes, also when its name ends with a space
   await shows(page, 'A shop with a space')
 })
 
-test('a ticket beside a view opens the folder on that view', async ({ page }) => {
+test('a ticket beside the name of a view opens its folder as a ticket alone does', async ({ page }) => {
   await launch(page, await project('seen', 'The seen project'), '&overview')
-  await expect(page.getByText('The seen project').first()).toBeVisible()
-  expect(page.url()).not.toContain('open=')
+  await shows(page, 'The seen project')
+  expect(page.url()).toBe(`${origin}/`)
 })
 
 test('two tabs keep two folders over a reload, and so does a copy of a tab', async ({ context, page }) => {

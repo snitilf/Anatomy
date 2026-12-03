@@ -29,6 +29,7 @@
  "e2e/journey.spec.ts": 11.2,
  "e2e/label-room.spec.ts": 3.78,
  "e2e/labelcutout.spec.ts": 3.35,
+ "e2e/launch.spec.ts": 0.8,
  "e2e/lesson-resize.spec.ts": 3.73,
  "e2e/lesson.spec.ts": 3.73,
  "e2e/lines.spec.ts": 4.04,
