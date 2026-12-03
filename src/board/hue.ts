@@ -2,7 +2,7 @@
 export const GROUP_HUES = 4
 
 /**
- * The hue of the group at this place in `board.groups`, 1 to {@link GROUP_HUES}: Indigo, Amber, Sage, Slate, then the same again.
+ * The hue of the group at this place in `board.groups`, 1 to {@link GROUP_HUES}: violet, yellow, teal, cool grey, then the same again.
  * The hue is paint only. It comes from the order of the groups and is never stored in a board file.
  */
 export const hueOf = (index: number) => (index % GROUP_HUES) + 1

@@ -220,8 +220,9 @@ test('a folder that the tab had and that is gone is forgotten, and the page star
   // The server may still write the agent files for the page that was left, so the folder is moved and not emptied.
   await rename(path, `${path}-away`)
   await page.goto(`${origin}/`)
-  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
-  await expect(notice(page)).toContainText(`Anatomy could not find the folder at ${path}.`)
+  // The folder is also the remembered one, so the title of the start screen names it, and a notice would say the same twice.
+  await expect(page.getByRole('heading', { level: 1, name: `Anatomy could not find the folder at ${path}.` })).toBeVisible()
+  await expect(notice(page)).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('anatomy:tab-folder'))).toBeNull()
 })
 

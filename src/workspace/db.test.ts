@@ -4,7 +4,7 @@ import refundText from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { parseBoard } from '../board/validate'
 import type { Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
-import { openStore, StorageError, type BoardStore } from './db'
+import { MAX_RECENT_FOLDERS, openStore, StorageError, type BoardStore } from './db'
 
 function exampleBoard(): Board {
   const result = parseBoard(refundText)
@@ -143,5 +143,110 @@ describe('board store', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('recent folders', () => {
+  const at = (path: string) => ({ bridgePath: path })
+
+  it('are none in a store that never kept a folder', async () => {
+    expect(await (await open(new IDBFactory())).getRecentFolders()).toEqual([])
+  })
+
+  it('are listed newest first, and a folder that opens again moves to the top', async () => {
+    const store = await open(new IDBFactory())
+    for (const path of ['/code/a', '/code/b', '/code/c']) await store.rememberRecentFolder(at(path))
+    expect(await store.getRecentFolders()).toEqual([at('/code/c'), at('/code/b'), at('/code/a')])
+    await store.rememberRecentFolder(at('/code/a'))
+    expect(await store.getRecentFolders()).toEqual([at('/code/a'), at('/code/c'), at('/code/b')])
+  })
+
+  it(`keep at most ${MAX_RECENT_FOLDERS}, and drop the oldest`, async () => {
+    const store = await open(new IDBFactory())
+    for (const n of [1, 2, 3, 4, 5, 6, 7]) await store.rememberRecentFolder(at(`/code/${n}`))
+    expect(await store.getRecentFolders()).toEqual([7, 6, 5, 4, 3].map((n) => at(`/code/${n}`)))
+  })
+
+  it('hold one entry for one folder, whatever kind of entry names it', async () => {
+    const store = await open(new IDBFactory())
+    const sameName = async (a: unknown, b: unknown) => (a as { name?: string }).name === (b as { name?: string }).name
+    await store.rememberRecentFolder({ name: 'shop' }, sameName)
+    await store.rememberRecentFolder(at('/code/shop'), sameName)
+    await store.rememberRecentFolder({ name: 'shop' }, sameName)
+    expect(await store.getRecentFolders()).toEqual([{ name: 'shop' }, at('/code/shop')])
+  })
+
+  it('stay as they are when the folder is compared with itself and the comparison fails', async () => {
+    const store = await open(new IDBFactory())
+    await store.rememberRecentFolder({ name: 'shop' })
+    await store.rememberRecentFolder({ name: 'blog' }, () => Promise.reject(new Error('no')))
+    expect(await store.getRecentFolders()).toEqual([{ name: 'blog' }, { name: 'shop' }])
+  })
+
+  it('are read again from the store, so another tab sees them', async () => {
+    const factory = new IDBFactory()
+    const first = await open(factory)
+    const second = await open(factory)
+    await first.rememberRecentFolder(at('/code/a'))
+    expect(await second.getRecentFolders()).toEqual([at('/code/a')])
+  })
+
+  it('keep every folder that two tabs add at the same moment', async () => {
+    const factory = new IDBFactory()
+    const tabs = [await open(factory), await open(factory), await open(factory)]
+    await Promise.all(tabs.map((store, i) => store.rememberRecentFolder(at(`/code/${i}`))))
+    expect((await tabs[0]!.getRecentFolders()).map((e) => (e as { bridgePath: string }).bridgePath).sort()).toEqual(['/code/0', '/code/1', '/code/2'])
+  })
+
+  it('start with the folder that a store of 0.2.0 remembers', async () => {
+    const store = await open(new IDBFactory())
+    await store.setFolder(at('/code/old'))
+    expect(await store.getRecentFolders()).toEqual([at('/code/old')])
+    await store.rememberRecentFolder(at('/code/new'))
+    expect(await store.getRecentFolders()).toEqual([at('/code/new'), at('/code/old')])
+    expect(await store.getFolder()).toEqual(at('/code/old'))
+  })
+
+  it('leave the remembered folder alone when another one is added, and keep one entry when it is added again', async () => {
+    const store = await open(new IDBFactory())
+    await store.setFolder(at('/code/old'))
+    await store.rememberRecentFolder(at('/code/old'))
+    expect(await store.getRecentFolders()).toEqual([at('/code/old')])
+  })
+
+  it('lose an entry when it is forgotten, and the remembered folder with it when it is the same one', async () => {
+    const store = await open(new IDBFactory())
+    await store.setFolder(at('/code/b'))
+    for (const path of ['/code/a', '/code/b']) await store.rememberRecentFolder(at(path))
+    await store.forgetRecentFolder(at('/code/a'))
+    expect(await store.getRecentFolders()).toEqual([at('/code/b')])
+    expect(await store.getFolder()).toEqual(at('/code/b'))
+    await store.forgetRecentFolder(at('/code/b'))
+    expect(await store.getRecentFolders()).toEqual([])
+    expect(await store.getFolder()).toBeUndefined()
+  })
+
+  it('stay forgotten in a store of 0.2.0, whose only folder was the remembered one', async () => {
+    const factory = new IDBFactory()
+    const store = await open(factory)
+    await store.setFolder(at('/code/old'))
+    await store.forgetRecentFolder(at('/code/old'))
+    expect(await store.getRecentFolders()).toEqual([])
+  })
+
+  it('ignore a value that is not a list', async () => {
+    const factory = new IDBFactory()
+    const store = await open(factory)
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = factory.open('anatomy', 1)
+      request.onsuccess = () => resolve(request.result)
+    })
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(['meta'], 'readwrite')
+      tx.objectStore('meta').put('broken', 'recentFolders')
+      tx.oncomplete = () => resolve()
+    })
+    db.close()
+    expect(await store.getRecentFolders()).toEqual([])
   })
 })

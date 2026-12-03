@@ -10,7 +10,6 @@
   background: var(--raised);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  box-shadow: var(--card-shadow);
   color: var(--fg);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);

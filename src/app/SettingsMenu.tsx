@@ -15,10 +15,10 @@ function ThemeItem({ mode }: { mode: ThemeMode }) {
   const Icon = command.command.icon
   return (
     <Menu.RadioItem value={mode} className={menu.item} closeOnClick>
-      <Icon className={menu.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+      <Icon className={menu.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
       <span className={menu.itemText}>{command.label.replace('Theme: ', '')}</span>
       <Menu.RadioItemIndicator className={menu.check}>
-        <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+        <Check size={14} strokeWidth={1.5} aria-hidden="true" />
       </Menu.RadioItemIndicator>
     </Menu.RadioItem>
   )
@@ -35,7 +35,7 @@ export function SettingsMenu({ className }: { className?: string | undefined }) 
     <Menu.Root>
       <Tip label="Settings">
         <Menu.Trigger className={clsx(buttons.button, buttons.quiet, buttons.icon, className)} aria-label="Settings">
-          <Settings2 size={16} strokeWidth={1.5} aria-hidden="true" />
+          <Settings2 size={14} strokeWidth={1.5} aria-hidden="true" />
         </Menu.Trigger>
       </Tip>
       <Menu.Portal>
@@ -51,12 +51,12 @@ export function SettingsMenu({ className }: { className?: string | undefined }) 
             </Menu.Group>
             <Menu.Separator className={menu.separator} />
             <Menu.Item className={menu.item} onClick={shortcuts.run}>
-              <ShortcutsIcon className={menu.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+              <ShortcutsIcon className={menu.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
               <span className={menu.itemText}>{shortcuts.label}</span>
               {shortcuts.shortcut && <Kbd className={menu.keys}>{shortcuts.shortcut}</Kbd>}
             </Menu.Item>
             <Menu.Item className={menu.item} onClick={howTo.run}>
-              <HowToIcon className={menu.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+              <HowToIcon className={menu.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
               <span className={menu.itemText}>{howTo.label}</span>
             </Menu.Item>
           </Menu.Popup>

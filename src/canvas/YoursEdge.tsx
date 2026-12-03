@@ -12,7 +12,7 @@ export function YoursEdge({ selected = false }: { selected?: boolean }) {
   return (
     <svg className={styles.yoursEdge} data-selected={selected || undefined} style={DASHES} aria-hidden="true">
       {/* The geometry is set in CSS from the edge width; these attributes stand in where CSS geometry is not supported. */}
-      <rect width="100%" height="100%" rx="8" />
+      <rect width="100%" height="100%" rx="12" />
     </svg>
   )
 }

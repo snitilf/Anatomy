@@ -89,8 +89,8 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--control-md);
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--raised);
   color: var(--fg);
@@ -156,7 +156,7 @@
   margin: 0 0 var(--space-1);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .ag-notes p {

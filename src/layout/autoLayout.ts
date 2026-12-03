@@ -2,7 +2,7 @@ import { Graph, layout } from '@dagrejs/dagre'
 import type { Board } from '../board/schema'
 import { MAX_WIDTH, narrowest } from '../canvas/labelPlacement'
 import { checkLines, type LineCheck } from '../canvas/crossings'
-import { measuringByTable } from '../canvas/textMeasure'
+import { measuringForLayout } from '../canvas/textMeasure'
 import type { Point, Rect, Size } from './geometry'
 import { areaAround, FAR_PARTS, groupPadding, LANE, offLanes, wholeLanes } from './groupArea'
 import { must } from '../util/must.ts'
@@ -661,7 +661,7 @@ const TANGLE_SLACK = 1.25
  */
 export function autoLayout(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<string>): Record<string, Point> {
   // Label widths come from the tables, so the layout is the same before and after the font loads.
-  return measuringByTable(() => layOut(board, sizeOf, ids))
+  return measuringForLayout(() => layOut(board, sizeOf, ids))
 }
 
 function layOut(board: Board, sizeOf: (id: string) => Size, ids?: ReadonlySet<string>): Record<string, Point> {

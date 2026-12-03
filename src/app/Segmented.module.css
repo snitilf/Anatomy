@@ -1,19 +1,15 @@
 /*
- * The segmented control: a track and, under the selected segment, a raised thumb. It replaces the three hand-made switches.
- * Two sizes: 28 outside with a 24 thumb, and 24 outside with a 20 thumb. Both follow the control tokens.
- * The thumb does not slide. The selected segment is the thumb.
+ * The segmented control: a row of quiet words. The selected one has a filled ground, and the others and the track have nothing around them.
+ * Two sizes: 28 and 24. Both follow the control tokens. Nothing slides.
  */
 
 .track {
   --size: var(--control-md);
-  --thumb: calc(var(--size) - 4px);
   display: inline-flex;
+  gap: 2px;
   box-sizing: border-box;
   height: var(--size);
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  /* The press fill, so the track is a step of its own on the shell and on the top bar. A pressed segment lays a second one on it. */
-  background: var(--active);
+  background: transparent;
 }
 
 .small {
@@ -28,10 +24,10 @@
   justify-content: center;
   gap: var(--space-1);
   box-sizing: border-box;
-  height: var(--thumb);
-  padding: 0 var(--space-3);
+  height: var(--size);
+  padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-2);
   font-size: var(--text-md);
@@ -39,6 +35,9 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-out),
+    color var(--dur-hover) var(--ease-out);
 }
 
 .small .segment {
@@ -51,15 +50,13 @@
 .segment::after {
   content: '';
   position: absolute;
-  inset-block: min(-1px, calc((var(--thumb) - var(--hit)) / 2 - 1px));
+  inset-block: min(-1px, calc((var(--size) - var(--hit)) / 2 - 1px));
   inset-inline: 0;
 }
 
 .segment[aria-selected='true'],
 .segment[aria-checked='true'] {
-  background: var(--raised);
-  border-color: var(--border);
-  box-shadow: var(--card-shadow);
+  background: var(--active);
   color: var(--fg);
 }
 
@@ -69,13 +66,16 @@
 
 @media (hover: hover) and (pointer: fine) {
   .segment:not([aria-selected='true'], [aria-checked='true'], :disabled):hover {
+    background: var(--hover);
     color: var(--fg);
   }
 }
 
+/* Pressed: on pointer-down, with no transition on the way in. */
 .segment:not([aria-selected='true'], [aria-checked='true'], :disabled):active {
   background: var(--active);
   color: var(--fg);
+  transition: none;
 }
 
 .segment:focus-visible {
@@ -92,5 +92,13 @@
 @media (pointer: coarse) {
   .segment {
     min-width: var(--hit);
+  }
+}
+
+/* Forced colors draw no ground, so a line marks the selected segment. */
+@media (forced-colors: active) {
+  .segment[aria-selected='true'],
+  .segment[aria-checked='true'] {
+    border-color: Highlight;
   }
 }

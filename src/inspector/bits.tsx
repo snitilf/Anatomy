@@ -23,7 +23,7 @@ export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: 
   if (!Icon) return heading
   return (
     <div className={styles.titleRow}>
-      <Icon className={styles.titleIcon} size={16} strokeWidth={1.5} aria-hidden="true" />
+      <Icon className={styles.titleIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
       {heading}
     </div>
   )

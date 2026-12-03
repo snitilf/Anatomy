@@ -1,6 +1,6 @@
 import type { Board } from '../board/schema'
 import { narrowest } from '../canvas/labelPlacement'
-import { measuringByTable } from '../canvas/textMeasure'
+import { measuringForLayout } from '../canvas/textMeasure'
 import { inflate, overlaps, type Point, type Rect, type Size } from './geometry'
 import { areaAround, groupAreas, groupPadding } from './groupArea'
 
@@ -60,7 +60,7 @@ export function placeBeside(
   sizeOf: (id: string) => Size,
   keepOut: readonly Rect[] = [],
 ): Beside {
-  return measuringByTable(() => place(board, placed, pending, sizeOf, keepOut))
+  return measuringForLayout(() => place(board, placed, pending, sizeOf, keepOut))
 }
 
 /** Where each card went, and the parts of a group that found no free spot near it, so their group's area reaches over others. */

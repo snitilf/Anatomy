@@ -30,14 +30,12 @@ export function cssColor(computed: string): string {
 }
 
 /** The colors that draw the map, as styles of the page: each token, or the mix the map's own style sheet makes from it. */
-const SOURCES: Record<Exclude<keyof Palette, 'font' | 'washes'>, string> = {
+const SOURCES: Record<Exclude<keyof Palette, 'font' | 'washes' | 'edges'>, string> = {
   canvas: 'var(--bg)',
   card: 'var(--raised)',
   cardEdge: 'var(--card-edge)',
-  groupEdge: 'var(--group-edge)',
   text: 'var(--fg)',
   text2: 'var(--fg-2)',
-  text3: 'var(--fg-3)',
   line: 'var(--line)',
   yoursInk: 'var(--yours-ink)',
   yoursText: 'var(--yours-text)',
@@ -52,13 +50,14 @@ function currentPalette(): Palette {
       probe.style.color = css
       return cssColor(getComputedStyle(probe).color)
     }
-    const colors = Object.fromEntries(Object.entries(SOURCES).map(([name, css]) => [name, color(css)])) as Omit<Palette, 'font' | 'washes'>
-    // The same mix the group area is painted with, once for each hue: `--group-ink` of an area is the `--group-N` of its hue.
-    // Sage is a pale step at a larger share (`--wash-3`), so its wash reads green.
-    const wash = (hue: number) => color(`color-mix(in srgb, var(--group-${hue}) var(${hue === 3 ? '--wash-3' : '--wash-share'}), transparent)`)
+    const colors = Object.fromEntries(Object.entries(SOURCES).map(([name, css]) => [name, color(css)])) as Omit<Palette, 'font' | 'washes' | 'edges'>
+    // The same mixes the group area and its outline are painted with, once for each hue.
+    const wash = (hue: number) => color(`color-mix(in srgb, var(--group-${hue}) var(--wash-${hue}), transparent)`)
+    const edge = (hue: number) => color(`color-mix(in srgb, var(--group-mark-${hue}) var(--mark-edge-share), transparent)`)
     const washes = [wash(1), wash(2), wash(3), wash(4)] as const
+    const edges = [edge(1), edge(2), edge(3), edge(4)] as const
     probe.style.fontFamily = 'var(--font-sans)'
-    return { ...colors, washes, font: getComputedStyle(probe).fontFamily }
+    return { ...colors, washes, edges, font: getComputedStyle(probe).fontFamily }
   } finally {
     probe.remove()
   }

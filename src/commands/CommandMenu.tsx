@@ -24,7 +24,7 @@ function Row({ command, ctx, onRun, inContext = false }: { command: Command; ctx
       disabled={!isEnabled(command, ctx)}
       onSelect={() => onRun(command)}
     >
-      <Icon className={styles.icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+      <Icon className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
       <span className={styles.label}>{inContext ? (command.contextLabel ?? command.label) : command.label}</span>
       {command.meta && (
         <span className={styles.meta} title={command.meta}>
@@ -33,7 +33,7 @@ function Row({ command, ctx, onRun, inContext = false }: { command: Command; ctx
       )}
       {checked && (
         <>
-          <Check className={styles.check} size={16} strokeWidth={1.5} aria-hidden="true" />
+          <Check className={styles.check} size={14} strokeWidth={1.5} aria-hidden="true" />
           <span className="sr-only">, in use</span>
         </>
       )}

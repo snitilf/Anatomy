@@ -82,7 +82,7 @@ export function TopBar() {
               aria-keyshortcuts={ariaShortcut(menu.command.keys?.[0])}
               aria-haspopup="dialog"
             >
-              <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+              <Search size={14} strokeWidth={1.5} aria-hidden="true" />
               <span className={styles.searchWord}>Search</span>
               {menu.shortcut && (
                 <Kbd className={styles.keys} hidden>
@@ -108,7 +108,7 @@ export function TopBar() {
                 aria-pressed={open}
                 aria-controls={open ? 'sidebar' : undefined}
               >
-                <PanelRight size={16} strokeWidth={1.5} aria-hidden="true" />
+                <PanelRight size={14} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </Tip>
           )}
@@ -121,7 +121,7 @@ export function TopBar() {
               aria-haspopup="dialog"
               aria-keyshortcuts={ariaShortcut(shortcuts.command.keys?.[0])}
             >
-              <Keyboard size={16} strokeWidth={1.5} aria-hidden="true" />
+              <Keyboard size={14} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </Tip>
           <SettingsMenu className={styles.settings} />

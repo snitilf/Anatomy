@@ -53,7 +53,7 @@ export function LessonDialog({ lessonId, onClose }: Props) {
         <h2 className={styles.title}>{entry?.title ?? 'Lesson'}</h2>
         <Tip label="Close" container={ref}>
           <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
-            <X size={16} strokeWidth={1.5} aria-hidden="true" />
+            <X size={14} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </Tip>
       </div>

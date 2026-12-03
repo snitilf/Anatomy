@@ -22,7 +22,7 @@
   font-size: calc(var(--text-sm) * min(var(--label-scale, 1), var(--name-cap, 1)));
   line-height: calc(var(--leading-sm) * min(var(--label-scale, 1), var(--name-cap, 1)));
   font-weight: var(--weight-medium);
-  color: var(--fg-3);
+  color: var(--fg);
   pointer-events: none;
 }
 

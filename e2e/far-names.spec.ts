@@ -206,7 +206,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
   })
 
   test('keyboard: a name left off the map shows while it has focus, and Enter zooms into its group', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 576 })
+    await page.setViewportSize({ width: 1024, height: 560 })
     // At this size one group of this board has no free place for its name.
     await open(page, 'e2e/fixtures/sixty-parts.board.json')
     const map = page.locator('[data-detail]')

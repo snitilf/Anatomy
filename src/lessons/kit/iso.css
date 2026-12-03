@@ -1,23 +1,23 @@
 .iso{
-  --anatomy-page:#0b0b0b;--anatomy-card:#131313;--anatomy-text:#a3a3a3;--anatomy-strong:#e6e6e6;--anatomy-muted:#6e6e6e;
-  --anatomy-paper:#131313;--anatomy-face:#1b1b1b;--anatomy-top:#1c1c1c;
-  --anatomy-shade-0:#0f0f0f;--anatomy-shade-1:#121212;--anatomy-shade-2:#151515;--anatomy-shade-3:#181818;
-  --anatomy-lit-top:#262626;--anatomy-lit-shade:#1d1d1d;
-  --anatomy-hi:#d4d4d4;--anatomy-mid:#6a6a6a;--anatomy-lo:#3e3e3e;--anatomy-faint:#2a2a2a;--anatomy-lit:#ffffff;
-  --anatomy-halo:#050505;--anatomy-halo-opacity:.9;--anatomy-dot:#e6e6e6;
-  --anatomy-red:#f17771;--anatomy-green:#90aa8d;--anatomy-blue:#7e9aff;
+  --anatomy-page:#1a1a1a;--anatomy-card:#161616;--anatomy-text:#a8a8a8;--anatomy-strong:#eaeaea;--anatomy-muted:#747474;
+  --anatomy-paper:#161616;--anatomy-face:#212121;--anatomy-top:#232323;
+  --anatomy-shade-0:#101010;--anatomy-shade-1:#141414;--anatomy-shade-2:#181818;--anatomy-shade-3:#1b1b1b;
+  --anatomy-lit-top:#2a2a2a;--anatomy-lit-shade:#1f1f1f;
+  --anatomy-hi:#d6d6d6;--anatomy-mid:#6e6e6e;--anatomy-lo:#404040;--anatomy-faint:#2a2a2a;--anatomy-lit:#ffffff;
+  --anatomy-halo:#050505;--anatomy-halo-opacity:.9;--anatomy-dot:#eaeaea;
+  --anatomy-red:#ff7357;--anatomy-green:#4fc58a;--anatomy-blue:#9a8dff;
   --anatomy-weight:.6px;--anatomy-ease:cubic-bezier(.32,.72,0,1);
   --anatomy-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --anatomy-lift:inset 0 1px 0 0 #ffffff0a,inset 0 0 0 1px #ffffff06,0 0 0 1px #00000026,0 1px 1px -.5px #00000014,0 3px 3px -1.5px #00000014,0 6px 6px -3px #00000014,0 12px 12px -6px #00000014;
 }
 .iso[data-theme="light"]{
-  --anatomy-page:#f2f2ef;--anatomy-card:#fbfbfa;--anatomy-text:#57575a;--anatomy-strong:#18181a;--anatomy-muted:#8c8c90;
-  --anatomy-paper:#fbfbfa;--anatomy-face:#ffffff;--anatomy-top:#ffffff;
-  --anatomy-shade-0:#dcdcd9;--anatomy-shade-1:#e5e5e2;--anatomy-shade-2:#ededea;--anatomy-shade-3:#f4f4f1;
-  --anatomy-lit-top:#ffffff;--anatomy-lit-shade:#eeeeeb;
-  --anatomy-hi:#26262a;--anatomy-mid:#8a8a8f;--anatomy-lo:#b4b4b8;--anatomy-faint:#d4d4d6;--anatomy-lit:#000000;
-  --anatomy-halo:#8a8a80;--anatomy-halo-opacity:.32;--anatomy-dot:#3a3a3e;
-  --anatomy-red:#c23b3b;--anatomy-green:#5b7457;--anatomy-blue:#3a4fd1;
+  --anatomy-page:#ffffff;--anatomy-card:#fafafa;--anatomy-text:#5b5b5b;--anatomy-strong:#292929;--anatomy-muted:#8b8b8b;
+  --anatomy-paper:#fafafa;--anatomy-face:#ffffff;--anatomy-top:#ffffff;
+  --anatomy-shade-0:#dedede;--anatomy-shade-1:#e6e6e6;--anatomy-shade-2:#eeeeee;--anatomy-shade-3:#f4f4f4;
+  --anatomy-lit-top:#ffffff;--anatomy-lit-shade:#efefef;
+  --anatomy-hi:#272727;--anatomy-mid:#8c8c8c;--anatomy-lo:#b7b7b7;--anatomy-faint:#d6d6d6;--anatomy-lit:#000000;
+  --anatomy-halo:#8a8a8a;--anatomy-halo-opacity:.32;--anatomy-dot:#3b3b3b;
+  --anatomy-red:#cf3f27;--anatomy-green:#247250;--anatomy-blue:#5441d4;
   --anatomy-lift:inset 0 1px 0 0 #ffffff,0 0 0 1px #0000000f,0 1px 1px -.5px #0000000a,0 3px 3px -1.5px #0000000a,0 6px 6px -3px #0000000a,0 12px 12px -6px #0000000a;
 }
 .iso-svg{display:block;width:100%;height:auto;overflow:visible}

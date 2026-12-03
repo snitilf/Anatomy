@@ -28,7 +28,7 @@ function rgbToOklch(r: number, g: number, b: number): { L: number; C: number; H:
 }
 
 test.describe('light theme values and keyboard theme switch', () => {
-  test('renders warm raised cards on a warm low-chroma ground and switches themes by keyboard', async ({ page }) => {
+  test('renders white raised cards on a neutral ground and switches themes by keyboard', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
@@ -60,9 +60,10 @@ test.describe('light theme values and keyboard theme switch', () => {
     const bgOklch = rgbToOklch(...parseRgb(lightColors.mapBg))
     const yoursOklch = rgbToOklch(...parseRgb(lightColors.yours))
 
-    expect(cardOklch.L).toBeGreaterThanOrEqual(0.97)
-    expect(cardOklch.L - bgOklch.L).toBeGreaterThanOrEqual(0.015)
-    expect(bgOklch.C).toBeLessThanOrEqual(0.01)
+    expect(cardOklch.L).toBeGreaterThanOrEqual(0.99)
+    expect(cardOklch.L - bgOklch.L).toBeGreaterThanOrEqual(0.014)
+    expect(bgOklch.C).toBeLessThanOrEqual(0.001)
+    expect(cardOklch.C).toBeLessThanOrEqual(0.001)
     expect(yoursOklch.H).toBeGreaterThanOrEqual(235)
     expect(yoursOklch.H).toBeLessThanOrEqual(255)
 

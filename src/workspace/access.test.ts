@@ -481,6 +481,22 @@ describe('a ticket in the address of a page that is open', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
+  it('waits for a folder that is being remembered, so the folder is listed after the load', async () => {
+    document.head.innerHTML = `<meta name="anatomy-bridge" content="${TOKEN}">`
+    // The address that the test before left changes in a task of its own.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    reload.mockClear()
+    let written!: () => void
+    const picker = { ...pickerAccess(), remember: vi.fn(() => new Promise<void>((resolve) => (written = resolve))) }
+    const remembering = page(server(['/code/shop']), picker).remember(undefined)
+    change(`#open=${TICKET}`)
+    await Promise.resolve()
+    expect(reload).not.toHaveBeenCalled()
+    written()
+    await remembering
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled())
+  })
+
   it('only leaves the address where no server can open a folder', () => {
     change(`#open=${TICKET}&overview`)
     expect(reload).not.toHaveBeenCalled()
@@ -501,5 +517,109 @@ describe('the ping of a page that lives', () => {
     vi.advanceTimersByTime(60_001)
     expect(ping).toHaveBeenCalledTimes(3)
     expect(first).not.toHaveBeenCalled()
+  })
+})
+
+describe('the recent folders of a page with a bridge', () => {
+  const recent = (access: FolderAccess) => access.recent!()
+  const listed = () => withStore((store) => store.getRecentFolders())
+
+  it('gain the folder that a page opens, as its path, and the one before it stays', async () => {
+    const from = server(['/code/shop', '/code/blog'])
+    const access = page(from)
+    await access.remember(await page(from, undefined, '/code/shop').pick())
+    await access.remember(await page(from, undefined, '/code/blog').pick())
+    expect(await listed()).toEqual([{ bridgePath: '/code/blog' }, { bridgePath: '/code/shop' }])
+    expect((await recent(access)).map((row) => [row.name, row.path])).toEqual([
+      ['blog', '/code/blog'],
+      ['shop', '/code/shop'],
+    ])
+  })
+
+  it('gain the folder that a launch ticket opens, once the page remembers it', async () => {
+    const from = server(['/code/shop'], { [TICKET]: '/code/shop' })
+    arrive(`#open=${TICKET}`)
+    const access = page(from)
+    const folder = (await launch(access))?.folder
+    await access.remember(folder)
+    expect(await listed()).toEqual([{ bridgePath: '/code/shop' }])
+  })
+
+  it('gain a picked folder through the picker, and not as a path', async () => {
+    const picker = pickerAccess({ name: 'picked' } as Folder)
+    const access = page(server([]), picker)
+    await access.remember(await access.pick())
+    expect(picker.remember).toHaveBeenCalledOnce()
+    expect((await listed()).filter((entry) => typeof entry === 'object')).toEqual([])
+  })
+
+  it('lose a folder when none is remembered, and the list stays as it was', async () => {
+    const from = server(['/code/shop'])
+    const access = page(from)
+    await access.remember(await page(from, undefined, '/code/shop').pick())
+    await access.remember(undefined)
+    expect(await listed()).toEqual([{ bridgePath: '/code/shop' }])
+  })
+
+  it('open a folder that is there, and say a folder that is not there is gone', async () => {
+    const from = server(['/code/shop'])
+    await withStore(async (store) => {
+      await store.rememberRecentFolder({ bridgePath: '/code/old' })
+      await store.rememberRecentFolder({ bridgePath: '/code/shop' })
+    })
+    const [shop, old] = await recent(page(from))
+    expect(await shop!.gone()).toBe(false)
+    expect(await old!.gone()).toBe(true)
+    expect(await old!.open()).toBe('gone')
+    expect(((await shop!.open()) as { folder: Folder }).folder.name).toBe('shop')
+  })
+
+  it('say nothing is gone while the server does not answer', async () => {
+    const from = server(['/code/shop'])
+    await withStore((store) => store.rememberRecentFolder({ bridgePath: '/code/shop' }))
+    const [row] = await recent(page(from))
+    from.state.up = false
+    expect(await row!.gone()).toBe(false)
+    expect(await row!.open()).toBe('stopped')
+  })
+
+  it('forget an entry, and the folder the browser remembers when it is that one', async () => {
+    const from = server(['/code/shop', '/code/blog'])
+    const access = page(from)
+    await access.remember(await page(from, undefined, '/code/shop').pick())
+    await access.remember(await page(from, undefined, '/code/blog').pick())
+    const rows = await recent(access)
+    await rows[0]!.forget()
+    expect(await listed()).toEqual([{ bridgePath: '/code/shop' }])
+    expect(await stored()).toBeUndefined()
+  })
+
+  it('give a folder of the bridge a way to say it is gone', async () => {
+    const from = server(['/code/typed'])
+    const folder = await page(from).pick()
+    expect(await folder!.gone?.()).toBe(false)
+    from.state.known.delete('/code/typed')
+    expect(await folder!.gone?.()).toBe(true)
+    from.state.up = false
+    expect(await folder!.gone?.()).toBe(false)
+  })
+})
+
+describe('the folder that the browser remembers when it is not there any more', () => {
+  it('is said gone, with its path, when the server cannot open it', async () => {
+    await withStore((store) => store.setFolder({ bridgePath: '/code/old' }))
+    expect(await page(server([])).recall()).toEqual({ kind: 'gone', name: 'old', path: '/code/old' })
+  })
+
+  it('is not said gone while the server does not answer', async () => {
+    await withStore((store) => store.setFolder({ bridgePath: '/code/shop' }))
+    const from = server(['/code/shop'])
+    from.state.up = false
+    expect(await page(from).recall()).toBeUndefined()
+  })
+
+  it('is no path, so the browser has the handle of a picked folder to ask', async () => {
+    await withStore((store) => store.setFolder('a handle'))
+    expect(((await page(server([]), pickerAccess()).recall()) as Folder).name).toBe('picked')
   })
 })

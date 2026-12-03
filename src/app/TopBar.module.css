@@ -46,7 +46,7 @@
   margin: 0;
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   color: var(--fg);
 }
 
@@ -65,6 +65,7 @@
   max-width: 180px;
   padding: 0 var(--space-2);
   justify-content: flex-start;
+  color: var(--fg);
 }
 
 .chevron {
@@ -82,6 +83,7 @@
 .segment {
   display: block;
   min-width: 0;
+  color: var(--fg);
   padding: 0 var(--space-2);
   line-height: calc(var(--size) - 2px);
   overflow: hidden;

@@ -51,8 +51,8 @@
 .list {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-1);
-  scroll-padding-block: var(--space-1);
+  padding: var(--space-2);
+  scroll-padding-block: var(--space-2);
 }
 
 .group [cmdk-group-heading] {
@@ -66,7 +66,7 @@
 /* The name of the selection heads the first group, in the ink of a name, and never wraps. */
 .group[data-selection] [cmdk-group-heading] {
   overflow: hidden;
-  color: var(--fg-2);
+  color: var(--fg);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

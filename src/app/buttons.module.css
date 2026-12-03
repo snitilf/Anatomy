@@ -10,6 +10,7 @@
 
 .button {
   --size: var(--control-md);
+  --pad: 12px;
   position: relative;
   appearance: none;
   display: inline-flex;
@@ -18,11 +19,10 @@
   gap: 6px;
   box-sizing: border-box;
   height: var(--size);
-  padding: 0 10px;
+  padding: 0 var(--pad);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--raised);
-  box-shadow: var(--card-shadow);
   color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
@@ -36,7 +36,6 @@
     transform 120ms var(--ease-out);
 }
 
-/* The focus ring takes the place of the resting shadow. */
 .button:focus-visible {
   box-shadow: var(--ring);
 }
@@ -56,14 +55,14 @@
 
 .small {
   --size: var(--control-sm);
-  padding: 0 var(--space-2);
+  --pad: 10px;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
 
 .large {
   --size: var(--control-lg);
-  padding: 0 14px;
+  --pad: 14px;
 }
 
 /* A word on a touch screen is at least as wide as the hit area, so a short word such as Edit has room for a thumb. */
@@ -78,6 +77,7 @@
   width: var(--size);
   min-width: 0;
   padding: 0;
+  border-radius: var(--radius-sm);
 }
 
 .icon::after {
@@ -85,10 +85,14 @@
 }
 
 .primary {
-  box-shadow: none;
+  --pad: 14px;
   background: var(--accent-fill);
   border-color: transparent;
   color: var(--on-accent);
+}
+
+.primary.small {
+  --pad: 12px;
 }
 
 /* An ink ring would join an ink fill, so the ring of a filled button stands off by a gap. */
@@ -99,18 +103,24 @@
 }
 
 .quiet {
-  box-shadow: none;
+  --pad: 10px;
+  border-radius: var(--radius-sm);
   border-color: transparent;
   background: transparent;
   color: var(--fg-2);
 }
 
+/* A quiet button and a link have no ground, so they round like a row and keep the room of one. */
+.quiet.small {
+  --pad: var(--space-2);
+}
+
 .link {
+  border-radius: var(--radius-sm);
   padding-inline: var(--space-1);
   /* A link never shows a border, so it takes none: with no border, the negative margins at its call sites land
    * its text exactly on the edge they pick (the 1px border used to sit in between). */
   border-width: 0;
-  box-shadow: none;
   border-color: transparent;
   background: transparent;
   color: var(--fg);

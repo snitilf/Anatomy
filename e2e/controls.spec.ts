@@ -331,7 +331,7 @@ test.describe('with a fine pointer', () => {
     await expect(bar).toBeHidden()
   })
 
-  test('the note field: Note and Question are one segmented choice, 24 high, with the checked one raised', async ({ page }) => {
+  test('the note field: Note and Question are one segmented choice, 24 high, with the checked one filled', async ({ page }) => {
     await open(page, REFUND)
     await page.keyboard.press('c')
     const field = page.getByRole('textbox', { name: 'Add a note' })
@@ -342,15 +342,17 @@ test.describe('with a fine pointer', () => {
     const note = group.getByRole('radio', { name: 'Note' })
     const question = group.getByRole('radio', { name: 'Question' })
     await expect(note).toHaveAttribute('aria-checked', 'true')
-    const raised = await look(note)
-    expect((await look(question)).background).not.toBe(raised.background)
-    // The thumb has a hairline, and the unchecked segment has none. Both keep a 1px border, so the text does not move.
+    const checked = await look(note)
+    expect((await look(question)).background).not.toBe(checked.background)
+    // The checked segment is a fill with no line around it, and the unchecked one has neither. Both keep a 1px border, which forced colors draw, so the text does not move.
     const border = (el: Element) => ({ width: getComputedStyle(el).borderTopWidth, color: getComputedStyle(el).borderTopColor })
     const thumb = await note.evaluate(border)
     const bare = await question.evaluate(border)
     expect(thumb.width).toBe('1px')
     expect(bare.width).toBe('1px')
-    expect(thumb.color).not.toBe('rgba(0, 0, 0, 0)')
+    expect(thumb.color).toBe('rgba(0, 0, 0, 0)')
+    expect(checked.background).not.toBe('rgba(0, 0, 0, 0)')
+    expect((await look(question)).background).toBe('rgba(0, 0, 0, 0)')
     expect(bare.color).toBe('rgba(0, 0, 0, 0)')
     // One tab stop for the group, and the arrow keys move inside it and take the choice along.
     await page.keyboard.press('Tab')

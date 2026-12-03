@@ -136,8 +136,8 @@
   background: var(--bg);
   color: var(--fg-2);
   font: inherit;
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
   cursor: pointer;
   pointer-events: auto;

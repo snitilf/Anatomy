@@ -447,7 +447,7 @@ export function WheelZoom() {
 export const LABELS_ZOOM = 0.9
 
 /**
- * Sets `--label-scale` and `--title-scale` on the map so card titles and line labels never draw under 11 px on screen
+ * Sets `--label-scale` and `--title-scale` on the map so card titles never draw under 11 px on screen and line labels under 12 px
  * at any detail level, and the title of a title-only card at `TITLE_LEVEL_PX`, and `data-label-step` to the label
  * scale in tenths. Writes only when the quantized step changes, so zooming never triggers redundant style recalculations.
  */
