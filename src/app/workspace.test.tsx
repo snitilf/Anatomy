@@ -782,6 +782,12 @@ describe('a layer file that somebody else writes', () => {
     return { ...opened, working, broken, heal, tryAgain }
   }
 
+  /** The page gets no answer when it looks whether the layer file changed, so only a save can read the file. */
+  const stopLooking = (folder: ReturnType<typeof repo>) => {
+    const stat = folder.stat.bind(folder)
+    vi.spyOn(folder, 'stat').mockImplementation((name) => (name === FILES.layer ? new Promise(() => {}) : stat(name)))
+  }
+
   it('shows the notes of another window after the save that met them', async () => {
     const { folder } = await page()
     addThere(folder, plus('From the other window', 'note-theirs'))
@@ -792,6 +798,7 @@ describe('a layer file that somebody else writes', () => {
     await saved()
     expect([...folder.files.keys()].filter((name) => name.startsWith('kept/copy.'))).toEqual([])
     // The next save has both, so it finds the version it knows.
+    stopLooking(folder)
     const read = vi.spyOn(folder, 'read')
     await addNote('And one more')
     await waitFor(() => expect(mine(folder)).toHaveLength(3))
@@ -1068,6 +1075,7 @@ describe('a layer file that somebody else writes', () => {
     await waitFor(async () => expect(await notice()).not.toBeNull())
     // The next save is an ordinary one: it does not look at the file first.
     await saved()
+    stopLooking(folder)
     const read = vi.spyOn(folder, 'read')
     await addNote('And one more')
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page', 'And one more']))
