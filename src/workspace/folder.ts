@@ -3,6 +3,7 @@ import { boardTooLargeMessage } from '../board/validate'
 import { boardId as boardIdSchema } from '../layer/model'
 import { openStore, StorageError, type BoardStore } from './db'
 import { must } from '../util/must.ts'
+import { folderAccess, stayAwake } from './access'
 import { bridgeFolderAccess, bridgeToken, type AskPath, type BridgeEvents } from './bridge'
 
 /** The files Anatomy reads and writes inside the `.anatomy` folder of a repository. */
@@ -218,12 +219,14 @@ export interface Folder {
   remove(file: ParkedFile, options: { ifVersion: FileVersion }): Promise<void>
 }
 
-/** Where folders come from: the folder picker, and the folder remembered from the last visit. */
+/** Where folders come from: the folder picker or a path, the folder remembered from the last visit, and the command that opened the page. */
 export interface FolderAccess {
   /** Undefined when the user cancels. */
   pick(): Promise<Folder | undefined>
   remember(folder: Folder | undefined): Promise<void>
   recall(): Promise<Folder | undefined>
+  /** The folder a launch ticket or this tab names, or why a ticket was refused. Undefined when there is none. A ticket is answered once, and then the tab. */
+  launched?(): Promise<{ folder: Folder } | { notice: string } | undefined>
 }
 
 // The parts of the File System Access API used here. TypeScript's DOM types do not have all of them yet.
@@ -436,9 +439,13 @@ export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
 /**
  * How this page opens a folder, chosen by what exists and never by the name of a browser: the picker when the browser has
  * one, else the bridge of the server that served the page (`ask` shows the user where to type the path), else nothing.
+ * A folder that is named by its path takes the bridge, also where there is a picker.
  */
 export function detectFolderAccess(ask: AskPath, win: PickerWindow = window, doc: Document = document, events?: BridgeEvents): FolderAccess | undefined {
-  if (canPickFolders(win)) return browserFolderAccess(win)
+  const picker = canPickFolders(win) ? browserFolderAccess(win) : undefined
   const token = bridgeToken(doc)
-  return token === undefined ? undefined : bridgeFolderAccess(token, ask, fetch, events)
+  if (token === undefined) return picker
+  const bridge = bridgeFolderAccess(token, ask, fetch, events)
+  stayAwake(bridge.ping)
+  return folderAccess(bridge, picker)
 }

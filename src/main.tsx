@@ -11,6 +11,13 @@ import { whenIdle } from './app/idle'
 import { loadOverviewPage } from './app/overviewPage'
 import { viewFromHash } from './app/view'
 import { must } from './util/must.ts'
+import { takeTicket, ticketWaits } from './workspace/access'
+
+takeTicket()
+// The browser loads nothing when only the part after `#` changes, as when the user pastes the address of the command into this tab.
+window.addEventListener('hashchange', () => {
+  if (ticketWaits(window.location.hash)) window.location.reload()
+})
 
 initTheme()
 

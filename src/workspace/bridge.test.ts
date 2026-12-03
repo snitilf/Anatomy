@@ -840,28 +840,22 @@ describe('the ping that keeps a background server alive', () => {
     expect(server.calls.at(-1)).toMatchObject({ token: 'b'.repeat(64) })
   })
 
-  it('gives up before the next one, so a server that hangs holds at most one request', async () => {
-    vi.useFakeTimers()
+  it('gives up before the next one goes out, so a server that hangs holds at most one request', async () => {
+    const limit = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
     try {
-      let left = 0
       const hangs = ((_input: RequestInfo | URL, init?: RequestInit) =>
         new Promise((_resolve, reject) => {
-          left++
-          init?.signal?.addEventListener('abort', () => {
-            left--
-            reject(new DOMException('x', 'TimeoutError'))
-          })
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('x', 'TimeoutError')))
         })) as typeof fetch
       const { ping, events } = access(hangs)
-      for (let i = 0; i < 4; i++) {
-        void ping()
-        expect(left).toBe(1)
-        await vi.advanceTimersByTimeAsync(30_000)
-      }
-      expect(left).toBe(0)
+      const sent = ping()
+      expect(timeout.mock.lastCall?.[0]).toBeLessThan(30_000)
+      limit.abort()
+      await sent
       expect(events.stopped).not.toHaveBeenCalled()
     } finally {
-      vi.useRealTimers()
+      timeout.mockRestore()
     }
   })
 

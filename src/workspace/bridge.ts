@@ -24,6 +24,8 @@ const BASE = '/__anatomy/bridge'
 const TOKEN_HEADER = 'X-Anatomy-Bridge'
 const VERSION_HEADER = 'X-Anatomy-Version'
 const IF_VERSION_HEADER = 'X-Anatomy-If-Version'
+/** A ping ends before the next one goes out. */
+const PING_LIMIT_MS = 20_000
 const TOKEN_META = 'meta[name="anatomy-bridge"]'
 
 /** What a user sees when the server does not answer, or something else answers in its place. */
@@ -122,6 +124,8 @@ export interface BridgeServer {
   renew(): Promise<void>
   /** Joins the run that answers now, and opens the path in it. Resolves with the new root id. */
   join(path: string, message: string): Promise<string>
+  /** One request that keeps a background server alive. Its answer, or that there is none, says nothing about the server. */
+  ping(): Promise<void>
 }
 
 /** `pagePath` is where the server serves this page, with the token in it. */
@@ -219,18 +223,25 @@ export function bridgeServer(
       if (!parsed.success) throw stopped()
       return parsed.data.root
     },
+    async ping() {
+      // While the page knows that its server stopped, the open folder asks for it already.
+      if (down) return
+      const headers = { [TOKEN_HEADER]: current }
+      await fetcher(BASE, { headers, signal: AbortSignal.timeout(PING_LIMIT_MS) }).catch(() => undefined)
+    },
   }
   return server
 }
 
-const openRequest = (path: string): RequestInit => ({
+const post = (body: object): RequestInit => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ path }),
+  body: JSON.stringify(body),
 })
+const openRequest = (path: string) => post({ path })
 
 /**
- * One folder the bridge has open. `path` is what the user typed, and `first` is what the server answered. When the server
+ * One folder the bridge has open. `path` is what the user typed or the command named, and `first` is what the server answered. When the server
  * restarts, the folder opens its path in the new run by itself.
  */
 export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<typeof opened>): Folder {
@@ -263,6 +274,7 @@ export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<
 
   return {
     name: first.name,
+    path,
     async permission() {
       return 'granted'
     },
@@ -313,21 +325,31 @@ export function bridgeFolder(server: BridgeServer, path: string, first: z.infer<
   }
 }
 
-/** What is kept to open the same folder after a reload: the path the user typed. */
+/** What is kept to open the same folder after a reload: its path. */
 const remembered = z.object({ bridgePath: z.string() })
+const claimed = z.object({ path: z.string() })
+
+export const bridgePath = (value: unknown): string | undefined => remembered.safeParse(value).data?.bridgePath
+
+export interface BridgeAccess extends FolderAccess {
+  open: OpenPath
+  /** The folder of a launch ticket, or undefined when the server refuses it. Throws when the server does not answer. */
+  claim(ticket: string): Promise<string | undefined>
+  ping: BridgeServer['ping']
+}
 
 /**
  * Folders through the bridge. `ask` shows the user where to type a path. The path is kept in the browser database, so a
  * reload opens the same folder again without a question.
  */
-export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: typeof fetch, events?: BridgeEvents, pagePath?: () => string): FolderAccess {
-  const paths = new WeakMap<Folder, string>()
+export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: typeof fetch, events?: BridgeEvents, pagePath?: () => string): BridgeAccess {
   const server = bridgeServer(token, fetcher, events, pagePath)
+  const send = (endpoint: string, body: object) => server.send(() => server.call(endpoint, post(body)), server.renew)
 
   const open: OpenPath = async (path) => {
     let res: Response
     try {
-      res = await server.send(() => server.call('open', openRequest(path)), server.renew)
+      res = await send('open', { path })
     } catch {
       return 'stopped'
     }
@@ -338,23 +360,23 @@ export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: typeof
       return code === 'missing' || code === 'not-a-folder' || code === 'not-absolute' ? code : 'stopped'
     }
     const parsed = opened.safeParse(await res.json().catch(() => undefined))
-    if (!parsed.success) return 'stopped'
-    const folder = bridgeFolder(server, path, parsed.data)
-    paths.set(folder, path)
-    return folder
+    return parsed.success ? bridgeFolder(server, path, parsed.data) : 'stopped'
   }
 
   return {
+    open,
+    ping: server.ping,
+    async claim(ticket) {
+      const res = await send('ticket', { ticket })
+      return res.ok ? claimed.safeParse(await res.json().catch(() => undefined)).data?.path : undefined
+    },
     pick: () => ask(open),
     async remember(folder) {
-      const path = folder ? paths.get(folder) : undefined
-      await withStore((store) => store.setFolder(path === undefined ? undefined : { bridgePath: path }))
+      await withStore((store) => store.setFolder(folder?.path === undefined ? undefined : { bridgePath: folder.path }))
     },
     async recall() {
-      const value = await withStore((store) => store.getFolder())
-      const parsed = remembered.safeParse(value)
-      if (!parsed.success) return undefined
-      const folder = await open(parsed.data.bridgePath)
+      const path = bridgePath(await withStore((store) => store.getFolder()))
+      const folder = path === undefined ? undefined : await open(path)
       return typeof folder === 'string' ? undefined : folder
     },
   }
