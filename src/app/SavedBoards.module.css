@@ -55,6 +55,7 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+  overflow-wrap: anywhere;
 }
 
 .actions {
