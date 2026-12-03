@@ -481,6 +481,22 @@ describe('a ticket in the address of a page that is open', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
+  it('waits for a folder that is being remembered, so the folder is listed after the load', async () => {
+    document.head.innerHTML = `<meta name="anatomy-bridge" content="${TOKEN}">`
+    // The address that the test before left changes in a task of its own.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    reload.mockClear()
+    let written!: () => void
+    const picker = { ...pickerAccess(), remember: vi.fn(() => new Promise<void>((resolve) => (written = resolve))) }
+    const remembering = page(server(['/code/shop']), picker).remember(undefined)
+    change(`#open=${TICKET}`)
+    await Promise.resolve()
+    expect(reload).not.toHaveBeenCalled()
+    written()
+    await remembering
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled())
+  })
+
   it('only leaves the address where no server can open a folder', () => {
     change(`#open=${TICKET}&overview`)
     expect(reload).not.toHaveBeenCalled()
