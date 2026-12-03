@@ -62,7 +62,7 @@ describe('the cutout of a 12px label', () => {
     expect(height()).toBeLessThanOrEqual(measuringForLayout(height))
   })
 
-  it('reaches less than 1px past its 16px line on each side, so two lines of a label never paint over the words of each other', () => {
+  it('reaches less than 1px past its 16px line on each side, so a label is about as tall as the lines it takes', () => {
     expect(height()).toBeLessThan(18)
     expect((height() - 12 * 1.22) / 2).toBeLessThanOrEqual(1)
   })

@@ -46,7 +46,7 @@ export function labelSize(): number {
 
 /**
  * How far the cutout of a connection label reaches above and below its words. The words fill more of their 16px line than
- * the 11px words of the layout do, so they need less, and two lines of a label never paint over each other.
+ * the 11px words of the layout do, so they need less.
  */
 export function labelCutY(): number {
   return forLayout ? 2 : 1
