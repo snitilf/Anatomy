@@ -264,10 +264,16 @@ function isHandle(value: unknown): value is DirectoryHandle {
   )
 }
 
-/** One turn at a time for every checked write of this browser profile and origin, in all its tabs. */
-async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+/** How long a checked write waits for its turn. A wait that ends fails like any other write, so the page tries it again. */
+const TURN_WAIT_MS = 10_000
+
+/**
+ * One turn at a time for every checked write to folders with this name, in all tabs of this browser profile and origin.
+ * The wait is bounded, and a turn that has started is never cut off.
+ */
+async function inTurn<T>(folder: string, work: () => Promise<T>): Promise<T> {
   const { locks } = navigator as { locks?: LockManager }
-  return locks === undefined ? work() : locks.request('anatomy:layer-write', work)
+  return locks === undefined ? work() : locks.request(`anatomy:layer-write:${folder}`, { signal: AbortSignal.timeout(TURN_WAIT_MS) }, work)
 }
 
 /** Puts a text into a file, whole or not at all. `beforeClose` runs last, and nothing is replaced when it throws. */
@@ -365,7 +371,7 @@ function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHan
     },
     async write(name, text, options = {}) {
       try {
-        if (isChecked(name, options)) return await inTurn(() => checkedWrite(name, text, options))
+        if (isChecked(name, options)) return await inTurn(handle.name, () => checkedWrite(name, text, options))
         await putText(await handleOf(name, true), text)
         return { version: await versionOfText(text) }
       } catch (error) {
@@ -375,7 +381,7 @@ function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHan
     async remove(name, { ifVersion }) {
       checkRemove(name)
       try {
-        await inTurn(async () => {
+        await inTurn(handle.name, async () => {
           const found = await versionAt(name)
           if (found === null) return
           if (found !== ifVersion) throw new FileChangedError(name, found)

@@ -35,8 +35,8 @@ function rootBits(count: number, power: number): number[] {
     return ((root - Math.floor(root)) * 2 ** 32) | 0
   })
 }
-const START = rootBits(8, 1 / 2)
-const ROUNDS = rootBits(64, 1 / 3)
+const START = /* @__PURE__ */ rootBits(8, 1 / 2)
+const ROUNDS = /* @__PURE__ */ rootBits(64, 1 / 3)
 
 /**
  * The SHA-256 of `versionOf`, without a wait. A stand-in folder needs it twice: its check and its write are one step, and a
