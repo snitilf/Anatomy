@@ -139,6 +139,7 @@ const groupHues = ['--group-1', '--group-2', '--group-3', '--group-4'] as const
 const groupMarks = ['--group-mark-1', '--group-mark-2', '--group-mark-3', '--group-mark-4'] as const
 const groupTints = ['--group-mark-tint-1', '--group-mark-tint-2', '--group-mark-tint-3', '--group-mark-tint-4'] as const
 const groupLines = ['--group-line-1', '--group-line-2', '--group-line-3', '--group-line-4'] as const
+const groupCards = ['--group-mark-card-1', '--group-mark-card-2', '--group-mark-card-3', '--group-mark-card-4'] as const
 
 type WashShare = '--wash-share' | '--wash-share-2'
 
@@ -808,7 +809,7 @@ describe('group hues', () => {
     for (const [, hue, body] of rules) {
       expect(body!.replace(/\s+/g, ' ').trim()).toBe(
         `--group-ink: var(--group-${hue}); --group-line: var(--group-line-${hue}); --group-mark: var(--group-mark-${hue}); ` +
-          `--group-mark-tint: var(--group-mark-tint-${hue}); --wash-share: var(--wash-${hue}); --wash-share-2: var(--wash-${hue}-2);`,
+          `--group-mark-tint: var(--group-mark-tint-${hue}); --group-mark-card: var(--group-mark-card-${hue}); --wash-share: var(--wash-${hue}); --wash-share-2: var(--wash-${hue}-2);`,
       )
     }
   })
@@ -1164,5 +1165,67 @@ describe('the type and the shapes', () => {
     for (const [path, source] of sources)
       for (const [, name] of source.matchAll(/var\((--[a-z][a-z0-9-]*[a-z0-9])\)/g)) if (!known.has(name!)) missing.add(`${path}: ${name}`)
     expect([...missing]).toEqual([])
+  })
+})
+
+// The tiny map that marks a group: its cards, and the rules of its sheet.
+describe('group marker', () => {
+  const sheet = readSource('src/app/GroupMarker.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
+
+  /** The color of the oklab mix of a hue's mark and white, as `color-mix(in oklab, mark share, white)` makes it. */
+  function oklabMixWithWhite(mark: Rgba, share: number): Rgba {
+    const gam = (v: number) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)))
+    const [L1, a1, b1] = toLab(mark)
+    const [L2, a2, b2] = toLab({ r: 255, g: 255, b: 255, a: 1 })
+    const L = L1 * share + L2 * (1 - share)
+    const a = a1 * share + a2 * (1 - share)
+    const b = b1 * share + b2 * (1 - share)
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+    return {
+      r: gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+      g: gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+      b: gam(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+      a: 1,
+    }
+  }
+
+  it('gives each hue a card of its own: white in light, a bright tint of the mark in dark', () => {
+    for (const [i, name] of groupCards.entries()) {
+      expect(parseColor(token(light, name)), `light ${name}`).toEqual({ r: 255, g: 255, b: 255, a: 1 })
+      const want = oklabMixWithWhite(parseColor(token(dark, groupMarks[i]!)), 0.62)
+      const got = parseColor(token(dark, name))
+      for (const channel of ['r', 'g', 'b'] as const) expect(Math.abs(got[channel] - want[channel]), `dark ${name} ${channel}`).toBeLessThanOrEqual(2)
+    }
+  })
+
+  it('shows each card against the ground of its tile: a step in light, and bright on dark', () => {
+    for (const [i, name] of groupCards.entries()) {
+      const tint = parseColor(token(light, groupTints[i]!))
+      expect(contrastRatio(parseColor(token(light, name)), tint), `light ${name} on its tint`).toBeGreaterThanOrEqual(1.25)
+      const darkTint = parseColor(token(dark, groupTints[i]!))
+      expect(contrastRatio(parseColor(token(dark, name)), darkTint), `dark ${name} on its tint`).toBeGreaterThanOrEqual(7)
+    }
+  })
+
+  it('paints a tile from the tokens made for a fill, and never from a line color or a word color', () => {
+    const fills = [...sheet.matchAll(/(?:^|[;{\s])(fill|background(?:-color)?)\s*:\s*([^;}]+)/g)].map((m) => m[2]!.trim())
+    expect(fills.length).toBeGreaterThan(0)
+    for (const value of fills) {
+      expect(value, 'a fill').not.toMatch(/--group-line|--group-\d|--fg(?!-4)|-text\b|--accent/)
+      expect(value, 'a fill').toMatch(/^(none|Canvas|CanvasText|var\(--(group-mark|group-mark-tint|group-mark-card|yours-tint|yours-ink|fg-4)\)|color-mix\(in srgb, var\(--fg-4\) \d+%, transparent\))$/)
+    }
+  })
+
+  it('draws the edge of a tile with the outline of its area on the map, and the user\'s parts in the color of the user', () => {
+    expect(sheet).toMatch(/\.ground\s*\{[^}]*stroke:\s*var\(--group-edge\)/)
+    expect(sheet).toMatch(/\[data-form='yours'\][^{]*\.ground\s*\{[^}]*stroke:\s*var\(--yours-ink\)/)
+  })
+
+  it('keeps its shape and its dash in forced colors, where no color is left to tell it apart', () => {
+    const forced = sheet.slice(sheet.indexOf('@media (forced-colors: active)'))
+    expect(forced).toMatch(/stroke:\s*CanvasText/)
+    expect(forced).not.toMatch(/stroke-dasharray:\s*none/)
   })
 })
