@@ -533,10 +533,11 @@ describe('anatomy', () => {
     const where = await setup()
     const gone = fresh('gone')
     mkdirSync(gone)
-    const child = spawn('/bin/sh', ['-c', 'rmdir "$PWD"; "$0" "$1"; "$0" "$1" stop', process.execPath, join(where.app, 'launch.mjs')], {
-      cwd: gone,
-      env: environment(where),
-    })
+    const inDeletedFolder = `
+      const [, launcher] = process.argv
+      require('node:fs').rmdirSync(process.cwd())
+      for (const words of [[], ['stop']]) require('node:child_process').spawnSync(process.execPath, [launcher, ...words], { stdio: 'inherit' })`
+    const child = spawn(process.execPath, ['-e', inDeletedFolder, join(where.app, 'launch.mjs')], { cwd: gone, env: environment(where) })
     let text = ''
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => (text += chunk.toString()))
     await new Promise((resolve) => child.once('close', resolve))
