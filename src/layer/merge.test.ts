@@ -675,21 +675,11 @@ function disjoint(seed: number) {
   return { base, mine, theirs }
 }
 
-/** A layer with its lists in a fixed order. */
-function sorted(l: Layer): Layer {
-  const by = <T>(list: T[]): T[] => list.toSorted((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))
-  const { notes, links, marks, proposals, reconnects, archive, answers, kept, ...rest } = l
-  return {
-    ...rest,
-    notes: by(notes),
-    links: by(links),
-    marks: by(marks),
-    proposals: by(proposals),
-    reconnects: by(reconnects),
-    archive: by(archive),
-    answers: by(answers),
-    kept: by(kept),
-  }
+/** A layer with its lists in a fixed order, as text. */
+function sorted(l: Layer): unknown {
+  const lists = [l.notes, l.links, l.marks, l.proposals, l.reconnects, l.archive, l.answers, l.kept]
+  const { notes: _n, links: _l, marks: _m, proposals: _p, reconnects: _r, archive: _a, answers: _s, kept: _k, ...rest } = l
+  return [rest, lists.map((list) => list.map((x) => JSON.stringify(x)).toSorted())]
 }
 
 /** Everything written in a layer, on the map or in the archive, by item ID. */
@@ -774,9 +764,11 @@ describe('generated layers', () => {
       for (const x of written(theirs)) {
         if (result.has(x)) continue
         // Only an item theirs left as it was may be gone or changed, and gone only when mine has no such item.
-        const id = x.split(' ')[0]
-        const mineHasIt = [...written(mine)].some((y) => y.split(' ')[0] === id)
-        if (!before.has(x) || (mineHasIt && !ids.has(id))) throw new Error(`Theirs lost ${x}`)
+        // Of an item that a layer holds twice, one copy may go with each side, so only the content counts there.
+        const id = x.split(' ')[0] ?? ''
+        const twice = [base, mine, theirs].some((l) => l && [...userItemsOf(l), ...l.archive].filter((y) => y.item.id === id).length > 1)
+        const mineHasIt = twice ? written(mine).has(x) : [...written(mine)].some((y) => y.split(' ')[0] === id)
+        if (!before.has(x) || (mineHasIt && (twice || !ids.has(id)))) throw new Error(`Theirs lost ${x}`)
       }
     })
   })

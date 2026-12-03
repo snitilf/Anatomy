@@ -30,23 +30,22 @@ interface Kind<T> {
   id: (value: T) => string
   /** True when two values that are not the same say the same anyway. */
   alike: (a: T, b: T) => boolean
-  /** Which of two alike values stays. It must not depend on the side. */
+  /** Which of two alike values stays. */
   either: (a: T, b: T) => T
 }
 
 /** Values that are alike only when they are the same. */
 const exact = { alike: same, either: <T>(a: T) => a }
 const byId = { ...exact, id: (x: { id: string }) => x.id }
+/** A connection has one reconnect at most, so two sides that moved the same connection meet. */
+const byConnection = { ...exact, id: (x: { relationshipId: string }) => x.relationshipId }
 const bySelf = { ...exact, id: (x: string) => x }
 
 /** The time an entry was archived at says nothing about the item, so two entries that differ only there are alike. */
 const archiveKind: Kind<ArchiveEntry> = {
   id: (e) => `${e.type} ${e.item.id}`,
   alike: (a, b) => same({ ...a, archivedAt: undefined }, { ...b, archivedAt: undefined }),
-  either: (a, b) => {
-    const [at, bt] = [Date.parse(a.archivedAt), Date.parse(b.archivedAt)]
-    return at < bt || (at === bt && a.archivedAt <= b.archivedAt) ? a : b
-  },
+  either: (a, b) => (Date.parse(b.archivedAt) < Date.parse(a.archivedAt) ? b : a),
 }
 
 /** Merges one value three ways. Undefined is a value that is not there. */
@@ -67,15 +66,14 @@ function mergeValue<T>(
   return { value: mine, keepsTheirs: !changed(theirs) }
 }
 
-/** Merges values by key. The order is that of mine, or of theirs when `theirsFirst`, then what the other side added. */
+/** Merges values by key. The order is that of mine, or of theirs when mine did not change anything, then what the other side added. */
 function mergeMaps<T>(
   base: ReadonlyMap<string, T>,
   mine: ReadonlyMap<string, T>,
   theirs: ReadonlyMap<string, T>,
   kind: Pick<Kind<T>, 'alike' | 'either'>,
-  theirsFirst: boolean,
 ): { entries: [string, T][]; keepsTheirs: boolean } {
-  const [first, second] = theirsFirst ? [theirs, mine] : [mine, theirs]
+  const [first, second] = same([...mine], [...base]) ? [theirs, mine] : [mine, theirs]
   const entries: [string, T][] = []
   let keepsTheirs = true
   for (const key of new Set([...first.keys(), ...second.keys()])) {
@@ -99,28 +97,27 @@ function keyed<T>(list: readonly T[], id: (value: T) => string): Map<string, T> 
 }
 
 function mergeList<T>(base: readonly T[], mine: readonly T[], theirs: readonly T[], kind: NoInfer<Kind<T>>): { list: T[]; keepsTheirs: boolean } {
-  const { entries, keepsTheirs } = mergeMaps(keyed(base, kind.id), keyed(mine, kind.id), keyed(theirs, kind.id), kind, same(mine, base))
+  const { entries, keepsTheirs } = mergeMaps(keyed(base, kind.id), keyed(mine, kind.id), keyed(theirs, kind.id), kind)
   return { list: entries.map(([, value]) => value), keepsTheirs }
 }
 
 /** Where the user put cards and how large they made them. It is layout, so a value of theirs that loses is not reported. */
 function mergeLayout<T>(base: Record<string, T>, mine: Record<string, T>, theirs: Record<string, T>): Record<string, T> {
   const map = (record: Record<string, T>) => new Map(Object.entries(record))
-  return Object.fromEntries(mergeMaps<T>(map(base), map(mine), map(theirs), exact, same(mine, base)).entries)
+  return Object.fromEntries(mergeMaps<T>(map(base), map(mine), map(theirs), exact).entries)
 }
 
 /** A value that makes sense only as a whole. */
 const mergeWhole = <T>(base: T, mine: T, theirs: T): T => (same(mine, base) ? theirs : mine)
 
-/** The user's items by ID, the ones on the map and the ones in the archive. */
-function itemsById(layer: Layer | undefined) {
-  const group = (items: readonly Pick<UserItem, 'item'>[]) => {
-    const out = new Map<string, UserItem['item'][]>()
-    for (const { item } of items) out.set(item.id, [...(out.get(item.id) ?? []), item])
-    return out
-  }
-  return { live: group(layer ? userItemsOf(layer) : []), archive: group(layer?.archive ?? []) }
+function groupById(items: readonly Pick<UserItem, 'item'>[]): Map<string, UserItem['item'][]> {
+  const out = new Map<string, UserItem['item'][]>()
+  for (const { item } of items) out.set(item.id, [...(out.get(item.id) ?? []), item])
+  return out
 }
+
+/** The user's items by ID, the ones on the map and the ones in the archive. */
+const itemsById = (layer: Layer | undefined) => ({ live: groupById(layer ? userItemsOf(layer) : []), archive: groupById(layer?.archive ?? []) })
 
 /**
  * Finds the items that the merge put both on the map and in the archive, and says which of the two goes. The item on the map
@@ -157,9 +154,20 @@ function separate(
   return out
 }
 
-/** True when a list or a record of the layer is longer than a layer may hold. The values in it were checked when they were read. */
+/**
+ * True when an item that mine and theirs both hold is not in the merged layer, on the map or in the archive. It happens only
+ * when a layer holds the same item more than once, and each side dropped or changed another copy of it.
+ */
+function dropsShared(mine: Layer, theirs: Layer, merged: Layer): boolean {
+  const all = (l: Layer) => groupById([...userItemsOf(l), ...l.archive])
+  const [my, now] = [all(mine), all(merged)]
+  const holds = (side: typeof my, item: UserItem['item']) => (side.get(item.id) ?? []).some((x) => same(x, item))
+  return [...userItemsOf(theirs), ...theirs.archive].some(({ item }) => holds(my, item) && !holds(now, item))
+}
+
+/** True when a list or a record of the layer is longer than a layer may hold. The values in it and the whole values were checked when they were read. */
 function overLimit(layer: Layer): boolean {
-  const size = (record: object | undefined) => Object.keys(record ?? {}).length
+  const size = (record: object) => Object.keys(record).length
   return (
     layer.notes.length > LAYER_LIMITS.notes ||
     layer.links.length > LAYER_LIMITS.links ||
@@ -170,8 +178,7 @@ function overLimit(layer: Layer): boolean {
     layer.answers.length > LAYER_LIMITS.answers ||
     layer.kept.length > LAYER_LIMITS.answers ||
     size(layer.positions) > LAYER_LIMITS.positions ||
-    size(layer.sizes) > LAYER_LIMITS.sizes ||
-    size(layer.placed) > LAYER_LIMITS.placed
+    size(layer.sizes) > LAYER_LIMITS.sizes
   )
 }
 
@@ -185,7 +192,7 @@ export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer)
   const links = mergeList(base?.links ?? [], mine.links, theirs.links, byId)
   const marks = mergeList(base?.marks ?? [], mine.marks, theirs.marks, byId)
   const proposals = mergeList(base?.proposals ?? [], mine.proposals, theirs.proposals, byId)
-  const reconnects = mergeList(base?.reconnects ?? [], mine.reconnects, theirs.reconnects, byId)
+  const reconnects = mergeList(base?.reconnects ?? [], mine.reconnects, theirs.reconnects, byConnection)
   const archive = mergeList(base?.archive ?? [], mine.archive, theirs.archive, archiveKind)
   const answers = mergeList(base?.answers ?? [], mine.answers, theirs.answers, byId)
   const kept = mergeList(base?.kept ?? [], mine.kept, theirs.kept, bySelf)
@@ -226,6 +233,6 @@ export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer)
   for (const key of ['placed', 'sent', 'reviewed', 'laidOut'] as const) if (layer[key] === undefined) delete layer[key]
 
   if (overLimit(layer)) return { ok: false, reason: 'limit' }
-  const lists = [notes, links, marks, proposals, reconnects, archive, answers, kept]
-  return { ok: true, layer, keepsTheirs: keepsTheirs && lists.every((l) => l.keepsTheirs) }
+  const lists = [notes, links, marks, proposals, reconnects, archive, answers]
+  return { ok: true, layer, keepsTheirs: keepsTheirs && lists.every((l) => l.keepsTheirs) && !dropsShared(mine, theirs, layer) }
 }
