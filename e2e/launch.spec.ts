@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -59,8 +59,7 @@ test.beforeEach(async () => {
 
 test.afterAll(async () => {
   server?.kill()
-  await rm(home, { recursive: true, force: true })
-  await rm(code, { recursive: true, force: true })
+  for (const folder of [home, code]) await rm(folder, { recursive: true, force: true, maxRetries: 5 })
 })
 
 /** A project folder with the fixture board under a title of its own, or with no board. */
@@ -184,7 +183,8 @@ test('a folder that the tab had and that is gone is forgotten, and the page star
   await launch(page, path)
   await shows(page, 'The gone project')
   await page.goto('about:blank')
-  await rm(path, { recursive: true })
+  // The server may still write the agent files for the page that was left, so the folder is moved and not emptied.
+  await rename(path, `${path}-away`)
   await page.goto(`${origin}/`)
   await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
   await expect(notice(page)).toContainText(`Anatomy could not find the folder at ${path}.`)
