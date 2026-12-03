@@ -78,9 +78,9 @@ const main = (page: Page) => page.getByRole('main')
 const recentList = (page: Page) => main(page).getByRole('region', { name: 'Recent folders' })
 
 /** The start screen of a board that is open. */
-async function toStart(page: Page, folder: string) {
-  await page.getByRole('button', { name: folder, exact: true }).click()
-  await page.getByRole('button', { name: 'Start screen' }).click()
+async function toStart(page: Page) {
+  await page.locator('[data-board-menu]').click()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Start screen' }).click()
   await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible()
 }
 
@@ -97,7 +97,7 @@ test('the folders that were opened are listed on the start screen, after a reloa
   await shows(page, 'The blog')
   await page.reload()
   await shows(page, 'The blog')
-  await toStart(page, 'blog')
+  await toStart(page)
   const rows = recentList(page).getByRole('listitem')
   await expect(rows).toHaveCount(3)
   await expect(rows.nth(0)).toContainText('blog')
@@ -122,13 +122,13 @@ test('a folder that was removed says so in its row, and is taken out of the list
   await shows(page, 'The lost project')
   await launch(page, kept)
   await shows(page, 'The kept project')
-  await toStart(page, 'kept')
+  await toStart(page)
   await expect(recentList(page).getByRole('listitem')).toHaveCount(2)
   // The folder goes while the page is open, so the list asks again when the start screen is back.
   await rm(lost, { recursive: true, force: true, maxRetries: 5 })
   await recentList(page).getByRole('button', { name: 'Open kept' }).click()
   await shows(page, 'The kept project')
-  await toStart(page, 'kept')
+  await toStart(page)
   const row = recentList(page).getByRole('listitem').filter({ hasText: 'lost' })
   await expect(row).toContainText(`Anatomy could not find the folder at ${lost}.`)
   await expect(row.getByRole('button', { name: 'Open lost' })).toHaveCount(0)
