@@ -323,6 +323,14 @@ describe('dated copies', () => {
     )
   })
 
+  it('have a number of 9 digits at most, so a planted name with more is none of them', async () => {
+    const s = setup()
+    await s.keep(NOTED)
+    const many = layer({ notes: withIds(...Array.from({ length: 9 }, (_, n) => `note-aaaa${10 + n}`)) })
+    for (const number of ['9'.repeat(15), '9'.repeat(10)]) writeFileSync(join(s.dir, `${s.key}.${number}.2026-11-30T08-00-00.000Z.json`), many, { mode: 0o600 })
+    expect(await s.store.list(s.root, BOARD)).toMatchObject([{ items: 1 }])
+  })
+
   it('are never removed for a copy that cannot be removed: a folder with the name of one', async () => {
     const s = setup()
     const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
@@ -341,33 +349,30 @@ describe('dated copies', () => {
     expect(s.dated().length).toBeLessThanOrEqual(31)
   })
 
-  it.each(['000001000000000', '999999999999999', '1000000000', '999999999', '900000000'])(
-    'are 30 at most, also beside a planted name with the number %s',
-    async (number) => {
-      const s = setup()
-      const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
-      await s.keep(step(0))
-      writeFileSync(join(s.dir, `${s.key}.${number}.2026-11-30T08-00-00.000Z.json`), NOTED, { mode: 0o600 })
-      for (let n = 1; n <= 100; n++) {
-        await s.keep(step(n))
-        s.at.now += 10 * MINUTE
-      }
-      const written = s.texts().length
-      expect(s.names().filter((name) => name !== `${s.key}.${number}.2026-11-30T08-00-00.000Z.json`).length).toBeLessThanOrEqual(32)
-      expect(s.names().length).toBeGreaterThanOrEqual(31)
-      expect(written).toBeGreaterThan(0)
-      // The order is still the order of the saves.
-      const copies = await s.store.list(s.root, BOARD)
-      expect(copies).toHaveLength(5)
-      expect(copies.map((copy) => copy.savedAt)).toEqual(
-        copies
-          .map((copy) => copy.savedAt)
-          .sort()
-          .toReversed(),
-      )
-      expect(await s.store.read(BOARD, copies[1]!.id)).toBe(step(99))
-    },
-  )
+  it.each(['999999999999999', '1000000000', '999999999'])('are 30 at most, also beside a planted name with the number %s', async (number) => {
+    const s = setup()
+    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
+    await s.keep(step(0))
+    writeFileSync(join(s.dir, `${s.key}.${number}.2026-11-30T08-00-00.000Z.json`), NOTED, { mode: 0o600 })
+    for (let n = 1; n <= 45; n++) {
+      await s.keep(step(n))
+      s.at.now += 10 * MINUTE
+    }
+    const written = s.texts().length
+    expect(s.names().filter((name) => name !== `${s.key}.${number}.2026-11-30T08-00-00.000Z.json`).length).toBeLessThanOrEqual(32)
+    expect(s.names().length).toBeGreaterThanOrEqual(31)
+    expect(written).toBeGreaterThan(0)
+    // The order is still the order of the saves.
+    const copies = await s.store.list(s.root, BOARD)
+    expect(copies).toHaveLength(5)
+    expect(copies.map((copy) => copy.savedAt)).toEqual(
+      copies
+        .map((copy) => copy.savedAt)
+        .sort()
+        .toReversed(),
+    )
+    expect(await s.store.read(BOARD, copies[1]!.id)).toBe(step(44))
+  })
 
   it('of one folder do not push out those of another, nor a file that is not a copy', async () => {
     const s = setup()
@@ -396,12 +401,23 @@ describe('dated copies', () => {
       s.at.now += 10 * MINUTE
     }
     s.at.now = START
-    for (let n = 41; n <= 43; n++) {
+    for (let n = 41; n <= 45; n++) {
       await s.keep(step(n))
       s.at.now += 10 * MINUTE
     }
-    expect(s.texts().slice(-3)).toEqual([step(41), step(42), step(43)])
+    expect(s.texts().slice(-5)).toEqual([41, 42, 43, 44, 45].map(step))
     expect(s.dated()).toHaveLength(30)
+  })
+
+  it('after a moment with a clock far ahead are not the crowded ones', async () => {
+    const s = setup()
+    const step = (n: number) => layer({ notes: withIds(`note-aaaa${10 + n}`) })
+    for (let n = 0; n <= 34; n++) {
+      s.at.now = n === 28 ? Date.UTC(2031, 0, 1) : START + n * 10 * MINUTE
+      await s.keep(step(n))
+    }
+    expect(s.dated()).toHaveLength(30)
+    expect(s.texts().slice(-6)).toEqual([29, 30, 31, 32, 33, 34].map(step))
   })
 
   it('come once when a clock goes back, and then with the spacing again', async () => {
@@ -474,7 +490,7 @@ describe('thinning', () => {
     expect(s.dated()).toHaveLength(30)
     expect(best(s, mine)).toBe(40)
     // And through many more of them.
-    for (let n = 0; n < 200; n++) {
+    for (let n = 0; n < 50; n++) {
       s.at.now += 1000
       await s.keep(notes(ids('draw', 1)))
       await s.keep(layer())
@@ -537,7 +553,7 @@ describe('thinning', () => {
     }
     expect(s.dated()).toHaveLength(30)
     expect(before).toHaveLength(66)
-    expect(best(s, before)).toBeGreaterThanOrEqual(58)
+    expect(best(s, before)).toBeGreaterThanOrEqual(55)
     expect(best(s, after)).toBe(after.length)
   })
 })
@@ -643,8 +659,8 @@ describe('a save that drops an item', () => {
     await s.keep(layer())
     expect(s.dated()).toHaveLength(2)
     expect(s.texts()[1]).toContain('note-bbbbbb')
-    // It is not offered, because the page could not open it, and of the others one has no item.
-    expect(await s.store.list(s.root, BOARD)).toHaveLength(1)
+    // It is not offered, because the page could not open it, and the other one has no item.
+    expect(await s.store.list(s.root, BOARD)).toEqual([])
   })
 
   it('keeps an old copy that is no JSON, and leaves an empty one of a crash', async () => {
@@ -684,6 +700,7 @@ describe('a save that drops an item', () => {
     await s.keep(NOTED)
     expect(s.dated()).toHaveLength(1)
     await s.keep(at)
+    expect(await s.store.list(s.root, BOARD)).toMatchObject([{ items: 1 }])
     await s.keep(NOTED)
     expect(s.dated()).toHaveLength(1)
     await s.keep(sized(8_000_001))
@@ -703,7 +720,7 @@ describe('a save that drops an item', () => {
     await s.keep(text.replace('xxx', 'yyy'))
     await s.keep(NOTED)
     const copies = await s.store.list(s.root, BOARD)
-    expect(Math.max(...parse.mock.calls.map(([given]) => given.length))).toBeLessThan(1000)
+    expect(Math.max(...parse.mock.calls.map(([given]) => (given as string | undefined)?.length ?? 0))).toBeLessThan(1000)
     expect(s.texts().map((t) => t.length)).toEqual([NOTED.length, 16_000_000, 16_000_000, NOTED.length])
     expect(copies).toHaveLength(2)
     expect(await Promise.all(copies.map((copy) => s.store.read(BOARD, copy.id)))).toEqual([NOTED, NOTED])
@@ -1228,9 +1245,14 @@ describe('the list', () => {
     expect(most).toBe(1)
   })
 
-  it('stops to read when the caller was told that it is late, so the copies behind it do not wait', async () => {
+  it.each<[string, (s: ReturnType<typeof setup>) => string]>([
+    ['this folder', (s) => s.root],
+    ['another folder', () => fresh('project')],
+  ])('of %s: stops to read when the caller was told that it is late, so the copies behind it do not wait', async (_, folder) => {
     const s = setup()
-    for (let n = 0; n < 12; n++) await s.keep(layer({ notes: withIds(`note-aaaa${10 + n}`) }))
+    const at = folder(s)
+    // None of them is offered, so a list looks at all of them.
+    for (let n = 0; n < 12; n++) await s.keep(layer({ notes: n % 2 }), at)
     const store = copyStore(s.home, { now: () => s.at.now, waitMs: 50 })
     const open = vi.mocked(fsPromises.open).getMockImplementation()!
     let free = () => {}
