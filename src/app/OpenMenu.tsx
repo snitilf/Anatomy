@@ -7,6 +7,7 @@ import { Kbd } from './Kbd'
 import { ExampleList } from './ExamplesMenu'
 import styles from './OpenMenu.module.css'
 import rows from './rows.module.css'
+import { RecentFolderList } from './RecentFolderList'
 import { SavedBoardList } from './SavedBoards'
 import { useWorkspace } from './workspaceContext'
 
@@ -19,7 +20,7 @@ const focusOnKeyboard = (openType: string) => openType === 'keyboard'
  * The top bar's folder crumb is its trigger.
  */
 export function OpenMenu({ trigger }: { trigger: ReactElement }) {
-  const { saved } = useWorkspace()
+  const { saved, recentFolders } = useWorkspace()
   const folder = useCommand('open.folder')
   const file = useCommand('open.file')
   const start = useCommand('start')
@@ -57,6 +58,14 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
               <FileUp className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
               {file.label}
             </button>
+            {recentFolders.length > 0 && (
+              <section className={styles.section} aria-labelledby="open-recent-folders">
+                <h2 className={styles.heading} id="open-recent-folders">
+                  Recent folders
+                </h2>
+                <RecentFolderList onChosen={close} lead />
+              </section>
+            )}
             {saved.length > 0 && (
               <section className={styles.section} aria-labelledby="open-saved">
                 <h2 className={styles.heading} id="open-saved">

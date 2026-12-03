@@ -6,6 +6,8 @@ import buttons from './buttons.module.css'
 import { ChunkBoundary } from './ChunkBoundary'
 import styles from './EmptyState.module.css'
 import { EXAMPLES, openExample, type Example } from './examples'
+import { goneMessage, GONE_HINT } from '../workspace/recent'
+import { RecentFolderList } from './RecentFolderList'
 import { SavedBoardList } from './SavedBoards'
 import { WatchBadge } from './WatchBadge'
 import { useWorkspace } from './workspaceContext'
@@ -38,6 +40,24 @@ function Lead() {
           </button>
           <button type="button" className={secondary} onClick={howTo.run}>
             How to make a board
+          </button>
+        </div>
+      </header>
+    )
+  }
+  if (folder?.state === 'gone') {
+    return (
+      <header className={styles.lead}>
+        <h1 className={styles.title}>{goneMessage(folder.name, folder.path)}</h1>
+        <p className={styles.hint}>{GONE_HINT}</p>
+        <div className={styles.actions}>
+          {canOpenFolder && (
+            <button type="button" className={primary} onClick={openFolder}>
+              Open folder
+            </button>
+          )}
+          <button type="button" className={canOpenFolder ? secondary : primary} onClick={openFile.run}>
+            Open file
           </button>
         </div>
       </header>
@@ -186,7 +206,7 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
 }
 
 export function EmptyState() {
-  const { saved, unavailable, folder } = useWorkspace()
+  const { saved, unavailable, folder, recentFolders } = useWorkspace()
   return (
     <div className={styles.empty}>
       <div className={styles.column}>
@@ -195,6 +215,14 @@ export function EmptyState() {
           <p className={styles.problem} role="status">
             This browser blocks storage here, so nothing is saved. Download a copy to keep your work.
           </p>
+        )}
+        {recentFolders.length > 0 && (
+          <section className={clsx(styles.section, styles.recent)} aria-labelledby="recent-folders-title">
+            <h2 className={styles.sectionTitle} id="recent-folders-title">
+              Recent folders
+            </h2>
+            <RecentFolderList />
+          </section>
         )}
         {saved.length > 0 && (
           <section className={clsx(styles.section, styles.recent)} aria-labelledby="recent-title">

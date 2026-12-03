@@ -1,0 +1,53 @@
+import { useCallback, useRef, useState } from 'react'
+import type { FolderAccess, RecentFolder, RecentOpened } from '../workspace/folder'
+import type { RecentRow } from './workspaceContext'
+
+/**
+ * The recent folders that a page lists: the rows to draw, and what a click does with one. A row says it is gone as soon as its
+ * folder is found to be, whether the check at the start or a click found out.
+ */
+export function useRecentFolders(access: FolderAccess | undefined) {
+  const [rows, setRows] = useState<readonly RecentRow[]>([])
+  const entries = useRef(new Map<string, RecentFolder>())
+  /** Counts the loads, so the answer of an older one is dropped. */
+  const load = useRef(0)
+
+  /** Reads the list again, then asks each folder whether it is still there. */
+  const refresh = useCallback(async () => {
+    if (!access?.recent) return
+    const turn = ++load.current
+    let list: RecentFolder[]
+    try {
+      list = await access.recent()
+    } catch {
+      // The list is a convenience. A failed read keeps the one that is shown.
+      return
+    }
+    if (turn !== load.current) return
+    entries.current = new Map(list.map((entry) => [entry.key, entry]))
+    setRows((before) =>
+      list.map(({ key, name, path }) => ({ key, name, ...(path === undefined ? {} : { path }), gone: before.find((row) => row.key === key)?.gone ?? false })),
+    )
+    await Promise.all(
+      list.map(async (entry) => {
+        const gone = await entry.gone().catch(() => false)
+        if (turn === load.current) setRows((before) => before.map((row) => (row.key === entry.key ? { ...row, gone } : row)))
+      }),
+    )
+  }, [access])
+
+  /** Starts opening a folder. Call it in the click: a folder of the browser asks for its permission before anything waits. */
+  const open = useCallback((key: string): Promise<RecentOpened> | undefined => entries.current.get(key)?.open(), [])
+
+  const markGone = useCallback((key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, gone: true } : row))), [])
+
+  const forget = useCallback(
+    async (key: string) => {
+      await entries.current.get(key)?.forget()
+      await refresh()
+    },
+    [refresh],
+  )
+
+  return { rows, refresh, open, markGone, forget, find: (key: string) => rows.find((row) => row.key === key) }
+}
