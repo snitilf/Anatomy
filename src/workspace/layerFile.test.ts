@@ -823,6 +823,23 @@ describe('a layer of another board is in no moment the only one that is gone', (
     expect(text(folder, parkedFile(other.id))).toBe(foreign)
   })
 
+  it('keeps them when the other window went back to the very text it opened after a save looked', async () => {
+    const before = serializeLayer(otherLayer('alpha'))
+    const folder = repo({ [FILES.layer]: before })
+    breakWrites(folder, (name) => name === parkedFile(other.id))
+    const p = await page(folder)
+    vi.mocked(folder.write).mockRestore()
+    put(folder, FILES.layer, serializeLayer(otherLayer('alpha', 'beta')))
+    p.add('one')
+    await p.save()
+    // The other window takes its last note back.
+    put(folder, FILES.layer, before)
+    p.add('two')
+    await p.save()
+    const kept = [FILES.layer, parkedFile(other.id)].flatMap((name) => (folder.files.has(name) ? notesIn(folder, name) : []))
+    expect(kept).toContain('alpha')
+  })
+
   it('does not replace newer notes of the other board with the ones it found at open', async () => {
     const folder = repo({ [FILES.layer]: foreign })
     const one = await page(folder)
@@ -1129,6 +1146,49 @@ describe('a save that meets more than one change', () => {
     layer = { ...layer, notes: [...layer.notes, note('more')] }
     await saveLayerFile(folder, board, failed.state, layer, say)
     expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['mine', 'more', 'theirs'])
+  })
+
+  it('does not read a new layer as deletions while what this page parked still waits', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(otherLayer('theirs')))
+    p.add('two')
+    await p.save()
+    // Another window could not read the parked file, so it started a new layer.
+    put(folder, FILES.layer, serializeLayer(layerOf('new')))
+    p.add('three')
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['new', 'one', 'three', 'two'])
+    expect(folder.files.has(parkedFile(board.id))).toBe(false)
+  })
+
+  it('does not read a new layer as deletions while it cannot read what it parked', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(otherLayer('theirs')))
+    p.add('two')
+    await p.save()
+    put(folder, FILES.layer, serializeLayer(layerOf('new')))
+    const working = folder.read.bind(folder)
+    vi.spyOn(folder, 'read').mockImplementation((name) => (name === parkedFile(board.id) ? Promise.reject(new Error('busy')) : working(name)))
+    p.add('three')
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['new', 'one', 'three', 'two'])
+  })
+
+  it('takes the deletions of a window that brought back what this page parked', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, serializeLayer(otherLayer('theirs')))
+    p.add('two')
+    await p.save()
+    const back = await page(folder)
+    expect(words(back.layer())).toEqual(['one', 'two'])
+    back.edit((l) => ({ ...l, notes: l.notes.filter((n) => n.text !== 'one') }))
+    await back.save()
+    p.add('three')
+    await p.save()
+    expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['three', 'two'])
   })
 
   it('measures the second change from the first one', async () => {
