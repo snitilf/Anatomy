@@ -15,6 +15,7 @@ export function useRoving(boardId: string, keys: readonly string[]) {
   const current = focused ?? overviewMemory(boardId).row
   const stop = current && keys.includes(current) ? current : keys[0]
   return {
+    current,
     stop,
     onFocus(event: FocusEvent<HTMLElement>) {
       const key = (event.target as HTMLElement).closest<HTMLElement>('[data-row]')?.dataset.row

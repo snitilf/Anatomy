@@ -25,6 +25,11 @@ export function QuestionsSection({ groups, query, boardId, selection, onSelect, 
   const shown = useMemo(() => filterQuestions(groups, query), [groups, query])
   const keys = shown.flatMap((g) => (memory.closed.has(`questions:${g.kind}`) ? [] : g.rows.map((r) => `question:${r.id}`)))
   const roving = useRoving(boardId, keys)
+  // Several questions can be about one part, and the selection is that part. The one row that shows it is the row in use, or the first.
+  const about = shown
+    .flatMap((g) => g.rows.filter((r) => isSelected(selection, r.about?.selection)).map((r) => `question:${r.id}`))
+    .filter((key) => keys.includes(key))
+  const selectedRow = about.find((key) => key === roving.current) ?? about[0]
   if (shown.length === 0) {
     return <p className={styles.empty}>{groups.length === 0 ? 'No open questions.' : `No questions match "${query.trim()}".`}</p>
   }
@@ -59,7 +64,7 @@ export function QuestionsSection({ groups, query, boardId, selection, onSelect, 
                       key={r.id}
                       rowKey={key}
                       selection={sel}
-                      selected={isSelected(selection, sel)}
+                      selected={key === selectedRow}
                       tabStop={key === roving.stop}
                       title={r.text}
                       onSelect={onSelect}
