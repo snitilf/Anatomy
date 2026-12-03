@@ -6,6 +6,7 @@ import { parseBoard, type BoardProblem } from '../board/validate'
 import { LESSON_IDS } from '../lessons/catalog'
 import { makeExport, serializeExport } from '../layer/files'
 import { emptyLayer, hasUserWork, type Layer } from '../layer/model'
+import { share } from '../layer/share'
 import { diffBoards } from '../layer/diff'
 import { readLayer } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
@@ -16,7 +17,7 @@ import { must } from '../util/must'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
 import { goneMessage, saveFailure } from '../workspace/recent'
 import { untilReady } from '../workspace/untilReady'
-import { watchBoard } from '../workspace/watch'
+import { watchBoard, watchLayer } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
 import { downloadText } from './download'
 import { FolderPathDialog } from './FolderPathDialog'
@@ -211,13 +212,31 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   }, [])
 
   const queueRef = useRef<SaveQueue<Job> | undefined>(undefined)
+  const saving = useRef(false)
+  /**
+   * Puts the work of another window on the page. Returns the layer when it is what the file holds. Otherwise it is saved. A job
+   * that waits was made before, and reads as if the user had deleted what came in. It must not be written.
+   */
+  const takeIn = useCallback(
+    (sink: Sink, base: Layer | undefined, theirs: Layer, { mergeLayers }: LayerFileCode): Layer | undefined => {
+      dispatch({ type: 'layerMerged', base, theirs, merge: mergeLayers })
+      const { board, layer, toKeep = [] } = appStore.getState()
+      scheduledRef.current = board && { sink, board, json: JSON.stringify(layer) }
+      if (!board || !layer) return theirs
+      if (toKeep.length === 0 && share(theirs, layer) === theirs) return layer
+      queueRef.current?.schedule({ sink, board, layer, toKeep })
+      return undefined
+    },
+    [appStore, dispatch],
+  )
   const write = useCallback(
     async (job: Job) => {
       let { layer } = job
       if (job.sink.kind === 'folder') {
         const { sink } = job
         // It loaded before the folder became the place where work is saved.
-        const { keepLayers, LayerSaveError, mergeLayers, saveLayerFile } = must(layerCode.current)
+        const code = must(layerCode.current)
+        const { keepLayers, LayerSaveError, mergeLayers, saveLayerFile } = code
         const target = sink.folder
         const live = () => sinkRef.current === sink && appStore.getState().board?.id === job.board.id
         const say = (message: string) => {
@@ -242,12 +261,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
           if (merged) layer = merged.theirs
           if ((merged || moved) && !live()) adrift.current.set(sink, { base: job.layer, theirs: layer })
           else if (merged) {
-            dispatch({ type: 'layerMerged', base: job.layer, theirs: layer, merge: mergeLayers })
-            // A job that waits was made before the merge, and reads as if the user had deleted what came in. It must not be written.
-            const now = appStore.getState()
-            scheduledRef.current = now.board && { sink, board: now.board, json: JSON.stringify(now.layer) }
-            if (!now.board || !now.layer || now.layer === layer) queueRef.current?.cancel()
-            else queueRef.current?.schedule({ sink, board: now.board, layer: now.layer, toKeep: now.toKeep ?? [] })
+            const held = takeIn(sink, job.layer, layer, code)
+            if (held) {
+              layer = held
+              queueRef.current?.cancel()
+            }
           }
         } catch (error) {
           if (!(error instanceof LayerSaveError)) throw error
@@ -276,16 +294,19 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       }
       if (job.sink.kind === 'browser') void refreshList()
     },
-    [alsoNotice, appStore, dispatch, refreshList],
+    [alsoNotice, appStore, dispatch, refreshList, takeIn],
   )
   const statusRef = useRef<SaveStatus>('idle')
   useEffect(() => {
     // A save into a folder that is gone says so, instead of "could not write".
     const queue = createSaveQueue<Job>(async (job) => {
+      saving.current = true
       try {
         await write(job)
       } catch (error) {
         throw job.sink.kind === 'folder' ? await saveFailure(job.sink.folder, error) : error
+      } finally {
+        saving.current = false
       }
     })
     queueRef.current = queue
@@ -541,8 +562,38 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         markPersisted(undefined)
       }
 
+      /** Looks for what another window writes. What the page and the file disagree on after it is saved like a change. */
+      const watchNotes = (sink: Sink) =>
+        watchLayer(target, {
+          board: () => appStore.getState().board,
+          known: () => (saving.current || sinkRef.current !== sink ? undefined : layerFiles.current.get(sink)),
+          onLayer: ({ layer: theirs, version, known }) => {
+            const { board, layer, toKeep = [] } = appStore.getState()
+            if (!board || !layer) return
+            // The rules of the save settle what the page could not read or write before.
+            if (known.blocked || known.toPark || known.parked || known.tried) {
+              queueRef.current?.schedule({ sink, board, layer, toKeep })
+              return
+            }
+            // Two layers that are too large for one stay apart until the next save, which keeps a copy.
+            if (!code.mergeLayers(known.base, layer, theirs).ok) return
+            const waits = scheduledRef.current?.sink === sink || statusRef.current === 'pending' || typeof statusRef.current === 'object'
+            layerFiles.current.set(sink, { ...known, version, base: theirs })
+            const held = takeIn(sink, known.base, theirs, code)
+            if (held && waits) queueRef.current?.schedule({ sink, board, layer: held, toKeep: [] })
+            else if (held) {
+              scheduledRef.current = undefined
+              markPersisted({ sink, board, json: JSON.stringify(held) })
+            }
+          },
+          // The next save writes it again. What it held is not known any more, so nothing in the next file counts as deleted.
+          onGone: (known) => {
+            if (!known.blocked && !known.toPark && !known.parked && !known.tried) layerFiles.current.set(sink, { ...known, version: null, base: undefined })
+          },
+        })
+
       const watch = (seen: FileStamp | undefined) => {
-        stopWatching.current = watchBoard(target, {
+        const stopBoard = watchBoard(target, {
           seen,
           knownLessons: LESSON_IDS,
           revision: () => appStore.getState().board?.revision ?? 0,
@@ -583,6 +634,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
             dispatch({ type: 'boardProblem', problem: differs ? { kind: 'not-rising', found: problem.board.revision } : undefined })
           },
         })
+        const stopNotes = watchNotes(sinkRef.current)
+        stopWatching.current = () => {
+          stopBoard()
+          stopNotes()
+        }
       }
 
       const parsed = file && parseBoard(file.text, { knownLessons: LESSON_IDS })
@@ -646,7 +702,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       watch(file.stamp)
       refreshAgentFiles(target, code)
     },
-    [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, refreshRecent, stopWatch, switchSink],
+    [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, refreshRecent, stopWatch, switchSink, takeIn],
   )
 
   // A board that arrives while the user is asked waits for the answer, so the answer still counts.

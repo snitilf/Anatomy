@@ -76,7 +76,7 @@ jobs:
     # The weights are the number of tests each shard takes, so every shard holds the same test seconds. `npm run shard-weights` prints the line
     # from e2e/shard-timings.json and the shardTotal above, and `npm run shard-weights -- --verify` checks that every test is in exactly one shard.
     env:
-      PWTEST_SHARD_WEIGHTS: '45:58:74:77:100:87:84:61:77:85:71:65:69:72'
+      PWTEST_SHARD_WEIGHTS: '46:60:75:76:103:88:82:63:79:83:71:63:70:73'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

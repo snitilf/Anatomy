@@ -501,6 +501,34 @@ describe('reducer: a layer that a save merged', () => {
     expect(reducer(state, { type: 'boardOpened', board: { ...next, id: 'another-board' }, warnings: [] })).not.toHaveProperty('toKeep')
   })
 
+  it('leaves everything that did not change as the same object, so nothing else is drawn again', () => {
+    const state = run(start(), move(10), { type: 'linkAdded', from: card!.id, to: refundBoard().components[1]!.id, label: 'l', id: 'link-aaaaaa', now })
+    // What comes from a file is another object in every place, with its keys in another order.
+    const read = clone({ ...state.layer! })
+    const theirs = changed(
+      { ...read, notes: read.notes.map((n) => JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(n).toReversed()))) as Note) },
+      noteOf('note-theirs', 'theirs'),
+    )
+    const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs })
+    expect(texts(merged)).toEqual(['v1', 'theirs'])
+    const { notes, ...rest } = merged.layer!
+    for (const [key, value] of Object.entries(rest)) expect(value, key).toBe(state.layer![key as keyof Layer])
+    expect(notes[0]).toBe(state.layer!.notes[0])
+    // The same holds for an item of a list that another one came before.
+    const first = reducer(state, {
+      type: 'layerMerged',
+      merge,
+      base: state.layer,
+      theirs: { ...read, notes: [noteOf('note-theirs', 'theirs'), ...read.notes] },
+    })
+    expect(first.layer!.notes[1]).toBe(state.layer!.notes[0])
+  })
+
+  it('is the state it was when the other window wrote the same', () => {
+    const state = start()
+    expect(reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: clone(state.layer!) })).toBe(state)
+  })
+
   it('drops a selection that the other window deleted', () => {
     const box: Mark = { id: 'mark-aaaaaa', createdAt: now.toISOString(), kind: 'rect', x: 0, y: 0, width: 50, height: 50 }
     const state = run(start(), { type: 'markAdded', mark: box }, { type: 'select', selection: { type: 'mark', id: box.id } })

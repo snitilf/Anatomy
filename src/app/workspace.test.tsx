@@ -782,6 +782,12 @@ describe('a layer file that somebody else writes', () => {
     return { ...opened, working, broken, heal, tryAgain }
   }
 
+  /** The page gets no answer when it looks whether the layer file changed, so only a save can read the file. */
+  const stopLooking = (folder: ReturnType<typeof repo>) => {
+    const stat = folder.stat.bind(folder)
+    vi.spyOn(folder, 'stat').mockImplementation((name) => (name === FILES.layer ? new Promise(() => {}) : stat(name)))
+  }
+
   it('shows the notes of another window after the save that met them', async () => {
     const { folder } = await page()
     addThere(folder, plus('From the other window', 'note-theirs'))
@@ -792,10 +798,111 @@ describe('a layer file that somebody else writes', () => {
     await saved()
     expect([...folder.files.keys()].filter((name) => name.startsWith('kept/copy.'))).toEqual([])
     // The next save has both, so it finds the version it knows.
+    stopLooking(folder)
     const read = vi.spyOn(folder, 'read')
     await addNote('And one more')
     await waitFor(() => expect(mine(folder)).toHaveLength(3))
     expect(read.mock.calls.some(([name]) => name === FILES.layer)).toBe(false)
+  })
+
+  /** The window gains focus, so the page looks at the folder now, on timers that the test moves. */
+  const looked = async (ms: number) => {
+    fireEvent.focus(window)
+    await act(() => vi.advanceTimersByTimeAsync(ms))
+  }
+
+  it('shows the notes of another window with no change of its own, and saves nothing for it', async () => {
+    const { folder, store } = await page()
+    const write = vi.spyOn(folder, 'write')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      addThere(folder, plus('From the other window', 'note-theirs'))
+      await looked(300)
+      expect(onPage('From the other window')).not.toBeNull()
+      const layer = store.getState().layer
+      await looked(60_000)
+      expect(write).not.toHaveBeenCalled()
+      expect(store.getState().layer).toBe(layer)
+      expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('loses nothing when another window writes while a save runs', async () => {
+    const { folder } = await page()
+    const gate = gated()
+    const working = folder.write.bind(folder)
+    const write = vi.spyOn(folder, 'write').mockImplementationOnce(async (name, text, options) => {
+      await gate.promise
+      return working(name, text, options)
+    })
+    await addNote('From this window')
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+    const read = vi.spyOn(folder, 'read')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      addThere(folder, plus('From the other window', 'note-theirs'))
+      await looked(10_000)
+      // The save that runs meets the file itself.
+      expect(read).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+    gate.resolve()
+    await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['From the other window', 'From this window']))
+    await waitFor(() => expect(onPage('From the other window')).not.toBeNull())
+    expect(onPage('From this window')).not.toBeNull()
+    await saved()
+  })
+
+  it('leaves a file that it cannot read, and one of another board, to the next save', async () => {
+    const { folder, store } = await page()
+    await addNote('Mine')
+    await waitFor(() => expect(mine(folder)).toEqual(['Mine']))
+    await saved()
+    const layer = store.getState().layer
+    const write = vi.spyOn(folder, 'write')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      for (const text of [bad, serializeLayer({ ...emptyLayer('another'), notes: [noteOf('not here', 'note-theirs')] })]) {
+        put(folder, FILES.layer, text)
+        await looked(10_000)
+        expect(store.getState().layer).toBe(layer)
+        expect(folder.files.get(FILES.layer)?.text).toBe(text)
+      }
+      expect(write).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the words in an open editor when the other window writes the same note', async () => {
+    const { folder, store } = await page()
+    await addNote('First words')
+    await waitFor(() => expect(mine(folder)).toEqual(['First words']))
+    await saved()
+    fireEvent.click(within(panel().getByRole('region', { name: 'Notes' })).getByRole('button', { name: /^Edit/ }))
+    const editor = () => panel().getByRole<HTMLTextAreaElement>('textbox', { name: 'Edit note' })
+    const field = editor()
+    field.focus()
+    fireEvent.change(field, { target: { value: 'Half a thou' } })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      addThere(folder, (layer) => ({ ...layer, notes: layer.notes.map((n) => ({ ...n, text: 'Their words', updatedAt: '2030-01-01T00:00:00.000Z' })) }))
+      await looked(300)
+      expect(store.getState().layer?.notes[0]?.text).toBe('Their words')
+      expect(editor()).toBe(field)
+      expect(document.activeElement).toBe(field)
+      expect(field.value).toBe('Half a thou')
+    } finally {
+      vi.useRealTimers()
+    }
+    fireEvent.change(field, { target: { value: 'Half a thought' } })
+    fireEvent.click(panel().getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(mine(folder)).toEqual(['Half a thought']))
+    const copies = [...folder.files].filter(([name]) => name.startsWith('kept/copy.'))
+    expect(copies.map(([, file]) => (JSON.parse(file.text) as Layer).notes.map((n) => n.text))).toEqual([['Their words']])
   })
 
   it('never writes without what the save that runs merges, also when the page changed meanwhile', async () => {
@@ -968,6 +1075,7 @@ describe('a layer file that somebody else writes', () => {
     await waitFor(async () => expect(await notice()).not.toBeNull())
     // The next save is an ordinary one: it does not look at the file first.
     await saved()
+    stopLooking(folder)
     const read = vi.spyOn(folder, 'read')
     await addNote('And one more')
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page', 'And one more']))

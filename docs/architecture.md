@@ -522,6 +522,21 @@ With nothing typed it writes nothing.
 When another window wrote the same words meanwhile, the action `presentKept` adds the present layer to `toKeep` before the edit.
 When another window deleted the item, the editor puts it back with what was typed.
 
+Two windows on one folder show each other's work with no reload, through the folder bridge and through the folder picker.
+`watchLayer` in `src/workspace/watch.ts` looks at `layer.json` as often as the app looks at `board.json` (see below).
+It skips a look while a save runs, and ignores a version that this page wrote or read before.
+When the file holds a layer of the open board in another version, the page takes it in with `layerMerged`, and the next save replaces that version.
+A save follows only when the page then holds something that the file does not.
+A change that waited to be saved was made before, so what waits is the merged layer.
+A file that is gone is written again by the next save, and then nothing counts as deleted.
+A file of another board, a file that cannot be read, and a file with fields of a later version are left to the next save.
+The rules above also settle what an earlier save could not read or write.
+
+What comes in is calm.
+`share` in `src/layer/share.ts` keeps every part of the layer that did not change as the same object, so only what changed is drawn again.
+The view, the focus and the selection stay, and so does the text in an open editor.
+A card in hand, and a card that the arrow keys moved and that is not saved yet, stay where the user has them (`keepMoving` in `src/canvas/Canvas.tsx`).
+
 If `board.json` is missing, the app says so and offers **Copy prompt** and **How to make a board**.
 
 While the page is visible, the app looks at `board.json` every 2 seconds, and while the page is hidden, every 10 seconds.
