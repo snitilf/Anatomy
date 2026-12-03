@@ -11,6 +11,10 @@ import { whenIdle } from './app/idle'
 import { loadOverviewPage } from './app/overviewPage'
 import { viewFromHash } from './app/view'
 import { must } from './util/must.ts'
+import { followTickets, takeTicket } from './workspace/access'
+
+takeTicket()
+followTickets()
 
 initTheme()
 

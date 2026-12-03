@@ -23,7 +23,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createBridge } from './release/bridge.mjs'
+import { createBridge, folderKey } from './release/bridge.mjs'
 import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
 
@@ -1035,6 +1035,38 @@ describe('the endpoint open', () => {
     expect(reply.status).toBe(200)
     expect(json(reply).root).toMatch(/^[0-9a-f]{32}$/)
     expect(json(reply).name).toBe(basename(dir))
+  })
+
+  it('tells one folder from another that has its path, without its path', async () => {
+    const [shop, blog] = [project(), project()]
+    const link = join(scratch, `link-${basename(shop)}`)
+    const folderAt = async (path: string) => json(await open_({ path })).folder as string
+    symlinkSync(shop, link)
+    const first = await folderAt(link)
+    expect(first).toBe(folderKey(shop))
+    expect(first).toMatch(/^[0-9a-f]{64}$/)
+    expect(await folderAt(shop)).toBe(first)
+    // Writing in the folder does not change it.
+    writeFileSync(join(shop, 'new.txt'), 'x')
+    expect(await folderAt(link)).toBe(first)
+    rmSync(link)
+    symlinkSync(blog, link)
+    expect(await folderAt(link)).toBe(await folderAt(blog))
+    expect(await folderAt(link)).not.toBe(first)
+    // A folder that replaces another one under the same path counts as the same.
+    rmSync(shop, { recursive: true })
+    mkdirSync(shop)
+    expect(await folderAt(shop)).toBe(first)
+  })
+
+  it('tells the same in the next run of the server', async () => {
+    const dir = project()
+    const first = json(await open_({ path: dir })).folder
+    expect(first).toMatch(/^[0-9a-f]{64}$/)
+    const other = await serveAnother()
+    const again = await call('POST', `${BRIDGE}/open`, { port: other.port, token: other.token, body: JSON.stringify({ path: dir }) })
+    expect(json(again).folder).toBe(first)
+    await other.stop()
   })
 
   it('takes the path as it is, so a folder whose name ends with a space never opens the one without it', async () => {

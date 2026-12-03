@@ -63,3 +63,50 @@ describe('what a page opens at start', () => {
     expect(await startSource({ lastOpened, access: undefined })).toEqual({ kind: 'none' })
   })
 })
+
+describe('what a page opens for its tab', () => {
+  const blog = createMemoryFolder('blog')
+  /** Access that remembers a folder, and whose ticket and tab give these answers, one after another. */
+  function launches(...answers: ({ folder: ReturnType<typeof shop> } | { notice: string } | undefined)[]) {
+    const left = [...answers]
+    const launched = vi.fn(async () => left.shift())
+    return { access: { ...memoryFolderAccess(undefined, shop()), launched }, launched }
+  }
+
+  it('is before what was open last, even when that cannot be read', async () => {
+    for (const lastOpened of [opened({ mode: 'file', boardId: 'refund' }), opened(undefined), () => Promise.reject(new Error('storage broke'))]) {
+      expect(await startSource({ lastOpened, access: launches({ folder: blog }).access })).toEqual({ kind: 'folder', folder: blog })
+    }
+  })
+
+  it('is what was open last when neither a ticket nor the tab names a folder', async () => {
+    const { access, launched } = launches(undefined)
+    expect(await startSource({ lastOpened: opened({ mode: 'file', boardId: 'refund' }), access })).toEqual({ kind: 'file', id: 'refund' })
+    expect(launched).toHaveBeenCalledOnce()
+  })
+
+  it('is the folder of the tab after a ticket that was refused, with the reason', async () => {
+    const { access } = launches({ notice: 'Run anatomy again.' }, { folder: blog })
+    expect(await startSource({ lastOpened: opened({ mode: 'folder' }), access })).toEqual({ kind: 'folder', folder: blog, notice: 'Run anatomy again.' })
+  })
+
+  it.each([
+    ['nothing', opened(undefined), { kind: 'none' }],
+    ['nothing that can be read', () => Promise.reject(new Error('storage broke')), { kind: 'none' }],
+    ['a board of this browser', opened({ mode: 'file', boardId: 'refund' }), { kind: 'file', id: 'refund' }],
+  ])('keeps the reason of a refused ticket when %s was open last', async (_name, lastOpened, source) => {
+    const { access } = launches({ notice: 'Run anatomy again.' })
+    expect(await startSource({ lastOpened, access })).toEqual({ ...source, notice: 'Run anatomy again.' })
+  })
+
+  it('keeps the reason of a refused ticket with a folder that the browser must ask for', async () => {
+    const folder = shop('prompt')
+    const access = { ...memoryFolderAccess(undefined, folder), launched: async () => ({ notice: 'Run anatomy again.' }) }
+    expect(await startSource({ lastOpened: opened({ mode: 'folder' }), access })).toEqual({ kind: 'reopen', folder, notice: 'Run anatomy again.' })
+  })
+
+  it('is what was open last when the ticket and the tab cannot be read', async () => {
+    const access = { ...memoryFolderAccess(undefined, shop()), launched: () => Promise.reject(new Error('no')) }
+    expect(await startSource({ lastOpened: opened({ mode: 'file', boardId: 'refund' }), access })).toEqual({ kind: 'file', id: 'refund' })
+  })
+})

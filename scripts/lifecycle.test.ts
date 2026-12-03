@@ -788,6 +788,7 @@ describe('serve.mjs', () => {
     writeFileSync(
       join(folder, 'bridge.mjs'),
       `export const isOwnHost = () => true
+export const folderKey = () => ''
 export const createBridge = ({ tickets }) => ({
   page: (html) => html,
   async handle(req, res) {
@@ -817,6 +818,7 @@ export const createBridge = ({ tickets }) => ({
   const SLOW_BRIDGE = `import { existsSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 export const isOwnHost = () => true
+export const folderKey = () => ''
 export const createBridge = () => ({
   page: (html) => html,
   async handle(req, res) {

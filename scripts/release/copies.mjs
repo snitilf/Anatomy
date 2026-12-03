@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { chmod, lstat, open, readdir, rename, rm, unlink, utimes } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
+import { folderKey } from './bridge.mjs'
 import { ensurePrivateFolder, hasNoMode, isOwn, isPrivateFolder, readPrivate, removeOld } from './home.mjs'
 
 const SPACING_MS = 10 * 60_000
@@ -41,7 +42,7 @@ const MAX_TIME = Date.UTC(9999, 11, 31, 23, 59, 59, 999)
 
 const isBoardId = (value) => typeof value === 'string' && value.length <= MAX_BOARD_ID_LENGTH && BOARD_ID.test(value)
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
-const keyOf = (rootPath) => sha256(rootPath).slice(0, 16)
+const keyOf = (rootPath) => folderKey(rootPath).slice(0, 16)
 /** The ID goes with the save and not with the file, so it stays when the latest copy becomes a dated one. */
 const idOf = (boardId, key, savedAt) => sha256(`${boardId}/${key}/${savedAt}`).slice(0, 32)
 

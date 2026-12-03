@@ -71,6 +71,12 @@ const sha256 = (text) => createHash('sha256').update(text).digest()
 const versionOf = (bytes) => sha256(bytes).toString('hex')
 const EMPTY_VERSION = versionOf('')
 
+/**
+ * The name of a project folder, made of its real path alone: an inode changes with each mount on some volumes. A folder that
+ * replaces another one under the same path has the same name, and the version check of each write looks after its files.
+ */
+export const folderKey = (realRoot) => sha256(realRoot).toString('hex')
+
 /** Whether a value is a board ID, which may become part of a path. */
 const isBoardId = (value) => typeof value === 'string' && value.length <= MAX_BOARD_ID_LENGTH && BOARD_ID.test(value)
 
@@ -431,7 +437,8 @@ export function createBridge({ tickets, copies } = {}) {
     }
     roots.set(id, real)
     while (roots.size > MAX_ROOTS) roots.delete(roots.keys().next().value)
-    sendJson(res, 200, { root: id, name: basename(resolve(path)) || real })
+    // The page sees by the folder, after a restart, that a link names another one.
+    sendJson(res, 200, { root: id, name: basename(resolve(path)) || real, folder: folderKey(real) })
   }
 
   async function stat_(res, query) {

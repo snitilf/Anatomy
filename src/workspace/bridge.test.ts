@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { bridgeFolder, bridgeFolderAccess, bridgeServer, bridgeToken, LINK_MESSAGE, STOPPED_MESSAGE, tokenInPage, type AskPath, type OpenPath } from './bridge'
+import { idleCounter } from '../../scripts/release/lifecycle.mjs'
 import { copyFile, FileChangedError, FILES, FileTooLargeError, parkedFile, readLimit, versionOf, versionOfText, type FileVersion, type Folder } from './folder'
 
 const TOKEN = 'a'.repeat(64)
@@ -206,6 +207,8 @@ function restartableServer() {
     refuse: false,
     /** The error code of open. */
     openFails: undefined as [number, string] | undefined,
+    /** What open tells about the folder on disk. A server of 0.2.0 tells nothing. */
+    folder: undefined as string | undefined,
   }
   const calls: Call[] = []
   const store = new Map<string, string>()
@@ -224,7 +227,7 @@ function restartableServer() {
     if (token !== state.token) return json(403, { error: 'bad-token' })
     if (url.pathname.endsWith('/open')) {
       if (state.openFails) return json(state.openFails[0], { error: state.openFails[1] })
-      return json(200, { root: state.root, name: 'shop' })
+      return json(200, { root: state.root, name: 'shop', folder: state.folder })
     }
     if (state.refuse || url.searchParams.get('root') !== state.root) return json(404, { error: 'no-root' })
     const name = url.searchParams.get('name') ?? ''
@@ -378,6 +381,50 @@ describe('a server that restarts', () => {
     await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'folder', message: 'Anatomy could not write to the folder.' })
     await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'folder', message: 'Anatomy could not read the folder.' })
     expect(server.events.stopped).not.toHaveBeenCalled()
+  })
+
+  it('writes nothing when its path is another folder by then, and writes again when the path is the first one', async () => {
+    const server = restartableServer()
+    server.state.folder = 'a'.repeat(64)
+    const folder = await server.opened()
+    server.state.up = false
+    await expect(folder.write(FILES.layer, '{"a":1}')).rejects.toMatchObject({ kind: 'stopped' })
+    server.restart()
+    server.state.folder = 'b'.repeat(64)
+    for (let tries = 0; tries < 2; tries++) {
+      await expect(folder.write(FILES.layer, '{"a":1}')).rejects.toMatchObject({ kind: 'folder', message: 'Anatomy could not write to the folder.' })
+      await expect(folder.stat(FILES.layer)).rejects.toMatchObject({ kind: 'folder', message: 'Anatomy could not read the folder.' })
+      await expect(folder.remove(parkedFile('shop'), { ifVersion: MINE })).rejects.toMatchObject({ kind: 'folder' })
+    }
+    expect(server.store.size).toBe(0)
+    expect(server.calls.some((call) => call.method !== 'GET' && call.url.searchParams.get('root') === 's'.repeat(32))).toBe(false)
+    // The server runs, so the page does not say that it stopped.
+    expect(server.events.back).toHaveBeenCalledOnce()
+    server.state.folder = 'a'.repeat(64)
+    await folder.write(FILES.layer, '{"a":1}')
+    expect(server.store.get(FILES.layer)).toBe('{"a":1}')
+  })
+
+  it('compares the folder too when the server dropped the root', async () => {
+    const server = restartableServer()
+    server.state.folder = 'a'.repeat(64)
+    const folder = await server.opened()
+    Object.assign(server.state, { root: 't'.repeat(32), folder: 'b'.repeat(64) })
+    await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'folder' })
+    expect(server.store.size).toBe(0)
+  })
+
+  it('keeps the first folder it was told about, across servers of 0.2.0 that tell none', async () => {
+    const server = restartableServer()
+    const folder = await server.opened()
+    const next = async (root: string, told: string | undefined) => {
+      Object.assign(server.state, { root: root.repeat(32), folder: told })
+      await folder.write(FILES.layer, '{}')
+    }
+    await next('1', 'a'.repeat(64))
+    await next('2', undefined)
+    await next('3', 'a'.repeat(64))
+    await expect(next('4', 'b'.repeat(64))).rejects.toMatchObject({ kind: 'folder' })
   })
 
   it('says stopped when open fails in any other way', async () => {
@@ -715,6 +762,33 @@ describe('the bridge folder access', () => {
     await open.pick()
   })
 
+  it.each([
+    [500, 'io'],
+    [403, 'forbidden'],
+    [404, 'not-found'],
+    [413, 'too-large'],
+  ])('reports a path that the server cannot open (%s %s) as missing, not as a server that stopped', async (status, code) => {
+    const events = { stopped: vi.fn(), back: vi.fn() }
+    const answers: unknown[] = []
+    const ask: AskPath = async (open) => {
+      answers.push(await open('/home/me/shop'))
+      return undefined
+    }
+    await bridgeFolderAccess(TOKEN, ask, fakeServer({}, { refuse: status, code }).fetcher, events).pick()
+    expect(answers).toEqual(['missing'])
+    expect(events.stopped).not.toHaveBeenCalled()
+  })
+
+  it("reports an answer that is not the bridge's as stopped", async () => {
+    const answers: unknown[] = []
+    const ask: AskPath = async (open) => {
+      answers.push(await open('/home/me/shop'))
+      return undefined
+    }
+    await bridgeFolderAccess(TOKEN, ask, fakeServer({}, { refuse: 500, code: null }).fetcher).pick()
+    expect(answers).toEqual(['stopped'])
+  })
+
   it('reports a refused token or a server that no longer answers as stopped', async () => {
     for (const fetcher of [fakeServer({}, { refuse: 403 }).fetcher, (async () => Promise.reject(new TypeError('offline'))) as typeof fetch]) {
       await bridgeFolderAccess(
@@ -781,5 +855,127 @@ describe('the bridge folder access', () => {
     await access.remember(await access.pick())
     await access.remember(undefined)
     expect(await access.recall()).toBeUndefined()
+  })
+})
+
+describe('the ping that keeps a background server alive', () => {
+  const access = (fetcher: typeof fetch, events = { stopped: vi.fn(), back: vi.fn() }) =>
+    Object.assign(
+      bridgeFolderAccess(
+        TOKEN,
+        async (open) => {
+          const folder = await open('/home/me/shop')
+          return typeof folder === 'string' ? undefined : folder
+        },
+        fetcher,
+        events,
+        () => '/app/',
+      ),
+      { events },
+    )
+
+  it('is one request with the token, for no file and no folder', async () => {
+    const server = fakeServer()
+    await access(server.fetcher).ping()
+    expect(server.calls).toEqual([{ url: new URL('http://127.0.0.1:1/__anatomy/bridge'), method: 'GET', token: TOKEN, body: undefined }])
+  })
+
+  it.each([
+    ['does not answer', (async () => Promise.reject(new TypeError('refused'))) as typeof fetch],
+    ['restarted', fakeServer({}, { refuse: 403 }).fetcher],
+    ['is another program', (async () => new Response('hello', { status: 200 })) as typeof fetch],
+  ])('says nothing when the server %s, and the next ping is one request again', async (_name, fetcher) => {
+    const seen = vi.fn(fetcher)
+    const { ping, events } = access(seen)
+    await ping()
+    await ping()
+    expect(seen).toHaveBeenCalledTimes(2)
+    expect(events.stopped).not.toHaveBeenCalled()
+    expect(events.back).not.toHaveBeenCalled()
+  })
+
+  it('leaves a failed save failed: it does not say that the server is back', async () => {
+    const server = restartableServer()
+    const bridge = access(server.fetcher)
+    const folder = (await bridge.pick())!
+    server.state.up = false
+    await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'stopped' })
+    expect(bridge.events.stopped).toHaveBeenCalledOnce()
+    server.restart()
+    server.calls.length = 0
+    await bridge.ping()
+    // A page with no folder open has nothing else that asks, so the ping goes out also after a known stop.
+    expect(server.calls.map(pathOf)).toEqual(['GET bridge'])
+    expect(bridge.events.back).not.toHaveBeenCalled()
+    await folder.write(FILES.layer, '{}')
+    expect(bridge.events.back).toHaveBeenCalledOnce()
+    await bridge.ping()
+    expect(server.calls.at(-1)).toMatchObject({ token: 'b'.repeat(64) })
+  })
+
+  it('gives up before the next one goes out, so a server that hangs holds at most one request', async () => {
+    const limit = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
+    try {
+      const hangs = ((_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('x', 'TimeoutError')))
+        })) as typeof fetch
+      const { ping, events } = access(hangs)
+      const sent = ping()
+      expect(timeout.mock.lastCall?.[0]).toBeLessThan(30_000)
+      limit.abort()
+      await sent
+      expect(events.stopped).not.toHaveBeenCalled()
+    } finally {
+      timeout.mockRestore()
+    }
+  })
+
+  it('keeps the server of a hidden tab, whose timers run once a minute, and not the one of a frozen tab', () => {
+    /** Seconds until the server stops, when a request comes every `every` seconds. */
+    const stopsAfter = (every: number) => {
+      const idle = idleCounter()
+      for (let second = 1; second <= 3600; second++) {
+        if (second % every === 0) idle.seen()
+        if (second % 30 === 0 && idle.tick()) return second
+      }
+      return undefined
+    }
+    expect(stopsAfter(30)).toBeUndefined()
+    expect(stopsAfter(60)).toBeUndefined()
+    // Timers that run 4 times less often than in a hidden tab still hold.
+    expect(stopsAfter(240)).toBeUndefined()
+    expect(stopsAfter(Infinity)).toBe(300)
+  })
+})
+
+describe('a launch ticket', () => {
+  const answers = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch
+
+  it('is sent once with the token, and gives the path as the server tells it', async () => {
+    const calls: [unknown, RequestInit | undefined][] = []
+    const fetcher = (async (input: unknown, init?: RequestInit) => {
+      calls.push([input, init])
+      return new Response(JSON.stringify({ path: '/code/shop ' }))
+    }) as typeof fetch
+    expect(await bridgeFolderAccess(TOKEN, never, fetcher).claim('t'.repeat(32))).toBe('/code/shop ')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject(['/__anatomy/bridge/ticket', { method: 'POST', body: JSON.stringify({ ticket: 't'.repeat(32) }) }])
+    expect(new Headers(calls[0]![1]!.headers).get('X-Anatomy-Bridge')).toBe(TOKEN)
+  })
+
+  it.each([
+    [404, { error: 'no-ticket' }],
+    [400, { error: 'bad-request' }],
+    [404, { error: 'not-found' }],
+    [200, { root: 'x' }],
+  ])('names no folder when the server answers %s %j', async (status, body) => {
+    expect(await bridgeFolderAccess(TOKEN, never, answers(status, body)).claim('t'.repeat(32))).toBeUndefined()
+  })
+
+  it('throws when the server does not answer', async () => {
+    const down = (async () => Promise.reject(new TypeError('refused'))) as typeof fetch
+    await expect(bridgeFolderAccess(TOKEN, never, down).claim('t'.repeat(32))).rejects.toMatchObject({ kind: 'stopped' })
   })
 })

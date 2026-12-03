@@ -346,6 +346,32 @@ describe('detectFolderAccess', () => {
     expect(asked).toHaveBeenCalledOnce()
   })
 
+  it('opens a folder that the command named, through the bridge, where there is a picker and where there is none', () => {
+    expect(detectFolderAccess(ask, pickerWindow, withToken())?.launched).toBeTypeOf('function')
+    expect(detectFolderAccess(ask, bare, withToken())?.launched).toBeTypeOf('function')
+    // The hosted copy has no bridge, so it has no folder that a command could name.
+    expect(detectFolderAccess(ask, pickerWindow, without())?.launched).toBeUndefined()
+  })
+
+  it('pings the server of a page with a token, and nothing without one', () => {
+    vi.useFakeTimers()
+    const fetcher = vi.fn(async (_path: unknown, _init?: unknown) => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetcher)
+    try {
+      detectFolderAccess(ask, pickerWindow, without())
+      detectFolderAccess(ask, bare, without())
+      vi.advanceTimersByTime(120_000)
+      expect(fetcher).not.toHaveBeenCalled()
+      detectFolderAccess(ask, pickerWindow, withToken())
+      vi.advanceTimersByTime(30_000)
+      expect(fetcher.mock.calls.map(([path]) => path)).toEqual(['/__anatomy/bridge'])
+    } finally {
+      vi.clearAllTimers()
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('has no folder access with neither', () => {
     expect(detectFolderAccess(ask, bare, without())).toBeUndefined()
   })

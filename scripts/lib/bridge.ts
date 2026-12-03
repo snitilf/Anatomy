@@ -3,14 +3,17 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { createBridge } from '../release/bridge.mjs'
+import { home } from '../release/home.mjs'
+import { ticketStore } from '../release/tickets.mjs'
 
 /**
  * Gives the dev server and the preview server the folder bridge of the release server (`scripts/release/bridge.mjs`).
  * Each server gets its own bridge and its own token. The build does not: `dist/index.html` keeps `connect-src 'none'`.
  * Only the HTML that a server with a bridge sends carries the token and `connect-src 'self'`.
+ * It takes launch tickets only with `ANATOMY_HOME`, which a test sets, so it never reads the app data folder of the user.
  */
 export function anatomyBridge(): Plugin {
-  const bridge = createBridge()
+  const bridge = createBridge(process.env.ANATOMY_HOME ? { tickets: ticketStore(home()) } : {})
   return {
     name: 'anatomy-bridge',
     apply: 'serve',

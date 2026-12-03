@@ -297,6 +297,12 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
     if (sinkRef.current.kind === 'folder') switchSink(BROWSER)
   }, [stopWatch, switchSink])
 
+  /** For a board that the user opened. One that opens by itself leaves the tab the folder it waits for. */
+  const leaveTab = useCallback(() => {
+    leaveFolder()
+    access?.leave?.()
+  }, [access, leaveFolder])
+
   /** The save of what is on the page, when the place where it is kept does not hold it yet. The page may not have drawn it. */
   const unsavedJob = useCallback((): Job | undefined => {
     const { board, layer, toKeep = [] } = appStore.getState()
@@ -439,14 +445,15 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       }
       const layer = stored.layer ?? emptyLayer(stored.board.id)
       go()
-      leaveFolder()
+      if (options.quiet) leaveFolder()
+      else leaveTab()
       // The stored board is already saved. Only the choice of what was opened last is new.
       markPersisted({ sink: BROWSER, board: stored.board, json: JSON.stringify(layer) })
       setOrigin(isExampleBoard(stored.board.id) ? 'example' : 'file')
       void store.setLastOpened({ mode: 'file', boardId: stored.board.id }).catch(() => {})
       dispatch({ type: 'boardOpened', board: stored.board, layer, warnings: stored.warnings, now: new Date() })
     },
-    [dispatch, leaveFolder, leaveOpen, markPersisted, notice],
+    [dispatch, leaveFolder, leaveOpen, leaveTab, markPersisted, notice],
   )
 
   /** Opens the board in a repository folder, reads the layer next to it, and starts watching for new revisions. */
@@ -617,48 +624,55 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
   // Connect once. A second run (React strict mode) closes the first connection and opens its own.
   useEffect(() => {
     let live = true
+    const gen = generation.current
+    // What the user opened meanwhile, or is opening, wins over what the page finds by itself.
+    const untouched = () => live && gen === generation.current
     void (async () => {
-      let store: BoardStore
+      let store: BoardStore | undefined
       try {
         store = await openStore()
       } catch (error) {
         if (!live) return
+        // A folder still opens, so a launch ticket and the folder of the tab still count.
         setUnavailable(asStorageError(error))
         setPhase('unavailable')
-        return
       }
       if (!live) {
-        store.close()
+        store?.close()
         return
       }
-      storeRef.current = store
-      setPhase('ready')
-      // A folder opened while storage was starting could not be remembered yet.
-      const early = sinkRef.current
-      if (early.kind === 'folder') {
-        void access?.remember(early.folder).catch(() => {})
-        void store.setLastOpened({ mode: 'folder' }).catch(() => {})
+      if (store) {
+        storeRef.current = store
+        setPhase('ready')
+        // A folder opened while storage was starting could not be remembered yet.
+        const early = sinkRef.current
+        if (early.kind === 'folder') {
+          void access?.remember(early.folder).catch(() => {})
+          void store.setLastOpened({ mode: 'folder' }).catch(() => {})
+        }
+        await refreshList()
+        if (!live) return
       }
-      await refreshList()
       const source = await startSource({
         async lastOpened() {
-          const last = await store.getLastOpened()
-          // A board the user opened while storage was starting wins over the last one.
-          return live && appStore.getState().board === undefined && sinkRef.current.kind !== 'folder' ? last : undefined
+          const last = await store?.getLastOpened()
+          return untouched() ? last : undefined
         },
         access,
       })
-      if (!live) return
-      if (source.kind === 'file') await openStored(source.id, { quiet: true })
-      else if (source.kind === 'folder') await openFolderNow(source.folder)
-      else if (source.kind === 'reopen') setFolder({ folder: source.folder, state: 'reopen' })
-      if (live && source.kind !== 'gone' && source.notice !== undefined) notice(source.notice)
+      if (untouched()) {
+        if (source.kind === 'file') await openStored(source.id, { quiet: true })
+        else if (source.kind === 'folder') await openFolderNow(source.folder)
+        else if (source.kind === 'reopen') setFolder({ folder: source.folder, state: 'reopen' })
+      }
+      // It stands beside what the open said, which may be why nothing opened.
+      if (live && source.kind !== 'gone' && source.notice !== undefined) alsoNotice(source.notice)
     })()
     return () => {
       live = false
       shutdown()
     }
-  }, [access, appStore, notice, openFolderNow, openStored, refreshList, shutdown])
+  }, [access, alsoNotice, openFolderNow, openStored, refreshList, shutdown])
 
   // Save after every change to the board or the layer.
   useEffect(() => {
@@ -746,7 +760,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       const store = storeRef.current
       const take = (next: Action) => {
         go()
-        leaveFolder()
+        leaveTab()
         setOrigin(from)
         dispatch(next)
       }
@@ -781,7 +795,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         else take(action)
       })()
     },
-    [appStore, dispatch, leaveFolder, leaveOpen, notice],
+    [appStore, dispatch, leaveOpen, leaveTab, notice],
   )
 
   const resolveChoice = useCallback(
@@ -790,11 +804,11 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       setChoice(undefined)
       if (!pending || use === undefined) return
       const layer = use === 'file' ? pending.file.layer : pending.existing.layer
-      leaveFolder()
+      leaveTab()
       setOrigin(pending.origin)
       dispatch({ ...pending.file, layer, previous: pending.existing.board })
     },
-    [choice, dispatch, leaveFolder],
+    [choice, dispatch, leaveTab],
   )
 
   const openSaved = useCallback((id: string) => void openStored(id), [openStored])
