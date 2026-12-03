@@ -43,7 +43,12 @@ const item = {
     createdAt: T0,
   }),
   /** A reconnect holds no text, so the text is the name of the part it now starts at. */
-  reconnect: (text: string, n = 1): Layer['reconnects'][number] => ({ id: `edit-item${n}aa`, relationshipId: 'one-to-two', from: text, createdAt: T0 }),
+  reconnect: (text: string, n = 1): Layer['reconnects'][number] => ({
+    id: `edit-item${n}aa`,
+    relationshipId: `line-${n}`,
+    from: text,
+    createdAt: T0,
+  }),
 }
 const LISTS = { note: 'notes', link: 'links', mark: 'marks', proposal: 'proposals', reconnect: 'reconnects' } as const
 const TYPES = Object.keys(LISTS) as UserItemType[]
@@ -186,6 +191,64 @@ describe.each(TYPES)('a list of items: %s', (type) => {
   })
 })
 
+describe('an item that both sides hold', () => {
+  // Only a hand-edited or damaged file holds such layers.
+  const v = make('note', 'v')
+  const m = make('note', 'm')
+  const both = { ...live(v), archive: [entry(v)] }
+
+  it('is reported when each side dropped another copy of it', () => {
+    expect(merge(both, archived(v), live(v))).toEqual({ ok: true, layer: layer(), keepsTheirs: false })
+    expect(merge(both, live(v), archived(v))).toEqual({ ok: true, layer: layer(), keepsTheirs: false })
+  })
+
+  it('is reported when mine changed one copy and theirs dropped the other', () => {
+    expect(merge(both, { ...live(m), archive: [entry(v)] }, live(v))).toEqual({ ok: true, layer: live(m), keepsTheirs: false })
+  })
+
+  it('is reported when mine dropped one twin and theirs changed the other', () => {
+    expect(merge(live(v, v), live(v), live(make('note', 'w'), v))).toEqual({ ok: true, layer: live(make('note', 'w')), keepsTheirs: false })
+  })
+
+  it('is not reported while one copy of it is in the result', () => {
+    expect(merge(both, live(v), both)).toEqual({ ok: true, layer: live(v), keepsTheirs: true })
+    expect(merge(live(v, v), live(v), live(v, v))).toEqual({ ok: true, layer: live(v), keepsTheirs: true })
+  })
+})
+
+describe('reconnects', () => {
+  const at = (n: number, line: string, from: string) => ({ ...item.reconnect(from, n), relationshipId: line })
+  const lines = (...reconnects: Layer['reconnects']) => layer({ reconnects })
+
+  it('match by the connection, so one connection never has two', () => {
+    const mine = lines(at(1, 'x', 'mine'))
+    const theirs = lines(at(2, 'x', 'theirs'), at(3, 'y', 'theirs'))
+    expect(merge(undefined, mine, theirs)).toEqual({ ok: true, layer: lines(at(1, 'x', 'mine'), at(3, 'y', 'theirs')), keepsTheirs: false })
+    expect(merge(lines(at(4, 'x', 'base')), mine, theirs)).toMatchObject({
+      layer: { reconnects: [at(1, 'x', 'mine'), at(3, 'y', 'theirs')] },
+      keepsTheirs: false,
+    })
+  })
+
+  it('take one that replaced another one on the same connection', () => {
+    const base = lines(at(1, 'x', 'base'))
+    const next = lines(at(2, 'x', 'next'))
+    expect(merge(base, next, base)).toEqual({ ok: true, layer: next, keepsTheirs: true })
+    expect(merge(base, base, next)).toEqual({ ok: true, layer: next, keepsTheirs: true })
+    expect(merge(base, next, lines())).toEqual({ ok: true, layer: next, keepsTheirs: true })
+  })
+
+  it('keep the archived one of mine next to a new one of theirs', () => {
+    const old = at(1, 'x', 'old')
+    const filed = layer({ archive: [entry({ type: 'reconnect', item: old })] })
+    expect(merge(lines(old), filed, lines(at(2, 'x', 'new')))).toEqual({
+      ok: true,
+      layer: { ...filed, reconnects: [at(2, 'x', 'new')] },
+      keepsTheirs: true,
+    })
+  })
+})
+
 describe('two windows on one note', () => {
   it('keeps a text edit of mine when theirs confirmed the note later', () => {
     const base = layer({ notes: [item.note('a', 1, T0)] })
@@ -228,6 +291,12 @@ describe('the archive', () => {
     const late = layer({ archive: [entry(a, T2)] })
     expect(merge(layer({ archive: [entry(a, T1)] }), late, other)).toEqual({ ok: true, layer: other, keepsTheirs: true })
     expect(merge(layer({ archive: [entry(a, T1)] }), other, late)).toEqual({ ok: true, layer: other, keepsTheirs: true })
+  })
+
+  it('puts an edited item on the map when mine changed only the answer on it', () => {
+    const base = layer({ archive: [entry(a, T1, response('One.'))] })
+    const mine = layer({ archive: [entry(a, T1, response('Two.'))] })
+    expect(merge(base, mine, live(make('note', 'b')))).toEqual({ ok: true, layer: live(make('note', 'b')), keepsTheirs: true })
   })
 
   it('lets mine win when the answers differ', () => {
@@ -340,6 +409,22 @@ describe('order and equality', () => {
     expect(merge(base, mine, layer()).layer.marks).toEqual([])
   })
 
+  it('sees a field that one side set and the other holds as undefined', () => {
+    const bare = layer({ marks: [Object.assign({ note: undefined }, item.mark('a'))] })
+    const noted = layer({ marks: [{ ...item.mark('a'), note: 'x' }] })
+    expect(merge(undefined, bare, noted)).toMatchObject({ layer: bare, keepsTheirs: false })
+    expect(merge(undefined, noted, bare)).toMatchObject({ layer: noted, keepsTheirs: false })
+    expect(merge(bare, layer({ marks: [item.mark('a')] }), noted)).toEqual({ ok: true, layer: noted, keepsTheirs: true })
+  })
+
+  it('sees a list that only got longer or shorter as a change', () => {
+    const stroke = (count: number) =>
+      layer({ marks: [{ id: 'mark-item1aa', kind: 'stroke', points: [1, 2, 3].slice(0, count).map((x) => ({ x, y: 0 })), createdAt: T0 }] })
+    expect(merge(stroke(2), stroke(3), stroke(2))).toEqual({ ok: true, layer: stroke(3), keepsTheirs: true })
+    expect(merge(stroke(2), stroke(2), stroke(3))).toEqual({ ok: true, layer: stroke(3), keepsTheirs: true })
+    expect(merge(stroke(3), stroke(2), stroke(3))).toEqual({ ok: true, layer: stroke(2), keepsTheirs: true })
+  })
+
   it('changes none of its inputs', () => {
     const inputs = [live(make('note', 'a'), make('mark', 'a', 2)), archived(make('note', 'b')), live(make('note', 'c'), make('mark', 'c', 3))] as const
     const before = clone(inputs)
@@ -368,7 +453,7 @@ describe('limits', () => {
         if (field === 'links') l.links.push({ ...item.link('a'), id: id('link', i) })
         if (field === 'marks') l.marks.push({ ...item.mark('a'), id: id('mark', i) })
         if (field === 'proposals') l.proposals.push({ ...item.proposal('a'), id: id('part', i) })
-        if (field === 'reconnects') l.reconnects.push({ ...item.reconnect('a'), id: id('edit', i) })
+        if (field === 'reconnects') l.reconnects.push({ ...item.reconnect('a'), id: id('edit', i), relationshipId: id('line', i) })
         if (field === 'archive') l.archive.push({ type: 'note', item: { ...item.note('a'), id: id('note', i) }, response: response(), archivedAt: T0 })
         if (field === 'answers') l.answers.push({ id: id('note', i), response: response() })
         if (field === 'kept') l.kept.push(id('note', i))
@@ -462,8 +547,9 @@ function edit(m: Maker, l: Layer, scope: Scope): Layer {
   const n = scope.numbers[m.pick(scope.numbers.length)] as number
   const id = make(type, 'x', n).item.id
   const list = userItemsOf(l).filter((x) => x.type === type)
-  const at = list.findIndex((x) => x.item.id === id)
-  const filed = l.archive.findIndex((e) => e.item.id === id)
+  // A new reconnect on a connection has another ID, so it is found by the start of the ID.
+  const at = list.findIndex((x) => x.item.id.startsWith(id))
+  const filed = l.archive.findIndex((e) => e.item.id.startsWith(id))
   const fresh = (): UserItem => {
     const x = make(type, m.text(scope.side), n)
     if (x.type === 'note') x.item.updatedAt = time(m)
@@ -477,9 +563,13 @@ function edit(m: Maker, l: Layer, scope: Scope): Layer {
     )
   const file = (from: Layer, x: UserItem): Layer => ({ ...from, archive: [...from.archive, entry(x, time(m), response(`answer${m.pick(2)}`))] })
   const unfiled = (): Layer => ({ ...l, archive: l.archive.filter((_, i) => i !== filed) })
-  const choice = m.pick(scope.degenerate ? 15 : 13)
-  if (choice === 13) return withItems(l, type, [...list, fresh()]) // A second item with the same ID.
-  if (choice === 14) return file(l, fresh()) // On the map and in the archive at once, or filed twice.
+  const choice = m.pick(scope.degenerate ? 17 : 13)
+  if (choice >= 13) {
+    // A second item with the same ID, on the map or in the archive, often with the same content as the first one.
+    const first = list[at] ?? l.archive[filed]
+    const second = first && m.pick(3) > 0 ? ({ type, item: first.item } as UserItem) : fresh()
+    return choice <= 14 ? withItems(l, type, [...list, second]) : file(l, second)
+  }
   if (choice === 12) return withItems(l, type, list.toReversed())
   if (choice === 9) {
     const name = ['constructor', 'one', 'two', 'three', 'valueof', 'four'][n - 1] ?? `part-${n}`
@@ -524,7 +614,10 @@ function edit(m: Maker, l: Layer, scope: Scope): Layer {
     const back = choice === 6 ? ({ type: was.type, item: was.item } as UserItem) : fresh()
     return withItems(unfiled(), type, [...list, back])
   }
-  return withItems(l, type, [...list, fresh()])
+  const added = fresh()
+  // Each side gives a new reconnect an ID of its own, also on a connection that the other side moved too.
+  if (added.type === 'reconnect') added.item.id = `${id}${m.pick(3)}`
+  return withItems(l, type, [...list, added])
 }
 
 function edits(m: Maker, l: Layer, scope: Scope, count: number): Layer {
@@ -536,11 +629,37 @@ function edits(m: Maker, l: Layer, scope: Scope, count: number): Layer {
 const ALL = [1, 2, 3, 4, 5, 6]
 const WHOLE = ['placed', 'sent', 'reviewed']
 
-/** A base and two sides. Every fourth has no shared version, and every third has layers the app itself would not write. */
-function generated(seed: number) {
+/**
+ * A base with some copies of one item, on the map and in the archive, of which each side drops or changes one or two.
+ * The app does not write such a layer, but a hand-edited file can hold it.
+ */
+function copies(seed: number) {
+  const m = maker(seed)
+  const type = TYPES[m.pick(TYPES.length)] as UserItemType
+  const some = (count: number) => Array.from({ length: count }, () => make(type, `copy${m.pick(2)}`))
+  const build = (onMap: UserItem[], filed: UserItem[]): Layer => ({ ...live(...onMap), archive: filed.map((x) => entry(x)) })
+  const onMap = some(m.pick(3))
+  const filed = some(m.pick(3))
+  const side = (name: string): Layer => {
+    const [a, b] = [[...onMap], [...filed]]
+    for (let i = 0; i <= m.pick(2); i++) {
+      const list = m.pick(2) === 0 ? a : b
+      list.splice(m.pick(list.length), 1, ...(m.pick(3) === 0 ? [make(type, m.text(name))] : []))
+    }
+    return build(a, b)
+  }
+  return { base: build(onMap, filed), mine: side('mine'), theirs: side('theirs') }
+}
+
+/**
+ * A base and two sides. Every fourth has no shared version. Every third has layers the app would not write, and half of those
+ * are about the copies of one item.
+ */
+function generated(seed: number): { base: Layer | undefined; mine: Layer; theirs: Layer } {
+  if (seed % 6 === 0) return copies(seed)
   const m = maker(seed)
   const degenerate = seed % 3 === 0
-  const scope = (side: string): Scope => ({ side, numbers: ALL.slice(0, 1 + m.pick(6)), whole: WHOLE, degenerate })
+  const scope = (side: string): Scope => ({ side, numbers: ALL.slice(0, 1 + m.pick(degenerate ? 2 : 6)), whole: WHOLE, degenerate })
   const base = edits(m, layer(), scope('base'), m.pick(20))
   const mine = edits(m, base, scope('mine'), m.pick(10))
   const theirs = edits(m, base, scope('theirs'), m.pick(10))
@@ -680,6 +799,15 @@ describe('generated layers', () => {
           if (!kept && !otherRemovedIt) throw new Error(`The merge lost ${x}`)
         }
       }
+    })
+  })
+
+  it('hold at most one reconnect for each connection', () => {
+    const lines = (l: Layer) => l.reconnects.map((r) => r.relationshipId)
+    const single = (l: Layer) => new Set(lines(l)).size === l.reconnects.length
+    eachSeed((seed) => {
+      const { base, mine, theirs } = at(seed)
+      if (single(mine) && single(theirs)) same(single(merge(base, mine, theirs).layer), true)
     })
   })
 
