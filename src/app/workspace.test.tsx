@@ -1722,7 +1722,8 @@ describe('a layer file that somebody else writes', () => {
       return { ...failed, second }
     }
     const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
-    const other = () => panel().findByRole('heading', { name: 'Another board' })
+    // The inspector is not there for a moment while a board opens.
+    const other = async () => within(await screen.findByTestId('inspector')).findByRole('heading', { name: 'Another board' })
     /** Whether the page says that the work is not saved from now on, even for a moment. */
     const notSaved = () => {
       let said = false
