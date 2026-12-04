@@ -539,7 +539,9 @@ With nothing typed it writes nothing.
 When another window wrote the same words meanwhile, the action `presentKept` adds the present layer to `toKeep` before the edit.
 When another window deleted the item, the editor puts it back with what was typed.
 A note editor also puts its words in `typed` of the app state (the action `noteTyped`), so they are not lost when the note goes from the page.
-Before another board opens, the action `typedSaved` saves them into the note, as Save would.
+Before another board opens, the action `typedSaved` saves them into the note, as Save would, and takes them out of `typed`.
+A revision of the board saves them into every note whose field closes because the selection goes.
+Typed words belong to the notes on the page: the same board opened with the notes of another folder does not take them.
 When an undo or a redo takes the note away, the words go into the step that brings it back.
 When a new revision archives the note, the words go into the archive with it.
 

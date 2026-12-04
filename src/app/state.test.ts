@@ -660,6 +660,19 @@ describe('words typed in a note and not saved', () => {
     expect(texts(after)).toEqual(['typed words'])
   })
 
+  it('stay in the open field of a note on the board when a revision comes in', () => {
+    const state = run(
+      opened(),
+      { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: 'note-aaaaaa', now },
+      typed('typed words', 'first words'),
+    )
+    const next = clone(refundBoard())
+    next.revision = 2
+    const after = reducer(state, { type: 'boardOpened', board: next, warnings: [], previous: refundBoard(), now })
+    expect(texts(after)).toEqual(['first words'])
+    expect(after.typed?.['note-aaaaaa']?.text).toBe('typed words')
+  })
+
   it('stay in the folder they were typed in when the board opens with the notes of another folder', () => {
     const state = run(opened(), { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: 'note-aaaaaa', now })
     const theirs = { ...state.layer!, notes: state.layer!.notes.map((n) => ({ ...n, text: 'other folder' })) }

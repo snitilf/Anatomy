@@ -363,8 +363,12 @@ export function reducer(state: AppState, action: Action): AppState {
       // The agent's answers in this revision go next to the user's items, and adopted items that landed are archived.
       const source = action.layer ?? keptLayer ?? emptyLayer(board.id)
       let received = receiveAnswers(source, board, action.now ?? new Date())
-      // A note that the revision takes away while its field is open goes with the words typed into it.
-      const typedIn = sameBoard && keptLayer ? typeIn(state, source, (id) => !hasNote(received, id)) : { layer: source }
+      // Typed words belong to the notes on the page, never to the notes of another folder.
+      const ownTyped = !action.layer && keptLayer !== undefined
+      // A note that the revision takes away while its field is open goes with the words typed into it, and so does every note
+      // when the selection goes, because its field closes.
+      const fieldsStay = !state.selection || selectionExists(board, received, state.selection)
+      const typedIn = ownTyped ? typeIn(state, source, (id) => !fieldsStay || !hasNote(received, id)) : { layer: source }
       if (typedIn.layer !== source) received = receiveAnswers(typedIn.layer, board, action.now ?? new Date())
       // The changes are measured from the board the reader last marked seen, which the layer keeps across reloads and restarts.
       const reviewed = received.reviewed?.id === board.id ? received.reviewed : undefined
@@ -399,7 +403,7 @@ export function reducer(state: AppState, action: Action): AppState {
       if (state.layer?.boardId === board.id) {
         if (state.toKeep) next.toKeep = state.toKeep
         if (state.merged) next.merged = state.merged
-        if (state.typed) next.typed = state.typed
+        if (state.typed && ownTyped) next.typed = state.typed
       }
       if (typedIn.toKeep) next.toKeep = typedIn.toKeep
       if (was && changes) {
@@ -438,11 +442,13 @@ export function reducer(state: AppState, action: Action): AppState {
       return Object.keys(typed).length > 0 ? { ...rest, typed } : rest
     }
     case 'typedSaved': {
-      const { layer, board } = state
-      if (!layer || !board || !state.typed) return state
+      // Words that are saved are not saved again.
+      const { typed, ...rest } = state
+      const { layer, board } = rest
+      if (!layer || !board || !typed) return state
       const typedIn = typeIn(state, layer, () => true)
-      if (typedIn.layer === layer) return state
-      const next = withValidSelection({ ...state, layer: typedIn.layer, history: remember(state.history, layer) })
+      if (typedIn.layer === layer) return rest
+      const next = withValidSelection({ ...rest, layer: typedIn.layer, history: remember(state.history, layer) })
       return typedIn.toKeep ? { ...next, toKeep: typedIn.toKeep } : next
     }
     case 'noticeShown': {
