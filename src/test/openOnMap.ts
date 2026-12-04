@@ -11,7 +11,7 @@ export async function openPart(label: string | RegExp): Promise<HTMLElement> {
   const name = typeof label === 'string' ? new RegExp(`^${label}`) : label
   const row = must(
     within(page)
-      .getAllByRole('option', { name })
+      .getAllByRole('button', { name })
       .find((b) => b.dataset.row?.startsWith('part:')),
   )
   row.focus()

@@ -923,10 +923,10 @@ describe('Task C3: the colors of the states', () => {
     }
   })
 
-  it('draws the word of the Changed tabs in coral and the Needs you dot in --attention', () => {
+  it('draws the word of the Changed tabs in coral and the changed-row dot of the Overview in --attention', () => {
     expect(readSource('src/canvas/CardNode.module.css')).toMatch(/\.revision\[data-revision='changed'\]\s*\{[^}]*var\(--attention-text\)/)
     expect(readSource('src/canvas/RelationshipEdge.module.css')).toMatch(/\.revision\[data-edge-revision='changed'\]\s*\{[^}]*var\(--attention-text\)/)
-    expect(readSource('src/overview/Overview.module.css')).toMatch(/\.needsDot\s*\{[^}]*border-radius: 50%;[^}]*var\(--attention\)/)
+    expect(readSource('src/overview/Overview.module.css')).toMatch(/\.dot\s*\{[^}]*border-radius: 50%;[^}]*var\(--attention\)/)
   })
 })
 

@@ -1,0 +1,111 @@
+/*
+ * A row that opens in place, and what it shows: one text edge (the row's own), one lead x for every symbol, 16px between the
+ * blocks. The row's grid sets `--name`, so the part of a connection line sits in the name column and what it carries in the
+ * summary column.
+ */
+
+.item {
+  min-width: 0;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: 0 0 var(--space-5);
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+.prose,
+.block,
+.actions {
+  margin: 0;
+  padding-left: var(--text-edge);
+}
+
+.prose {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.block {
+  min-width: 0;
+}
+
+.label {
+  margin: 0 0 var(--space-1);
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-regular);
+}
+
+.lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin: 0 0 0 calc(var(--text-edge) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: var(--lead) minmax(0, 1fr);
+  column-gap: var(--lead-gap);
+  align-items: start;
+  min-width: 0;
+}
+
+.line > svg,
+.line > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 16px;
+  height: 20px;
+  color: var(--fg-3);
+}
+
+.line > .mine {
+  color: var(--yours-text);
+}
+
+/* A connection: the glyph of its direction, the other part, what it carries. */
+.flow {
+  grid-template-columns: var(--lead) var(--name, 184px) minmax(0, 1fr);
+}
+
+.flow > :nth-child(2),
+.flow > :nth-child(3) {
+  padding-right: var(--space-4);
+}
+
+.strong {
+  color: var(--fg);
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* The first button's label starts on the text edge. */
+.actions > :first-child {
+  margin-left: -8px;
+}
+
+.actions kbd {
+  border-color: transparent;
+  background: var(--active);
+  color: var(--fg-2);
+  font-weight: var(--weight-regular);
+}

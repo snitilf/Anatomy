@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync(new URL('./Overview.module.css', import.meta.url), 'utf8')
+const css = readFileSync(new URL('./Overview.module.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The declarations of every rule whose selector names `.section` or `.body` with no other class before it. */
 function rulesOf(selector: RegExp): string[] {

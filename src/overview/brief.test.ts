@@ -110,15 +110,17 @@ describe('sectionEntries', () => {
     expect(none.find((s) => s.id === 'connections')?.absent).toBe(true)
   })
 
-  it('leaves out a section that has nothing in it, and never leaves out Parts when nothing is filtered', () => {
+  it('takes away a section that has nothing in it, and never takes away Parts when nothing is filtered', () => {
     const board = clone(urlShortenerBoard())
     board.items = []
     board.scenarios = []
     const b = base(board)
     const entries = sectionEntries(b, briefView(b, open))
     expect(entries.find((s) => s.id === 'open')?.absent).toBe(true)
-    expect(entries.find((s) => s.id === 'yours')?.absent).toBe(true)
+    // Yours stays: its section says what to do to fill it. Only a filter with no match takes it away.
+    expect(entries.find((s) => s.id === 'yours')?.absent).toBe(false)
     expect(entries.find((s) => s.id === 'parts')?.absent).toBe(false)
+    expect(sectionEntries(b, briefView(b, { ...open, query: 'zzzz-no-match' })).find((s) => s.id === 'yours')?.absent).toBe(true)
   })
 
   it('maps the old tab names to the sections', () => {

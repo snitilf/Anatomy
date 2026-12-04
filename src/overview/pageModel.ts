@@ -6,7 +6,6 @@ import { endsOf } from '../inspector/flowRows'
 import { partName } from '../inspector/names'
 import type { Layer } from '../layer/model'
 import { plural, type PartGroup, type PartRow } from './model'
-import type { RowSelection } from './rowState'
 
 /**
  * What only the Overview page shows: the filters, the line under the title, and the Questions and Connections tabs. The
@@ -106,6 +105,9 @@ export function questionGroups(board: Board, layer: Layer): QuestionGroup[] {
   })).filter((g) => g.rows.length > 0)
 }
 
+/** What a row stands for on the board: the part or connection the sidebar shows when the row is selected. */
+export type RowSelection = { type: 'component' | 'proposal' | 'relationship' | 'link'; id: string }
+
 export interface ConnectionRow {
   id: string
   key: string
@@ -184,20 +186,4 @@ export function filterQuestions(groups: readonly QuestionGroup[], query: string)
   return groups
     .map((g) => ({ ...g, rows: g.rows.filter((r) => `${r.text} ${r.about?.label ?? ''}`.toLowerCase().includes(q)) }))
     .filter((g) => g.rows.length > 0)
-}
-
-/** What each tab shows now: the rows left by the one filter (D226), so a tab with no match counts 0 before it is opened. */
-export function tabCounts(
-  parts: readonly PartGroup[],
-  connections: readonly ConnectionRow[],
-  questions: readonly QuestionGroup[],
-  filter: PartFilter,
-  between?: Between,
-): { parts: number; connections: number; questions: number } {
-  const sum = (groups: readonly { rows: readonly unknown[] }[]) => groups.reduce((n, g) => n + g.rows.length, 0)
-  return {
-    parts: sum(filterGroups(parts, filter)),
-    connections: filterConnections(connections, filter, between).length,
-    questions: sum(filterQuestions(questions, filter.query)),
-  }
 }
