@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight, Check, ChevronDown, CircleDashed, CircleHelp, GraduationCap, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { GroupMarker } from '../app/GroupMarker'
 import { useAppStore } from '../app/store'
 import { useUiApi } from '../app/ui'
@@ -398,6 +398,12 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
   // A row that is picked, or that the filter asks for, is never behind the cap.
   const capped = !filtered && isCapped(rows.length, CONNECTION_LIMIT)
   const open = page.isMore('connections') || rows.slice(CONNECTION_LIMIT).some((r) => page.isPicked(r.key))
+  // The rows behind "Show all" are in the page for find in page, but the first draw does not wait for them: they follow it.
+  const [behind, setBehind] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBehind(true), 60)
+    return () => window.clearTimeout(timer)
+  }, [])
   if (shown.connections === 0) return null
   const { between } = page
   return (
@@ -410,7 +416,7 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
           >{`Between ${endName(brief.base.board, layer.proposals, between.a)} and ${endName(brief.base.board, layer.proposals, between.b)}.`}</p>
         )}
         <ul className={styles.rows} {...keys.listProps('Connections')}>
-          {rows.map((r, i) => (
+          {(capped && !open && !behind ? rows.slice(0, CONNECTION_LIMIT) : rows).map((r, i) => (
             <OpenRow
               key={r.key}
               row={r}
