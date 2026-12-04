@@ -233,6 +233,15 @@ describe('the first script', () => {
   })
 })
 
+describe('the production build', () => {
+  it('holds none of the stand-in folder of the browser tests, which only the e2e build has', () => {
+    const holders = [...chunks.map((c) => ({ name: c.fileName, text: c.code })), ...assets.map((a) => ({ name: a.fileName, text: String(a.source) }))]
+      .filter((file) => file.text.includes('anatomy:test-folder'))
+      .map((file) => file.name)
+    expect(holders, 'src/workspace/testFolder.ts must load only when import.meta.env.MODE is e2e').toEqual([])
+  })
+})
+
 describe('the font', () => {
   it('is never asked for before it is used, because Apple devices use their own', () => {
     const page = String(assets.find((a) => a.fileName === 'index.html')?.source ?? '')
