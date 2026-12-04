@@ -114,7 +114,7 @@ Tell the user before you change their `.gitignore`.
 ## Changing Anatomy itself
 
 Do this only when the user asks you to change Anatomy.
-The commands are in the table "Working on Anatomy" in `README.md`, and the coding standards are in `CONTRIBUTING.md`.
+The commands are in the table "Working on Anatomy" in `README.md`.
 Decisions that are costly to reverse are in `docs/adr/`.
 
 To run Anatomy from the source:
@@ -132,7 +132,7 @@ Users of Anatomy need it only when they cannot install the command.
   It is the one source of the topics in `.anatomy/guide/`: `src/cli/topics.ts` splits it at its `##` headings, and a test fails when a heading has no topic.
   The README core in `src/app/agentReadme.ts` repeats only the rules that every agent must keep.
   Edit both with care, because every agent reads them.
-- `docs/board-format.md` explains every field of a board file, and `docs/architecture.md` explains the layout, the storage, and the file safety.
+- `docs/board-format.md` explains every field of a board file.
 - `npm run schema` rewrites `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the Zod schema.
   Run it after every change to the board schema.
 - `bin/anatomy.ts` is the `anatomy` tool, and the app writes it, bundled, as `.anatomy/anatomy.mjs`.

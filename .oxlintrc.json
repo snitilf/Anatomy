@@ -19,7 +19,7 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "eqeqeq": "error",
-    // Every schema at a boundary rejects a field it does not know (CONTRIBUTING.md). A tolerant one takes a disable comment with the reason.
+    // Every schema at a boundary rejects a field it does not know. A tolerant one takes a disable comment with the reason.
     "no-restricted-properties": [
       "error",
       { "object": "z", "property": "object", "message": "Use z.strictObject, so an unknown field is a problem." },
@@ -67,7 +67,7 @@
       }
     },
     { "files": ["bin/**", "scripts/**", "eval/**", "e2e/**", ".github/scripts/**"], "rules": { "no-console": "off" } },
-    // React Flow says node and edge, and those words stay in the two folders that draw with it (CONTRIBUTING.md).
+    // React Flow says node and edge, and those words stay in the two folders that draw with it.
     // Raw HTML, camera moves outside the camera, requests, and browser sniffing. Each named exception is a disable comment with its reason.
     {
       "files": ["src/**"],
@@ -109,7 +109,7 @@
       }
     },
     { "files": ["src/canvas/**", "src/whiteboard/**"], "rules": { "no-restricted-imports": "off" } },
-    // The pure modules hold logic without React, so the app, the anatomy tool in Node, and the tests all run them (docs/architecture.md).
+    // The pure modules hold logic without React, so the app, the anatomy tool in Node, and the tests all run them.
     // scripts/imports.test.ts keeps the same line between folders.
     {
       "files": ["src/board/**", "src/layout/**", "src/layer/**", "src/feedback/**", "src/cli/**", "src/workspace/**", "src/util/**"],

@@ -188,7 +188,7 @@ describe('where coral and sky may be used', () => {
     const readers = readersOf(token)
     expect(
       readers.filter((path) => !(path in allowed)).map((path) => `${path} reads the color and is not in the list`),
-      'a new use of the color: check it against docs/design.md, then add the file and its use to the list',
+      'a new use of the color: check that it does the one job of that color, then add the file and its use to the list',
     ).toEqual([])
     expect(
       Object.keys(allowed)

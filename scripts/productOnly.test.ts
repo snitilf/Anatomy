@@ -60,7 +60,6 @@ describe('the files in the repository', () => {
     for (const path of [
       'AGENTS.md',
       'CLAUDE.md',
-      'docs/design.md',
       'skills/anatomy/SKILL.md',
       'src/app/agentReadme.ts',
       'docs/command.md',

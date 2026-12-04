@@ -34,7 +34,6 @@
  * Ink comes first: buttons, focus and selection are the text color, and most of a screen is neutral.
  * Color is rare, so it carries meaning: coral is the walkthrough path and what needs the user, sky is what the user made,
  * amber is a warning, sage is done, and crimson is danger. Four hues tell the groups apart: violet, golden yellow, teal and a cool grey.
- * docs/design.md lists every value.
  */
 :root,
 :root[data-theme='light'] {

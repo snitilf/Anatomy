@@ -126,7 +126,7 @@ describe('the npm scripts that the docs name', () => {
     'test:watch': 'the watch mode of the unit tests, a habit and not a step',
     anatomy: 'CLAUDE.md names it, for an agent that checks a board in this repository',
     prepare: 'npm runs it after an install, to set up the git hooks',
-    'shard-weights': 'CONTRIBUTING.md names it, for the CI shards',
+    'shard-weights': 'the CI layout test names it, for a new browser spec file',
   }
 
   it('names only scripts that exist, in every tracked Markdown file', () => {

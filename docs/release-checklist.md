@@ -4,16 +4,6 @@ Tick every box before you tag a version.
 The automated checks cover almost everything.
 Four things need a person: the real folder picker, the folder bridge in a browser that CI does not run, the tab icon, and the zip on a computer that did not build it.
 
-## Gates
-
-- [ ] The latest commit on `main` has a green `check` and a green `e2e` run on GitHub.
-- [ ] `npm run check`, `npm run build`, and `npm run schema` pass, and `git diff --exit-code -- schema/` shows nothing.
-- [ ] The browser suite passes: `npm run test:e2e`.
-- [ ] The frame-time gate holds on a quiet machine: `npx playwright test e2e/performance.spec.ts --workers=1`.
-- [ ] The journey and the folder bridge pass in WebKit and Firefox: `npm run test:browsers` (CI runs them too).
-  Run `npx playwright install webkit firefox` once first.
-- [ ] `version` in `package.json` is the version you are about to tag, and `docs/release-notes/<version>.md` exists and is true.
-
 ## The zip
 
 - [ ] Build the folder of the zip: `npm run build && node scripts/package-release.ts`.
@@ -73,9 +63,6 @@ cp e2e/fixtures/refund-approval.board.json /tmp/refund-board.json
 Clean up with `rm -rf /tmp/anatomy-check /tmp/refund-board.json`.
 
 ## Tag
-
-The tag and `version` in `package.json` must match, or the release workflow stops before it builds anything.
-For a new version, run `npm version <patch|minor> --no-git-tag-version`, write `docs/release-notes/<version>.md`, and merge both to `main` first.
 
 ```sh
 git switch main && git pull
