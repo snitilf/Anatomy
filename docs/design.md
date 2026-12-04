@@ -228,7 +228,6 @@ Every color token is set in `src/styles/tokens.css`.
 | `--on-danger` | `#ffffff` | `#ffffff` |
 | `--attention` | `#c23a22` | `#ff6b4f` |
 | `--attention-text` | `#b0351f` | `#ff8f78` |
-| `--attention-tint` | `rgb(223 75 50 / 0.1)` | `rgb(255 107 79 / 0.14)` |
 | `--success` | `#2a8554` | `#4cc38a` |
 | `--success-text` | `#1f6e43` | `#7ad8a8` |
 | `--warning` | `#b4771e` | `#e3a032` |

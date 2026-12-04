@@ -761,7 +761,7 @@ describe('the palette', () => {
     yellow: 'f2ab13 fee09c 8f5d06 f3cc52 2b2718 ecc650',
     teal: '1cb394 b4ebdc 0f6f5c 55dcc5 4fd6be 1a2d29 5ddac4',
     'cool grey': '7c99b8 cadcee 7b99b2 4b5d7a b4b9ca 282a31 adb3c6 bac0d2',
-    coral: 'cf3f27 c23a22 b0351f df4b32 ff7357 ff6b4f ff8f78',
+    coral: 'cf3f27 c23a22 b0351f ff7357 ff6b4f ff8f78',
     sky: '0a74c0 075a98 0a7fd1 4cb3f5 8fd0ff',
     amber: 'b4771e 84570b e3a032 f2c06a',
     sage: '2a8554 1f6e43 4cc38a 7ad8a8',
