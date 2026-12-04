@@ -1,4 +1,5 @@
 // The pre-commit hook: the fast checks only. CI stays the gate and runs every test.
+// It first refuses a commit on main: work goes on a feature branch and reaches main through a pull request.
 // It runs the type check, the format check on the staged files, the linter, and the unit tests that sit next to a staged file (`a.ts` -> `a.test.ts`).
 // It does not follow imports: a file that half the app imports would pull in nearly the whole suite, which takes a minute.
 // Set SKIP_SIMPLE_GIT_HOOKS=1 to skip it for one commit.
@@ -30,11 +31,30 @@ export function testsFor(staged: readonly string[], exists: (path: string) => bo
   return [...tests].sort()
 }
 
+/** Why the hook refuses a commit on this branch, or undefined. A detached HEAD, as in a rebase, has the branch ''. */
+export function branchProblem(branch: string): string | undefined {
+  if (branch !== 'main') return undefined
+  return 'pre-commit: this commit is on main. Make a feature branch with git switch -c <type>/<name>, and open a pull request. SKIP_SIMPLE_GIT_HOOKS=1 skips this hook for one commit.'
+}
+
+function currentBranch(): string {
+  try {
+    return execFileSync('git', ['symbolic-ref', '--short', '-q', 'HEAD'], { encoding: 'utf8' }).trim()
+  } catch {
+    return ''
+  }
+}
+
 function run(command: string, args: readonly string[]) {
   execFileSync(command, args, { stdio: 'inherit' })
 }
 
 if (import.meta.main) {
+  const problem = branchProblem(currentBranch())
+  if (problem !== undefined) {
+    console.error(problem)
+    process.exit(1)
+  }
   try {
     const output = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], { encoding: 'utf8' })
     const staged = output.split('\0').filter(Boolean)
