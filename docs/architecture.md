@@ -830,11 +830,13 @@ It reads `.anatomy/` in your folder, or the file that Send downloaded.
 A tag that starts with `v` runs `.github/workflows/release.yml`.
 It stops at once when the tag is not `v` plus `version` in `package.json`, or when `docs/release-notes/<version>.md` is missing.
 Then it runs the same gates as CI, builds the app again without the `e2e` mode, and zips one folder, `anatomy-<version>`.
-`scripts/package-release.ts` makes that folder from `dist/`, `scripts/release/serve.mjs`, `scripts/release/bridge.mjs`, and `scripts/release/README-run.txt`.
-The workflow unzips the result, starts the server, and checks that the page loads, before it creates the GitHub Release with the notes file.
+`scripts/package-release.ts` makes that folder from `dist/`, the files of `scripts/release/` that the release needs (`serve.mjs`, `bridge.mjs`, `launch.mjs`, `home.mjs`, `tickets.mjs`, `lifecycle.mjs`, `copies.mjs`, and `README-run.txt`), and a generated `package.json` that names the package `@snitilf/anatomy` and its `anatomy` command.
+It then packs the same folder with `npm pack` into `anatomy-<version>.tgz`, and copies that file to `anatomy.tgz`, the name that `docs/command.md` installs.
+The workflow unzips the zip, starts the server, and checks that the page loads.
+It installs the tarball with `scripts/release/smoke.mjs`, and then it creates the GitHub Release with the zip, both tarballs, and the notes file.
 
 A page that uses ES modules does not run from `file://`, so the zip needs a server.
-`serve.mjs` and `bridge.mjs` are two files with no packages, so the only requirement is Node.js.
+The files of the release have no packages, so the only requirement is Node.js.
 `serve.mjs` listens on `127.0.0.1` only, serves `GET` and `HEAD`, and answers 404 for any path that leaves the build folder.
 It answers 403 to a request with a `Host` that is not its own, then hands the request to the bridge, and it sends `index.html` through `page()` of the bridge, which adds the token and opens `connect-src` to `'self'`.
 `docs/release-checklist.md` lists what a person checks before tagging.
