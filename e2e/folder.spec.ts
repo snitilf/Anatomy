@@ -216,6 +216,37 @@ test.describe('notes are never replaced unseen', () => {
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['And one more', 'Another note', 'Words of window two'])
   })
 
+  test('the file of the folder board keeps the notes this browser holds for that board', async ({ page }) => {
+    const board = await boardText('first-board', 'First board', 1)
+    const openFile = () =>
+      page.locator('input[type="file"]').setInputFiles({ name: 'first.board.json', mimeType: 'application/json', buffer: Buffer.from(board) })
+    const notes = () => inspector(page).getByRole('region', { name: 'Notes' })
+    await page.addInitScript(
+      ([key, value]) => {
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
+      },
+      [KEY, JSON.stringify({ name: 'shop', files: { 'board.json': { text: board, lastModified: 1 } }, remembered: false })] as const,
+    )
+    await page.goto('/')
+    await openFile()
+    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    await addNote(page, 'In this browser')
+    await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
+
+    await page.keyboard.press('ControlOrMeta+o')
+    await expect(page.locator('[data-board-menu]')).toHaveAttribute('aria-description', 'From shop')
+    await addNote(page, 'In the folder')
+    await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['In the folder'])
+
+    await openFile()
+    await expect(notes().getByText('In this browser')).toBeVisible()
+    await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
+    await page.reload()
+    await expect(notes().getByText('In this browser')).toBeVisible()
+    await expect(notes().getByText('In the folder')).toHaveCount(0)
+    expect(await notesIn(page, 'layer.json')).toEqual(['In the folder'])
+  })
+
   test('work that is not saved is left only when the user says so', async ({ page }) => {
     await start(page, { 'board.json': await boardText('first-board', 'First board', 1) })
     await addNote(page, 'Saved')

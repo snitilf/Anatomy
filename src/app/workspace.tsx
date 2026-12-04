@@ -1031,17 +1031,48 @@ export function WorkspaceProvider({
         }
         take(existing ? { ...action, previous: existing.board } : action)
       }
+      // The notes of a board from a folder stay in that folder. This browser may keep notes of its own for the board, maybe saved by
+      // another tab since this one listed the boards.
+      const fromFolder = open !== undefined && sinkRef.current.kind === 'folder' && store !== undefined
       // The notes on the page stay when the file is the board that is open.
-      if (open) {
+      if (open && !fromFolder) {
         decide(open)
         return
       }
-      const known = savedRef.current.some((s) => s.id === id)
+      const unread = `The notes this browser keeps for "${action.board.title}" could not be read, so the file was not opened.`
+      /** What this browser keeps for the board, or nothing when it could not be read, which is said: the file never replaces it. */
+      const load = async (from: BoardStore) => {
+        try {
+          return { raw: await from.loadBoard(id) }
+        } catch (error) {
+          if (gen === generation.current) notice(`${unread} ${asStorageError(error).message}`)
+        }
+      }
       void (async () => {
         let raw: Awaited<ReturnType<BoardStore['loadBoard']>>
+        if (fromFolder) {
+          const got = await load(store)
+          if (!got || gen !== generation.current) return
+          raw = got.raw
+          const stored = checkStored(raw)
+          if (stored.ok && stored.layerProblem) {
+            notice(unread)
+            return
+          }
+          // With no notes of its own here, the notes on the page come along, as they do for a board from this browser.
+          if (!stored.ok || !stored.layer || !hasUserWork(stored.layer)) {
+            const { board: b, layer: l } = appStore.getState()
+            if (b?.id === id && l) decide({ board: b, layer: l })
+            return
+          }
+        }
         do {
           if (!clear() && !(await free())) return
-          if (known && store) raw = await store.loadBoard(id).catch(() => undefined)
+          if (store) {
+            const got = await load(store)
+            if (!got) return
+            raw = got.raw
+          }
           if (gen !== generation.current) return
         } while (!clear())
         const stored = checkStored(raw)
