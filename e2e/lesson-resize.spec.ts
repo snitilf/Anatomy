@@ -36,15 +36,19 @@ async function openFromPart(page: Page): Promise<Locator> {
   return lesson
 }
 
-/** The lesson row in the sidebar, which sits beside the Overview page. */
+/** The lesson row in Start here on the Overview page. The sidebar beside it leaves that list to the page. */
+const overviewRow = (page: Page) =>
+  page
+    .getByTestId('overview')
+    .getByRole('region', { name: 'Start here' })
+    .getByRole('button', { name: /^Approval gate/ })
+
+/** The lesson row on the Overview page, with the sidebar open beside it. */
 async function openFromOverview(page: Page): Promise<Locator> {
   await openHarness(page)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await showSidebar(page)
-  await page
-    .getByRole('complementary', { name: 'Sidebar' })
-    .getByRole('button', { name: /^Approval gate/ })
-    .click()
+  await overviewRow(page).click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
   return lesson
@@ -106,7 +110,7 @@ test('a lesson opened from the Overview stays open across the width where the si
   await expect(page.getByRole('dialog', { name: 'Approval gate' }).getByText('v1 approved · sent none', { exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
-  const row = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: /^Approval gate/ })
+  const row = overviewRow(page)
   await expect(row).toBeVisible()
   await expect(row).toBeFocused()
 })
@@ -131,17 +135,18 @@ test('with the part selected first, the lesson opens from the sidebar beside the
   await selectPart(page)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await showSidebar(page)
-  // The Overview page has no lesson row of its own: the sidebar's lesson card is the one opener.
-  await expect(page.locator('[data-lesson-opener="permission-check"]')).toHaveCount(1)
-  await page.locator('[data-lesson-opener="permission-check"]').click()
+  // Two rows open the lesson: the sidebar's lesson card, and the lesson row in Start here on the page.
+  const openers = page.locator('[data-lesson-opener="permission-check"]')
+  await expect(openers).toHaveCount(2)
+  await page.getByTestId('inspector').locator('[data-lesson-opener="permission-check"]').click()
   const lesson = page.getByRole('dialog', { name: 'Approval gate' })
   await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
   await page.setViewportSize(NARROW)
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
-  // Below the wide layout the sidebar is a drawer that starts shut, so its row cannot take focus and focus goes to the page.
-  await expect(page.getByTestId('overview')).toBeFocused()
+  // Below the wide layout the sidebar is a drawer that starts shut, so its card cannot take focus and focus goes to the row on the page.
+  await expect(overviewRow(page)).toBeFocused()
 })
 
 test('focus does not fall to the page when the desktop sidebar is hidden and the lesson closes there', async ({ page }) => {

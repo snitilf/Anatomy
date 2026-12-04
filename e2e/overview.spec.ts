@@ -1018,7 +1018,12 @@ test('a walkthrough step in the far view names the tiles it highlights', async (
   await open(page, path)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await showSidebar(page)
-  await page.getByRole('button', { name: 'Play A tour' }).click()
+  // The Overview plays it from its own Start here; the sidebar beside it leaves that list to the page.
+  await page
+    .getByTestId('overview')
+    .getByRole('region', { name: 'Start here' })
+    .getByRole('button', { name: /^A tour/ })
+    .click()
   await expect(page.getByRole('region', { name: 'Walkthrough: A tour' })).toBeVisible()
   await expect(page.locator('[data-far]')).toBeVisible()
   const tip = page.locator(`.react-flow__node[data-id="${ids[0]}"] [class*="tip"]`)
