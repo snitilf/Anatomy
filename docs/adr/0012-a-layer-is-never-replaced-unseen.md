@@ -36,7 +36,13 @@ So what the page changed in such a write and then changed back is not read as a 
 A text that the next write would drop goes to `kept/copy.<16 hex>.json`, named by its own version.
 The same text is kept once, and a copy is never replaced by Anatomy.
 A folder holds at most 200 copies.
-A full folder makes room for one more: the oldest copies go first, but a copy stays when it is the newest copy, when no newer copy holds one of its items, moved or resized cards or kept answers, or when it cannot be read.
+A full folder makes room for one more: the oldest copies go first.
+A copy goes only when newer copies of the same board hold the same value of everything it holds.
+Each entry of a list, each card of a field of cards, and each field of one value, such as the reviewed state, is one value.
+The order of the keys and the spacing do not count.
+A copy stays when it is the newest copy, when it cannot be read, or when it is not a layer of this format with only the fields that this version knows.
+Such a copy may hold anything: a damaged file, a layer of a newer Anatomy, or an overlay of the first format.
+The bridge and the browser read the time of a copy to the whole millisecond, and order two copies of one millisecond by name, so both remove the same copies.
 When too few copies can go, none goes, and the save that needs one more waits and says that it did not save.
 
 **A parked layer.**
@@ -139,7 +145,7 @@ A save that was lost in one of the gaps above is still not seen.
 
 - The notes of a board survive any number of board changes, and those of two windows on one folder end in one file.
 - A folder can hold kept copies that the user may delete.
-  A full folder removes its oldest copies whose work a newer copy holds, so a sync service that puts files back again and again cannot stop the saves.
+  A full folder removes its oldest copies whose values newer copies of the same board hold, so a sync service that puts files back again and again cannot stop the saves.
   The `kept` folder has a `.gitignore` that ignores everything in it.
 - The parked file of the board that is open can stay for a while, with the same text as `layer.json`.
 - A layer restored from a parked file that is older than the page brings back a note that was deleted, because a loss is worse than a note too many.
