@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { cardCenter, cardTransform, drag, grabbable, nextFrame, open, startFrameLog, stopFrameLog, viewport } from './helpers.ts'
+import { cardCenter, cardTransform, drag, grabbable, nextFrame, open, showSidebar, startFrameLog, stopFrameLog, viewport } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 const BOARDS = [
@@ -343,6 +343,7 @@ test('hovering the rows of a part on forty parts stays smooth, and the map rende
   })
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await page.getByTestId('overview').locator(`[data-row="part:${id}"]`).click()
+  await showSidebar(page)
   const rows = page.getByTestId('inspector').locator('li[class*="row"]')
   const count = await rows.count()
   expect(count).toBeGreaterThan(0)
