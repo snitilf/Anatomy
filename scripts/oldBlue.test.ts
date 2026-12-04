@@ -78,6 +78,30 @@ function fillBreak(declaration: Declaration): string | undefined {
   return undefined
 }
 
+const BORDER = /^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-color)?$/
+const OUTLINE = /^outline(-color)?$/
+// A token of the user's sky, of a group hue, or of the coral path. A border that reads one is tinted.
+const TINT = /var\(--(yours|group-|line-strong)/
+
+// The tinted edges that the design keeps, each by name. The selected card takes --accent, which is ink and not a tint, so it needs
+// no entry. A test fails when an entry no longer matches a declaration, so the list can only shrink.
+const TINTED_EDGE_OK: Array<{ name: string; ok: (declaration: Declaration) => boolean }> = [
+  {
+    name: 'the outline of a group area, in its own hue',
+    ok: ({ path, value }) => path === 'src/canvas/GroupNode.module.css' && value === '1px solid var(--group-edge)',
+  },
+  {
+    name: 'the edge of a card on the path of a walkthrough, near and far',
+    ok: ({ path, selector, value }) =>
+      path === 'src/canvas/CardNode.module.css' && selector.endsWith('.card[data-highlighted]') && value === 'var(--line-strong)',
+  },
+  {
+    // A present use that the rule does not name: a sky ring on a card, which the user drags to draw a link.
+    name: 'the handle that draws a link',
+    ok: ({ path, selector, value }) => path === 'src/canvas/CardNode.module.css' && selector === '.drawHandle' && value === '1.5px solid var(--yours-ink)',
+  },
+]
+
 /** The rule of the palette that a declaration breaks, or nothing. */
 function ruleBreak(declaration: Declaration): string | undefined {
   const fill = fillBreak(declaration)
@@ -94,8 +118,12 @@ function ruleBreak(declaration: Declaration): string | undefined {
   }
   if (declaration.property === 'text-shadow' || declaration.value.includes('drop-shadow(')) return 'a shadow on a glyph, and no glyph wears one'
   // A border in a state color belongs to a control that says danger, error or invalid in its own name.
-  if (/^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-color)?$/.test(declaration.property) && STATE.test(declaration.value)) {
+  if (BORDER.test(declaration.property) && STATE.test(declaration.value)) {
     if (!/danger|error|invalid/i.test(declaration.selector)) return `a border names a state: ${declaration.value}`
+  }
+  // No tinted border on a neutral surface: only the outline of a group has a hue, and the edge of a card on a walkthrough is coral.
+  if ((BORDER.test(declaration.property) || OUTLINE.test(declaration.property)) && TINT.test(declaration.value)) {
+    if (!TINTED_EDGE_OK.some(({ ok }) => ok(declaration))) return `a border names a hue: ${declaration.value}`
   }
   return undefined
 }
@@ -218,6 +246,20 @@ describe('the palette of the redesign', () => {
       offenders.push(`${path} a file that draws a line or an area names a state`)
     }
     expect(offenders).toEqual([])
+  })
+
+  it.each(TINTED_EDGE_OK.map(({ name, ok }) => [name, ok] as const))('still draws %s, so its entry in the list of tinted edges stays', (_, ok) => {
+    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css') && !path.startsWith('src/lessons/'))
+    expect(sheets.some((path) => parse(path, readFileSync(join(root, path), 'utf8')).some(ok))).toBe(true)
+  })
+
+  it.each([
+    ['a border in sky', '.note { border: 1px solid var(--yours) }'],
+    ['an edge in the ink of the user', '.note { border-left-color: var(--yours-ink) }'],
+    ['an outline in a group hue', '.row { outline: 2px solid var(--group-line-2) }'],
+    ['a border in the path color', '.card { border-color: var(--line-strong) }'],
+  ])('catches %s on a neutral surface', (_, css) => {
+    expect(parse('src/x.module.css', css).map(ruleBreak).filter(Boolean)).toEqual([expect.stringContaining('a border names a hue')])
   })
 
   it('fills no shape from a script with a color made for lines', () => {
