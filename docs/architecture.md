@@ -781,7 +781,7 @@ The app has these safety rules:
   No script can run unless it is a file from the same origin, and no code can send a request, except to the server that sent the page.
   `style-src` keeps `'unsafe-inline'` because the toast library and the map write style rules at run time.
   A style cannot reach the network under this policy.
-  Both `src/main.tsx` and `src/board/schema.ts` import `src/cli/jitless.ts` first, which turns off the code generation of Zod, because the policy blocks `new Function` and Zod loads in a shared script that runs before the body of `main.tsx`.
+  Both `src/main.tsx` and `src/board/schema.ts` import `src/board/jitless.ts` first, which turns off the code generation of Zod, because the policy blocks `new Function` and Zod loads in a shared script that runs before the body of `main.tsx`.
   Keep both imports first.
   The browser tests record every `securitypolicyviolation` event and fail on any (`e2e/test.ts`).
 - The app never replaces a layer file that it did not read, and never drops a note that is not kept in another file (ADR 0012).
@@ -790,4 +790,4 @@ The app has these safety rules:
   It reads the board, the `feedback.json` next to it, and a patch, only as regular files and with a size cap.
   It writes only the board and its `board.prev.json`, and never runs anything from them.
   A patch is capped at 500 operations, 1,000,000 bytes, and 16 levels.
-  The tool also imports `src/cli/jitless.ts` first, so it never calls `Function`.
+  The tool also imports `src/board/jitless.ts` first, so it never calls `Function`.
