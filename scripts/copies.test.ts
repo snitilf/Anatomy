@@ -52,6 +52,8 @@ const mode = (path: string) => statSync(path).mode & 0o777
 const MINUTE = 60_000
 const START = Date.UTC(2026, 10, 30, 9)
 const BOARD = 'shop'
+/** The version of a text, as the bridge names it. */
+const versionOf = (text: string) => createHash('sha256').update(text).digest('hex')
 const keyOf = (path: string) => createHash('sha256').update(path).digest('hex').slice(0, 16)
 
 interface Work {
@@ -61,8 +63,6 @@ interface Work {
   proposals?: unknown
   reconnects?: unknown
   archive?: unknown
-  /** A field that is no item, for the size of a text. */
-  padding?: unknown
 }
 
 const withIds = (...ids: string[]) => ids.map((id) => ({ id, text: `text of ${id}` }))
@@ -94,8 +94,8 @@ function setup() {
     latest: join(dir, `${key}.latest.json`),
     dated: () => names().filter((name) => name.startsWith(`${key}.`) && /^[0-9a-f]{16}\.\d{6}\./.test(name)),
     /** Also waits for the thinning, which no save waits for. */
-    async keep(text: string | Buffer, folder = root) {
-      await store.keep(folder, Buffer.from(text))
+    async keep(text: string | Buffer, folder = root, replaced?: string | null) {
+      await store.keep(folder, Buffer.from(text), replaced)
       await store.read('nothing', '')
     },
     /** Every text of this folder's copies, oldest first and the latest last. */
@@ -271,7 +271,7 @@ describe('a copy of a layer', () => {
 describe('dated copies', () => {
   it('come at most once in 10 minutes, and hold the text that the save replaced', async () => {
     const s = setup()
-    const step = (n: number) => layer({ notes: Array.from({ length: n + 1 }, (_, i) => ({ id: `note-${String(i).padStart(6, 'a')}`, text: `text ${i}` })) })
+    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
     await s.keep(step(0))
     expect(s.dated()).toEqual([])
     s.at.now += 1000
@@ -288,55 +288,47 @@ describe('dated copies', () => {
     expect(s.texts()).toEqual([step(0), step(2), step(4)])
   })
 
-  it('come at once when a save changes the words of an item, not only when it drops one', async () => {
+  it('come at most twice for twenty saves that only change the words of an item, 5 seconds apart', async () => {
+    const s = setup()
+    const worded = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `words ${n}` }] })
+    for (let n = 0; n < 20; n++) {
+      await s.keep(worded(n))
+      s.at.now += 5000
+    }
+    expect(s.dated().length).toBeLessThanOrEqual(2)
+    expect(readFileSync(s.latest, 'utf8')).toBe(worded(19))
+  })
+
+  it('come at once when the save replaces a file that is not the last copy, and hold the last copy', async () => {
     const s = setup()
     const worded = (text: string) => layer({ notes: [{ id: 'note-aaaaaa', text }] })
     await s.keep(worded('first'))
     s.at.now += 1000
-    await s.keep(worded('what the user wrote for an hour'))
-    // Inside the 10 minutes, and the item is still there: only its words changed.
+    await s.keep(worded('the words that the user wrote for an hour'))
+    expect(s.dated()).toEqual([])
+    // Another program put the first text back, and the next save replaces it.
     s.at.now += 1000
-    await s.keep(worded('what an older file says'))
-    expect(s.texts()).toEqual([worded('first'), worded('what the user wrote for an hour'), worded('what an older file says')])
-    // Words that a later save only adds to are no loss, and wait for the spacing.
+    await s.keep(worded('what the page keeps of both'), s.root, versionOf(worded('first')))
+    expect(s.dated()).toHaveLength(1)
+    expect(s.texts()).toEqual([worded('the words that the user wrote for an hour'), worded('what the page keeps of both')])
+    // The file was the last copy: it waits for the spacing again.
     s.at.now += 1000
-    await s.keep(
-      layer({
-        notes: [
-          { id: 'note-aaaaaa', text: 'what an older file says' },
-          { id: 'note-bbbbbb', text: 'more' },
-        ],
-      }),
-    )
-    expect(s.dated()).toHaveLength(2)
+    await s.keep(worded('more words'), s.root, versionOf(worded('what the page keeps of both')))
+    expect(s.dated()).toHaveLength(1)
   })
 
-  it('keep the words of a link label, a sticky text, and an item of the archive that a save rewords', async () => {
+  it('come at once when the save finds no file where the last copy was', async () => {
     const s = setup()
-    const make = (label: string, text: string, said: string) =>
-      layer({
-        links: [{ id: 'link-aaaaaa', label }],
-        marks: [{ id: 'mark-aaaaaa', kind: 'sticky', text }],
-        archive: [{ item: { id: 'note-gone001', text: said } }],
-      })
-    await s.keep(make('x', 'y', 'z'))
+    await s.keep(NOTED)
     s.at.now += 1000
-    await s.keep(make('carries money', 'ask finance', 'once said'))
-    for (const [label, text, said] of [
-      ['carries cash', 'ask finance', 'once said'],
-      ['carries cash', 'ask legal', 'once said'],
-      ['carries cash', 'ask legal', 'never said'],
-    ] as const) {
-      s.at.now += 1000
-      const before = s.dated().length
-      await s.keep(make(label, text, said))
-      expect(s.dated().length, `${label} ${text} ${said}`).toBe(before + 1)
-    }
+    await s.keep(layer({ notes: withIds('note-aaaaaa', 'note-bbbbbb') }), s.root, null)
+    expect(s.texts()).toEqual([NOTED, layer({ notes: withIds('note-aaaaaa', 'note-bbbbbb') })])
+    expect(s.dated()).toHaveLength(1)
   })
 
   it('keep the spacing after a restart of the server', async () => {
     const s = setup()
-    const step = (n: number) => layer({ notes: Array.from({ length: n + 1 }, (_, i) => ({ id: `note-${String(i).padStart(6, 'a')}`, text: `text ${i}` })) })
+    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
     await s.keep(step(0))
     s.at.now += 5000
     await s.keep(step(1))
@@ -474,7 +466,7 @@ describe('dated copies', () => {
 
   it('come once when a clock goes back, and then with the spacing again', async () => {
     const s = setup()
-    const step = (n: number) => layer({ notes: Array.from({ length: n + 1 }, (_, i) => ({ id: `note-${String(i).padStart(6, 'a')}`, text: `text ${i}` })) })
+    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
     await s.keep(step(0))
     s.at.now += MINUTE
     await s.keep(step(1))
@@ -1059,13 +1051,14 @@ describe('a save that drops an item', () => {
     expect(s.texts().slice(-2)).toEqual([layer({ notes: withIds(...many) }), without])
   })
 
-  it('does not keep a copy for an added item, another order, or an item that moves to the archive and back', async () => {
+  it('does not keep a copy for a change of text, an added item, another order, or an item that moves to the archive and back', async () => {
     const s = setup()
     await s.keep(layer())
     const steps: Work[] = [
       { notes: withIds('note-aaaaaa', 'note-bbbbbb') },
+      { notes: [{ id: 'note-aaaaaa', text: 'other words' }, ...withIds('note-bbbbbb')] },
       { notes: withIds('note-bbbbbb', 'note-aaaaaa') },
-      { notes: withIds('note-bbbbbb'), archive: [{ type: 'note', item: withIds('note-aaaaaa')[0] }] },
+      { notes: withIds('note-bbbbbb'), archive: [{ type: 'note', item: { id: 'note-aaaaaa' } }] },
       { notes: withIds('note-bbbbbb', 'note-aaaaaa'), links: withIds('link-aaaaaa') },
     ]
     await s.keep(layer(steps[0]))
@@ -1074,7 +1067,7 @@ describe('a save that drops an item', () => {
     expect(s.dated()).toEqual(before)
   })
 
-  it('looks at nothing but the IDs and the words of items: not at positions, answers, the sent items, or unknown fields', async () => {
+  it('looks at nothing but the IDs of items: not at positions, answers, the sent items, or unknown fields', async () => {
     const s = setup()
     await s.keep(layer())
     const more = {
@@ -1159,10 +1152,9 @@ describe('a save that drops an item', () => {
   })
 
   it('compares the IDs of a text up to 8 MB, and counts a larger one as one that drops items, in the old copy and in the new text', async () => {
-    // The size is in a field that is no item, so the words of the item stay the same.
     const sized = (bytes: number, id = 'note-aaaaaa') => {
-      const base = layer({ notes: withIds(id), padding: '' })
-      return base.replace('"padding": ""', `"padding": "${'x'.repeat(bytes - Buffer.byteLength(base))}"`)
+      const base = layer({ notes: [{ id, text: '' }] })
+      return base.replace('"text": ""', `"text": "${'x'.repeat(bytes - Buffer.byteLength(base))}"`)
     }
     const at = sized(8_000_000)
     expect(Buffer.byteLength(at)).toBe(8_000_000)
@@ -1608,7 +1600,7 @@ describe('the list', () => {
     for (const { id } of copies) expect(await s.store.read(BOARD, id)).toBe(text)
   })
 
-  it('counts the items of all six lists, each item once', async () => {
+  it('counts the items of all six lists, each ID once', async () => {
     const s = setup()
     const work: Work = {
       notes: withIds('note-aaaaaa', 'note-bbbbbb'),
@@ -1618,7 +1610,7 @@ describe('the list', () => {
       reconnects: withIds('edit-aaaaaa'),
       archive: [
         { type: 'note', item: { id: 'note-cccccc' } },
-        { type: 'note', item: withIds('note-aaaaaa')[0] },
+        { type: 'note', item: { id: 'note-aaaaaa' } },
       ],
     }
     await s.keep(layer(work))

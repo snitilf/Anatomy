@@ -1991,6 +1991,32 @@ describe('safety copies', () => {
 
   const MADE_UP = 'ab'.repeat(16)
 
+  it('keeps the last copy of the server when a program puts an older layer.json back, also when only words changed', async () => {
+    const s = await withServer()
+    const note = (text: string) => JSON.stringify({ boardId: 'shop', notes: [{ id: 'note-aaaaaa', text }] })
+    const [old, written, merged] = [note('old words'), note('the words that the user wrote for an hour'), note('what the page keeps of both')]
+    expect((await s.put('layer.json', old, { 'x-anatomy-if-version': 'none' })).status).toBe(204)
+    expect((await s.put('layer.json', written, { 'x-anatomy-if-version': sha(old) })).status).toBe(204)
+    expect(await s.list()).toHaveLength(1)
+    // A checkout puts the first text back, and the page writes what it makes of both.
+    writeFileSync(join(s.dir, '.anatomy', 'layer.json'), old)
+    expect((await s.put('layer.json', merged, { 'x-anatomy-if-version': sha(old) })).status).toBe(204)
+    const found = await Promise.all((await s.list()).map(async (copy) => (await s.copy(copy.id as string)).text))
+    expect(found.toSorted()).toEqual([written, merged].toSorted())
+  })
+
+  it('makes no dated copy of ordinary saves that only change words', async () => {
+    const s = await withServer()
+    const note = (n: number) => JSON.stringify({ boardId: 'shop', notes: [{ id: 'note-aaaaaa', text: `words ${n}` }] })
+    let before = 'none'
+    for (let n = 0; n < 20; n++) {
+      expect((await s.put('layer.json', note(n), { 'x-anatomy-if-version': before })).status).toBe(204)
+      before = sha(note(n))
+    }
+    // The latest copy, and at most one dated copy of the first spacing.
+    expect((await s.list()).length).toBeLessThanOrEqual(2)
+  })
+
   it('keeps a copy of a layer and of a parked layer, and of no other file', async () => {
     const s = await withServer()
     expect((await s.put('layer.json', layerText('shop'))).status).toBe(204)
