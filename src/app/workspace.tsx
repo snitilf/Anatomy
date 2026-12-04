@@ -906,7 +906,7 @@ export function WorkspaceProvider({
         .forget(key)
         .then(() => {
           // The title that said this folder is gone has nothing left to say.
-          setFolder((now) => (row && now?.state === 'gone' && now.name === plain(row.name) && now.path === row.path ? undefined : now))
+          setFolder((now) => (row && now?.state === 'gone' && now.name === row.name && now.path === row.path ? undefined : now))
         })
         .catch(() => notice('Anatomy could not remove that folder from the list.'))
     },

@@ -1159,7 +1159,8 @@ describe('the endpoint open', () => {
     mkdirSync(inner)
     const link = join(scratch, `up-${basename(dir)}`)
     symlinkSync(inner, link)
-    const reply = json(await open_({ path: join(link, '..') }))
+    // `join` would take the `..` out by itself, so the path is written as it is typed.
+    const reply = json(await open_({ path: `${link}/..` }))
     // The folder above the link is the folder above `inner`, so the path says that one, and the name goes with it.
     expect(reply.path).toBe(dir)
     expect(reply.name).toBe(basename(dir))

@@ -4,7 +4,7 @@
 // The rules and the endpoints are in `docs/architecture.md` ("Open folder", "With the bridge"). Every rule has a test in `scripts/bridge.test.ts`.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, mkdir, open, readdir, realpath, rename, rm, unlink } from 'node:fs/promises'
+import { access, lstat, mkdir, open, readdir, realpath, rename, rm, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 
@@ -453,6 +453,13 @@ export function createBridge({ tickets, copies } = {}) {
       throw error
     }
     if (!(await lstat(real)).isDirectory()) throw new Refusal(400, 'not-a-folder')
+    // A folder that exists but may not be read or searched is not a folder that fails later with an error of the disk.
+    try {
+      await access(real, constants.R_OK | constants.X_OK)
+    } catch (error) {
+      if (error?.code === 'EACCES' || error?.code === 'EPERM') throw new Refusal(403, 'denied')
+      throw error
+    }
     // The same folder keeps its id and becomes the newest. A new folder past the limit drops the oldest.
     let id = randomBytes(16).toString('hex')
     for (const [known, knownPath] of roots) {
@@ -464,7 +471,9 @@ export function createBridge({ tickets, copies } = {}) {
     while (roots.size > MAX_ROOTS) roots.delete(roots.keys().next().value)
     // The page sees by the folder, after a restart, that a link names another one.
     // The path is told with its separators and its `~` written out, so two spellings of one folder are one path to the page.
-    sendJson(res, 200, { root: id, name: basename(resolve(path)) || real, folder: folderKey(real), path: resolve(path) })
+    // A `..` after a link leads to the folder above the target of the link, not to the one above the link, so only the real path names it.
+    const named = path.split(/[\\/]+/).includes('..') ? real : resolve(path)
+    sendJson(res, 200, { root: id, name: basename(named) || real, folder: folderKey(real), path: named })
   }
 
   async function stat_(res, query) {

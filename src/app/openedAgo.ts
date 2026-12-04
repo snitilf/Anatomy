@@ -12,7 +12,8 @@ const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', 
  * not known. A clock that is ahead of the time reads as now.
  */
 export function openedAgo(openedAt: number | undefined, now: number = Date.now()): string | undefined {
-  if (openedAt === undefined || !Number.isFinite(openedAt)) return undefined
+  // A time that a page of another kind may have stored can lie outside the dates that a Date can hold.
+  if (openedAt === undefined || !Number.isFinite(new Date(openedAt).getTime())) return undefined
   const ago = Math.max(0, now - openedAt)
   if (ago < MINUTE) return 'Opened just now'
   if (ago >= DATE_AFTER) return `Opened ${date.format(openedAt)}`
