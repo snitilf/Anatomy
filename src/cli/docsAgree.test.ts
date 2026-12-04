@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { z } from 'zod'
 import { agentReadme, SEND_PROMPT } from '../app/agentReadme'
 import { readFeedback } from '../board/advice'
 import { boardJsonSchema } from '../board/jsonSchema'
@@ -195,9 +196,10 @@ describe('the .gitignore lines', () => {
 // docs/board-format.md and the authoring guide repeat the schema for the people and agents who read them. These checks keep each
 // repeated name, flag, kind and number equal to the schema and the tool, so a change to either side shows here.
 
-type Node = { type?: string; properties?: Record<string, Node>; required?: string[]; items?: Node; enum?: string[] } & Record<string, unknown>
+type Node = z.core.JSONSchema.JSONSchema
+type Bound = 'minItems' | 'maxItems' | 'minLength' | 'maxLength' | 'minimum' | 'maximum'
 
-const jsonSchema = boardJsonSchema() as unknown as Node
+const jsonSchema: Node = boardJsonSchema()
 const format = docs['docs/board-format.md']!
 const guideText = docs['docs/authoring-guide.md']!
 
@@ -206,18 +208,25 @@ function at(path: string): Node {
   let node = jsonSchema
   for (const segment of path.split('.')) {
     const next = node.properties?.[segment.replace(/\[\]$/, '')]
-    if (!next) throw new Error(`The board schema has no ${path}`)
-    node = segment.endsWith('[]') ? next.items! : next
+    if (next === undefined || typeof next === 'boolean') throw new Error(`The board schema has no ${path}`)
+    const items = next.items
+    if (!segment.endsWith('[]')) node = next
+    else if (items !== undefined && typeof items !== 'boolean' && !Array.isArray(items)) node = items
+    else throw new Error(`The board schema has no list at ${path}`)
   }
   return node
 }
 
-/** The one value of a keyword at every path, such as the `maxLength` of every label. Paths that disagree fail. */
-function one(paths: string[], keyword: string): number {
-  const values = new Set(paths.map((path) => at(path)[keyword]))
-  if (values.size !== 1 || typeof [...values][0] !== 'number') throw new Error(`${keyword} differs across ${paths.join(', ')}: ${[...values].join(', ')}`)
-  return [...values][0] as number
+/** The one value of a bound at every path, such as the `maxLength` of every label. Paths that disagree fail. */
+function one(paths: string[], bound: Bound): number {
+  const values = [...new Set(paths.map((path) => at(path)[bound]))]
+  const [value] = values
+  if (values.length !== 1 || value === undefined) throw new Error(`${bound} differs across ${paths.join(', ')}: ${values.join(', ')}`)
+  return value
 }
+
+/** The values of an enum, as strings. */
+const kinds = (path: string) => (at(path).enum ?? []).map(String)
 
 /** The text of a section, from its heading to the next heading of the same level or higher. */
 function section(text: string, heading: string): string {
@@ -247,13 +256,13 @@ function table(text: string, header: string): string[][] {
   return rows
 }
 
-const fields = (node: Node) => Object.keys(node.properties!)
+const fields = (node: Node) => Object.keys(node.properties ?? {})
 const grouped = (n: number) => n.toLocaleString('en-US')
 
 describe('the fields of board-format.md', () => {
   it('lists every top-level field in the schema order, each with its required flag', () => {
     const rows = table(section(format, '## Top level'), 'Field').map(([field, required]) => [field, required])
-    expect(rows).toEqual(fields(jsonSchema).map((name) => [`\`${name}\``, jsonSchema.required!.includes(name) ? 'yes' : 'no']))
+    expect(rows).toEqual(fields(jsonSchema).map((name) => [`\`${name}\``, (jsonSchema.required ?? []).includes(name) ? 'yes' : 'no']))
   })
 
   it('lists every field of the responses block and of one answer', () => {
@@ -278,14 +287,14 @@ describe('the fields of board-format.md', () => {
   })
 
   it('lists the kinds of a relationship and of a source in the schema order, and the kinds of an item and of an answer', () => {
-    expect(table(section(format, '## Relationships'), 'Kind').map(([kind]) => kind)).toEqual(at('relationships[].kind').enum!.map((k) => `\`${k}\``))
-    expect(table(section(format, '## Sources'), 'Kind').map(([kind]) => kind)).toEqual(at('components[].source.kind').enum!.map((k) => `\`${k}\``))
+    expect(table(section(format, '## Relationships'), 'Kind').map(([kind]) => kind)).toEqual(kinds('relationships[].kind').map((k) => `\`${k}\``))
+    expect(table(section(format, '## Sources'), 'Kind').map(([kind]) => kind)).toEqual(kinds('components[].source.kind').map((k) => `\`${k}\``))
     const itemKinds = section(format, '## Items')
       .split('\n')
       .find((line) => line.startsWith('The `kind` is'))!
-    expect(spans(itemKinds).slice(1)).toEqual(at('items[].kind').enum)
+    expect(spans(itemKinds).slice(1)).toEqual(kinds('items[].kind'))
     const status = table(section(format, '## Responses'), 'Field').find(([field]) => field === '`status`')![1]!
-    expect(spans(status).filter((span) => span !== 'text')).toEqual(at('responses.items[].status').enum)
+    expect(spans(status).filter((span) => span !== 'text')).toEqual(kinds('responses.items[].status'))
   })
 
   it('gives every limit in the Limits table, as the schema sets it', () => {
