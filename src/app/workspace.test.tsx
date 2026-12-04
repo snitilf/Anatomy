@@ -2015,6 +2015,19 @@ describe('a layer file that somebody else writes', () => {
       await waitFor(() => expect(mine(there.folder)).toEqual(['Kept in the page']))
     })
 
+    it('brings the folder notes along when this browser holds the board with no notes of its own', async () => {
+      const { openStore } = await import('../workspace/db')
+      const store = await openStore()
+      await store.saveBoard(JSON.parse(refundRaw) as Parameters<typeof store.saveBoard>[0])
+      await store.saveLayer(NOTHING)
+      store.close()
+      await unsaved()
+      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      await saved()
+      expect(question()).toBeNull()
+      expect(onPage('Kept in the page')).not.toBeNull()
+    })
+
     it('does not ask when there is no work of the user', async () => {
       const folder = repo()
       const working = folder.write.bind(folder)

@@ -1031,14 +1031,27 @@ export function WorkspaceProvider({
         }
         take(existing ? { ...action, previous: existing.board } : action)
       }
+      const known = savedRef.current.some((s) => s.id === id)
+      // The notes of a board from a folder stay in that folder. This browser may keep notes of its own for the board.
+      const fromFolder = open !== undefined && sinkRef.current.kind === 'folder' && known && store !== undefined
       // The notes on the page stay when the file is the board that is open.
-      if (open) {
+      if (open && !fromFolder) {
         decide(open)
         return
       }
-      const known = savedRef.current.some((s) => s.id === id)
       void (async () => {
         let raw: Awaited<ReturnType<BoardStore['loadBoard']>>
+        if (fromFolder) {
+          raw = await store.loadBoard(id).catch(() => undefined)
+          if (gen !== generation.current) return
+          const stored = checkStored(raw)
+          // With no notes of its own here, the notes on the page come along, as they do for a board from this browser.
+          if (!stored.ok || !stored.layer || !hasUserWork(stored.layer)) {
+            const { board: b, layer: l } = appStore.getState()
+            if (b?.id === id && l) decide({ board: b, layer: l })
+            return
+          }
+        }
         do {
           if (!clear() && !(await free())) return
           if (known && store) raw = await store.loadBoard(id).catch(() => undefined)
