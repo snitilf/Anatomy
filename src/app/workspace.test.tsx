@@ -782,10 +782,13 @@ describe('a layer file that somebody else writes', () => {
     }
     await addNote('Kept in the page')
     await screen.findByRole('alert')
-    const tryAgain = () => fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    const heal = () => {
+    // The button is waited for. While a save runs in the background, such as the retry that an open makes before it asks, the notice
+    // gives way to the state of the save and comes back with the answer of the disk.
+    const tryAgain = async () => fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    const heal = async () => {
+      const button = await screen.findByRole('button', { name: 'Try again' })
       broken.clear()
-      tryAgain()
+      fireEvent.click(button)
     }
     return { ...opened, working, broken, heal, tryAgain }
   }
@@ -1044,7 +1047,7 @@ describe('a layer file that somebody else writes', () => {
       if (name.startsWith('kept/')) await gate.promise
       return working(name, text, options)
     })
-    tryAgain()
+    await tryAgain()
     await waitFor(() => expect(write.mock.calls.some(([name]) => name.startsWith('kept/'))).toBe(true))
     act(() => {
       openBoardFile(otherBoard, 'other.board.json')
@@ -1077,7 +1080,7 @@ describe('a layer file that somebody else writes', () => {
   it('is kept as a copy before the save that writes over it, and a notice says so once', async () => {
     const { folder, heal } = await failing()
     put(folder, FILES.layer, bad)
-    heal()
+    await heal()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
     expect(folder.files.get(await copyOf(bad))?.text).toBe(bad)
     await waitFor(async () => expect(await notice()).not.toBeNull())
@@ -1096,7 +1099,7 @@ describe('a layer file that somebody else writes', () => {
   ])('writes no copy when the file %s', async (_, change) => {
     const { folder, heal } = await failing()
     change(folder)
-    heal()
+    await heal()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
     expect([...folder.files.keys()].some((name) => name.startsWith('kept/'))).toBe(false)
     expect(await notice()).toBeNull()
@@ -1107,10 +1110,10 @@ describe('a layer file that somebody else writes', () => {
     put(folder, FILES.layer, bad)
     broken.delete(FILES.layer)
     broken.add(await copyOf(bad))
-    tryAgain()
+    await tryAgain()
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.'))
     expect(folder.files.get(FILES.layer)?.text).toBe(bad)
-    heal()
+    await heal()
     await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
     expect(folder.files.get(await copyOf(bad))?.text).toBe(bad)
   })
@@ -1126,7 +1129,7 @@ describe('a layer file that somebody else writes', () => {
       if (name === FILES.layer && ++layers === 2) await gate.promise
       return working(name, text, options)
     })
-    tryAgain()
+    await tryAgain()
     await waitFor(() => expect(layers).toBe(2))
     expect(folder.files.get(await copyOf(bad))?.text).toBe(bad)
     expect(folder.files.get(FILES.layer)?.text).toBe(bad)
@@ -1165,7 +1168,7 @@ describe('a layer file that somebody else writes', () => {
   ] as const)('a write that the folder refuses as "%s" says that in the alert', async (kind, message) => {
     const { folder, tryAgain } = await failing()
     vi.spyOn(folder, 'write').mockRejectedValue(new StorageError(kind, 'refused'))
-    tryAgain()
+    await tryAgain()
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
   })
 
@@ -1177,10 +1180,10 @@ describe('a layer file that somebody else writes', () => {
       if (name === FILES.layer) addThere(folder, plus(`there ${++n}`, `note-there${n}`))
       return working(name, text, options)
     })
-    tryAgain()
+    await tryAgain()
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Another program keeps changing layer.json.'))
     write.mockImplementation(working)
-    tryAgain()
+    await tryAgain()
     await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['Kept in the page', 'there 1', 'there 2', 'there 3']))
   })
 
@@ -1190,13 +1193,13 @@ describe('a layer file that somebody else writes', () => {
     const there = folder.files.get(FILES.layer)?.text
     broken.clear()
     const read = vi.spyOn(folder, 'read').mockRejectedValue(new DOMException('no', 'NotReadableError'))
-    tryAgain()
+    await tryAgain()
     await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
     expect(await screen.findByText('Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Anatomy could not write to the folder.'))
     expect(folder.files.get(FILES.layer)?.text).toBe(there)
     read.mockRestore()
-    tryAgain()
+    await tryAgain()
     await waitFor(() => expect(mine(folder)?.toSorted()).toEqual(['Kept in the page', 'theirs']))
     // The notice is not true any more.
     await waitFor(() => expect(screen.queryByText(/Anatomy cannot read layer.json/)).toBeNull())
@@ -1273,7 +1276,7 @@ describe('a layer file that somebody else writes', () => {
         await look()
         await folder.write(FILES.board, refundRaw)
         await look()
-        heal()
+        await heal()
         await waitFor(() => expect(mine(folder)).toEqual(['Kept in the page']))
         await saved()
         // A board that opens again has nothing to undo.
@@ -1290,7 +1293,7 @@ describe('a layer file that somebody else writes', () => {
         await folder.write(FILES.board, later(otherBoard, 2))
         await look()
         expect(onPage('Kept in the page')).not.toBeNull()
-        heal()
+        await heal()
         await panel().findByRole('heading', { name: 'Another board' })
         const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
         expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
@@ -1312,7 +1315,7 @@ describe('a layer file that somebody else writes', () => {
           if (name === FILES.board) await gate.promise
           return found
         })
-        heal()
+        await heal()
         await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.board))
         broken.add(FILES.layer)
         await addNote('late')
@@ -1321,7 +1324,7 @@ describe('a layer file that somebody else writes', () => {
         await look()
         expect(question()).toBeNull()
         expect(onPage('late')).not.toBeNull()
-        heal()
+        await heal()
         await panel().findByRole('heading', { name: 'Another board' })
         const parked = folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
         expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page', 'late'])
@@ -1537,7 +1540,7 @@ describe('a layer file that somebody else writes', () => {
       await opened()
       expect(onPage('Kept in the page')).not.toBeNull()
       expect(screen.getByRole('alert')).toHaveTextContent('Not saved')
-      there.heal()
+      await there.heal()
       await waitFor(() => expect(mine(there.folder)).toEqual(['Kept in the page']))
       expect(onPage('Kept in the page')).not.toBeNull()
     })
@@ -1828,7 +1831,7 @@ describe('a layer file that somebody else writes', () => {
         click('Pick again')
         await waitFor(() => expect(question()).not.toBeNull())
         answer('Stay')
-        there.heal()
+        await there.heal()
         await other()
         expect(question()).toBeNull()
       } finally {
@@ -1876,7 +1879,7 @@ describe('a layer file that somebody else writes', () => {
         await arrives(there)
         answer('Stay')
         expect(onPage('Kept in the page')).not.toBeNull()
-        there.heal()
+        await there.heal()
         await panel().findByRole('heading', { name: 'Third board' })
         const parked = there.folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{}'
         expect((JSON.parse(parked) as Layer).notes.map((n) => n.text)).toEqual(['Kept in the page'])
