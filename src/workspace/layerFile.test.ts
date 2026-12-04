@@ -1478,6 +1478,7 @@ describe('losesWork', () => {
     kept: [note('ONE').id],
     reviewed: board,
   }
+  const { reviewed: _, ...unreviewed } = at1
   const sorted = (value: unknown): unknown =>
     Array.isArray(value)
       ? value.map(sorted)
@@ -1497,7 +1498,7 @@ describe('losesWork', () => {
     ['a card that went back to its size in the layout', { ...at1, sizes: {} }],
     ['a card of another size', { ...at1, sizes: { [card]: { width: 301, height: 200 } } }],
     ['an answer that is no longer kept', { ...at1, kept: [] }],
-    ['no reviewed state', (({ reviewed: _, ...rest }) => rest)(at1)],
+    ['no reviewed state', unreviewed],
     ['an older reviewed state', { ...at1, reviewed: { ...board, revision: board.revision - 1 } }],
     ['another reviewed state of the same revision', { ...at1, reviewed: { ...board, title: 'Another title' } }],
   ])('is true for %s', (_, after) => {
@@ -1524,7 +1525,6 @@ describe('losesWork', () => {
   })
 
   it('is false for a reviewed state where the page had none', () => {
-    const { reviewed: _, ...none } = at1
-    expect(losesWork(none, at1)).toBe(false)
+    expect(losesWork(unreviewed, at1)).toBe(false)
   })
 })

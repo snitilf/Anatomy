@@ -669,7 +669,7 @@ export function WorkspaceProvider({
             if (!merged.ok) return
             // A version that no window saved can lack what the page holds. Nobody deleted that, so the save keeps a copy of it first.
             const explained = (line !== undefined && line === known.line) || saveLog.explains(folderKey(target), known.place, known.version, version)
-            if (!explained && code.dropsItems(layer, merged.layer)) {
+            if (!explained && code.losesWork(layer, merged.layer)) {
               queueRef.current?.schedule({ sink, board, layer, toKeep })
               return
             }
