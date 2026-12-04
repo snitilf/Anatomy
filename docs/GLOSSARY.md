@@ -426,7 +426,7 @@ Code: `parkedFile`.
 _Avoid_: Backup, archive (that holds items the agent adopted)
 
 **Kept copy**:
-A text that a save would have dropped, kept in a file that Anatomy never replaces or removes.
+A text that a save would have dropped, or the layer of a page before it takes in a version that no window saved, kept in a file that Anatomy never replaces or removes.
 File: `.anatomy/kept/copy.<16 hex>.json`.
 UI: kept as (in a notice that names the file).
 Code: `copyFile`.

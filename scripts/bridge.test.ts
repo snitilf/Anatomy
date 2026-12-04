@@ -1413,13 +1413,13 @@ describe('rule: a write that names a version replaces that version and no other'
   it('keeps nothing of a queue that is empty again', async () => {
     const { dir, root } = await withLayer('one')
     const { dev, ino } = lstatSync(dir, { bigint: true })
-    // The queues are private, so the map that gets a key of this folder is found by its `set`.
+    // The queues are private, so the map that gets a key of this folder is found by its `set`. The lines are kept on purpose, and hold no turn.
     const set = vi.spyOn(Map.prototype, 'set')
-    const ours = (key: unknown) => typeof key === 'string' && key.startsWith(`${dev}:${ino}`)
+    const ours = (key: unknown, turn: unknown) => typeof key === 'string' && key.startsWith(`${dev}:${ino}`) && turn instanceof Promise
     let queues = new Set<unknown>()
     try {
       await Promise.all([put(root, 'layer.json', 'a'), put(root, 'layer.json', 'b', 'none'), put(root, 'kept/parked.shop.json', 'c', 'none')])
-      queues = new Set(set.mock.contexts.filter((_, i) => ours(set.mock.calls[i]?.[0])))
+      queues = new Set(set.mock.contexts.filter((_, i) => ours(set.mock.calls[i]?.[0], set.mock.calls[i]?.[1])))
     } finally {
       set.mockRestore()
     }
@@ -1991,6 +1991,33 @@ describe('safety copies', () => {
 
   const MADE_UP = 'ab'.repeat(16)
 
+  it('keeps the last copy of the server when a program puts an older layer.json back, also when only words changed', async () => {
+    const s = await withServer()
+    const note = (text: string) => JSON.stringify({ boardId: 'shop', notes: [{ id: 'note-aaaaaa', text }] })
+    const [old, written, merged] = [note('old words'), note('the words that the user wrote for an hour'), note('what the page keeps of both')]
+    expect((await s.put('layer.json', old, { 'x-anatomy-if-version': 'none' })).status).toBe(204)
+    expect((await s.put('layer.json', written, { 'x-anatomy-if-version': sha(old) })).status).toBe(204)
+    // The latest copy, and the first one that was replaced. A dated copy waits for 10 minutes after that.
+    expect(await s.list()).toHaveLength(2)
+    // A checkout puts the first text back, and the page writes what it makes of both.
+    writeFileSync(join(s.dir, '.anatomy', 'layer.json'), old)
+    expect((await s.put('layer.json', merged, { 'x-anatomy-if-version': sha(old) })).status).toBe(204)
+    const found = await Promise.all((await s.list()).map(async (copy) => (await s.copy(copy.id as string)).text))
+    expect(found.toSorted()).toEqual([old, written, merged].toSorted())
+  })
+
+  it('makes no dated copy of ordinary saves that only change words', async () => {
+    const s = await withServer()
+    const note = (n: number) => JSON.stringify({ boardId: 'shop', notes: [{ id: 'note-aaaaaa', text: `words ${n}` }] })
+    let before = 'none'
+    for (let n = 0; n < 20; n++) {
+      expect((await s.put('layer.json', note(n), { 'x-anatomy-if-version': before })).status).toBe(204)
+      before = sha(note(n))
+    }
+    // The latest copy, and at most one dated copy of the first spacing.
+    expect((await s.list()).length).toBeLessThanOrEqual(2)
+  })
+
   it('keeps a copy of a layer and of a parked layer, and of no other file', async () => {
     const s = await withServer()
     expect((await s.put('layer.json', layerText('shop'))).status).toBe(204)
@@ -2416,6 +2443,108 @@ describe('two pages on one folder, through the client of the app', () => {
     await expect(two.remove(parked, { ifVersion: version })).rejects.toMatchObject({ name: 'FileChangedError', actual: kept.version })
     await two.remove(parked, { ifVersion: kept.version })
     expect(await one.read(parked)).toBeUndefined()
+  })
+})
+
+describe('rule: a line names the run of layer.json versions that this server wrote', () => {
+  const LINE = 'x-anatomy-line'
+  const get = (root: string) => call('GET', `${BRIDGE}/file?${query(root, 'layer.json')}`)
+
+  it('tells the same line to a read and to the write that follows, and keeps it while only the server writes', async () => {
+    const dir = project()
+    const root = await open(dir)
+    expect((await put(root, 'layer.json', 'one', 'none')).status).toBe(204)
+    const line = (await get(root)).headers[LINE]
+    expect(line).toMatch(/^[0-9a-f]{32}$/)
+    const second = await put(root, 'layer.json', 'two', sha('one'))
+    expect(second.headers[LINE]).toBe(line)
+    expect((await put(root, 'layer.json', 'three', sha('two'))).headers[LINE]).toBe(line)
+    expect((await get(root)).headers[LINE]).toBe(line)
+  })
+
+  it('tells the same line to every page of the folder', async () => {
+    const dir = project()
+    const root = await open(dir)
+    await put(root, 'layer.json', 'one', 'none')
+    const other = await open(dir)
+    expect((await get(root)).headers[LINE]).toMatch(/^[0-9a-f]{32}$/)
+    expect((await get(other)).headers[LINE]).toBe((await get(root)).headers[LINE])
+  })
+
+  it('starts a new line when a file that the server did not write is found, by a read and by a write that is refused', async () => {
+    const dir = project()
+    const root = await open(dir)
+    const file = join(dir, '.anatomy', 'layer.json')
+    await put(root, 'layer.json', 'one', 'none')
+    await put(root, 'layer.json', 'two', sha('one'))
+    const line = (await get(root)).headers[LINE]
+    // A program outside puts back an older text, as `git checkout` does.
+    writeFileSync(file, 'one')
+    const found = (await get(root)).headers[LINE]
+    expect(found).toMatch(/^[0-9a-f]{32}$/)
+    expect(found).not.toBe(line)
+    expect((await get(root)).headers[LINE]).toBe(found)
+    // A refused write finds the file too.
+    writeFileSync(file, 'three')
+    expect((await put(root, 'layer.json', 'four', sha('one'))).status).toBe(412)
+    const refused = (await get(root)).headers[LINE]
+    expect(refused).not.toBe(found)
+    expect(readFileSync(file, 'utf8')).toBe('three')
+  })
+
+  it('starts a new line when a write that names no version finds a file that the server did not write', async () => {
+    const dir = project()
+    const root = await open(dir)
+    await put(root, 'layer.json', 'one', 'none')
+    const line = (await get(root)).headers[LINE]
+    writeFileSync(join(dir, '.anatomy', 'layer.json'), 'other')
+    const written = await put(root, 'layer.json', 'two')
+    expect(written.status).toBe(204)
+    expect(written.headers[LINE]).not.toBe(line)
+    expect(written.headers[LINE]).toMatch(/^[0-9a-f]{32}$/)
+  })
+
+  it('keeps the line when the file on disk is the bytes that the server wrote last', async () => {
+    const dir = project()
+    const root = await open(dir)
+    await put(root, 'layer.json', 'one', 'none')
+    const line = (await get(root)).headers[LINE]
+    expect(line).toMatch(/^[0-9a-f]{32}$/)
+    writeFileSync(join(dir, '.anatomy', 'layer.json'), 'one')
+    expect((await get(root)).headers[LINE]).toBe(line)
+  })
+
+  it('has a line for layer.json only, and a different one for each project', async () => {
+    const [a, b] = [project(), project()]
+    const [one, two] = [await open(a), await open(b)]
+    await put(one, 'layer.json', 'one', 'none')
+    await put(two, 'layer.json', 'one', 'none')
+    expect((await get(one)).headers[LINE]).not.toBe((await get(two)).headers[LINE])
+    expect((await call('GET', `${BRIDGE}/file?${query(one, 'board.json')}`)).headers[LINE]).toBeUndefined()
+    expect((await put(one, 'kept/parked.shop.json', 'notes', 'none')).headers[LINE]).toBeUndefined()
+  })
+
+  it('gives the client a line with every read and every write, and the same line to two pages', async () => {
+    const dir = project()
+    const here = ((input: string, init?: RequestInit) => fetch(`http://127.0.0.1:${port}${input}`, init)) as typeof fetch
+    const page = async () => {
+      const access = bridgeFolderAccess(
+        bridge.token,
+        async (open) => {
+          const folder = await open(dir)
+          return typeof folder === 'string' ? undefined : folder
+        },
+        here,
+      )
+      return (await access.pick())!
+    }
+    const [one, two] = [await page(), await page()]
+    const lineOf = (answer: object | undefined) => (answer as { line?: string } | undefined)?.line
+    const written = lineOf(await one.write('layer.json', 'start', { ifVersion: null }))
+    expect(written).toMatch(/^[0-9a-f]{32}$/)
+    expect(lineOf(await two.read('layer.json'))).toBe(written)
+    writeFileSync(join(dir, '.anatomy', 'layer.json'), 'older')
+    expect(lineOf(await two.read('layer.json'))).not.toBe(written)
   })
 })
 

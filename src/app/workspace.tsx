@@ -17,6 +17,7 @@ import { must } from '../util/must'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
 import { goneMessage, saveFailure } from '../workspace/recent'
 import { untilReady } from '../workspace/untilReady'
+import { folderKey, windowSaves, type SaveLog } from '../workspace/saveLog'
 import { watchBoard, watchLayer } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
 import { downloadText } from './download'
@@ -139,7 +140,16 @@ function refreshAgentFiles(folder: Folder, { writeKept }: LayerFileCode): void {
  * It restores what was open last time, saves every change after a short pause, watches the folder for new revisions,
  * and decides what happens when a file meets saved work. The reducer stays pure. Everything that waits lives here.
  */
-export function WorkspaceProvider({ children, folderAccess }: { children: ReactNode; folderAccess?: FolderAccess | undefined }) {
+export function WorkspaceProvider({
+  children,
+  folderAccess,
+  saveLog = windowSaves,
+}: {
+  children: ReactNode
+  folderAccess?: FolderAccess | undefined
+  /** What the windows of this browser tell each other about their saves. Tests give each window its own. */
+  saveLog?: SaveLog | undefined
+}) {
   const appStore = useAppStoreApi()
   const dispatch = useAppDispatch()
   const board = useAppStore((s) => s.board)
@@ -255,7 +265,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         }
         const before = layerFiles.current.get(sink) ?? { version: null, base: undefined }
         try {
-          const { state, merged, over } = await saveLayerFile(target, job.board, before, layer, say)
+          const { state, merged, over } = await saveLayerFile(target, job.board, before, layer, say, saveLog)
           layerFiles.current.set(sink, state)
           for (const message of over) dispatch({ type: 'dismissWarnings', message })
           if (merged) layer = merged.theirs
@@ -294,7 +304,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       }
       if (job.sink.kind === 'browser') void refreshList()
     },
-    [alsoNotice, appStore, dispatch, refreshList, takeIn],
+    [alsoNotice, appStore, dispatch, refreshList, saveLog, takeIn],
   )
   const statusRef = useRef<SaveStatus>('idle')
   useEffect(() => {
@@ -567,7 +577,8 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         watchLayer(target, {
           board: () => appStore.getState().board,
           known: () => (saving.current || sinkRef.current !== sink ? undefined : layerFiles.current.get(sink)),
-          onLayer: ({ layer: theirs, version, known }) => {
+          place: () => saveLog.place(folderKey(target)),
+          onLayer: ({ layer: theirs, version, known, line, place }) => {
             const { board, layer, toKeep = [] } = appStore.getState()
             if (!board || !layer) return
             // The rules of the save settle what the page could not read or write before.
@@ -576,9 +587,19 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
               return
             }
             // Two layers that are too large for one stay apart until the next save, which keeps a copy.
-            if (!code.mergeLayers(known.base, layer, theirs).ok) return
+            const merged = code.mergeLayers(known.base, layer, theirs)
+            if (!merged.ok) return
+            // A version that no window saved can lack what the page holds. Nobody deleted that, so the save keeps a copy of it first.
+            const explained = (line !== undefined && line === known.line) || saveLog.explains(folderKey(target), known.place, known.version, version)
+            if (!explained && code.dropsItems(layer, merged.layer)) {
+              queueRef.current?.schedule({ sink, board, layer, toKeep })
+              return
+            }
             const waits = scheduledRef.current?.sink === sink || statusRef.current === 'pending' || typeof statusRef.current === 'object'
-            layerFiles.current.set(sink, { ...known, version, base: theirs })
+            const next: LayerFileModule.LayerFileState = { ...known, version, base: theirs, ...(place ? { place } : {}) }
+            if (line === undefined) delete next.line
+            else next.line = line
+            layerFiles.current.set(sink, next)
             const held = takeIn(sink, known.base, theirs, code)
             if (held && waits) queueRef.current?.schedule({ sink, board, layer: held, toKeep: [] })
             else if (held) {
@@ -681,7 +702,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
         if (!(await free())) return
         held = persistedRef.current
         try {
-          found = await code.openLayerFile(target, parsed.board)
+          found = await code.openLayerFile(target, parsed.board, saveLog)
         } catch {
           found = undefined
         }
@@ -702,7 +723,7 @@ export function WorkspaceProvider({ children, folderAccess }: { children: ReactN
       watch(file.stamp)
       refreshAgentFiles(target, code)
     },
-    [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, refreshRecent, stopWatch, switchSink, takeIn],
+    [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, refreshRecent, saveLog, stopWatch, switchSink, takeIn],
   )
 
   // A board that arrives while the user is asked waits for the answer, so the answer still counts.

@@ -1,4 +1,5 @@
-import { cp, mkdir, readFile, rm } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { cp, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BrowserContext, Page, TestInfo } from '@playwright/test'
 import { cardTransform, drag, grabbable, nextFrame, settleMap, viewport } from './helpers.ts'
@@ -151,4 +152,32 @@ test('a window that nobody has touched yet keeps its view when the other window 
   await expect.poll(() => cardTransform(second, spot.id), SEEN).not.toBe(was)
   await settleMap(second)
   expect(await viewport(second)).toBe(before)
+})
+
+test('an older layer.json that git puts back keeps the notes of the open page as a copy, with a notice', async ({ context }, testInfo) => {
+  const { first, second, file, onDisk } = await windows(context, testInfo)
+  const project = join(file, '..', '..')
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: project, stdio: 'pipe' })
+  await addNote(first, 'Written before the commit')
+  await expect.poll(onDisk).toEqual(['Written before the commit'])
+  await bothShow([first, second], ['Written before the commit'])
+  for (const page of [first, second]) await savedIn(page)
+  git('init', '-q')
+  git('add', '-f', '.anatomy/layer.json')
+  git('commit', '-q', '-m', 'the layer')
+  await addNote(first, 'Written after the commit')
+  await expect.poll(onDisk).toEqual(['Written after the commit', 'Written before the commit'])
+  await bothShow([first, second], ['Written after the commit'])
+  // The file goes back to the version of the commit, which no window saved.
+  git('checkout', '--', '.anatomy/layer.json')
+  await expect.poll(onDisk).toEqual(['Written before the commit'])
+  for (const page of [first, second]) await expect(notes(page).getByText('Written after the commit')).toBeHidden(SEEN)
+  const kept = join(project, '.anatomy', 'kept')
+  await expect.poll(async () => (await readdir(kept).catch(() => [])).filter((name) => name.startsWith('copy.'))).toHaveLength(1)
+  const [copy] = (await readdir(kept)).filter((name) => name.startsWith('copy.'))
+  const text = await readFile(join(kept, copy!), 'utf8')
+  expect(text).toContain('Written after the commit')
+  expect(text).toContain('Written before the commit')
+  await expect(first.getByText(/Another program changed layer\.json\. Your notes from before are kept as kept\/copy\.[0-9a-f]{16}\.json\./)).toBeVisible(SEEN)
 })

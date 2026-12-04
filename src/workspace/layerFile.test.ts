@@ -5,10 +5,13 @@ import { StorageError } from './db'
 import { copyFile, FileChangedError, FILES, parkedFile, versionOf, versionOfText, type FileName, type WriteOptions } from './folder'
 import { LayerSaveError, openLayerFile, saveLayerFile, writeKept, type LayerFileState } from './layerFile'
 import { createMemoryFolder, type MemoryFile } from './memoryFolder'
+import { folderKey, windowSaves } from './saveLog'
 
 const board = refundBoard()
 const other = urlShortenerBoard()
 const T0 = '2026-01-01T00:00:00.000Z'
+/** Where the saves of the windows stood when the page learned its version. */
+const place = expect.objectContaining({ epoch: expect.any(String), at: expect.any(Number) })
 
 const N3 = 'The notes of the board that was here before are kept. They come back when that board does.'
 const n5 = (file: string) => `Anatomy cannot read ${file}, so it will not replace it. Your changes stay on this page.`
@@ -28,6 +31,13 @@ type Repo = ReturnType<typeof repo>
 
 const text = (folder: Repo, name: string) => folder.files.get(name)?.text
 const put = (folder: Repo, name: string, content: string) => folder.files.set(name, { text: content, lastModified: 1 })
+/** Another window of this browser saves: it writes the file and tells the windows of the folder, as every save does. */
+async function saveOfAnotherWindow(folder: Repo, name: FileName, content: string) {
+  const there = text(folder, name)
+  const from = there === undefined ? null : await versionOfText(there)
+  put(folder, name, content)
+  windowSaves.announce(folderKey(folder), from, await versionOfText(content))
+}
 const copies = (folder: Repo) => [...folder.files].filter(([name]) => name.startsWith('kept/copy.')).map(([, f]) => f.text)
 
 const note = (words: string, id = words.toLowerCase().replaceAll(/[^a-z0-9]/g, '')): Note => ({
@@ -109,7 +119,7 @@ describe('opening the layer file', () => {
     const folder = repo()
     const { layer, state, notices } = await openLayerFile(folder, board)
     expect(layer).toEqual(emptyLayer(board.id))
-    expect(state).toEqual({ version: null, base: undefined })
+    expect(state).toEqual({ place, version: null, base: undefined })
     expect(notices).toEqual([])
     expect(folder.files.size).toBe(0)
   })
@@ -124,7 +134,7 @@ describe('opening the layer file', () => {
     // Until then a window on another board may count on it.
     expect(text(folder, parkedFile(board.id))).toBe(saved)
     const version = await versionOfText(saved)
-    expect(p.state()).toEqual({ version, base: p.layer(), parked: { version, base: p.layer() } })
+    expect(p.state()).toEqual({ place, version, base: p.layer(), parked: { version, base: p.layer() } })
     p.add('two')
     await p.save()
     expect(notesIn(folder, FILES.layer)).toEqual(['one', 'two'])
@@ -181,7 +191,7 @@ describe('opening the layer file', () => {
     const write = vi.spyOn(folder, 'write')
     const { layer, state, notices } = await openLayerFile(folder, board)
     expect(layer).toEqual(layerOf('one'))
-    expect(state).toEqual({ version: await versionOfText(saved), base: layer })
+    expect(state).toEqual({ place, version: await versionOfText(saved), base: layer })
     expect(notices).toEqual([])
     expect(write).not.toHaveBeenCalled()
   })
@@ -223,7 +233,7 @@ describe('opening the layer file', () => {
     const folder = repo({ [FILES.layer]: found })
     const { layer, state, notices } = await openLayerFile(folder, board)
     expect(layer).toEqual(emptyLayer(board.id))
-    expect(state).toEqual({ version: await versionOfText(found), base: undefined })
+    expect(state).toEqual({ place, version: await versionOfText(found), base: undefined })
     expect(notices).toEqual([await n1(found)])
     expect(copies(folder)).toEqual([found])
     expect(text(folder, FILES.layer)).toBe(found)
@@ -237,7 +247,7 @@ describe('opening the layer file', () => {
     const folder = repo({ [FILES.layer]: '' })
     const { layer, state, notices } = await openLayerFile(folder, board)
     expect(layer).toEqual(emptyLayer(board.id))
-    expect(state).toEqual({ version: await versionOfText(''), base: undefined })
+    expect(state).toEqual({ place, version: await versionOfText(''), base: undefined })
     expect(notices).toEqual([])
     expect([...folder.files.keys()]).toEqual([FILES.layer])
     await saveLayerFile(folder, board, state, layerOf('mine'), say)
@@ -273,7 +283,7 @@ describe('opening the layer file', () => {
     const { layer, state, notices } = await openLayerFile(folder, board)
     expect(layer).toEqual(emptyLayer(board.id))
     const version = await versionOfText(found)
-    expect(state).toEqual({ version, base: undefined, toPark: { boardId: other.id, text: found, version } })
+    expect(state).toEqual({ place, version, base: undefined, toPark: { boardId: other.id, text: found, version } })
     expect(notices).toEqual([N3])
     expect(text(folder, parkedFile(other.id))).toBe(found)
     expect(copies(folder)).toEqual([])
@@ -462,7 +472,7 @@ describe('saving the layer file', () => {
       [FILES.layer, text(folder, FILES.layer), { ifVersion: await versionOfText(first) }],
     ])
     expect(read).not.toHaveBeenCalled()
-    expect(p.state()).toEqual({ version: await versionOfText(text(folder, FILES.layer)!), base: p.layer() })
+    expect(p.state()).toEqual({ place, version: await versionOfText(text(folder, FILES.layer)!), base: p.layer() })
   })
 
   it('merges two windows on one folder, and both notes are in the file and on the page that saved last', async () => {
@@ -529,7 +539,7 @@ describe('saving the layer file', () => {
     })
     await p.save()
     expect(write).toHaveBeenCalledTimes(1)
-    expect(p.state()).toEqual({ version: await versionOfText(text(folder, FILES.layer)!), base: p.layer() })
+    expect(p.state()).toEqual({ place, version: await versionOfText(text(folder, FILES.layer)!), base: p.layer() })
   })
 
   it('knows its own write that failed after it replaced the file, also when the page changed since', async () => {
@@ -1371,14 +1381,14 @@ describe('a save that meets more than one change', () => {
   it('measures the second change from the first one', async () => {
     const folder = repo({ [FILES.layer]: serializeLayer(saying('v1')) })
     const p = await page(folder)
-    put(folder, FILES.layer, serializeLayer({ ...saying('v2'), notes: [note('v2', 'same'), note('added')] }))
+    await saveOfAnotherWindow(folder, FILES.layer, serializeLayer({ ...saying('v2'), notes: [note('v2', 'same'), note('added')] }))
     p.add('mine')
     const working = folder.write.bind(folder)
-    const write = vi.spyOn(folder, 'write').mockImplementation((name, content, options) => {
+    const write = vi.spyOn(folder, 'write').mockImplementation(async (name, content, options) => {
       if (name === FILES.layer && content.includes('v2')) {
         write.mockRestore()
         // The other window goes on before this one writes.
-        put(folder, FILES.layer, serializeLayer(saying('v3')))
+        await saveOfAnotherWindow(folder, FILES.layer, serializeLayer(saying('v3')))
         return folder.write(name, content, options)
       }
       return working(name, content, options)

@@ -32,6 +32,7 @@ const MAX_BOARD_ID_LENGTH = 64
 /** `<folder key>.latest.json`, or `<folder key>.<number>.<time of the save>.json`. A higher number was kept later, whatever the clock said. */
 const COPY_NAME = /^([0-9a-f]{16})\.(?:latest|(\d{6,9})\.(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z))\.json$/
 const MAX_NUMBER = 999_999_999
+const isVersion = (value) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 /** The board ID at the start of a text, before any other list or object. Anatomy writes it third. */
 const BOARD_ID_AT_START = /^\s*\{[^[\]{}]*?"boardId"\s*:\s*"([^"\\]*)"/
 const START_BYTES = 1000
@@ -229,7 +230,12 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
     return typeof path === 'string' && isAbsolute(path) && keyOf(path) === key ? path : undefined
   }
 
-  async function keepNow(rootPath, bytes) {
+  /**
+   * `replaced` is the version of the file that the save replaced in the project (null: there was none). When it is not the last copy,
+   * a program put that file there: a checkout of git, a sync service, a clean. The last copy is what the windows wrote, so it is kept
+   * as a dated copy now, and no spacing waits for it. A text that only changed words is no such case.
+   */
+  async function keepNow(rootPath, bytes, replaced) {
     const text = bytes.toString('utf8')
     const { boardId, ids } = readText(bytes, text)
     if (!isBoardId(boardId)) return
@@ -255,7 +261,9 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
     await writeWhole(latest, bytes, savedAt, async () => {
       if (!before) return
       const drops = textBefore === undefined || before.size > MAX_READ_BYTES || dropsItems(textBefore, ids)
-      if (!drops && !(await isDue(dir, dated))) return
+      const lastOne = typeof textBefore === 'string' ? createHash('sha256').update(textBefore).digest('hex') : undefined
+      const outside = lastOne !== undefined && (isVersion(replaced) ? lastOne !== replaced : replaced === null)
+      if (!drops && !outside && !(await isDue(dir, dated))) return
       // Someone may have put a name with the highest number here. Then the time gives the order.
       const number = Math.min((dated[0]?.number ?? 0) + 1, MAX_NUMBER)
       const name = `${key}.${String(number).padStart(6, '0')}.${timeInName(timeOf(before))}.json`
@@ -404,8 +412,8 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
   }
 
   return {
-    keep(rootPath, bytes) {
-      const entry = { bytes }
+    keep(rootPath, bytes, replaced) {
+      const entry = { bytes, replaced }
       waiting.add(entry)
       let held = 0
       for (const { bytes: text } of waiting) held += text.length
@@ -421,7 +429,7 @@ export function copyStore(homeDir, { now = Date.now, log, waitMs = WAIT_MS } = {
         // The answer to the save goes out first.
         await new Promise((resolve) => setImmediate(resolve))
         try {
-          if (entry.bytes) await keepNow(rootPath, entry.bytes)
+          if (entry.bytes) await keepNow(rootPath, entry.bytes, entry.replaced)
         } catch (error) {
           failed(error)
         }

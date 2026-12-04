@@ -67,6 +67,34 @@ An editor with nothing typed in it writes nothing.
 When another window changed the same words while the user typed, the present layer becomes a kept copy before the user's words replace them.
 When another window deleted the item, it stays with the words of the user.
 
+**A version that nobody saved.**
+A save of a window explains the layer file that it wrote: what that version lacks was deleted by a user.
+A version that no window wrote was put there by something else, such as a checkout of git, a sync service, or a person.
+Before the page takes in such a version, and when it lacks or rewords an item of the user (a note, a sticky text, a link label, or an archive entry), the page keeps its own layer as a kept copy and a notice says so.
+When the copy cannot be written, the notes stay on the page, the page says that it did not save, and it takes the version in after a retry.
+A version that only adds items makes no copy.
+
+A version is explained in one of three ways:
+- It is the version of a text that this page parked or tried to write itself.
+- The server names the same line for it as for the version that the page knew (below).
+- The save log of the folder holds an unbroken row of saves, from the version that the page knew to the one it found.
+
+The save log is kept for each folder in each browser.
+The windows of one browser tell each other every save over a `BroadcastChannel`, with the folder, the version that the save replaced, and the version that it wrote.
+A log holds the last 256 saves of a folder, for 16 folders, and counts the saves in all, so a page can say where the log stood.
+Each page remembers that place, and reads it before it reads the file.
+A save that is read after the file was read costs at most one copy, never a note.
+A message may be late, out of order, twice, or lost: the rule says "explained" only for an unbroken row, so every doubt costs one copy and never a note.
+A page whose place is older than the log, or whose log was made again, has no row and keeps a copy.
+The same text is kept once, so a doubt that comes back does not fill the folder.
+
+Across browsers on one server, the saves of another browser do not reach the log.
+The server keeps a line for each folder: a random 128-bit ID that changes when a write finds a file that the server did not write last.
+`GET` and `PUT` of `layer.json` tell it in the header `X-Anatomy-Line`.
+Two versions with the same line were written by this server in a row, so they are explained.
+An older page or server leaves the header out, and the log decides alone.
+The line has no meaning outside the server, and it holds no secret: the token, the host, the origin, and the fetch metadata checks of 0008 stay as they were.
+
 **The old backup.**
 Anatomy no longer writes `layer.backup.json`.
 When it holds the layer of a board that has none, that layer is parked once.
@@ -85,9 +113,10 @@ A check and the write after it are one step only where the place for the files m
   a tab that dies after that close and before it knows,
   and a write between the last check and the removal of a parked layer.
 
-A merge reads an item that is gone from the file as deleted.
-A program that puts an older `layer.json` of the same board back under an open page, such as a checkout of a tracked file, deletes the newer notes in this sense.
-The same holds for a save that was lost in one of the gaps above.
+A merge reads an item that is gone from the file as deleted, when a window or the server line explains the version.
+A program that puts an older `layer.json` of the same board back under an open page, such as a checkout of a tracked file, is not explained: the page keeps its own notes as a kept copy first.
+Two things can cost one more copy: a message of the log that is late or lost, and a folder that the browser picked, since its log is named by the folder name and two folders of one name share it.
+A save that was lost in one of the gaps above is still not seen.
 
 ## Alternatives rejected
 
@@ -104,4 +133,6 @@ The same holds for a save that was lost in one of the gaps above.
   The `kept` folder has a `.gitignore` that ignores everything in it.
 - The parked file of the board that is open can stay for a while, with the same text as `layer.json`.
 - A layer restored from a parked file that is older than the page brings back a note that was deleted, because a loss is worse than a note too many.
-- The rules are in `src/workspace/layerFile.ts`, with a test for each one, and the merge is in `src/layer/merge.ts`.
+- A page can keep a copy that it did not need, when a message of another window is late.
+  That costs space and nothing else.
+- The rules are in `src/workspace/layerFile.ts` and `src/workspace/saveLog.ts`, with a test for each one, and the merge is in `src/layer/merge.ts`.

@@ -16,7 +16,7 @@ export interface CopyStore {
    * Keeps a copy of a layer that was written in this folder. A text with no valid board ID is left out. Never rejects, and the copies
    * are made one after the other in the order of the calls. Resolves when the copy is done, or after 10 seconds.
    */
-  keep: (rootPath: string, bytes: Buffer) => Promise<void>
+  keep: (rootPath: string, bytes: Buffer, replaced?: string | null) => Promise<void>
   /**
    * Up to 5 copies of this folder, newest first, with the one that has the most items among them. Then the newest one of each other
    * folder with this board, newest first. A copy that cannot be read or holds no item is left out.

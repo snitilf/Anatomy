@@ -52,6 +52,8 @@ const mode = (path: string) => statSync(path).mode & 0o777
 const MINUTE = 60_000
 const START = Date.UTC(2026, 10, 30, 9)
 const BOARD = 'shop'
+/** The version of a text, as the bridge names it. */
+const versionOf = (text: string) => createHash('sha256').update(text).digest('hex')
 const keyOf = (path: string) => createHash('sha256').update(path).digest('hex').slice(0, 16)
 
 interface Work {
@@ -92,8 +94,8 @@ function setup() {
     latest: join(dir, `${key}.latest.json`),
     dated: () => names().filter((name) => name.startsWith(`${key}.`) && /^[0-9a-f]{16}\.\d{6}\./.test(name)),
     /** Also waits for the thinning, which no save waits for. */
-    async keep(text: string | Buffer, folder = root) {
-      await store.keep(folder, Buffer.from(text))
+    async keep(text: string | Buffer, folder = root, replaced?: string | null) {
+      await store.keep(folder, Buffer.from(text), replaced)
       await store.read('nothing', '')
     },
     /** Every text of this folder's copies, oldest first and the latest last. */
@@ -284,6 +286,50 @@ describe('dated copies', () => {
     s.at.now += 9 * MINUTE
     await s.keep(step(4))
     expect(s.texts()).toEqual([step(0), step(2), step(4)])
+  })
+
+  it('come at most twice for twenty saves that only change the words of an item, 5 seconds apart', async () => {
+    const s = setup()
+    const worded = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `words ${n}` }] })
+    for (let n = 0; n < 20; n++) {
+      await s.keep(worded(n))
+      s.at.now += 5000
+    }
+    expect(s.dated().length).toBeLessThanOrEqual(2)
+    expect(readFileSync(s.latest, 'utf8')).toBe(worded(19))
+  })
+
+  it('come at once when the save replaces a file that is not the last copy, and hold the last copy', async () => {
+    const s = setup()
+    const worded = (text: string) => layer({ notes: [{ id: 'note-aaaaaa', text }] })
+    await s.keep(worded('first'))
+    s.at.now += 1000
+    await s.keep(worded('second'))
+    // The first dated copy has no spacing to wait for.
+    expect(s.dated()).toHaveLength(1)
+    // Another program put the first text back, and the next save replaces it. The last copy is kept inside the spacing.
+    s.at.now += 1000
+    await s.keep(worded('the words that the user wrote for an hour'), s.root, versionOf(worded('first')))
+    expect(s.texts()).toEqual([worded('first'), worded('second'), worded('the words that the user wrote for an hour')])
+    // The file was the last copy: it waits for the spacing again.
+    s.at.now += 1000
+    await s.keep(worded('more words'), s.root, versionOf(worded('the words that the user wrote for an hour')))
+    expect(s.texts()).toEqual([worded('first'), worded('second'), worded('more words')])
+  })
+
+  it('come at once when the save finds no file where the last copy was', async () => {
+    const s = setup()
+    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
+    await s.keep(step(0))
+    s.at.now += 5000
+    await s.keep(step(1))
+    s.at.now += 5000
+    await s.keep(step(2))
+    // Words only, and inside the spacing: the copy of text 1 waits.
+    expect(s.texts()).toEqual([step(0), step(2)])
+    s.at.now += 1000
+    await s.keep(step(3), s.root, null)
+    expect(s.texts()).toEqual([step(0), step(2), step(3)])
   })
 
   it('keep the spacing after a restart of the server', async () => {

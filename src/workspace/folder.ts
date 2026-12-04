@@ -204,18 +204,21 @@ export interface Folder {
   readonly name: string
   /** The absolute path, when the folder is reached through the bridge. */
   readonly path?: string
+  /** What the other windows of this browser call this folder, when the server told it. Windows of one folder share it. */
+  readonly key?: string
   /** Whether the app may read and write the folder. Asking (`ask: true`) must happen in a user gesture. */
   permission(ask: boolean): Promise<Permission>
   /** Undefined when the file does not exist. */
   stat(file: FileName): Promise<FileStamp | undefined>
   /** Undefined when the file does not exist. Throws a `FileTooLargeError`, without reading the file, when it is over its limit. */
-  read(file: FileName): Promise<{ text: string; stamp: FileStamp; version: FileVersion } | undefined>
+  read(file: FileName): Promise<{ text: string; stamp: FileStamp; version: FileVersion; line?: string } | undefined>
   /**
    * Creates `.anatomy`, the folder in it that the file belongs to, and the file when they are missing. Refuses any other path.
    * Resolves with the version of the bytes it wrote. Rejects with a `FileChangedError`, and leaves the file as it is, when the
-   * file is not the version in `ifVersion`.
+   * file is not the version in `ifVersion`. A server that keeps a line for `layer.json` tells it with a read and a write: the same
+   * line means that only windows of the server wrote the versions between.
    */
-  write(file: FileName, text: string, options?: WriteOptions): Promise<{ version: FileVersion }>
+  write(file: FileName, text: string, options?: WriteOptions): Promise<{ version: FileVersion; line?: string }>
   /** Removes a parked layer. Does nothing when the file is missing. Rejects with a `FileChangedError` when it is another version. */
   remove(file: ParkedFile, options: { ifVersion: FileVersion }): Promise<void>
   /**

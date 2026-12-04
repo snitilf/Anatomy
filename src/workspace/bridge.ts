@@ -24,6 +24,7 @@ const BASE = '/__anatomy/bridge'
 const TOKEN_HEADER = 'X-Anatomy-Bridge'
 const VERSION_HEADER = 'X-Anatomy-Version'
 const IF_VERSION_HEADER = 'X-Anatomy-If-Version'
+const LINE_HEADER = 'X-Anatomy-Line'
 /** A ping ends before the next one goes out. */
 const PING_LIMIT_MS = 20_000
 const TOKEN_META = 'meta[name="anatomy-bridge"]'
@@ -66,6 +67,8 @@ const changed = z.object({ error: z.literal('changed'), version: z.union([fileVe
 
 /** The version the server told, or undefined when it told none, as a server of 0.2.0 does. */
 const toldVersion = (res: Response): FileVersion | undefined => fileVersion.safeParse(res.headers.get(VERSION_HEADER)).data
+/** The line of `layer.json` that the server told, or undefined when it told none, as a server before the lines does not. */
+const toldLine = (res: Response): string | undefined => /^[0-9a-f]{32}$/.exec(res.headers.get(LINE_HEADER) ?? '')?.[0]
 const ifVersionHeader = (version: FileVersion | null) => ({ [IF_VERSION_HEADER]: version ?? 'none' })
 
 /** The error code of a refused request, or undefined when the answer is not one of the bridge's. */
@@ -285,6 +288,10 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
   return {
     name: first.name,
     path,
+    // What the server calls the folder, which every window of every browser on this server agrees on.
+    get key() {
+      return folder ?? path
+    },
     async permission() {
       return 'granted'
     },
@@ -306,7 +313,8 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
       if (!res.ok) throw await refusal(res, READ_FAILED)
       const bytes = await res.arrayBuffer()
       const stamp: FileStamp = { lastModified: Number(res.headers.get('X-Anatomy-Modified') ?? before.lastModified), size: bytes.byteLength }
-      return { text: new TextDecoder().decode(bytes), stamp, version: toldVersion(res) ?? (await versionOf(bytes)) }
+      const line = toldLine(res)
+      return { text: new TextDecoder().decode(bytes), stamp, version: toldVersion(res) ?? (await versionOf(bytes)), ...(line === undefined ? {} : { line }) }
     },
     async write(file, text, { ifVersion } = {}) {
       const version = await versionOfText(text)
@@ -321,7 +329,8 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
         return answer
       }, WRITE_FAILED)
       if (!res.ok) throw await writeRefusal(res, file)
-      return { version }
+      const line = toldLine(res)
+      return { version, ...(line === undefined ? {} : { line }) }
     },
     async remove(file, { ifVersion }) {
       checkRemove(file)
