@@ -7,10 +7,12 @@ import {
   isChecked,
   KEPT_DIR,
   KEPT_IGNORE,
+  makeCopyRoom,
   mayWrite,
   type FileStamp,
   type FileVersion,
   type Folder,
+  type KeptFiles,
 } from './folder'
 
 export interface MemoryFile {
@@ -78,13 +80,18 @@ export function shelfFiles(shelf: Shelf, check: () => void = () => {}): Pick<Fol
     const f = shelf.get(name)
     return f ? versionNow(bytesOf(f)) : null
   }
+  const prefix = `${KEPT_DIR}/`
+  const keptNames = () => shelf.names().flatMap((n) => (n.startsWith(prefix) ? [n.slice(prefix.length)] : []))
+  const keptFiles: KeptFiles = {
+    stamp: async (file) => {
+      const f = shelf.get(prefix + file)
+      return f ? stampOf(f) : undefined
+    },
+    text: async (file) => shelf.get(prefix + file)?.text ?? '',
+    remove: async (file) => shelf.delete(prefix + file),
+  }
   const prepareKept = (name: Parameters<typeof checkCopyRoom>[0]) => {
-    const prefix = `${KEPT_DIR}/`
-    const kept = shelf.names().filter((n) => n.startsWith(prefix))
-    checkCopyRoom(
-      name,
-      kept.map((n) => n.slice(prefix.length)),
-    )
+    checkCopyRoom(name, keptNames())
     const ignore = prefix + KEPT_IGNORE.file
     if (!shelf.get(ignore)?.text) shelf.set(ignore, KEPT_IGNORE.text)
   }
@@ -110,6 +117,8 @@ export function shelfFiles(shelf: Shelf, check: () => void = () => {}): Pick<Fol
       check()
       const { dir } = filePath(file)
       const version = versionNow(new TextEncoder().encode(text))
+      // Room is made before the look, because it waits. It removes only copies whose work a newer copy holds.
+      if (isChecked(file, options) && dir === KEPT_DIR) await makeCopyRoom(file, keptNames(), keptFiles)
       if (isChecked(file, options)) {
         if (!mayWrite(file, version, versionAt(file), options)) return { version }
         if (dir === KEPT_DIR) prepareKept(file)

@@ -24,9 +24,10 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createBridge, folderKey } from './release/bridge.mjs'
+import { copiesToRemove, createBridge, folderKey, workIn } from './release/bridge.mjs'
 import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
+import * as kept from '../src/workspace/kept'
 
 // Lets a test make one step of a write fail, to prove what is left on disk.
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -1896,6 +1897,61 @@ describe('rule: the kept folder', () => {
       expect(json(reply)).toEqual({ error: 'bad-name' })
       expect(existsSync(join(dir, '.anatomy', name)), name).toBe(true)
     }
+  })
+})
+
+describe('rule: the bridge makes room in the kept folder by the rule of the app', () => {
+  // A small random source with a seed, so a failure can be run again.
+  const randomOf = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+
+  it('reads the same work from a layer and lets the same copies go, on random folders', async () => {
+    const works: (string | undefined)[][] = []
+    const choices: (string[] | undefined)[][] = []
+    for (let seed = 1; seed <= 40; seed++) {
+      // The servers of the other tests keep running, so the loop lets them in between folders.
+      await new Promise((resolve) => setImmediate(resolve))
+      const random = randomOf(seed)
+      const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!
+      // A few IDs make copies that newer ones repeat, and many IDs make copies that each hold their own.
+      const pool = pick([6, 60, 6000])
+      const ids = (count: number) => Array.from({ length: count }, () => `note-${Math.floor(random() * pool)}`)
+      const layerText = () =>
+        pick([
+          () => 'not json',
+          () => JSON.stringify({ notes: {} }),
+          () => JSON.stringify({ notes: [{ id: 7 }] }),
+          () =>
+            JSON.stringify({
+              notes: ids(3).map((id) => ({ id })),
+              archive: ids(1).map((id) => ({ type: 'note', item: { id } })),
+              positions: Object.fromEntries(ids(2).map((id) => [id, { x: 1, y: 2 }])),
+              sizes: Object.fromEntries(ids(1).map((id) => [id, { width: 1, height: 2 }])),
+              kept: ids(1),
+            }),
+          () => JSON.stringify({ notes: ids(2).map((id) => ({ id })) }),
+        ])()
+      const count = kept.MAX_COPIES - 3 + Math.floor(random() * 6)
+      const texts = Array.from({ length: count }, layerText)
+      const sorted = (work: ReadonlySet<string> | undefined) => work && [...work].sort().join('|')
+      works.push(...texts.map((text) => [sorted(workIn(text)), sorted(kept.workIn(text))]))
+      const copies = texts.map((text, i) => ({
+        file: `copy.${i.toString(16).padStart(16, '0')}.json`,
+        time: Math.floor(random() * 50),
+        work: kept.workIn(text),
+      }))
+      choices.push([copiesToRemove(copies.map(({ file, ...copy }) => ({ base: file, ...copy }))), kept.copiesToRemove(copies)])
+    }
+    expect(works.filter(([bridge, app]) => bridge !== app)).toEqual([])
+    expect(choices.filter(([bridge, app]) => JSON.stringify(bridge) !== JSON.stringify(app))).toEqual([])
+    // The folders are of every kind: some keep all copies, and some lose a few.
+    expect(new Set(choices.map(([, app]) => (app === undefined ? 'refused' : app.length === 0 ? 'none' : 'some')))).toEqual(
+      new Set(['refused', 'none', 'some']),
+    )
   })
 })
 

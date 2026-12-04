@@ -40,6 +40,9 @@ const PARKED = /^parked\.(.+)\.json$/s
 /** A layer file that could not be used or merged. The name holds the start of its version. */
 const COPY = /^copy\.([0-9a-f]{16})\.json$/
 const MAX_COPIES = 200
+/** The most bytes of a copy whose work is read when the kept folder is full. A larger copy stays, because it may hold anything. */
+const MAX_READ_BYTES = 8_000_000
+const WORK_LISTS = ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive']
 /** The file that makes the kept folder ignore itself. No request can name it. */
 const KEPT_IGNORE = { base: '.gitignore', text: '*\n' }
 const VERSION = /^[0-9a-f]{64}$/
@@ -328,12 +331,100 @@ async function writeWhole(dir, base, bytes, beforeRename) {
   await syncFolder(dir)
 }
 
+/** One field of a value from a file. Never an inherited one. */
+const own = (value, field) => (typeof value === 'object' && value !== null && Object.hasOwn(value, field) ? value[field] : undefined)
+const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * The parts of the user's work in the text of a layer, as `workIn` in `src/workspace/kept.ts` reads them: each item by its ID, also
+ * in the archive, each moved or resized card, and each kept answer. Undefined when the text is not a layer of that form.
+ * @param {string} text
+ * @returns {Set<string> | undefined}
+ */
+export function workIn(text) {
+  let layer
+  try {
+    layer = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (!isRecord(layer)) return undefined
+  const work = new Set()
+  const add = (part, id) => typeof id === 'string' && Boolean(work.add(`${part} ${id}`))
+  for (const name of WORK_LISTS) {
+    const list = own(layer, name) ?? []
+    if (!Array.isArray(list)) return undefined
+    if (!list.every((entry) => add('item', own(name === 'archive' ? own(entry, 'item') : entry, 'id')))) return undefined
+  }
+  for (const [name, part] of [
+    ['positions', 'card at'],
+    ['sizes', 'card size'],
+  ]) {
+    const cards = own(layer, name) ?? {}
+    if (!isRecord(cards)) return undefined
+    for (const id of Object.keys(cards)) add(part, id)
+  }
+  const kept = own(layer, 'kept') ?? []
+  if (!Array.isArray(kept) || !kept.every((id) => add('kept', id))) return undefined
+  return work
+}
+
+/**
+ * The copies that go so that one more fits, as `copiesToRemove` in `src/workspace/kept.ts` chooses them: the oldest first, never
+ * the newest copy, never the newest copy of a part of the work, and never a copy that cannot be read. Undefined when too few can go.
+ * @param {{ base: string, time: number, work: Set<string> | undefined }[]} copies
+ */
+export function copiesToRemove(copies) {
+  const over = copies.length - (MAX_COPIES - 1)
+  if (over <= 0) return []
+  const newestFirst = copies.toSorted((a, b) => b.time - a.time || (a.base < b.base ? 1 : a.base > b.base ? -1 : 0))
+  const held = new Set()
+  const free = []
+  for (const [at, { base, work }] of newestFirst.entries()) {
+    if (!work) continue
+    const newest = [...work].some((part) => !held.has(part))
+    for (const part of work) held.add(part)
+    if (at > 0 && !newest) free.push(base)
+  }
+  return free.length < over ? undefined : free.slice(-over)
+}
+
+/** A copy in the kept folder as the rule of room sees it. A file that is not plain, or too large, or not a layer, may hold anything. */
+async function lookAtCopy(dir, base) {
+  const info = await lstatOrUndefined(join(dir, base))
+  if (!info) return undefined
+  if (!isPlainFile(info) || info.size > MAX_READ_BYTES) return { base, time: info.mtimeMs, work: undefined }
+  const found = await readWhole(join(dir, base)).catch(() => undefined)
+  return { base, time: info.mtimeMs, work: found && workIn(found.bytes.toString('utf8')) }
+}
+
+/**
+ * Makes room in a full kept folder for one more copy: the copies that `copiesToRemove` lets go are removed. Refuses when it cannot.
+ * It runs in the queue of the kept folder, so no other write of the folder runs at the same time.
+ */
+async function makeCopyRoom(dir, base) {
+  const others = (await readdir(dir)).filter((name) => COPY.test(name) && name !== base)
+  if (others.length < MAX_COPIES) return
+  const copies = (await Promise.all(others.map((name) => lookAtCopy(dir, name)))).filter(Boolean)
+  const go = copiesToRemove(copies)
+  if (!go) throw new Refusal(409, 'too-many-copies')
+  let left = copies.length
+  for (const name of go) {
+    const file = join(dir, name)
+    const info = await lstatOrUndefined(file)
+    if (info && !isPlainFile(info)) continue
+    const gone = await unlink(file).then(
+      () => true,
+      (error) => error?.code === 'ENOENT',
+    )
+    if (gone) left--
+  }
+  if (left >= MAX_COPIES) throw new Refusal(409, 'too-many-copies')
+}
+
 /** Makes the kept folder ready for one more file: there is room for it, and the folder ignores itself before it holds anything. */
 async function prepareKept(dir, { base, kind }) {
-  if (kind === 'copy') {
-    const others = (await readdir(dir)).filter((name) => COPY.test(name) && name !== base)
-    if (others.length >= MAX_COPIES) throw new Refusal(409, 'too-many-copies')
-  }
+  if (kind === 'copy') await makeCopyRoom(dir, base)
   const info = await lstatOrUndefined(join(dir, KEPT_IGNORE.base))
   if (info && !isPlainFile(info)) throw new Refusal(403, 'forbidden')
   // A crash can leave the file empty. Any other text is the user's.

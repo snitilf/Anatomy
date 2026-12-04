@@ -90,8 +90,11 @@ const TOP_FILES = new Set<string>(Object.values(FILES))
 const TOPIC_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 const PARKED_FILE = /^parked\.([^.]+)\.json$/
 const COPY_FILE = /^copy\.[0-9a-f]{16}\.json$/
-/** The most kept copies of one folder. One more is refused, so the save that needs it waits and nothing is dropped. */
-const MAX_COPIES = 200
+/**
+ * The most kept copies of one folder. A full folder makes room by the rule in `kept.ts`. When it cannot, one more is refused, so the
+ * save that needs it waits and nothing is dropped.
+ */
+export const MAX_COPIES = 200
 
 const WRITE_FAILED = 'Anatomy could not write to the folder.'
 
@@ -191,7 +194,51 @@ export function checkCopyRoom(name: FileName, keptFiles: string[]): void {
   }
 }
 
-/** Throws unless the name is a parked layer, the only file Anatomy removes. */
+/** How the rule of room looks at the files in `kept` and removes one. */
+export interface KeptFiles {
+  /** Undefined when the file is not there. */
+  stamp(file: string): Promise<FileStamp | undefined>
+  text(file: string): Promise<string>
+  remove(file: string): Promise<void>
+}
+
+/**
+ * Makes room in a full `kept` folder for a copy that is not there yet: the copies that the rule in `kept.ts` lets go are removed.
+ * Gives the names in `kept` after. When a copy cannot be looked at, nothing is removed, and when a copy cannot be removed, it stays.
+ * Then `checkCopyRoom` refuses the write.
+ */
+export async function makeCopyRoom(name: FileName, keptFiles: string[], files: KeptFiles): Promise<string[]> {
+  if (!isCopy(name) || keptFiles.includes(filePath(name).file)) return keptFiles
+  const copyFiles = keptFiles.filter((file) => COPY_FILE.test(file))
+  if (copyFiles.length < MAX_COPIES) return keptFiles
+  const { copiesToRemove, MAX_READ_BYTES, workIn } = await import('./kept')
+  let go: string[] | undefined
+  try {
+    const copies = await Promise.all(
+      copyFiles.map(async (file) => {
+        const stamp = await files.stamp(file)
+        if (!stamp) return []
+        const work = stamp.size > MAX_READ_BYTES ? undefined : workIn(await files.text(file))
+        return [{ file, time: stamp.lastModified, work }]
+      }),
+    )
+    go = copiesToRemove(copies.flat())
+  } catch {
+    return keptFiles
+  }
+  const gone = new Set<string>()
+  for (const file of go ?? []) {
+    try {
+      await files.remove(file)
+      gone.add(file)
+    } catch {
+      // It stays, and the count shows it.
+    }
+  }
+  return keptFiles.filter((file) => !gone.has(file))
+}
+
+/** Throws unless the name is a parked layer, the only file that a page asks Anatomy to remove. */
 export function checkRemove(name: string): void {
   if (inKept(name) && !isCopy(name)) return
   throw new StorageError('folder', `Anatomy removes only parked layers, so it refused the name "${name}".`)
@@ -390,8 +437,13 @@ export function browserFolder(handle: DirectoryHandle, id?: string): Folder & { 
 
   const prepareKept = async (name: FileName) => {
     const dir = await dirOf(name, true)
-    const files: string[] = []
-    for await (const file of dir.keys()) files.push(file)
+    const listed: string[] = []
+    for await (const file of dir.keys()) listed.push(file)
+    const files = await makeCopyRoom(name, listed, {
+      stamp: (file) => unlessMissing(async () => (await dir.getFileHandle(file)).getFile()),
+      text: async (file) => (await (await dir.getFileHandle(file)).getFile()).text(),
+      remove: (file) => unlessMissing(() => dir.removeEntry(file)).then(() => {}),
+    })
     checkCopyRoom(name, files)
     const ignore = await unlessMissing(async () => (await dir.getFileHandle(KEPT_IGNORE.file)).getFile())
     if (!ignore?.size) await putText(await dir.getFileHandle(KEPT_IGNORE.file, { create: true }), KEPT_IGNORE.text)
