@@ -125,12 +125,16 @@ test('at 1280 px the example board keeps the group and the part whole; the group
 
   // At a narrower window the group is the one that is cut, not the part.
   await page.setViewportSize({ width: 1000, height: 768 })
+  // One read of the page decides it. Reading the count and then the part in two steps races the fold: the trail can go
+  // between them, and the part locator then waits for a crumb that is no longer in the page.
   await expect
-    .poll(async () => {
-      const nav = trail(page)
-      if ((await nav.count()) === 0) return 'folded'
-      const part = await here(page).evaluate(whole)
-      return part ? 'part whole' : 'part cut'
-    })
+    .poll(() =>
+      page.evaluate(() => {
+        const nav = document.querySelector('nav[aria-label="Selection"]')
+        const part = nav?.querySelector('[aria-current="location"]')
+        if (!nav || !part || !nav.checkVisibility()) return 'folded'
+        return part.scrollWidth <= part.clientWidth ? 'part whole' : 'part cut'
+      }),
+    )
     .not.toBe('part cut')
 })
