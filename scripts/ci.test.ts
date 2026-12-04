@@ -293,6 +293,41 @@ describe('the platforms workflow', () => {
   })
 })
 
+describe('the pull request text workflow', () => {
+  const path = join(root, '.github/workflows/pr-text.yml')
+  const prText = existsSync(path) ? readFileSync(path, 'utf8') : 'MISSING FILE pr-text.yml'
+  const text = jobsOf(prText).get('pr-text') ?? 'MISSING JOB pr-text'
+
+  it('starts on a pull request and again when its title or body is edited, and is not part of CI', () => {
+    expect(prText).toMatch(/^on:\n {2}pull_request:\n {4}types: \[opened, edited, reopened, synchronize\]\n\n/m)
+    expect(prText).not.toMatch(/workflow_call|push:|schedule/)
+    expect(ci).not.toMatch(/pr-text/)
+  })
+
+  it('runs one job of at most 2 minutes, with read access only', () => {
+    expect([...jobsOf(prText).keys()]).toEqual(['pr-text'])
+    expect(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(text)?.[1])).toBeLessThanOrEqual(2)
+    expect(prText).toMatch(/^permissions:\n {2}contents: read\n\n/m)
+  })
+
+  it('runs scripts/pr-text.ts, and passes the text of the pull request through the environment only', () => {
+    expect(text).toContain('- run: node scripts/pr-text.ts\n')
+    expect(existsSync(join(root, 'scripts/pr-text.ts'))).toBe(true)
+    for (const name of ['PR_TITLE', 'PR_BODY', 'PR_AUTHOR']) expect(text).toMatch(new RegExp(`^ {10}${name}: \\$\\{\\{ github\\.event\\.pull_request\\.`, 'm'))
+    // An expression in a run line would put the title into the shell command.
+    for (const run of text.matchAll(/^\s*-?\s*run: (.*)$/gm)) expect(run[1]).not.toContain('${{')
+  })
+
+  it('pins every action by a full commit hash that ci.yml pins too', () => {
+    const usesOf = (workflow: string) => [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
+    expect(usesOf(prText).length).toBeGreaterThan(1)
+    for (const line of usesOf(prText)) {
+      expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+      expect(usesOf(ci)).toContain(line)
+    }
+  })
+})
+
 describe('the browser tests', () => {
   it(`hold no more than ${FIXED_WAITS} fixed waits`, () => {
     const files = readdirSync(join(root, 'e2e'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts'))
