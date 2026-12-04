@@ -97,6 +97,9 @@ export function createSaveLog(post?: (message: Announcement) => void): SaveLog {
   }
   const note = (key: string, save: Save) => {
     const row = rowOf(key)
+    // Two windows can write the same bytes, each over the version that it knew. The file went to `to` once, so a save that ends
+    // where the one before it ended adds no step, and the row stays a chain.
+    if (row.saves.at(-1)?.to === save.to) return
     row.saves.push(save)
     if (row.saves.length > MAX_SAVES) {
       row.saves.shift()
