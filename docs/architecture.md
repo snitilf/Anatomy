@@ -674,7 +674,7 @@ The user opens a board file or an example.
 The app keeps the board and its layer in IndexedDB, with the board ID as the key.
 The Open menu lists the boards saved in this browser.
 
-IndexedDB holds one database, `anatomy`, with three stores: `boards`, `layers`, and `meta`, which holds what was opened last, the folder handle, and the recent folders.
+IndexedDB holds one database, `anatomy`, with three stores: `boards`, `layers`, and `meta`, which holds what was opened last, the folder handle, and the recent folders (each with the time it was opened last).
 When a board is first kept in the browser, the app asks the browser once to keep the store (`navigator.storage.persist()`), so that the browser does not clear it when space is low. The answer is not shown.
 The top bar shows the save state: saved, saving, or not saved.
 If saving fails, the app keeps the work in memory and offers an export.
