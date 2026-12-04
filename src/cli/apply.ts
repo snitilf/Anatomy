@@ -43,49 +43,53 @@ const RESERVED: Record<string, string> = {
   responses: 'The answers are built from respond operations.',
 }
 
-export type OpCode =
+/** The code of each patch error. It stays the same when a message changes, so a script can read it. */
+export const OP_CODES = [
   // The patch
-  | 'patch-not-json'
-  | 'patch-not-array'
-  | 'too-big'
-  | 'too-many-ops'
-  | 'too-deep'
-  | 'empty-patch'
+  'patch-not-json',
+  'patch-not-array',
+  'too-big',
+  'too-many-ops',
+  'too-deep',
+  'empty-patch',
   // One operation
-  | 'bad-op'
-  | 'unknown-key'
-  | 'missing-field'
-  | 'wrong-type'
+  'bad-op',
+  'unknown-key',
+  'missing-field',
+  'wrong-type',
   // Paths
-  | 'bad-path'
-  | 'forbidden-segment'
-  | 'not-found'
-  | 'not-addressable'
-  | 'ambiguous-id'
-  | 'reserved-path'
-  | 'id-immutable'
-  | 'id-mismatch'
-  | 'bad-target'
-  | 'duplicate-id'
-  | 'missing-id'
-  | 'unknown-sibling'
+  'bad-path',
+  'forbidden-segment',
+  'not-found',
+  'not-addressable',
+  'ambiguous-id',
+  'reserved-path',
+  'id-immutable',
+  'id-mismatch',
+  'bad-target',
+  'duplicate-id',
+  'missing-id',
+  'unknown-sibling',
   // Guards
-  | 'test-failed'
-  | 'stale-revision'
-  | 'dangling-reference'
-  | 'no-change'
+  'test-failed',
+  'stale-revision',
+  'dangling-reference',
+  'no-change',
   // Feedback
-  | 'no-feedback'
-  | 'feedback-other-board'
-  | 'unknown-feedback-item'
-  | 'withdrawn-item'
-  | 'duplicate-respond'
-  | 'for-unanswered'
+  'no-feedback',
+  'feedback-other-board',
+  'unknown-feedback-item',
+  'withdrawn-item',
+  'duplicate-respond',
+  'for-unanswered',
   // The board file
-  | 'board-not-json'
-  | 'board-not-object'
-  | 'board-too-deep'
-  | 'no-revision'
+  'board-not-json',
+  'board-not-object',
+  'board-too-deep',
+  'no-revision',
+] as const
+
+export type OpCode = (typeof OP_CODES)[number]
 
 export interface OpProblem {
   /** The index of the operation in the patch. Undefined for a problem with the patch or the board as a whole. */
@@ -193,7 +197,8 @@ interface Op {
   text: string | undefined
 }
 
-const OP_KEYS: Record<string, readonly string[]> = {
+/** The keys that each operation takes. */
+export const OP_KEYS: Record<string, readonly string[]> = {
   test: ['op', 'path', 'value'],
   add: ['op', 'path', 'value', 'for', 'before'],
   remove: ['op', 'path', 'for'],

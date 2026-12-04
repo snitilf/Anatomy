@@ -803,6 +803,16 @@ describe('the palette', () => {
 
 // Task C2: four hues for group areas.
 describe('group hues', () => {
+  it('holds the overlap share of each hue at the share of two areas laid over each other: 1 - (1 - share) squared', () => {
+    for (const [theme, block] of themes) {
+      for (const n of [1, 2, 3, 4]) {
+        const one = Number.parseFloat(token(block, `--wash-${n}`)) / 100
+        const two = Number.parseFloat(token(block, `--wash-${n}-2`)) / 100
+        expect(two * 100, `--wash-${n}-2 in ${theme}`).toBeCloseTo(100 * (1 - (1 - one) ** 2), 2)
+      }
+    }
+  })
+
   it('sets the ink, the line, the mark, its tint and the two wash shares of a hue by data-hue', () => {
     const rules = [...tokensCss.matchAll(/\[data-hue='([^']+)'\]\s*\{([^}]*)\}/g)]
     expect(rules.map((m) => m[1])).toEqual(['1', '2', '3', '4'])
@@ -1095,6 +1105,36 @@ describe('the pairs that the redesign measured', () => {
     expect(paintedWith('src/inspector/view.module.css', '.outlineLabel {', 'color')).toBe('--fg')
     expect(readSource('src/export/boardSvg.ts')).toMatch(/wrap\(g\.label[^\n]*fill: p\.text \}/)
   })
+
+  // The name of a thing is full ink. Grey is for what describes it: a summary, a count, a section label.
+  const painted = (path: string, selector: string, property: string, token: string) =>
+    expect(paintedWith(path, selector, property), `${path}: ${selector} ${property}`).toBe(token)
+
+  it('draws the name of a part in ink on its card, on its far tile and on its far name tag', () => {
+    painted('src/canvas/CardNode.module.css', '.label {', 'color', '--fg')
+    painted('src/canvas/CardNode.module.css', ':global([data-far]) .tileName {', 'color', '--fg')
+    painted('src/canvas/CardNode.module.css', ':global([data-far]) :global(.react-flow__node:hover) .tip,', 'color', '--fg')
+  })
+
+  it('draws the name of the board and of each place in ink in the top bar', () => {
+    painted('src/app/TopBar.module.css', '.bar .name {', 'color', '--fg')
+    painted('src/app/TopBar.module.css', '.bar .tab {', 'color', '--fg')
+    painted('src/app/TopBar.module.css', '.bar .tab[aria-current]:not(:disabled) {', 'color', '--fg')
+    painted('src/app/TopBar.module.css', '.bar .last {', 'color', '--fg')
+  })
+
+  it('draws the names of groups and parts in ink in the Overview and in the sidebar, and their counts and summaries stay grey', () => {
+    const overview = 'src/overview/Overview.module.css'
+    painted(overview, '.page {', '--name-ink', '--fg')
+    painted(overview, '.head[data-group] .headName {', 'color', '--name-ink')
+    painted(overview, '.headName {', 'color', '--fg')
+    painted(overview, '.name {', 'color', '--fg')
+    painted(overview, '.headCount {', 'color', '--fg-3')
+    painted(overview, '.summary,', 'color', '--fg-2')
+    painted('src/inspector/view.module.css', '.title {', 'color', '--fg')
+    painted('src/inspector/view.module.css', '.outlineName {', 'color', '--fg')
+    painted('src/inspector/view.module.css', '.outlineCount {', 'color', '--fg-3')
+  })
 })
 
 describe('the type and the shapes', () => {
@@ -1149,6 +1189,33 @@ describe('the type and the shapes', () => {
         if (!/^(inherit|var\(--weight-[a-z]+\))/.test(weight!)) found.push(`${path}: ${weight}`)
     }
     expect(found).toEqual([])
+  })
+
+  // A size or a leading with a number of its own, as `path: value`. Each one is named, and the list can only shrink.
+  const OWN_LEADING = [
+    'src/app/HowToDialog.module.css: 18px',
+    'src/app/SendMenu.module.css: 16px',
+    'src/canvas/CardNode.module.css: calc(17px * var(--title-scale, 1))',
+    'src/canvas/CardNode.module.css: 18px',
+    'src/canvas/CardNode.module.css: calc(17px * var(--title-scale, 1))',
+    'src/canvas/RelationshipEdge.module.css: calc(16px * var(--label-scale, 1))',
+    'src/whiteboard/Editor.module.css: 18px !important',
+  ]
+
+  it('sets every font size from a type token, and a leading of its own only where it is named, outside the lessons', () => {
+    // A number inside a token, or in the fallback of one, is the token's. A leading of 1 sets no leading at all, for one glyph.
+    const own = (value: string) => /(?<![-\w])\d/.test(value.replace(/var\(--[a-z0-9-]+(?:,[^()]*)?\)/g, ''))
+    const sizes: string[] = []
+    const leadings: string[] = []
+    for (const [path, source] of sources) {
+      if (!path.endsWith('.css') || path.startsWith('src/lessons/') || path === 'src/styles/tokens.css') continue
+      for (const [, size] of source.matchAll(/(?<![-\w])font(?:-size)?:\s*([^;}]+)/g)) if (own(size!.trim())) sizes.push(`${path}: ${size!.trim()}`)
+      for (const [, leading] of source.matchAll(/(?<![-\w])line-height:\s*([^;}]+)/g)) {
+        if (own(leading!.trim()) && leading!.trim() !== '1') leadings.push(`${path}: ${leading!.trim()}`)
+      }
+    }
+    expect(sizes).toEqual([])
+    expect(leadings.sort()).toEqual([...OWN_LEADING].sort())
   })
 
   it('has one palette: a theme is the only choice, and no attribute picks another set of colors', () => {
