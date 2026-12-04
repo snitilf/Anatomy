@@ -256,6 +256,8 @@ export function BoardView({ board }: { board: Board }) {
 
 function OverviewBoardView({ board, layer }: { board: Board; layer: Layer | undefined }) {
   const boardNotes = layer?.notes.some((n) => n.target.type === 'board') ?? false
+  // The Overview draws the glyph of each item of the user, and this is the only key to them there.
+  const hasItems = layer ? yoursRows(board, layer, new Map()).length > 0 : false
   return (
     <div className={styles.view}>
       {/* The page beside the sidebar shows the title. The heading stays for screen readers and for focus, which the drawer moves to it. */}
@@ -265,6 +267,11 @@ function OverviewBoardView({ board, layer }: { board: Board; layer: Layer | unde
       <RevisionChange target={{ type: 'board' }} />
       <NotesSection target={{ type: 'board' }} />
       {!boardNotes && <p className={styles.empty}>Select a row to see it here.</p>}
+      {hasItems && (
+        <div className={styles.foot}>
+          <StatusKey />
+        </div>
+      )}
     </div>
   )
 }
