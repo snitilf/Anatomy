@@ -366,7 +366,7 @@ test('the left list lights the section in view as the page scrolls, and a click 
     )
     .toBe(24)
   // The section holds its mark through the jump, until the reader scrolls.
-  await page.waitForTimeout(250)
+  for (let frame = 0; frame < 12; frame++) await nextFrame(page)
   await expect(lit(page)).toHaveAttribute('data-rail', 'parts')
 })
 
