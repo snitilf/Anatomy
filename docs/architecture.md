@@ -665,12 +665,16 @@ The code is `src/app/safetyCopies.ts`, which loads only then.
   A copy of this folder says when it was saved, with "Bring them back".
   A copy of another folder names that folder, with "Copy them here".
   The path is shown as text, without control characters or direction marks.
-- The action first opens the copy on the board as a layer file would open: the agent's answers in this revision go next to the items, and the places and the revision the reader last reviewed are carried to this board.
-- It then merges that into the open layer with the `layerMerged` action.
+- The action is the `copyRestored` action of the store.
+  It first opens the copy on the board as a layer file would open: the agent's answers in this revision go next to the items, and the places and the revision the reader last reviewed are carried to this board.
+- It then merges that into the open layer, as the layer of another window is merged.
   The base is the layer the board opened with, so what the user did not change since comes from the copy, places included.
   The normal save writes the result.
   So nothing that is in the layer is replaced, and a note that the user wrote meanwhile stays.
-- A copy that cannot be merged, because the result would be over a limit or the same items changed on both sides, is kept as `kept/copy.<id>.json` by a save that starts at once, with notice N4.
+  It is not a step of undo.
+- When the revision the reader last reviewed comes from the copy, the changes since it show at once, with the revision banner, as they would after a reload.
+- A copy that cannot be merged whole, because the result would be over a limit or the same items changed on both sides, is kept as `kept/copy.<id>.json` by a save that starts at once.
+  The notice says: "Not all notes from the safety copy could be brought back. The copy is kept as kept/copy.<id>.json."
 - When the user writes something before the offer is ready, there is no offer.
   When anything else opens meanwhile, the offer is dropped.
 - Dismiss keeps the offer away for that board and folder in this tab (`sessionStorage`, key `anatomy:copies-dismissed`).
