@@ -183,7 +183,7 @@ function ShellBody() {
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
 
-  // Once the page is idle, fetch the scripts of the command menu, the pickers, and the shortcut sheet, so the first Cmd+K or ? shows it in one frame.
+  // Once the page is idle, fetch the scripts of the command menu, the pickers, the shortcut sheet, and the Settings menu, so the first Cmd+K, ?, or Settings press shows it in one frame.
   // A script that fails here is tried again, and reported, when the user opens the menu or a picker.
   useEffect(preloadWhenIdle, [])
 

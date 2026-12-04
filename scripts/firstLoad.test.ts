@@ -16,6 +16,7 @@ const root = process.cwd()
  * | before the command menu split | 1,027,042          | 1,030,000 |
  * | after the command menu split  | 974,756            | 1,000,000 |
  * | React Flow out of first load  | 898,720            | 920,000   |
+ * | Settings menu out of it       | 880,123            | 920,000   |
  */
 const FIRST_SCRIPT_BUDGET = 920_000
 
@@ -55,6 +56,15 @@ function loadedAtStart(): Set<string> {
   }
   walk(entry)
   return seen
+}
+
+/** The source files of the scripts that load at start, and of every script, relative to the root. */
+function modulesByLoad(): { atStart: Set<string>; elsewhere: Set<string> } {
+  const modules = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.map((id) => relative(root, id).replaceAll('\\', '/'))
+  return {
+    atStart: new Set([entry, ...chunks.filter((c) => loadedAtStart().has(c.fileName))].flatMap(modules)),
+    elsewhere: new Set(chunks.flatMap(modules)),
+  }
 }
 
 /** Every source file under `dir`, tests left out. */
@@ -182,9 +192,18 @@ describe('the first script', () => {
       'src/scenarios/starts.ts',
       'src/whiteboard/geometry.ts',
     ]
-    const modules = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.map((id) => relative(root, id).replaceAll('\\', '/'))
-    const atStart = new Set([entry, ...chunks.filter((c) => loadedAtStart().has(c.fileName))].flatMap(modules))
-    const elsewhere = new Set(chunks.flatMap(modules))
+    const { atStart, elsewhere } = modulesByLoad()
+    for (const module of late) {
+      expect(atStart.has(module), `${module} loads at start`).toBe(false)
+      expect(elsewhere.has(module), `${module} is in no script`).toBe(true)
+    }
+  })
+
+  it('has no menu in it: the Settings menu and the menu library load when the page is idle', () => {
+    // The Settings menu is the only menu of the first view, and the menu of Base UI is about 40 KB of the first script.
+    // A plain button stands in for it until its script has loaded, so the first view looks and answers the same.
+    const late = ['src/app/SettingsMenu.tsx', 'node_modules/@base-ui/react/menu/root/MenuRoot.mjs']
+    const { atStart, elsewhere } = modulesByLoad()
     for (const module of late) {
       expect(atStart.has(module), `${module} loads at start`).toBe(false)
       expect(elsewhere.has(module), `${module} is in no script`).toBe(true)

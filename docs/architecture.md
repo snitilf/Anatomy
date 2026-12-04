@@ -739,6 +739,7 @@ These load on their own scripts, when they are needed:
 - each example board, when the user opens it;
 - the map outlines of the examples, right after the start screen first paints;
 - the shortcut sheet, the how-to dialog, a lesson, and the bundled `anatomy` tool, on first use;
+- the Settings menu and the menu library under it, when the page is idle, or on the first press of Settings before then;
 - the text of the files written into `.anatomy/`, when the app writes them.
 
 `src/app/examples.ts` is the index of the examples.
@@ -746,12 +747,14 @@ These load on their own scripts, when they are needed:
 A test checks the index and the outlines against the real board files, so they cannot drift.
 The start screen draws a miniature preview of each example from its outline, so it loads no example board.
 If a script cannot load, the user sees a short notice, and the rest of the app keeps working.
+Until the Settings menu loads, a plain button that looks the same stands in for it (`src/app/SettingsButton.tsx`).
+The menu replaces that button only while the pointer and the focus are elsewhere, so the user never sees the change.
 
 The bundler puts each module in one script, whole.
 So one import from the first script is enough to load all of a module at start.
 Code that the first script shares with the map or the Overview page is in a module of its own: `mapGeometry.ts`, `framing.ts`, `nearLine.ts`, and `src/overview/model.ts`.
 
-`scripts/firstLoad.test.ts` builds the app and checks that the first script holds no example board, no part of the command line tool, no map view, and no module that only the map or the Overview page uses, and that it stays under a byte budget.
+`scripts/firstLoad.test.ts` builds the app and checks that the first script holds no example board, no part of the command line tool, no map view, no menu library, and no module that only the map or the Overview page uses, and that it stays under a byte budget.
 
 ## The hosted copy
 

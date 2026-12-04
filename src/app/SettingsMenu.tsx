@@ -24,15 +24,21 @@ function ThemeItem({ mode }: { mode: ThemeMode }) {
   )
 }
 
-/** The theme, and the guide for making a board. */
-export function SettingsMenu({ className }: { className?: string | undefined }) {
+export interface SettingsMenuProps {
+  className?: string | undefined
+  /** Opens the menu as it mounts: the user pressed the button that stood in for it while its script loaded. */
+  openAtMount?: boolean | undefined
+}
+
+/** The theme, and the guide for making a board. It has a script of its own; `SettingsButton` stands in for it until it loads. */
+export function SettingsMenu({ className, openAtMount = false }: SettingsMenuProps) {
   const mode = useThemeMode()
   const shortcuts = useCommand('shortcuts')
   const ShortcutsIcon = shortcuts.command.icon
   const howTo = useCommand('howto')
   const HowToIcon = howTo.command.icon
   return (
-    <Menu.Root>
+    <Menu.Root defaultOpen={openAtMount}>
       <Tip label="Settings">
         <Menu.Trigger className={clsx(buttons.button, buttons.quiet, buttons.icon, className)} aria-label="Settings">
           <Settings2 size={14} strokeWidth={1.5} aria-hidden="true" />
