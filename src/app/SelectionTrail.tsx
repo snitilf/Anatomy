@@ -1,10 +1,11 @@
 import { clsx } from 'clsx'
 import { X } from 'lucide-react'
 import { useImperativeHandle, type Ref } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useCommand, useCommands } from '../commands/context'
 import { frameGroup } from '../canvas/groupFrame'
 import buttons from './buttons.module.css'
-import { trailOf, type Trail } from './crumbs'
+import { trailOf } from './crumbs'
 import { Tip } from './Tip'
 import { useAppStore, useAppStoreApi } from './store'
 import styles from './TopBar.module.css'
@@ -46,10 +47,16 @@ export function SelectionTrail() {
   const zoomSelection = useCommand('zoom.selection')
   const zoomBundle = useCommand('zoom.bundle')
   // Only the words of the trail are read, so a drawing or the Overview's selection never renders the bar.
-  const words = useAppStore((s) => (s.board && s.walkthrough === undefined ? JSON.stringify(trailOf(s.board, s.layer, s.selection) ?? null) : 'null'))
+  const trail = useAppStore(
+    useShallow((s) => {
+      const t = s.board && s.walkthrough === undefined ? trailOf(s.board, s.layer, s.selection) : undefined
+      return { groupId: t?.group?.id, groupLabel: t?.group?.label, label: t?.last.label, kind: t?.last.kind }
+    }),
+  )
   const onMap = useUi((u) => u.view === 'map')
-  if (words === 'null' || !onMap) return null
-  const { group, last } = JSON.parse(words) as Trail
+  if (trail.label === undefined || trail.kind === undefined || !onMap) return null
+  const group = trail.groupId === undefined || trail.groupLabel === undefined ? undefined : { id: trail.groupId, label: trail.groupLabel }
+  const last = { label: trail.label, kind: trail.kind }
   const zoom = last.kind === 'bundle' ? zoomBundle : zoomSelection
 
   /** Clears the selection and puts focus back on the map element that was selected, since this trail is gone with the selection. */
@@ -71,7 +78,7 @@ export function SelectionTrail() {
   }
   // A new selection has new names, so it starts with a fresh measure.
   return (
-    <nav className={styles.trail} aria-label="Selection" key={words}>
+    <nav className={styles.trail} aria-label="Selection" key={JSON.stringify(trail)}>
       <span className={styles.rule} aria-hidden="true" />
       {group && (
         <>

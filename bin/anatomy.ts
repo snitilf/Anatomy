@@ -2,8 +2,8 @@
 // `.anatomy/anatomy.mjs`. In this repository, run it with `npm run anatomy -- <command>`.
 // It reads the board, the feedback.json next to it, and a patch, writes only the board and its previous version
 // (fmt and apply), and imports no network module.
-// Must stay first. See src/cli/jitless.ts.
-import '../src/cli/jitless.ts'
+// Must stay first. See src/board/jitless.ts.
+import '../src/board/jitless.ts'
 import {
   chmodSync,
   closeSync,
