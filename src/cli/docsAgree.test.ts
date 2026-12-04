@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { agentReadme, SEND_PROMPT } from '../app/agentReadme'
 import { boardJsonSchema } from '../board/jsonSchema'
 import { LIMITS } from '../board/schema'
+import type { FeedbackItem } from '../feedback/types'
 import { usage } from './anatomy'
 import { PATCH_LIMITS } from './apply'
 import { MAX_SHOW_IDS } from './readCommands'
@@ -196,6 +197,7 @@ type Node = { type?: string; properties?: Record<string, Node>; required?: strin
 
 const jsonSchema = boardJsonSchema() as unknown as Node
 const format = docs['docs/board-format.md']!
+const guideText = docs['docs/authoring-guide.md']!
 
 /** The node of the board schema at a path such as `components[].source.references`, where `[]` steps into the items of a list. */
 function at(path: string): Node {
@@ -341,5 +343,28 @@ describe('the numbers of a limit in the prose', () => {
     ['docs/authoring-guide.md', `| \`text\` | The answer, at most ${one(['responses.items[].text'], 'maxLength')} characters. |`],
   ])('%s says: %s', (path, sentence) => {
     expect(docs[path], path).toContain(sentence)
+  })
+})
+
+// The type of each item of a feedback file. The type check below fails when the union has a type that this list leaves out.
+const FEEDBACK_TYPES = [
+  'note',
+  'question',
+  'link',
+  'reconnect',
+  'new-part',
+  'drawing',
+  'shape',
+  'arrow',
+  'text',
+  'sticky',
+] as const satisfies readonly FeedbackItem['type'][]
+const everyFeedbackType: [Exclude<FeedbackItem['type'], (typeof FEEDBACK_TYPES)[number]>] extends [never] ? true : false = true
+
+describe('the feedback file in the authoring guide', () => {
+  it('lists every type of a feedback item in its table, in the order of the type', () => {
+    expect(everyFeedbackType).toBe(true)
+    const rows = table(section(guideText, '## 9. The feedback file'), '`type`').flatMap(([types]) => spans(types!))
+    expect(rows, 'the item type table of docs/authoring-guide.md').toEqual([...FEEDBACK_TYPES])
   })
 })
