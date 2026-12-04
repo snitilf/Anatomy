@@ -31,8 +31,9 @@ const ALLOWED_BOT = 'dependabot[bot]'
 
 /** Whether a co-author, `Name <mail>`, is an AI tool and not a person. */
 function aiCoAuthor(value: string): boolean {
-  const name = value.replace(/<[^>]*>/, '').trim()
-  const mail = /<([^>]*)>/.exec(value)?.[1] ?? ''
+  const parts = /^([^<]*)<([^>]*)>/.exec(value)
+  const name = (parts?.[1] ?? value).trim()
+  const mail = parts?.[2] ?? ''
   if (name.endsWith('[bot]') && name !== ALLOWED_BOT) return true
   return AI_NAME.test(name) || AI_DOMAIN.test(mail) || AI_NAME.test(mail.split('@')[0] ?? '')
 }
