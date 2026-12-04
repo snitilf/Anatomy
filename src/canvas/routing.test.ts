@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { allBoards } from '../layer/testBoards'
 import { CARD_SIZE, placeCards } from '../layout/cards'
+import type { Point } from '../layout/geometry'
 import { computeGeometry } from './mapGeometry'
 import { pillHeight, placeLabel, Pills, RunIndex, textArea, wrap, type LabelContext } from './labelPlacement'
 import {
@@ -323,6 +324,35 @@ describe('labels', () => {
     const bottom = spot.y + pillHeight(spot.lines) / 2
     expect(top).toBeGreaterThan(a.y + CARD_HEIGHT + 4)
     expect(bottom).toBeLessThan(b.y - 4)
+  })
+
+  it('puts a label on a free stretch of a long run, far from its middle, before it puts it beside its line', () => {
+    // A long straight run with its middle taken by another label, then a short run up to the target, with another line close
+    // beside it, so the label fits on neither short side of that run, only off the line to its right.
+    const own: (readonly [Point, Point])[] = [
+      [
+        { x: 0, y: 0 },
+        { x: 900, y: 0 },
+      ],
+      [
+        { x: 900, y: 0 },
+        { x: 900, y: -200 },
+      ],
+    ]
+    const other: (readonly [Point, Point])[] = [
+      [
+        { x: 885, y: 30 },
+        { x: 885, y: -200 },
+      ],
+    ]
+    const lines = new RunIndex()
+    lines.add(0, own)
+    lines.add(1, other)
+    const taken = new Pills()
+    taken.add({ x: 200, y: -20, width: 500, height: 40 })
+    const spot = placeLabel(own, 'was this already paid?', context([], lines, taken, 0))
+    expect(spot.hidden).toBeUndefined()
+    expect(spot.y === 0 || spot.x === 900).toBe(true)
   })
 
   it('holds a label back, rather than cut or misplace it, when no run has room', () => {
