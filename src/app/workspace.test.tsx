@@ -1858,7 +1858,7 @@ describe('a layer file that somebody else writes', () => {
       await waitFor(() => expect(mine(folder)).toEqual(['first', 'late']))
     })
 
-    it('says that the next board is saved when the save of the one that left is tried again there', async () => {
+    it('says nothing on the next board when the save of the board that the user left fails, and never writes it', async () => {
       const { folder, access } = await page()
       const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
       access.pick = async () => second
@@ -1882,11 +1882,15 @@ describe('a layer file that somebody else writes', () => {
       await leaveAnyway()
       await other()
       gate.resolve()
-      await screen.findByRole('alert')
+      await waitFor(() => expect(write.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'rejected' })))
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
       write.mockRestore()
-      click('Try again')
-      await waitFor(() => expect(mine(folder)).toEqual(['late']))
+      await addNote('on the next board')
+      await waitFor(() => expect(mine(second)).toEqual(['on the next board']))
       await saved()
+      expect(mine(folder)).toEqual([])
     })
 
     it('asks again for what the user adds after the answer', async () => {
@@ -2004,7 +2008,7 @@ describe('a layer file that somebody else writes', () => {
       expect(onPage('slow')).not.toBeNull()
     })
 
-    it('keeps the save that failed after its board left, when the next one is left too', async () => {
+    it('writes the save that failed after its board left no more, when the next one is left too', async () => {
       const { folder } = await page()
       const gate = gated()
       const working = folder.write.bind(folder)
@@ -2026,7 +2030,11 @@ describe('a layer file that somebody else writes', () => {
       click('Start screen')
       broken = false
       click('Open example')
-      await waitFor(() => expect(mine(folder)).toEqual(['late']))
+      await other()
+      await addNote('on the example')
+      await saved()
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(mine(folder)).toEqual([])
     })
 
     it('still opens what waits for the save when the user stays', async () => {
@@ -2077,6 +2085,33 @@ describe('a layer file that somebody else writes', () => {
         }
       },
     )
+
+    it('still asks about the click when the agent writes another board in the second before the question', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const { folder } = await page()
+        const gate = gated()
+        const working = folder.write.bind(folder)
+        vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+          if (name === FILES.layer) await gate.promise
+          return working(name, text, options)
+        })
+        await addNote('slow')
+        click('Open example')
+        await working(FILES.board, JSON.stringify({ ...JSON.parse(refundRaw), id: 'third-board', title: 'Third board', revision: 2 }))
+        // The window gains focus, so the folder is looked at at once, and once more 250 ms later.
+        act(() => void window.dispatchEvent(new Event('focus')))
+        await act(() => vi.advanceTimersByTimeAsync(300))
+        expect(question()).toBeNull()
+        await leaveAnyway()
+        await other()
+        await act(() => vi.advanceTimersByTimeAsync(6100))
+        expect(panel().queryByRole('heading', { name: 'Third board' })).toBeNull()
+        gate.resolve()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
 
     it('opens the board that the agent wrote while the question was there once the user stayed and the notes are saved', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
