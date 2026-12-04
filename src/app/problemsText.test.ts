@@ -65,7 +65,7 @@ describe('problemsForAgent', () => {
 
   it('has no em dash and no trailing space', () => {
     const text = problemsForAgent({ fileName: 'a.json', errors: problems })
-    expect(text).not.toContain('—')
+    expect(text).not.toContain('\u2014')
     expect(text).not.toMatch(/ $/m)
   })
 

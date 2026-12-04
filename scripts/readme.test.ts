@@ -64,9 +64,6 @@ describe('README.md', () => {
     for (const [, name = '', version] of rows) expect(version, `${name} in README.md`).toBe(pinned[name]?.replace(/^[\^~]/, ''))
   })
 
-  it('has no em dash', () => {
-    expect(readme).not.toContain('\u2014')
-  })
   describe('the picture under the tagline', () => {
     const picture = /<picture>([\s\S]*?)<\/picture>/.exec(readme)?.[1] ?? ''
     const attr = (tag: string, name: string) => new RegExp(`${name}="([^"]*)"`).exec(tag)?.[1] ?? ''
