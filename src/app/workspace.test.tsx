@@ -4,6 +4,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { createHash } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
+import { parseBoard } from '../board/validate'
 import { layoutStamp } from '../layer/fingerprint'
 import { mergeLayers } from '../layer/merge'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
@@ -2155,20 +2156,27 @@ describe('notes from a safety copy', () => {
 
   it('brings back the places, the revision the reader last reviewed and the answers of the agent with the notes', async () => {
     // The copy was made on revision 1. Revision 2 has a new title and answers the note.
-    const before = JSON.parse(refundRaw) as { revision: number; title: string; components: { id: string }[] }
-    const now = {
-      ...before,
-      revision: 2,
-      title: 'Refund approval, revision 2',
-      responses: { respondsTo: 'feedback-1', items: [{ feedbackId: 'note-kept01', status: 'answered', text: 'It waits a day.' }] },
+    const board = (text: string) => {
+      const parsed = parseBoard(text)
+      if (!parsed.ok) throw new Error('The fixture board is not valid.')
+      return parsed.board
     }
+    const before = board(refundRaw)
+    const now = board(
+      JSON.stringify({
+        ...before,
+        revision: 2,
+        title: 'Refund approval, revision 2',
+        responses: { respondsTo: 'feedback-1', items: [{ feedbackId: 'note-kept01', status: 'answered', text: 'It waits a day.' }] },
+      }),
+    )
     const part = before.components[0]!.id
     const copy: Layer = {
       ...withNotes(noteOf('Kept by the server', 'note-kept01')),
       positions: { [part]: { x: 1234, y: 567 } },
       placed: { [part]: { x: 1234, y: 567, width: 240, height: 120 } },
-      laidOut: layoutStamp(now as unknown as Parameters<typeof layoutStamp>[0]),
-      reviewed: before as unknown as Layer['reviewed'],
+      laidOut: layoutStamp(now),
+      reviewed: before,
     }
     const folder = withCopies([here], { [here.id]: serializeLayer(copy) }, { [FILES.board]: JSON.stringify(now) })
     const access = memoryFolderAccess(folder)
@@ -2178,7 +2186,7 @@ describe('notes from a safety copy', () => {
     const notice = await screen.findByRole('status', { name: 'Notice' })
     fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
     await waitFor(() => expect(mine(folder)).toEqual(['Kept by the server']))
-    const written = JSON.parse(folder.files.get(FILES.layer)!.text) as Layer & { reviewed?: { revision: number } }
+    const written = JSON.parse(folder.files.get(FILES.layer)!.text) as Layer
     expect(written.positions[part]).toEqual({ x: 1234, y: 567 })
     expect(written.placed?.[part]).toEqual({ x: 1234, y: 567, width: 240, height: 120 })
     expect(written.reviewed?.revision).toBe(1)
