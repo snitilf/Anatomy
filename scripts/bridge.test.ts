@@ -1997,12 +1997,13 @@ describe('safety copies', () => {
     const [old, written, merged] = [note('old words'), note('the words that the user wrote for an hour'), note('what the page keeps of both')]
     expect((await s.put('layer.json', old, { 'x-anatomy-if-version': 'none' })).status).toBe(204)
     expect((await s.put('layer.json', written, { 'x-anatomy-if-version': sha(old) })).status).toBe(204)
-    expect(await s.list()).toHaveLength(1)
+    // The latest copy, and the first one that was replaced. A dated copy waits for 10 minutes after that.
+    expect(await s.list()).toHaveLength(2)
     // A checkout puts the first text back, and the page writes what it makes of both.
     writeFileSync(join(s.dir, '.anatomy', 'layer.json'), old)
     expect((await s.put('layer.json', merged, { 'x-anatomy-if-version': sha(old) })).status).toBe(204)
     const found = await Promise.all((await s.list()).map(async (copy) => (await s.copy(copy.id as string)).text))
-    expect(found.toSorted()).toEqual([written, merged].toSorted())
+    expect(found.toSorted()).toEqual([old, written, merged].toSorted())
   })
 
   it('makes no dated copy of ordinary saves that only change words', async () => {

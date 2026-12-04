@@ -304,26 +304,28 @@ describe('dated copies', () => {
     const worded = (text: string) => layer({ notes: [{ id: 'note-aaaaaa', text }] })
     await s.keep(worded('first'))
     s.at.now += 1000
-    await s.keep(worded('the words that the user wrote for an hour'))
-    expect(s.dated()).toEqual([])
-    // Another program put the first text back, and the next save replaces it.
-    s.at.now += 1000
-    await s.keep(worded('what the page keeps of both'), s.root, versionOf(worded('first')))
+    await s.keep(worded('second'))
+    // The first dated copy has no spacing to wait for.
     expect(s.dated()).toHaveLength(1)
-    expect(s.texts()).toEqual([worded('the words that the user wrote for an hour'), worded('what the page keeps of both')])
+    // Another program put the first text back, and the next save replaces it. The last copy is kept inside the spacing.
+    s.at.now += 1000
+    await s.keep(worded('the words that the user wrote for an hour'), s.root, versionOf(worded('first')))
+    expect(s.texts()).toEqual([worded('first'), worded('second'), worded('the words that the user wrote for an hour')])
     // The file was the last copy: it waits for the spacing again.
     s.at.now += 1000
-    await s.keep(worded('more words'), s.root, versionOf(worded('what the page keeps of both')))
-    expect(s.dated()).toHaveLength(1)
+    await s.keep(worded('more words'), s.root, versionOf(worded('the words that the user wrote for an hour')))
+    expect(s.texts()).toEqual([worded('first'), worded('second'), worded('more words')])
   })
 
   it('come at once when the save finds no file where the last copy was', async () => {
     const s = setup()
-    await s.keep(NOTED)
+    const [a, b, c] = ['note-aaaaaa', 'note-bbbbbb', 'note-cccccc'].map((id) => layer({ notes: withIds(id) }))
+    await s.keep(a!)
     s.at.now += 1000
-    await s.keep(layer({ notes: withIds('note-aaaaaa', 'note-bbbbbb') }), s.root, null)
-    expect(s.texts()).toEqual([NOTED, layer({ notes: withIds('note-aaaaaa', 'note-bbbbbb') })])
-    expect(s.dated()).toHaveLength(1)
+    await s.keep(b!)
+    s.at.now += 1000
+    await s.keep(c!, s.root, null)
+    expect(s.texts()).toEqual([a, b, c])
   })
 
   it('keep the spacing after a restart of the server', async () => {

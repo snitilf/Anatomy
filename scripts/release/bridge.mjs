@@ -514,11 +514,11 @@ export function createBridge({ tickets, copies } = {}) {
     let copied = Promise.resolve()
     const queue = await queueOf(root, parsed)
     /** Where `writeInTurn` puts the line of the layer that it wrote. */
-    const told = isLayer(parsed) ? { key: queue, id: undefined } : undefined
+    const told = isLayer(parsed) ? { key: queue, id: undefined, replaced: undefined } : undefined
     await inTurn(queue, async () => {
       const realRoot = await writeInTurn(root, parsed, bytes, version, ifVersion, told)
       // Called in the turn, so the copies come in the order of the writes. Nothing waits for one before the answer.
-      if (name === 'layer.json' || parsed.kind === 'parked') copied = keepCopy(realRoot, bytes)
+      if (name === 'layer.json' || parsed.kind === 'parked') copied = keepCopy(realRoot, bytes, told?.replaced)
     })
     send(res, 204, { [VERSION_HEADER]: version, ...(told?.id ? { [LINE_HEADER]: told.id } : {}) })
     // The request is done when its copy is, so a server that stops waits for it like for a save.
@@ -526,9 +526,9 @@ export function createBridge({ tickets, copies } = {}) {
   }
 
   /** A copy that fails never fails the save. */
-  async function keepCopy(realRoot, bytes) {
+  async function keepCopy(realRoot, bytes, replaced) {
     try {
-      await copies?.keep(realRoot, bytes)
+      await copies?.keep(realRoot, bytes, replaced)
     } catch {
       // The store logs it.
     }
@@ -542,6 +542,8 @@ export function createBridge({ tickets, copies } = {}) {
     const found = before ? await versionAt(before.file) : null
     // A write that names no version finds the file too, so a text that another program put there is never taken for the server's.
     const line = told && observeLine(told.key, found)
+    // What the write replaces, for the copy of the server: it checks whether that is the last one that it kept.
+    if (told) told.replaced = found
     if (isCopy) {
       // A copy is written once. One that is there already is done, and an empty one is left of a crash.
       if (found === version) return undefined
