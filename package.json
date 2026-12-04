@@ -1,7 +1,7 @@
 {
   "name": "anatomy",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A local browser app that turns a plan, feature, or project into a map you can explore, question, and mark up.",
   "author": "Filip Snitil",
   "license": "MIT",
