@@ -532,7 +532,13 @@ Before a board file, a folder, a board of this browser, an example or the start 
 The last check is in the same step as the switch, and a change after it starts the save and the reading of the layer file again.
 When the save fails again, or takes longer than a second, a dialog asks: stay, download a copy, or leave without saving.
 The dialog closes by itself when the save works.
+After "leave without saving", a save of the board that left can still finish and be written.
+When it fails, the next board shows no failure and no Try again, and that save is never tried again.
+Each save notes how many times the user had left without saving when it was handed to the queue, and that count tells whether its failure belongs to the board that is open.
+The count is read once the failure is known, so leaving while the page asks whether the folder is gone counts too.
+A board file whose notes differ from this browser leaves the board when the user picks which notes to use.
 A board with another ID that the agent writes waits instead, until the notes of the open board are saved.
+It also waits while an open that the user asked for saves what is open or asks, so the click and the answer still count.
 
 An editor (`NoteEditor`, `SavedField`, and the editor on the map) compares with the words it opened with, through `src/app/otherWindow.ts`.
 With nothing typed it writes nothing.
