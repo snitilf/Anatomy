@@ -61,7 +61,7 @@ describe('README.md', () => {
     const pinned: Record<string, string> = { ...pkg['dependencies'], ...pkg['devDependencies'] }
     const rows = [...readme.matchAll(/^\| `([^`]+)` \| ([^ |]+) \|/gm)].filter((m) => pinned[m[1] ?? ''] !== undefined)
     expect(rows.length).toBeGreaterThan(10)
-    for (const [, name = '', version] of rows) expect(version, `${name} in README.md`).toBe(pinned[name]?.replace(/^[\^~]/, ''))
+    for (const [, name = '', version] of rows) expect(version, `${name} in README.md`).toBe(pinned[name])
   })
 
   describe('the picture under the tagline', () => {
