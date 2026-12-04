@@ -1979,6 +1979,42 @@ describe('a layer file that somebody else writes', () => {
       expect(onPage('Kept in the page')).not.toBeNull()
     })
 
+    it('keeps the notes this browser holds for the board when its file opens over its folder', async () => {
+      const { openStore } = await import('../workspace/db')
+      const store = await openStore()
+      const board = JSON.parse(refundRaw) as Parameters<typeof store.saveBoard>[0]
+      await store.saveBoard(board)
+      await store.saveLayer({ ...NOTHING, notes: [noteOf('In this browser', 'note-bbbbbb')] })
+      store.close()
+      const { folder } = await page()
+      await addNote('In the folder')
+      await waitFor(() => expect(mine(folder)).toEqual(['In the folder']))
+      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      await waitFor(() => expect(onPage('In this browser')).not.toBeNull())
+      await saved()
+      expect(question()).toBeNull()
+      const after = await openStore()
+      const kept = (await after.loadBoard(board.id))?.layer as Layer | undefined
+      after.close()
+      expect(kept?.notes.map((n) => n.text)).toEqual(['In this browser'])
+      expect(mine(folder)).toEqual(['In the folder'])
+    })
+
+    it('asks before it leaves folder notes that cannot be saved for the notes this browser holds', async () => {
+      const { openStore } = await import('../workspace/db')
+      const store = await openStore()
+      await store.saveBoard(JSON.parse(refundRaw) as Parameters<typeof store.saveBoard>[0])
+      await store.saveLayer({ ...NOTHING, notes: [noteOf('In this browser', 'note-bbbbbb')] })
+      store.close()
+      const there = await failing()
+      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      await waitFor(() => expect(question()).not.toBeNull(), { timeout: 3000 })
+      answer('Stay')
+      expect(onPage('Kept in the page')).not.toBeNull()
+      there.heal()
+      await waitFor(() => expect(mine(there.folder)).toEqual(['Kept in the page']))
+    })
+
     it('does not ask when there is no work of the user', async () => {
       const folder = repo()
       const working = folder.write.bind(folder)
