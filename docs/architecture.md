@@ -653,10 +653,11 @@ A `403 forbidden` for a link gets its own message: "Anatomy cannot use that file
 The server of the `anatomy` command keeps safety copies of every layer that it writes, outside the project (ADR 0013).
 After `git clean -fdx`, or in a fresh clone or worktree, a board can open with no notes, although the copies hold some.
 When a board opens through the bridge and its layer has no work of the user, the page asks for the copies of that board.
+It does not ask when `layer.json` cannot be read, because the page does not replace that file, so notes brought back could not be saved.
 The code is `src/app/safetyCopies.ts`, which loads only then.
 
 - The page reads the copies in this order: the copies of this folder, newest first, then the copies of other folders with the same board, newest first.
-  It reads at most 6.
+  It reads at most 6, and none that the server says is over the size limit of a layer.
 - A copy is data.
   The page parses it as JSON and checks it with `readLayer` for the open board, like a layer file.
   A copy that is not valid, is of another board, or holds no work of the user is not offered, and the next one is read.
@@ -664,8 +665,12 @@ The code is `src/app/safetyCopies.ts`, which loads only then.
   A copy of this folder says when it was saved, with "Bring them back".
   A copy of another folder names that folder, with "Copy them here".
   The path is shown as text, without control characters or direction marks.
-- The action merges the copy into the open layer with the `layerMerged` action and no base, and the normal save writes the result.
+- The action first opens the copy on the board as a layer file would open: the agent's answers in this revision go next to the items, and the places and the revision the reader last reviewed are carried to this board.
+- It then merges that into the open layer with the `layerMerged` action.
+  The base is the layer the board opened with, so what the user did not change since comes from the copy, places included.
+  The normal save writes the result.
   So nothing that is in the layer is replaced, and a note that the user wrote meanwhile stays.
+- A copy that cannot be merged, because the result would be over a limit or the same items changed on both sides, is kept as `kept/copy.<id>.json` by a save that starts at once, with notice N4.
 - When the user writes something before the offer is ready, there is no offer.
   When anything else opens meanwhile, the offer is dropped.
 - Dismiss keeps the offer away for that board and folder in this tab (`sessionStorage`, key `anatomy:copies-dismissed`).
