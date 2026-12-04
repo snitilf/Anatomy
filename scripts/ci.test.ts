@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseSync } from 'vite'
+import { parseSync, resolveConfig } from 'vite'
 import { describe, expect, it } from 'vitest'
 
 const root = process.cwd()
@@ -324,6 +324,35 @@ function walk(node: unknown, visit: (node: Node) => void): void {
   visit(node)
   for (const [key, child] of Object.entries(node)) if (key !== 'parent' && typeof child === 'object') walk(child, visit)
 }
+
+describe('the TypeScript setup', () => {
+  it('keeps every strict flag on in the app and the Node configs, so none is weakened without a failing test', () => {
+    for (const file of ['tsconfig.app.json', 'tsconfig.node.json']) {
+      const text = readFileSync(join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+      const options = (JSON.parse(text) as { compilerOptions: Record<string, unknown> }).compilerOptions
+      for (const flag of [
+        'strict',
+        'noUncheckedIndexedAccess',
+        'exactOptionalPropertyTypes',
+        'erasableSyntaxOnly',
+        'verbatimModuleSyntax',
+        'noUnusedLocals',
+        'noUnusedParameters',
+        'noFallthroughCasesInSwitch',
+      ]) {
+        expect(options[flag], `${file} ${flag}`).toBe(true)
+      }
+    }
+  })
+})
+
+describe('the dev and preview servers', () => {
+  it('listen on the loopback address only', async () => {
+    const config = await resolveConfig({ configFile: 'vite.config.ts', logLevel: 'silent' }, 'serve', 'development')
+    expect(config.server.host).toBe('127.0.0.1')
+    expect(config.preview.host).toBe('127.0.0.1')
+  })
+})
 
 describe('the lint setup', () => {
   /** `.oxlintrc.json` allows comments, so the ones that sit on a line of their own are dropped before it is read as JSON. */

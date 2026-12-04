@@ -12,7 +12,8 @@
     "react/no-danger": "error",
     // Types: no `any`, no silenced compiler, no `!` (use `must` from src/util/must.ts), imports of types are `import type`.
     "typescript/no-explicit-any": "error",
-    "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true, "ts-check": false, "minimumDescriptionLength": 10 }],
+    // A @ts-expect-error belongs only in test setup, under src/test/ (see the override), with its reason.
+    "typescript/ban-ts-comment": ["error", { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true, "ts-check": false }],
     "typescript/no-non-null-assertion": "error",
     "typescript/consistent-type-imports": "error",
     "typescript/no-floating-promises": "error",
@@ -56,6 +57,15 @@
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
   },
   "overrides": [
+    {
+      "files": ["src/test/**"],
+      "rules": {
+        "typescript/ban-ts-comment": [
+          "error",
+          { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true, "ts-check": false, "minimumDescriptionLength": 10 }
+        ]
+      }
+    },
     { "files": ["bin/**", "scripts/**", "eval/**", "e2e/**", ".github/scripts/**"], "rules": { "no-console": "off" } },
     // React Flow says node and edge, and those words stay in the two folders that draw with it (CONTRIBUTING.md).
     // Raw HTML, camera moves outside the camera, requests, and browser sniffing. Each named exception is a disable comment with its reason.
