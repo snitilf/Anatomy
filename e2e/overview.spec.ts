@@ -429,6 +429,21 @@ test('a section is lit once its heading has passed the line near the top, and no
   await expect.poll(async () => await lit(page).getAttribute('data-rail')).not.toBe('parts')
 })
 
+test('when a filter takes the lit section away, the mark moves to a section that is still on the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'e2e/fixtures/one-part.board.json')
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  await expect(lit(page)).toHaveCount(1)
+  await page.keyboard.press('/')
+  await page.keyboard.type('zzzz-nothing')
+  await expect(overview.locator('[data-section="parts"]')).toHaveCount(0)
+  // The page is too short to scroll, so only the change of the sections can move the mark.
+  await expect(lit(page)).toHaveCount(1)
+  const id = await lit(page).getAttribute('data-rail')
+  await expect(overview.locator(`[data-section="${id}"]`)).toHaveCount(1)
+})
+
 test('a jump to a section lights only that section on the way, not each one it passes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 700 })
   await open(page, 'e2e/fixtures/sixty-parts.board.json')

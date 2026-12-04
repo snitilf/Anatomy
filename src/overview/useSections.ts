@@ -157,6 +157,17 @@ export function useSections(root: RefObject<HTMLElement | null>, boardId: string
     }
   }, [root, compute, record, restore, boardId])
 
+  // A filter or a change of the board can take the lit section off the page without moving anything. The mark follows the sections.
+  const drawn = useRef('')
+  useEffect(() => {
+    const r = root.current
+    if (!r) return
+    const now = [...r.querySelectorAll<HTMLElement>('[data-section]')].map((el) => el.dataset['section']).join(' ')
+    if (now === drawn.current) return
+    drawn.current = now
+    compute()
+  })
+
   const scrollTo = useCallback(
     (el: HTMLElement, atTop = false, instant = false) => {
       const r = root.current
