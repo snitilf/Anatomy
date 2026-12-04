@@ -36,72 +36,55 @@ function make(past: readonly Layer[], future: readonly Layer[], rebases: readonl
 /** Remembers the layer before a change. A new change drops everything that could be redone. */
 export function remember(history: History, before: Layer): History {
   const cut = Math.max(0, history.past.length + 1 - HISTORY_LIMIT)
-  const past = cut > 0 ? history.past.slice(cut) : history.past
-  const rebases = history.rebases?.map((r) => ({ ...r, past: Math.max(0, r.past - cut), future: 0 }))
-  return make([...past, before], [], rebases)
-}
-
-/** A step made again for the work that came in after it. Undefined when it cannot be made. */
-function rebased(step: Layer, rebases: readonly Rebase[]): Layer | undefined {
-  let layer: Layer | undefined = step
-  for (const { from, to, merge } of rebases) {
-    if (!layer) return undefined
-    const made = merge(from, to, layer)
-    layer = made.ok ? made.layer : undefined
-  }
-  return layer
+  return make(
+    [...history.past.slice(cut), before],
+    [],
+    history.rebases?.map((r) => ({ ...r, past: r.past - cut, future: 0 })),
+  )
 }
 
 /**
- * The layer to go back to, and the history after the step. Undefined when there is nothing to undo. When the step cannot be made
- * with the work of another window, the layer stays and nothing is left to undo or redo.
+ * One step back or forward. The step is made again for the work that came in after it. When it cannot be made, the layer stays
+ * and nothing is left to undo or redo. The step that is taken is the page now, and the layer it leaves is up to date.
  */
-export function stepBack(history: History, current: Layer): { layer: Layer; history: History } | undefined {
-  const at = history.past.length - 1
-  const step = history.past[at]
-  if (!step) return undefined
-  const all = history.rebases ?? []
-  const layer = rebased(
-    step,
-    all.filter((r) => at < r.past),
-  )
+function step(history: History, current: Layer, back: boolean): { layer: Layer; history: History } | undefined {
+  const { past, future, rebases = [] } = history
+  const at = past.length - 1
+  let layer: Layer | undefined = back ? past[at] : future[0]
+  if (!layer) return undefined
+  for (const r of rebases) {
+    if (layer && (back ? at < r.past : r.future >= future.length)) {
+      const made = r.merge(r.from, r.to, layer)
+      layer = made.ok ? made.layer : undefined
+    }
+  }
   if (!layer) return { layer: current, history: emptyHistory }
-  // The step that is undone is the page now, and the layer it leaves is up to date: nothing more is made again for either.
-  const rebases = all.map((r) => ({ ...r, past: Math.min(r.past, at) }))
-  return { layer, history: make(history.past.slice(0, -1), [current, ...history.future], rebases) }
+  const next = rebases.map((r) => (back ? { ...r, past: Math.min(r.past, at) } : { ...r, future: Math.min(r.future, future.length - 1) }))
+  return { layer, history: back ? make(past.slice(0, -1), [current, ...future], next) : make([...past, current], future.slice(1), next) }
 }
 
-export function stepForward(history: History, current: Layer): { layer: Layer; history: History } | undefined {
-  const step = history.future[0]
-  if (!step) return undefined
-  const all = history.rebases ?? []
-  const later = history.future.length - 1
-  const layer = rebased(
-    step,
-    all.filter((r) => r.future > later),
-  )
-  if (!layer) return { layer: current, history: emptyHistory }
-  const rebases = all.map((r) => ({ ...r, future: Math.min(r.future, later) }))
-  return { layer, history: make([...history.past, current], history.future.slice(1), rebases) }
-}
+/** The layer to go back to, and the history after the step. Undefined when there is nothing to undo. */
+export const stepBack = (history: History, current: Layer) => step(history, current, true)
+
+export const stepForward = (history: History, current: Layer) => step(history, current, false)
 
 /**
  * Notes that the layer on the page went from `from` to `to` by the work of another window, so every step is made again for it
  * when it is undone or redone. Work that comes in again before any step is taken joins the work before it.
  */
 export function carryOver(history: History, from: Layer, to: Layer, merge: typeof mergeLayers): History {
-  const { past, future } = history
-  if (past.length === 0 && future.length === 0) return history
-  const rebases = history.rebases ?? []
-  const last = rebases[rebases.length - 1]
-  if (last && last.to === from && last.past === past.length && last.future === future.length) {
-    return make(past, future, [...rebases.slice(0, -1), { ...last, to }])
-  }
-  return make(past, future, [...rebases, { from, to, merge, past: past.length, future: future.length }])
+  const { past, future, rebases = [] } = history
+  if (past.length + future.length === 0) return history
+  const last = rebases.at(-1)
+  const joins = last?.to === from && last.past === past.length && last.future === future.length
+  return make(past, future, joins ? [...rebases.slice(0, -1), { ...last, to }] : [...rebases, { from, to, merge, past: past.length, future: future.length }])
 }
 
 /** Changes every step and the work that came in after it alike, such as when the places of removed parts go. */
 export function mapSteps(history: History, change: (layer: Layer) => Layer): History {
-  const rebases = history.rebases?.map((r) => ({ ...r, from: change(r.from), to: change(r.to) }))
-  return make(history.past.map(change), history.future.map(change), rebases)
+  return make(
+    history.past.map(change),
+    history.future.map(change),
+    history.rebases?.map((r) => ({ ...r, from: change(r.from), to: change(r.to) })),
+  )
 }
