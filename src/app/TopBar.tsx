@@ -12,7 +12,7 @@ import { OpenMenu } from './OpenMenu'
 import { SaveStatus } from './SaveStatus'
 import { SelectionTrail } from './SelectionTrail'
 import { SendMenu } from './SendMenu'
-import { SettingsMenu } from './SettingsMenu'
+import { SettingsButton } from './SettingsButton'
 import { useAppStore } from './store'
 import { Tip } from './Tip'
 import styles from './TopBar.module.css'
@@ -247,7 +247,7 @@ export function TopBar() {
               <Keyboard size={14} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </Tip>
-          <SettingsMenu className={styles.iconButton} />
+          <SettingsButton className={styles.iconButton} />
         </div>
       </div>
     </header>

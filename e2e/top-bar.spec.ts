@@ -216,6 +216,32 @@ test('the keys agree with the bar: G O and G M move the lit place, ] moves the s
   }
 })
 
+for (const how of ['pointer', 'keyboard'] as const) {
+  test(`Settings pressed by ${how} before its menu script arrives opens the menu when it does, and Escape gives the focus back`, async ({ page }) => {
+    // The menu has a script of its own that loads when the page is idle. Hold it back, so the press lands on the button that stands in.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route(/\/assets\/SettingsMenu-[^/]*\.js$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.goto('/')
+    const settings = bar(page).getByRole('button', { name: 'Settings' })
+    if (how === 'pointer') await settings.click()
+    else {
+      await settings.focus()
+      await page.keyboard.press('Enter')
+    }
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    release()
+    await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeVisible()
+    await expect(settings).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(settings).toBeFocused()
+  })
+}
+
 test('the sidebar is closed on the Overview until it is asked for, and the Map keeps its own choice', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
