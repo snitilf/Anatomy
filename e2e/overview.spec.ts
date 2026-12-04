@@ -429,9 +429,24 @@ test('a section is lit once its heading has passed the line near the top, and no
   await expect.poll(async () => await lit(page).getAttribute('data-rail')).not.toBe('parts')
 })
 
-test('when a filter takes the lit section away, the mark moves to a section that is still on the page', async ({ page }) => {
+test('when a filter takes the lit section away, the mark moves to a section that is still on the page', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'e2e/fixtures/one-part.board.json')
+  // A board of one part, made from the shortener, so the page is too short to scroll.
+  const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as {
+    components: { id: string; group?: string }[]
+    relationships: unknown[]
+    items: unknown[]
+    scenarios: unknown[]
+    groups: { id: string }[]
+  }
+  board.components = board.components.slice(0, 1)
+  board.relationships = []
+  board.items = []
+  board.scenarios = []
+  board.groups = board.groups.filter((g) => g.id === board.components[0]?.group)
+  const file = testInfo.outputPath('one-part.board.json')
+  await writeFile(file, JSON.stringify(board))
+  await open(page, file)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
   await expect(lit(page)).toHaveCount(1)
