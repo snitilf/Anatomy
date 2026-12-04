@@ -57,6 +57,70 @@
   },
   "overrides": [
     { "files": ["bin/**", "scripts/**", "eval/**", "e2e/**", ".github/scripts/**"], "rules": { "no-console": "off" } },
-    { "files": ["**/*.test.ts", "**/*.test.tsx", "src/test/**", "e2e/**"], "rules": { "typescript/no-non-null-assertion": "off", "typescript/require-array-sort-compare": "off", "react/jsx-no-constructed-context-values": "off" } }
+    // React Flow says node and edge, and those words stay in the two folders that draw with it (CONTRIBUTING.md).
+    {
+      "files": ["src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [{ "name": "@xyflow/react", "message": "React Flow stays in src/canvas and src/whiteboard." }],
+            "patterns": [{ "group": ["@xyflow/react/**"], "message": "React Flow stays in src/canvas and src/whiteboard." }]
+          }
+        ]
+      }
+    },
+    { "files": ["src/canvas/**", "src/whiteboard/**"], "rules": { "no-restricted-imports": "off" } },
+    // The pure modules hold logic without React, so the app, the anatomy tool in Node, and the tests all run them (docs/architecture.md).
+    // scripts/imports.test.ts keeps the same line between folders.
+    {
+      "files": ["src/board/**", "src/layout/**", "src/layer/**", "src/feedback/**", "src/cli/**", "src/workspace/**", "src/util/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "A pure module holds no React." },
+              { "name": "react-dom", "message": "A pure module holds no React." },
+              { "name": "zustand", "message": "A pure module reads no app state." },
+              { "name": "@xyflow/react", "message": "React Flow stays in src/canvas and src/whiteboard." }
+            ],
+            "patterns": [{ "group": ["react/**", "react-dom/**", "zustand/**", "@xyflow/react/**"], "message": "A pure module holds no React and reads no app state." }]
+          }
+        ]
+      }
+    },
+    // These also run in Node, and the layout is a function of the board alone: no window, no document, no browser storage.
+    // src/workspace keeps the browser database and the folder watcher, so it is not here.
+    {
+      "files": ["src/board/**", "src/layout/**", "src/layer/**", "src/feedback/**", "src/cli/**", "src/util/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          { "name": "window", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "document", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "navigator", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "location", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "localStorage", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "sessionStorage", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "indexedDB", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "matchMedia", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "getComputedStyle", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "innerWidth", "message": "The layout never reads the window size." },
+          { "name": "innerHeight", "message": "The layout never reads the window size." },
+          { "name": "devicePixelRatio", "message": "The layout never reads the window size." },
+          { "name": "screen", "message": "The layout never reads the window size." }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx", "src/test/**", "e2e/**"],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        "typescript/require-array-sort-compare": "off",
+        "react/jsx-no-constructed-context-values": "off",
+        "no-restricted-globals": "off"
+      }
+    }
   ]
 }
