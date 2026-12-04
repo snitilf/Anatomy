@@ -1095,6 +1095,36 @@ describe('the pairs that the redesign measured', () => {
     expect(paintedWith('src/inspector/view.module.css', '.outlineLabel {', 'color')).toBe('--fg')
     expect(readSource('src/export/boardSvg.ts')).toMatch(/wrap\(g\.label[^\n]*fill: p\.text \}/)
   })
+
+  // The name of a thing is full ink. Grey is for what describes it: a summary, a count, a section label.
+  const painted = (path: string, selector: string, property: string, token: string) =>
+    expect(paintedWith(path, selector, property), `${path}: ${selector} ${property}`).toBe(token)
+
+  it('draws the name of a part in ink on its card, on its far tile and on its far name tag', () => {
+    painted('src/canvas/CardNode.module.css', '.label {', 'color', '--fg')
+    painted('src/canvas/CardNode.module.css', ':global([data-far]) .tileName {', 'color', '--fg')
+    painted('src/canvas/CardNode.module.css', ':global([data-far]) :global(.react-flow__node:hover) .tip,', 'color', '--fg')
+  })
+
+  it('draws the name of the board and of each place in ink in the top bar', () => {
+    painted('src/app/TopBar.module.css', '.bar .name {', 'color', '--fg')
+    painted('src/app/TopBar.module.css', '.bar .tab {', 'color', '--fg')
+    painted('src/app/TopBar.module.css', '.bar .tab[aria-current]:not(:disabled) {', 'color', '--fg')
+    painted('src/app/TopBar.module.css', '.bar .last {', 'color', '--fg')
+  })
+
+  it('draws the names of groups and parts in ink in the Overview and in the sidebar, and their counts and summaries stay grey', () => {
+    const overview = 'src/overview/Overview.module.css'
+    painted(overview, '.page {', '--name-ink', '--fg')
+    painted(overview, '.head[data-group] .headName {', 'color', '--name-ink')
+    painted(overview, '.headName {', 'color', '--fg')
+    painted(overview, '.name {', 'color', '--fg')
+    painted(overview, '.headCount {', 'color', '--fg-3')
+    painted(overview, '.summary,', 'color', '--fg-2')
+    painted('src/inspector/view.module.css', '.title {', 'color', '--fg')
+    painted('src/inspector/view.module.css', '.outlineName {', 'color', '--fg')
+    painted('src/inspector/view.module.css', '.outlineCount {', 'color', '--fg-3')
+  })
 })
 
 describe('the type and the shapes', () => {
