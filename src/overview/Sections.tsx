@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowRight, Check, ChevronDown, CircleDashed, CircleHelp, GraduationCap, Lightbulb, Minus, Play, SearchX, Send, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, CircleDashed, CircleHelp, GraduationCap, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { GroupMarker } from '../app/GroupMarker'
 import { useAppStore } from '../app/store'
@@ -189,7 +189,7 @@ export function NeedsSection({ brief }: { brief: Brief }) {
           {unsent > 0 && (
             <ActionRow
               data-need="unsent"
-              lead={<Send size={14} strokeWidth={1.5} />}
+              lead={<StatusGlyph state="unsent" />}
               title={`${unsent} not sent`}
               end="Send to agent"
               onClick={() => ui.setSendOpen(true)}
@@ -394,6 +394,7 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
         {between && layer && (
           <p
             className={styles.empty}
+            data-between=""
           >{`Between ${endName(brief.base.board, layer.proposals, between.a)} and ${endName(brief.base.board, layer.proposals, between.b)}.`}</p>
         )}
         <ul className={styles.rows} {...keys.listProps('Connections')}>
