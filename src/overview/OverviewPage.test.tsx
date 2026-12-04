@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore, type AppStoreApi } from '../app/store'
-import { refundBoard } from '../layer/testBoards'
+import { claudeCodeBoard, refundBoard } from '../layer/testBoards'
 import { Shellless } from '../test/Shellless'
 import { OverviewPage } from './OverviewPage'
 import { overviewMemory, showOverviewTab } from './memory'
@@ -43,6 +43,15 @@ describe('the Overview as one document', () => {
     const nav = screen.getByRole('navigation', { name: 'Overview' })
     const parts = within(nav).getByRole('button', { name: /^Parts/ })
     expect(parts).toHaveTextContent(String(refundBoard().components.length))
+  })
+
+  it('marks a lesson row in Start here as the opener of its lesson, so focus returns to it when the lesson closes', () => {
+    const board = claudeCodeBoard()
+    const part = board.components.find((c) => c.lesson)!
+    mount(board)
+    const start = screen.getByRole('region', { name: 'Start here' })
+    const row = within(start).getByRole('button', { name: /^Approval gate/ })
+    expect(row).toHaveAttribute('data-lesson-opener', part.id)
   })
 
   it('has one tab stop for all the rows, and moves it with focus', () => {
