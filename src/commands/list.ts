@@ -752,9 +752,9 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => c.uiApi.setLineKeyOpen(true),
   },
   ...TOOLS,
-  theme('system', 'System', Monitor),
-  theme('light', 'Light', Sun),
   theme('dark', 'Dark', Moon),
+  theme('light', 'Light', Sun),
+  theme('system', 'System', Monitor),
   {
     id: 'shortcuts',
     group: 'Help',

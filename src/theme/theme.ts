@@ -7,12 +7,13 @@ export type Theme = 'light' | 'dark'
 export const THEME_KEY = 'anatomy:theme'
 const DARK = '(prefers-color-scheme: dark)'
 
+/** With no stored choice, or one that cannot be read, the page opens in dark. System is a choice of its own, stored as `system`. */
 function readMode(): ThemeMode {
   try {
     const stored = window.localStorage.getItem(THEME_KEY)
-    return stored === 'light' || stored === 'dark' ? stored : 'system'
+    return stored === 'light' || stored === 'system' ? stored : 'dark'
   } catch {
-    return 'system'
+    return 'dark'
   }
 }
 
@@ -20,7 +21,7 @@ function systemTheme(): Theme {
   return typeof window.matchMedia === 'function' && window.matchMedia(DARK).matches ? 'dark' : 'light'
 }
 
-let mode: ThemeMode = typeof window === 'undefined' ? 'system' : readMode()
+let mode: ThemeMode = typeof window === 'undefined' ? 'dark' : readMode()
 const listeners = new Set<() => void>()
 
 function resolve(): Theme {
@@ -75,22 +76,21 @@ export function getThemeMode(): ThemeMode {
 export function setThemeMode(next: ThemeMode) {
   mode = next
   try {
-    if (next === 'system') window.localStorage.removeItem(THEME_KEY)
-    else window.localStorage.setItem(THEME_KEY, next)
+    window.localStorage.setItem(THEME_KEY, next)
   } catch {
     // Without storage the choice lasts until the page closes.
   }
   notify()
 }
 
-/** The chosen mode: system, light, or dark. */
+/** The chosen mode: dark, light, or system. */
 export function useThemeMode(): ThemeMode {
-  return useSyncExternalStore(subscribe, getThemeMode, () => 'system')
+  return useSyncExternalStore(subscribe, getThemeMode, () => 'dark')
 }
 
 /** The theme in use now, with the system setting resolved. */
 export function useTheme(): Theme {
-  return useSyncExternalStore(subscribe, resolve, () => 'light')
+  return useSyncExternalStore(subscribe, resolve, () => 'dark')
 }
 
 /** Brings `data-theme` in line with the stored choice. The script `public/theme.js` has usually done it already. */

@@ -8,7 +8,7 @@ import { Kbd } from './Kbd'
 import menu from './menu.module.css'
 import { Tip } from './Tip'
 
-const MODES: readonly ThemeMode[] = ['system', 'light', 'dark']
+const MODES: readonly ThemeMode[] = ['dark', 'light', 'system']
 
 function ThemeItem({ mode }: { mode: ThemeMode }) {
   const command = useCommand(`theme.${mode}`)
