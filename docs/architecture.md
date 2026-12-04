@@ -260,8 +260,10 @@ Every change to the layer is one step: a drop of one or more cards, a run of arr
 Selection, tool, theme, camera, and walkthroughs are not part of the history.
 Opening a revision and sending feedback are barriers, so nothing before them can be undone.
 A merge with the notes of another window is no step.
-It makes every step again on top of the merged layer (`takeMerged` in `src/app/state.ts`), so an undo takes back only what this page did.
-When a step cannot be made again, the history starts new.
+Each step is made again on top of the merged layer, so an undo takes back only what this page did.
+`carryOver` in `src/app/history.ts` notes the merge, and a step is made again only when it is undone or redone, so work that comes in costs one merge and not one for each step.
+Work that comes in again before the page changes joins the work before it.
+When a step cannot be made again, the undo or redo changes nothing and the history starts new.
 
 Cmd or Ctrl with Z undoes.
 Cmd or Ctrl with Shift and Z redoes, and so does Ctrl+Y.
@@ -545,7 +547,12 @@ A save follows only when the page then holds something that the file does not.
 A change that waited to be saved was made before, so what waits is the merged layer.
 A file that is gone is written again by the next save, and then nothing counts as deleted.
 A file of another board, a file that cannot be read, and a file with fields of a later version are left to the next save.
+In both cases nothing writes the file at once, because `git stash -u` takes the file and gives it back later.
+When the page holds notes, its save line says "Not saved", and opening something else saves them first: the save parks them when the file holds another board.
+A file that comes back with the notes of the page makes the page saved again.
+Before the page opens another board of the same folder, it reads `layer.json` once more, because a checkout can write the layer of that board before the page looked.
 The rules above also settle what an earlier save could not read or write.
+While writes of the page fail, such as in a read-only folder, the page still takes in a version that another window wrote, merged from the base that the save would use.
 
 What comes in is calm.
 `share` in `src/layer/share.ts` keeps every part of the layer that did not change as the same object, so only what changed is drawn again.

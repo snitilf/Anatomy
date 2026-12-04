@@ -974,8 +974,10 @@ describe('a layer file that somebody else writes', () => {
       await looked(300)
       expect(onPage('From the other window')).not.toBeNull()
       expect(onPage('Kept in the page')).not.toBeNull()
-      // The page still says that its own note is not saved.
-      expect(screen.getByRole('alert')).toHaveTextContent('Not saved')
+      // The page tries again with both, and still says that its own note is not saved.
+      await looked(2000)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Not saved')
+      expect(onPage('From the other window')).not.toBeNull()
     } finally {
       vi.useRealTimers()
     }

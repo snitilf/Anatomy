@@ -521,6 +521,24 @@ describe('reducer: a layer that a save merged', () => {
     expect(texts(back)).toEqual(['one', 'two'])
   })
 
+  it('does not bring back by undo a note of the other window that this page deleted since', () => {
+    const state = run(start(), move(10))
+    const first = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: changed(state.layer!, noteOf('note-one', 'one')) })
+    const deleted = run(first, { type: 'noteDeleted', id: 'note-one' }, move(20))
+    expect(texts(run(deleted, { type: 'undo' }))).toEqual(['v1'])
+    expect(texts(run(deleted, { type: 'undo' }, { type: 'undo' }))).toEqual(['v1', 'one'])
+    // Nor by redo.
+    expect(texts(run(first, { type: 'noteDeleted', id: 'note-one' }, { type: 'undo' }, { type: 'redo' }))).toEqual(['v1'])
+    // So it is when the oldest steps fall off the end of the history.
+    const full = run(start(), ...Array.from({ length: HISTORY_LIMIT }, (_, i) => move(i + 1)))
+    const merged = reducer(full, { type: 'layerMerged', merge, base: full.layer, theirs: changed(full.layer!, noteOf('note-one', 'one')) })
+    const after = run(merged, { type: 'noteDeleted', id: 'note-one' }, move(500))
+    expect(after.history.past).toHaveLength(HISTORY_LIMIT)
+    expect(texts(run(after, { type: 'undo' }))).toEqual(['v1'])
+    expect(texts(run(after, { type: 'undo' }, { type: 'undo' }))).toEqual(['v1', 'one'])
+    expect(texts(run(after, { type: 'undo' }, { type: 'undo' }, { type: 'undo' }))).toEqual(['v1', 'one'])
+  })
+
   it('makes each step again for the work that came in after it, and for no work before it', () => {
     const state = run(start(), move(10))
     const first = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: changed(state.layer!, noteOf('note-one', 'one')) })

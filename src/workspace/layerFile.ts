@@ -216,6 +216,11 @@ function settled(base: Layer, mine: Layer, tried: readonly { layer: Layer }[]): 
   }
 }
 
+/** What the page and a version that another window wrote share, as the save merges them, also while writes of the page had no answer. */
+export function sharedBase(state: LayerFileState, mine: Layer): Layer | undefined {
+  return state.base && state.tried ? settled(state.base, mine, state.tried) : state.base
+}
+
 /** Keeps a text under a name that is made from it, so the same text is kept once. */
 async function keep(folder: Folder, text: string): Promise<CopyFile> {
   const name = copyFile(await versionOfText(text))
