@@ -72,6 +72,7 @@ const fileVersion = z
   .regex(/^[0-9a-f]{64}$/)
   .transform((text) => text as FileVersion)
 /** One entry of the list of safety copies. An entry of another shape is left out. */
+// oxlint-disable-next-line no-restricted-properties -- a server of a later version may tell more about a copy, and the page reads only these fields
 const listedCopy = z.object({
   id: z.string().regex(/^[0-9a-f]{32}$/),
   folder: z.string(),
