@@ -618,6 +618,33 @@ for (const win of WINDOWS) {
       await card(page, 'tools').click()
       await rested(page)
       await viewStill(page)
+      // Drag the map right until a label runs under the drawer while a long stretch of its line still shows left of it, whatever the layout put there.
+      const shift = await page.evaluate(() => {
+        const left = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
+        const labels = [...document.querySelectorAll<HTMLElement>('[data-label][data-edge]')].map((l) => {
+          const path = document.querySelector<SVGPathElement>(`g[data-edge="${l.dataset.edge}"] .react-flow__edge-path`)!
+          const toScreen = path.getScreenCTM()!
+          let from = Infinity
+          for (let at = 0; at <= path.getTotalLength(); at += 4) from = Math.min(from, path.getPointAtLength(at).matrixTransform(toScreen).x)
+          return { right: l.getBoundingClientRect().right, from }
+        })
+        // A line that starts at least 120px left of the end of its label keeps a stretch in view once the label is 24px under the drawer.
+        const usable = labels.filter((l) => l.right - l.from >= 120)
+        if (usable.some((l) => l.right > left && l.from < left - 80)) return 0
+        const right = Math.max(...usable.filter((l) => l.right <= left).map((l) => l.right))
+        return Number.isFinite(right) ? Math.ceil(left - right) + 24 : 0
+      })
+      if (shift > 0) {
+        const at = await emptyPoint(page, 'left')
+        if (!at) throw new Error('no empty point on the map')
+        await page.mouse.move(at.x, at.y)
+        await page.mouse.down()
+        await page.mouse.move(at.x + shift / 2, at.y, { steps: 4 })
+        await page.mouse.move(at.x + shift, at.y, { steps: 4 })
+        await page.mouse.up()
+        await expect(drawer(page)).toBeVisible()
+        await viewStill(page)
+      }
       // A point on a line whose label lies under the drawer, on the part of the line that shows.
       const spot = await page.evaluate(() => {
         const left = document.querySelector('aside[data-drawer]')!.getBoundingClientRect().left
