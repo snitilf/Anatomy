@@ -23,6 +23,7 @@ import {
 /*
  * Random histories of three windows of one folder, with a program outside Anatomy that puts an older layer.json back now and then.
  * A note that a user did not take away must be on a page, in the file, or in a kept copy at every moment, and the windows must agree in the end.
+ * So must the place and the size that a user gave a card, until a user moves or resizes that card again or tidies the layout.
  */
 setUpWindows()
 
@@ -52,6 +53,15 @@ const totals = new Map<string, { seeds: number; copies: number; most: number }>(
 const STEPS = 40
 const OUTSIDE = /^Another program changed layer\.json\. Your notes from before are kept as (kept\/copy\.[0-9a-f]{16}\.json)\.$/
 
+/** Where the users put the cards, and how large they made them: one text for each card and value. */
+const layoutOf = (layer: Layer | undefined): Set<string> =>
+  new Set([
+    ...Object.entries(layer?.positions ?? {}).map(([id, { x, y }]) => `at ${id} ${x} ${y}`),
+    ...Object.entries(layer?.sizes ?? {}).map(([id, { width, height }]) => `size ${id} ${width} ${height}`),
+  ])
+/** The work of the users that a history follows. */
+const workOf = (layer: Layer | undefined): Set<string> => new Set([...textsOf(layer), ...layoutOf(layer)])
+
 /** One history of two windows. Throws when a note is lost, when the windows do not agree in the end, or when they do not stop writing. */
 async function play(seed: number) {
   const next = random(seed)
@@ -72,7 +82,7 @@ async function play(seed: number) {
 
   const held = () => {
     const out = new Set<string>()
-    const add = (layer: Layer | undefined) => textsOf(layer).forEach((t) => out.add(t))
+    const add = (layer: Layer | undefined) => workOf(layer).forEach((t) => out.add(t))
     for (const [name, file] of d.disk.files) if (name === FILES.layer || name.startsWith('kept/copy.')) add(JSON.parse(file.text) as Layer)
     for (const w of windows) {
       add(w.store.getState().layer)
@@ -87,10 +97,20 @@ async function play(seed: number) {
   }
   const acts = (i: number, action: Parameters<Window['do']>[0]) => {
     const w = windows[i]!
-    const before = textsOf(w.store.getState().layer)
+    const before = workOf(w.store.getState().layer)
     w.do(action)
-    const after = textsOf(w.store.getState().layer)
-    for (const t of after) if (!written.has(t)) written.set(t, i)
+    const after = workOf(w.store.getState().layer)
+    for (const t of after) {
+      if (!written.has(t)) written.set(t, i)
+      // A place or a size that a user gives a card again is the user's work again.
+      else if (!before.has(t) && !textsOf(w.store.getState().layer).has(t)) takenAway.delete(t)
+    }
+    // A user who moves or resizes a card takes away every place or size that any window gave it before, also one that this window
+    // never saw: two windows that move one card keep the move of one of them, and the merge makes no copy of the other.
+    const changed = Object.keys(action.type === 'cardsMoved' ? action.positions : {}).map((id) => `at ${id} `)
+    if (action.type === 'cardResized') changed.push(`size ${action.id} `)
+    if (action.type === 'layoutTidied') changed.push('at ', 'size ')
+    for (const t of written.keys()) if (!after.has(t) && changed.some((start) => t.startsWith(start))) takenAway.add(t)
     for (const t of before) {
       if (after.has(t)) continue
       takenAway.add(t)
@@ -161,7 +181,7 @@ async function play(seed: number) {
       const older = one(d.writes)
       if (older) {
         await d.disk.write(FILES.layer, older)
-        const onPages = new Set(windows.flatMap((x) => [...textsOf(x.layer())]))
+        const onPages = new Set(windows.flatMap((x) => [...workOf(x.layer())]))
         const there = held()
         // What no page knew, and only the file held, is gone with the file.
         for (const t of written.keys()) if (!onPages.has(t) && !there.has(t)) takenAway.add(t)
