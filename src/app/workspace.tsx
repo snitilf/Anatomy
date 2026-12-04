@@ -246,6 +246,14 @@ export function WorkspaceProvider({
   const queueRef = useRef<SaveQueue<Job> | undefined>(undefined)
   const saving = useRef(false)
   /**
+   * Counts the times the user left work without saving. Each save notes the count when it is handed to the queue, so a save with
+   * a lower count is for work that was left: it is still written when it can be, but its failure is not said and not tried again.
+   */
+  const left = useRef(0)
+  const leftCount = useRef(new WeakMap<Job, number>())
+  /** The generation of an open that the user asked for, while it saves what is open or asks. A board from the folder waits for it. */
+  const userFree = useRef<number | undefined>(undefined)
+  /**
    * Puts the work of another window on the page. Returns the layer when it is what the file holds. Otherwise it is saved. A job
    * that waits was made before, and reads as if the user had deleted what came in. It must not be written.
    */
@@ -331,16 +339,25 @@ export function WorkspaceProvider({
   const statusRef = useRef<SaveStatus>('idle')
   useEffect(() => {
     // A save into a folder that is gone says so, instead of "could not write".
-    const queue = createSaveQueue<Job>(async (job) => {
+    const saves = createSaveQueue<Job>(async (job) => {
       saving.current = true
       try {
         await write(job)
       } catch (error) {
+        // The user said to leave without it. Its failure is not the failure of what is open now.
+        if ((leftCount.current.get(job) ?? left.current) < left.current) return
         throw job.sink.kind === 'folder' ? await saveFailure(job.sink.folder, error) : error
       } finally {
         saving.current = false
       }
     })
+    const queue: SaveQueue<Job> = {
+      ...saves,
+      schedule(job) {
+        leftCount.current.set(job, left.current)
+        saves.schedule(job)
+      },
+    }
     queueRef.current = queue
     const off = queue.onStatus((status) => {
       setQueueStatus(status)
@@ -447,6 +464,14 @@ export function WorkspaceProvider({
         return answer
       }
       const free = async (): Promise<boolean> => {
+        if (!wait) userFree.current = gen
+        try {
+          return await freeing()
+        } finally {
+          if (userFree.current === gen) userFree.current = undefined
+        }
+      }
+      const freeing = async (): Promise<boolean> => {
         while (!clear()) {
           await Promise.race([saveOpen(), new Promise((resolve) => setTimeout(resolve, SLOW_SAVE_MS))])
           if (gen !== generation.current) return false
@@ -464,9 +489,11 @@ export function WorkspaceProvider({
         }
         return true
       }
-      /** A save that failed for the board that goes is not the failure of the next one. */
+      /** What the user chose to leave is still written when it can be. A save of it that fails is not the failure of the next board. */
       const go = () => {
-        if (!givenUp || typeof statusRef.current !== 'object') return
+        if (!givenUp) return
+        left.current++
+        if (typeof statusRef.current !== 'object') return
         queueRef.current?.cancel()
         statusRef.current = 'idle'
         setQueueStatus('idle')
@@ -836,9 +863,12 @@ export function WorkspaceProvider({
     [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, offerCopies, refreshRecent, saveLog, stopWatch, switchSink, takeIn],
   )
 
-  // A board that arrives while the user is asked waits for the answer, so the answer still counts.
+  // A board that arrives while an open of the user saves what is open, or asks, waits for it, so the click and the answer still count.
   useEffect(() => {
-    openFolderLater.current = leaving ? async (target) => void (pendingOpen.current = target) : openFolderNow
+    openFolderLater.current = async (target, options) => {
+      if (leaving || userFree.current === generation.current) pendingOpen.current = target
+      else await openFolderNow(target, options)
+    }
   }, [leaving, openFolderNow])
 
   const shutdown = useCallback(() => {
