@@ -113,6 +113,7 @@ function ActionRow({
   onClick: () => void
   'data-start'?: string
   'data-need'?: string
+  'data-lesson-opener'?: string | undefined
 }) {
   return (
     <li className={styles.item}>
@@ -232,6 +233,8 @@ export function StartSection({ brief }: { brief: Brief }) {
             <ActionRow
               key={e.key}
               data-start={e.key}
+              // A lesson returns focus to the row that opened it when it closes.
+              data-lesson-opener={e.kind === 'walk' ? undefined : e.partId}
               lead={e.kind === 'walk' ? <Play size={12} strokeWidth={1.5} fill="currentColor" /> : <GraduationCap size={14} strokeWidth={1.5} />}
               title={e.title}
               hint={[e.title, e.says].filter(Boolean).join('. ')}

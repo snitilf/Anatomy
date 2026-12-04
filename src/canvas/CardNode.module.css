@@ -160,7 +160,7 @@
  * Where a walkthrough starts: a small outlined circle with a play shape, inside a corner of the card, in the ink of the other
  * icons (`--fg-3`). It is a shape and a border, so it reads without color, and it takes its border and glyph from the text color
  * when the system forces colors. It sits inside the card, so it dims and lifts with it. The corner is the first of the top right, the
- * top left, and the bottom left that no line label covers (`startCorner`), so a label that lands on the card never covers it. Never the
+ * bottom left, and the top left that no line label covers (`startCorner`), so a label that lands on the card never covers it. Never the
  * bottom right: the resize control sits there and would cover the mark and its tooltip (D247).
  * Like a label it holds its size on screen (`--label-scale`). The far view draws its marks on its own layer (`FarLayer`).
  */

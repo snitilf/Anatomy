@@ -76,13 +76,13 @@ describe('farMark', () => {
 })
 
 describe('cardCorners', () => {
-  it('offers the top right, the top left, and the bottom left of a card', () => {
-    expect(cardCorners(false)).toEqual(['tr', 'tl', 'bl'])
+  it('offers the top right, then the bottom left, and the top left last, where the mark pushes the title in', () => {
+    expect(cardCorners(false)).toEqual(['tr', 'bl', 'tl'])
   })
 
   it('leaves out the top right when the count of notes sits there', () => {
     expect(cardCorners(true)).not.toContain('tr')
-    expect(cardCorners(true)).toEqual(['tl', 'bl'])
+    expect(cardCorners(true)).toEqual(['bl', 'tl'])
   })
 
   it('never offers the bottom right, where the resize control sits', () => {
