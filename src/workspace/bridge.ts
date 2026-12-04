@@ -54,16 +54,18 @@ export function tokenInPage(html: string): string | undefined {
 }
 
 /** `folder` names the folder that the path led to. A server of 0.2.0 does not tell it. */
-const opened = z.object({ root: z.string(), name: z.string(), folder: z.string().optional() })
+const opened = z.strictObject({ root: z.string(), name: z.string(), folder: z.string().optional() })
 type Opened = z.infer<typeof opened>
-const stamped = z.object({ lastModified: z.number(), size: z.number() })
+const stamped = z.strictObject({ lastModified: z.number(), size: z.number() })
+/** Any refusal of the bridge. It reads only the code, so it keeps a refusal that tells more, such as the version of a changed file. */
+// oxlint-disable-next-line no-restricted-properties -- a refusal may carry more than its code, and only the code is read here
 const failure = z.object({ error: z.string() })
 const fileVersion = z
   .string()
   .regex(/^[0-9a-f]{64}$/)
   .transform((text) => text as FileVersion)
 /** The answer to a write or a removal of a file that is another version. */
-const changed = z.object({ error: z.literal('changed'), version: z.union([fileVersion, z.literal('none').transform(() => null)]) })
+const changed = z.strictObject({ error: z.literal('changed'), version: z.union([fileVersion, z.literal('none').transform(() => null)]) })
 
 /** The version the server told, or undefined when it told none, as a server of 0.2.0 does. */
 const toldVersion = (res: Response): FileVersion | undefined => fileVersion.safeParse(res.headers.get(VERSION_HEADER)).data
@@ -345,8 +347,8 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
 }
 
 /** What is kept to open the same folder after a reload: its path. */
-const remembered = z.object({ bridgePath: z.string() })
-const claimed = z.object({ path: z.string() })
+const remembered = z.strictObject({ bridgePath: z.string() })
+const claimed = z.strictObject({ path: z.string() })
 
 export const bridgePath = (value: unknown): string | undefined => remembered.safeParse(value).data?.bridgePath
 

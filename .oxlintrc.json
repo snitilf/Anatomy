@@ -18,6 +18,12 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "eqeqeq": "error",
+    // Every schema at a boundary rejects a field it does not know (CONTRIBUTING.md). A tolerant one takes a disable comment with the reason.
+    "no-restricted-properties": [
+      "error",
+      { "object": "z", "property": "object", "message": "Use z.strictObject, so an unknown field is a problem." },
+      { "object": "z", "property": "looseObject", "message": "Use z.strictObject, so an unknown field is a problem." }
+    ],
     // The app and the tool say things through the UI and through `bin/` output, not through the console (see the override).
     "no-console": "error",
     // The few perf rules that find real bugs. The rest of the perf category flags sequential awaits that the browser tests

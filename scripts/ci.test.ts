@@ -326,6 +326,7 @@ describe('the lint setup', () => {
       'typescript/ban-ts-comment',
       'typescript/no-floating-promises',
       'eqeqeq',
+      'no-restricted-properties',
     ]) {
       expect(levelOf(rule), rule).toBe('error')
     }
