@@ -319,13 +319,17 @@ describe('dated copies', () => {
 
   it('come at once when the save finds no file where the last copy was', async () => {
     const s = setup()
-    const [a, b, c] = ['note-aaaaaa', 'note-bbbbbb', 'note-cccccc'].map((id) => layer({ notes: withIds(id) }))
-    await s.keep(a!)
+    const step = (n: number) => layer({ notes: [{ id: 'note-aaaaaa', text: `text ${n}` }] })
+    await s.keep(step(0))
+    s.at.now += 5000
+    await s.keep(step(1))
+    s.at.now += 5000
+    await s.keep(step(2))
+    // Words only, and inside the spacing: the copy of text 1 waits.
+    expect(s.texts()).toEqual([step(0), step(2)])
     s.at.now += 1000
-    await s.keep(b!)
-    s.at.now += 1000
-    await s.keep(c!, s.root, null)
-    expect(s.texts()).toEqual([a, b, c])
+    await s.keep(step(3), s.root, null)
+    expect(s.texts()).toEqual([step(0), step(2), step(3)])
   })
 
   it('keep the spacing after a restart of the server', async () => {
