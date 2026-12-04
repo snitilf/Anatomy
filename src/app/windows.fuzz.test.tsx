@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import type { Layer, Mark } from '../layer/model'
-import { FILES } from '../workspace/folder'
+import { emptyLayer, type Layer, type Mark } from '../layer/model'
+import { FILES, MAX_COPIES } from '../workspace/folder'
 import {
   board,
   bus,
@@ -23,7 +23,9 @@ import {
 /*
  * Random histories of three windows of one folder, with a program outside Anatomy that puts an older layer.json back now and then.
  * A note that a user did not take away must be on a page, in the file, or in a kept copy at every moment, and the windows must agree in the end.
- * So must the place and the size that a user gave a card, until a user moves or resizes that card again or tidies the layout.
+ * So must the place and the size that a user gave a card, until a user moves or resizes that card again or tidies the layout, an
+ * answer that a user kept while the answer is on a page or in the file, and the revision a user marked seen.
+ * In every other seed the kept folder starts full, so the copies of the history make room by removing older ones.
  */
 setUpWindows()
 
@@ -50,6 +52,8 @@ function channelOf(seed: number) {
 
 /** What the runs of this file did, for the report of a long one: how many copies of the notes of a page each way of telling made. */
 const totals = new Map<string, { seeds: number; copies: number; most: number }>()
+/** How many copies the runs that start with a full kept folder removed to make room. */
+let pruned = 0
 const STEPS = 40
 const OUTSIDE = /^Another program changed layer\.json\. Your notes from before are kept as (kept\/copy\.[0-9a-f]{16}\.json)\.$/
 
@@ -59,8 +63,35 @@ const layoutOf = (layer: Layer | undefined): Set<string> =>
     ...Object.entries(layer?.positions ?? {}).map(([id, { x, y }]) => `at ${id} ${x} ${y}`),
     ...Object.entries(layer?.sizes ?? {}).map(([id, { width, height }]) => `size ${id} ${width} ${height}`),
   ])
+/** Each answer in a layer, by the ID of its item and its words. */
+const answersOf = (layer: Layer | undefined): string[] => (layer?.answers ?? []).map((a) => `kept ${a.id} ${JSON.stringify(a.response)}`)
+/** Each answer that a user kept, with the answer: the mark belongs to that answer and goes with it. */
+const keptOf = (layer: Layer | undefined): string[] => {
+  const kept = new Set(layer?.kept ?? [])
+  return (layer?.answers ?? []).filter((a) => kept.has(a.id)).map((a) => `kept ${a.id} ${JSON.stringify(a.response)}`)
+}
 /** The work of the users that a history follows. */
-const workOf = (layer: Layer | undefined): Set<string> => new Set([...textsOf(layer), ...layoutOf(layer)])
+const workOf = (layer: Layer | undefined): Set<string> => new Set([...textsOf(layer), ...layoutOf(layer), ...keptOf(layer)])
+/** The revision of the board that a layer marks seen, or 0. */
+const reviewedOf = (layer: Layer | undefined): number => layer?.reviewed?.revision ?? 0
+
+/** The copies a full kept folder starts with: all hold the same work, and all are newer than the copies of the history. */
+const PRELOADED = 199
+const preloaded = (k: number) => `kept/copy.${(0xf000000000000000n + BigInt(k)).toString(16)}.json`
+const preloadText = JSON.stringify({
+  ...emptyLayer(board.id),
+  notes: [
+    {
+      id: 'note-preloaded',
+      kind: 'note',
+      text: 'Preloaded',
+      target: { type: 'board' },
+      targetFingerprint: 'preloaded',
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    },
+  ],
+})
 
 /** One history of two windows. Throws when a note is lost, when the windows do not agree in the end, or when they do not stop writing. */
 async function play(seed: number) {
@@ -68,7 +99,13 @@ async function play(seed: number) {
   const pick = (n: number) => Math.floor(next() * n)
   const one = <T,>(list: readonly T[]): T | undefined => list[pick(list.length)]
   const channel = channelOf(seed)
-  const d = desk(undefined, channel.bus)
+  const full = seed % 2 === 1
+  const preloads = new Set(full ? Array.from({ length: PRELOADED }, (_, k) => preloaded(k)) : [])
+  const d = desk(Object.fromEntries([[FILES.board, refundRaw], ...[...preloads].map((name) => [name, preloadText])]), channel.bus)
+  // Newer than any copy of the history, so the copies of the history are the oldest, and go first when newer copies hold their work.
+  for (const [k, name] of [...preloads].entries()) d.disk.files.set(name, { text: preloadText, lastModified: 1e13 + k })
+  /** Every copy that was in the kept folder after a step. */
+  const seen = new Set<string>(preloads)
   const slow = pick(3)
   const lines: Line[] = [0, 1, 2].map(() => ({ delay: () => (slow === 0 ? 0 : pick(slow === 1 ? 40 : 700)) }))
   const windows: Window[] = [await d.open(lines[0]), await d.open(lines[1]), await d.open(lines[2])]
@@ -86,6 +123,10 @@ async function play(seed: number) {
    * two may stay, but one of them must.
    */
   const contested = new Map<string, string[]>()
+  /** The revision that the last user who marked the changes seen saw, unless another window held a mark of its own not in the file. */
+  let needReviewed = 0
+  /** The revision that each window marked seen last. */
+  const ownReviewed = [0, 0, 0]
 
   const held = () => {
     const out = new Set<string>()
@@ -97,9 +138,19 @@ async function play(seed: number) {
     }
     return out
   }
+  /** The layers on the pages: what each shows, and what each waits to keep. */
+  const onPages = () => windows.flatMap((w) => [w.store.getState().layer, ...(w.store.getState().toKeep ?? [])])
+  /** The highest revision that a page, the file, or a copy marks seen. */
+  const reviewedHeld = () =>
+    Math.max(reviewedOf(d.file()), ...onPages().map(reviewedOf), ...d.copies().map((name) => reviewedOf(JSON.parse(d.disk.files.get(name)!.text) as Layer)))
   const check = () => {
     const there = held()
-    const lost = [...written.keys()].filter((t) => !takenAway.has(t) && !there.has(t) && !contested.get(t)?.some((rival) => there.has(rival)))
+    // A kept mark goes with its answer: when a new answer comes, or its item goes. So it counts while its answer is live.
+    const live = new Set([d.file(), ...onPages()].flatMap(answersOf))
+    const lost = [...written.keys()].filter(
+      (t) => !takenAway.has(t) && !there.has(t) && !contested.get(t)?.some((rival) => there.has(rival)) && !(t.startsWith('kept ') && !live.has(t)),
+    )
+    if (reviewedHeld() < needReviewed) lost.push(`the changes of revision ${needReviewed} marked seen`)
     if (lost.length > 0) throw new Error(`seed ${seed}: lost ${lost.join(', ')} after\n${log.join('\n')}`)
   }
   /** The place and the size of each card in a layer, by `at <id>` or `size <id>`. */
@@ -108,7 +159,20 @@ async function play(seed: number) {
     const w = windows[i]!
     const was = cardsOf(w.store.getState().layer)
     const before = workOf(w.store.getState().layer)
+    const wasReviewed = reviewedOf(w.store.getState().layer)
     w.do(action)
+    if (action.type === 'changesDismissed') {
+      // Two windows that mark the changes seen at the same time keep the mark of the window that saves last, and the merge makes no
+      // copy of the other. So the lower of the two must stay while the other window holds a mark of its own that is not in the file.
+      const saved = reviewedOf(d.file())
+      const rivals = windows.flatMap((other, j) =>
+        j !== i && ownReviewed[j]! > 0 && ownReviewed[j] === reviewedOf(other.layer()) && ownReviewed[j] !== saved && ownReviewed[j] !== wasReviewed
+          ? [ownReviewed[j]!]
+          : [],
+      )
+      ownReviewed[i] = reviewedOf(w.store.getState().layer)
+      needReviewed = Math.min(ownReviewed[i]!, ...rivals)
+    }
     const after = workOf(w.store.getState().layer)
     // Two windows that change one card at the same time keep the change of the window that saves last, and the merge makes no copy
     // of the other. So a new place or size is contested while another window holds a change of its own to that card that is not in
@@ -153,7 +217,7 @@ async function play(seed: number) {
     const i = pick(3)
     const w = windows[i]!
     const { line } = w
-    const choice = pick(27)
+    const choice = pick(29)
     const note = one(w.layer().notes)
     const mark = one(w.layer().marks)
     log.push(`${step}: ${'ABC'[i]} ${choice} ${JSON.stringify(w.notes())} file ${JSON.stringify(d.file()?.notes.map((n) => n.text))}`)
@@ -177,7 +241,8 @@ async function play(seed: number) {
       w.save().kind === 'saved' &&
       !w.store.getState().toKeep &&
       d.file() &&
-      [...workOf(w.layer())].every((t) => workOf(d.file()).has(t))
+      [...workOf(w.layer())].every((t) => workOf(d.file()).has(t)) &&
+      reviewedOf(d.file()) >= reviewedOf(w.layer())
     ) {
       // A reload. Nothing waits to be saved, and nobody deleted the file or put back one that lacks the work of this page.
       w.close()
@@ -206,10 +271,11 @@ async function play(seed: number) {
       const older = one(d.writes)
       if (older) {
         await d.disk.write(FILES.layer, older)
-        const onPages = new Set(windows.flatMap((x) => [...workOf(x.layer())]))
+        const shown = new Set(windows.flatMap((x) => [...workOf(x.layer())]))
         const there = held()
         // What no page knew, and only the file held, is gone with the file.
-        for (const t of written.keys()) if (!onPages.has(t) && !there.has(t)) takenAway.add(t)
+        for (const t of written.keys()) if (!shown.has(t) && !there.has(t)) takenAway.add(t)
+        if (Math.max(...windows.map((x) => reviewedOf(x.layer()))) < needReviewed) needReviewed = Math.min(needReviewed, reviewedHeld())
         rollbacks++
         log.push('older file')
       }
@@ -239,10 +305,15 @@ async function play(seed: number) {
         }
         await d.disk.write(FILES.board, JSON.stringify(next))
       }
-    } else if (choice === 19) window.dispatchEvent(new Event('focus'))
+    } else if (choice === 27) {
+      const answer = one(w.layer().answers.filter((a) => !w.layer().kept.includes(a.id)))
+      if (answer) acts(i, { type: 'answerKept', id: answer.id })
+    } else if (choice === 28) acts(i, { type: 'changesDismissed' })
+    else if (choice === 19) window.dispatchEvent(new Event('focus'))
     check()
     await pass(one([0, 5, 60, 260, 450, 900, 2300])!)
     check()
+    d.copies().forEach((name) => seen.add(name))
   }
 
   // Everything works again, and the users do one more thing each, which also writes a file that was deleted.
@@ -269,7 +340,12 @@ async function play(seed: number) {
   // Not a race of its own: the file holds what neither user took away, next to what went to a copy.
   check()
   // A doubt costs a copy, and the same text is kept once, so the copies do not run away: at most one for each step of the history.
-  expect(d.copies().length, `seed ${seed}: copies`).toBeLessThanOrEqual(STEPS)
+  const own = d.copies().filter((name) => !preloads.has(name))
+  expect(own.length, `seed ${seed}: copies`).toBeLessThanOrEqual(STEPS)
+  // A full folder stays inside its limit: each copy of the history made room by removing an older copy whose work a newer copy holds.
+  expect(d.copies().length, `seed ${seed}: copies in a full folder`).toBeLessThanOrEqual(full ? MAX_COPIES : STEPS)
+  d.copies().forEach((name) => seen.add(name))
+  if (full) pruned += seen.size - d.copies().length
   // The copies that the pages kept because a program changed the file, by the notices that name them.
   const outside = new Set(windows.flatMap((w) => w.said()).flatMap((said) => (OUTSIDE.exec(said) ? [OUTSIDE.exec(said)![1]!] : [])))
   // When every announcement comes at once, nothing is doubted but what a program did (an older file, a file taken away), and a
@@ -283,12 +359,13 @@ async function play(seed: number) {
     ).toBeLessThanOrEqual((causes + 1) * windows.length)
   }
   const total = totals.get(channel.kind) ?? { seeds: 0, copies: 0, most: 0 }
-  totals.set(channel.kind, { seeds: total.seeds + 1, copies: total.copies + d.copies().length, most: Math.max(total.most, d.copies().length) })
+  totals.set(channel.kind, { seeds: total.seeds + 1, copies: total.copies + own.length, most: Math.max(total.most, own.length) })
   for (const w of windows) w.close()
 }
 
 afterAll(() => {
-  if (process.env.TWO_WINDOWS_SEEDS) process.stdout.write(`copies by channel: ${JSON.stringify(Object.fromEntries(totals))}\n`)
+  if (process.env.TWO_WINDOWS_SEEDS)
+    process.stdout.write(`copies by channel: ${JSON.stringify(Object.fromEntries(totals))}, removed from full folders: ${pruned}\n`)
 })
 
 describe('random histories of three windows', () => {
@@ -299,4 +376,8 @@ describe('random histories of three windows', () => {
       for (let seed = part + FROM; seed < SEEDS + FROM; seed += 6) await play(seed)
     },
   )
+
+  it('make room in a full kept folder', () => {
+    expect(pruned).toBeGreaterThan(0)
+  })
 })
