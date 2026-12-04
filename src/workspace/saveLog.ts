@@ -75,9 +75,8 @@ function asAnnouncement(data: unknown): Announcement | undefined {
 }
 
 /**
- * The name that the windows of one folder share: what the server calls it, else its path, else its name. A folder that the browser
- * picked has only its name, so two folders of one name share a log. That can only cost a copy, since a save is told by the
- * hashes of its texts.
+ * The name that the windows of one folder share: its key (what the server calls it, or the ID that the browser keeps with a picked
+ * handle), else its path, else its name.
  */
 export const folderKey = (folder: Pick<Folder, 'key' | 'path' | 'name'>): string => (folder.key ?? folder.path ?? folder.name).slice(0, MAX_KEY_LENGTH)
 

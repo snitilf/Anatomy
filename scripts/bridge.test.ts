@@ -17,15 +17,20 @@ import {
   statSync,
   symlinkSync,
   unlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createBridge, folderKey } from './release/bridge.mjs'
+import { createBridge, folderKey, LAYER_KEYS as BRIDGE_LAYER_KEYS, workIn as bridgeWorkIn } from './release/bridge.mjs'
 import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
+import { emptyLayer } from '../src/layer/model'
+import type { CopyFile } from '../src/workspace/folder'
+import { LAYER_KEYS, MAX_COPIES, workIn as appWorkIn } from '../src/workspace/kept'
+import { createMemoryFolder } from '../src/workspace/memoryFolder'
 
 // Lets a test make one step of a write fail, to prove what is left on disk.
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -162,6 +167,8 @@ const remove = (root: string, name: string, ifVersion?: string) =>
   call('DELETE', `${BRIDGE}/file?${query(root, name)}`, ifVersion === undefined ? {} : { headers: { 'x-anatomy-if-version': ifVersion } })
 
 const listing = (dir: string) => (existsSync(dir) ? readdirSync(dir).sort() : [])
+/** A layer of the board `shop` as Anatomy writes it, with notes of these IDs. */
+const layerOf = (...ids: string[]) => JSON.stringify({ ...emptyLayer('shop'), notes: ids.map((id) => ({ id })) })
 
 /** Every file and folder under a path, so a test can prove that nothing new appeared. */
 function tree(dir: string, base = dir): string[] {
@@ -1751,6 +1758,101 @@ describe('rule: the kept folder', () => {
     expect(copies()).toHaveLength(200)
   })
 
+  it('makes room for copy number 201 by removing the oldest copy whose items newer copies hold, and nothing else', async () => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    const layer = layerOf
+    // The copy that is kept first holds a note that no other copy holds, so the second one is the oldest that can go.
+    const texts = [layer('note-a', 'note-only'), ...Array.from({ length: 199 }, (_, i) => `${layer('note-a')}${' '.repeat(i)}`)]
+    texts.forEach((text, i) => {
+      const file = join(dir, '.anatomy', copyName(text))
+      writeFileSync(file, text)
+      utimesSync(file, 1_000_000 + i, 1_000_000 + i)
+    })
+    writeFileSync(join(keptOf(dir), 'parked.other.json'), layer('note-parked'))
+    writeFileSync(join(keptOf(dir), 'notes.txt'), 'mine')
+    const next = layer('note-a', 'note-new')
+    expect((await put(root, copyName(next), next)).status).toBe(204)
+    const copies = listing(keptOf(dir)).filter((name) => name.startsWith('copy.'))
+    expect(copies).toHaveLength(200)
+    expect(copies).not.toContain(basename(copyName(texts[1]!)))
+    expect(copies).toContain(basename(copyName(texts[0]!)))
+    expect(copies).toContain(basename(copyName(next)))
+    expect(listing(keptOf(dir))).toEqual(expect.arrayContaining(['parked.other.json', 'notes.txt', '.gitignore']))
+  })
+
+  it.each([
+    ['too large to read', (text: string) => `${text}${' '.repeat(8_000_000)}`],
+    ['not a layer', () => 'not a layer'],
+  ])('keeps the oldest copy when it is %s, because it may hold anything', async (_, oldest) => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    const layer = layerOf
+    const texts = [oldest(layer('note-a')), ...Array.from({ length: 199 }, (_, i) => `${layer('note-a')}${' '.repeat(i)}`)]
+    texts.forEach((text, i) => {
+      const file = join(dir, '.anatomy', copyName(text))
+      writeFileSync(file, text)
+      utimesSync(file, 1_000_000 + i, 1_000_000 + i)
+    })
+    const next = layer('note-a', 'note-new')
+    expect((await put(root, copyName(next), next)).status).toBe(204)
+    const copies = listing(keptOf(dir)).filter((name) => name.startsWith('copy.'))
+    expect(copies).toHaveLength(200)
+    expect(copies).toContain(basename(copyName(texts[0]!)))
+    expect(copies).not.toContain(basename(copyName(texts[1]!)))
+  })
+
+  it('reads the time of a copy to the millisecond, as the browser does, and orders two copies of one millisecond by name', async () => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    for (let i = 0; i < 198; i++) {
+      const file = join(dir, '.anatomy', copyName(layerOf(`note-${i}`)))
+      writeFileSync(file, layerOf(`note-${i}`))
+      utimesSync(file, 1_000_000 + i, 1_000_000 + i)
+    }
+    // Two copies of the same work, kept in one millisecond. The one with the smaller name counts as the older one.
+    const [older, newer] = [layerOf('note-twice'), `${layerOf('note-twice')} `].toSorted((a, b) => (copyName(a) < copyName(b) ? -1 : 1))
+    for (const [text, seconds] of [
+      [older!, 2_000_000.0007],
+      [newer!, 2_000_000.0002],
+    ] as const) {
+      const file = join(dir, '.anatomy', copyName(text))
+      writeFileSync(file, text)
+      utimesSync(file, seconds, seconds)
+    }
+    const next = layerOf('note-new')
+    expect((await put(root, copyName(next), next)).status).toBe(204)
+    const copies = listing(keptOf(dir))
+    expect(copies).not.toContain(basename(copyName(older!)))
+    expect(copies).toContain(basename(copyName(newer!)))
+  })
+
+  it('does not count a folder that has the name of a copy, so one more fits without removing any', async () => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    for (let i = 0; i < 199; i++) writeFileSync(join(dir, '.anatomy', copyName(layerOf('note-a', `note-${i}`))), layerOf('note-a', `note-${i}`))
+    mkdirSync(join(keptOf(dir), 'copy.ffffffffffffffff.json'))
+    const next = layerOf('note-new')
+    expect((await put(root, copyName(next), next)).status).toBe(204)
+    expect(listing(keptOf(dir)).filter((name) => name.startsWith('copy.') && name !== 'copy.ffffffffffffffff.json')).toHaveLength(200)
+  })
+
+  it('removes no copy and refuses copy number 201 when each copy holds an item that no newer one holds', async () => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    for (let i = 0; i < 200; i++) writeFileSync(join(dir, '.anatomy', copyName(layerOf(`note-${i}`))), layerOf(`note-${i}`))
+    const before = listing(keptOf(dir))
+    const reply = await put(root, copyName('one more'), 'one more')
+    expect(reply.status).toBe(409)
+    expect(json(reply)).toEqual({ error: 'too-many-copies' })
+    expect(listing(keptOf(dir))).toEqual(before)
+  })
+
   it('refuses a kept that is a link or a file, on every request', async () => {
     const outside = join(scratch, `outside-${counter++}`)
     mkdirSync(outside)
@@ -1859,6 +1961,105 @@ describe('rule: the kept folder', () => {
       expect(json(reply)).toEqual({ error: 'bad-name' })
       expect(existsSync(join(dir, '.anatomy', name)), name).toBe(true)
     }
+  })
+})
+
+describe('rule: the bridge makes room in the kept folder by the rule of the app', () => {
+  const keptOf = (dir: string) => join(dir, '.anatomy', 'kept')
+  // A small random source with a seed, so a failure can be run again.
+  const randomOf = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+
+  it('reads the same fields of a layer as the app', () => {
+    expect(BRIDGE_LAYER_KEYS).toEqual(LAYER_KEYS)
+  })
+
+  it('reads the same values of a layer as the app', () => {
+    const layer = (fields: Record<string, unknown>) => JSON.stringify({ ...emptyLayer('shop'), ...fields })
+    const texts = [
+      layer({
+        notes: [{ text: 'words', id: 'note-1', target: { type: 'board' } }],
+        archive: [{ type: 'note', item: { id: 'note-2', text: 'old' }, archivedAt: 'a' }],
+        positions: { payout: { y: 2, x: 1 } },
+        sizes: { payout: { width: 3, height: 4 } },
+        placed: { payout: { x: 1, y: 2, width: 3, height: 4 } },
+        answers: [{ id: 'note-1', response: { text: 'Yes.', status: 'answered' } }],
+        kept: ['note-1'],
+        sent: { at: 'a' },
+        reviewed: { revision: 3, id: 'shop' },
+        laidOut: 'one',
+      }),
+      JSON.stringify({ ...JSON.parse(layer({ notes: [{ id: 'note-1' }] })), boardId: 'other' }),
+      JSON.stringify({ ...JSON.parse(layer({})), format: undefined }),
+      JSON.stringify({ ...JSON.parse(layer({})), schemaVersion: 1 }),
+      JSON.stringify({ ...JSON.parse(layer({})), boardId: 7 }),
+      layer({ pins: [] }),
+      layer({ notes: {} }),
+      layer({ positions: [] }),
+      'not json',
+      'null',
+    ]
+    const sorted = (work: Set<string> | undefined) => work && [...work].toSorted()
+    for (const text of texts) expect(sorted(bridgeWorkIn(text)), text).toEqual(sorted(appWorkIn(text)))
+  })
+
+  it('removes the same copies as a folder of the app, on random folders of real layers', async () => {
+    const outcomes: string[] = []
+    for (let seed = 1; seed <= 12; seed++) {
+      const random = randomOf(seed)
+      const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!
+      // A few values make copies that newer ones repeat, and many values make copies that each hold their own.
+      const pool = pick([2, 4, 1_000_000])
+      const value = () => Math.floor(random() * pool)
+      const layerText = (i: number) => {
+        const text = pick([
+          () => 'not json',
+          () => JSON.stringify({ ...emptyLayer('shop'), notess: [] }),
+          () => JSON.stringify({ ...emptyLayer(pick(['shop', 'shop', 'other'])), notes: [{ id: 'note-1', text: `words ${value()}` }] }),
+          () =>
+            JSON.stringify({
+              ...emptyLayer('shop'),
+              notes: [{ id: `note-${value()}`, text: 'words' }],
+              archive: random() < 0.3 ? [{ type: 'note', item: { id: 'note-1', text: 'words 0' } }] : [],
+              positions: { payout: { x: value(), y: 2 } },
+              sizes: random() < 0.5 ? { payout: { width: 300, height: 100 + value() } } : {},
+              kept: random() < 0.5 ? ['note-1'] : [],
+              ...(random() < 0.5 ? { reviewed: { revision: value() } } : {}),
+            }),
+        ])()
+        // Spaces make each text, and so each name, its own.
+        return `${text}${' '.repeat(i)}`
+      }
+      const count = MAX_COPIES - 2 + Math.floor(random() * 4)
+      const copies = Array.from({ length: count }, (_, i) => ({ text: layerText(i), ms: 1_000_000_000 + Math.floor(random() * 40), extra: random() }))
+      const dir = project()
+      const root = await open(dir)
+      mkdirSync(keptOf(dir))
+      const app = createMemoryFolder('shop', new Map(), { clock: () => 2_000_000_000_000 })
+      for (const { text, ms, extra } of copies) {
+        const file = join(dir, '.anatomy', copyName(text))
+        writeFileSync(file, text)
+        // The disk keeps a time finer than a millisecond, and the browser sees whole milliseconds.
+        utimesSync(file, (ms + extra) / 1000, (ms + extra) / 1000)
+        app.files.set(copyName(text), { text, lastModified: ms })
+      }
+      const next = JSON.stringify({ ...emptyLayer('shop'), notes: [{ id: 'note-new', text: 'new' }] })
+      const bridged = (await put(root, copyName(next), next)).status === 204
+      const kept = await app.write(copyName(next) as CopyFile, next).then(
+        () => true,
+        () => false,
+      )
+      const names = (list: string[]) => list.filter((name) => name.startsWith('copy.')).toSorted()
+      const left = names(listing(keptOf(dir)))
+      expect({ seed, saved: bridged, left }).toEqual({ seed, saved: kept, left: names([...app.files.keys()].map((name) => name.slice('kept/'.length))) })
+      outcomes.push(!kept ? 'refused' : left.length === copies.length + 1 ? 'none' : 'some')
+    }
+    // The folders are of every kind: some keep all copies, some lose a few, and some refuse one more.
+    expect(new Set(outcomes)).toEqual(new Set(['refused', 'none', 'some']))
   })
 })
 

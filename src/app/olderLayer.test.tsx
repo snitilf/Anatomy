@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { serializeLayer } from '../layer/model'
+import { serializeLayer, type Layer } from '../layer/model'
 import { copyFile, FILES, versionOfText } from '../workspace/folder'
-import { bus, desk, newNote, now, pass, SEEN, setUpWindows } from '../test/windows'
+import { bus, card, card2, desk, newNote, now, pass, refundRaw, SEEN, setUpWindows, type Window } from '../test/windows'
 
 // A program outside Anatomy puts an older `layer.json` of the same board under open pages: a checkout of a tracked file, a copy by hand,
 // a sync service. No window saved that version, so the notes that it lacks are not deleted by anybody.
@@ -116,6 +116,72 @@ describe('an older layer.json that a program outside Anatomy puts back', () => {
     await d.disk.write(FILES.layer, serializeLayer({ ...layer, notes: [...layer.notes, { ...layer.notes[0]!, id: 'note-byhand', text: 'by hand' }] }))
     await pass(SEEN)
     expect(a.notes().toSorted()).toEqual(['ONE', 'by hand'])
+    expect(d.copies()).toEqual([])
+  })
+})
+
+describe('an older layer.json that undoes other work of the user (D314)', () => {
+  const NOTE = 'note-answer01'
+  /** The page holds `change`, then a program puts back the file from before it. */
+  async function rollBack(change: (a: Window, d: ReturnType<typeof desk>) => Promise<void>) {
+    const d = desk()
+    const a = await d.open()
+    a.do(newNote('ONE', NOTE))
+    await pass(SEEN)
+    const older = d.disk.files.get(FILES.layer)!.text
+    await change(a, d)
+    await pass(SEEN)
+    const before = d.disk.files.get(FILES.layer)!.text
+    expect(before).not.toBe(older)
+    await d.disk.write(FILES.layer, older)
+    await pass(SEEN)
+    return { d, a, before, copy: await copyOf(before) }
+  }
+
+  it.each<[string, (a: Window, d: ReturnType<typeof desk>) => Promise<void>, (layer: Layer) => unknown]>([
+    ['a moved card', async (a) => a.do({ type: 'cardsMoved', positions: { [card!.id]: { x: 640, y: 480 } } }), (l) => l.positions[card!.id]],
+    ['a resized card', async (a) => a.do({ type: 'cardResized', id: card!.id, size: { width: 333, height: 222 } }), (l) => l.sizes[card!.id]],
+    [
+      'a kept answer',
+      async (a, d) => {
+        // The answer comes in a file that only adds to the layer, so it is taken in with no copy.
+        const response = { respondsTo: 'fb-000001', status: 'answered' as const, text: 'Yes.', changed: [] }
+        await d.disk.write(FILES.layer, serializeLayer({ ...d.file()!, answers: [{ id: NOTE, response }] }))
+        await pass(SEEN)
+        expect(d.copies()).toEqual([])
+        a.do({ type: 'answerKept', id: NOTE })
+      },
+      (l) => l.kept,
+    ],
+    [
+      'the reviewed state',
+      async (a, d) => {
+        await d.disk.write(FILES.board, JSON.stringify({ ...(JSON.parse(refundRaw) as object), revision: 2, title: 'Revision 2' }))
+        await pass(SEEN)
+        a.do({ type: 'changesDismissed' })
+      },
+      (l) => l.reviewed?.revision,
+    ],
+  ])('makes a copy of %s first, and a notice says so', async (_, change, part) => {
+    const { d, a, before, copy } = await rollBack(change)
+    expect(d.disk.files.get(copy)?.text).toBe(before)
+    expect(d.copies()).toEqual([copy])
+    expect(a.said()).toContain(outside(copy))
+    const kept = JSON.parse(before) as Layer
+    expect(part(kept)).toBeTruthy()
+    expect(a.notes()).toEqual(['ONE'])
+    expect(a.save()).toEqual({ kind: 'saved', where: 'folder' })
+  })
+
+  it('makes no copy when another window moves or resizes a card', async () => {
+    const d = desk()
+    const [a, b] = [await d.open(), await d.open()]
+    a.do({ type: 'cardsMoved', positions: { [card!.id]: { x: 640, y: 480 } } })
+    await pass(SEEN)
+    b.do({ type: 'cardsMoved', positions: { [card!.id]: { x: 10, y: 20 } } }, { type: 'cardResized', id: card2!.id, size: { width: 333, height: 222 } })
+    await pass(SEEN)
+    expect(a.layer().positions[card!.id]).toEqual({ x: 10, y: 20 })
+    expect(a.layer().sizes[card2!.id]).toEqual({ width: 333, height: 222 })
     expect(d.copies()).toEqual([])
   })
 })

@@ -1,7 +1,7 @@
 import { LIMITS } from '../board/schema'
 import { boardTooLargeMessage } from '../board/validate'
 import { boardId as boardIdSchema } from '../layer/model'
-import { openStore, StorageError, type BoardStore } from './db'
+import { newFolderId, openStore, StorageError, type BoardStore } from './db'
 import { must } from '../util/must.ts'
 import { folderAccess, stayAwake } from './access'
 import { bridgeFolderAccess, bridgeToken, type AskPath, type BridgeEvents } from './bridge'
@@ -90,8 +90,11 @@ const TOP_FILES = new Set<string>(Object.values(FILES))
 const TOPIC_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 const PARKED_FILE = /^parked\.([^.]+)\.json$/
 const COPY_FILE = /^copy\.[0-9a-f]{16}\.json$/
-/** The most kept copies of one folder. One more is refused, so the save that needs it waits and nothing is dropped. */
-const MAX_COPIES = 200
+/**
+ * The most kept copies of one folder. A full folder makes room by the rule in `kept.ts`. When it cannot, one more is refused, so the
+ * save that needs it waits and nothing is dropped.
+ */
+export const MAX_COPIES = 200
 
 const WRITE_FAILED = 'Anatomy could not write to the folder.'
 
@@ -191,7 +194,65 @@ export function checkCopyRoom(name: FileName, keptFiles: string[]): void {
   }
 }
 
-/** Throws unless the name is a parked layer, the only file Anatomy removes. */
+/** A file in `kept`, as the rule of room reads it. */
+export interface KeptFile {
+  readonly lastModified: number
+  readonly size: number
+  text(): Promise<string>
+}
+
+/** How the rule of room looks at the files in `kept` and removes one. */
+export interface KeptFiles {
+  /** Undefined when the file is not there, or is not a file. Throws when it is there but cannot be read. */
+  open(file: string): Promise<KeptFile | undefined>
+  remove(file: string): Promise<void>
+}
+
+/**
+ * Makes room in a full `kept` folder for a copy that is not there yet: the copies that the rule in `kept.ts` lets go are removed.
+ * Gives the names in `kept` after, without the files that are gone. Each copy is read once. A copy that cannot be read stays and
+ * counts, and so does a copy that cannot be removed. When too few can go, `checkCopyRoom` then refuses the write.
+ */
+export async function makeCopyRoom(name: FileName, keptFiles: string[], files: KeptFiles): Promise<string[]> {
+  if (!isCopy(name) || keptFiles.includes(filePath(name).file)) return keptFiles
+  const copyFiles = keptFiles.filter((file) => COPY_FILE.test(file))
+  if (copyFiles.length < MAX_COPIES) return keptFiles
+  const { copiesToRemove, MAX_READ_BYTES, workIn } = await import('./kept')
+  const gone = new Set<string>()
+  const copies = await Promise.all(
+    copyFiles.map(async (file) => {
+      let found: KeptFile | undefined
+      try {
+        found = await files.open(file)
+      } catch {
+        // It is there and may hold anything. With no time of its own it counts as the oldest.
+        return [{ file, time: -Infinity, work: undefined }]
+      }
+      if (!found) {
+        gone.add(file)
+        return []
+      }
+      let work: Set<string> | undefined
+      try {
+        work = found.size > MAX_READ_BYTES ? undefined : workIn(await found.text())
+      } catch {
+        work = undefined
+      }
+      return [{ file, time: found.lastModified, work }]
+    }),
+  )
+  for (const file of copiesToRemove(copies.flat()) ?? []) {
+    try {
+      await files.remove(file)
+      gone.add(file)
+    } catch {
+      // It stays, and the count shows it.
+    }
+  }
+  return keptFiles.filter((file) => !gone.has(file))
+}
+
+/** Throws unless the name is a parked layer, the only file that a page asks Anatomy to remove. */
 export function checkRemove(name: string): void {
   if (inKept(name) && !isCopy(name)) return
   throw new StorageError('folder', `Anatomy removes only parked layers, so it refused the name "${name}".`)
@@ -204,7 +265,7 @@ export interface Folder {
   readonly name: string
   /** The absolute path, when the folder is reached through the bridge. */
   readonly path?: string
-  /** What the other windows of this browser call this folder, when the server told it. Windows of one folder share it. */
+  /** What the other windows of this browser call this folder: what the server told, or the ID that the browser keeps with a picked handle. */
   readonly key?: string
   /** Whether the app may read and write the folder. Asking (`ask: true`) must happen in a user gesture. */
   permission(ask: boolean): Promise<Permission>
@@ -374,7 +435,8 @@ const unlessMissing = async <T>(work: () => Promise<T>): Promise<T | undefined> 
   }
 }
 
-export function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHandle } {
+/** `id` is the ID that the browser keeps with the handle. The windows of the folder name its save log by it. */
+export function browserFolder(handle: DirectoryHandle, id?: string): Folder & { handle: DirectoryHandle } {
   const dirOf = async (name: FileName, create: boolean) => {
     const path = filePath(name)
     const anatomy = await handle.getDirectoryHandle(ANATOMY_DIR, { create })
@@ -389,8 +451,12 @@ export function browserFolder(handle: DirectoryHandle): Folder & { handle: Direc
 
   const prepareKept = async (name: FileName) => {
     const dir = await dirOf(name, true)
-    const files: string[] = []
-    for await (const file of dir.keys()) files.push(file)
+    const listed: string[] = []
+    for await (const file of dir.keys()) listed.push(file)
+    const files = await makeCopyRoom(name, listed, {
+      open: (file) => unlessMissing(async () => (await dir.getFileHandle(file)).getFile()),
+      remove: (file) => unlessMissing(() => dir.removeEntry(file)).then(() => {}),
+    })
     checkCopyRoom(name, files)
     const ignore = await unlessMissing(async () => (await dir.getFileHandle(KEPT_IGNORE.file)).getFile())
     if (!ignore?.size) await putText(await dir.getFileHandle(KEPT_IGNORE.file, { create: true }), KEPT_IGNORE.text)
@@ -428,6 +494,7 @@ export function browserFolder(handle: DirectoryHandle): Folder & { handle: Direc
   return {
     handle,
     name: handle.name,
+    ...(id === undefined ? {} : { key: `picked:${id}` }),
     async permission(ask) {
       const options = { mode: 'readwrite' } as const
       return ask ? handle.requestPermission(options) : handle.queryPermission(options)
@@ -495,14 +562,32 @@ export async function withStore<T>(work: (store: BoardStore) => Promise<T>): Pro
   }
 }
 
-/** Folders through the File System Access API. The handle is kept in the browser database, so a reload can ask for it again. */
-export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
+/** The ID that the browser database keeps with a handle. */
+const storedId = (handle: DirectoryHandle): Promise<string> => withStore((store) => store.folderId(handle))
+
+/**
+ * The folder of a handle with the ID that the browser keeps with it, so two folders of one name never share a save log. Without a
+ * database, the ID is one of this page alone: the other windows then do not explain its saves, which costs a copy and never a note.
+ */
+export async function pickedFolder(handle: DirectoryHandle, idOf = storedId): Promise<Folder & { handle: DirectoryHandle }> {
+  return browserFolder(handle, await idOf(handle).catch(newFolderId))
+}
+
+/**
+ * Folders through the File System Access API. The handle is kept in the browser database, so a reload can ask for it again.
+ * `idOf` gives the ID that the browser keeps with a handle.
+ */
+export function browserFolderAccess(
+  win: PickerWindow = window,
+  { idOf = storedId }: { idOf?: (handle: DirectoryHandle) => Promise<string> } = {},
+): FolderAccess {
+  const keyed = (handle: DirectoryHandle) => pickedFolder(handle, idOf)
   return {
     async pick() {
       const picker = win.showDirectoryPicker
       if (!picker) return undefined
       try {
-        return browserFolder(await picker.call(win, { id: 'anatomy-repository', mode: 'readwrite' }))
+        return await keyed(await picker.call(win, { id: 'anatomy-repository', mode: 'readwrite' }))
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return undefined
         throw error
@@ -517,14 +602,14 @@ export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
     },
     async recall() {
       const handle = await withStore((store) => store.getFolder())
-      return isHandle(handle) ? browserFolder(handle) : undefined
+      return isHandle(handle) ? keyed(handle) : undefined
     },
     async recent() {
       const items = await withStore((store) => store.getRecentOpened())
       const openedAt = new Map(items.flatMap(({ entry, openedAt }) => (openedAt === undefined ? [] : [[entry, openedAt] as const])))
       return recentRows(
         items.map((item) => item.entry),
-        { handleFolder: browserFolder, forget: (entry) => withStore((store) => store.forgetRecentFolder(entry)), openedAt },
+        { handleFolder: browserFolder, keyed, forget: (entry) => withStore((store) => store.forgetRecentFolder(entry)), openedAt },
       )
     },
   }

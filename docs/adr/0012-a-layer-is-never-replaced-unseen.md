@@ -34,8 +34,16 @@ So what the page changed in such a write and then changed back is not read as a 
 
 **A kept copy.**
 A text that the next write would drop goes to `kept/copy.<16 hex>.json`, named by its own version.
-The same text is kept once, and a copy is never replaced and never removed by Anatomy.
-A folder holds at most 200 copies, and a save that needs one more waits and says that it did not save.
+The same text is kept once, and a copy is never replaced by Anatomy.
+A folder holds at most 200 copies.
+A full folder makes room for one more: the oldest copies go first.
+A copy goes only when newer copies of the same board hold the same value of everything it holds.
+Each entry of a list, each card of a field of cards, and each field of one value, such as the reviewed state, is one value.
+The order of the keys and the spacing do not count.
+A copy stays when it is the newest copy, when it cannot be read, or when it is not a layer of this format with only the fields that this version knows.
+Such a copy may hold anything: a damaged file, a layer of a newer Anatomy, or an overlay of the first format.
+The bridge and the browser read the time of a copy to the whole millisecond, and order two copies of one millisecond by name, so both remove the same copies.
+When too few copies can go, none goes, and the save that needs one more waits and says that it did not save.
 
 **A parked layer.**
 The layer of a board that is no longer in the folder goes to `kept/parked.<board ID>.json`.
@@ -47,7 +55,7 @@ When somebody else replaced it, that window saw it, and nothing is parked again.
 The version that the page found is dropped then, because the same text can come back.
 An open never removes a parked layer.
 A save removes it when its notes are in `layer.json` and that save wrote another text than the parked one.
-Anatomy removes no other file.
+Anatomy removes no other file, apart from the kept copies that make room in a full folder.
 
 **A file that cannot be read.**
 A file that is too large, that Anatomy may not read, or whose bytes are not text is never replaced.
@@ -70,9 +78,14 @@ When another window deleted the item, it stays with the words of the user.
 **A version that nobody saved.**
 A save of a window explains the layer file that it wrote: what that version lacks was deleted by a user.
 A version that no window wrote was put there by something else, such as a checkout of git, a sync service, or a person.
-Before the page takes in such a version, and when it lacks or rewords an item of the user (a note, a sticky text, a link label, or an archive entry), the page keeps its own layer as a kept copy and a notice says so.
+Before the page takes in such a version, the page keeps its own layer as a kept copy and a notice says so, when the version undoes work of the user:
+- it lacks or rewords an item of the user (a note, a sticky text, a link label, or an archive entry),
+- it moves a card back or drops its place, or it does the same to the size of a card,
+- it drops a kept answer,
+- or it drops the reviewed state, or holds an older one.
+
 When the copy cannot be written, the notes stay on the page, the page says that it did not save, and it takes the version in after a retry.
-A version that only adds items makes no copy.
+A version that only adds items, or only moves cards that the page did not move, makes no copy.
 
 A version is explained in one of three ways:
 - It is the version of a text that this page parked or tried to write itself.
@@ -115,7 +128,9 @@ A check and the write after it are one step only where the place for the files m
 
 A merge reads an item that is gone from the file as deleted, when a window or the server line explains the version.
 A program that puts an older `layer.json` of the same board back under an open page, such as a checkout of a tracked file, is not explained: the page keeps its own notes as a kept copy first.
-Two things can cost one more copy: a message of the log that is late or lost, and a folder that the browser picked, since its log is named by the folder name and two folders of one name share it.
+A message of the log that is late or lost can cost one more copy.
+The log of a folder that the browser picked is named by an ID that the browser keeps with the handle, so two folders of one name have a log each.
+A handle that has no ID yet gets one when it is next used.
 A save that was lost in one of the gaps above is still not seen.
 
 ## Alternatives rejected
@@ -130,6 +145,7 @@ A save that was lost in one of the gaps above is still not seen.
 
 - The notes of a board survive any number of board changes, and those of two windows on one folder end in one file.
 - A folder can hold kept copies that the user may delete.
+  A full folder removes its oldest copies whose values newer copies of the same board hold, so a sync service that puts files back again and again cannot stop the saves.
   The `kept` folder has a `.gitignore` that ignores everything in it.
 - The parked file of the board that is open can stay for a while, with the same text as `layer.json`.
 - A layer restored from a parked file that is older than the page brings back a note that was deleted, because a loss is worse than a note too many.

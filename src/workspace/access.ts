@@ -1,5 +1,5 @@
 import { bridgePath, bridgeToken, type BridgeAccess } from './bridge'
-import { browserFolder, isGoneFolder, withStore, type Folder, type FolderAccess, type GoneFolder } from './folder'
+import { browserFolder, isGoneFolder, pickedFolder, withStore, type Folder, type FolderAccess, type GoneFolder } from './folder'
 import { folderName, lostMessage, recentRows } from './recent'
 import { untilReady } from './untilReady'
 
@@ -202,11 +202,11 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
         items = await withStore((store) => store.getRecentOpened())
       }
       const openedAt = new Map(items.flatMap(({ entry, openedAt }) => (openedAt === undefined ? [] : [[entry, openedAt] as const])))
-      const handleFolder = picker ? browserFolder : undefined
+      const [handleFolder, keyed] = picker ? [browserFolder, pickedFolder] : []
       const forget = (entry: unknown) => withStore((store) => store.forgetRecentFolder(entry))
       return recentRows(
         items.map((item) => item.entry),
-        { open, handleFolder, forget, openedAt },
+        { open, handleFolder, keyed, forget, openedAt },
       )
     },
     leave() {

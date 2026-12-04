@@ -54,6 +54,8 @@ interface RowSources {
   open?: OpenPath | undefined
   /** Makes the folder of a handle. Without it, a handle in the list is left out. */
   handleFolder?: ((handle: DirectoryHandle) => Folder) | undefined
+  /** Makes the folder of a handle with the ID that the browser keeps with it, for the row that opens. Without it, that folder has none. */
+  keyed?: ((handle: DirectoryHandle) => Promise<Folder>) | undefined
   /** Takes the stored entry out of the list. */
   forget(entry: unknown): Promise<void>
   /** When each entry was opened last, by the entry itself. */
@@ -87,7 +89,13 @@ function pathRow(entry: unknown, path: string, open: OpenPath, forget: RowSource
 }
 
 /** The row for a folder that a handle names. Permission is asked first, in the turn of the click that calls `open`. */
-function handleRow(entry: unknown, index: number, folder: Folder, forget: RowSources['forget'], openedAt: number | undefined): RecentFolder {
+function handleRow(
+  entry: DirectoryHandle,
+  index: number,
+  folder: Folder,
+  { keyed, forget }: Pick<RowSources, 'keyed' | 'forget'>,
+  openedAt: number | undefined,
+): RecentFolder {
   return {
     key: `handle:${index}:${folder.name}`,
     name: folder.name,
@@ -97,7 +105,8 @@ function handleRow(entry: unknown, index: number, folder: Folder, forget: RowSou
       const permission = folder.permission(true)
       return (async () => {
         if ((await permission) !== 'granted') return 'denied'
-        return (await folder.gone?.().catch(() => false)) ? 'gone' : { folder }
+        if (await folder.gone?.().catch(() => false)) return 'gone'
+        return { folder: keyed ? await keyed(entry) : folder }
       })()
     },
     forget: () => forget(entry),
@@ -105,13 +114,13 @@ function handleRow(entry: unknown, index: number, folder: Folder, forget: RowSou
 }
 
 /** The rows of the stored list, in its order. What this page cannot open, or what is no folder, has no row. */
-export function recentRows(entries: readonly unknown[], { open, handleFolder, forget, openedAt }: RowSources): RecentFolder[] {
+export function recentRows(entries: readonly unknown[], { open, handleFolder, keyed, forget, openedAt }: RowSources): RecentFolder[] {
   const rows: RecentFolder[] = []
   entries.forEach((entry, index) => {
     const path = bridgePath(entry)
     if (path !== undefined) {
       if (open) rows.push(pathRow(entry, path, open, forget, openedAt?.get(entry)))
-    } else if (isHandle(entry) && handleFolder) rows.push(handleRow(entry, index, handleFolder(entry), forget, openedAt?.get(entry)))
+    } else if (isHandle(entry) && handleFolder) rows.push(handleRow(entry, index, handleFolder(entry), { keyed, forget }, openedAt?.get(entry)))
   })
   return rows
 }
