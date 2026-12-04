@@ -2011,7 +2011,7 @@ describe('a layer file that somebody else writes', () => {
       await waitFor(() => expect(question()).not.toBeNull(), { timeout: 3000 })
       answer('Stay')
       expect(onPage('Kept in the page')).not.toBeNull()
-      there.heal()
+      await there.heal()
       await waitFor(() => expect(mine(there.folder)).toEqual(['Kept in the page']))
     })
 
