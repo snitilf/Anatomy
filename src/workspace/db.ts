@@ -36,9 +36,13 @@ const META = 'meta'
 const LAST_OPENED = 'lastOpened'
 const FOLDER = 'folder'
 const RECENT_FOLDERS = 'recentFolders'
+const FOLDER_IDS = 'folderIds'
 
 /** The most folders the list of recent folders holds. */
 export const MAX_RECENT_FOLDERS = 5
+/** The most picked folders that keep an ID. The one used longest ago goes first, and gets a new ID when it comes back. */
+export const MAX_FOLDER_IDS = 32
+const FOLDER_ID = /^[0-9a-f]{32}$/
 
 /** What to open again after a reload: a board saved in this browser, or the repository folder. */
 export type LastOpened = { mode: 'file'; boardId: string } | { mode: 'folder' }
@@ -82,6 +86,12 @@ export interface BoardStore {
   replaceRecentFolder(entry: unknown, next: unknown, same?: SameFolder): Promise<void>
   /** Takes a folder out of the list, and out of the remembered folder when that is the same one. */
   forgetRecentFolder(entry: unknown, same?: SameFolder): Promise<void>
+  /**
+   * The ID that this browser keeps with a picked folder: 32 hex characters, made the first time the folder is used. Every tab that
+   * has a handle of the same folder gets the same one, and a folder of the same name gets another one. A comparison that fails says
+   * that the folders differ, so it costs a new ID and never gives the ID of another folder.
+   */
+  folderId(handle: unknown, same?: SameFolder): Promise<string>
   close(): void
 }
 
@@ -121,11 +131,16 @@ export const sameFolder: SameFolder = async (a, b) => {
   return same === true
 }
 
+/** A new ID for a picked folder. */
+export function newFolderId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 /** How long a turn waits for the one before it. A wait that ends fails like any other write to the store. */
 const TURN_WAIT_MS = 10_000
 let lastTurn: Promise<unknown> = Promise.resolve()
 
-/** One turn at a time for the list of recent folders: in every tab by the lock of the browser, and in this page by a queue where there is no lock. */
+/** One turn at a time for the lists of folders: in every tab by the lock of the browser, and in this page by a queue where there is no lock. */
 function inTurn<T>(work: () => Promise<T>): Promise<T> {
   const { locks } = (typeof navigator === 'undefined' ? {} : navigator) as { locks?: LockManager }
   if (locks) return locks.request('anatomy:recent-folders', { signal: AbortSignal.timeout(TURN_WAIT_MS) }, work)
@@ -278,6 +293,15 @@ function createStore(db: IDBDatabase): BoardStore {
   }
   const readRecent = async (): Promise<unknown[]> => (await readItems()).map((item) => item.entry)
   const writeItems = (items: readonly RecentOpenedEntry[]) => setMeta(RECENT_FOLDERS, items.slice(0, MAX_RECENT_FOLDERS).map(toStored))
+  /** The handles with their IDs, the one used last first. Anything else that is stored is left out. */
+  const readIds = async (): Promise<{ handle: unknown; id: string }[]> => {
+    const list = await getMeta(FOLDER_IDS)
+    if (!Array.isArray(list)) return []
+    return list.filter((entry): entry is { handle: unknown; id: string } => {
+      const id = (entry as { id?: unknown } | null)?.id
+      return typeof id === 'string' && FOLDER_ID.test(id)
+    })
+  }
   /** The items without the ones that are the folder of `entry`. */
   const without = async (items: readonly RecentOpenedEntry[], entry: unknown, same: SameFolder) => {
     const rest: RecentOpenedEntry[] = []
@@ -397,6 +421,17 @@ function createStore(db: IDBDatabase): BoardStore {
         await writeItems(await without(await readItems(), entry, same))
         const remembered = await getMeta(FOLDER)
         if (remembered !== undefined && (await same(entry, remembered).catch(() => false))) await setMeta(FOLDER, undefined)
+      })
+    },
+
+    folderId(handle, same = sameFolder) {
+      return inTurn(async () => {
+        const list = await readIds()
+        let found: { handle: unknown; id: string } | undefined
+        for (const entry of list) if (!found && (await same(handle, entry.handle).catch(() => false))) found = entry
+        const kept = found ?? { handle, id: newFolderId() }
+        await setMeta(FOLDER_IDS, [kept, ...list.filter((entry) => entry !== found)].slice(0, MAX_FOLDER_IDS))
+        return kept.id
       })
     },
 

@@ -127,7 +127,7 @@ describe('the rows of the recent folders', () => {
     it('opens with the ID that the browser keeps with the handle, once permission is given', async () => {
       const folder = { ...createMemoryFolder('picked'), permission: vi.fn(async () => 'granted' as const) }
       const keyedFolder = { ...folder, key: 'picked:0123' }
-      const keyed = vi.fn(async (_: DirectoryHandle) => keyedFolder)
+      const keyed = vi.fn<(handle: DirectoryHandle) => Promise<Folder>>(async () => keyedFolder)
       const entry = handle('picked')
       const opened = recentRows([entry], { handleFolder: () => folder, keyed, forget: async () => {} })[0]!.open()
       expect(folder.permission).toHaveBeenCalledWith(true)

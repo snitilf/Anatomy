@@ -1,7 +1,7 @@
 import { LIMITS } from '../board/schema'
 import { boardTooLargeMessage } from '../board/validate'
 import { boardId as boardIdSchema } from '../layer/model'
-import { openStore, StorageError, type BoardStore } from './db'
+import { newFolderId, openStore, StorageError, type BoardStore } from './db'
 import { must } from '../util/must.ts'
 import { folderAccess, stayAwake } from './access'
 import { bridgeFolderAccess, bridgeToken, type AskPath, type BridgeEvents } from './bridge'
@@ -204,7 +204,7 @@ export interface Folder {
   readonly name: string
   /** The absolute path, when the folder is reached through the bridge. */
   readonly path?: string
-  /** What the other windows of this browser call this folder, when the server told it. Windows of one folder share it. */
+  /** What the other windows of this browser call this folder: what the server told, or the ID that the browser keeps with a picked handle. */
   readonly key?: string
   /** Whether the app may read and write the folder. Asking (`ask: true`) must happen in a user gesture. */
   permission(ask: boolean): Promise<Permission>
@@ -374,7 +374,8 @@ const unlessMissing = async <T>(work: () => Promise<T>): Promise<T | undefined> 
   }
 }
 
-export function browserFolder(handle: DirectoryHandle): Folder & { handle: DirectoryHandle } {
+/** `id` is the ID that the browser keeps with the handle. The windows of the folder name its save log by it. */
+export function browserFolder(handle: DirectoryHandle, id?: string): Folder & { handle: DirectoryHandle } {
   const dirOf = async (name: FileName, create: boolean) => {
     const path = filePath(name)
     const anatomy = await handle.getDirectoryHandle(ANATOMY_DIR, { create })
@@ -428,6 +429,7 @@ export function browserFolder(handle: DirectoryHandle): Folder & { handle: Direc
   return {
     handle,
     name: handle.name,
+    ...(id === undefined ? {} : { key: `picked:${id}` }),
     async permission(ask) {
       const options = { mode: 'readwrite' } as const
       return ask ? handle.requestPermission(options) : handle.queryPermission(options)
@@ -495,14 +497,32 @@ export async function withStore<T>(work: (store: BoardStore) => Promise<T>): Pro
   }
 }
 
-/** Folders through the File System Access API. The handle is kept in the browser database, so a reload can ask for it again. */
-export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
+/** The ID that the browser database keeps with a handle. */
+const storedId = (handle: DirectoryHandle): Promise<string> => withStore((store) => store.folderId(handle))
+
+/**
+ * The folder of a handle with the ID that the browser keeps with it, so two folders of one name never share a save log. Without a
+ * database, the ID is one of this page alone: the other windows then do not explain its saves, which costs a copy and never a note.
+ */
+export async function pickedFolder(handle: DirectoryHandle, idOf = storedId): Promise<Folder & { handle: DirectoryHandle }> {
+  return browserFolder(handle, await idOf(handle).catch(newFolderId))
+}
+
+/**
+ * Folders through the File System Access API. The handle is kept in the browser database, so a reload can ask for it again.
+ * `idOf` gives the ID that the browser keeps with a handle.
+ */
+export function browserFolderAccess(
+  win: PickerWindow = window,
+  { idOf = storedId }: { idOf?: (handle: DirectoryHandle) => Promise<string> } = {},
+): FolderAccess {
+  const keyed = (handle: DirectoryHandle) => pickedFolder(handle, idOf)
   return {
     async pick() {
       const picker = win.showDirectoryPicker
       if (!picker) return undefined
       try {
-        return browserFolder(await picker.call(win, { id: 'anatomy-repository', mode: 'readwrite' }))
+        return await keyed(await picker.call(win, { id: 'anatomy-repository', mode: 'readwrite' }))
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return undefined
         throw error
@@ -517,14 +537,14 @@ export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
     },
     async recall() {
       const handle = await withStore((store) => store.getFolder())
-      return isHandle(handle) ? browserFolder(handle) : undefined
+      return isHandle(handle) ? keyed(handle) : undefined
     },
     async recent() {
       const items = await withStore((store) => store.getRecentOpened())
       const openedAt = new Map(items.flatMap(({ entry, openedAt }) => (openedAt === undefined ? [] : [[entry, openedAt] as const])))
       return recentRows(
         items.map((item) => item.entry),
-        { handleFolder: browserFolder, forget: (entry) => withStore((store) => store.forgetRecentFolder(entry)), openedAt },
+        { handleFolder: browserFolder, keyed, forget: (entry) => withStore((store) => store.forgetRecentFolder(entry)), openedAt },
       )
     },
   }
