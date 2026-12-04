@@ -35,6 +35,29 @@ describe('the saves of the windows', () => {
     expect(log.explains(KEY, place, v(1), v(2))).toBe(true)
   })
 
+  it('take a save that several windows tell for one write once', () => {
+    const log = createSaveLog()
+    const place = log.place(KEY)
+    // Three windows open a folder with no layer.json and each tells the same first save.
+    log.announce(KEY, null, v(1))
+    log.receive({ key: KEY, from: null, to: v(1) })
+    log.receive({ key: KEY, from: null, to: v(1) })
+    log.announce(KEY, v(1), v(2))
+    expect(log.explains(KEY, place, v(1), v(2))).toBe(true)
+    expect(log.place(KEY).at - place.at).toBe(2)
+  })
+
+  it('take two saves that end in the same version once, also when they replaced different versions', () => {
+    const log = createSaveLog()
+    const place = log.place(KEY)
+    log.announce(KEY, v(1), v(2))
+    // Another window wrote the same bytes over the version that it knew.
+    log.receive({ key: KEY, from: v(0), to: v(2) })
+    log.announce(KEY, v(2), v(3))
+    expect(log.explains(KEY, place, v(1), v(3))).toBe(true)
+    expect(log.explains(KEY, place, v(2), v(3))).toBe(true)
+  })
+
   it('explain nothing when no save came after the place, when the row is broken, or when a save is missing', () => {
     const log = createSaveLog()
     log.announce(KEY, v(0), v(1))
