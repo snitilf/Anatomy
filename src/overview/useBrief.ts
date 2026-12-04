@@ -1,4 +1,4 @@
-import { useContext, useMemo } from 'react'
+import { useContext, useDeferredValue, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
 import { CameraSlotContext } from '../canvas/cameraContext'
@@ -28,7 +28,9 @@ export function useBrief(page: Pick<Page, 'query' | 'undecided' | 'between'>): B
     const skipped = new Map(draft.skipped.map((s) => [s.id, s.reason]))
     return briefBase({ board, layer, changes, lessons: LESSON_SET, yours: yoursRows(board, layer, skipped), unsent: unsentCount(draft) })
   }, [board, layer, changes, camera])
-  const { query, undecided, between } = page
+  const { undecided, between } = page
+  // The field takes the key at once. The lists of a long board catch up in the next render, so a key never waits for them.
+  const query = useDeferredValue(page.query)
   const view = useMemo(() => (base ? briefView(base, { query, undecided, between }) : undefined), [base, query, undecided, between])
   return base && view ? { base, view } : undefined
 }

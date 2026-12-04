@@ -213,9 +213,10 @@ test('one filter narrows every section, the left list counts what is shown, and 
   expect(questions).toBeGreaterThan(0)
   await page.keyboard.press('/')
   await page.keyboard.type('zzzz-nothing')
-  expect(await railCount(page, 'parts')).toBe(0)
-  expect(await railCount(page, 'connections')).toBe(0)
-  expect(await railCount(page, 'open')).toBe(0)
+  // The lists follow the field one render later, so the counts are read until they settle.
+  await expect.poll(() => railCount(page, 'parts')).toBe(0)
+  await expect.poll(() => railCount(page, 'connections')).toBe(0)
+  await expect.poll(() => railCount(page, 'open')).toBe(0)
   await expect(railItem(page, 'connections')).toBeDisabled()
   await expect(overview.getByRole('searchbox', { name: 'Filter' })).toHaveValue('zzzz-nothing')
   // The page says so once, in one line, and no section is drawn for nothing.
@@ -223,8 +224,8 @@ test('one filter narrows every section, the left list counts what is shown, and 
   await expect(overview.locator('[data-section="parts"], [data-section="connections"], [data-section="open"]')).toHaveCount(0)
   await overview.getByRole('button', { name: 'Clear filter' }).click()
   await expect(overview.getByRole('searchbox', { name: 'Filter' })).toHaveValue('')
-  expect(await railCount(page, 'connections')).toBe(connections)
-  expect(await railCount(page, 'open')).toBe(questions)
+  await expect.poll(() => railCount(page, 'connections')).toBe(connections)
+  await expect.poll(() => railCount(page, 'open')).toBe(questions)
 })
 
 test('1, 2, 3 and 4 jump to Parts, Connections, Open questions and Yours, and Escape closes the open row', async ({ page }) => {
