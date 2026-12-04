@@ -373,7 +373,13 @@ describe('random histories of three windows', () => {
     'lose no note, agree in the end, and stop writing (%i)',
     { timeout: Math.max(60_000, SEEDS * 2000) },
     async (part) => {
-      for (let seed = part + FROM; seed < SEEDS + FROM; seed += 6) await play(seed)
+      // A long run with `KEEP_GOING` plays every seed and names each that failed, with what it lost.
+      const failed: string[] = []
+      for (let seed = part + FROM; seed < SEEDS + FROM; seed += 6) {
+        if (!process.env.KEEP_GOING) await play(seed)
+        else await play(seed).catch((error: unknown) => failed.push(String(error).split('\n')[0]!))
+      }
+      expect(failed).toEqual([])
     },
   )
 
