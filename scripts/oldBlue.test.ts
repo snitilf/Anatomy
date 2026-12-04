@@ -117,6 +117,9 @@ function ruleBreak(declaration: Declaration): string | undefined {
     return 'a gradient, and no gradient but the masks and the flat fills stays'
   }
   if (declaration.property === 'text-shadow' || declaration.value.includes('drop-shadow(')) return 'a shadow on a glyph, and no glyph wears one'
+  // No glass and no blend: a surface is flat and opaque, and a color is never mixed with what lies under it by the browser.
+  if (/^(-webkit-)?backdrop-filter$/.test(declaration.property) || declaration.property === 'mix-blend-mode') return `glass or a blend: ${declaration.property}`
+  if (/^(-webkit-)?filter$/.test(declaration.property) && /blur\(/.test(declaration.value)) return `a blur: ${declaration.value}`
   // A border in a state color belongs to a control that says danger, error or invalid in its own name.
   if (BORDER.test(declaration.property) && STATE.test(declaration.value)) {
     if (!/danger|error|invalid/i.test(declaration.selector)) return `a border names a state: ${declaration.value}`
@@ -260,6 +263,15 @@ describe('the palette of the redesign', () => {
     ['a border in the path color', '.card { border-color: var(--line-strong) }'],
   ])('catches %s on a neutral surface', (_, css) => {
     expect(parse('src/x.module.css', css).map(ruleBreak).filter(Boolean)).toEqual([expect.stringContaining('a border names a hue')])
+  })
+
+  it.each([
+    ['frosted glass', '.panel { backdrop-filter: blur(12px) }'],
+    ['frosted glass in Safari', '.panel { -webkit-backdrop-filter: saturate(1.5) }'],
+    ['a blur', '.veil { filter: blur(4px) }'],
+    ['a blend', '.mark { mix-blend-mode: multiply }'],
+  ])('catches %s', (_, css) => {
+    expect(parse('src/x.module.css', css).map(ruleBreak).filter(Boolean)).toHaveLength(1)
   })
 
   it('fills no shape from a script with a color made for lines', () => {
