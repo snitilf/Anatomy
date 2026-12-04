@@ -628,6 +628,8 @@ Errors are JSON `{ "error": "<code>" }`.
 | `PUT /__anatomy/bridge/file?root=&name=` | the text | 204 with `X-Anatomy-Version`, and with `X-Anatomy-Line` for `layer.json`. Creates `.anatomy`, `.anatomy/guide` and `.anatomy/kept` when they are missing. The optional header `X-Anatomy-If-Version: <64 hex>` or `none` names the version it replaces. Another version on disk is 412 `{ "error": "changed", "version": "<64 hex or none>" }`. A parked layer needs this header, and a copy does not use it. `403 read-only` for `board.json`, `413 too-large`, also when the file on disk is over the limit and a version is named. |
 | `DELETE /__anatomy/bridge/file?root=&name=` | | 204, also when the file is missing. Only for a parked layer. Needs `X-Anatomy-If-Version: <64 hex>` (`400 bad-request` without it). Another version on disk is 412, as for `PUT`. |
 | `POST /__anatomy/bridge/ticket` | `{ "ticket": "<32 hex>" }` | 200 `{ "path": "<absolute path>" }`, or `404 no-ticket`. |
+| `GET /__anatomy/bridge/copies?root=&board=` | | 200 `{ "copies": [{ "id": "<32 hex>", "folder": "<path>", "here": <true or false>, "savedAt": "<ISO time>", "items": <count> }] }`: the safety copies of the board that hold items (ADR 0013). `404 no-board` when the open folder does not hold that board. |
+| `GET /__anatomy/bridge/copy?root=&board=&id=` | | 200 with the text of that copy, or `404 no-copy`. |
 
 Other codes: `403 bad-token` (the token is not this server's, which happens when the server restarted), `403 forbidden` (host, origin, or a link in `.anatomy`), `400 bad-name`, `400 bad-request`, `404 no-root` (the id is unknown, for example after the server restarted), `404 not-found` (no such endpoint), and `500 io`.
 When the app gets `bad-token` or `no-root`, or no answer, it joins the run that answers now.
@@ -645,6 +647,30 @@ A notice says so once, the save indicator and the Send menu say it too, and Try 
 While it is stopped, each call makes one request, for the page.
 The watcher calls every 2 seconds, so the app joins by itself when Anatomy is back, and then writes the save that waits and drops the notice.
 A `403 forbidden` for a link gets its own message: "Anatomy cannot use that file. It is a link, or it is outside the folder."
+
+#### Notes from a safety copy
+
+The server of the `anatomy` command keeps safety copies of every layer that it writes, outside the project (ADR 0013).
+After `git clean -fdx`, or in a fresh clone or worktree, a board can open with no notes, although the copies hold some.
+When a board opens through the bridge and its layer has no work of the user, the page asks for the copies of that board.
+The code is `src/app/safetyCopies.ts`, which loads only then.
+
+- The page reads the copies in this order: the copies of this folder, newest first, then the copies of other folders with the same board, newest first.
+  It reads at most 6.
+- A copy is data.
+  The page parses it as JSON and checks it with `readLayer` for the open board, like a layer file.
+  A copy that is not valid, is of another board, or holds no work of the user is not offered, and the next one is read.
+- The first valid copy is offered once, in a notice with one action.
+  A copy of this folder says when it was saved, with "Bring them back".
+  A copy of another folder names that folder, with "Copy them here".
+  The path is shown as text, without control characters or direction marks.
+- The action merges the copy into the open layer with the `layerMerged` action and no base, and the normal save writes the result.
+  So nothing that is in the layer is replaced, and a note that the user wrote meanwhile stays.
+- When the user writes something before the offer is ready, there is no offer.
+  When anything else opens meanwhile, the offer is dropped.
+- Dismiss keeps the offer away for that board and folder in this tab (`sessionStorage`, key `anatomy:copies-dismissed`).
+- The picker path, the dev server, the preview server and the hosted copy have no safety copies, so they show nothing.
+  The dev server and the preview server answer the list with no copies.
 
 ### The anatomy tool
 
