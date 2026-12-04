@@ -39,6 +39,7 @@ function mount(board: Board): AppStoreApi {
   return store
 }
 
+const EMPTY = 'Select a row to see it here.'
 const outline = () => document.querySelector<HTMLElement>('section[aria-label="Parts"]')
 
 describe('the board view as a navigator', () => {
@@ -120,6 +121,34 @@ describe('the board view as a navigator', () => {
     expect(screen.getByRole('heading', { name: board.title }).closest('.sr-only')).not.toBeNull()
     expect(screen.queryByText('Revision')).toBeNull()
     expect(outline()).toBeNull()
+  })
+
+  it('leaves Start here, Scope and Yours to the Overview, and keeps the notes on the whole board, which only the sidebar edits', () => {
+    const board = refundBoard()
+    const store = mount(board)
+    act(() =>
+      store.dispatch({
+        type: 'noteAdded',
+        kind: 'note',
+        text: 'About the board',
+        target: { type: 'board' },
+        id: 'note-aaaaaa',
+        now: new Date('2026-11-28T10:00:00.000Z'),
+      }),
+    )
+    const section = (name: string) => document.querySelector(`section[aria-label="${name}"]`)
+    // On the map the sidebar has them all, so the Overview test below says something.
+    for (const name of ['Start here', 'Scope', 'Yours', 'Notes']) expect(section(name), name).not.toBeNull()
+    act(() => ui.setViewState('overview'))
+    for (const name of ['Start here', 'Scope', 'Yours']) expect(section(name), name).toBeNull()
+    expect(section('Notes')).toHaveTextContent('About the board')
+    expect(screen.queryByText(EMPTY)).toBeNull()
+  })
+
+  it('says what the sidebar shows on the Overview when the board has no notes', () => {
+    mount(refundBoard())
+    act(() => ui.setViewState('overview'))
+    expect(screen.getByText(EMPTY)).toBeInTheDocument()
   })
 
   it('has an outline for every example board, with each part once', () => {
