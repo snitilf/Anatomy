@@ -249,4 +249,77 @@ describe('recent folders', () => {
     db.close()
     expect(await store.getRecentFolders()).toEqual([])
   })
+
+  /** Writes the list as an older page left it, entry by entry as they are, under the key of the list. */
+  async function leave(factory: IDBFactory, list: unknown[]) {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = factory.open('anatomy', 1)
+      request.onsuccess = () => resolve(request.result)
+    })
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(['meta'], 'readwrite')
+      tx.objectStore('meta').put(list, 'recentFolders')
+      tx.oncomplete = () => resolve()
+    })
+    db.close()
+  }
+
+  it('keep one entry for one path, however many separators end it', async () => {
+    const store = await open(new IDBFactory())
+    await store.rememberRecentFolder(at('/code/a/'))
+    await store.rememberRecentFolder(at('/code/b'))
+    await store.rememberRecentFolder(at('/code/a//'))
+    expect(await store.getRecentFolders()).toEqual([at('/code/a'), at('/code/b')])
+    await store.rememberRecentFolder(at('/'))
+    await store.rememberRecentFolder(at('C:\\work\\'))
+    expect(await store.getRecentFolders()).toEqual([at('C:\\work'), at('/'), at('/code/a'), at('/code/b')])
+  })
+
+  it('forget a path by any of its spellings', async () => {
+    const store = await open(new IDBFactory())
+    await store.rememberRecentFolder(at('/code/a'))
+    await store.forgetRecentFolder(at('/code/a/'))
+    expect(await store.getRecentFolders()).toEqual([])
+  })
+
+  it('merge the entries of one path that an older page wrote twice, keeping the newest place', async () => {
+    const factory = new IDBFactory()
+    const store = await open(factory)
+    await leave(factory, [at('/code/a/'), at('/code/b'), at('/code/a'), at('/code/c/')])
+    expect(await store.getRecentFolders()).toEqual([at('/code/a'), at('/code/b'), at('/code/c')])
+  })
+
+  it('say when each folder was opened, and keep what an older page wrote without a time', async () => {
+    const factory = new IDBFactory()
+    const store = await open(factory)
+    await leave(factory, [at('/code/old')])
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+      await store.rememberRecentFolder(at('/code/a'))
+      vi.setSystemTime(new Date('2026-12-02T10:00:00Z'))
+      await store.rememberRecentFolder(at('/code/b'))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(await store.getRecentOpened()).toEqual([
+      { entry: at('/code/b'), openedAt: Date.parse('2026-12-02T10:00:00Z') },
+      { entry: at('/code/a'), openedAt: Date.parse('2026-12-01T10:00:00Z') },
+      { entry: at('/code/old') },
+    ])
+    expect(await store.getRecentFolders()).toEqual([at('/code/b'), at('/code/a'), at('/code/old')])
+  })
+
+  it('put the entry that replaces a spelling in its place, with its time', async () => {
+    const factory = new IDBFactory()
+    const store = await open(factory)
+    await store.rememberRecentFolder(at('~/b'))
+    await store.rememberRecentFolder(at('/code/a'))
+    const before = await store.getRecentOpened()
+    await store.replaceRecentFolder(at('~/b'), at('/home/me/b'))
+    expect(await store.getRecentOpened()).toEqual([before[0], { entry: at('/home/me/b'), openedAt: before[1]!.openedAt }])
+    // The folder was listed already under its full path: the two merge, and the newer place stays.
+    await store.replaceRecentFolder(at('/code/a'), at('/home/me/b'))
+    expect((await store.getRecentOpened()).map((row) => row.entry)).toEqual([at('/home/me/b')])
+  })
 })

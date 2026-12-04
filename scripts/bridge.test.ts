@@ -1111,6 +1111,32 @@ describe('the endpoint open', () => {
     expect((await open_({ path: '~/' })).status).toBe(200)
   })
 
+  it('tells the path that it opened, without a trailing separator and with ~ written out, so one folder has one spelling', async () => {
+    const dir = project()
+    for (const typed of [dir, `${dir}/`, `${dir}//`]) expect(json(await open_({ path: typed }), typed).path, typed).toBe(dir)
+    expect(json(await open_({ path: '~' })).path).toBe(homedir())
+    expect(json(await open_({ path: '~/' })).path).toBe(homedir())
+    expect(json(await open_({ path: '/' })).path).toBe('/')
+    // A link keeps the spelling of the user: only the separators and the home are written out.
+    const link = join(scratch, `spelled-${basename(dir)}`)
+    symlinkSync(dir, link)
+    expect(json(await open_({ path: `${link}/` })).path).toBe(link)
+  })
+
+  it('refuses a folder that cannot be searched with denied, not with missing', async () => {
+    const dir = project()
+    const locked = join(dir, 'locked')
+    mkdirSync(join(locked, 'inner'), { recursive: true })
+    chmodSync(locked, 0o000)
+    try {
+      const reply = await open_({ path: join(locked, 'inner') })
+      expect(reply.status).toBe(403)
+      expect(json(reply)).toEqual({ error: 'denied' })
+    } finally {
+      chmodSync(locked, 0o700)
+    }
+  })
+
   it('refuses a body that is not JSON, has no path, or has a path that is not text', async () => {
     for (const body of ['not json', '{}', '[]', 'null', '{"path":1}', '{"path":null}', '{"path":["/tmp"]}', '{"path":{"a":1}}', `{"path":"/tmp\\u0000x"}`]) {
       const reply = await open_(body)

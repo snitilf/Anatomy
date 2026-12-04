@@ -37,6 +37,10 @@ const gone = (folder: Folder): Folder => ({ ...folder, gone: async () => true })
 
 interface RowOptions {
   path?: string
+  /** When it was opened last, in milliseconds. */
+  openedAt?: number
+  /** Whether the folder is there but may not be read. */
+  unreadable?: boolean
   /** What the folder says when asked whether it is gone. */
   gone?: boolean
   /** What opening it gives. */
@@ -51,7 +55,9 @@ function recents(...rows: [name: string, options?: RowOptions][]) {
     key: `${index}:${name}`,
     name,
     ...(options.path === undefined ? {} : { path: options.path }),
+    ...(options.openedAt === undefined ? {} : { openedAt: options.openedAt }),
     gone: vi.fn(async () => options.gone === true),
+    unreadable: vi.fn(async () => options.unreadable === true),
     open: vi.fn(async () => options.opens ?? { folder: project(name) }),
     forget: vi.fn(async () => {
       forgot.push(name)
@@ -168,6 +174,67 @@ describe('the recent folders on the start screen', () => {
     await list()
     expect(main().getByRole('button', { name: `Open ${long}` })).toBeInTheDocument()
     expect(main().getAllByRole('button', { name: /^Open (?!folder$|file$)/ })).toHaveLength(5)
+  })
+})
+
+describe('two recent folders with one name', () => {
+  const HOUR = 3_600_000
+  const rowOf = (name: string, index: number) => main().getAllByRole('button', { name: `Open ${name}` })[index]!.closest('li')!
+
+  it('say when each was opened last, so they read differently', async () => {
+    const now = Date.now()
+    page(recents(['shop', { openedAt: now - 2 * HOUR }], ['shop', { openedAt: now - 72 * HOUR }]))
+    await list()
+    expect(rowOf('shop', 0)).toHaveTextContent('Opened 2 hours ago')
+    expect(rowOf('shop', 1)).toHaveTextContent('Opened 3 days ago')
+  })
+
+  it('show the path of a folder that has one, and the time beside it', async () => {
+    page(recents(['shop', { path: '/code/shop', openedAt: Date.now() - 2 * HOUR }]))
+    await list()
+    expect(rowOf('shop', 0)).toHaveTextContent('/code/shop')
+    expect(rowOf('shop', 0)).toHaveTextContent('Opened 2 hours ago')
+  })
+
+  it('say nothing of the time of a folder that an older page listed', async () => {
+    page(recents(['shop']))
+    await list()
+    expect(rowOf('shop', 0)).not.toHaveTextContent(/Opened/)
+  })
+})
+
+describe('a folder name with characters that change how text reads', () => {
+  it('shows without them in the list, the name of the button and the message of a folder that is gone', async () => {
+    page(recents(['sh\u202eop', { path: '/code/sh\u202eop', gone: true }], ['bl\u2066og']))
+    const row = (await main().findByText('Anatomy could not find the folder at /code/shop.')).closest('li')!
+    expect(row).toHaveTextContent('shop')
+    expect(row.textContent).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/u)
+    expect(main().getByRole('button', { name: 'Open blog' })).toBeInTheDocument()
+  })
+})
+
+describe('a folder name with a control character, where the start screen names the folder', () => {
+  it('says the folder has no board by the name without it', async () => {
+    page({ picked: createMemoryFolder('sh\u202eop') })
+    fireEvent.click(await main().findByRole('button', { name: 'Open folder' }))
+    expect(await main().findByRole('heading', { level: 1, name: 'shop has no board yet.' })).toBeInTheDocument()
+  })
+})
+
+describe('a folder that is there but may not be read', () => {
+  it('says so in its row, and keeps Open to try again', async () => {
+    page(recents(['shop', { path: '/code/shop', unreadable: true }]))
+    const row = (await main().findByText('Anatomy has no permission to read the folder at /code/shop.')).closest('li')!
+    expect(within(row).getByRole('button', { name: 'Open shop' })).toBeInTheDocument()
+    expect(main().queryByText(/could not find/)).toBeNull()
+  })
+
+  it('says so in the row when the click finds it out', async () => {
+    const { list: rows } = recents(['shop', { path: '/code/shop', opens: 'unreadable' }])
+    page({ list: rows })
+    fireEvent.click(await main().findByRole('button', { name: 'Open shop' }))
+    expect(await main().findByText('Anatomy has no permission to read the folder at /code/shop.')).toBeInTheDocument()
+    expect(main().queryByText(/could not find/)).toBeNull()
   })
 })
 

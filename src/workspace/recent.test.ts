@@ -52,6 +52,12 @@ describe('the rows of the recent folders', () => {
     expect(new Set(rows.map((row) => row.key)).size).toBe(2)
   })
 
+  it('carry the time that each folder was opened, by the entry it came from', () => {
+    const [a, b] = [{ bridgePath: '/code/a' }, { bridgePath: '/code/b' }]
+    const rows = recentRows([a, b], { open: async () => 'stopped', forget: async () => {}, openedAt: new Map([[a, 5]]) })
+    expect(rows.map((row) => row.openedAt)).toEqual([5, undefined])
+  })
+
   it('leave out what is not a folder this page can open', () => {
     const rows = recentRows(['text', 3, null, {}, { bridgePath: 4 }, handle('blog'), { bridgePath: '/code/shop' }], {
       handleFolder: undefined,
@@ -63,7 +69,7 @@ describe('the rows of the recent folders', () => {
   })
 
   describe('opened by a path', () => {
-    const row = (answer: 'missing' | 'not-a-folder' | 'not-absolute' | 'stopped' | Folder) =>
+    const row = (answer: 'missing' | 'not-a-folder' | 'not-absolute' | 'denied' | 'stopped' | Folder) =>
       recentRows([{ bridgePath: '/code/shop' }], { open: async () => answer, forget: async () => {} })[0]!
 
     it('gives the folder', async () => {
@@ -74,6 +80,21 @@ describe('the rows of the recent folders', () => {
     it.each(['missing', 'not-a-folder', 'not-absolute'] as const)('is gone when the server says %s', async (answer) => {
       expect(await row(answer).open()).toBe('gone')
       expect(await row(answer).gone()).toBe(true)
+    })
+
+    it('is not gone, but cannot be read, when the server says denied', async () => {
+      expect(await row('denied').open()).toBe('unreadable')
+      expect(await row('denied').gone()).toBe(false)
+      expect(await row('denied').unreadable?.()).toBe(true)
+      expect(await row(shop).unreadable?.()).toBe(false)
+      expect(await row('missing').unreadable?.()).toBe(false)
+    })
+
+    it('asks the server once to tell both', async () => {
+      const open = vi.fn(async () => 'denied' as const)
+      const one = recentRows([{ bridgePath: '/code/shop' }], { open, forget: async () => {} })[0]!
+      await Promise.all([one.gone(), one.unreadable?.()])
+      expect(open).toHaveBeenCalledOnce()
     })
 
     it('is not said to be gone while the server does not answer', async () => {
