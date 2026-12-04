@@ -222,39 +222,49 @@ function ScopeSection({ board }: { board: Board }) {
 
 /**
  * What the sidebar shows with nothing selected: the board's facts, a way into each part, the scope, then what the user made.
- * On the Overview the page beside it already shows the title, the goal, the facts and every part, so those stay out.
+ * The Overview page shows all of that itself, so beside it the sidebar keeps only what the page cannot show or edit: what
+ * changed in the board in this revision, and the notes on the whole board.
  */
 export function BoardView({ board }: { board: Board }) {
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const overview = useUi((u) => u.view === 'overview')
+  if (overview) return <OverviewBoardView board={board} layer={layer} />
   const groups = board.groups.filter((g) => board.components.some((c) => c.group === g.id)).length
   const lastSent = layer?.sent
   return (
     <div className={styles.view}>
-      {overview ? (
-        // The page beside the sidebar shows the title. The heading stays for screen readers and for focus, which the drawer moves to it.
-        <div className="sr-only">
-          <Heading>{board.title}</Heading>
-        </div>
-      ) : (
-        <div className={styles.head}>
-          <Heading>{board.title}</Heading>
-          <Goal text={board.goal} />
-          <Props>
-            <Prop label="Revision">{board.revision}</Prop>
-            <Prop label="Parts">{groups > 0 ? `${board.components.length} in ${groups} ${groups === 1 ? 'group' : 'groups'}` : board.components.length}</Prop>
-            <Prop label="Connections">{board.relationships.length}</Prop>
-            <Prop label="Last sent">{lastSent ? `${shortDate(lastSent.at)}, revision ${lastSent.baseRevision}` : 'Not sent yet'}</Prop>
-          </Props>
-          <WatchBadge className={styles.watching} />
-        </div>
-      )}
+      <div className={styles.head}>
+        <Heading>{board.title}</Heading>
+        <Goal text={board.goal} />
+        <Props>
+          <Prop label="Revision">{board.revision}</Prop>
+          <Prop label="Parts">{groups > 0 ? `${board.components.length} in ${groups} ${groups === 1 ? 'group' : 'groups'}` : board.components.length}</Prop>
+          <Prop label="Connections">{board.relationships.length}</Prop>
+          <Prop label="Last sent">{lastSent ? `${shortDate(lastSent.at)}, revision ${lastSent.baseRevision}` : 'Not sent yet'}</Prop>
+        </Props>
+        <WatchBadge className={styles.watching} />
+      </div>
       <RevisionChange target={{ type: 'board' }} />
       <StartHereSection board={board} />
-      {layer && !overview && <Outline board={board} layer={layer} />}
+      {layer && <Outline board={board} layer={layer} />}
       <ScopeSection board={board} />
       {layer && <Yours board={board} layer={layer} />}
       <NotesSection target={{ type: 'board' }} />
+    </div>
+  )
+}
+
+function OverviewBoardView({ board, layer }: { board: Board; layer: Layer | undefined }) {
+  const boardNotes = layer?.notes.some((n) => n.target.type === 'board') ?? false
+  return (
+    <div className={styles.view}>
+      {/* The page beside the sidebar shows the title. The heading stays for screen readers and for focus, which the drawer moves to it. */}
+      <div className="sr-only">
+        <Heading>{board.title}</Heading>
+      </div>
+      <RevisionChange target={{ type: 'board' }} />
+      <NotesSection target={{ type: 'board' }} />
+      {!boardNotes && <p className={styles.empty}>Select a row to see it here.</p>}
     </div>
   )
 }
