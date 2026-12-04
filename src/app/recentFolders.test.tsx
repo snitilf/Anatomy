@@ -289,6 +289,16 @@ describe('the remembered folder that is not there any more', () => {
   })
 })
 
+describe('a remembered folder with a hidden character in its name', () => {
+  it('goes from the title when its row is removed from the list', async () => {
+    await withStore((store) => store.setLastOpened({ mode: 'folder' }))
+    page({ remembered: gone(project('sh\u202eop')), ...recents(['sh\u202eop', { gone: true }]) })
+    await main().findByRole('heading', { level: 1, name: 'Anatomy could not find the folder shop.' })
+    fireEvent.click(await main().findByRole('button', { name: 'Remove from the list' }))
+    await waitFor(() => expect(main().queryByRole('heading', { level: 1, name: 'Anatomy could not find the folder shop.' })).toBeNull())
+  })
+})
+
 describe('a recent folder opened while notes are not saved', () => {
   const asks = () => screen.queryByRole('dialog', { name: `Leave ${refund.title} without saving?` })
 

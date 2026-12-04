@@ -12,6 +12,7 @@ describe('a folder name as the page shows it', () => {
     expect(plain('a\u202ab\u202cc\u2066d\u2069e\u200ef\u200fg')).toBe('abcdefg')
     expect(plain('sh\u0000o\u001bp\u007f\u0085\u2028\u2029\ufeff')).toBe('shop')
     expect(plain('line\nbreak\tand tab')).toBe('linebreakand tab')
+    expect(plain('sh\u061cop')).toBe('shop')
   })
 
   it('names a folder whose whole name is hidden', () => {

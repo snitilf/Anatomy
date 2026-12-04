@@ -1137,6 +1137,35 @@ describe('the endpoint open', () => {
     }
   })
 
+  it('refuses a folder that may not be read or searched itself with denied, not with an error later', async () => {
+    const dir = project()
+    for (const mode of [0o000, 0o200, 0o600]) {
+      const closed = join(dir, `closed-${mode.toString(8)}`)
+      mkdirSync(closed)
+      chmodSync(closed, mode)
+      try {
+        const reply = await open_({ path: closed })
+        expect(reply.status, mode.toString(8)).toBe(403)
+        expect(json(reply), mode.toString(8)).toEqual({ error: 'denied' })
+      } finally {
+        chmodSync(closed, 0o700)
+      }
+    }
+  })
+
+  it('tells the path of what it opened when the typed path goes up through a link', async () => {
+    const dir = project()
+    const inner = join(dir, 'inner')
+    mkdirSync(inner)
+    const link = join(scratch, `up-${basename(dir)}`)
+    symlinkSync(inner, link)
+    const reply = json(await open_({ path: join(link, '..') }))
+    // The folder above the link is the folder above `inner`, so the path says that one, and the name goes with it.
+    expect(reply.path).toBe(dir)
+    expect(reply.name).toBe(basename(dir))
+    expect(reply.folder).toBe(folderKey(dir))
+  })
+
   it('refuses a body that is not JSON, has no path, or has a path that is not text', async () => {
     for (const body of ['not json', '{}', '[]', 'null', '{"path":1}', '{"path":null}', '{"path":["/tmp"]}', '{"path":{"a":1}}', `{"path":"/tmp\\u0000x"}`]) {
       const reply = await open_(body)
