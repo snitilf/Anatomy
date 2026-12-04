@@ -538,6 +538,10 @@ An editor (`NoteEditor`, `SavedField`, and the editor on the map) compares with 
 With nothing typed it writes nothing.
 When another window wrote the same words meanwhile, the action `presentKept` adds the present layer to `toKeep` before the edit.
 When another window deleted the item, the editor puts it back with what was typed.
+A note editor also puts its words in `typed` of the app state (the action `noteTyped`), so they are not lost when the note goes from the page.
+Before another board opens, the action `typedSaved` saves them into the note, as Save would.
+When an undo or a redo takes the note away, the words go into the step that brings it back.
+When a new revision archives the note, the words go into the archive with it.
 
 Two windows on one folder show each other's work with no reload, through the folder bridge and through the folder picker.
 `watchLayer` in `src/workspace/watch.ts` looks at `layer.json` as often as the app looks at `board.json` (see below).

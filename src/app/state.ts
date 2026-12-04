@@ -94,6 +94,19 @@ export interface AppState {
   boardProblem?: BoardProblemNotice
   /** The walkthrough that is playing, and the step it shows. */
   walkthrough?: { id: string; step: number }
+  /** Words typed into the open field of a note and not saved yet, by the ID of the note. */
+  typed?: Readonly<Record<string, Typed>>
+}
+
+/**
+ * Words typed into the field of a note. `start` is what the note said when the field opened, and `since` is `merged` then,
+ * so words of another window that they replace can go to a copy first.
+ */
+export interface Typed {
+  text: string
+  now: Date
+  start: string
+  since: Layer | undefined
 }
 
 /** Every change to the user layer. Each one is a single step of undo. */
@@ -162,6 +175,10 @@ export type Action =
   | { type: 'feedbackSent'; sent: Sent }
   | { type: 'undo' }
   | { type: 'redo' }
+  /** The words in the field of a note changed. Without `typed`, the field holds nothing new, or closed. */
+  | { type: 'noteTyped'; id: string; typed?: Typed }
+  /** The typed words of every open note field are saved into their notes, as Save would, before another board opens. */
+  | { type: 'typedSaved' }
   | { type: 'openFailed'; fileName: string; errors: BoardProblem[]; /** How many problems the list leaves out, when the check knows. */ omitted?: number }
   | { type: 'dismissErrors' }
   /** Takes every notice away, or the one that says this. */
@@ -316,6 +333,25 @@ function takeRestored(state: AppState, { base, copy, merge, now }: Extract<Actio
   return out
 }
 
+/**
+ * `layer` with the typed words of the notes that `pick` names. Words of another window that they replace are kept as a copy, as
+ * Save keeps them.
+ */
+function typeIn(state: AppState, layer: Layer, pick: (id: string) => boolean): { layer: Layer; toKeep?: readonly Layer[] } {
+  let next = layer
+  let keep = false
+  for (const [id, typed] of Object.entries(state.typed ?? {})) {
+    const note = pick(id) ? next.notes.find((n) => n.id === id) : undefined
+    if (!note || note.text === typed.text) continue
+    if (note.text !== typed.start && state.merged && state.merged !== typed.since) keep = true
+    next = editNote(next, id, typed.text, typed.now)
+  }
+  return keep ? { layer: next, toKeep: [...(state.toKeep ?? []), layer] } : { layer: next }
+}
+
+/** Whether the layer holds a note with this ID. */
+const hasNote = (layer: Layer, id: string) => layer.notes.some((n) => n.id === id)
+
 export function reducer(state: AppState, action: Action): AppState {
   if (isLayerAction(action)) return edit(state, action)
   switch (action.type) {
@@ -325,7 +361,11 @@ export function reducer(state: AppState, action: Action): AppState {
       const sameBoard = old !== undefined && old.id === board.id
       const keptLayer = sameBoard && state.layer?.boardId === board.id ? state.layer : undefined
       // The agent's answers in this revision go next to the user's items, and adopted items that landed are archived.
-      const received = receiveAnswers(action.layer ?? keptLayer ?? emptyLayer(board.id), board, action.now ?? new Date())
+      const source = action.layer ?? keptLayer ?? emptyLayer(board.id)
+      let received = receiveAnswers(source, board, action.now ?? new Date())
+      // A note that the revision takes away while its field is open goes with the words typed into it.
+      const typedIn = sameBoard && keptLayer ? typeIn(state, source, (id) => !hasNote(received, id)) : { layer: source }
+      if (typedIn.layer !== source) received = receiveAnswers(typedIn.layer, board, action.now ?? new Date())
       // The changes are measured from the board the reader last marked seen, which the layer keeps across reloads and restarts.
       const reviewed = received.reviewed?.id === board.id ? received.reviewed : undefined
       const was = reviewed ?? (sameBoard ? old : undefined)
@@ -359,7 +399,9 @@ export function reducer(state: AppState, action: Action): AppState {
       if (state.layer?.boardId === board.id) {
         if (state.toKeep) next.toKeep = state.toKeep
         if (state.merged) next.merged = state.merged
+        if (state.typed) next.typed = state.typed
       }
+      if (typedIn.toKeep) next.toKeep = typedIn.toKeep
       if (was && changes) {
         next.previousBoard = was
         next.changes = changes
@@ -376,11 +418,32 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'undo':
     case 'redo': {
       if (!state.layer) return state
-      const step = action.type === 'undo' ? stepBack(state.history, state.layer) : stepForward(state.history, state.layer)
+      const go = (from: Layer) => (action.type === 'undo' ? stepBack(state.history, from) : stepForward(state.history, from))
+      let step = go(state.layer)
       if (!step) return state
       // A step that cannot be made with the work of another window changes nothing, and leaves nothing to undo or redo.
       if (step.layer === state.layer) return { ...state, history: step.history }
-      return afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer)
+      // A note that the step takes away while its field is open keeps the typed words in the step that brings it back.
+      const to = step.layer
+      const typedIn = typeIn(state, state.layer, (id) => !hasNote(to, id))
+      if (typedIn.layer !== state.layer) step = go(typedIn.layer) ?? step
+      const next = afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer)
+      return typedIn.toKeep ? { ...next, toKeep: typedIn.toKeep } : next
+    }
+    case 'noteTyped': {
+      const { [action.id]: was, ...others } = state.typed ?? {}
+      if (!action.typed && !was) return state
+      const typed = action.typed ? { ...others, [action.id]: action.typed } : others
+      const { typed: _dropped, ...rest } = state
+      return Object.keys(typed).length > 0 ? { ...rest, typed } : rest
+    }
+    case 'typedSaved': {
+      const { layer, board } = state
+      if (!layer || !board || !state.typed) return state
+      const typedIn = typeIn(state, layer, () => true)
+      if (typedIn.layer === layer) return state
+      const next = withValidSelection({ ...state, layer: typedIn.layer, history: remember(state.history, layer) })
+      return typedIn.toKeep ? { ...next, toKeep: typedIn.toKeep } : next
     }
     case 'noticeShown': {
       const others = action.also ? state.warnings.filter((w) => w.message !== action.message) : []
