@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
+import { chooseTheme } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 /** The color of the top bar and its hex, so the theme color of the page is held to what the page looks like. */
@@ -62,7 +63,7 @@ test.describe('the icon of the page', () => {
 test.describe('the theme color of the page', () => {
   for (const scheme of ['light', 'dark'] as const) {
     test(`is the color of the top bar in the ${scheme} theme`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme })
+      await chooseTheme(page, scheme)
       await page.goto('/')
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
       const colors = await themeColors(page)
@@ -86,7 +87,7 @@ test.describe('the theme color of the page', () => {
   }
 
   test('follows the theme chosen in the settings menu', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' })
+    await chooseTheme(page, 'light')
     await page.goto('/')
     const light = (await themeColors(page)).picked
     await page.getByRole('button', { name: 'Settings' }).click()
@@ -117,7 +118,7 @@ const markColors = (mark: Locator) =>
 test.describe('the mark beside the word Anatomy', () => {
   for (const scheme of ['light', 'dark'] as const) {
     test(`sits on the line of the word, left of it, in the ${scheme} theme`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme })
+      await chooseTheme(page, scheme)
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/')
       const mark = page.getByTestId('brand-mark')

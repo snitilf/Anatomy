@@ -1,3 +1,4 @@
+import { chooseTheme } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 function parseRgb(raw: string): [number, number, number] {
@@ -29,7 +30,7 @@ function rgbToOklch(r: number, g: number, b: number): { L: number; C: number; H:
 
 test.describe('light theme values and keyboard theme switch', () => {
   test('renders white raised cards on a neutral ground and switches themes by keyboard', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' })
+    await chooseTheme(page, 'light')
     await page.goto('/')
     await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
     const card = page.locator('[data-card]').first()
@@ -87,7 +88,8 @@ test.describe('light theme values and keyboard theme switch', () => {
   })
 
   test('applies the light theme end state cleanly under reduced motion', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    await chooseTheme(page, 'light')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
     await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
     const card = page.locator('[data-card]').first()
@@ -96,5 +98,46 @@ test.describe('light theme values and keyboard theme switch', () => {
     const cardBg = await card.evaluate((el) => getComputedStyle(el).backgroundColor)
     const cardOklch = rgbToOklch(...parseRgb(cardBg))
     expect(cardOklch.L).toBeGreaterThanOrEqual(0.97)
+  })
+})
+
+test.describe('the default theme', () => {
+  for (const system of ['light', 'dark'] as const) {
+    test(`is dark on the start screen and on a board, with the ${system} system theme and nothing stored`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: system })
+      await page.goto('/')
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+      expect(await page.evaluate(() => localStorage.getItem('anatomy:theme'))).toBeNull()
+      await page.getByRole('button', { name: /^Anatomy itself$/ }).click()
+      await expect(page.locator('[data-card]').first()).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    })
+  }
+
+  test('stores system when System is chosen, follows the system theme live, and keeps it after a reload', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('menuitemradio', { name: 'System' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    expect(await page.evaluate(() => localStorage.getItem('anatomy:theme'))).toBe('system')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  })
+
+  test('keeps a chosen light theme after a reload, with the system theme dark', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('menuitemradio', { name: 'Light' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    expect(await page.evaluate(() => localStorage.getItem('anatomy:theme'))).toBe('light')
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   })
 })

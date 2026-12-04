@@ -3,42 +3,135 @@ import { SettingsMenu } from '../app/SettingsMenu'
 import { press } from '../test/press'
 import { Shellless } from '../test/Shellless'
 import { AppStoreProvider } from '../app/AppStoreProvider'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubMatchMedia } from '../test/matchMedia'
 import { THEME_KEY, getThemeMode, initTheme, setThemeMode, useTheme } from './theme'
 
 function Shown() {
   return <p>{useTheme()}</p>
 }
 
+const SYSTEM_DARK = '(prefers-color-scheme: dark)'
+const realMatchMedia = window.matchMedia
+
+/** Makes the system theme dark or light for the test, and returns the stub whose change listeners a test can fire. */
+function setSystem(theme: 'light' | 'dark') {
+  const stub = stubMatchMedia((query) => theme === 'dark' && query === SYSTEM_DARK)
+  window.matchMedia = stub.matchMedia
+  return stub
+}
+
 afterEach(() => {
-  setThemeMode('system')
+  window.matchMedia = realMatchMedia
+  window.localStorage.removeItem(THEME_KEY)
+  setThemeMode('dark')
 })
 
 describe('theme', () => {
-  it('starts from the system setting and stores nothing', () => {
+  it('starts in dark and stores nothing when no theme is chosen', () => {
     window.localStorage.removeItem(THEME_KEY)
     initTheme()
-    expect(getThemeMode()).toBe('system')
-    // The test setup reports a light system theme.
-    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(getThemeMode()).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(window.localStorage.getItem(THEME_KEY)).toBeNull()
   })
 
-  it('applies and remembers a chosen theme, and forgets it for system', () => {
+  it('starts in dark when the system theme is light', () => {
+    setSystem('light')
+    window.localStorage.removeItem(THEME_KEY)
+    initTheme()
+    expect(getThemeMode()).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('starts in dark when the stored value is not a theme', () => {
+    window.localStorage.setItem(THEME_KEY, 'sepia')
+    initTheme()
+    expect(getThemeMode()).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('starts in dark when storage cannot be read', () => {
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    try {
+      initTheme()
+    } finally {
+      read.mockRestore()
+    }
+    expect(getThemeMode()).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('applies and remembers a chosen theme', () => {
     render(<Shown />)
+    act(() => setThemeMode('light'))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('light')
+    expect(screen.getByText('light')).toBeInTheDocument()
+
     act(() => setThemeMode('dark'))
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(window.localStorage.getItem(THEME_KEY)).toBe('dark')
     expect(screen.getByText('dark')).toBeInTheDocument()
+  })
 
+  it('stores the system choice as `system`, and follows the system theme', () => {
+    setSystem('light')
+    render(<Shown />)
+    act(() => setThemeMode('dark'))
     act(() => setThemeMode('system'))
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('system')
+    expect(getThemeMode()).toBe('system')
     expect(document.documentElement.dataset.theme).toBe('light')
-    expect(window.localStorage.getItem(THEME_KEY)).toBeNull()
+    expect(screen.getByText('light')).toBeInTheDocument()
   })
 
   it('reads a stored choice on start', () => {
+    window.localStorage.setItem(THEME_KEY, 'light')
+    initTheme()
+    expect(getThemeMode()).toBe('light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+
     window.localStorage.setItem(THEME_KEY, 'dark')
     initTheme()
     expect(getThemeMode()).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('follows the system theme on start when `system` is stored', () => {
+    window.localStorage.setItem(THEME_KEY, 'system')
+    setSystem('light')
+    initTheme()
+    expect(getThemeMode()).toBe('system')
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    setSystem('dark')
+    initTheme()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('follows a change of the system theme live while the choice is system, and only then', () => {
+    let systemDark = false
+    const stub = stubMatchMedia((query) => systemDark && query === SYSTEM_DARK)
+    window.matchMedia = stub.matchMedia
+    render(<Shown />)
+    act(() => setThemeMode('system'))
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    systemDark = true
+    act(() => stub.fire())
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(screen.getByText('dark')).toBeInTheDocument()
+
+    systemDark = false
+    act(() => stub.fire())
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    // A chosen theme ignores the system.
+    act(() => setThemeMode('dark'))
+    act(() => stub.fire())
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 })
@@ -69,10 +162,11 @@ describe('theme color of the page', () => {
     expect(metas().map((m) => m.content)).toEqual([COLORS.light, COLORS.light])
   })
 
-  it('goes back to the color of each scheme when the choice is the system theme', () => {
+  it('takes the color of the system theme when the choice is the system theme', () => {
+    window.matchMedia = stubMatchMedia(() => false).matchMedia
     act(() => setThemeMode('dark'))
     act(() => setThemeMode('system'))
-    // The test setup reports a light system theme.
+    // The stub reports a light system theme.
     expect(metas().map((m) => m.content)).toEqual([COLORS.light, COLORS.light])
   })
 })

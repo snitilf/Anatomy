@@ -82,6 +82,8 @@ async function main() {
           reducedMotion: 'reduce',
         })
         await context.addInitScript((key) => window.localStorage.setItem(key, '1'), HINT_KEY)
+        // Nothing stored means dark, so each picture chooses its theme.
+        await context.addInitScript((theme) => window.localStorage.setItem('anatomy:theme', theme), colorScheme)
         const page = await context.newPage()
         await visit(page, async (screen) => {
           await settle(page, width, height)

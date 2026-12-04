@@ -8,6 +8,18 @@ const STEPS = 60
 /** The stand-in repository folder, as the e2e build writes it (see src/workspace/testFolder.ts). */
 const FOLDER_KEY = 'anatomy:test-folder'
 
+/**
+ * Makes the page open in a theme, the way a user's choice in Settings does: the choice is stored, and the system is set to the same theme.
+ * With nothing stored the page opens in dark whatever the system is, so a test of the light theme has to choose it.
+ * A choice made on the page and kept across a reload is not overwritten.
+ */
+export async function chooseTheme(page: Page, theme: 'light' | 'dark') {
+  await page.emulateMedia({ colorScheme: theme })
+  await page.addInitScript((value) => {
+    if (localStorage.getItem('anatomy:theme') === null) localStorage.setItem('anatomy:theme', value)
+  }, theme)
+}
+
 export interface FolderFile {
   revision: number
   components: { id: string; label: string; summary: string; position?: unknown; lesson?: unknown }[]
