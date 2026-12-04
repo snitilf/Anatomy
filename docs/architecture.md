@@ -68,6 +68,7 @@ The text size is 240 wide and at least 112 tall, on an 8 px grid.
 A resized card stays between 224 by 112 and 480 by 320.
 
 A part where a walkthrough starts carries a small play mark inside its card.
+The mark takes the top right corner, or else the bottom left, or else the top left, where the title moves in to keep clear of it.
 A walkthrough starts at the first thing its first step is about: that part, or the part a connection runs from.
 `walkthroughStarts` in `src/scenarios/starts.ts` works it out.
 
@@ -162,6 +163,8 @@ The bundles of the far view and the lines that the layout draws to compare its s
 Tracks are 16 units apart, so parallel lines do not run on top of each other.
 Labels keep off every card, every line, and every other label.
 A label that has no place on one line tries two lines.
+A label sits on its line, near the middle of a run where it can.
+It moves along a long run, and only then beside a run, when the line has no free stretch that keeps the label shown down to about 55% zoom.
 
 While the user drags or resizes a card, the app redraws only the connections of that card, as plain elbows with no labels.
 After the drop, one full layout pass routes the connections and places the labels.
