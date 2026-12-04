@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { cardTransform, drag, open, settleMap, zoomOf } from './helpers.ts'
+import { cardTransform, chooseTheme, drag, open, settleMap, zoomOf } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -149,6 +149,7 @@ function expectQuietMark(m: Marker, level: string, far = false) {
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`where a walkthrough starts, in the ${scheme} theme`, () => {
     test.use({ colorScheme: scheme })
+    test.beforeEach(({ page }) => chooseTheme(page, scheme))
 
     test('marks the first part of each walkthrough, at 100 percent', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })

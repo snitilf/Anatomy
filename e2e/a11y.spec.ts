@@ -8,7 +8,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { cardTransform, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer } from './helpers.ts'
+import { cardTransform, chooseTheme, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WINDOWS = [
@@ -32,7 +32,8 @@ async function scan(page: Page, surface: string) {
 
 /** The every-state board open on the map, in the color scheme and at the window size the test runs in. */
 async function openEveryState(page: Page, scheme: 'light' | 'dark', size: { width: number; height: number }) {
-  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+  await chooseTheme(page, scheme)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize(size)
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)

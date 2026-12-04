@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
-import { cardCenter, open } from './helpers.ts'
+import { cardCenter, chooseTheme, open } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -19,6 +19,7 @@ const ink = (page: Page, token: string) =>
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the edge of a card under the pointer, in the ${scheme} theme`, () => {
     test.use({ colorScheme: scheme })
+    test.beforeEach(({ page }) => chooseTheme(page, scheme))
 
     test('takes the ink of the far tile hover edge, and goes back at rest', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })

@@ -69,6 +69,8 @@ export async function takeShots(options: { shot: Shot; outDir: string; schemes?:
         reducedMotion: 'reduce',
       })
       await context.addInitScript((key) => window.localStorage.setItem(key, '1'), HINT_KEY)
+      // Nothing stored means dark, so each picture chooses its theme.
+      await context.addInitScript((theme) => window.localStorage.setItem('anatomy:theme', theme), scheme)
       const page = await context.newPage()
       await lightUp(page, options.shot)
       const file = join(options.outDir, `map-${scheme}.png`)

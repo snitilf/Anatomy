@@ -1,12 +1,12 @@
 /// <reference lib="dom" />
-import { open } from './helpers.ts'
+import { chooseTheme, open } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`the places show their name and keys on hover, in the ${scheme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme })
+    await chooseTheme(page, scheme)
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, REFUND)
     for (const [name, keys] of [
