@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { copiesToRemove, MAX_COPIES, workIn, type KeptCopy } from './kept'
+import { emptyLayer, layerSchema } from '../layer/model'
+import { copiesToRemove, LAYER_KEYS, MAX_COPIES, workIn, type KeptCopy } from './kept'
 
 /** A kept copy, kept at `time`, that holds these parts of the user's work. Undefined: it cannot be read. */
 const copy = (time: number, ...work: string[] | [undefined]): KeptCopy => ({
@@ -68,62 +69,104 @@ describe('the copies that go to make room for one more', () => {
   })
 })
 
-describe('the work in a kept copy', () => {
-  const note = (id: string) => ({ id, kind: 'note', text: 'words' })
+describe('a full folder lets the oldest copy go only when newer copies of its board hold the same value of all it holds', () => {
+  const note = (id: string, text = 'words') => ({ id, kind: 'note', text, target: { type: 'board' } })
+  /** A layer of the board `shop` as Anatomy writes it, with these fields. */
+  const layer = (fields: Record<string, unknown> = {}) => JSON.stringify({ ...emptyLayer('shop'), ...fields }, null, 2)
+  /** Whether the oldest copy of a full folder goes, when it holds `old` and every newer copy holds `newer`. */
+  const goes = (old: string, newer: string) => {
+    const copies = [
+      { file: 'copy.old.json', time: 1, work: workIn(old) },
+      ...Array.from({ length: MAX_COPIES - 1 }, (_, i) => ({ file: `copy.${i}.json`, time: i + 2, work: workIn(newer) })),
+    ]
+    return copiesToRemove(copies)?.includes('copy.old.json') ?? false
+  }
 
-  it('is each item by its ID, on the map or in the archive, each moved or resized card, and each kept answer', () => {
-    const text = JSON.stringify({
-      boardId: 'shop',
-      notes: [note('note-a')],
-      links: [{ id: 'link-a' }],
-      marks: [{ id: 'mark-a' }],
-      proposals: [{ id: 'proposal-a' }],
-      reconnects: [{ id: 'reconnect-a' }],
-      archive: [{ type: 'note', item: note('note-b') }],
-      positions: { 'refund-request': { x: 1, y: 2 } },
-      sizes: { payout: { width: 1, height: 2 } },
-      kept: ['note-a'],
-      placed: { 'refund-request': { x: 1, y: 2, width: 3, height: 4 } },
-      answers: [{ id: 'note-a' }],
+  it('goes when newer copies hold the same, whatever the order of the keys and the spacing', () => {
+    const old = layer({ notes: [note('note-1')], positions: { payout: { x: 1, y: 2 } } })
+    const same = JSON.stringify({
+      ...JSON.parse(old),
+      positions: { payout: { y: 2, x: 1 } },
+      notes: [{ target: { type: 'board' }, text: 'words', kind: 'note', id: 'note-1' }],
     })
-    expect(workIn(text)).toEqual(
-      new Set([
-        'item note-a',
-        'item link-a',
-        'item mark-a',
-        'item proposal-a',
-        'item reconnect-a',
-        'item note-b',
-        'card at refund-request',
-        'card size payout',
-        'kept note-a',
-      ]),
-    )
+    expect(goes(old, same)).toBe(true)
   })
 
-  it('is the same item when it moved to the archive', () => {
-    expect(workIn(JSON.stringify({ archive: [{ type: 'note', item: note('note-a') }] }))).toEqual(workIn(JSON.stringify({ notes: [note('note-a')] })))
+  it('goes when the newer copies hold its work spread over several of them', () => {
+    const copies = [
+      { file: 'copy.old.json', time: 1, work: workIn(layer({ notes: [note('note-1'), note('note-2')] })) },
+      { file: 'copy.one.json', time: 2, work: workIn(layer({ notes: [note('note-1')] })) },
+      ...Array.from({ length: MAX_COPIES - 2 }, (_, i) => ({ file: `copy.${i}.json`, time: i + 3, work: workIn(layer({ notes: [note('note-2')] })) })),
+    ]
+    expect(copiesToRemove(copies)).toContain('copy.old.json')
   })
 
-  it('is nothing for a layer with no work', () => {
-    expect(workIn(JSON.stringify({ boardId: 'shop', notes: [] }))).toEqual(new Set())
+  it.each([
+    ['the words of a note', layer({ notes: [note('note-1', 'important')] }), layer({ notes: [note('note-1', 'old')] })],
+    [
+      'a note that is on the map, not in the archive',
+      layer({ notes: [note('note-1')] }),
+      layer({ archive: [{ type: 'note', item: note('note-1'), archivedAt: '2026-01-01T00:00:00.000Z' }] }),
+    ],
+    [
+      'a note that is in the archive, not on the map',
+      layer({ archive: [{ type: 'note', item: note('note-1'), archivedAt: '2026-01-01T00:00:00.000Z' }] }),
+      layer({ notes: [note('note-1')] }),
+    ],
+    ['the place of a card', layer({ positions: { payout: { x: 10, y: 20 } } }), layer({ positions: { payout: { x: 30, y: 20 } } })],
+    ['the size of a card', layer({ sizes: { payout: { width: 300, height: 200 } } }), layer({ sizes: { payout: { width: 300, height: 120 } } })],
+    ['a kept answer', layer({ kept: ['note-1'] }), layer({ kept: ['note-2'] })],
+    ['the reviewed state', layer({ reviewed: { revision: 3 } }), layer({ reviewed: { revision: 2 } })],
+    ['a reviewed state that newer copies lack', layer({ reviewed: { revision: 3 } }), layer()],
+    [
+      'an answer of the agent',
+      layer({ answers: [{ id: 'note-1', response: { text: 'Yes.' } }] }),
+      layer({ answers: [{ id: 'note-1', response: { text: 'No.' } }] }),
+    ],
+    [
+      'the places of the drawn map',
+      layer({ placed: { payout: { x: 1, y: 2, width: 3, height: 4 } } }),
+      layer({ placed: { payout: { x: 9, y: 2, width: 3, height: 4 } } }),
+    ],
+    ['what was sent', layer({ sent: { at: 'a' } }), layer({ sent: { at: 'b' } })],
+    ['the stamp of the layout', layer({ laidOut: 'one' }), layer({ laidOut: 'two' })],
+  ])('stays when newer copies hold another value of %s', (_, old, newer) => {
+    expect(goes(old, newer)).toBe(false)
+  })
+
+  it('stays when only copies of another board hold the same work', () => {
+    const work = { notes: [note('note-1')], positions: { payout: { x: 1, y: 2 } } }
+    expect(goes(layer(work), JSON.stringify({ ...JSON.parse(layer(work)), boardId: 'other' }))).toBe(false)
   })
 
   it.each([
     ['text that is not JSON', 'not json'],
-    ['a list that is not one', JSON.stringify({ notes: {} })],
-    ['an item with no ID', JSON.stringify({ notes: [{ text: 'words' }] })],
-    ['an ID that is not text', JSON.stringify({ notes: [{ id: 7 }] })],
-    ['an archive entry with no item', JSON.stringify({ archive: [{ type: 'note' }] })],
-    ['places that are not an object', JSON.stringify({ positions: [] })],
-    ['kept answers that are not text', JSON.stringify({ kept: [1] })],
+    ['JSON that is not a layer', JSON.stringify({ notes: [] })],
+    ['a damaged layer with a field it does not know', layer({ notess: [note('note-1')] })],
+    ['a layer of a newer Anatomy, with a field this one does not know', layer({ pins: [{ id: 'pin-1' }] })],
+    ['a layer of a newer format', JSON.stringify({ ...JSON.parse(layer()), schemaVersion: 3 })],
+    ['an overlay of the first format', JSON.stringify({ format: 'anatomy-layer', schemaVersion: 1, boardId: 'shop', manualLinks: [] })],
+    ['a layer without its format', JSON.stringify({ ...JSON.parse(layer()), format: undefined })],
+    ['a layer whose board ID is not text', JSON.stringify({ ...JSON.parse(layer()), boardId: 7 })],
+    ['a list that is not one', layer({ notes: {} })],
+    ['places that are not an object', layer({ positions: [] })],
     ['a value that is not an object', JSON.stringify([])],
     ['null', 'null'],
-  ])('cannot be read in %s', (_, text) => {
-    expect(workIn(text)).toBeUndefined()
+  ])('stays when it is %s, because it may hold anything', (_, old) => {
+    expect(workIn(old)).toBeUndefined()
+    expect(goes(old, layer())).toBe(false)
+  })
+
+  it('reads every field of a layer that Anatomy writes', () => {
+    expect(new Set(LAYER_KEYS)).toEqual(new Set(Object.keys(layerSchema.shape)))
+    const full = layer({ placed: {}, sent: { at: 'a' }, reviewed: { revision: 1 }, laidOut: 'one' })
+    expect(Object.keys(JSON.parse(full) as object).toSorted()).toEqual([...LAYER_KEYS].toSorted())
+    expect(workIn(full)).toBeDefined()
+    expect(goes(full, full)).toBe(true)
   })
 
   it('takes only its own fields, never one that an object inherits', () => {
-    expect(workIn('{"__proto__":{"notes":[{"id":"note-a"}]}}')).toEqual(new Set())
+    const inherited = `{"__proto__":${layer({ notes: [note('note-1')] })}}`
+    expect(workIn(inherited)).toBeUndefined()
   })
 })

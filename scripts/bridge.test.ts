@@ -24,10 +24,13 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { copiesToRemove, createBridge, folderKey, workIn } from './release/bridge.mjs'
+import { createBridge, folderKey } from './release/bridge.mjs'
 import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
-import * as kept from '../src/workspace/kept'
+import { emptyLayer } from '../src/layer/model'
+import type { CopyFile } from '../src/workspace/folder'
+import { MAX_COPIES } from '../src/workspace/kept'
+import { createMemoryFolder } from '../src/workspace/memoryFolder'
 
 // Lets a test make one step of a write fail, to prove what is left on disk.
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -164,6 +167,8 @@ const remove = (root: string, name: string, ifVersion?: string) =>
   call('DELETE', `${BRIDGE}/file?${query(root, name)}`, ifVersion === undefined ? {} : { headers: { 'x-anatomy-if-version': ifVersion } })
 
 const listing = (dir: string) => (existsSync(dir) ? readdirSync(dir).sort() : [])
+/** A layer of the board `shop` as Anatomy writes it, with notes of these IDs. */
+const layerOf = (...ids: string[]) => JSON.stringify({ ...emptyLayer('shop'), notes: ids.map((id) => ({ id })) })
 
 /** Every file and folder under a path, so a test can prove that nothing new appeared. */
 function tree(dir: string, base = dir): string[] {
@@ -1757,7 +1762,7 @@ describe('rule: the kept folder', () => {
     const dir = project()
     const root = await open(dir)
     mkdirSync(keptOf(dir))
-    const layer = (...ids: string[]) => JSON.stringify({ boardId: 'shop', notes: ids.map((id) => ({ id })) })
+    const layer = layerOf
     // The copy that is kept first holds a note that no other copy holds, so the second one is the oldest that can go.
     const texts = [layer('note-a', 'note-only'), ...Array.from({ length: 199 }, (_, i) => `${layer('note-a')}${' '.repeat(i)}`)]
     texts.forEach((text, i) => {
@@ -1784,7 +1789,7 @@ describe('rule: the kept folder', () => {
     const dir = project()
     const root = await open(dir)
     mkdirSync(keptOf(dir))
-    const layer = (...ids: string[]) => JSON.stringify({ boardId: 'shop', notes: ids.map((id) => ({ id })) })
+    const layer = layerOf
     const texts = [oldest(layer('note-a')), ...Array.from({ length: 199 }, (_, i) => `${layer('note-a')}${' '.repeat(i)}`)]
     texts.forEach((text, i) => {
       const file = join(dir, '.anatomy', copyName(text))
@@ -1799,11 +1804,37 @@ describe('rule: the kept folder', () => {
     expect(copies).not.toContain(basename(copyName(texts[1]!)))
   })
 
+  it('reads the time of a copy to the millisecond, as the browser does, and orders two copies of one millisecond by name', async () => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    for (let i = 0; i < 198; i++) {
+      const file = join(dir, '.anatomy', copyName(layerOf(`note-${i}`)))
+      writeFileSync(file, layerOf(`note-${i}`))
+      utimesSync(file, 1_000_000 + i, 1_000_000 + i)
+    }
+    // Two copies of the same work, kept in one millisecond. The one with the smaller name counts as the older one.
+    const [older, newer] = [layerOf('note-twice'), `${layerOf('note-twice')} `].toSorted((a, b) => (copyName(a) < copyName(b) ? -1 : 1))
+    for (const [text, seconds] of [
+      [older!, 2_000_000.0007],
+      [newer!, 2_000_000.0002],
+    ] as const) {
+      const file = join(dir, '.anatomy', copyName(text))
+      writeFileSync(file, text)
+      utimesSync(file, seconds, seconds)
+    }
+    const next = layerOf('note-new')
+    expect((await put(root, copyName(next), next)).status).toBe(204)
+    const copies = listing(keptOf(dir))
+    expect(copies).not.toContain(basename(copyName(older!)))
+    expect(copies).toContain(basename(copyName(newer!)))
+  })
+
   it('removes no copy and refuses copy number 201 when each copy holds an item that no newer one holds', async () => {
     const dir = project()
     const root = await open(dir)
     mkdirSync(keptOf(dir))
-    for (let i = 0; i < 200; i++) writeFileSync(join(dir, '.anatomy', copyName(`{"notes":[{"id":"note-${i}"}]}`)), `{"notes":[{"id":"note-${i}"}]}`)
+    for (let i = 0; i < 200; i++) writeFileSync(join(dir, '.anatomy', copyName(layerOf(`note-${i}`))), layerOf(`note-${i}`))
     const before = listing(keptOf(dir))
     const reply = await put(root, copyName('one more'), 'one more')
     expect(reply.status).toBe(409)
@@ -1923,6 +1954,7 @@ describe('rule: the kept folder', () => {
 })
 
 describe('rule: the bridge makes room in the kept folder by the rule of the app', () => {
+  const keptOf = (dir: string) => join(dir, '.anatomy', 'kept')
   // A small random source with a seed, so a failure can be run again.
   const randomOf = (seed: number) => () => {
     seed = (seed + 0x6d2b79f5) | 0
@@ -1931,49 +1963,59 @@ describe('rule: the bridge makes room in the kept folder by the rule of the app'
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 
-  it('reads the same work from a layer and lets the same copies go, on random folders', async () => {
-    const works: (string | undefined)[][] = []
-    const choices: (string[] | undefined)[][] = []
-    for (let seed = 1; seed <= 40; seed++) {
-      // The servers of the other tests keep running, so the loop lets them in between folders.
-      await new Promise((resolve) => setImmediate(resolve))
+  it('removes the same copies as a folder of the app, on random folders of real layers', async () => {
+    const outcomes: string[] = []
+    for (let seed = 1; seed <= 12; seed++) {
       const random = randomOf(seed)
       const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!
-      // A few IDs make copies that newer ones repeat, and many IDs make copies that each hold their own.
-      const pool = pick([6, 60, 6000])
-      const ids = (count: number) => Array.from({ length: count }, () => `note-${Math.floor(random() * pool)}`)
-      const layerText = () =>
-        pick([
+      // A few values make copies that newer ones repeat, and many values make copies that each hold their own.
+      const pool = pick([2, 4, 400])
+      const value = () => Math.floor(random() * pool)
+      const layerText = (i: number) => {
+        const text = pick([
           () => 'not json',
-          () => JSON.stringify({ notes: {} }),
-          () => JSON.stringify({ notes: [{ id: 7 }] }),
+          () => JSON.stringify({ ...emptyLayer('shop'), notess: [] }),
+          () => JSON.stringify({ ...emptyLayer(pick(['shop', 'shop', 'other'])), notes: [{ id: 'note-1', text: `words ${value()}` }] }),
           () =>
             JSON.stringify({
-              notes: ids(3).map((id) => ({ id })),
-              archive: ids(1).map((id) => ({ type: 'note', item: { id } })),
-              positions: Object.fromEntries(ids(2).map((id) => [id, { x: 1, y: 2 }])),
-              sizes: Object.fromEntries(ids(1).map((id) => [id, { width: 1, height: 2 }])),
-              kept: ids(1),
+              ...emptyLayer('shop'),
+              notes: [{ id: `note-${value()}`, text: 'words' }],
+              archive: random() < 0.3 ? [{ type: 'note', item: { id: 'note-1', text: 'words 0' } }] : [],
+              positions: { payout: { x: value(), y: 2 } },
+              sizes: random() < 0.5 ? { payout: { width: 300, height: 100 + value() } } : {},
+              kept: random() < 0.5 ? ['note-1'] : [],
+              ...(random() < 0.5 ? { reviewed: { revision: value() } } : {}),
             }),
-          () => JSON.stringify({ notes: ids(2).map((id) => ({ id })) }),
         ])()
-      const count = kept.MAX_COPIES - 3 + Math.floor(random() * 6)
-      const texts = Array.from({ length: count }, layerText)
-      const sorted = (work: ReadonlySet<string> | undefined) => work && [...work].sort().join('|')
-      works.push(...texts.map((text) => [sorted(workIn(text)), sorted(kept.workIn(text))]))
-      const copies = texts.map((text, i) => ({
-        file: `copy.${i.toString(16).padStart(16, '0')}.json`,
-        time: Math.floor(random() * 50),
-        work: kept.workIn(text),
-      }))
-      choices.push([copiesToRemove(copies.map(({ file, ...copy }) => ({ base: file, ...copy }))), kept.copiesToRemove(copies)])
+        // Spaces make each text, and so each name, its own.
+        return `${text}${' '.repeat(i)}`
+      }
+      const count = MAX_COPIES - 2 + Math.floor(random() * 4)
+      const copies = Array.from({ length: count }, (_, i) => ({ text: layerText(i), ms: 1_000_000_000 + Math.floor(random() * 40), extra: random() }))
+      const dir = project()
+      const root = await open(dir)
+      mkdirSync(keptOf(dir))
+      const app = createMemoryFolder('shop', new Map(), { clock: () => 2_000_000_000_000 })
+      for (const { text, ms, extra } of copies) {
+        const file = join(dir, '.anatomy', copyName(text))
+        writeFileSync(file, text)
+        // The disk keeps a time finer than a millisecond, and the browser sees whole milliseconds.
+        utimesSync(file, (ms + extra) / 1000, (ms + extra) / 1000)
+        app.files.set(copyName(text), { text, lastModified: ms })
+      }
+      const next = JSON.stringify({ ...emptyLayer('shop'), notes: [{ id: 'note-new', text: 'new' }] })
+      const bridged = (await put(root, copyName(next), next)).status === 204
+      const kept = await app.write(copyName(next) as CopyFile, next).then(
+        () => true,
+        () => false,
+      )
+      const names = (list: string[]) => list.filter((name) => name.startsWith('copy.')).toSorted()
+      const left = names(listing(keptOf(dir)))
+      expect({ seed, saved: bridged, left }).toEqual({ seed, saved: kept, left: names([...app.files.keys()].map((name) => name.slice('kept/'.length))) })
+      outcomes.push(!kept ? 'refused' : left.length === copies.length + 1 ? 'none' : 'some')
     }
-    expect(works.filter(([bridge, app]) => bridge !== app)).toEqual([])
-    expect(choices.filter(([bridge, app]) => JSON.stringify(bridge) !== JSON.stringify(app))).toEqual([])
-    // The folders are of every kind: some keep all copies, and some lose a few.
-    expect(new Set(choices.map(([, app]) => (app === undefined ? 'refused' : app.length === 0 ? 'none' : 'some')))).toEqual(
-      new Set(['refused', 'none', 'some']),
-    )
+    // The folders are of every kind: some keep all copies, some lose a few, and some refuse one more.
+    expect(new Set(outcomes)).toEqual(new Set(['refused', 'none', 'some']))
   })
 })
 

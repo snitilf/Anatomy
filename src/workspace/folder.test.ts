@@ -17,6 +17,7 @@ import {
 import { createMemoryFolder, type MemoryFile } from './memoryFolder'
 import { createSaveLog, folderKey } from './saveLog'
 import { MAX_READ_BYTES } from './kept'
+import { emptyLayer } from '../layer/model'
 import { TEST_FOLDER_KEY, testFolderAccess } from './testFolder'
 
 // The folder layer writes inside `.anatomy` and in two folders below it, `guide` and `kept`, and nowhere else.
@@ -40,6 +41,8 @@ class FakeDir implements DirectoryHandle {
   readonly disk: Disk
   /** When each file was last written, in milliseconds. A file that is not here was written at 1. */
   readonly times = new Map<string, number>()
+  /** Files whose content cannot be read. */
+  readonly broken = new Set<string>()
   /** Files that report a size and count reads of their content, instead of holding text. */
   readonly huge = new Map<string, { size: number; text: ReturnType<typeof vi.fn> }>()
   constructor(name: string, disk: Disk = { aborted: 0, swaps: 0 }) {
@@ -64,6 +67,7 @@ class FakeDir implements DirectoryHandle {
     }
     return {
       getFile: async () => {
+        if (this.broken.has(name)) throw new DOMException('Unreadable', 'NotReadableError')
         const huge = this.huge.get(name)
         if (huge)
           return Object.defineProperties(new File([], name, { lastModified: 1 }), {
@@ -530,6 +534,8 @@ const benches: [string, () => Promise<Bench>][] = [
 const bytesOf = (text: string) => new TextEncoder().encode(text)
 const version = (text: string) => versionOf(bytesOf(text))
 const copyOf = async (text: string): Promise<CopyFile> => copyFile(await version(text))
+/** A layer of the board `shop` as Anatomy writes it, with notes of these IDs. */
+const layerOf = (...ids: string[]) => JSON.stringify({ ...emptyLayer('shop'), notes: ids.map((id) => ({ id })) })
 
 describe.each(benches)('versions in %s', (_, make) => {
   let bench: Bench
@@ -723,7 +729,7 @@ describe.each(benches)('versions in %s', (_, make) => {
   })
 
   describe('with 200 copies of layers', () => {
-    const layer = (...ids: string[]) => JSON.stringify({ boardId: 'shop', notes: ids.map((id) => ({ id })) })
+    const layer = layerOf
     const nameAt = (i: number) => `kept/copy.${i.toString(16).padStart(16, '0')}.json`
     const kept = () => bench.paths().filter((path) => path.startsWith('kept/copy.'))
 
@@ -777,7 +783,7 @@ describe.each(benches.filter(([where]) => where !== 'the end-to-end test folder'
   afterEach(noLocks)
 
   it('keeps the oldest copy when it is too large to read, because it may hold anything', async () => {
-    const layer = (...ids: string[]) => JSON.stringify({ boardId: 'shop', notes: ids.map((id) => ({ id })) })
+    const layer = layerOf
     const nameAt = (i: number) => `kept/copy.${i.toString(16).padStart(16, '0')}.json`
     const large = `${layer('note-a')}${' '.repeat(MAX_READ_BYTES)}`
     bench.put(nameAt(0), large, 1000)
@@ -787,6 +793,55 @@ describe.each(benches.filter(([where]) => where !== 'the end-to-end test folder'
     expect(bench.paths().filter((path) => path.startsWith('kept/copy.'))).toHaveLength(200)
     expect(bench.get(nameAt(0))).toBe(large)
     expect(bench.get(nameAt(1))).toBeUndefined()
+  })
+})
+
+describe('a full kept folder of the browser', () => {
+  afterEach(noLocks)
+  const nameAt = (i: number) => `copy.${i.toString(16).padStart(16, '0')}.json`
+  /** A browser folder whose kept folder holds `count` copies of one layer, kept at 1000, 1001 and on. */
+  const full = async (count: number) => {
+    fakeLocks()
+    const { folder, root } = await browserFolder()
+    const kept = new FakeDir('kept')
+    root.dirs.set('.anatomy', new FakeDir('.anatomy'))
+    root.dirs.get('.anatomy')!.dirs.set('kept', kept)
+    for (let i = 0; i < count; i++) {
+      kept.files.set(nameAt(i), layerOf('note-a'))
+      kept.times.set(nameAt(i), 1000 + i)
+    }
+    return { folder, kept }
+  }
+
+  it('makes room when a copy cannot be read, and keeps that copy', async () => {
+    const { folder, kept } = await full(200)
+    kept.broken.add(nameAt(0))
+    const next = layerOf('note-a', 'note-new')
+    await folder.write(await copyOf(next), next)
+    expect(kept.files.has(nameAt(0))).toBe(true)
+    expect(kept.files.has(nameAt(1))).toBe(false)
+    expect([...kept.files.keys()].filter((name) => name.startsWith('copy.'))).toHaveLength(200)
+  })
+
+  it('does not count a folder that has the name of a copy, so one more fits without removing any', async () => {
+    const { folder, kept } = await full(199)
+    kept.dirs.set('copy.ffffffffffffffff.json', new FakeDir('copy.ffffffffffffffff.json'))
+    const next = layerOf('note-a', 'note-new')
+    await folder.write(await copyOf(next), next)
+    expect([...kept.files.keys()].filter((name) => name.startsWith('copy.'))).toHaveLength(200)
+    expect(kept.files.has(nameAt(0))).toBe(true)
+  })
+})
+
+describe('a full kept folder of a stand-in folder', () => {
+  it('removes no copy for a write that it refuses', async () => {
+    const files = new Map<string, MemoryFile>(
+      Array.from({ length: 200 }, (_, i) => [`kept/copy.${i.toString(16).padStart(16, '0')}.json`, { text: layerOf('note-a'), lastModified: 1 + i }]),
+    )
+    const folder = createMemoryFolder('shop', files)
+    const next = layerOf('note-a', 'note-new')
+    await expect(folder.write('kept/copy.ffffffffffffffff.json', next)).rejects.toThrow()
+    expect([...files.keys()].filter((name) => name.startsWith('kept/copy.'))).toHaveLength(200)
   })
 })
 
