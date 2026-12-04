@@ -180,7 +180,8 @@ export function WorkspaceProvider({
   const [queueStatus, setQueueStatus] = useState<SaveStatus>('idle')
   const [persisted, setPersisted] = useState<Persisted | undefined>()
   const [deleting, setDeleting] = useState<BoardSummary | undefined>()
-  const [choice, setChoice] = useState<FileChoice | undefined>()
+  /** With the `go` of the open that waits for it. */
+  const [choice, setChoice] = useState<(FileChoice & { go: () => void }) | undefined>()
   const [sink, setSink] = useState<Sink>(BROWSER)
   const [folder, setFolder] = useState<OpenedFolder | undefined>()
   const [origin, setOrigin] = useState<BoardOrigin | undefined>()
@@ -344,9 +345,9 @@ export function WorkspaceProvider({
       try {
         await write(job)
       } catch (error) {
-        // The user said to leave without it. Its failure is not the failure of what is open now.
-        if ((leftCount.current.get(job) ?? left.current) < left.current) return
-        throw job.sink.kind === 'folder' ? await saveFailure(job.sink.folder, error) : error
+        const failure = job.sink.kind === 'folder' ? await saveFailure(job.sink.folder, error) : error
+        // The failure of work that the user left, even while the page looked at its folder, is not the failure of what is open now.
+        if ((leftCount.current.get(job) ?? left.current) >= left.current) throw failure
       } finally {
         saving.current = false
       }
@@ -1086,7 +1087,7 @@ export function WorkspaceProvider({
           return
         }
         if (existing?.layer && hasUserWork(existing.layer) && JSON.stringify(existing.layer) !== JSON.stringify(action.layer)) {
-          setChoice({ title: action.board.title, file: action, origin: from, existing: { board: existing.board, layer: existing.layer } })
+          setChoice({ title: action.board.title, file: action, origin: from, existing: { board: existing.board, layer: existing.layer }, go })
           return
         }
         take(existing ? { ...action, previous: existing.board } : action)
@@ -1150,6 +1151,7 @@ export function WorkspaceProvider({
       setChoice(undefined)
       if (!pending || use === undefined) return
       const layer = use === 'file' ? pending.file.layer : pending.existing.layer
+      pending.go()
       leaveTab()
       setOrigin(pending.origin)
       dispatch({ ...pending.file, layer, previous: pending.existing.board })
