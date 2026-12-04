@@ -2,6 +2,8 @@ import { lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { agentReadme, SEND_PROMPT } from '../app/agentReadme'
+import { boardJsonSchema } from '../board/jsonSchema'
+import { LIMITS } from '../board/schema'
 import { usage } from './anatomy'
 
 // Every place that tells an agent how to change a board must say the same thing, and name only what the tool has.
@@ -183,4 +185,140 @@ describe('the .gitignore lines', () => {
       expect(ignored.filter((file) => !paragraph!.includes(file))).toEqual([])
     },
   )
+})
+
+// docs/board-format.md and the authoring guide repeat the schema for the people and agents who read them. These checks keep each
+// repeated name, flag, kind and number equal to the schema and the tool, so a change to either side shows here.
+
+type Node = { type?: string; properties?: Record<string, Node>; required?: string[]; items?: Node; enum?: string[] } & Record<string, unknown>
+
+const jsonSchema = boardJsonSchema() as unknown as Node
+const format = docs['docs/board-format.md']!
+
+/** The node of the board schema at a path such as `components[].source.references`, where `[]` steps into the items of a list. */
+function at(path: string): Node {
+  let node = jsonSchema
+  for (const segment of path.split('.')) {
+    const next = node.properties?.[segment.replace(/\[\]$/, '')]
+    if (!next) throw new Error(`The board schema has no ${path}`)
+    node = segment.endsWith('[]') ? next.items! : next
+  }
+  return node
+}
+
+/** The one value of a keyword at every path, such as the `maxLength` of every label. Paths that disagree fail. */
+function one(paths: string[], keyword: string): number {
+  const values = new Set(paths.map((path) => at(path)[keyword]))
+  if (values.size !== 1 || typeof [...values][0] !== 'number') throw new Error(`${keyword} differs across ${paths.join(', ')}: ${[...values].join(', ')}`)
+  return [...values][0] as number
+}
+
+/** The text of a section, from its heading to the next heading of the same level or higher. */
+function section(text: string, heading: string): string {
+  const level = heading.match(/^#+/)![0].length
+  const start = text.indexOf(`\n${heading}\n`)
+  if (start === -1) throw new Error(`No section ${heading}`)
+  const rest = text.slice(start + heading.length + 2)
+  const end = rest.search(new RegExp(`^#{1,${level}} `, 'm'))
+  return end === -1 ? rest : rest.slice(0, end)
+}
+
+/** The rows of the first table in a text whose header starts with a cell, each row as its cells. A `\|` stays in its cell. */
+function table(text: string, header: string): string[][] {
+  const lines = text.split('\n')
+  const first = lines.findIndex((line) => line.startsWith(`| ${header} |`))
+  if (first === -1) throw new Error(`No table with the header ${header}`)
+  const rows: string[][] = []
+  for (const line of lines.slice(first + 2)) {
+    if (!line.startsWith('|')) break
+    rows.push(
+      line
+        .slice(1, -1)
+        .split(/(?<!\\)\|/)
+        .map((cell) => cell.trim()),
+    )
+  }
+  return rows
+}
+
+const fields = (node: Node) => Object.keys(node.properties!)
+const grouped = (n: number) => n.toLocaleString('en-US')
+
+describe('the fields of board-format.md', () => {
+  it('lists every top-level field in the schema order, each with its required flag', () => {
+    const rows = table(section(format, '## Top level'), 'Field').map(([field, required]) => [field, required])
+    expect(rows).toEqual(fields(jsonSchema).map((name) => [`\`${name}\``, jsonSchema.required!.includes(name) ? 'yes' : 'no']))
+  })
+
+  it('lists every field of the responses block and of one answer', () => {
+    const rows = table(section(format, '## Responses'), 'Field').map(([field]) => field)
+    const names = [...fields(at('responses')).filter((name) => name !== 'items'), ...fields(at('responses.items[]'))]
+    expect(rows).toEqual(names.map((name) => `\`${name}\``))
+  })
+
+  // The sections in prose name each field of their object, so a new field of the schema needs a word in the document.
+  it.each([
+    ['## Groups', ['groups[]']],
+    ['## Components', ['components[]', 'components[].position']],
+    ['## Relationships', ['relationships[]']],
+    ['## Sources', ['components[].source', 'components[].source.references[]']],
+    ['## Items', ['items[]']],
+    ['## Scenarios', ['scenarios[]', 'scenarios[].steps[]']],
+  ])('names every field in the section %s', (heading, objects) => {
+    const named = spans(section(format, heading))
+    const sources = heading === '## Relationships' ? ['source'] : []
+    const missing = objects.flatMap((path) => fields(at(path))).filter((name) => !named.includes(name) && !sources.includes(name))
+    expect(missing, `${heading} of docs/board-format.md`).toEqual([])
+  })
+
+  it('lists the kinds of a relationship and of a source in the schema order, and the kinds of an item and of an answer', () => {
+    expect(table(section(format, '## Relationships'), 'Kind').map(([kind]) => kind)).toEqual(at('relationships[].kind').enum!.map((k) => `\`${k}\``))
+    expect(table(section(format, '## Sources'), 'Kind').map(([kind]) => kind)).toEqual(at('components[].source.kind').enum!.map((k) => `\`${k}\``))
+    const itemKinds = section(format, '## Items')
+      .split('\n')
+      .find((line) => line.startsWith('The `kind` is'))!
+    expect(spans(itemKinds).slice(1)).toEqual(at('items[].kind').enum)
+    const status = table(section(format, '## Responses'), 'Field').find(([field]) => field === '`status`')![1]!
+    expect(spans(status).filter((span) => span !== 'text')).toEqual(at('responses.items[].status').enum)
+  })
+
+  it('gives every limit in the Limits table, as the schema sets it', () => {
+    const max = (paths: string[]) => one(paths, 'maxItems')
+    const length = (paths: string[]) => `${one(paths, 'maxLength')} characters`
+    const expected: Record<string, string> = {
+      'File size': `${grouped(LIMITS.fileBytes)} bytes`,
+      Components: `${one(['components'], 'minItems')} to ${max(['components'])}`,
+      Relationships: `${max(['relationships'])}`,
+      Groups: `${max(['groups'])}`,
+      Items: `${max(['items'])}`,
+      Scenarios: `${max(['scenarios'])}`,
+      'Response items': `${max(['responses.items'])}`,
+      'Steps in a scenario': `${one(['scenarios[].steps'], 'minItems')} to ${max(['scenarios[].steps'])}`,
+      'Highlights in a step': `${max(['scenarios[].steps[].highlight'])}`,
+      'References in a source': `${max(['components[].source.references', 'relationships[].source.references'])}`,
+      'Entries in `inputs`, `outputs`, `includes`, `excludes`': `${max(['components[].inputs', 'components[].outputs', 'scope.includes', 'scope.excludes'])}`,
+      ID: length(['id', 'groups[].id', 'components[].id', 'components[].group', 'relationships[].from', 'items[].about', 'scenarios[].steps[].highlight[]']),
+      '`title` (board or scenario)': length(['title', 'scenarios[].title']),
+      '`label`': length(['groups[].label', 'components[].label', 'relationships[].label', 'components[].source.references[].label']),
+      '`summary`, `description`, reference `note`, list entries': length([
+        'components[].summary',
+        'scenarios[].summary',
+        'groups[].description',
+        'components[].source.references[].note',
+        'components[].inputs[]',
+        'scope.includes[]',
+      ]),
+      '`goal`, item `text`, step `caption`, reference `path`': length([
+        'goal',
+        'items[].text',
+        'scenarios[].steps[].caption',
+        'components[].source.references[].path',
+      ]),
+      '`explanation`': length(['components[].explanation', 'relationships[].explanation']),
+      '`revision`': `a whole number from ${one(['revision'], 'minimum')} to ${one(['revision'], 'maximum')}`,
+      Coordinates: `${one(['components[].position.x', 'components[].position.y'], 'minimum')} to ${one(['components[].position.x', 'components[].position.y'], 'maximum')}`,
+    }
+    expect(at('revision').type).toBe('integer')
+    expect(Object.fromEntries(table(section(format, '## Limits'), 'Limit').map(([limit, value]) => [limit, value]))).toEqual(expected)
+  })
 })

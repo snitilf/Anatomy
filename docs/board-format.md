@@ -57,7 +57,7 @@ If Anatomy does not have that lesson, it opens the board and shows a warning.
 
 ## Relationships
 
-A relationship connects two components.
+A relationship has an `id` and connects two components.
 The fields `from` and `to` must be component IDs.
 Its `kind` is one of these values:
 
@@ -86,13 +86,14 @@ The `kind` of a source says where the claim comes from:
 | `documented-intent` | A written plan or spec says this. Needs at least one reference. |
 | `user-stated` | The user told the agent this. |
 
+A source can list `references`.
 A reference has a `label` and an optional `path` and `note`.
 Anatomy shows a path as cited, and does not show it as verified.
 Version 1 has no source kind for facts derived from code or observed at runtime.
 
 ## Items
 
-An item has a `kind` and a `text`.
+An item has an `id`, a `kind`, and a `text`.
 The `kind` is `assumption`, `unknown`, or `question`.
 If the item has an `about` field, the item belongs to that component or relationship.
 If the item has no `about` field, it belongs to the whole board.
