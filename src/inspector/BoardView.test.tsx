@@ -145,6 +145,24 @@ describe('the board view as a navigator', () => {
     expect(screen.queryByText(EMPTY)).toBeNull()
   })
 
+  it('keeps the Status key beside the Overview while the user has items, because the Overview shows their glyphs', () => {
+    const board = refundBoard()
+    const store = mount(board)
+    act(() => ui.setViewState('overview'))
+    expect(screen.queryByRole('button', { name: 'Status key' })).toBeNull()
+    act(() =>
+      store.dispatch({
+        type: 'noteAdded',
+        kind: 'note',
+        text: 'About a part',
+        target: { type: 'component', id: board.components[0]!.id },
+        id: 'note-bbbbbb',
+        now: new Date('2026-11-28T10:00:00.000Z'),
+      }),
+    )
+    expect(screen.getByRole('button', { name: 'Status key' })).toBeInTheDocument()
+  })
+
   it('says what the sidebar shows on the Overview when the board has no notes', () => {
     mount(refundBoard())
     act(() => ui.setViewState('overview'))
