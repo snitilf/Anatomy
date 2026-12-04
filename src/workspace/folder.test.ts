@@ -37,6 +37,8 @@ class FakeDir implements DirectoryHandle {
   readonly files = new Map<string, string | Uint8Array<ArrayBuffer>>()
   readonly name: string
   readonly disk: Disk
+  /** When each file was last written, in milliseconds. A file that is not here was written at 1. */
+  readonly times = new Map<string, number>()
   /** Files that report a size and count reads of their content, instead of holding text. */
   readonly huge = new Map<string, { size: number; text: ReturnType<typeof vi.fn> }>()
   constructor(name: string, disk: Disk = { aborted: 0, swaps: 0 }) {
@@ -70,7 +72,7 @@ class FakeDir implements DirectoryHandle {
           })
         const content = this.files.get(name)
         if (content === undefined) throw new DOMException('Missing', 'NotFoundError')
-        return new File([content], name, { lastModified: 1 })
+        return new File([content], name, { lastModified: this.times.get(name) ?? 1 })
       },
       createWritable: async () => {
         const { disk } = this
@@ -98,6 +100,7 @@ class FakeDir implements DirectoryHandle {
     }
   }
   async removeEntry(name: string) {
+    this.times.delete(name)
     if (!this.files.delete(name)) throw new DOMException('Missing', 'NotFoundError')
   }
   async *keys() {
@@ -454,7 +457,8 @@ describe('the names of kept files', () => {
 /** A folder with a way to see and change its files without going through it. */
 interface Bench {
   folder: Folder
-  put(name: string, text: string): void
+  /** `time` is when the file was last written, 1 when it is left out. */
+  put(name: string, text: string, time?: number): void
   get(name: string): string | undefined
   paths(): string[]
 }
@@ -477,9 +481,10 @@ const benches: [string, () => Promise<Bench>][] = [
       }
       return {
         folder,
-        put: (name, text) => {
+        put: (name, text, time = 1) => {
           const { dir, file } = at(name, true)
           dir!.files.set(file, text)
+          dir!.times.set(file, time)
         },
         get: (name) => {
           const { dir, file } = at(name, false)
@@ -495,7 +500,7 @@ const benches: [string, () => Promise<Bench>][] = [
       const folder = createMemoryFolder('shop')
       return {
         folder,
-        put: (name, text) => void folder.files.set(name, { text, lastModified: 1 }),
+        put: (name, text, time = 1) => void folder.files.set(name, { text, lastModified: time }),
         get: (name) => folder.files.get(name)?.text,
         paths: () => [...folder.files.keys()].sort(),
       }
@@ -509,9 +514,9 @@ const benches: [string, () => Promise<Bench>][] = [
       const stored = () => JSON.parse(localStorage.getItem(TEST_FOLDER_KEY)!) as { files: Record<string, MemoryFile> }
       return {
         folder,
-        put: (name, text) => {
+        put: (name, text, time = 1) => {
           const now = stored()
-          now.files[name] = { text, lastModified: 1 }
+          now.files[name] = { text, lastModified: time }
           localStorage.setItem(TEST_FOLDER_KEY, JSON.stringify(now))
         },
         get: (name) => stored().files[name]?.text,
@@ -714,6 +719,35 @@ describe.each(benches)('versions in %s', (_, make) => {
     await folder.write(last, 'last')
     await folder.write(parkedFile('shop'), 'notes', { ifVersion: null })
     expect(bench.get(parkedFile('shop'))).toBe('notes')
+  })
+
+  describe('with 200 copies of layers', () => {
+    const layer = (...ids: string[]) => JSON.stringify({ boardId: 'shop', notes: ids.map((id) => ({ id })) })
+    const nameAt = (i: number) => `kept/copy.${i.toString(16).padStart(16, '0')}.json`
+    const kept = () => bench.paths().filter((path) => path.startsWith('kept/copy.'))
+
+    it('makes room for one more by removing the oldest copy whose items newer copies hold, and nothing else', async () => {
+      // The copy that is kept first holds a note that no other copy holds, so the second one is the oldest that can go.
+      bench.put(nameAt(0), layer('note-a', 'note-only'), 1000)
+      for (let i = 1; i < 200; i++) bench.put(nameAt(i), layer('note-a'), 1000 + i)
+      bench.put(parkedFile('shop'), layer('note-parked'), 1)
+      bench.put('kept/notes.txt', 'mine', 1)
+      const next = layer('note-a', 'note-new')
+      await folder.write(await copyOf(next), next)
+      expect(bench.get(await copyOf(next))).toBe(next)
+      expect(kept()).toHaveLength(200)
+      expect(bench.get(nameAt(1))).toBeUndefined()
+      expect(bench.get(nameAt(0))).toBe(layer('note-a', 'note-only'))
+      expect(bench.get(nameAt(2))).toBe(layer('note-a'))
+      expect(bench.get(parkedFile('shop'))).toBe(layer('note-parked'))
+    })
+
+    it('removes no copy and refuses one more when each copy holds an item that no newer one holds', async () => {
+      for (let i = 0; i < 200; i++) bench.put(nameAt(i), layer(`note-${i}`), 1000 + i)
+      const before = bench.paths()
+      await expect(folder.write(await copyOf('one more'), 'one more')).rejects.toMatchObject({ name: 'StorageError' })
+      expect(bench.paths()).toEqual(before)
+    })
   })
 
   it('does not count parked layers as copies', async () => {

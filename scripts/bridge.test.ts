@@ -17,6 +17,7 @@ import {
   statSync,
   symlinkSync,
   unlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -1749,6 +1750,42 @@ describe('rule: the kept folder', () => {
     expect((await put(root, copyName('copy 7'), 'copy 7')).status).toBe(204)
     expect((await put(root, PARKED, 'notes', 'none')).status).toBe(204)
     expect(copies()).toHaveLength(200)
+  })
+
+  it('makes room for copy number 201 by removing the oldest copy whose items newer copies hold, and nothing else', async () => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    const layer = (...ids: string[]) => JSON.stringify({ boardId: 'shop', notes: ids.map((id) => ({ id })) })
+    // The copy that is kept first holds a note that no other copy holds, so the second one is the oldest that can go.
+    const texts = [layer('note-a', 'note-only'), ...Array.from({ length: 199 }, (_, i) => `${layer('note-a')}${' '.repeat(i)}`)]
+    texts.forEach((text, i) => {
+      const file = join(dir, '.anatomy', copyName(text))
+      writeFileSync(file, text)
+      utimesSync(file, 1_000_000 + i, 1_000_000 + i)
+    })
+    writeFileSync(join(keptOf(dir), 'parked.other.json'), layer('note-parked'))
+    writeFileSync(join(keptOf(dir), 'notes.txt'), 'mine')
+    const next = layer('note-a', 'note-new')
+    expect((await put(root, copyName(next), next)).status).toBe(204)
+    const copies = listing(keptOf(dir)).filter((name) => name.startsWith('copy.'))
+    expect(copies).toHaveLength(200)
+    expect(copies).not.toContain(basename(copyName(texts[1]!)))
+    expect(copies).toContain(basename(copyName(texts[0]!)))
+    expect(copies).toContain(basename(copyName(next)))
+    expect(listing(keptOf(dir))).toEqual(expect.arrayContaining(['parked.other.json', 'notes.txt', '.gitignore']))
+  })
+
+  it('removes no copy and refuses copy number 201 when each copy holds an item that no newer one holds', async () => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    for (let i = 0; i < 200; i++) writeFileSync(join(dir, '.anatomy', copyName(`{"notes":[{"id":"note-${i}"}]}`)), `{"notes":[{"id":"note-${i}"}]}`)
+    const before = listing(keptOf(dir))
+    const reply = await put(root, copyName('one more'), 'one more')
+    expect(reply.status).toBe(409)
+    expect(json(reply)).toEqual({ error: 'too-many-copies' })
+    expect(listing(keptOf(dir))).toEqual(before)
   })
 
   it('refuses a kept that is a link or a file, on every request', async () => {

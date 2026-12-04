@@ -780,6 +780,28 @@ describe('saving the layer file', () => {
     expect(notesIn(folder, FILES.layer)).toEqual(['mine'])
   })
 
+  it('makes room in a folder full of older copies, so an older layer.json that needs one more still saves', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('ONE')) })
+    // What a sync service leaves when it keeps putting files back: copies of older layers, whose notes the newer ones hold too.
+    for (let i = 0; i < 200; i++)
+      folder.files.set(`kept/copy.${i.toString(16).padStart(16, '0')}.json`, { text: serializeLayer(layerOf('ONE')), lastModified: 1 + i })
+    const p = await page(folder)
+    p.add('PRECIOUS')
+    await p.save()
+    const mine = text(folder, FILES.layer)!
+    put(folder, FILES.layer, serializeLayer(layerOf('ONE')))
+    p.add('TWO')
+    await p.save()
+    expect(said()).toEqual([
+      `Another program changed layer.json. Your notes from before are kept as ${await copyOf(serializeLayer(layerOf('ONE', 'PRECIOUS', 'TWO')))}.`,
+    ])
+    expect(copies(folder)).toHaveLength(200)
+    expect(copies(folder)).toContain(serializeLayer(layerOf('ONE', 'PRECIOUS', 'TWO')))
+    expect(text(folder, 'kept/copy.0000000000000000.json')).toBeUndefined()
+    expect(notesIn(folder, FILES.layer)).toEqual(['ONE', 'TWO'])
+    expect(mine).toContain('PRECIOUS')
+  })
+
   it('gives what the folder said when the layer could not be written', async () => {
     const folder = repo()
     const { state } = await openLayerFile(folder, board)
