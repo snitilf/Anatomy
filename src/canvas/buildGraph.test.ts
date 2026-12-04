@@ -232,7 +232,7 @@ describe('where a walkthrough starts', () => {
     const { nodes } = buildGraph(board, placeCards(board, { positions: {}, sizes: {} }), undefined)
     for (const n of nodes.filter((n) => n.type === 'card')) {
       const data = n.data as { starts: string[]; startCorner: string }
-      expect(['tr', 'tl', 'br']).toContain(data.startCorner)
+      expect(['tr', 'bl', 'tl']).toContain(data.startCorner)
       if (data.starts.length === 0) expect(data.startCorner).toBe('tr')
     }
   })
