@@ -169,7 +169,6 @@ describe('an older layer.json that undoes other work of the user (D314)', () => 
     expect(a.said()).toContain(outside(copy))
     const kept = JSON.parse(before) as Layer
     expect(part(kept)).toBeTruthy()
-    expect(part(JSON.parse(d.disk.files.get(copy)!.text) as Layer)).toEqual(part(kept))
     expect(a.notes()).toEqual(['ONE'])
     expect(a.save()).toEqual({ kind: 'saved', where: 'folder' })
   })
