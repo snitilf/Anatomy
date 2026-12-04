@@ -412,13 +412,23 @@ export function copiesToRemove(copies) {
   return free.length < over ? undefined : free.slice(-over)
 }
 
-/** A copy in the kept folder as the rule of room sees it, with its time to the millisecond as a browser gives it. A file that is not plain, or too large, or not a layer, may hold anything. */
+/**
+ * A copy in the kept folder as the rule of room sees it, with its time to the millisecond as a browser gives it. Undefined when it
+ * is gone or is a folder. A file that is not plain, too large, not a layer, or that cannot be read may hold anything.
+ */
 async function lookAtCopy(dir, base) {
-  const info = await lstatOrUndefined(join(dir, base))
-  if (!info) return undefined
-  if (!isPlainFile(info) || info.size > MAX_READ_BYTES) return { base, time: Math.floor(info.mtimeMs), work: undefined }
+  let info
+  try {
+    info = await lstatOrUndefined(join(dir, base))
+  } catch {
+    // It is there and may hold anything. With no time of its own it is the oldest, as in the browser.
+    return { base, time: -Infinity, work: undefined }
+  }
+  if (!info || info.isDirectory()) return undefined
+  const time = Math.floor(info.mtimeMs)
+  if (!isPlainFile(info) || info.size > MAX_READ_BYTES) return { base, time, work: undefined }
   const found = await readWhole(join(dir, base)).catch(() => undefined)
-  return { base, time: Math.floor(info.mtimeMs), work: found && workIn(found.bytes.toString('utf8')) }
+  return { base, time, work: found && workIn(found.bytes.toString('utf8')) }
 }
 
 /**

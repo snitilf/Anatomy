@@ -83,11 +83,10 @@ export function shelfFiles(shelf: Shelf, check: () => void = () => {}): Pick<Fol
   const prefix = `${KEPT_DIR}/`
   const keptNames = () => shelf.names().flatMap((n) => (n.startsWith(prefix) ? [n.slice(prefix.length)] : []))
   const keptFiles: KeptFiles = {
-    stamp: async (file) => {
+    open: async (file) => {
       const f = shelf.get(prefix + file)
-      return f ? stampOf(f) : undefined
+      return f ? { ...stampOf(f), text: async () => f.text } : undefined
     },
-    text: async (file) => shelf.get(prefix + file)?.text ?? '',
     remove: async (file) => shelf.delete(prefix + file),
   }
   const prepareKept = (name: Parameters<typeof checkCopyRoom>[0]) => {

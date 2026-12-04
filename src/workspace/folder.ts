@@ -194,40 +194,54 @@ export function checkCopyRoom(name: FileName, keptFiles: string[]): void {
   }
 }
 
+/** A file in `kept`, as the rule of room reads it. */
+export interface KeptFile {
+  readonly lastModified: number
+  readonly size: number
+  text(): Promise<string>
+}
+
 /** How the rule of room looks at the files in `kept` and removes one. */
 export interface KeptFiles {
-  /** Undefined when the file is not there. */
-  stamp(file: string): Promise<FileStamp | undefined>
-  text(file: string): Promise<string>
+  /** Undefined when the file is not there, or is not a file. Throws when it is there but cannot be read. */
+  open(file: string): Promise<KeptFile | undefined>
   remove(file: string): Promise<void>
 }
 
 /**
  * Makes room in a full `kept` folder for a copy that is not there yet: the copies that the rule in `kept.ts` lets go are removed.
- * Gives the names in `kept` after. When a copy cannot be looked at, nothing is removed, and when a copy cannot be removed, it stays.
- * Then `checkCopyRoom` refuses the write.
+ * Gives the names in `kept` after, without the files that are gone. Each copy is read once. A copy that cannot be read stays and
+ * counts, and so does a copy that cannot be removed. When too few can go, `checkCopyRoom` then refuses the write.
  */
 export async function makeCopyRoom(name: FileName, keptFiles: string[], files: KeptFiles): Promise<string[]> {
   if (!isCopy(name) || keptFiles.includes(filePath(name).file)) return keptFiles
   const copyFiles = keptFiles.filter((file) => COPY_FILE.test(file))
   if (copyFiles.length < MAX_COPIES) return keptFiles
   const { copiesToRemove, MAX_READ_BYTES, workIn } = await import('./kept')
-  let go: string[] | undefined
-  try {
-    const copies = await Promise.all(
-      copyFiles.map(async (file) => {
-        const stamp = await files.stamp(file)
-        if (!stamp) return []
-        const work = stamp.size > MAX_READ_BYTES ? undefined : workIn(await files.text(file))
-        return [{ file, time: stamp.lastModified, work }]
-      }),
-    )
-    go = copiesToRemove(copies.flat())
-  } catch {
-    return keptFiles
-  }
   const gone = new Set<string>()
-  for (const file of go ?? []) {
+  const copies = await Promise.all(
+    copyFiles.map(async (file) => {
+      let found: KeptFile | undefined
+      try {
+        found = await files.open(file)
+      } catch {
+        // It is there and may hold anything. With no time of its own it is the oldest, which only a copy that can go needs.
+        return [{ file, time: -Infinity, work: undefined }]
+      }
+      if (!found) {
+        gone.add(file)
+        return []
+      }
+      let work: Set<string> | undefined
+      try {
+        work = found.size > MAX_READ_BYTES ? undefined : workIn(await found.text())
+      } catch {
+        work = undefined
+      }
+      return [{ file, time: found.lastModified, work }]
+    }),
+  )
+  for (const file of copiesToRemove(copies.flat()) ?? []) {
     try {
       await files.remove(file)
       gone.add(file)
@@ -440,8 +454,7 @@ export function browserFolder(handle: DirectoryHandle, id?: string): Folder & { 
     const listed: string[] = []
     for await (const file of dir.keys()) listed.push(file)
     const files = await makeCopyRoom(name, listed, {
-      stamp: (file) => unlessMissing(async () => (await dir.getFileHandle(file)).getFile()),
-      text: async (file) => (await (await dir.getFileHandle(file)).getFile()).text(),
+      open: (file) => unlessMissing(async () => (await dir.getFileHandle(file)).getFile()),
       remove: (file) => unlessMissing(() => dir.removeEntry(file)).then(() => {}),
     })
     checkCopyRoom(name, files)
