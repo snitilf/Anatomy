@@ -79,6 +79,13 @@ async function play(seed: number) {
   const written = new Map<string, number>()
   /** Texts that a user took away in a window that showed them. */
   const takenAway = new Set<string>()
+  /** The place or size that each window gave a card last, by `at <id>` or `size <id>`, or `none` when it took it away. */
+  const ownLayout = [0, 1, 2].map(() => new Map<string, string>())
+  /**
+   * Places and sizes that a user gave a card while another window held a change of its own to it, with that change: either of the
+   * two may stay, but one of them must.
+   */
+  const contested = new Map<string, string[]>()
 
   const held = () => {
     const out = new Set<string>()
@@ -92,14 +99,32 @@ async function play(seed: number) {
   }
   const check = () => {
     const there = held()
-    const lost = [...written.keys()].filter((t) => !takenAway.has(t) && !there.has(t))
+    const lost = [...written.keys()].filter((t) => !takenAway.has(t) && !there.has(t) && !contested.get(t)?.some((rival) => there.has(rival)))
     if (lost.length > 0) throw new Error(`seed ${seed}: lost ${lost.join(', ')} after\n${log.join('\n')}`)
   }
+  /** The place and the size of each card in a layer, by `at <id>` or `size <id>`. */
+  const cardsOf = (layer: Layer | undefined) => new Map([...layoutOf(layer)].map((t) => [t.split(' ', 2).join(' '), t]))
   const acts = (i: number, action: Parameters<Window['do']>[0]) => {
     const w = windows[i]!
+    const was = cardsOf(w.store.getState().layer)
     const before = workOf(w.store.getState().layer)
     w.do(action)
     const after = workOf(w.store.getState().layer)
+    // Two windows that change one card at the same time keep the change of the window that saves last, and the merge makes no copy
+    // of the other. So a new place or size is contested while another window holds a change of its own to that card that is not in
+    // the file yet.
+    const is = cardsOf(w.store.getState().layer)
+    for (const card of new Set([...was.keys(), ...is.keys()])) {
+      const value = is.get(card) ?? 'none'
+      if ((was.get(card) ?? 'none') === value) continue
+      ownLayout[i]!.set(card, value)
+      const others = windows.flatMap((other, j) => (j === i ? [] : [[j, cardsOf(other.store.getState().layer).get(card) ?? 'none'] as const]))
+      const saved = cardsOf(d.file()).get(card) ?? 'none'
+      const rivals = others.flatMap(([j, theirs]) =>
+        ownLayout[j]!.get(card) === theirs && theirs !== (was.get(card) ?? 'none') && theirs !== saved && theirs !== 'none' ? [theirs] : [],
+      )
+      if (rivals.length > 0 && value !== 'none') contested.set(value, rivals)
+    }
     for (const t of after) {
       if (!written.has(t)) written.set(t, i)
       // A place or a size that a user gives a card again is the user's work again.
@@ -152,9 +177,9 @@ async function play(seed: number) {
       w.save().kind === 'saved' &&
       !w.store.getState().toKeep &&
       d.file() &&
-      [...textsOf(w.layer())].every((t) => textsOf(d.file()).has(t))
+      [...workOf(w.layer())].every((t) => workOf(d.file()).has(t))
     ) {
-      // A reload. Nothing waits to be saved, and nobody deleted the file.
+      // A reload. Nothing waits to be saved, and nobody deleted the file or put back one that lacks the work of this page.
       w.close()
       windows[i] = await d.open(line)
     } else if (choice === 16) {
