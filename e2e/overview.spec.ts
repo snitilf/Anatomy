@@ -178,6 +178,20 @@ test('a click near the bottom of the window brings the open panel into view once
   await expect(overview.locator('[data-detail]')).toBeInViewport({ ratio: 1 })
 })
 
+test('a double click on a row below an open row opens that row on the map, though the open row closes and the page moves under the pointer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  await rowOf(page, 'part:web-form').click()
+  await expect(overview.locator('[data-detail]')).toHaveCount(1)
+  await rowOf(page, 'part:link-store').dblclick()
+  await expect(overview).toHaveCount(0)
+  await expect(page.locator('.react-flow__node-card[data-id="link-store"]')).toHaveClass(/selected/)
+})
+
 test('Enter on a row opens the map with that part selected', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()

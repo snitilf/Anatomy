@@ -4,6 +4,7 @@ import { useRowActions, type RowActions } from './actions'
 import type { RowRef } from './brief'
 import { onOverviewTab, overviewMemory, rememberRow, rememberScroll } from './memory'
 import { takeReveal, usePage, type Page } from './pageState'
+import { DOUBLE_CLICK } from './scroll'
 
 /** The elements the arrow keys walk, in document order: the rows of the sections and their block heads. */
 const WALK = '[data-table] [data-row], [data-table] [data-head]'
@@ -40,6 +41,8 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
 
   // The row the Tab key lands on.
   const stopKey = useRef<string | undefined>(undefined)
+  // The row of the last click, for a double click whose second click lands elsewhere because the first one moved the page.
+  const recent = useRef<{ row: RowRef; at: number } | undefined>(undefined)
 
   useLayoutEffect(() => {
     const root = containerRef.current
@@ -101,10 +104,34 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
       next.focus({ preventScroll: true })
       next.scrollIntoView({ block: 'nearest' })
     }
+    // Opening a row can close another above it, and the page then moves under the pointer. A second click of the same double click
+    // that lands on another row or on the gap is the first row's: it opens that row on the map, and no other row hears it.
+    let rerouted = false
+    const onClick = (event: MouseEvent) => {
+      if (event.detail < 2) return
+      const last = recent.current
+      if (!last || performance.now() - last.at > DOUBLE_CLICK) return
+      const row = (event.target as HTMLElement).closest<HTMLElement>('[data-row]')
+      if (row?.dataset['row'] === last.row.key) return
+      event.stopPropagation()
+      rerouted = true
+    }
+    const onDoubleClick = (event: MouseEvent) => {
+      if (!rerouted) return
+      rerouted = false
+      event.stopPropagation()
+      const last = recent.current
+      recent.current = undefined
+      if (last) latest.current.actions.openOnMap(last.row)
+    }
     const onScroll = () => rememberScroll(boardId, root.scrollTop)
+    root.addEventListener('click', onClick, true)
+    root.addEventListener('dblclick', onDoubleClick, true)
     root.addEventListener('keydown', onKeyDown)
     root.addEventListener('scroll', onScroll, { passive: true })
     return () => {
+      root.removeEventListener('click', onClick, true)
+      root.removeEventListener('dblclick', onDoubleClick, true)
       root.removeEventListener('keydown', onKeyDown)
       root.removeEventListener('scroll', onScroll)
     }
@@ -130,7 +157,8 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
         row.focus({ preventScroll: true })
         // A row that "Show on Overview" asked for goes to the middle. The row the user left from is brought in only when it is out of view.
         row.scrollIntoView({ block: reveal ? 'center' : 'nearest' })
-      } else if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) {
+      } else if (!root.contains(document.activeElement)) {
+        // Nothing to go back to: the page itself has focus, so its keys work and Escape from the drawer comes back to it.
         root.focus({ preventScroll: true })
       }
     }
@@ -159,6 +187,7 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
             // Selecting the text of the row to copy it is not a pick.
             const selection = window.getSelection()
             if (selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode) && event.detail < 2) return
+            recent.current = { row, at: performance.now() }
             latest.current.actions.pick(row)
           },
           onDoubleClick: () => latest.current.actions.openOnMap(row),

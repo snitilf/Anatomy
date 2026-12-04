@@ -5,6 +5,7 @@ import { Kbd } from '../app/Kbd'
 import { useAppStore } from '../app/store'
 import type { BriefBase, ConnItem, PartItem, QuestionItem, YoursItem } from './brief'
 import { CutText, KindGlyph } from './cells'
+import { DOUBLE_CLICK } from './scroll'
 import { QUIET_BUTTON, SELECTABLE } from './classes'
 import detail from './Detail.module.css'
 import type { RowKeys } from './useRowKeys'
@@ -185,9 +186,6 @@ export interface OpenRowProps<R extends OpenRowRef> {
   /** A function defined once, outside any component. */
   render: (row: R, extra: unknown) => ReactNode
 }
-
-/** How long a second click still counts as part of a double click. */
-const DOUBLE_CLICK = 400
 
 /** The element a page scrolls in. */
 const scrollerOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-overview-page]')
