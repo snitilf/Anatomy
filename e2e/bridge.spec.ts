@@ -1,5 +1,7 @@
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { expect, test } from './test.ts'
 import type { Page, TestInfo } from '@playwright/test'
 
@@ -247,3 +249,78 @@ test.describe('a server that restarted', () => {
     await expect(page.getByRole('complementary').getByText('BRAVO while stopped').first()).toBeVisible()
   })
 })
+
+test.describe('notes from a safety copy', () => {
+  // The preview server keeps no safety copies, so these tests start the release server on the same build, on a free port, with a
+  // temporary app data folder. They share it, so they stay in one worker.
+  test.describe.configure({ mode: 'default' })
+  let server: ChildProcess
+  let origin: string
+  let home: string
+  let stage: string
+
+  test.beforeAll(async () => {
+    home = await mkdtemp(join(tmpdir(), 'anatomy-copies-home-'))
+    stage = await mkdtemp(join(tmpdir(), 'anatomy-copies-server-'))
+    for (const file of await readdir('scripts/release')) if (file.endsWith('.mjs')) await cp(join('scripts/release', file), join(stage, file))
+    await symlink(resolve('dist'), join(stage, 'dist'), 'dir')
+    server = spawn(process.execPath, ['serve.mjs', '0'], { cwd: stage, env: { ...process.env, ANATOMY_HOME: home } })
+    let out = ''
+    origin = await new Promise<string>((done, fail) => {
+      server.stdout?.on('data', (chunk: Buffer) => {
+        out += chunk.toString()
+        const found = /http:\/\/127\.0\.0\.1:\d+/.exec(out)
+        if (found) done(found[0])
+      })
+      server.stderr?.on('data', (chunk: Buffer) => (out += chunk.toString()))
+      server.once('exit', () => fail(new Error(`the server stopped: ${out}`)))
+    })
+  })
+
+  test.afterAll(async () => {
+    server?.kill()
+    for (const folder of [home, stage]) if (folder) await rm(folder, { recursive: true, force: true, maxRetries: 5 })
+  })
+
+  const notice = (page: Page) => page.getByRole('status', { name: 'Notice' })
+
+  async function openOnServer(page: Page, path: string) {
+    await page.goto(`${origin}/`)
+    await page.getByRole('button', { name: 'Open folder' }).click()
+    await page.getByLabel('Folder path').fill(path)
+    await page.getByLabel('Folder path').press('Enter')
+    await opened(page)
+  }
+
+  test('brings a note back with one click after layer.json was deleted', async ({ page }, testInfo) => {
+    const { project } = await makeProject(testInfo)
+    const layer = join(project, '.anatomy', 'layer.json')
+    await openOnServer(page, project)
+    await addNote(page, 'ECHO kept by the server')
+    await expect.poll(() => diskText(layer)).toContain('ECHO kept by the server')
+    await rm(layer)
+    await page.reload()
+    await opened(page)
+    await expect(notice(page)).toContainText("Notes for this board were found in Anatomy's safety copies, from ")
+    await notice(page).getByRole('button', { name: 'Bring them back' }).click()
+    await expect(page.getByRole('complementary').getByText('ECHO kept by the server').first()).toBeVisible()
+    await expect.poll(() => diskText(layer)).toContain('ECHO kept by the server')
+    await expect(notice(page)).toHaveCount(0)
+  })
+
+  test('offers the notes of another checkout of the same board', async ({ page }, testInfo) => {
+    const { project: main } = await makeProject(testInfo)
+    const second = testInfo.outputPath('second-checkout')
+    await mkdir(join(second, '.anatomy'), { recursive: true })
+    await cp(FIXTURE, join(second, '.anatomy', 'board.json'))
+    await openOnServer(page, main)
+    await addNote(page, 'FOXTROT in the main checkout')
+    await expect.poll(() => diskText(join(main, '.anatomy', 'layer.json'))).toContain('FOXTROT in the main checkout')
+    await openOnServer(page, second)
+    await expect(notice(page)).toHaveText(new RegExp(`Notes for this board exist in another folder: ${escape(await realpath(main))}\\.`))
+    await notice(page).getByRole('button', { name: 'Copy them here' }).click()
+    await expect.poll(() => diskText(join(second, '.anatomy', 'layer.json'))).toContain('FOXTROT in the main checkout')
+  })
+})
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

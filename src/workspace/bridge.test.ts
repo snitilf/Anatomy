@@ -996,3 +996,79 @@ describe('a launch ticket', () => {
     await expect(bridgeFolderAccess(TOKEN, never, down).claim('t'.repeat(32))).rejects.toMatchObject({ kind: 'stopped' })
   })
 })
+
+describe('the safety copies of a bridge folder', () => {
+  const ROOT = 'r'.repeat(32)
+  const ID = 'c'.repeat(32)
+  const listed = { id: ID, folder: '/home/me/shop-main', here: false, savedAt: '2026-01-02T10:00:00.000Z', items: 3 }
+
+  /** A server that answers the two requests of the copies, and logs each one. */
+  function copiesServer(answer: (url: URL) => Response | Promise<Response>) {
+    const calls: { url: URL; init: RequestInit | undefined }[] = []
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://127.0.0.1:1')
+      calls.push({ url, init })
+      return answer(url)
+    }) as typeof fetch
+    const folder = bridgeFolder(bridgeServer(TOKEN, fetcher), '/home/me/shop', { root: ROOT, name: 'shop' })
+    return { calls, copies: folder.copies! }
+  }
+  const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
+
+  it('lists the copies of a board with the token, the root and the board', async () => {
+    const { calls, copies } = copiesServer(() => json(200, { copies: [listed] }))
+    expect(await copies.list('refund-approval')).toEqual([{ ...listed, savedAt: new Date(listed.savedAt) }])
+    expect(calls).toHaveLength(1)
+    const { url, init } = calls[0]!
+    expect(url.pathname).toBe('/__anatomy/bridge/copies')
+    expect([...url.searchParams]).toEqual([
+      ['root', ROOT],
+      ['board', 'refund-approval'],
+    ])
+    expect(init?.method ?? 'GET').toBe('GET')
+    expect(new Headers(init?.headers).get('X-Anatomy-Bridge')).toBe(TOKEN)
+  })
+
+  it('leaves out each entry that is not a copy, and lists none for an answer that is not a list', async () => {
+    const odd = [
+      { ...listed, id: 'x' },
+      { ...listed, folder: 5 },
+      { ...listed, here: 'yes' },
+      { ...listed, savedAt: 'yesterday' },
+      { ...listed, items: -1 },
+      null,
+    ]
+    expect(await copiesServer(() => json(200, { copies: [...odd, listed] })).copies.list('refund-approval')).toHaveLength(1)
+    expect(await copiesServer(() => json(200, { copies: 'all' })).copies.list('refund-approval')).toEqual([])
+    expect(await copiesServer(() => new Response('{', { status: 200 })).copies.list('refund-approval')).toEqual([])
+  })
+
+  it('lists none when the server does not hold the board, and throws for any other refusal', async () => {
+    expect(await copiesServer(() => json(404, { error: 'no-board' })).copies.list('refund-approval')).toEqual([])
+    await expect(copiesServer(() => json(400, { error: 'bad-request' })).copies.list('refund-approval')).rejects.toBeInstanceOf(Error)
+  })
+
+  it('reads one copy by its id', async () => {
+    const { calls, copies } = copiesServer(() => new Response('{"format":"anatomy-layer"}', { status: 200 }))
+    expect(await copies.read('refund-approval', ID)).toBe('{"format":"anatomy-layer"}')
+    expect(calls[0]!.url.pathname).toBe('/__anatomy/bridge/copy')
+    expect([...calls[0]!.url.searchParams]).toEqual([
+      ['root', ROOT],
+      ['board', 'refund-approval'],
+      ['id', ID],
+    ])
+  })
+
+  it('reads nothing for a copy that is gone, and nothing over the limit of a layer', async () => {
+    expect(await copiesServer(() => json(404, { error: 'no-copy' })).copies.read('refund-approval', ID)).toBeUndefined()
+    const huge = 'x'.repeat(readLimit(FILES.layer) + 1)
+    expect(await copiesServer(() => new Response(huge, { status: 200 })).copies.read('refund-approval', ID)).toBeUndefined()
+  })
+
+  it('never sends a board or an id that is not one', async () => {
+    const { calls, copies } = copiesServer(() => json(200, { copies: [listed] }))
+    expect(await copies.list('../etc')).toEqual([])
+    expect(await copies.read('refund-approval', '../x')).toBeUndefined()
+    expect(calls).toHaveLength(0)
+  })
+})
