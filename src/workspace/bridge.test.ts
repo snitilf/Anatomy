@@ -233,6 +233,8 @@ function restartableServer() {
       return json(200, { root: state.root, name: 'shop', folder: state.folder })
     }
     if (state.refuse || url.searchParams.get('root') !== state.root) return json(404, { error: 'no-root' })
+    if (url.pathname.endsWith('/copies')) return json(200, { copies: [KEPT_COPY] })
+    if (url.pathname.endsWith('/copy')) return new Response('{"kept":1}', { status: 200 })
     const name = url.searchParams.get('name') ?? ''
     if (init?.method === 'PUT') {
       store.set(name, body)
@@ -267,6 +269,9 @@ function restartableServer() {
   }
   return { state, calls, store, restart, events, opened, fetcher }
 }
+
+/** The one safety copy that a server that restarts keeps. */
+const KEPT_COPY = { id: 'c'.repeat(32), folder: '/home/me/shop', here: true, savedAt: '2026-01-02T10:00:00.000Z', items: 1 }
 
 const pathOf = (call: Call) => `${call.method} ${call.url.pathname.replace('/__anatomy/bridge', 'bridge')}`
 
@@ -1064,6 +1069,42 @@ describe('the safety copies of a bridge folder', () => {
     const huge = 'x'.repeat(readLimit(FILES.layer) + 1)
     expect(await copiesServer(() => new Response(huge, { status: 200 })).copies.read('refund-approval', ID)).toBeUndefined()
   })
+
+  it('reads no body that says it is over the limit of a layer', async () => {
+    let pulled = false
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          pulled = true
+          controller.enqueue(new TextEncoder().encode('{}'))
+          controller.close()
+        },
+      },
+      { highWaterMark: 0 },
+    )
+    const res = new Response(body, { status: 200, headers: { 'Content-Length': String(readLimit(FILES.layer) + 1) } })
+    expect(await copiesServer(() => res).copies.read('refund-approval', ID)).toBeUndefined()
+    expect(pulled).toBe(false)
+  })
+
+  for (const [lost, lose] of [
+    ['its token', (server: ReturnType<typeof restartableServer>) => server.restart()],
+    ['the root', (server: ReturnType<typeof restartableServer>) => void (server.state.root = 't'.repeat(32))],
+  ] as const) {
+    it(`lists and reads again after the server lost ${lost}`, async () => {
+      const server = restartableServer()
+      const folder = await server.opened()
+      lose(server)
+      expect(await folder.copies!.list('refund-approval')).toEqual([{ ...KEPT_COPY, savedAt: new Date(KEPT_COPY.savedAt) }])
+      expect(server.calls.map(pathOf)).toEqual(['GET bridge/copies', 'GET /app/', 'POST bridge/open', 'GET bridge/copies'])
+      server.calls.length = 0
+      server.state.token = 'd'.repeat(64)
+      server.state.root = 'u'.repeat(32)
+      expect(await folder.copies!.read('refund-approval', KEPT_COPY.id)).toBe('{"kept":1}')
+      expect(server.calls.map(pathOf)).toEqual(['GET bridge/copy', 'GET /app/', 'POST bridge/open', 'GET bridge/copy'])
+      expect(server.events.stopped).not.toHaveBeenCalled()
+    })
+  }
 
   it('never sends a board or an id that is not one', async () => {
     const { calls, copies } = copiesServer(() => json(200, { copies: [listed] }))

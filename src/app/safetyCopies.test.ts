@@ -63,6 +63,11 @@ describe('offerNotice', () => {
     expect(message).toBe('Notes for this board exist in another folder: /home/me/[31mredevil.')
   })
 
+  it('shows no Arabic letter mark of a path, which also turns the direction of text', () => {
+    const { message } = offerNotice(copy(false, '2026-01-02T10:00:00Z', '/home/me/\u061Cshop'))
+    expect(message).toBe('Notes for this board exist in another folder: /home/me/shop.')
+  })
+
   it('formats the date in the language of the browser by default', () => {
     const found = copy(true, '2026-01-02T10:00:00Z')
     const day = found.savedAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
