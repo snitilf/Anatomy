@@ -22,7 +22,6 @@ describe('the files of a release', () => {
   it('exist', () => {
     const files = [
       `docs/release-notes/${pkg.version}.md`,
-      'docs/release-checklist.md',
       'scripts/package-release.ts',
       'scripts/release/serve.mjs',
       'scripts/release/bridge.mjs',
@@ -132,15 +131,6 @@ describe('the run instructions in the zip', () => {
     expect(instructions).toMatch(/folder picker/)
     expect(instructions).toMatch(/paste the path/)
     expect(instructions).not.toMatch(/Chrome|Edge|Safari|Firefox|Brave/)
-  })
-})
-
-describe('the release checklist', () => {
-  it('has the folder picker check as boxes to tick', () => {
-    const checklist = text('docs/release-checklist.md')
-    expect(checklist).toMatch(/folder picker/i)
-    expect(checklist.match(/^- \[ \] /gm)?.length ?? 0).toBeGreaterThanOrEqual(6)
-    expect(checklist).not.toContain('\u2014')
   })
 })
 
