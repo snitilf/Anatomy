@@ -79,7 +79,7 @@ If you have no agent at hand, open a built-in example: How the Claude Code harne
 - A big board that folds into its groups when you zoom out, with one bundled line for each pair of groups.
 - Walkthroughs that play a journey step by step, one highlight at a time.
 - Honest sources: each claim says if the user said it, the agent read it, a plan states it, or the agent proposes it and nobody decided it yet.
-- An Overview page that opens on the goal, the scope, and where to start, then lists every part, connection, and open question.
+- An Overview page that reads from top to bottom: the goal, what waits for you, where to start, then every part, connection, open question, note of yours, and the scope.
 - A whiteboard on top: pen, shapes, arrows, text, sticky notes, and parts you propose.
 - Undo and redo for your last 100 steps.
 - A banner that names what a new revision brought, for example "Revision 2: 5 answers, 1 new part, 1 changed part."

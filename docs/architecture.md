@@ -340,17 +340,22 @@ It stays closed while a walkthrough plays.
 It closes with the button, with `]`, with the first Escape, or with a click on the empty map.
 A second Escape clears the selection.
 
-With nothing selected, the sidebar shows the board view: the title, the goal, a meta line, the Start here section, and the user's own items.
+With nothing selected, the sidebar shows the board view.
+On the map, the board view has the title, the goal, the facts (revision, parts, connections, last sent), Start here, every part under its group, the scope, the user's own items, and the notes on the whole board.
+On the Overview, the page already shows all of that, so the board view keeps only what changed in the board in this revision and the notes on the whole board.
+With no such notes, it says that a row selected on the page shows there.
 A selected part shows its summary, source, explanation, inputs and outputs, connections, open items, citations, and notes.
 A lesson dialog is not part of the sidebar, so resizing across a width keeps it open.
 
 The Overview page (`src/overview/`) is the second view of a board, next to the map.
-It holds the head (title, goal, and jump links), "Needs you" when something waits, "Start here", Scope, Parts, Connections, Open questions, and Details.
+The top bar switches between them with Map and Overview.
+The page is one column of sections in one reading order: the title and the goal, "Needs you" when something waits, Start here, Parts, Connections, Open questions, Yours, Scope, and a last line with the revision, the last send, and the watched file.
 "Needs you" appears only when answers, relinking, outdated notes, revision changes, or unsent items wait.
-The Parts section has a filter and a column header, and every row opens its part on the map.
-Open questions lists every open item under its kind (Questions, Unknowns, and Assumptions), five at a time.
-An item about a part or a connection has a link that opens it on the map.
-Below 960 px, the page collapses from two columns to one.
+A fixed list at the left has a filter, a link to each section with its count, and a link to each group with its tiny map.
+Below 900 px, that list becomes a row above the column.
+A row opens in place, and a selected row shows in the sidebar.
+Parts are listed under their groups, and Open questions lists every open item under its kind (Questions, Unknowns, and Assumptions).
+The sidebar starts closed on the Overview.
 
 ## Feedback and answers
 

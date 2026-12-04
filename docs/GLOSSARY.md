@@ -336,7 +336,7 @@ Code: `Canvas`.
 _Avoid_: Canvas, graph, diagram
 
 **Overview**:
-The page view of a board as lists: the goal, what needs the user, where to start, the parts, the connections, the scope, and the open items.
+The page view of a board as one column of lists: the goal, what needs the user, where to start, the parts, the connections, the open items, the user's items, and the scope.
 It is one of the two views of a board, next to the map.
 File: -.
 UI: Overview.
@@ -344,7 +344,7 @@ Code: `OverviewPage`.
 _Avoid_: Overview for the sidebar when nothing is selected (that is the board view)
 
 **Sidebar**:
-The panel beside the map, with two tabs: Details and Review.
+The panel beside the map or the Overview, with two tabs: Details and Review.
 File: -.
 UI: Sidebar.
 Code: `Sidebar`.
@@ -356,7 +356,9 @@ File: -.
 UI: Details.
 
 **Board view**:
-What the Details tab shows when nothing is selected: the title, the goal, where to start, and the user's items.
+What the Details tab shows when nothing is selected.
+On the map: the title, the goal, the facts, where to start, the parts, the scope, the user's items, and the notes on the whole board.
+On the Overview, which shows the rest itself: what changed in the board, and the notes on the whole board.
 File: -.
 UI: Board ("Clear selection" leads back to it).
 Code: `BoardView`.
