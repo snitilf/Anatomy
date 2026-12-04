@@ -50,6 +50,7 @@ function channelOf(seed: number) {
 /** What the runs of this file did, for the report of a long one: how many copies of the notes of a page each way of telling made. */
 const totals = new Map<string, { seeds: number; copies: number; most: number }>()
 const STEPS = 40
+const OUTSIDE = /^Another program changed layer\.json\. Your notes from before are kept as (kept\/copy\.[0-9a-f]{16}\.json)\.$/
 
 /** One history of two windows. Throws when a note is lost, when the windows do not agree in the end, or when they do not stop writing. */
 async function play(seed: number) {
@@ -99,6 +100,10 @@ async function play(seed: number) {
   }
   const text = (i: number) => `${'ABC'[i]}${++count}`
 
+  /** How often a program put an older file back. */
+  let rollbacks = 0
+  /** How often a program took layer.json away. */
+  let removals = 0
   for (let step = 0; step < STEPS; step++) {
     const i = pick(3)
     const w = windows[i]!
@@ -148,7 +153,10 @@ async function play(seed: number) {
       windows.every((x) => JSON.stringify(windows[0]!.notes()) === JSON.stringify(x.notes()))
     ) {
       const onDisk = textsOf(d.file())
-      if (windows.every((x) => [...textsOf(x.layer())].every((t) => onDisk.has(t)) && textsOf(x.layer()).size === onDisk.size)) d.disk.files.delete(FILES.layer)
+      if (windows.every((x) => [...textsOf(x.layer())].every((t) => onDisk.has(t)) && textsOf(x.layer()).size === onDisk.size)) {
+        d.disk.files.delete(FILES.layer)
+        removals++
+      }
     } else if (choice === 26 && !process.env.NO_ROLLBACK) {
       const older = one(d.writes)
       if (older) {
@@ -157,6 +165,7 @@ async function play(seed: number) {
         const there = held()
         // What no page knew, and only the file held, is gone with the file.
         for (const t of written.keys()) if (!onPages.has(t) && !there.has(t)) takenAway.add(t)
+        rollbacks++
         log.push('older file')
       }
     } else if (choice === 20) {
@@ -216,6 +225,18 @@ async function play(seed: number) {
   check()
   // A doubt costs a copy, and the same text is kept once, so the copies do not run away: at most one for each step of the history.
   expect(d.copies().length, `seed ${seed}: copies`).toBeLessThanOrEqual(STEPS)
+  // The copies that the pages kept because a program changed the file, by the notices that name them.
+  const outside = new Set(windows.flatMap((w) => w.said()).flatMap((said) => (OUTSIDE.exec(said) ? [OUTSIDE.exec(said)![1]!] : [])))
+  // When every announcement comes at once, nothing is doubted but what a program did (an older file, a file taken away), and a
+  // save that nobody was told of (its answer was lost). Each of them costs a page one copy, and a page that finds the save of
+  // another window on top of an older file can doubt once more: 2 seeds of 421 (1348 and 1920 of the long run) cost a page twice.
+  if (channel.kind === 'at once') {
+    const causes = rollbacks + removals + d.unanswered()
+    expect(
+      outside.size,
+      `seed ${seed}: copies of a program, ${rollbacks} rollbacks, ${removals} removals and ${d.unanswered()} saves with no answer\n${log.join('\n')}`,
+    ).toBeLessThanOrEqual((causes + 1) * windows.length)
+  }
   const total = totals.get(channel.kind) ?? { seeds: 0, copies: 0, most: 0 }
   totals.set(channel.kind, { seeds: total.seeds + 1, copies: total.copies + d.copies().length, most: Math.max(total.most, d.copies().length) })
   for (const w of windows) w.close()

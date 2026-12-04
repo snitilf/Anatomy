@@ -89,6 +89,8 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
   const map = new Map<string, MemoryFile>(Object.entries(files).map(([name, text]) => [name, { text, lastModified: ++time }]))
   const disk = createMemoryFolder('shop', map, { clock: () => ++time })
   const writes: string[] = []
+  /** The writes of `layer.json` that were done and that no answer told the window of. */
+  let unanswered = 0
 
   async function open(line: Line = { delay: () => 0 }) {
     const awake = async () => {
@@ -105,7 +107,10 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
         const result = await work(...args)
         if (isWrite && args[0] === FILES.layer) writes.push(args[1] as string)
         await awake()
-        if (isWrite && line.fail === 'after') throw new Error('no answer')
+        if (isWrite && line.fail === 'after') {
+          if (args[0] === FILES.layer) unanswered++
+          throw new Error('no answer')
+        }
         return result
       }
     const folder: Folder = {
@@ -172,6 +177,7 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
   return {
     disk,
     writes,
+    unanswered: () => unanswered,
     open,
     file: () => (disk.files.has(FILES.layer) ? (JSON.parse(disk.files.get(FILES.layer)!.text) as Layer) : undefined),
     notes: () => (JSON.parse(disk.files.get(FILES.layer)!.text) as Layer).notes.map((n) => n.text),
