@@ -2028,6 +2028,76 @@ describe('a layer file that somebody else writes', () => {
       expect(onPage('Kept in the page')).not.toBeNull()
     })
 
+    /** Another tab saves the board in this browser with a note, after this page listed the boards. */
+    const savedElsewhere = async (layer: unknown = { ...NOTHING, notes: [noteOf('In this browser', 'note-bbbbbb')] }) => {
+      const { openStore } = await import('../workspace/db')
+      const store = await openStore()
+      await store.saveBoard(JSON.parse(refundRaw) as Parameters<typeof store.saveBoard>[0])
+      await store.saveLayer(layer as Layer)
+      store.close()
+    }
+    const keptHere = async () => {
+      const { openStore } = await import('../workspace/db')
+      const store = await openStore()
+      const kept = (await store.loadBoard(JSON.parse(refundRaw).id as string))?.layer
+      store.close()
+      return kept
+    }
+
+    it('keeps the notes that another tab saved in this browser after the page listed the boards, when the file opens over its folder', async () => {
+      const { folder } = await page()
+      await addNote('In the folder')
+      await waitFor(() => expect(mine(folder)).toEqual(['In the folder']))
+      await savedElsewhere()
+      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      await waitFor(() => expect(onPage('In this browser')).not.toBeNull())
+      await saved()
+      expect(((await keptHere()) as Layer).notes.map((n) => n.text)).toEqual(['In this browser'])
+      expect(mine(folder)).toEqual(['In the folder'])
+    })
+
+    it('keeps the notes that another tab saved in this browser after the page listed the boards, when the file of another board opens', async () => {
+      await page()
+      const { openStore } = await import('../workspace/db')
+      const store = await openStore()
+      const board = JSON.parse(otherBoard) as Parameters<typeof store.saveBoard>[0]
+      await store.saveBoard(board)
+      await store.saveLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] })
+      store.close()
+      act(() => openBoardFile(otherBoard, 'other.board.json'))
+      await other()
+      await waitFor(() => expect(onPage('In this browser')).not.toBeNull())
+    })
+
+    it('does not open the file over its folder when this browser holds notes for the board that it cannot read', async () => {
+      const { folder } = await page()
+      await addNote('In the folder')
+      await waitFor(() => expect(mine(folder)).toEqual(['In the folder']))
+      const newer = { ...NOTHING, format: 'anatomy-layer-99', notes: [noteOf('From a newer Anatomy', 'note-bbbbbb')] }
+      await savedElsewhere(newer)
+      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      await screen.findByText(`The notes this browser keeps for "${refund.title}" could not be read, so the file was not opened.`)
+      await saved()
+      expect(onPage('In the folder')).not.toBeNull()
+      expect(await keptHere()).toEqual(newer)
+    })
+
+    it('does not open the file over its folder when this browser cannot be read', async () => {
+      const { folder } = await page()
+      await addNote('In the folder')
+      await waitFor(() => expect(mine(folder)).toEqual(['In the folder']))
+      await savedElsewhere()
+      const get = vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(() => {
+        throw new DOMException('The disk is not there.', 'UnknownError')
+      })
+      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      await screen.findByText(/^The notes this browser keeps for ".*" could not be read, so the file was not opened\./)
+      get.mockRestore()
+      await saved()
+      expect(onPage('In the folder')).not.toBeNull()
+      expect(((await keptHere()) as Layer).notes.map((n) => n.text)).toEqual(['In this browser'])
+    })
+
     it('does not ask when there is no work of the user', async () => {
       const folder = repo()
       const working = folder.write.bind(folder)
