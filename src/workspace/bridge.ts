@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { StorageError } from './db'
+import { normalPath } from './normalPath'
 import {
   checkReadSize,
   checkRemove,
@@ -33,7 +34,7 @@ const TOKEN_META = 'meta[name="anatomy-bridge"]'
 export const STOPPED_MESSAGE = 'Anatomy stopped. Start it again.'
 
 /** Why a typed path did not open. `stopped` also covers an answer that is not the bridge's. */
-export type OpenFailure = 'missing' | 'not-a-folder' | 'not-absolute' | 'stopped'
+export type OpenFailure = 'missing' | 'not-a-folder' | 'not-absolute' | 'denied' | 'stopped'
 /** Asks the bridge to open the folder at a path the user typed. */
 export type OpenPath = (path: string) => Promise<Folder | OpenFailure>
 /** Shows the user a place to type a path. Resolves with the folder `open` returned, or with `undefined` when the user cancels. */
@@ -54,7 +55,7 @@ export function tokenInPage(html: string): string | undefined {
 }
 
 /** `folder` names the folder that the path led to. A server of 0.2.0 does not tell it. */
-const opened = z.object({ root: z.string(), name: z.string(), folder: z.string().optional() })
+const opened = z.object({ root: z.string(), name: z.string(), folder: z.string().optional(), path: z.string().optional() })
 type Opened = z.infer<typeof opened>
 const stamped = z.object({ lastModified: z.number(), size: z.number() })
 const failure = z.object({ error: z.string() })
@@ -223,7 +224,7 @@ export function bridgeServer(
       }
       if (!res.ok) {
         const code = await codeOf(res)
-        if (code !== 'missing' && code !== 'not-a-folder') throw stopped()
+        if (code !== 'missing' && code !== 'not-a-folder' && code !== 'denied') throw stopped()
         answered()
         throw new StorageError('folder', message)
       }
@@ -377,10 +378,11 @@ export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: typeof
       // An answer that is not the bridge's means it is not the server this page came from.
       if (code === undefined) return 'stopped'
       // Any other refusal is a path that leads to no folder: a loop of links, a name that is too long, a NUL byte.
-      return code === 'not-a-folder' || code === 'not-absolute' ? code : 'missing'
+      return code === 'not-a-folder' || code === 'not-absolute' || code === 'denied' ? code : 'missing'
     }
     const parsed = opened.safeParse(await res.json().catch(() => undefined))
-    return parsed.success ? bridgeFolder(server, path, parsed.data) : 'stopped'
+    // The server writes the path out (`~`, the separators at its end). A server that does not tell leaves the typed path, trimmed here.
+    return parsed.success ? bridgeFolder(server, parsed.data.path ?? normalPath(path), parsed.data) : 'stopped'
   }
 
   return {
