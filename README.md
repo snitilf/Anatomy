@@ -187,7 +187,6 @@ CI reports the frame-time gate but does not enforce it.
 Before you merge, run it locally: `npx playwright test e2e/performance.spec.ts --workers=1`.
 
 To cut a release, follow [the release checklist](docs/release-checklist.md).
-
 A tag that starts with `v` and matches `version` in `package.json` starts the release workflow.
 The workflow runs every gate and attaches a zip to the GitHub Release.
 The zip holds the built app, `serve.mjs` and `bridge.mjs` to run it with Node, and `README-run.txt`.

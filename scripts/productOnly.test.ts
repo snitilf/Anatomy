@@ -57,14 +57,7 @@ describe('the files in the repository', () => {
       't3.json',
     ])
       expect(privatePath(path), path).toBeDefined()
-    for (const path of [
-      'AGENTS.md',
-      'CLAUDE.md',
-      'skills/anatomy/SKILL.md',
-      'src/app/agentReadme.ts',
-      'docs/command.md',
-      'src/board/plan.ts',
-    ])
+    for (const path of ['AGENTS.md', 'CLAUDE.md', 'skills/anatomy/SKILL.md', 'src/app/agentReadme.ts', 'docs/command.md', 'src/board/plan.ts'])
       expect(privatePath(path), path).toBeUndefined()
   })
 
