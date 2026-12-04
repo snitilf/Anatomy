@@ -7,6 +7,7 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { parseBoard } from '../board/validate'
 import { layoutStamp } from '../layer/fingerprint'
 import { mergeLayers } from '../layer/merge'
+import { makeExport, serializeExport } from '../layer/files'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
 import {
@@ -1722,6 +1723,18 @@ describe('a layer file that somebody else writes', () => {
     }
     const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
     const other = () => panel().findByRole('heading', { name: 'Another board' })
+    /** Whether the page says that the work is not saved from now on, even for a moment. */
+    const notSaved = () => {
+      let said = false
+      const look = () => (said ||= screen.queryByRole('alert')?.textContent?.includes('Not saved') ?? false)
+      const watch = new MutationObserver(look)
+      watch.observe(document.body, { childList: true, subtree: true, characterData: true })
+      return () => {
+        look()
+        watch.disconnect()
+        return said
+      }
+    }
     const ways: [string, (o: Awaited<ReturnType<typeof unsaved>>) => void, () => Promise<unknown>][] = [
       ['a board file', () => act(() => openBoardFile(otherBoard, 'other.board.json')), other],
       [
@@ -1763,6 +1776,43 @@ describe('a layer file that somebody else writes', () => {
       there.broken.clear()
       await waitFor(() => expect(screen.queryByText(/^Not saved/)).toBeNull())
     })
+
+    it.each(['file', 'browser'] as const)(
+      'saves the notes of the %s for a board file that the user picked them for, when the save of the board that the user left fails',
+      async (use) => {
+        const board = JSON.parse(otherBoard) as Parameters<typeof makeExport>[0]
+        const { openStore } = await import('../workspace/db')
+        const store = await openStore()
+        await store.saveBoard(board)
+        await store.saveLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] })
+        store.close()
+        const { folder, dispatch } = await page()
+        const gate = gated()
+        const write = vi.spyOn(folder, 'write').mockImplementation(async () => {
+          await gate.promise
+          throw new Error('disk full')
+        })
+        await addNote('late')
+        await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
+        const file = { ...emptyLayer(board.id), notes: [noteOf('In the file', 'note-bbbbbb')] }
+        act(() => openBoardFile(serializeExport(makeExport(board, file, new Date())), 'other.json'))
+        await leaveAnyway()
+        fireEvent.click(await screen.findByRole('button', { name: `Use ${use} notes and layout` }))
+        await other()
+        const text = use === 'file' ? 'In the file' : 'In this browser'
+        act(() => dispatch({ type: 'noteEdited', id: 'note-bbbbbb', text: `${text}, changed`, now: new Date() }))
+        // The save of the change is due while the one of the board that left still runs.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 500)))
+        const said = notSaved()
+        gate.resolve()
+        await waitFor(() => expect(write.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'rejected' })))
+        await saved()
+        expect(said()).toBe(false)
+        const after = await openStore()
+        expect(((await after.loadBoard(board.id))?.layer as Layer | undefined)?.notes.map((n) => n.text)).toEqual([`${text}, changed`])
+        after.close()
+      },
+    )
 
     it.each(ways)('opens %s with no question when one more try saves', async (_, go, arrived) => {
       const there = await unsaved()
@@ -1891,6 +1941,37 @@ describe('a layer file that somebody else writes', () => {
       await waitFor(() => expect(mine(second)).toEqual(['on the next board']))
       await saved()
       expect(mine(folder)).toEqual([])
+    })
+
+    it('says nothing on the next board when the save that the user left fails while the page asks whether its folder is gone', async () => {
+      const { folder, access } = await page()
+      const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
+      // A folder that was open before needs no save when it opens again, so no save of it hides what the page says.
+      access.pick = async () => second
+      click('Pick again')
+      await other()
+      await saved()
+      access.pick = async () => folder
+      click('Pick again')
+      await opened()
+      await saved()
+      const gate = gated()
+      vi.spyOn(folder, 'write').mockRejectedValue(new Error('disk full'))
+      const gone = vi.fn(async () => {
+        await gate.promise
+        return false
+      })
+      folder.gone = gone
+      await addNote('late')
+      await waitFor(() => expect(gone).toHaveBeenCalled())
+      access.pick = async () => second
+      click('Pick again')
+      await leaveAnyway()
+      await other()
+      gate.resolve()
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     })
 
     it('asks again for what the user adds after the answer', async () => {
