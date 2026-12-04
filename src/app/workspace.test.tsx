@@ -2201,10 +2201,33 @@ describe('notes from a safety copy', () => {
     await addNote('Written after the open')
     await waitFor(() => expect(mine(folder)).toEqual(['Written after the open']))
     fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
-    expect(await screen.findByText(/^Another window changed the same notes\. Its version was kept as kept\/copy\..+\.json\.$/)).toBeInTheDocument()
-    const kept = [...folder.files].filter(([name]) => name.startsWith('kept/copy.'))
-    expect(kept.map(([, file]) => (JSON.parse(file.text) as Layer).notes.length)).toEqual([500])
+    const kept = await waitFor(() => {
+      const found = [...folder.files.keys()].filter((name) => name.startsWith('kept/copy.'))
+      expect(found).toHaveLength(1)
+      return found[0]!
+    })
+    expect(await screen.findByText(`Not all notes from the safety copy could be brought back. The copy is kept as ${kept}.`)).toBeInTheDocument()
+    expect(screen.queryByText(/Another window changed the same notes/)).toBeNull()
+    expect((JSON.parse(folder.files.get(kept as FileName)!.text) as Layer).notes).toHaveLength(500)
     expect(mine(folder)).toEqual(['Written after the open'])
+  })
+
+  it('shows what changed since the revision the copy last reviewed, with no reload', async () => {
+    // The copy was last reviewed at revision 1. Revision 2 adds a part.
+    const parsed = parseBoard(refundRaw)
+    if (!parsed.ok) throw new Error('The fixture board is not valid.')
+    const before = parsed.board
+    const added = { ...before.components[0]!, id: 'audit-log', label: 'Audit log' }
+    const now = { ...before, revision: 2, components: [...before.components, added] }
+    const copy: Layer = { ...withNotes(noteOf('Kept by the server', 'note-kept01')), reviewed: before }
+    const folder = withCopies([here], { [here.id]: serializeLayer(copy) }, { [FILES.board]: JSON.stringify(now) })
+    await page(folder)
+    const notice = await screen.findByRole('status', { name: 'Notice' })
+    expect(screen.queryByRole('status', { name: 'Revision update' })).toBeNull()
+    fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
+    expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/1 new part/)
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept by the server']))
+    expect((JSON.parse(folder.files.get(FILES.layer)!.text) as Layer).reviewed?.revision).toBe(1)
   })
 
   it('asks for no copies when layer.json cannot be read, since nothing could be saved', async () => {
