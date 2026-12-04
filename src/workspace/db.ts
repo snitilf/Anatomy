@@ -1,5 +1,6 @@
 import type { Board } from '../board/schema'
 import type { Layer } from '../layer/model'
+import { normalPath } from './normalPath'
 
 /** The one browser database. Databases of earlier versions ("anatomy-home", "anatomy-work") are left as they are. */
 export const DB_NAME = 'anatomy'
@@ -66,12 +67,19 @@ export interface BoardStore {
    * that only knows the remembered folder lists that one. Untrusted: the caller checks what each entry is.
    */
   getRecentFolders(): Promise<unknown[]>
+  /** The same list, each entry with the time it was opened last, in milliseconds. A folder that an older page listed has none. */
+  getRecentOpened(): Promise<RecentOpenedEntry[]>
   /**
    * Puts a folder first in the list and takes out the entry for the same folder. Reads and writes the list in one turn, in all
    * tabs of the browser, so two tabs that add at the same moment both keep their folder. `same` decides whether two entries name
    * one folder, and a comparison that fails says no.
    */
   rememberRecentFolder(entry: unknown, same?: SameFolder): Promise<void>
+  /**
+   * Writes `next` where `entry` is in the list, with the time of `entry`, for a path that the server spelled out. A folder that
+   * is in the list under `next` already is merged with it, at the place that comes first.
+   */
+  replaceRecentFolder(entry: unknown, next: unknown, same?: SameFolder): Promise<void>
   /** Takes a folder out of the list, and out of the remembered folder when that is the same one. */
   forgetRecentFolder(entry: unknown, same?: SameFolder): Promise<void>
   close(): void
@@ -79,10 +87,29 @@ export interface BoardStore {
 
 export type SameFolder = (a: unknown, b: unknown) => Promise<boolean>
 
+/** A folder of the list, and when it was opened last. */
+export interface RecentOpenedEntry {
+  readonly entry: unknown
+  readonly openedAt?: number
+}
+
 const pathOf = (value: unknown): string | undefined =>
   typeof value === 'object' && value !== null && typeof (value as { bridgePath?: unknown }).bridgePath === 'string'
-    ? (value as { bridgePath: string }).bridgePath
+    ? normalPath((value as { bridgePath: string }).bridgePath)
     : undefined
+
+/** The entry with its path in one spelling. An entry that is not a path is left as it is. */
+const spelled = (entry: unknown): unknown => {
+  const path = pathOf(entry)
+  return path === undefined ? entry : { ...(entry as object), bridgePath: path }
+}
+
+/** How a folder of the list is stored when its time is known. A folder that a page of before the times listed is stored as it is. */
+const isTimed = (item: unknown): item is { entry: unknown; openedAt: number } =>
+  typeof item === 'object' && item !== null && 'entry' in item && typeof (item as { openedAt?: unknown }).openedAt === 'number'
+
+const toItem = (item: unknown): RecentOpenedEntry => (isTimed(item) ? { entry: spelled(item.entry), openedAt: item.openedAt } : { entry: spelled(item) })
+const toStored = ({ entry, openedAt }: RecentOpenedEntry): unknown => (openedAt === undefined ? entry : { entry, openedAt })
 
 /** Whether two stored folders are one folder: the same path for the bridge, `isSameEntry` for handles. */
 export const sameFolder: SameFolder = async (a, b) => {
@@ -230,17 +257,31 @@ function createStore(db: IDBDatabase): BoardStore {
       (tx) => (value === undefined ? tx.objectStore(META).delete(key) : tx.objectStore(META).put(value, key)),
       () => undefined,
     )
-  /** The list as stored, or the remembered folder of a store that never kept a list. */
-  const readRecent = async (): Promise<unknown[]> => {
+  /**
+   * The list as stored, or the remembered folder of a store that never kept a list. A path has one spelling, and the entries of
+   * one path that an older page wrote in two are one, at the place of the first.
+   */
+  const readItems = async (): Promise<RecentOpenedEntry[]> => {
     const list = await getMeta(RECENT_FOLDERS)
-    if (Array.isArray(list)) return list.slice(0, MAX_RECENT_FOLDERS)
-    if (list !== undefined) return []
-    const folder = await getMeta(FOLDER)
-    return folder === undefined ? [] : [folder]
+    const stored = Array.isArray(list) ? (list as unknown[]) : list !== undefined ? [] : [await getMeta(FOLDER)].filter((folder) => folder !== undefined)
+    const seen = new Set<string>()
+    const items: RecentOpenedEntry[] = []
+    for (const item of stored.map(toItem)) {
+      const path = pathOf(item.entry)
+      if (path !== undefined) {
+        if (seen.has(path)) continue
+        seen.add(path)
+      }
+      items.push(item)
+    }
+    return items.slice(0, MAX_RECENT_FOLDERS)
   }
-  const without = async (list: unknown[], entry: unknown, same: SameFolder) => {
-    const rest: unknown[] = []
-    for (const item of list) if (!(await same(entry, item).catch(() => false))) rest.push(item)
+  const readRecent = async (): Promise<unknown[]> => (await readItems()).map((item) => item.entry)
+  const writeItems = (items: readonly RecentOpenedEntry[]) => setMeta(RECENT_FOLDERS, items.slice(0, MAX_RECENT_FOLDERS).map(toStored))
+  /** The items without the ones that are the folder of `entry`. */
+  const without = async (items: readonly RecentOpenedEntry[], entry: unknown, same: SameFolder) => {
+    const rest: RecentOpenedEntry[] = []
+    for (const item of items) if (!(await same(entry, item.entry).catch(() => false))) rest.push(item)
     return rest
   }
   return {
@@ -334,13 +375,26 @@ function createStore(db: IDBDatabase): BoardStore {
 
     getRecentFolders: readRecent,
 
+    getRecentOpened: readItems,
+
     rememberRecentFolder(entry, same = sameFolder) {
-      return inTurn(async () => setMeta(RECENT_FOLDERS, [entry, ...(await without(await readRecent(), entry, same))].slice(0, MAX_RECENT_FOLDERS)))
+      return inTurn(async () => writeItems([{ entry: spelled(entry), openedAt: Date.now() }, ...(await without(await readItems(), entry, same))]))
+    },
+
+    replaceRecentFolder(entry, next, same = sameFolder) {
+      return inTurn(async () => {
+        const merged: RecentOpenedEntry[] = []
+        for (const item of await readItems()) {
+          const here = (await same(entry, item.entry).catch(() => false)) ? { ...item, entry: spelled(next) } : item
+          if (!(await Promise.all(merged.map((kept) => same(kept.entry, here.entry).catch(() => false)))).includes(true)) merged.push(here)
+        }
+        await writeItems(merged)
+      })
     },
 
     forgetRecentFolder(entry, same = sameFolder) {
       return inTurn(async () => {
-        await setMeta(RECENT_FOLDERS, await without(await readRecent(), entry, same))
+        await writeItems(await without(await readItems(), entry, same))
         const remembered = await getMeta(FOLDER)
         if (remembered !== undefined && (await same(entry, remembered).catch(() => false))) await setMeta(FOLDER, undefined)
       })
