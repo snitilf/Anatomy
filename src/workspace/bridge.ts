@@ -138,10 +138,15 @@ export interface BridgeServer {
   ping(): Promise<void>
 }
 
+/** How the page asks its own server. A test passes a stand-in. */
+// oxlint-disable-next-line no-restricted-globals -- the type of the one request the page makes, which goes to its own server
+type Fetch = typeof fetch
+
 /** `pagePath` is where the server serves this page, with the token in it. */
 export function bridgeServer(
   token: string,
-  fetcher: typeof fetch = fetch,
+  // oxlint-disable-next-line no-restricted-globals -- the bridge asks the server that served the page, and nothing else
+  fetcher: Fetch = fetch,
   events: BridgeEvents = { stopped() {}, back() {} },
   pagePath: () => string = () => location.pathname,
 ): BridgeServer {
@@ -363,7 +368,7 @@ export interface BridgeAccess extends FolderAccess {
  * Folders through the bridge. `ask` shows the user where to type a path. The path is kept in the browser database, so a
  * reload opens the same folder again without a question.
  */
-export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: typeof fetch, events?: BridgeEvents, pagePath?: () => string): BridgeAccess {
+export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: Fetch, events?: BridgeEvents, pagePath?: () => string): BridgeAccess {
   const server = bridgeServer(token, fetcher, events, pagePath)
   const send = (endpoint: string, body: object) => server.send(() => server.call(endpoint, post(body)), server.renew)
 

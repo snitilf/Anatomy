@@ -58,9 +58,37 @@
   "overrides": [
     { "files": ["bin/**", "scripts/**", "eval/**", "e2e/**", ".github/scripts/**"], "rules": { "no-console": "off" } },
     // React Flow says node and edge, and those words stay in the two folders that draw with it (CONTRIBUTING.md).
+    // Raw HTML, camera moves outside the camera, requests, and browser sniffing. Each named exception is a disable comment with its reason.
     {
       "files": ["src/**"],
       "rules": {
+        "no-restricted-properties": [
+          "error",
+          { "object": "z", "property": "object", "message": "Use z.strictObject, so an unknown field is a problem." },
+          { "object": "z", "property": "looseObject", "message": "Use z.strictObject, so an unknown field is a problem." },
+          { "property": "innerHTML", "message": "Board text is rendered as React text nodes, never as HTML (ADR 0001)." },
+          { "property": "outerHTML", "message": "Board text is rendered as React text nodes, never as HTML (ADR 0001)." },
+          { "property": "insertAdjacentHTML", "message": "Board text is rendered as React text nodes, never as HTML (ADR 0001)." },
+          { "property": "setViewport", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "fitView", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "setCenter", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "zoomTo", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "zoomIn", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "zoomOut", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "object": "navigator", "property": "sendBeacon", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "object": "window", "property": "fetch", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "object": "globalThis", "property": "fetch", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "object": "navigator", "property": "userAgent", "message": "Pick a path by feature, never by browser name." },
+          { "object": "navigator", "property": "userAgentData", "message": "Pick a path by feature, never by browser name." },
+          { "object": "navigator", "property": "vendor", "message": "Pick a path by feature, never by browser name." }
+        ],
+        "no-restricted-globals": [
+          "error",
+          { "name": "fetch", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "XMLHttpRequest", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "WebSocket", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "EventSource", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." }
+        ],
         "no-restricted-imports": [
           "error",
           {
@@ -109,7 +137,11 @@
           { "name": "innerWidth", "message": "The layout never reads the window size." },
           { "name": "innerHeight", "message": "The layout never reads the window size." },
           { "name": "devicePixelRatio", "message": "The layout never reads the window size." },
-          { "name": "screen", "message": "The layout never reads the window size." }
+          { "name": "screen", "message": "The layout never reads the window size." },
+          { "name": "fetch", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "XMLHttpRequest", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "WebSocket", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "EventSource", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." }
         ]
       }
     },
@@ -119,7 +151,12 @@
         "typescript/no-non-null-assertion": "off",
         "typescript/require-array-sort-compare": "off",
         "react/jsx-no-constructed-context-values": "off",
-        "no-restricted-globals": "off"
+        "no-restricted-globals": "off",
+        "no-restricted-properties": [
+          "error",
+          { "object": "z", "property": "object", "message": "Use z.strictObject, so an unknown field is a problem." },
+          { "object": "z", "property": "looseObject", "message": "Use z.strictObject, so an unknown field is a problem." }
+        ]
       }
     }
   ]
