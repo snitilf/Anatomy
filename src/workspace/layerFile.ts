@@ -167,10 +167,27 @@ const textOf = (item: unknown) =>
 const itemTexts = (layer: Layer): Set<string> =>
   new Set([...userItemsOf(layer).map(({ type, item }) => `${type} ${textOf(item)}`), ...layer.archive.map((entry) => `archive ${textOf(entry)}`)])
 
-/** Whether `after` lacks an item of `before`, or holds it in other words. */
-export function dropsItems(before: Layer, after: Layer): boolean {
+/** Whether `after` holds another value, or none, for a card that has one in `before`. */
+const movesBack = <T>(before: Record<string, T>, after: Record<string, T>) =>
+  Object.entries(before).some(([id, value]) => !Object.hasOwn(after, id) || textOf(after[id]) !== textOf(value))
+
+/** Whether `after` shows again changes of the board that were reviewed in `before`: it has no reviewed state, or an older one. */
+function unreviews(before: Layer['reviewed'], after: Layer['reviewed']): boolean {
+  if (before === undefined) return false
+  if (after === undefined || after.revision < before.revision) return true
+  return after.revision === before.revision && textOf(after) !== textOf(before)
+}
+
+/**
+ * Whether `after` takes away work of the user in `before`: an item that it lacks or holds in other words, a card that it puts
+ * back or makes another size, an answer that is no longer kept, or changes of the board that were reviewed (D314).
+ */
+export function losesWork(before: Layer, after: Layer): boolean {
   const kept = itemTexts(after)
-  return [...itemTexts(before)].some((text) => !kept.has(text))
+  if ([...itemTexts(before)].some((text) => !kept.has(text))) return true
+  if (movesBack(before.positions, after.positions) || movesBack(before.sizes, after.sizes)) return true
+  const answers = new Set(after.kept)
+  return before.kept.some((id) => !answers.has(id)) || unreviews(before.reviewed, after.reviewed)
 }
 
 /**
@@ -423,11 +440,11 @@ export async function saveLayerFile(
   }
   /**
    * Makes one of both versions. What one layer cannot hold of theirs is kept first. So is the layer of the page, when the version is
-   * not one that a window saved and it drops or rewords an item that the page holds: nobody deleted that, and the page will not know it.
+   * not one that a window saved and it takes away work that the page holds: nobody took that away, and the page will not know it.
    */
   const take = async (found: Found & { kind: 'layer' }, shared: Layer | undefined, explained: boolean) => {
     const result = mergeLayers(shared, mine, found.layer)
-    if (result.ok && !explained && dropsItems(mine, result.layer)) await keepFound(serializeLayer(mine), SAY.outside)
+    if (result.ok && !explained && losesWork(mine, result.layer)) await keepFound(serializeLayer(mine), SAY.outside)
     if (found.newer) await keepFound(found.text, SAY.newer)
     else if (!result.ok || !result.keepsTheirs) await keepFound(found.text, SAY.conflict)
     if (result.ok) mine = result.layer

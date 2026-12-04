@@ -15,6 +15,9 @@ import {
   type ParkedFile,
 } from './folder'
 import { createMemoryFolder, type MemoryFile } from './memoryFolder'
+import { createSaveLog, folderKey } from './saveLog'
+import { MAX_READ_BYTES } from './kept'
+import { emptyLayer } from '../layer/model'
 import { TEST_FOLDER_KEY, testFolderAccess } from './testFolder'
 
 // The folder layer writes inside `.anatomy` and in two folders below it, `guide` and `kept`, and nowhere else.
@@ -36,6 +39,10 @@ class FakeDir implements DirectoryHandle {
   readonly files = new Map<string, string | Uint8Array<ArrayBuffer>>()
   readonly name: string
   readonly disk: Disk
+  /** When each file was last written, in milliseconds. A file that is not here was written at 1. */
+  readonly times = new Map<string, number>()
+  /** Files whose content cannot be read. */
+  readonly broken = new Set<string>()
   /** Files that report a size and count reads of their content, instead of holding text. */
   readonly huge = new Map<string, { size: number; text: ReturnType<typeof vi.fn> }>()
   constructor(name: string, disk: Disk = { aborted: 0, swaps: 0 }) {
@@ -60,6 +67,7 @@ class FakeDir implements DirectoryHandle {
     }
     return {
       getFile: async () => {
+        if (this.broken.has(name)) throw new DOMException('Unreadable', 'NotReadableError')
         const huge = this.huge.get(name)
         if (huge)
           return Object.defineProperties(new File([], name, { lastModified: 1 }), {
@@ -69,7 +77,7 @@ class FakeDir implements DirectoryHandle {
           })
         const content = this.files.get(name)
         if (content === undefined) throw new DOMException('Missing', 'NotFoundError')
-        return new File([content], name, { lastModified: 1 })
+        return new File([content], name, { lastModified: this.times.get(name) ?? 1 })
       },
       createWritable: async () => {
         const { disk } = this
@@ -97,6 +105,7 @@ class FakeDir implements DirectoryHandle {
     }
   }
   async removeEntry(name: string) {
+    this.times.delete(name)
     if (!this.files.delete(name)) throw new DOMException('Missing', 'NotFoundError')
   }
   async *keys() {
@@ -222,6 +231,49 @@ describe('the browser folder', () => {
     const { folder, root } = await browserFolder()
     await expect(folder.write(name as FileName, 'x')).rejects.toThrow()
     expect(root.paths()).toEqual([])
+  })
+})
+
+describe('the key of a picked folder', () => {
+  /** A browser that keeps one ID for each handle, as the store does for one entry on disk. */
+  const keeper = () => {
+    const ids = new Map<DirectoryHandle, string>()
+    return vi.fn(async (handle: DirectoryHandle) => {
+      if (!ids.has(handle)) ids.set(handle, String(ids.size + 1).padStart(32, '0'))
+      return ids.get(handle)!
+    })
+  }
+  const pickOf = (root: FakeDir, idOf: (handle: DirectoryHandle) => Promise<string>) =>
+    browserFolderAccess({ showDirectoryPicker: async () => root }, { idOf }).pick()
+
+  it('is the ID that the browser keeps with the handle', async () => {
+    const root = new FakeDir('shop')
+    const idOf = keeper()
+    const folder = (await pickOf(root, idOf))!
+    expect(folder.key).toBe(`picked:${'1'.padStart(32, '0')}`)
+    expect(idOf).toHaveBeenCalledWith(root)
+    expect((await pickOf(root, idOf))!.key).toBe(folder.key)
+  })
+
+  it('is another one for another folder of the same name, so a save in one never explains a version of the other', async () => {
+    const idOf = keeper()
+    const [one, two] = [(await pickOf(new FakeDir('shop'), idOf))!, (await pickOf(new FakeDir('shop'), idOf))!]
+    expect(one.key).not.toBe(two.key)
+    const log = createSaveLog()
+    const [from, to] = [await versionOf(bytesOf('older')), await versionOf(bytesOf('newer'))]
+    const [placeOfOne, placeOfTwo] = [log.place(folderKey(one)), log.place(folderKey(two))]
+    log.announce(folderKey(one), from, to)
+    expect(log.explains(folderKey(one), placeOfOne, from, to)).toBe(true)
+    expect(log.explains(folderKey(two), placeOfTwo, from, to)).toBe(false)
+  })
+
+  it('is one of this page alone when the browser cannot keep an ID, and never the name of the folder', async () => {
+    const root = new FakeDir('shop')
+    const fails = vi.fn(async (): Promise<string> => Promise.reject(new Error('no storage')))
+    const [one, two] = [(await pickOf(root, fails))!, (await pickOf(root, fails))!]
+    expect(one.key).toMatch(/^picked:[0-9a-f]{32}$/)
+    expect(two.key).toMatch(/^picked:[0-9a-f]{32}$/)
+    expect(one.key).not.toBe(two.key)
   })
 })
 
@@ -410,7 +462,8 @@ describe('the names of kept files', () => {
 /** A folder with a way to see and change its files without going through it. */
 interface Bench {
   folder: Folder
-  put(name: string, text: string): void
+  /** `time` is when the file was last written, 1 when it is left out. */
+  put(name: string, text: string, time?: number): void
   get(name: string): string | undefined
   paths(): string[]
 }
@@ -433,9 +486,10 @@ const benches: [string, () => Promise<Bench>][] = [
       }
       return {
         folder,
-        put: (name, text) => {
+        put: (name, text, time = 1) => {
           const { dir, file } = at(name, true)
           dir!.files.set(file, text)
+          dir!.times.set(file, time)
         },
         get: (name) => {
           const { dir, file } = at(name, false)
@@ -451,7 +505,7 @@ const benches: [string, () => Promise<Bench>][] = [
       const folder = createMemoryFolder('shop')
       return {
         folder,
-        put: (name, text) => void folder.files.set(name, { text, lastModified: 1 }),
+        put: (name, text, time = 1) => void folder.files.set(name, { text, lastModified: time }),
         get: (name) => folder.files.get(name)?.text,
         paths: () => [...folder.files.keys()].sort(),
       }
@@ -465,9 +519,9 @@ const benches: [string, () => Promise<Bench>][] = [
       const stored = () => JSON.parse(localStorage.getItem(TEST_FOLDER_KEY)!) as { files: Record<string, MemoryFile> }
       return {
         folder,
-        put: (name, text) => {
+        put: (name, text, time = 1) => {
           const now = stored()
-          now.files[name] = { text, lastModified: 1 }
+          now.files[name] = { text, lastModified: time }
           localStorage.setItem(TEST_FOLDER_KEY, JSON.stringify(now))
         },
         get: (name) => stored().files[name]?.text,
@@ -480,6 +534,8 @@ const benches: [string, () => Promise<Bench>][] = [
 const bytesOf = (text: string) => new TextEncoder().encode(text)
 const version = (text: string) => versionOf(bytesOf(text))
 const copyOf = async (text: string): Promise<CopyFile> => copyFile(await version(text))
+/** A layer of the board `shop` as Anatomy writes it, with notes of these IDs. */
+const layerOf = (...ids: string[]) => JSON.stringify({ ...emptyLayer('shop'), notes: ids.map((id) => ({ id })) })
 
 describe.each(benches)('versions in %s', (_, make) => {
   let bench: Bench
@@ -672,11 +728,120 @@ describe.each(benches)('versions in %s', (_, make) => {
     expect(bench.get(parkedFile('shop'))).toBe('notes')
   })
 
+  describe('with 200 copies of layers', () => {
+    const layer = layerOf
+    const nameAt = (i: number) => `kept/copy.${i.toString(16).padStart(16, '0')}.json`
+    const kept = () => bench.paths().filter((path) => path.startsWith('kept/copy.'))
+
+    it('makes room for one more by removing the oldest copy whose items newer copies hold, and nothing else', async () => {
+      // The copy that is kept first holds a note that no other copy holds, so the second one is the oldest that can go.
+      bench.put(nameAt(0), layer('note-a', 'note-only'), 1000)
+      for (let i = 1; i < 200; i++) bench.put(nameAt(i), layer('note-a'), 1000 + i)
+      bench.put(parkedFile('shop'), layer('note-parked'), 1)
+      bench.put('kept/notes.txt', 'mine', 1)
+      const next = layer('note-a', 'note-new')
+      await folder.write(await copyOf(next), next)
+      expect(bench.get(await copyOf(next))).toBe(next)
+      expect(kept()).toHaveLength(200)
+      expect(bench.get(nameAt(1))).toBeUndefined()
+      expect(bench.get(nameAt(0))).toBe(layer('note-a', 'note-only'))
+      expect(bench.get(nameAt(2))).toBe(layer('note-a'))
+      expect(bench.get(parkedFile('shop'))).toBe(layer('note-parked'))
+    })
+
+    it('removes the copy that was kept first, whatever its name', async () => {
+      for (let i = 0; i < 200; i++) bench.put(nameAt(i), layer('note-a'), 2000 - i)
+      const next = layer('note-a', 'note-new')
+      await folder.write(await copyOf(next), next)
+      expect(kept()).toHaveLength(200)
+      expect(bench.get(nameAt(199))).toBeUndefined()
+      expect(bench.get(nameAt(0))).toBe(layer('note-a'))
+    })
+
+    it('removes no copy and refuses one more when each copy holds an item that no newer one holds', async () => {
+      for (let i = 0; i < 200; i++) bench.put(nameAt(i), layer(`note-${i}`), 1000 + i)
+      const before = bench.paths()
+      await expect(folder.write(await copyOf('one more'), 'one more')).rejects.toMatchObject({ name: 'StorageError' })
+      expect(bench.paths()).toEqual(before)
+    })
+  })
+
   it('does not count parked layers as copies', async () => {
     for (let i = 0; i < 200; i++) bench.put(`kept/parked.board-${i}.json`, String(i))
     const name = await copyOf('copy')
     await folder.write(name, 'copy')
     expect(bench.get(name)).toBe('copy')
+  })
+})
+
+// The end-to-end test folder keeps its files in localStorage, which holds no file this large.
+describe.each(benches.filter(([where]) => where !== 'the end-to-end test folder'))('a full kept folder in %s', (_, make) => {
+  let bench: Bench
+  beforeEach(async () => {
+    bench = await make()
+  })
+  afterEach(noLocks)
+
+  it('keeps the oldest copy when it is too large to read, because it may hold anything', async () => {
+    const layer = layerOf
+    const nameAt = (i: number) => `kept/copy.${i.toString(16).padStart(16, '0')}.json`
+    const large = `${layer('note-a')}${' '.repeat(MAX_READ_BYTES)}`
+    bench.put(nameAt(0), large, 1000)
+    for (let i = 1; i < 200; i++) bench.put(nameAt(i), layer('note-a'), 1000 + i)
+    const next = layer('note-a', 'note-new')
+    await bench.folder.write(await copyOf(next), next)
+    expect(bench.paths().filter((path) => path.startsWith('kept/copy.'))).toHaveLength(200)
+    expect(bench.get(nameAt(0))).toBe(large)
+    expect(bench.get(nameAt(1))).toBeUndefined()
+  })
+})
+
+describe('a full kept folder of the browser', () => {
+  afterEach(noLocks)
+  const nameAt = (i: number) => `copy.${i.toString(16).padStart(16, '0')}.json`
+  /** A browser folder whose kept folder holds `count` copies of one layer, kept at 1000, 1001 and on. */
+  const full = async (count: number) => {
+    fakeLocks()
+    const { folder, root } = await browserFolder()
+    const kept = new FakeDir('kept')
+    root.dirs.set('.anatomy', new FakeDir('.anatomy'))
+    root.dirs.get('.anatomy')!.dirs.set('kept', kept)
+    for (let i = 0; i < count; i++) {
+      kept.files.set(nameAt(i), layerOf('note-a'))
+      kept.times.set(nameAt(i), 1000 + i)
+    }
+    return { folder, kept }
+  }
+
+  it('makes room when a copy cannot be read, and keeps that copy', async () => {
+    const { folder, kept } = await full(200)
+    kept.broken.add(nameAt(0))
+    const next = layerOf('note-a', 'note-new')
+    await folder.write(await copyOf(next), next)
+    expect(kept.files.has(nameAt(0))).toBe(true)
+    expect(kept.files.has(nameAt(1))).toBe(false)
+    expect([...kept.files.keys()].filter((name) => name.startsWith('copy.'))).toHaveLength(200)
+  })
+
+  it('does not count a folder that has the name of a copy, so one more fits without removing any', async () => {
+    const { folder, kept } = await full(199)
+    kept.dirs.set('copy.ffffffffffffffff.json', new FakeDir('copy.ffffffffffffffff.json'))
+    const next = layerOf('note-a', 'note-new')
+    await folder.write(await copyOf(next), next)
+    expect([...kept.files.keys()].filter((name) => name.startsWith('copy.'))).toHaveLength(200)
+    expect(kept.files.has(nameAt(0))).toBe(true)
+  })
+})
+
+describe('a full kept folder of a stand-in folder', () => {
+  it('removes no copy for a write that it refuses', async () => {
+    const files = new Map<string, MemoryFile>(
+      Array.from({ length: 200 }, (_, i) => [`kept/copy.${i.toString(16).padStart(16, '0')}.json`, { text: layerOf('note-a'), lastModified: 1 + i }]),
+    )
+    const folder = createMemoryFolder('shop', files)
+    const next = layerOf('note-a', 'note-new')
+    await expect(folder.write('kept/copy.ffffffffffffffff.json', next)).rejects.toThrow()
+    expect([...files.keys()].filter((name) => name.startsWith('kept/copy.'))).toHaveLength(200)
   })
 })
 

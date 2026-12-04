@@ -473,6 +473,9 @@ The start screen and the Open menu list the last 5 folders that were opened, new
 The list is the `recentFolders` key of the `meta` store, with one entry for each folder: a handle of the picker, or `{ bridgePath }` for a folder of the bridge, which includes a folder that the command `anatomy` opened.
 Two tabs can add at the same moment, so a write reads and changes the list inside one Web Lock (`anatomy:recent-folders`), or one queue in the page where there is no lock.
 A row of a folder that is gone says so and offers only "Remove from the list".
+The `folderIds` key of the same store gives each folder of the picker an ID of 32 hex characters, for the last 32 folders.
+A handle that has no ID yet gets one when the user picks it, the page opens it again, or a row opens it.
+The save log names a folder of the picker by this ID, so two folders with the same name do not share a log.
 Opening a row goes through the same check for unsaved notes as any other open, and a folder of the picker asks for its permission in the click itself.
 
 When the page closes or reloads while a save waits or failed, the browser asks the user first (`beforeunload`), and the app tries the save once more.
@@ -506,10 +509,11 @@ When the file holds another version, the save reads it and does one of these ste
 5. It cannot be read: the save fails with a notice that names the file, and each later one looks again.
    The notice goes when the file can be read and the save worked.
 
-A version of `layer.json` that lacks or rewords an item of the page is also a case for a kept copy, and the page keeps its own layer first, unless the version is explained.
+A version of `layer.json` that undoes work of the page is also a case for a kept copy, and the page keeps its own layer first, unless the version is explained.
+It undoes work when it lacks or rewords an item, moves a card back or drops its place or size, drops a kept answer, or drops or rolls back the reviewed state (`losesWork` in `src/workspace/layerFile.ts`).
 A version is explained when this page wrote or parked it, when the server names the same line as for the version that the page knew, or when the save log holds an unbroken row of saves from the version that the page knew to the one it found (ADR 0012).
 Whatever is not explained was put there by a program outside Anatomy, and the page says so: "Another program changed layer.json. Your notes from before are kept as <copy>."
-A version that only adds items needs no copy, and an item that another window deleted goes with no copy.
+A version that only adds items needs no copy, and an item that another window deleted or a card that another window moved goes with no copy.
 When the copy cannot be written, the page keeps the notes and says that it did not save.
 
 The save log is in `src/workspace/saveLog.ts`.
@@ -604,7 +608,7 @@ Every rule below has a test in `scripts/bridge.test.ts`.
 | Size | A read or a write over 16,000,000 bytes is 413, checked before the bytes are read. The page still applies its own smaller limit for each file (`readLimit`). |
 | A write is whole or absent | The bridge writes `<name>.<random>.tmp` in the same folder and renames it. On any error it removes the temporary file. After the rename it syncs the folder where the platform allows it. |
 | A write replaces only the version it names | A version is the SHA-256 of the bytes on disk. All writes and removals of one file run one after another, in one queue for all bridges of the process. The queue belongs to the identity of the project folder (`dev` and `ino`), because a folder can have two real paths. The check and the write are in one turn of that queue. The file is compared again just before the rename, because another program takes no part in the queue. So the check is exact for the pages of one server process. Two server processes on one folder have only the second compare, with a moment between it and the rename. A request waits at most 10 seconds for its turn, then it is `500 io` and never runs. A parked layer is never written without a version (`400 bad-request`). A version that is not `none` or 64 hex characters is 400, never a write without a check. |
-| A copy is written once | The name of a copy must hold the first 16 hex characters of the SHA-256 of the body, else 400. The same copy again is 204 and writes nothing. A copy that holds another text is never replaced (`409 other-copy`). At most 200 copies exist (`409 too-many-copies`). |
+| A copy is written once | The name of a copy must hold the first 16 hex characters of the SHA-256 of the body, else 400. The same copy again is 204 and writes nothing. A copy that holds another text is never replaced (`409 other-copy`). At most 200 copies exist. A full folder removes the oldest copies whose values newer copies of the same board hold, by the rule of `src/workspace/kept.ts`, with the time of each copy in whole milliseconds, and refuses with `409 too-many-copies` when too few can go. |
 | The kept folder ignores itself | The first file in `.anatomy/kept` is `.gitignore` with `*`. No request can name it. |
 | Only a parked layer is removed | `DELETE` takes `kept/parked.<board ID>.json` and needs the version. Any other name is 400. |
 | A launch ticket gives a path once | The server claims the ticket in the store it was made with, after every other check. The ticket opens nothing: the page sends the path to `open`. |
@@ -709,7 +713,7 @@ The user opens a board file or an example.
 The app keeps the board and its layer in IndexedDB, with the board ID as the key.
 The Open menu lists the boards saved in this browser.
 
-IndexedDB holds one database, `anatomy`, with three stores: `boards`, `layers`, and `meta`, which holds what was opened last, the folder handle, and the recent folders (each with the time it was opened last).
+IndexedDB holds one database, `anatomy`, with three stores: `boards`, `layers`, and `meta`, which holds what was opened last, the folder handle, the recent folders (each with the time it was opened last), and the IDs of the picked folders.
 When a board is first kept in the browser, the app asks the browser once to keep the store (`navigator.storage.persist()`), so that the browser does not clear it when space is low. The answer is not shown.
 The top bar shows the save state: saved, saving, or not saved.
 If saving fails, the app keeps the work in memory and offers an export.

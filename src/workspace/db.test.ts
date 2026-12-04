@@ -4,7 +4,7 @@ import refundText from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { parseBoard } from '../board/validate'
 import type { Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
-import { MAX_RECENT_FOLDERS, openStore, StorageError, type BoardStore } from './db'
+import { MAX_FOLDER_IDS, MAX_RECENT_FOLDERS, openStore, StorageError, type BoardStore } from './db'
 
 function exampleBoard(): Board {
   const result = parseBoard(refundText)
@@ -321,5 +321,82 @@ describe('recent folders', () => {
     // The folder was listed already under its full path: the two merge, and the newer place stays.
     await store.replaceRecentFolder(at('/code/a'), at('/home/me/b'))
     expect((await store.getRecentOpened()).map((row) => row.entry)).toEqual([at('/home/me/b')])
+  })
+})
+
+describe('the ID of a picked folder', () => {
+  // A stored handle is compared with `isSameEntry`, which a value of the test database cannot hold. A name and a number stand in for the entry.
+  const entry = (name: string, inode = 1) => ({ name, inode })
+  const same = async (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  const ID = /^[0-9a-f]{32}$/
+
+  it('is made on first use, and is the same for the same folder every time after', async () => {
+    const store = await open(new IDBFactory())
+    const id = await store.folderId(entry('shop'), same)
+    expect(id).toMatch(ID)
+    expect(await store.folderId(entry('shop'), same)).toBe(id)
+  })
+
+  it('is another one for another folder of the same name', async () => {
+    const store = await open(new IDBFactory())
+    expect(await store.folderId(entry('shop', 1), same)).not.toBe(await store.folderId(entry('shop', 2), same))
+  })
+
+  it('is read again from the store, so another tab of the same folder gets it', async () => {
+    const factory = new IDBFactory()
+    const [first, second] = [await open(factory), await open(factory)]
+    expect(await second.folderId(entry('shop'), same)).toBe(await first.folderId(entry('shop'), same))
+  })
+
+  it('is one for tabs that ask for it at the same moment', async () => {
+    const factory = new IDBFactory()
+    const tabs = [await open(factory), await open(factory), await open(factory)]
+    const ids = await Promise.all(tabs.map((store) => store.folderId(entry('shop'), same)))
+    expect(new Set(ids).size).toBe(1)
+  })
+
+  it('comes for a handle that a store of 0.2.0 remembers, which has none', async () => {
+    const store = await open(new IDBFactory())
+    await store.setFolder(entry('shop'))
+    await store.rememberRecentFolder(entry('shop'), same)
+    const id = await store.folderId(await store.getFolder(), same)
+    expect(id).toMatch(ID)
+    expect(await store.folderId((await store.getRecentFolders())[0], same)).toBe(id)
+  })
+
+  it(`is kept for the ${MAX_FOLDER_IDS} folders used last, and the one used longest ago goes first`, async () => {
+    const store = await open(new IDBFactory())
+    const first = await store.folderId(entry('first'), same)
+    const second = await store.folderId(entry('second'), same)
+    for (let i = 0; i < MAX_FOLDER_IDS - 2; i++) await store.folderId(entry(`folder ${i}`), same)
+    // Used again, so it is not the oldest any more.
+    expect(await store.folderId(entry('first'), same)).toBe(first)
+    await store.folderId(entry('one more'), same)
+    expect(await store.folderId(entry('first'), same)).toBe(first)
+    expect(await store.folderId(entry('second'), same)).not.toBe(second)
+  })
+
+  it('is a new one when the comparison fails, and never the ID of another folder', async () => {
+    const store = await open(new IDBFactory())
+    const id = await store.folderId(entry('shop'), same)
+    expect(await store.folderId(entry('shop'), () => Promise.reject(new Error('no')))).not.toBe(id)
+  })
+
+  it('leaves out stored entries that are not a handle with an ID', async () => {
+    const factory = new IDBFactory()
+    const store = await open(factory)
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = factory.open('anatomy', 1)
+      request.onsuccess = () => resolve(request.result)
+    })
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(['meta'], 'readwrite')
+      tx.objectStore('meta').put([{ handle: entry('shop'), id: 'not an id' }, 'broken', null], 'folderIds')
+      tx.oncomplete = () => resolve()
+    })
+    db.close()
+    const id = await store.folderId(entry('shop'), same)
+    expect(id).toMatch(ID)
+    expect(await store.folderId(entry('shop'), same)).toBe(id)
   })
 })

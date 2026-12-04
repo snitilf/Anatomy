@@ -3,7 +3,7 @@ import { emptyLayer, serializeLayer, type Layer, type Note } from '../layer/mode
 import { refundBoard, urlShortenerBoard } from '../layer/testBoards'
 import { StorageError } from './db'
 import { copyFile, FileChangedError, FILES, parkedFile, versionOf, versionOfText, type FileName, type WriteOptions } from './folder'
-import { LayerSaveError, openLayerFile, saveLayerFile, writeKept, type LayerFileState } from './layerFile'
+import { LayerSaveError, losesWork, openLayerFile, saveLayerFile, writeKept, type LayerFileState } from './layerFile'
 import { createMemoryFolder, type MemoryFile } from './memoryFolder'
 import { folderKey, windowSaves } from './saveLog'
 
@@ -780,6 +780,28 @@ describe('saving the layer file', () => {
     expect(notesIn(folder, FILES.layer)).toEqual(['mine'])
   })
 
+  it('makes room in a folder full of older copies, so an older layer.json that needs one more still saves', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('ONE')) })
+    // What a sync service leaves when it keeps putting files back: copies of older layers, whose notes the newer ones hold too.
+    for (let i = 0; i < 200; i++)
+      folder.files.set(`kept/copy.${i.toString(16).padStart(16, '0')}.json`, { text: serializeLayer(layerOf('ONE')), lastModified: 1 + i })
+    const p = await page(folder)
+    p.add('PRECIOUS')
+    await p.save()
+    const mine = text(folder, FILES.layer)!
+    put(folder, FILES.layer, serializeLayer(layerOf('ONE')))
+    p.add('TWO')
+    await p.save()
+    expect(said()).toEqual([
+      `Another program changed layer.json. Your notes from before are kept as ${await copyOf(serializeLayer(layerOf('ONE', 'PRECIOUS', 'TWO')))}.`,
+    ])
+    expect(copies(folder)).toHaveLength(200)
+    expect(copies(folder)).toContain(serializeLayer(layerOf('ONE', 'PRECIOUS', 'TWO')))
+    expect(text(folder, 'kept/copy.0000000000000000.json')).toBeUndefined()
+    expect(notesIn(folder, FILES.layer)).toEqual(['ONE', 'TWO'])
+    expect(mine).toContain('PRECIOUS')
+  })
+
   it('gives what the folder said when the layer could not be written', async () => {
     const folder = repo()
     const { state } = await openLayerFile(folder, board)
@@ -1464,5 +1486,67 @@ describe('writing a helper file', () => {
     vi.spyOn(folder, 'write').mockRejectedValueOnce(new Error('no'))
     expect(await writeKept(folder, FILES.readme, 'new')).toBe(false)
     expect(text(folder, FILES.readme)).toBe('mine')
+  })
+})
+
+describe('losesWork', () => {
+  const at = (x: number, y = 2) => ({ x, y })
+  const card = board.components[0]!.id
+  const card2 = board.components[1]!.id
+  const at1: Layer = {
+    ...layerOf('ONE'),
+    positions: { [card]: at(1) },
+    sizes: { [card]: { width: 300, height: 200 } },
+    kept: [note('ONE').id],
+    reviewed: board,
+  }
+  const { reviewed: _, ...unreviewed } = at1
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value)
+              .toReversed()
+              .map(([k, v]) => [k, sorted(v)]),
+          )
+        : value
+
+  it.each<[string, Layer]>([
+    ['a note that is gone', { ...at1, notes: [] }],
+    ['a note in other words', { ...at1, notes: [{ ...note('ONE'), text: 'one' }] }],
+    ['a card that went back to its place in the layout', { ...at1, positions: {} }],
+    ['a card in another place', { ...at1, positions: { [card]: at(9) } }],
+    ['a card that went back to its size in the layout', { ...at1, sizes: {} }],
+    ['a card of another size', { ...at1, sizes: { [card]: { width: 301, height: 200 } } }],
+    ['an answer that is no longer kept', { ...at1, kept: [] }],
+    ['no reviewed state', unreviewed],
+    ['an older reviewed state', { ...at1, reviewed: { ...board, revision: board.revision - 1 } }],
+    ['another reviewed state of the same revision', { ...at1, reviewed: { ...board, title: 'Another title' } }],
+  ])('is true for %s', (_, after) => {
+    expect(losesWork(at1, after)).toBe(true)
+  })
+
+  it.each<[string, Layer]>([
+    ['the same layer', at1],
+    ['the same layer with its keys in another order', sorted(at1) as Layer],
+    ['a note more', { ...at1, notes: [...at1.notes, note('TWO')] }],
+    [
+      'a card more that moved, or that was resized',
+      { ...at1, positions: { ...at1.positions, [card2]: at(5) }, sizes: { ...at1.sizes, [card2]: { width: 1, height: 1 } } },
+    ],
+    ['an answer more that is kept', { ...at1, kept: [...at1.kept, note('TWO').id] }],
+    ['a newer reviewed state', { ...at1, reviewed: { ...board, revision: board.revision + 1 } }],
+    ['other places where the cards were drawn', { ...at1, placed: { [card]: { x: 1, y: 2, width: 3, height: 4 } }, laidOut: 'other' }],
+    [
+      'other answers of the agent',
+      { ...at1, answers: [{ id: note('ONE').id, response: { respondsTo: 'fb-000001', status: 'answered', text: 'Yes.', changed: [] } }] },
+    ],
+  ])('is false for %s', (_, after) => {
+    expect(losesWork(at1, after)).toBe(false)
+  })
+
+  it('is false for a reviewed state where the page had none', () => {
+    expect(losesWork(unreviewed, at1)).toBe(false)
   })
 })
