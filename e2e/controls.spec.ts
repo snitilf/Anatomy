@@ -35,8 +35,19 @@ interface Probe {
   lessonDrafting: boolean
 }
 
-/** Every button on the page, as drawn: its box, its hit area, and where it sits. */
-const probe = (scope: Page | Locator): Promise<Probe[]> =>
+/**
+ * Every button on the page, as drawn: its box, its hit area, and where it sits. Playwright finds the buttons and measures
+ * them in two steps, and a button that leaves the page between them, such as the stand-in of the Settings menu, measures
+ * 0 x 0. The page is then measured again.
+ */
+async function probe(scope: Page | Locator): Promise<Probe[]> {
+  for (;;) {
+    const all = await measure(scope)
+    if (all.every((p) => p.connected)) return all
+  }
+}
+
+const measure = (scope: Page | Locator): Promise<(Probe & { connected: boolean })[]> =>
   scope.getByRole('button').evaluateAll((els) =>
     els.map((el) => {
       const box = el.getBoundingClientRect()
@@ -58,6 +69,7 @@ const probe = (scope: Page | Locator): Promise<Probe[]> =>
         lessonDrafting: el.closest('.ag-controls') !== null,
         list: el.closest('section[aria-labelledby]')?.getAttribute('aria-labelledby') ?? '',
         where: region?.getAttribute('data-testid') ?? region?.getAttribute('aria-label') ?? region?.tagName.toLowerCase() ?? '',
+        connected: el.isConnected,
       }
     }),
   )

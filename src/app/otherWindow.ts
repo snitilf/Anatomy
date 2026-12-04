@@ -38,3 +38,17 @@ export function useWhenLost(id: string | undefined, onLost: () => void) {
     [id, since, store],
   )
 }
+
+/**
+ * Tells the store what is typed into the field of a note and not saved yet, so the words stay when the note goes from the page
+ * or another board opens. `start` is what the note said when the field opened.
+ */
+export function useTypedWords(id: string, start: string, text: string) {
+  const dispatch = useAppDispatch()
+  const since = useSince()
+  const typed = text.length > 0 && text !== start.trim()
+  useEffect(() => {
+    dispatch(typed ? { type: 'noteTyped', id, typed: { text, now: new Date(), start, since } } : { type: 'noteTyped', id })
+  }, [dispatch, id, start, since, text, typed])
+  useEffect(() => () => dispatch({ type: 'noteTyped', id }), [dispatch, id])
+}

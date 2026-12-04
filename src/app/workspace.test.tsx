@@ -2242,6 +2242,24 @@ describe('a layer file that somebody else writes', () => {
       expect(((await keptHere()) as Layer).notes.map((n) => n.text)).toEqual(['In this browser'])
     })
 
+    it.each(ways.filter(([name]) => name !== 'the same folder'))('saves the words typed in a note before %s opens', async (_, go, arrived) => {
+      const { openStore } = await import('../workspace/db')
+      const store = await openStore()
+      await store.saveBoard(JSON.parse(otherBoard) as Parameters<typeof store.saveBoard>[0])
+      store.close()
+      const there = await page()
+      const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
+      await addNote('first words')
+      await waitFor(() => expect(mine(there.folder)).toEqual(['first words']))
+      const notes = within(panel().getByRole('region', { name: 'Notes' }))
+      fireEvent.click(notes.getByRole('button', { name: /^Edit/ }))
+      fireEvent.change(panel().getByRole('textbox', { name: 'Edit note' }), { target: { value: 'typed words' } })
+      go({ ...there, second } as Parameters<typeof go>[0])
+      await arrived()
+      expect(question()).toBeNull()
+      expect(mine(there.folder)).toEqual(['typed words'])
+    })
+
     it('does not ask when there is no work of the user', async () => {
       const folder = repo()
       const working = folder.write.bind(folder)

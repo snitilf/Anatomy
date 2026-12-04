@@ -637,3 +637,61 @@ describe('reducer: notices', () => {
     expect(said(reducer(state, { type: 'dismissWarnings' }))).toEqual([])
   })
 })
+
+describe('words typed in a note and not saved', () => {
+  const typed = (text: string, start: string) => ({ type: 'noteTyped', id: 'note-aaaaaa', typed: { text, now, start, since: undefined } }) as const
+  const texts = (state: AppState) => state.layer!.notes.map((n) => n.text)
+
+  it('go into the note when a revision takes away the part that the note is on, and with it the open field', () => {
+    const board = refundBoard()
+    const part = board.components[0]!.id
+    const state = run(
+      opened(),
+      { type: 'select', selection: { type: 'component', id: part } },
+      { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'component', id: part }, id: 'note-aaaaaa', now },
+      typed('typed words', 'first words'),
+    )
+    const next = clone(board)
+    next.revision = 2
+    next.components = next.components.slice(1)
+    next.relationships = next.relationships.filter((r) => r.from !== part && r.to !== part)
+    const after = reducer(state, { type: 'boardOpened', board: next, warnings: [], previous: board, now })
+    expect(after.selection).toBeUndefined()
+    expect(texts(after)).toEqual(['typed words'])
+  })
+
+  it('stay in the open field of a note on the board when a revision comes in', () => {
+    const state = run(
+      opened(),
+      { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: 'note-aaaaaa', now },
+      typed('typed words', 'first words'),
+    )
+    const next = clone(refundBoard())
+    next.revision = 2
+    const after = reducer(state, { type: 'boardOpened', board: next, warnings: [], previous: refundBoard(), now })
+    expect(texts(after)).toEqual(['first words'])
+    expect(after.typed?.['note-aaaaaa']?.text).toBe('typed words')
+  })
+
+  it('stay in the folder they were typed in when the board opens with the notes of another folder', () => {
+    const state = run(opened(), { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: 'note-aaaaaa', now })
+    const theirs = { ...state.layer!, notes: state.layer!.notes.map((n) => ({ ...n, text: 'other folder' })) }
+    const after = run(state, typed('typed words', 'first words'), { type: 'boardOpened', board: refundBoard(), layer: theirs, warnings: [], now })
+    expect(texts(after)).toEqual(['other folder'])
+    expect(after.typed).toBeUndefined()
+    expect(texts(reducer(after, { type: 'typedSaved' }))).toEqual(['other folder'])
+  })
+
+  it('are saved once, and a later change to the note stays', () => {
+    const state = run(
+      opened(),
+      { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: 'note-aaaaaa', now },
+      typed('typed words', 'first words'),
+      { type: 'typedSaved' },
+    )
+    expect(texts(state)).toEqual(['typed words'])
+    expect(state.typed).toBeUndefined()
+    const later = run(state, { type: 'noteEdited', id: 'note-aaaaaa', text: 'later words', now }, { type: 'typedSaved' })
+    expect(texts(later)).toEqual(['later words'])
+  })
+})

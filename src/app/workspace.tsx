@@ -423,6 +423,8 @@ export function WorkspaceProvider({
    */
   const leaveOpen = useCallback(
     (gen: number, wait?: () => void) => {
+      // Words typed into a note belong to the board that is open, so they are saved with it, as Save would.
+      dispatch({ type: 'typedSaved' })
       let givenUp: Layer | undefined
       const clear = () => {
         if (unsavedJob()) return givenUp !== undefined && appStore.getState().layer === givenUp
@@ -471,7 +473,7 @@ export function WorkspaceProvider({
       }
       return { clear, free, go }
     },
-    [appStore, saveOpen, unsavedJob],
+    [appStore, dispatch, saveOpen, unsavedJob],
   )
 
   const leave = useCallback(
