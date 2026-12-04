@@ -352,7 +352,8 @@ A patch is data: nothing in it is run, and a patch of more than 500 operations o
   { "op": "replace", "path": "/components/payment/summary", "value": "Charges the card and retries twice.", "for": "note-a1b2c3d4e5f6" },
   { "op": "add", "path": "/relationships", "value": { "id": "api-to-queue", "from": "api", "to": "queue", "kind": "sends-data-to", "label": "charge jobs", "source": { "kind": "agent-explanation" } }, "for": "edit-0p9o8i7u6y5t" },
   { "op": "remove", "path": "/relationships/api-to-payment" },
-  { "op": "respond", "for": "note-a1b2c3d4e5f6", "status": "answered", "text": "It retries twice." }
+  { "op": "respond", "for": "note-a1b2c3d4e5f6", "status": "answered", "text": "It retries twice." },
+  { "op": "respond", "for": "edit-0p9o8i7u6y5t", "status": "adopted", "text": "The API now hands charges to the queue." }
 ]
 ```
 
