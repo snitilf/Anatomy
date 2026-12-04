@@ -223,11 +223,17 @@ test('after a click near the bottom of the window the page stands still while a 
     el.scrollTop += row.bottom - (el.getBoundingClientRect().bottom - 8)
   })
   const box = (await row.boundingBox())!
+  // The page waits half a second of its own clock, so the test moves that clock by hand: a slow machine cannot run out the wait before the check.
+  await page.clock.install()
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
   await page.mouse.click(box.x + 40, box.y + box.height / 2)
   await expect(overview.locator('[data-detail]')).toHaveCount(1)
-  for (let frame = 0; frame < 4; frame++) await nextFrame(page)
+  await page.clock.runFor(400)
   expect((await row.boundingBox())!.y).toBeCloseTo(box.y, 0)
+  await page.clock.runFor(200)
   await expect(overview.locator('[data-detail]')).toBeInViewport({ ratio: 1 })
+  // The checks that run when a test ends need a clock that moves.
+  await page.clock.resume()
 })
 
 test('Enter on a row opens the map with that part selected', async ({ page }) => {
