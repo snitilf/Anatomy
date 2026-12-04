@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { ticketStore } from '../scripts/release/tickets.mjs'
 import { expect, test } from './test.ts'
 import type { Page, TestInfo } from '@playwright/test'
 
@@ -316,7 +317,9 @@ test.describe('notes from a safety copy', () => {
     await openOnServer(page, main)
     await addNote(page, 'FOXTROT in the main checkout')
     await expect.poll(() => diskText(join(main, '.anatomy', 'layer.json'))).toContain('FOXTROT in the main checkout')
-    await openOnServer(page, second)
+    // The command opens the second checkout with a launch ticket, as `anatomy` in its folder does.
+    await page.goto(`${origin}/#open=${await ticketStore(home).issue(second)}`)
+    await opened(page)
     await expect(notice(page)).toHaveText(new RegExp(`Notes for this board exist in another folder: ${escape(await realpath(main))}\\.`))
     await notice(page).getByRole('button', { name: 'Copy them here' }).click()
     await expect.poll(() => diskText(join(second, '.anatomy', 'layer.json'))).toContain('FOXTROT in the main checkout')
