@@ -24,12 +24,12 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createBridge, folderKey, LAYER_KEYS as BRIDGE_LAYER_KEYS } from './release/bridge.mjs'
+import { createBridge, folderKey, LAYER_KEYS as BRIDGE_LAYER_KEYS, workIn as bridgeWorkIn } from './release/bridge.mjs'
 import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
 import { emptyLayer } from '../src/layer/model'
 import type { CopyFile } from '../src/workspace/folder'
-import { LAYER_KEYS, MAX_COPIES } from '../src/workspace/kept'
+import { LAYER_KEYS, MAX_COPIES, workIn as appWorkIn } from '../src/workspace/kept'
 import { createMemoryFolder } from '../src/workspace/memoryFolder'
 
 // Lets a test make one step of a write fail, to prove what is left on disk.
@@ -1830,6 +1830,17 @@ describe('rule: the kept folder', () => {
     expect(copies).toContain(basename(copyName(newer!)))
   })
 
+  it('does not count a folder that has the name of a copy, so one more fits without removing any', async () => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    for (let i = 0; i < 199; i++) writeFileSync(join(dir, '.anatomy', copyName(layerOf('note-a', `note-${i}`))), layerOf('note-a', `note-${i}`))
+    mkdirSync(join(keptOf(dir), 'copy.ffffffffffffffff.json'))
+    const next = layerOf('note-new')
+    expect((await put(root, copyName(next), next)).status).toBe(204)
+    expect(listing(keptOf(dir)).filter((name) => name.startsWith('copy.') && name !== 'copy.ffffffffffffffff.json')).toHaveLength(200)
+  })
+
   it('removes no copy and refuses copy number 201 when each copy holds an item that no newer one holds', async () => {
     const dir = project()
     const root = await open(dir)
@@ -1965,6 +1976,35 @@ describe('rule: the bridge makes room in the kept folder by the rule of the app'
 
   it('reads the same fields of a layer as the app', () => {
     expect(BRIDGE_LAYER_KEYS).toEqual(LAYER_KEYS)
+  })
+
+  it('reads the same values of a layer as the app', () => {
+    const layer = (fields: Record<string, unknown>) => JSON.stringify({ ...emptyLayer('shop'), ...fields })
+    const texts = [
+      layer({
+        notes: [{ text: 'words', id: 'note-1', target: { type: 'board' } }],
+        archive: [{ type: 'note', item: { id: 'note-2', text: 'old' }, archivedAt: 'a' }],
+        positions: { payout: { y: 2, x: 1 } },
+        sizes: { payout: { width: 3, height: 4 } },
+        placed: { payout: { x: 1, y: 2, width: 3, height: 4 } },
+        answers: [{ id: 'note-1', response: { text: 'Yes.', status: 'answered' } }],
+        kept: ['note-1'],
+        sent: { at: 'a' },
+        reviewed: { revision: 3, id: 'shop' },
+        laidOut: 'one',
+      }),
+      JSON.stringify({ ...JSON.parse(layer({ notes: [{ id: 'note-1' }] })), boardId: 'other' }),
+      JSON.stringify({ ...JSON.parse(layer({})), format: undefined }),
+      JSON.stringify({ ...JSON.parse(layer({})), schemaVersion: 1 }),
+      JSON.stringify({ ...JSON.parse(layer({})), boardId: 7 }),
+      layer({ pins: [] }),
+      layer({ notes: {} }),
+      layer({ positions: [] }),
+      'not json',
+      'null',
+    ]
+    const sorted = (work: Set<string> | undefined) => work && [...work].toSorted()
+    for (const text of texts) expect(sorted(bridgeWorkIn(text)), text).toEqual(sorted(appWorkIn(text)))
   })
 
   it('removes the same copies as a folder of the app, on random folders of real layers', async () => {
