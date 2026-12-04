@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseSync } from 'vite'
 import { describe, expect, it } from 'vitest'
 
 const root = process.cwd()
@@ -304,6 +305,26 @@ describe('the browser tests', () => {
   })
 })
 
+interface Node {
+  type: string
+  start: number
+  name?: string
+  [key: string]: unknown
+}
+
+const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string'
+
+/** Calls `visit` on every node of a syntax tree. */
+function walk(node: unknown, visit: (node: Node) => void): void {
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, visit)
+    return
+  }
+  if (!isNode(node)) return
+  visit(node)
+  for (const [key, child] of Object.entries(node)) if (key !== 'parent' && typeof child === 'object') walk(child, visit)
+}
+
 describe('the lint setup', () => {
   /** `.oxlintrc.json` allows comments, so the ones that sit on a line of their own are dropped before it is read as JSON. */
   const config = JSON.parse(readFileSync(join(root, '.oxlintrc.json'), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as {
@@ -348,6 +369,38 @@ describe('the lint setup', () => {
     const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => /\.[cm]?[jt]sx?$/.test(file))
     const holders = files.filter((file) => readFileSync(join(root, 'src', file), 'utf8').includes('as unknown as'))
     expect(holders).toEqual([])
+  })
+
+  it('parses JSON as unknown in the app and the tool, and never casts the result of JSON.parse to a type', () => {
+    // `JSON.parse(text) as Foo` and `const x: Foo = JSON.parse(text)` trust the text. Parse it as unknown and check its shape.
+    const files = ['src', 'bin']
+      .flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).map((file) => `${dir}/${file.replaceAll('\\', '/')}`))
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.startsWith('src/test/'))
+    const unwrap = (node: Node): Node => (node.type === 'ParenthesizedExpression' ? unwrap(node['expression'] as Node) : node)
+    const isParse = (node: unknown): boolean => {
+      if (!isNode(node)) return false
+      const call = unwrap(node)
+      const callee = call['callee'] as Node | undefined
+      return (
+        call.type === 'CallExpression' &&
+        callee?.type === 'MemberExpression' &&
+        (callee['object'] as Node).name === 'JSON' &&
+        (callee['property'] as Node).name === 'parse'
+      )
+    }
+    const typed = (annotation: unknown) => isNode(annotation) && annotation.type !== 'TSUnknownKeyword'
+    const casts: string[] = []
+    for (const file of files) {
+      const text = readFileSync(join(root, file), 'utf8')
+      const { program } = parseSync(file, text, { lang: file.endsWith('.tsx') ? 'tsx' : 'ts' })
+      walk(program, (node) => {
+        const cast = (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion') && isParse(node['expression']) && typed(node['typeAnnotation'])
+        const id = node['id'] as Node | undefined
+        const declared = node.type === 'VariableDeclarator' && isParse(node['init']) && typed((id?.['typeAnnotation'] as Node | undefined)?.['typeAnnotation'])
+        if (cast || declared) casts.push(`${file}:${text.slice(0, node.start).split('\n').length}`)
+      })
+    }
+    expect(casts, 'parse as unknown and check the shape, with a Zod schema or a type guard').toEqual([])
   })
 
   it('gives every disable comment and every @ts- comment a reason', () => {

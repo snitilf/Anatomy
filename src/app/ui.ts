@@ -70,9 +70,9 @@ function readSidebar(): UiState['sidebar'] {
 
 function readGroups(): Record<string, boolean> {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as { groups?: unknown } | null
+    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as unknown
     const groups: Record<string, boolean> = {}
-    if (raw && typeof raw.groups === 'object' && raw.groups !== null) {
+    if (raw && typeof raw === 'object' && 'groups' in raw && typeof raw.groups === 'object' && raw.groups !== null) {
       for (const [name, open] of Object.entries(raw.groups)) if (typeof open === 'boolean') groups[name] = open
     }
     return groups

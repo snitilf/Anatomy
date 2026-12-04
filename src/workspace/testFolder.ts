@@ -10,10 +10,32 @@ interface Stored {
   remembered: boolean
 }
 
+const isFile = (value: unknown): value is MemoryFile =>
+  typeof value === 'object' &&
+  value !== null &&
+  'text' in value &&
+  typeof value.text === 'string' &&
+  'lastModified' in value &&
+  typeof value.lastModified === 'number'
+
+/** What a test stored, or undefined when it is not a stand-in folder. */
+const isStored = (value: unknown): value is Stored =>
+  typeof value === 'object' &&
+  value !== null &&
+  'name' in value &&
+  typeof value.name === 'string' &&
+  'remembered' in value &&
+  typeof value.remembered === 'boolean' &&
+  'files' in value &&
+  typeof value.files === 'object' &&
+  value.files !== null &&
+  Object.values(value.files).every(isFile)
+
 function read(): Stored | undefined {
   try {
     const raw = localStorage.getItem(TEST_FOLDER_KEY)
-    return raw === null ? undefined : (JSON.parse(raw) as Stored)
+    const stored = raw === null ? undefined : (JSON.parse(raw) as unknown)
+    return isStored(stored) ? stored : undefined
   } catch {
     return undefined
   }

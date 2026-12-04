@@ -3,6 +3,7 @@ import { nearest } from '../board/suggest.ts'
 import { parseBoard } from '../board/validate.ts'
 import { LESSON_IDS } from '../lessons/ids.ts'
 import { clip, count, cutText, jsonLine, safe, shown, type CliIo, type CliResult } from './output.ts'
+import { jsonObject } from '../util/json.ts'
 import { must } from '../util/must.ts'
 
 // `feedback`, `outline`, and `show`: three read commands that give an agent only what it needs to answer feedback,
@@ -31,7 +32,7 @@ const NAME = 80
 const MAX_REFS = 6
 
 type Rec = Record<string, unknown>
-const rec = (x: unknown): Rec | undefined => (x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Rec) : undefined)
+const rec: (x: unknown) => Rec | undefined = jsonObject
 const str = (x: unknown): string | undefined => (typeof x === 'string' ? x : undefined)
 
 function fail(code: 1 | 2, text: string, to: 'stdout' | 'stderr' = 'stderr'): CliResult {
@@ -372,7 +373,7 @@ function runShow(boardFile: string, ids: readonly string[], json: boolean, io: C
   if (isResult(loaded)) return loaded
   const { board } = loaded
   // The file as it is, so a part prints exactly as its author wrote it. The board passed validation, so the lists are there.
-  const raw = JSON.parse(loaded.text.replace(/^\uFEFF/, '')) as Record<(typeof LISTS)[number], Rec[] | undefined>
+  const raw = rec(JSON.parse(loaded.text.replace(/^\uFEFF/, '')) as unknown)
   const known = new Map<string, { list: (typeof LISTS)[number]; index: number }>()
   for (const list of LISTS) (board[list] as { id: string }[]).forEach((x, index) => known.set(x.id, { list, index }))
 
@@ -381,7 +382,8 @@ function runShow(boardFile: string, ids: readonly string[], json: boolean, io: C
   const unknown: { id: string; hint?: string }[] = []
   for (const id of wanted) {
     const at = known.get(id)
-    const value = at === undefined ? undefined : raw[at.list]?.[at.index]
+    const list = at === undefined ? undefined : raw?.[at.list]
+    const value = at !== undefined && Array.isArray(list) ? (list[at.index] as unknown) : undefined
     if (at === undefined || value === undefined) {
       const near = nearest(id.slice(0, 80), Array.from(known.keys()))
       unknown.push({ id, ...(near === undefined ? {} : { hint: `Did you mean "${near}"?` }) })
