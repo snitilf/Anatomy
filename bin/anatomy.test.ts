@@ -91,7 +91,7 @@ describe('the bundled tool', () => {
     const imports = [...script.matchAll(/\bimport\s*(?:[\w$*{},\s]+?\bfrom\s*)?["']([^"']+)["']/g)].map((m) => m[1]).sort()
     expect(imports).toEqual(['node:fs', 'node:path', 'node:url'])
     expect(script).not.toMatch(
-      /\bimport\s*\(|\brequire\s*\(|child_process|node:(?:http|https|net|dgram|tls|dns|worker_threads|vm)|\bfetch\s*\(|XMLHttpRequest|WebSocket|\beval\s*\(/,
+      /\bimport\s*\(|\brequire\s*\(|createRequire|process\.binding|child_process|node:(?:http|https|net|dgram|tls|dns|worker_threads|vm|module)|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\beval\s*\(|\bnew\s+Function\s*\(/,
     )
   })
 
