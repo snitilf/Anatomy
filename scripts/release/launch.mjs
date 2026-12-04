@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The command `anatomy`: starts the local server when none runs, hands it the project folder with a launch ticket, and opens the browser.
-// Plain Node, no packages. The decision is ADR 0011, and the guide for users is docs/command.md.
+// Plain Node, no packages. The guide for users is docs/command.md.
 // An older Node must be able to read this file and say that it is too old, so the other files load later, in `main`.
 import { spawn } from 'node:child_process'
 import { lstatSync, realpathSync, statSync } from 'node:fs'

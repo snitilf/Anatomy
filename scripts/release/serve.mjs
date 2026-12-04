@@ -1,7 +1,7 @@
 // Serves the built app in the `dist` folder next to this file, on this computer only.
 // Start it with `node serve.mjs`, or `node serve.mjs 4200` for another port.
 // It has no packages to install and makes no request of its own.
-// With `--background` it stops when it is idle and when the command asks it to (ADR 0011).
+// With `--background` it stops when it is idle and when the command asks it to.
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'

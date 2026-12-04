@@ -1,5 +1,5 @@
 // The app data folder of Anatomy, and the few safe ways to read and write the files in it.
-// Plain Node, no packages, no top-level side effect. The decision is ADR 0011.
+// Plain Node, no packages, no top-level side effect.
 import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { chmod, lstat, mkdir, open, readdir, rename, rm, unlink } from 'node:fs/promises'

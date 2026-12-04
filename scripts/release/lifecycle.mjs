@@ -1,5 +1,5 @@
 // The life of the local server: the state file that a launcher finds it by, the right to stop it, the idle stop, and the error log.
-// Plain Node, no packages, no top-level side effect. The decision is ADR 0011.
+// Plain Node, no packages, no top-level side effect.
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { closeSync, constants, fchmodSync, fstatSync, ftruncateSync, lstatSync, openSync, writeSync } from 'node:fs'
 import { readFile, unlink } from 'node:fs/promises'

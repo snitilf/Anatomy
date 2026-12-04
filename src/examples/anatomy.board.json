@@ -14,7 +14,7 @@
     ],
     "excludes": [
       "How the agent decides what to write: Anatomy has no AI inside and only reads the board",
-      "How the map places cards and routes lines (see docs/architecture.md)",
+      "How the map places cards and routes lines",
       "How Anatomy is built, tested, and released"
     ]
   },

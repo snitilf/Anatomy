@@ -1,5 +1,5 @@
 // Safety copies of the user's layers in the app data folder, so a note outlives `git clean -fdx`. They are copies only: the working
-// file is in the project, and nothing here is needed to open it. The decision is ADR 0013.
+// file is in the project, and nothing here is needed to open it.
 // Plain Node, no packages, no top-level side effect. Every rule has a test in `scripts/copies.test.ts`.
 import { createHash, randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'

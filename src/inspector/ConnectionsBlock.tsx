@@ -22,7 +22,7 @@ import { spotProps } from './spotlight'
 /** One connection at a part: direction arrow as row icon, other part as name, line's label as meta at the right. */
 function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string | undefined }) {
   const { choose } = usePanel()
-  // A link of the user's takes the link glyph it has on the Overview and in Yours, so it is told apart by shape (see docs/adr/0007-design-tokens-and-no-color-only-meaning.md).
+  // A link of the user's takes the link glyph it has on the Overview and in Yours, so it is told apart by shape.
   const Glyph = row.yours === 'link' ? Link2 : row.side === 'in' ? ArrowLeft : ArrowRight
   const name = names(row.part)
   const what = row.unlabeled ? 'Link' : row.what

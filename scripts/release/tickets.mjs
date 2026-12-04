@@ -1,5 +1,5 @@
 // Launch tickets. The command writes a ticket that names a project folder, and the page that the command opens claims it through the bridge.
-// A ticket works once and for 5 minutes. It keeps another site from asking the bridge to open a folder (ADR 0011).
+// A ticket works once and for 5 minutes. It keeps another site from asking the bridge to open a folder.
 import { randomBytes } from 'node:crypto'
 import { rename, rm } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
