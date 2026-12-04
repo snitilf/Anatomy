@@ -100,6 +100,82 @@ function ruleBreak(declaration: Declaration): string | undefined {
   return undefined
 }
 
+// Coral says "look here": what needs the user, and the path of a walkthrough. Each file that reads it is listed with its use,
+// so a new use is a reviewed edit of this list. A file leaves the list when it stops reading coral.
+const CORAL = /(?<![\w-])--(attention|line-strong|guide)(?![\w-])|(?<![\w-])--attention-[a-z]+/
+const CORAL_FILES: Record<string, string> = {
+  'src/app/EmptyState.module.css': 'the path line of the example map under the pointer',
+  'src/canvas/CardNode.module.css': 'the edge of a card on the path of a walkthrough',
+  'src/canvas/Legend.tsx': 'the path line in the legend',
+  'src/canvas/RelationshipEdge.module.css': 'the path line, and the word of a Changed tab on a line',
+  'src/canvas/SnapGuides.module.css': 'the guides that show while a card is dragged',
+  'src/canvas/buildGraph.ts': 'the ink of a line on the path',
+  'src/overview/Overview.module.css': 'the dot of a changed row',
+  'src/status/state.ts': 'an answer, which waits for the user',
+}
+
+// Sky is the user's own work only: their notes, marks, drawings and parts. Each file that reads it is listed with its use.
+const SKY = /(?<![\w-])--yours(?![\w])/
+const SKY_FILES: Record<string, string> = {
+  'src/app/GroupMarker.module.css': "the marker of the user's new parts",
+  'src/app/rows.module.css': "the mark of a row that is the user's",
+  'src/canvas/CardNode.module.css': "a card with the user's notes, and the handles that draw a link",
+  'src/canvas/FarLayer.module.css': "the user's links and marks in the far view",
+  'src/canvas/Legend.module.css': "the user's marks in the legend",
+  'src/canvas/Legend.tsx': "the user's line in the legend",
+  'src/canvas/ManualEdge.tsx': 'a line that the user drew',
+  'src/canvas/RelationshipEdge.module.css': 'the label of a link that the user drew',
+  'src/canvas/RelationshipEdge.tsx': 'a line that the user moved',
+  'src/canvas/buildGraph.ts': 'the ink of a line that the user moved',
+  'src/canvas/emphasis.ts': 'the faded label of a link that the user drew',
+  'src/canvas/kinds.ts': "the style of the user's lines",
+  'src/export/saveSvg.ts': "the user's marks in the exported picture",
+  'src/inspector/Flow.module.css': "the glyph of the user's link, or of an end the user moved, in a flow",
+  'src/inspector/notes.module.css': "the user's notes",
+  'src/inspector/view.module.css': "the user's group and items in the sidebar",
+  'src/overview/Detail.module.css': "the user's items in a detail",
+  'src/overview/Overview.module.css': "the user's rows in the Overview",
+  'src/status/state.ts': 'an item the user has not sent',
+  'src/whiteboard/Editor.module.css': 'the words and the sticky note that the user is writing',
+  'src/whiteboard/nodes.module.css': "the user's shapes and notes on the map",
+  'src/whiteboard/whiteboard.module.css': "the user's drawings",
+}
+
+/** The source files of the interface that name a token, the tokens and the tests aside. */
+function readersOf(token: RegExp): string[] {
+  return filesUnder(['src'])
+    .filter((path) => /\.(css|ts|tsx)$/.test(path) && !/\.test\.(ts|tsx)$/.test(path) && path !== 'src/styles/tokens.css')
+    .filter((path) => token.test(readFileSync(join(root, path), 'utf8')))
+    .sort()
+}
+
+describe('where coral and sky may be used', () => {
+  it.each([
+    ['coral (--attention*, --line-strong, --guide)', CORAL, CORAL_FILES],
+    ['sky (--yours*)', SKY, SKY_FILES],
+  ])('reads %s only in the files listed for it, and every listed file still reads it', (_, token, allowed) => {
+    const readers = readersOf(token)
+    expect(
+      readers.filter((path) => !(path in allowed)).map((path) => `${path} reads the color and is not in the list`),
+      'a new use of the color: check it against docs/design.md, then add the file and its use to the list',
+    ).toEqual([])
+    expect(
+      Object.keys(allowed)
+        .filter((path) => !readers.includes(path))
+        .map((path) => `${path} is in the list and no longer reads the color`),
+    ).toEqual([])
+  })
+
+  it('reads a token name as a use, also in a script, and not a longer name that starts with it', () => {
+    expect(CORAL.test("answered: { glyph: '--attention', text: '--attention-text' }")).toBe(true)
+    expect(CORAL.test('stroke: var(--line-strong);')).toBe(true)
+    expect(CORAL.test('stroke: var(--guide);')).toBe(true)
+    expect(CORAL.test('border: 1px solid var(--line-strong-2); --guide-width: 2px')).toBe(false)
+    expect(SKY.test("'--lit': 'var(--yours-ink)'")).toBe(true)
+    expect(SKY.test('color: var(--yoursy)')).toBe(false)
+  })
+})
+
 describe('the palette of the redesign', () => {
   it.each([
     ['the old blue', OLD_BLUE],
