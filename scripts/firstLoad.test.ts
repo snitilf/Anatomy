@@ -16,6 +16,7 @@ const root = process.cwd()
  * | before the command menu split | 1,027,042          | 1,030,000 |
  * | after the command menu split  | 974,756            | 1,000,000 |
  * | React Flow out of first load  | 898,720            | 920,000   |
+ * | Settings menu out of it       | 880,123            | 920,000   |
  */
 const FIRST_SCRIPT_BUDGET = 920_000
 
