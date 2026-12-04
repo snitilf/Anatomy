@@ -1726,15 +1726,28 @@ describe('the list', () => {
     const open = vi.mocked(fsPromises.open).getMockImplementation()!
     let free = () => {}
     const held = new Promise<void>((resolve) => (free = resolve))
+    let reached = () => {}
+    const started = new Promise<void>((resolve) => (reached = resolve))
     vi.mocked(fsPromises.open).mockClear()
     vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
+      reached()
       await held
       return open(...args)
     })
-    await expect(store.list(s.root, BOARD)).rejects.toThrow('busy')
-    free()
-    vi.mocked(fsPromises.open).mockImplementation(open)
-    await store.read(BOARD, '0'.repeat(32))
+    // The limit of the caller runs on a clock that the test moves, so how fast the machine is decides nothing. The read that comes
+    // after the list has a limit of its own, and the list that was held ends first, however long that takes.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const late = expect(store.list(s.root, BOARD)).rejects.toThrow('busy')
+      await started
+      await vi.advanceTimersByTimeAsync(50)
+      await late
+      free()
+      vi.mocked(fsPromises.open).mockImplementation(open)
+      await store.read(BOARD, '0'.repeat(32))
+    } finally {
+      vi.useRealTimers()
+    }
     expect(vi.mocked(fsPromises.open)).toHaveBeenCalledTimes(1)
   })
 
