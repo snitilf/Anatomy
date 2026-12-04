@@ -732,6 +732,10 @@ Sometimes the opened file is an export file, and this browser already has a diff
 In that case, the app asks which layer to keep.
 Neither choice merges the two layers.
 
+The app reads this browser for the board on every file it opens, not only for the boards in its list, because another tab may have saved it since.
+When the board of an open folder opens from a file, the notes of the folder stay in the folder, and the notes this browser keeps for the board come back.
+When this browser cannot be read, or keeps notes for the board that it cannot read, the file does not open and a notice says why, so the file never replaces those notes.
+
 ## What loads first
 
 The first script holds React, Base UI, Zod, the app shell, the sidebar, and the layout and line routing code.
