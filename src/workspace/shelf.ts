@@ -117,11 +117,14 @@ export function shelfFiles(shelf: Shelf, check: () => void = () => {}): Pick<Fol
       check()
       const { dir } = filePath(file)
       const version = versionNow(new TextEncoder().encode(text))
-      // Room is made before the look, because it waits. It removes only copies whose work a newer copy holds.
-      if (isChecked(file, options) && dir === KEPT_DIR) await makeCopyRoom(file, keptNames(), keptFiles)
       if (isChecked(file, options)) {
         if (!mayWrite(file, version, versionAt(file), options)) return { version }
-        if (dir === KEPT_DIR) prepareKept(file)
+        if (dir === KEPT_DIR) {
+          // Room is made only for a write that the look lets through. It waits, so the look is made again after it.
+          await makeCopyRoom(file, keptNames(), keptFiles)
+          if (!mayWrite(file, version, versionAt(file), options)) return { version }
+          prepareKept(file)
+        }
       }
       shelf.set(file, text)
       return { version }
