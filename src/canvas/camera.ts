@@ -416,6 +416,7 @@ export const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
 /** Moves the camera, always inside the limits, on the camera's own curve unless `ease` is given. Returns where it goes. */
 export function moveCamera(flow: ReactFlowInstance, viewport: Viewport, limits: Limits, map: Size, duration = 0, ease?: (t: number) => number): Viewport {
   const next = clampViewport(viewport, limits, map)
+  // oxlint-disable-next-line no-restricted-properties -- the one place that moves the camera, inside the limits
   void flow.setViewport(next, ease ? { duration, ease } : { duration })
   return next
 }

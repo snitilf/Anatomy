@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { filesUnder, parse, type Declaration } from './lib/css.ts'
 
 const root = process.cwd()
 const SELF = 'scripts/oldBlue.test.ts'
@@ -48,79 +49,6 @@ const LINE_FILES = [
   'src/board/hue.ts',
 ]
 
-/** Every file under each root, each folder walked in full, with node_modules and dist left out. */
-function filesUnder(roots: string[]): string[] {
-  const out: string[] = []
-  const visit = (path: string, directory: boolean) => {
-    if (!directory) {
-      out.push(path)
-      return
-    }
-    for (const entry of readdirSync(join(root, path), {
-      withFileTypes: true,
-    })) {
-      if (entry.name === 'node_modules' || entry.name === 'dist') continue
-      visit(join(path, entry.name), entry.isDirectory())
-    }
-  }
-  for (const path of roots) visit(path, statSync(join(root, path)).isDirectory())
-  return out
-}
-
-/** One declaration of a style sheet, with the selector of the rule it sits in. Comments are stripped first. */
-interface Declaration {
-  path: string
-  line: number
-  selector: string
-  property: string
-  value: string
-}
-
-function parse(path: string, source: string): Declaration[] {
-  // A comment becomes blank lines, so the line numbers of the report still point at the file.
-  const css = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ''))
-  const out: Declaration[] = []
-  // Walk the sheet one character at a time. The text before a `{` is a selector (or an at-rule); the text before a `;` or a `}`
-  // inside a block is a declaration, unless it opens a nested block. Parentheses and quotes hold `;` and `{` that do not split.
-  const preludes: string[] = []
-  let start = 0
-  let depth = 0
-  let quote = ''
-  const emit = (end: number) => {
-    const text = css.slice(start, end)
-    const colon = text.indexOf(':')
-    if (colon > 0 && preludes.length > 0) {
-      out.push({
-        path,
-        line: css.slice(0, start + text.length - text.trimStart().length).split('\n').length,
-        selector: preludes.join(' '),
-        property: text.slice(0, colon).trim().toLowerCase(),
-        value: text.slice(colon + 1).trim(),
-      })
-    }
-  }
-  for (let index = 0; index < css.length; index++) {
-    const char = css[index]
-    if (quote) {
-      if (char === quote) quote = ''
-    } else if (char === '"' || char === "'") quote = char
-    else if (char === '(') depth++
-    else if (char === ')') depth = Math.max(0, depth - 1)
-    else if (depth === 0 && char === '{') {
-      preludes.push(css.slice(start, index).trim())
-      start = index + 1
-    } else if (depth === 0 && char === ';') {
-      emit(index)
-      start = index + 1
-    } else if (depth === 0 && char === '}') {
-      emit(index)
-      preludes.pop()
-      start = index + 1
-    }
-  }
-  return out
-}
-
 // The gradients that stay: masks that fade a clipped note, the flat fill of the overview rows, and the veil of the far view.
 // Each one is a mask or a flat fill, never a wash of color.
 const GRADIENT_OK: Record<string, (declaration: Declaration) => boolean> = {
@@ -150,6 +78,30 @@ function fillBreak(declaration: Declaration): string | undefined {
   return undefined
 }
 
+const BORDER = /^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-color)?$/
+const OUTLINE = /^outline(-color)?$/
+// A token of the user's sky, of a group hue, or of the coral path. A border that reads one is tinted.
+const TINT = /var\(--(yours|group-|line-strong)/
+
+// The tinted edges that the design keeps, each by name. The selected card takes --accent, which is ink and not a tint, so it needs
+// no entry. A test fails when an entry no longer matches a declaration, so the list can only shrink.
+const TINTED_EDGE_OK: Array<{ name: string; ok: (declaration: Declaration) => boolean }> = [
+  {
+    name: 'the outline of a group area, in its own hue',
+    ok: ({ path, value }) => path === 'src/canvas/GroupNode.module.css' && value === '1px solid var(--group-edge)',
+  },
+  {
+    name: 'the edge of a card on the path of a walkthrough, near and far',
+    ok: ({ path, selector, value }) =>
+      path === 'src/canvas/CardNode.module.css' && selector.endsWith('.card[data-highlighted]') && value === 'var(--line-strong)',
+  },
+  {
+    // A present use that the rule does not name: a sky ring on a card, which the user drags to draw a link.
+    name: 'the handle that draws a link',
+    ok: ({ path, selector, value }) => path === 'src/canvas/CardNode.module.css' && selector === '.drawHandle' && value === '1.5px solid var(--yours-ink)',
+  },
+]
+
 /** The rule of the palette that a declaration breaks, or nothing. */
 function ruleBreak(declaration: Declaration): string | undefined {
   const fill = fillBreak(declaration)
@@ -165,12 +117,95 @@ function ruleBreak(declaration: Declaration): string | undefined {
     return 'a gradient, and no gradient but the masks and the flat fills stays'
   }
   if (declaration.property === 'text-shadow' || declaration.value.includes('drop-shadow(')) return 'a shadow on a glyph, and no glyph wears one'
+  // No glass and no blend: a surface is flat and opaque, and a color is never mixed with what lies under it by the browser.
+  if (/^(-webkit-)?backdrop-filter$/.test(declaration.property) || declaration.property === 'mix-blend-mode') return `glass or a blend: ${declaration.property}`
+  if (/^(-webkit-)?filter$/.test(declaration.property) && /blur\(/.test(declaration.value)) return `a blur: ${declaration.value}`
   // A border in a state color belongs to a control that says danger, error or invalid in its own name.
-  if (/^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-color)?$/.test(declaration.property) && STATE.test(declaration.value)) {
+  if (BORDER.test(declaration.property) && STATE.test(declaration.value)) {
     if (!/danger|error|invalid/i.test(declaration.selector)) return `a border names a state: ${declaration.value}`
+  }
+  // No tinted border on a neutral surface: only the outline of a group has a hue, and the edge of a card on a walkthrough is coral.
+  if ((BORDER.test(declaration.property) || OUTLINE.test(declaration.property)) && TINT.test(declaration.value)) {
+    if (!TINTED_EDGE_OK.some(({ ok }) => ok(declaration))) return `a border names a hue: ${declaration.value}`
   }
   return undefined
 }
+
+// Coral says "look here": what needs the user, and the path of a walkthrough. Each file that reads it is listed with its use,
+// so a new use is a reviewed edit of this list. A file leaves the list when it stops reading coral.
+const CORAL = /(?<![\w-])--(attention|line-strong|guide)(?![\w-])|(?<![\w-])--attention-[a-z]+/
+const CORAL_FILES: Record<string, string> = {
+  'src/app/EmptyState.module.css': 'the path line of the example map under the pointer',
+  'src/canvas/CardNode.module.css': 'the edge of a card on the path of a walkthrough',
+  'src/canvas/Legend.tsx': 'the path line in the legend',
+  'src/canvas/RelationshipEdge.module.css': 'the path line, and the word of a Changed tab on a line',
+  'src/canvas/SnapGuides.module.css': 'the guides that show while a card is dragged',
+  'src/canvas/buildGraph.ts': 'the ink of a line on the path',
+  'src/overview/Overview.module.css': 'the dot of a changed row',
+  'src/status/state.ts': 'an answer, which waits for the user',
+}
+
+// Sky is the user's own work only: their notes, marks, drawings and parts. Each file that reads it is listed with its use.
+const SKY = /(?<![\w-])--yours(?![\w])/
+const SKY_FILES: Record<string, string> = {
+  'src/app/GroupMarker.module.css': "the marker of the user's new parts",
+  'src/app/rows.module.css': "the mark of a row that is the user's",
+  'src/canvas/CardNode.module.css': "a card with the user's notes, and the handles that draw a link",
+  'src/canvas/FarLayer.module.css': "the user's links and marks in the far view",
+  'src/canvas/Legend.module.css': "the user's marks in the legend",
+  'src/canvas/Legend.tsx': "the user's line in the legend",
+  'src/canvas/ManualEdge.tsx': 'a line that the user drew',
+  'src/canvas/RelationshipEdge.module.css': 'the label of a link that the user drew',
+  'src/canvas/RelationshipEdge.tsx': 'a line that the user moved',
+  'src/canvas/buildGraph.ts': 'the ink of a line that the user moved',
+  'src/canvas/emphasis.ts': 'the faded label of a link that the user drew',
+  'src/canvas/kinds.ts': "the style of the user's lines",
+  'src/export/saveSvg.ts': "the user's marks in the exported picture",
+  'src/inspector/Flow.module.css': "the glyph of the user's link, or of an end the user moved, in a flow",
+  'src/inspector/notes.module.css': "the user's notes",
+  'src/inspector/view.module.css': "the user's group and items in the sidebar",
+  'src/overview/Detail.module.css': "the user's items in a detail",
+  'src/overview/Overview.module.css': "the user's rows in the Overview",
+  'src/status/state.ts': 'an item the user has not sent',
+  'src/whiteboard/Editor.module.css': 'the words and the sticky note that the user is writing',
+  'src/whiteboard/nodes.module.css': "the user's shapes and notes on the map",
+  'src/whiteboard/whiteboard.module.css': "the user's drawings",
+}
+
+/** The source files of the interface that name a token, the tokens and the tests aside. */
+function readersOf(token: RegExp): string[] {
+  return filesUnder(['src'])
+    .filter((path) => /\.(css|ts|tsx)$/.test(path) && !/\.test\.(ts|tsx)$/.test(path) && path !== 'src/styles/tokens.css')
+    .filter((path) => token.test(readFileSync(join(root, path), 'utf8')))
+    .sort()
+}
+
+describe('where coral and sky may be used', () => {
+  it.each([
+    ['coral (--attention*, --line-strong, --guide)', CORAL, CORAL_FILES],
+    ['sky (--yours*)', SKY, SKY_FILES],
+  ])('reads %s only in the files listed for it, and every listed file still reads it', (_, token, allowed) => {
+    const readers = readersOf(token)
+    expect(
+      readers.filter((path) => !(path in allowed)).map((path) => `${path} reads the color and is not in the list`),
+      'a new use of the color: check it against docs/design.md, then add the file and its use to the list',
+    ).toEqual([])
+    expect(
+      Object.keys(allowed)
+        .filter((path) => !readers.includes(path))
+        .map((path) => `${path} is in the list and no longer reads the color`),
+    ).toEqual([])
+  })
+
+  it('reads a token name as a use, also in a script, and not a longer name that starts with it', () => {
+    expect(CORAL.test("answered: { glyph: '--attention', text: '--attention-text' }")).toBe(true)
+    expect(CORAL.test('stroke: var(--line-strong);')).toBe(true)
+    expect(CORAL.test('stroke: var(--guide);')).toBe(true)
+    expect(CORAL.test('border: 1px solid var(--line-strong-2); --guide-width: 2px')).toBe(false)
+    expect(SKY.test("'--lit': 'var(--yours-ink)'")).toBe(true)
+    expect(SKY.test('color: var(--yoursy)')).toBe(false)
+  })
+})
 
 describe('the palette of the redesign', () => {
   it.each([
@@ -214,6 +249,29 @@ describe('the palette of the redesign', () => {
       offenders.push(`${path} a file that draws a line or an area names a state`)
     }
     expect(offenders).toEqual([])
+  })
+
+  it.each(TINTED_EDGE_OK.map(({ name, ok }) => [name, ok] as const))('still draws %s, so its entry in the list of tinted edges stays', (_, ok) => {
+    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css') && !path.startsWith('src/lessons/'))
+    expect(sheets.some((path) => parse(path, readFileSync(join(root, path), 'utf8')).some(ok))).toBe(true)
+  })
+
+  it.each([
+    ['a border in sky', '.note { border: 1px solid var(--yours) }'],
+    ['an edge in the ink of the user', '.note { border-left-color: var(--yours-ink) }'],
+    ['an outline in a group hue', '.row { outline: 2px solid var(--group-line-2) }'],
+    ['a border in the path color', '.card { border-color: var(--line-strong) }'],
+  ])('catches %s on a neutral surface', (_, css) => {
+    expect(parse('src/x.module.css', css).map(ruleBreak).filter(Boolean)).toEqual([expect.stringContaining('a border names a hue')])
+  })
+
+  it.each([
+    ['frosted glass', '.panel { backdrop-filter: blur(12px) }'],
+    ['frosted glass in Safari', '.panel { -webkit-backdrop-filter: saturate(1.5) }'],
+    ['a blur', '.veil { filter: blur(4px) }'],
+    ['a blend', '.mark { mix-blend-mode: multiply }'],
+  ])('catches %s', (_, css) => {
+    expect(parse('src/x.module.css', css).map(ruleBreak).filter(Boolean)).toHaveLength(1)
   })
 
   it('fills no shape from a script with a color made for lines', () => {

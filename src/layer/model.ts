@@ -192,6 +192,7 @@ export const sent = z.strictObject({
  * The layer itself is read tolerantly: a field this version does not know, written by a later one, is left out instead of
  * failing the read, so the user's work still opens. Every field it knows is checked as strictly as before.
  */
+// oxlint-disable-next-line no-restricted-properties -- the one tolerant schema: a field from a later version must not lose the user's work
 export const layerSchema = z.object({
   format: z.literal(LAYER_FORMAT),
   schemaVersion: z.literal(LAYER_VERSION),

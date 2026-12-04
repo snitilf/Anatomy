@@ -59,9 +59,13 @@ export function tokenInPage(html: string): string | undefined {
 }
 
 /** `folder` names the folder that the path led to. A server of 0.2.0 does not tell it. */
+// oxlint-disable-next-line no-restricted-properties -- a server of a later version may answer with more, and the page reads only these fields
 const opened = z.object({ root: z.string(), name: z.string(), folder: z.string().optional(), path: z.string().optional() })
 type Opened = z.infer<typeof opened>
+// oxlint-disable-next-line no-restricted-properties -- a server of a later version may answer with more, and the page reads only these fields
 const stamped = z.object({ lastModified: z.number(), size: z.number() })
+/** Any refusal of the bridge. It reads only the code, so it keeps a refusal that tells more, such as the version of a changed file. */
+// oxlint-disable-next-line no-restricted-properties -- a refusal may carry more than its code, and only the code is read here
 const failure = z.object({ error: z.string() })
 const fileVersion = z
   .string()
@@ -77,6 +81,7 @@ const listedCopy = z.object({
 })
 const COPY_ID = /^[0-9a-f]{32}$/
 /** The answer to a write or a removal of a file that is another version. */
+// oxlint-disable-next-line no-restricted-properties -- a server of a later version may answer with more, and the page reads only these fields
 const changed = z.object({ error: z.literal('changed'), version: z.union([fileVersion, z.literal('none').transform(() => null)]) })
 
 /** The version the server told, or undefined when it told none, as a server of 0.2.0 does. */
@@ -150,10 +155,15 @@ export interface BridgeServer {
   ping(): Promise<void>
 }
 
+/** How the page asks its own server. A test passes a stand-in. */
+// oxlint-disable-next-line no-restricted-globals -- the type of the one request the page makes, which goes to its own server
+type Fetch = typeof fetch
+
 /** `pagePath` is where the server serves this page, with the token in it. */
 export function bridgeServer(
   token: string,
-  fetcher: typeof fetch = fetch,
+  // oxlint-disable-next-line no-restricted-globals -- the bridge asks the server that served the page, and nothing else
+  fetcher: Fetch = fetch,
   events: BridgeEvents = { stopped() {}, back() {} },
   pagePath: () => string = () => location.pathname,
 ): BridgeServer {
@@ -393,7 +403,9 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
 }
 
 /** What is kept to open the same folder after a reload: its path. */
+// oxlint-disable-next-line no-restricted-properties -- a page of another version may have stored more, and this one reads only the path
 const remembered = z.object({ bridgePath: z.string() })
+// oxlint-disable-next-line no-restricted-properties -- a page of another version may have stored more, and this one reads only the path
 const claimed = z.object({ path: z.string() })
 
 export const bridgePath = (value: unknown): string | undefined => remembered.safeParse(value).data?.bridgePath
@@ -409,7 +421,7 @@ export interface BridgeAccess extends FolderAccess {
  * Folders through the bridge. `ask` shows the user where to type a path. The path is kept in the browser database, so a
  * reload opens the same folder again without a question.
  */
-export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: typeof fetch, events?: BridgeEvents, pagePath?: () => string): BridgeAccess {
+export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: Fetch, events?: BridgeEvents, pagePath?: () => string): BridgeAccess {
   const server = bridgeServer(token, fetcher, events, pagePath)
   const send = (endpoint: string, body: object) => server.send(() => server.call(endpoint, post(body)), server.renew)
 

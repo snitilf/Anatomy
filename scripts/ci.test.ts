@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseSync, resolveConfig } from 'vite'
 import { describe, expect, it } from 'vitest'
 
 const root = process.cwd()
@@ -293,6 +294,41 @@ describe('the platforms workflow', () => {
   })
 })
 
+describe('the pull request text workflow', () => {
+  const path = join(root, '.github/workflows/pr-text.yml')
+  const prText = existsSync(path) ? readFileSync(path, 'utf8') : 'MISSING FILE pr-text.yml'
+  const text = jobsOf(prText).get('pr-text') ?? 'MISSING JOB pr-text'
+
+  it('starts on a pull request and again when its title or body is edited, and is not part of CI', () => {
+    expect(prText).toMatch(/^on:\n {2}pull_request:\n {4}types: \[opened, edited, reopened, synchronize\]\n\n/m)
+    expect(prText).not.toMatch(/workflow_call|push:|schedule/)
+    expect(ci).not.toMatch(/pr-text/)
+  })
+
+  it('runs one job of at most 2 minutes, with read access only', () => {
+    expect([...jobsOf(prText).keys()]).toEqual(['pr-text'])
+    expect(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(text)?.[1])).toBeLessThanOrEqual(2)
+    expect(prText).toMatch(/^permissions:\n {2}contents: read\n\n/m)
+  })
+
+  it('runs scripts/pr-text.ts, and passes the text of the pull request through the environment only', () => {
+    expect(text).toContain('- run: node scripts/pr-text.ts\n')
+    expect(existsSync(join(root, 'scripts/pr-text.ts'))).toBe(true)
+    for (const name of ['PR_TITLE', 'PR_BODY', 'PR_AUTHOR']) expect(text).toMatch(new RegExp(`^ {10}${name}: \\$\\{\\{ github\\.event\\.pull_request\\.`, 'm'))
+    // An expression in a run line would put the title into the shell command.
+    for (const run of text.matchAll(/^\s*-?\s*run: (.*)$/gm)) expect(run[1]).not.toContain('${{')
+  })
+
+  it('pins every action by a full commit hash that ci.yml pins too', () => {
+    const usesOf = (workflow: string) => [...workflow.matchAll(/^\s*-?\s*uses:\s*(\S.*)$/gm)].map((m) => (m[1] ?? '').trim())
+    expect(usesOf(prText).length).toBeGreaterThan(1)
+    for (const line of usesOf(prText)) {
+      expect(line).toMatch(/@[0-9a-f]{40}\s+#/)
+      expect(usesOf(ci)).toContain(line)
+    }
+  })
+})
+
 describe('the browser tests', () => {
   it(`hold no more than ${FIXED_WAITS} fixed waits`, () => {
     const files = readdirSync(join(root, 'e2e'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts'))
@@ -301,6 +337,55 @@ describe('the browser tests', () => {
       FIXED_WAITS,
     )
     expect(count, `there are fewer fixed waits now: lower FIXED_WAITS in scripts/ci.test.ts to ${count}`).toBe(FIXED_WAITS)
+  })
+})
+
+interface Node {
+  type: string
+  start: number
+  name?: string
+  [key: string]: unknown
+}
+
+const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string'
+
+/** Calls `visit` on every node of a syntax tree. */
+function walk(node: unknown, visit: (node: Node) => void): void {
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, visit)
+    return
+  }
+  if (!isNode(node)) return
+  visit(node)
+  for (const [key, child] of Object.entries(node)) if (key !== 'parent' && typeof child === 'object') walk(child, visit)
+}
+
+describe('the TypeScript setup', () => {
+  it('keeps every strict flag on in the app and the Node configs, so none is weakened without a failing test', () => {
+    for (const file of ['tsconfig.app.json', 'tsconfig.node.json']) {
+      const text = readFileSync(join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+      const options = (JSON.parse(text) as { compilerOptions: Record<string, unknown> }).compilerOptions
+      for (const flag of [
+        'strict',
+        'noUncheckedIndexedAccess',
+        'exactOptionalPropertyTypes',
+        'erasableSyntaxOnly',
+        'verbatimModuleSyntax',
+        'noUnusedLocals',
+        'noUnusedParameters',
+        'noFallthroughCasesInSwitch',
+      ]) {
+        expect(options[flag], `${file} ${flag}`).toBe(true)
+      }
+    }
+  })
+})
+
+describe('the dev and preview servers', () => {
+  it('listen on the loopback address only', async () => {
+    const config = await resolveConfig({ configFile: 'vite.config.ts', logLevel: 'silent' }, 'serve', 'development')
+    expect(config.server.host).toBe('127.0.0.1')
+    expect(config.preview.host).toBe('127.0.0.1')
   })
 })
 
@@ -326,6 +411,7 @@ describe('the lint setup', () => {
       'typescript/ban-ts-comment',
       'typescript/no-floating-promises',
       'eqeqeq',
+      'no-restricted-properties',
     ]) {
       expect(levelOf(rule), rule).toBe('error')
     }
@@ -347,6 +433,38 @@ describe('the lint setup', () => {
     const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => /\.[cm]?[jt]sx?$/.test(file))
     const holders = files.filter((file) => readFileSync(join(root, 'src', file), 'utf8').includes('as unknown as'))
     expect(holders).toEqual([])
+  })
+
+  it('parses JSON as unknown in the app and the tool, and never casts the result of JSON.parse to a type', () => {
+    // `JSON.parse(text) as Foo` and `const x: Foo = JSON.parse(text)` trust the text. Parse it as unknown and check its shape.
+    const files = ['src', 'bin']
+      .flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).map((file) => `${dir}/${file.replaceAll('\\', '/')}`))
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.startsWith('src/test/'))
+    const unwrap = (node: Node): Node => (node.type === 'ParenthesizedExpression' ? unwrap(node['expression'] as Node) : node)
+    const isParse = (node: unknown): boolean => {
+      if (!isNode(node)) return false
+      const call = unwrap(node)
+      const callee = call['callee'] as Node | undefined
+      return (
+        call.type === 'CallExpression' &&
+        callee?.type === 'MemberExpression' &&
+        (callee['object'] as Node).name === 'JSON' &&
+        (callee['property'] as Node).name === 'parse'
+      )
+    }
+    const typed = (annotation: unknown) => isNode(annotation) && annotation.type !== 'TSUnknownKeyword'
+    const casts: string[] = []
+    for (const file of files) {
+      const text = readFileSync(join(root, file), 'utf8')
+      const { program } = parseSync(file, text, { lang: file.endsWith('.tsx') ? 'tsx' : 'ts' })
+      walk(program, (node) => {
+        const cast = (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion') && isParse(node['expression']) && typed(node['typeAnnotation'])
+        const id = node['id'] as Node | undefined
+        const declared = node.type === 'VariableDeclarator' && isParse(node['init']) && typed((id?.['typeAnnotation'] as Node | undefined)?.['typeAnnotation'])
+        if (cast || declared) casts.push(`${file}:${text.slice(0, node.start).split('\n').length}`)
+      })
+    }
+    expect(casts, 'parse as unknown and check the shape, with a Zod schema or a type guard').toEqual([])
   })
 
   it('gives every disable comment and every @ts- comment a reason', () => {

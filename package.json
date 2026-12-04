@@ -79,6 +79,7 @@
     "vitest": "5.1.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "node scripts/pre-commit.ts"
+    "pre-commit": "node scripts/pre-commit.ts",
+    "commit-msg": "node scripts/commit-msg.ts \"$1\""
   }
 }

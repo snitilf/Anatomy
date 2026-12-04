@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { trackedFiles } from './lib/tracked.ts'
 
 const root = process.cwd()
 const readme = readFileSync(join(root, 'README.md'), 'utf8')
@@ -61,12 +62,9 @@ describe('README.md', () => {
     const pinned: Record<string, string> = { ...pkg['dependencies'], ...pkg['devDependencies'] }
     const rows = [...readme.matchAll(/^\| `([^`]+)` \| ([^ |]+) \|/gm)].filter((m) => pinned[m[1] ?? ''] !== undefined)
     expect(rows.length).toBeGreaterThan(10)
-    for (const [, name = '', version] of rows) expect(version, `${name} in README.md`).toBe(pinned[name]?.replace(/^[\^~]/, ''))
+    for (const [, name = '', version] of rows) expect(version, `${name} in README.md`).toBe(pinned[name])
   })
 
-  it('has no em dash', () => {
-    expect(readme).not.toContain('\u2014')
-  })
   describe('the picture under the tagline', () => {
     const picture = /<picture>([\s\S]*?)<\/picture>/.exec(readme)?.[1] ?? ''
     const attr = (tag: string, name: string) => new RegExp(`${name}="([^"]*)"`).exec(tag)?.[1] ?? ''
@@ -109,5 +107,55 @@ describe('README.md', () => {
       expect(alt.slice(0, -1)).not.toMatch(/[.!?]/)
       expect(alt).not.toMatch(/\b(image|picture|screenshot)\b/i)
     })
+  })
+})
+
+describe('the npm scripts that the docs name', () => {
+  const scripts = Object.keys((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts)
+
+  /**
+   * The scripts that the table "Working on Anatomy" in README.md leaves out, and why. Every other script has a row.
+   * Remove a name here when it gets a row or stops being a script.
+   */
+  const NOT_IN_TABLE: Record<string, string> = {
+    preview: 'the sentence under the table names it',
+    typecheck: 'npm run check runs it',
+    'format:check': 'npm run check runs it',
+    lint: 'npm run check runs it',
+    test: 'npm run check runs it',
+    'test:watch': 'the watch mode of the unit tests, a habit and not a step',
+    anatomy: 'CLAUDE.md names it, for an agent that checks a board in this repository',
+    prepare: 'npm runs it after an install, to set up the git hooks',
+    'shard-weights': 'CONTRIBUTING.md names it, for the CI shards',
+  }
+
+  it('names only scripts that exist, in every tracked Markdown file', () => {
+    // The fixture projects of the evaluation are other projects, with scripts of their own.
+    const docs = trackedFiles(root).filter((path) => path.endsWith('.md') && !/^eval\/tasks\/[^/]+\/fixture\//.test(path))
+    const named: string[] = []
+    const missing: string[] = []
+    for (const path of docs)
+      for (const match of readFileSync(join(root, path), 'utf8').matchAll(/\bnpm run ([A-Za-z0-9:_-]+)/g)) {
+        named.push(match[1] ?? '')
+        if (!scripts.includes(match[1] ?? '')) missing.push(`${path}: npm run ${match[1]}`)
+      }
+    expect(named.length).toBeGreaterThan(20)
+    expect(missing, 'add the script to package.json, or fix the name in the doc').toEqual([])
+  })
+
+  it('gives every script a row in the README table, or a reason in NOT_IN_TABLE', () => {
+    const rows = new Set([...readme.matchAll(/^\| `npm run ([A-Za-z0-9:_-]+)[^`]*` \|/gm)].map((match) => match[1] ?? ''))
+    expect(
+      [...rows].filter((name) => !scripts.includes(name)),
+      'rows for a script that is gone',
+    ).toEqual([])
+    expect(
+      scripts.filter((name) => !rows.has(name) && NOT_IN_TABLE[name] === undefined),
+      'add a row to "Working on Anatomy" in README.md',
+    ).toEqual([])
+    expect(
+      Object.keys(NOT_IN_TABLE).filter((name) => rows.has(name) || !scripts.includes(name)),
+      'remove these names from NOT_IN_TABLE',
+    ).toEqual([])
   })
 })

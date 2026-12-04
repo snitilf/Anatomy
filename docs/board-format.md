@@ -57,7 +57,7 @@ If Anatomy does not have that lesson, it opens the board and shows a warning.
 
 ## Relationships
 
-A relationship connects two components.
+A relationship has an `id` and connects two components.
 The fields `from` and `to` must be component IDs.
 Its `kind` is one of these values:
 
@@ -86,13 +86,14 @@ The `kind` of a source says where the claim comes from:
 | `documented-intent` | A written plan or spec says this. Needs at least one reference. |
 | `user-stated` | The user told the agent this. |
 
+A source can list `references`.
 A reference has a `label` and an optional `path` and `note`.
 Anatomy shows a path as cited, and does not show it as verified.
 Version 1 has no source kind for facts derived from code or observed at runtime.
 
 ## Items
 
-An item has a `kind` and a `text`.
+An item has an `id`, a `kind`, and a `text`.
 The `kind` is `assumption`, `unknown`, or `question`.
 If the item has an `about` field, the item belongs to that component or relationship.
 If the item has no `about` field, it belongs to the whole board.
@@ -351,7 +352,8 @@ A patch is data: nothing in it is run, and a patch of more than 500 operations o
   { "op": "replace", "path": "/components/payment/summary", "value": "Charges the card and retries twice.", "for": "note-a1b2c3d4e5f6" },
   { "op": "add", "path": "/relationships", "value": { "id": "api-to-queue", "from": "api", "to": "queue", "kind": "sends-data-to", "label": "charge jobs", "source": { "kind": "agent-explanation" } }, "for": "edit-0p9o8i7u6y5t" },
   { "op": "remove", "path": "/relationships/api-to-payment" },
-  { "op": "respond", "for": "note-a1b2c3d4e5f6", "status": "answered", "text": "It retries twice." }
+  { "op": "respond", "for": "note-a1b2c3d4e5f6", "status": "answered", "text": "It retries twice." },
+  { "op": "respond", "for": "edit-0p9o8i7u6y5t", "status": "adopted", "text": "The API now hands charges to the queue." }
 ]
 ```
 
