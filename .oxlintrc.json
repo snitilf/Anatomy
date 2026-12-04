@@ -5,7 +5,7 @@
   // Every rule below is an error, and `npm run lint` also denies warnings. `scripts/ci.test.ts` keeps the safety rules on.
   "categories": { "correctness": "error", "suspicious": "error" },
   "rules": {
-    // Board files are data and are never evaluated (ADR 0001): no eval, no Function, no string timers, no raw HTML.
+    // Board files are data and are never evaluated: no eval, no Function, no string timers, no raw HTML.
     "no-eval": "error",
     "no-new-func": "error",
     "no-implied-eval": "error",

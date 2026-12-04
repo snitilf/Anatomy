@@ -22,7 +22,6 @@ describe('the files of a release', () => {
   it('exist', () => {
     const files = [
       `docs/release-notes/${pkg.version}.md`,
-      'docs/release-checklist.md',
       'scripts/package-release.ts',
       'scripts/release/serve.mjs',
       'scripts/release/bridge.mjs',
@@ -50,6 +49,7 @@ describe('the version', () => {
     const notes = text(`docs/release-notes/${pkg.version}.md`)
     expect(notes.startsWith('# ')).toBe(true)
     expect(notes).toContain('node serve.mjs')
+    expect(notes).not.toContain('\u2014')
   })
 })
 
@@ -109,6 +109,7 @@ describe('the documents of the command', () => {
   it('do not name the install line before a release has the tarball', () => {
     for (const file of ['README.md', 'CLAUDE.md', 'AGENTS.md', 'docs/command.md', 'scripts/release/README-run.txt'])
       expect(text(file), file).not.toContain(TARBALL)
+    expect(text('docs/command.md')).not.toContain('\u2014')
   })
 
   it('do not name the settings that only the tests use', () => {
@@ -123,20 +124,13 @@ describe('the run instructions in the zip', () => {
     expect(instructions).not.toMatch(/python/i)
     expect(instructions).toContain('node serve.mjs')
     expect(instructions).toContain('http://127.0.0.1:4173')
+    expect(instructions).not.toContain('\u2014')
   })
 
   it('say how a folder opens, without naming a browser', () => {
     expect(instructions).toMatch(/folder picker/)
     expect(instructions).toMatch(/paste the path/)
     expect(instructions).not.toMatch(/Chrome|Edge|Safari|Firefox|Brave/)
-  })
-})
-
-describe('the release checklist', () => {
-  it('has the folder picker check as boxes to tick', () => {
-    const checklist = text('docs/release-checklist.md')
-    expect(checklist).toMatch(/folder picker/i)
-    expect(checklist.match(/^- \[ \] /gm)?.length ?? 0).toBeGreaterThanOrEqual(6)
   })
 })
 

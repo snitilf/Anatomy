@@ -18,8 +18,8 @@ const OLD_PAPER = [
   ...['31 30 28', '236 235 232', '31, 30, 28', '236, 235, 232', '48 113 161', '107 168 217'],
 ]
 
-// The files that hold an old value on purpose: the decision records, which are never edited, and the notes of a release.
-const HISTORY = /^docs\/(adr|release-notes)\//
+// The files that hold an old value on purpose: the notes of a release.
+const HISTORY = /^docs\/release-notes\//
 
 // A literal color in the source of the interface. Everything that draws must read a token instead.
 const HEX_COLOR = /(#|%23)[0-9a-fA-F]{3,8}\b/

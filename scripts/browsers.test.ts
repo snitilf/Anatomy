@@ -3,7 +3,7 @@ import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /*
- * The app chooses by feature and never by the name of a browser (ADR 0008), and no text names one.
+ * The app chooses by feature and never by the name of a browser, and no text names one.
  * This scans the product source and the bundled example board for a browser name or a user-agent read.
  * `Edge` is also the name of a graph type in the code, so it counts only as `Microsoft Edge` or next to another browser name.
  */

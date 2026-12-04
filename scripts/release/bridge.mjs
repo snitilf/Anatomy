@@ -1,7 +1,7 @@
 // The folder bridge: a few endpoints of the local server that read and write the `.anatomy` folder of a project,
 // for the page that the same server served and for nothing else. It lets a browser with no folder picker open a project folder.
 // Plain Node, no packages, no top-level side effect. `serve.mjs` and the Vite dev and preview servers both use it.
-// The rules and the endpoints are in `docs/architecture.md` ("Open folder", "With the bridge"). Every rule has a test in `scripts/bridge.test.ts`.
+// Every rule has a test in `scripts/bridge.test.ts`.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open, readdir, realpath, rename, rm, unlink } from 'node:fs/promises'

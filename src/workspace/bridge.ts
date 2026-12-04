@@ -16,7 +16,7 @@ import {
 
 /*
  * The folder bridge, seen from the page. The local server that served the page reads and writes the `.anatomy` folder of a
- * project the user names by its path (scripts/release/bridge.mjs, ADR 0008). The page never sends a file path after that:
+ * project the user names by its path (scripts/release/bridge.mjs). The page never sends a file path after that:
  * it sends the root id the server gave and a name from the fixed list in `filePath`.
  */
 
