@@ -30,6 +30,8 @@ export interface FolderStatus {
   state: 'open' | 'missing' | 'reopen' | 'gone'
   /** For a folder that is gone and was reached through the bridge. */
   path?: string
+  /** For a folder that is `gone` and is there but may not be read. */
+  unreadable?: boolean
 }
 
 /** One folder of the recent folders. A row that is `gone` has no folder to open. */
@@ -37,7 +39,11 @@ export interface RecentRow {
   key: string
   name: string
   path?: string
+  /** When it was opened last, in milliseconds. Absent when that is not known. */
+  openedAt?: number
   gone: boolean
+  /** The folder is there but the system does not let Anatomy read it. */
+  unreadable: boolean
 }
 
 /** Where the open board came from. The top bar names it. */

@@ -26,12 +26,22 @@ export function useRecentFolders(access: FolderAccess | undefined) {
     if (turn !== load.current) return
     entries.current = new Map(list.map((entry) => [entry.key, entry]))
     setRows((before) =>
-      list.map(({ key, name, path }) => ({ key, name, ...(path === undefined ? {} : { path }), gone: before.find((row) => row.key === key)?.gone ?? false })),
+      list.map(({ key, name, path, openedAt }) => {
+        const known = before.find((row) => row.key === key)
+        return {
+          key,
+          name,
+          ...(path === undefined ? {} : { path }),
+          ...(openedAt === undefined ? {} : { openedAt }),
+          gone: known?.gone ?? false,
+          unreadable: known?.unreadable ?? false,
+        }
+      }),
     )
     await Promise.all(
       list.map(async (entry) => {
-        const gone = await entry.gone().catch(() => false)
-        if (turn === load.current) setRows((before) => before.map((row) => (row.key === entry.key ? { ...row, gone } : row)))
+        const [gone, unreadable] = await Promise.all([entry.gone().catch(() => false), entry.unreadable?.().catch(() => false) ?? false])
+        if (turn === load.current) setRows((before) => before.map((row) => (row.key === entry.key ? { ...row, gone, unreadable } : row)))
       }),
     )
   }, [access])
@@ -39,7 +49,9 @@ export function useRecentFolders(access: FolderAccess | undefined) {
   /** Starts opening a folder. Call it in the click: a folder of the browser asks for its permission before anything waits. */
   const open = useCallback((key: string): Promise<RecentOpened> | undefined => entries.current.get(key)?.open(), [])
 
-  const markGone = useCallback((key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, gone: true } : row))), [])
+  const markGone = useCallback((key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, gone: true, unreadable: false } : row))), [])
+
+  const markUnreadable = useCallback((key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, unreadable: true } : row))), [])
 
   const forget = useCallback(
     async (key: string) => {
@@ -49,5 +61,5 @@ export function useRecentFolders(access: FolderAccess | undefined) {
     [refresh],
   )
 
-  return { rows, refresh, open, markGone, forget, find: (key: string) => rows.find((row) => row.key === key) }
+  return { rows, refresh, open, markGone, markUnreadable, forget, find: (key: string) => rows.find((row) => row.key === key) }
 }

@@ -1,13 +1,13 @@
 import { bridgePath, bridgeToken, type BridgeAccess } from './bridge'
 import { browserFolder, isGoneFolder, withStore, type Folder, type FolderAccess, type GoneFolder } from './folder'
-import { folderName, goneMessage, recentRows } from './recent'
+import { folderName, lostMessage, recentRows } from './recent'
 import { untilReady } from './untilReady'
 
 /** Said when the server refuses a launch ticket. */
 export const REFUSED_TICKET = 'That link was used already, or is older than 5 minutes. Run anatomy again.'
 
-/** Said when the folder of a ticket or of the tab cannot be opened. */
-const folderGone = (path: string) => goneMessage(folderName(path), path)
+/** Said when the folder of a ticket or of the tab cannot be opened, by why the server did not open it. */
+const folderGone = (path: string, why: string) => lostMessage(folderName(path), path, why === 'denied')
 
 /** Where a tab keeps its folder. The storage of a tab belongs to it alone and lives through a reload. */
 const TAB_KEY = 'anatomy:tab-folder'
@@ -107,7 +107,8 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
       ...folder,
       async gone() {
         const found = await bridge.open(path)
-        return typeof found === 'string' && found !== 'stopped'
+        // A folder that may not be read is there, so it is not gone.
+        return typeof found === 'string' && found !== 'stopped' && found !== 'denied'
       },
     }
   }
@@ -120,7 +121,8 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     const path = bridgePath(await withStore((store) => store.getFolder()))
     if (path === undefined) return undefined
     const found = await bridge.open(path)
-    return typeof found === 'string' && found !== 'stopped' ? { kind: 'gone', name: folderName(path), path } : undefined
+    if (typeof found !== 'string' || found === 'stopped') return undefined
+    return { kind: 'gone', name: folderName(path), path, ...(found === 'denied' ? { unreadable: true as const } : {}) }
   }
   /** Whether the page opened something. A folder of a ticket or of the tab that is found later does not take the tab. */
   let chosen = false
@@ -132,7 +134,7 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     if (typeof folder !== 'string') return { folder }
     if (folder === 'stopped') return undefined
     if (!chosen) setTabPath(undefined)
-    return { notice: folderGone(path) }
+    return { notice: folderGone(path, folder) }
   }
 
   /** The folder of a ticket. While the server does not answer, the page says so and the ticket waits. */
@@ -150,7 +152,7 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     // The tab keeps the folder it had when the one of the ticket is gone.
     const found = typeof folder !== 'string'
     if (!chosen) setTabPath(found ? path : before === path ? undefined : before)
-    return found ? { folder } : { notice: folderGone(path) }
+    return found ? { folder } : { notice: folderGone(path, folder) }
   }
   return {
     async pick() {
@@ -187,10 +189,25 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
       return (await lostPath()) ?? (await picker?.recall())
     },
     async recent() {
-      const entries = await withStore((store) => store.getRecentFolders())
+      let items = await withStore((store) => store.getRecentOpened())
+      // A path that an older page stored with a `~` is the full path once the server has spelled it out. It takes its place in the list.
+      const typed = items.filter((item) => bridgePath(item.entry)?.startsWith('~'))
+      if (typed.length > 0) {
+        await Promise.all(
+          typed.map(async ({ entry }) => {
+            const found = await open(bridgePath(entry) as string)
+            if (typeof found !== 'string' && found.path !== undefined) await withStore((store) => store.replaceRecentFolder(entry, { bridgePath: found.path }))
+          }),
+        ).catch(() => {})
+        items = await withStore((store) => store.getRecentOpened())
+      }
+      const openedAt = new Map(items.flatMap(({ entry, openedAt }) => (openedAt === undefined ? [] : [[entry, openedAt] as const])))
       const handleFolder = picker ? browserFolder : undefined
       const forget = (entry: unknown) => withStore((store) => store.forgetRecentFolder(entry))
-      return recentRows(entries, { open, handleFolder, forget })
+      return recentRows(
+        items.map((item) => item.entry),
+        { open, handleFolder, forget, openedAt },
+      )
     },
     leave() {
       chosen = true

@@ -1113,7 +1113,7 @@ describe('the endpoint open', () => {
 
   it('tells the path that it opened, without a trailing separator and with ~ written out, so one folder has one spelling', async () => {
     const dir = project()
-    for (const typed of [dir, `${dir}/`, `${dir}//`]) expect(json(await open_({ path: typed }), typed).path, typed).toBe(dir)
+    for (const typed of [dir, `${dir}/`, `${dir}//`]) expect(json(await open_({ path: typed })).path, typed).toBe(dir)
     expect(json(await open_({ path: '~' })).path).toBe(homedir())
     expect(json(await open_({ path: '~/' })).path).toBe(homedir())
     expect(json(await open_({ path: '/' })).path).toBe('/')
