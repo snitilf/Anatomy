@@ -128,7 +128,8 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
       const row = key ? find(key) : undefined
       if (row) {
         row.focus({ preventScroll: true })
-        if (reveal) row.scrollIntoView({ block: 'center' })
+        // A row that "Show on Overview" asked for goes to the middle. The row the user left from is brought in only when it is out of view.
+        row.scrollIntoView({ block: reveal ? 'center' : 'nearest' })
       } else if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) {
         root.focus({ preventScroll: true })
       }

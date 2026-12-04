@@ -186,6 +186,9 @@ export interface OpenRowProps<R extends OpenRowRef> {
   render: (row: R, extra: unknown) => ReactNode
 }
 
+/** How long a second click still counts as part of a double click. */
+const DOUBLE_CLICK = 400
+
 /** The element a page scrolls in. */
 const scrollerOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-overview-page]')
 
@@ -194,7 +197,10 @@ function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className,
   const was = useRef(picked)
   // Where the row stood when the user acted on it. Another row above may close in the same step, and the one under the pointer stays put.
   const top = useRef<number | undefined>(undefined)
-  const hold = () => {
+  // Whether the key or the pointer opened the row.
+  const byKey = useRef(false)
+  const hold = (key: boolean) => {
+    byKey.current = key
     top.current = ref.current?.getBoundingClientRect().top
   }
   useLayoutEffect(() => {
@@ -206,10 +212,24 @@ function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className,
     const scroller = scrollerOf(el)
     if (!scroller) return
     if (before !== undefined) scroller.scrollTop += el.getBoundingClientRect().top - before
-    if (picked) el.scrollIntoView({ block: 'nearest' })
+    if (!picked) return
+    // A key brings the panel into view at once. After a click the page waits out a double click, because a page that moves under the
+    // pointer takes the second click away from the row.
+    const reveal = () => el.scrollIntoView({ block: 'nearest' })
+    if (byKey.current) reveal()
+    else {
+      const timer = window.setTimeout(reveal, DOUBLE_CLICK)
+      return () => window.clearTimeout(timer)
+    }
   }, [picked])
   return (
-    <li ref={ref} className={clsx(detail.item, itemClassName)} data-open={picked || undefined} onClickCapture={hold} onKeyDownCapture={hold}>
+    <li
+      ref={ref}
+      className={clsx(detail.item, itemClassName)}
+      data-open={picked || undefined}
+      onClickCapture={() => hold(false)}
+      onKeyDownCapture={() => hold(true)}
+    >
       <div className={clsx(SELECTABLE, className)} data-yours={yours || undefined} {...keys.rowProps(row, picked)}>
         {render(row, extra)}
       </div>
