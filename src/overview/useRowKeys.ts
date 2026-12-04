@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type HTMLAttributes, type 
 import { editsText } from '../commands/keys'
 import { useRowActions, type RowActions } from './actions'
 import type { RowRef } from './brief'
+import { isLive, liveAll } from './fold'
 import { onOverviewTab, overviewMemory, rememberRow, rememberScroll } from './memory'
 import { takeReveal, usePage, type Page } from './pageState'
 import { DOUBLE_CLICK } from './scroll'
@@ -50,7 +51,9 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
     const sync = () => {
       const rows = [...root.querySelectorAll<HTMLElement>(ROWS)]
       const want = stopKey.current ?? latest.current.page.picked ?? overviewMemory(boardId).row
-      const stop = rows.find((r) => r.dataset['row'] === want) ?? rows[0]
+      // A folded row is never the stop, and it keeps no stop it had before it was folded.
+      const here = rows.filter(isLive)
+      const stop = here.find((r) => r.dataset['row'] === want) ?? here[0]
       for (const row of rows) {
         const value = row === stop ? '0' : '-1'
         if (row.getAttribute('tabindex') !== value) row.setAttribute('tabindex', value)
@@ -58,7 +61,8 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
     }
     sync()
     const observer = new MutationObserver(sync)
-    observer.observe(root, { childList: true, subtree: true })
+    // A fold that find in page opens only changes `hidden`.
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
     const onFocusIn = (event: FocusEvent) => {
       const row = (event.target as HTMLElement).closest<HTMLElement>(ROWS)
       if (row?.dataset['row']) {
@@ -93,7 +97,7 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
       const edge = event.key === 'Home' ? 'first' : event.key === 'End' ? 'last' : undefined
       if (step === 0 && !edge) return
       if (target.closest('[role="tablist"], [role="menu"], [role="dialog"], dialog, input, select')) return
-      const all = [...root.querySelectorAll<HTMLElement>(WALK)]
+      const all = liveAll(root, WALK)
       const here = target.closest<HTMLElement>('[data-row], [data-head]')
       // Only a row, a head, or the page itself starts a walk: the buttons of the page keep their keys.
       if (!here && target !== root && target !== document.body) return
@@ -149,7 +153,7 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
     if (!reveal) root.scrollTop = memory.scroll
     const key = reveal ?? memory.row
     let live = true
-    const find = (k: string) => [...root.querySelectorAll<HTMLElement>(ROWS)].find((r) => r.dataset['row'] === k)
+    const find = (k: string) => liveAll(root, ROWS).find((r) => r.dataset['row'] === k)
     const go = () => {
       if (!live) return
       const row = key ? find(key) : undefined

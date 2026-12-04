@@ -40,6 +40,7 @@
  "e2e/mid-width.spec.ts": 4.5,
  "e2e/notice-still.spec.ts": 4.55,
  "e2e/open-lines.spec.ts": 2.35,
+ "e2e/overview-find.spec.ts": 2.1,
  "e2e/overview-rhythm.spec.ts": 3.06,
  "e2e/overview.spec.ts": 3.48,
  "e2e/pages.spec.ts": 1.39,

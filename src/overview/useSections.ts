@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { SECTION_IDS, sectionOfTab, type SectionId } from './brief'
+import { liveAll, liveFirst } from './fold'
 import { onOverviewTab, overviewMemory, takeAsked } from './memory'
 import { setScrollTop } from './scroll'
 import { isNarrow } from './useNarrow'
@@ -91,7 +92,7 @@ export function useSections(root: RefObject<HTMLElement | null>, boardId: string
     const r = root.current
     if (!r || r.clientWidth !== width.current) return
     const base = r.getBoundingClientRect().top + topOffset()
-    for (const el of r.querySelectorAll<HTMLElement>('[data-row], [data-head], [data-section]')) {
+    for (const el of liveAll(r, '[data-row], [data-head], [data-section]')) {
       const box = el.getBoundingClientRect()
       if (box.bottom > base) {
         anchor.current = { el, offset: box.top - base }
@@ -195,7 +196,7 @@ export function useSections(root: RefObject<HTMLElement | null>, boardId: string
       mark(id)
       // A key press never animates: the keys 1 to 4 and a rail item pressed with Enter or Space jump at once.
       scrollTo(el, id === 'start', instant || focus === 'row')
-      const target = (focus === 'row' ? el.querySelector<HTMLElement>('[data-row]') : null) ?? el.querySelector<HTMLElement>('[data-heading]')
+      const target = (focus === 'row' ? liveFirst(el, '[data-row]') : null) ?? el.querySelector<HTMLElement>('[data-heading]')
       // After the page's own keys have settled focus on the page.
       requestAnimationFrame(() => target?.focus({ preventScroll: true }))
     },

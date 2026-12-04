@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { BoardProblem } from '../app/RevisionBanner'
 import { Rail, SectionRow } from './Rail'
 import {
@@ -14,6 +14,7 @@ import {
   YoursSection,
 } from './Sections'
 import styles from './Overview.module.css'
+import { foldOf } from './fold'
 import { usePage } from './pageState'
 import { useBrief } from './useBrief'
 import { useNarrow } from './useNarrow'
@@ -31,7 +32,21 @@ export function OverviewPage() {
   const root = useRef<HTMLDivElement>(null)
   const nav = useSections(root, page.boardId)
   const keys = useRowKeys(root)
-  const { isClosed, toggleGroup } = page
+  const { isClosed, toggleGroup, openGroup, openMore } = page
+
+  // Find in page found text in a fold: open the fold, so that its link and its head say what the page shows.
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    const onFound = (event: Event) => {
+      const fold = foldOf(event)
+      if (!fold) return
+      if (fold[0] === 'group') openGroup(fold[1])
+      else openMore(fold[1])
+    }
+    el.addEventListener('beforematch', onFound)
+    return () => el.removeEventListener('beforematch', onFound)
+  }, [openGroup, openMore])
 
   // A group of the list: opens it when it is closed, scrolls to its head and puts focus there.
   const jumpGroup = useCallback(

@@ -5,6 +5,7 @@ import { Kbd } from '../app/Kbd'
 import { useAppStore } from '../app/store'
 import type { BriefBase, ConnItem, PartItem, QuestionItem, YoursItem } from './brief'
 import { CutText, KindGlyph } from './cells'
+import { useFolded } from './fold'
 import { DOUBLE_CLICK } from './scroll'
 import { QUIET_BUTTON, SELECTABLE } from './classes'
 import detail from './Detail.module.css'
@@ -181,6 +182,8 @@ export interface OpenRowProps<R extends OpenRowRef> {
   /** The class of the list item around the row and its panel. */
   itemClassName: string | undefined
   yours?: boolean | undefined
+  /** Set when the row is folded away until find in page asks for it: the fold it opens, as `more:<key>`. */
+  fold?: string | undefined
   /** Anything else the render reads, such as the signal columns. Kept equal by identity. */
   extra?: unknown
   /** A function defined once, outside any component. */
@@ -190,8 +193,9 @@ export interface OpenRowProps<R extends OpenRowRef> {
 /** The element a page scrolls in. */
 const scrollerOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-overview-page]')
 
-function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className, itemClassName, yours, extra, render }: OpenRowProps<R>) {
+function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className, itemClassName, yours, fold, extra, render }: OpenRowProps<R>) {
   const ref = useRef<HTMLLIElement>(null)
+  useFolded(ref, fold !== undefined)
   const was = useRef(picked)
   // Where the row stood when the user acted on it. Another row above may close in the same step, and the one under the pointer stays put.
   const top = useRef<number | undefined>(undefined)
@@ -230,6 +234,7 @@ function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className,
       ref={ref}
       className={clsx(detail.item, itemClassName)}
       data-open={picked || undefined}
+      data-fold={fold}
       onClickCapture={() => hold(false)}
       onKeyDownCapture={() => hold(true)}
     >

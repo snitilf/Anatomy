@@ -149,3 +149,83 @@ describe('the one filter of the whole page', () => {
     expect(rows()).toContain(first)
   })
 })
+
+describe('find in page reaches what is folded', () => {
+  const FOLDED = '[hidden="until-found"]'
+  const found = (el: Element) => fireEvent(el.closest(FOLDED)!, new Event('beforematch', { bubbles: true }))
+  const foldedAway = (el: Element) => el.closest(FOLDED) !== null
+  // The state of a page is kept by the id of the board, so each test has a board of its own.
+  let count = 0
+  const mountFresh = () => mount({ ...refundBoard(), id: `folds-${++count}` })
+
+  it('keeps a list of Scope in the page, folded until found, and opens it on a match', () => {
+    mountFresh()
+    const covers = document.querySelector<HTMLElement>('[data-scope="covers"]')!
+    const head = within(covers).getByRole('button', { expanded: false })
+    const item = covers.querySelector<HTMLElement>('li')!
+    expect(foldedAway(item)).toBe(true)
+    found(item)
+    expect(head).toHaveAttribute('aria-expanded', 'true')
+    expect(foldedAway(item)).toBe(false)
+    // The other list was not asked for.
+    const excludes = document.querySelector<HTMLElement>('[data-scope="excludes"]')!
+    expect(within(excludes).getByRole('button', { expanded: false })).toBeInTheDocument()
+    expect(foldedAway(excludes.querySelector('li')!)).toBe(true)
+  })
+
+  it('follows the head: closing a list folds it again, and a match opens only what it is in', () => {
+    mountFresh()
+    const covers = document.querySelector<HTMLElement>('[data-scope="covers"]')!
+    const head = within(covers).getByRole('button', { expanded: false })
+    fireEvent.click(head)
+    expect(foldedAway(covers.querySelector('li')!)).toBe(false)
+    fireEvent.click(head)
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    expect(foldedAway(covers.querySelector('li')!)).toBe(true)
+  })
+
+  it('keeps the rows of a closed group in the page, folded until found, and opens the group on a match', () => {
+    mountFresh()
+    const head = document.querySelector<HTMLElement>('[data-section="parts"] [data-head]')!
+    fireEvent.click(head)
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    const row = head.closest('section')!.querySelector<HTMLElement>('[data-row]')!
+    expect(foldedAway(row)).toBe(true)
+    found(row)
+    expect(head).toHaveAttribute('aria-expanded', 'true')
+    expect(foldedAway(row)).toBe(false)
+  })
+
+  // The tab stop is kept by an observer, which runs after the render.
+  const settle = () => act(async () => {})
+
+  it('does not walk onto a folded row with the arrow keys, and does not make it the tab stop', async () => {
+    mountFresh()
+    const heads = [...document.querySelectorAll<HTMLElement>('[data-section="parts"] [data-head]')]
+    const first = heads[0]!
+    fireEvent.click(first)
+    await settle()
+    const hidden = first.closest('section')!.querySelector<HTMLElement>('[data-row]')!
+    expect(foldedAway(hidden)).toBe(true)
+    expect(hidden.tabIndex).not.toBe(0)
+    act(() => first.focus())
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    expect(document.activeElement).not.toBe(hidden)
+    expect(foldedAway(document.activeElement!)).toBe(false)
+  })
+
+  it('keeps one tab stop that is never a folded row, before and after a fold opens', async () => {
+    mountFresh()
+    const heads = [...document.querySelectorAll<HTMLElement>('[data-section="parts"] [data-head]')]
+    for (const h of heads) fireEvent.click(h)
+    await settle()
+    const hiddenRows = rows().filter(foldedAway)
+    expect(hiddenRows.length).toBeGreaterThan(0)
+    expect(tabStops().every((r) => !foldedAway(r))).toBe(true)
+    expect(tabStops()).toHaveLength(1)
+    found(hiddenRows[0]!)
+    await settle()
+    expect(tabStops()).toHaveLength(1)
+    expect(foldedAway(tabStops()[0]!)).toBe(false)
+  })
+})

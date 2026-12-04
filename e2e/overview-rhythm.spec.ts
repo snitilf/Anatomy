@@ -192,7 +192,8 @@ test('J and K step across a group head, and stop at the first head and the last 
   await page.keyboard.press('k')
   await expect(first.locator('[data-row]').last(), 'K from a head').toBeFocused()
   // Walking goes on into the next section, and stops at the last row of the page.
-  const last = overview.locator('[data-table] [data-row]').last()
+  // A row folded behind Show all is in the page but not on the walk.
+  const last = overview.locator('[data-table] [data-row]').filter({ visible: true }).last()
   await last.focus()
   await page.keyboard.press('j')
   await expect(last, 'J on the last row').toBeFocused()

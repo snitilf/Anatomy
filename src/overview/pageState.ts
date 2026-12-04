@@ -194,12 +194,16 @@ export interface Page extends PageState {
   setBetween(between: Between | undefined): void
   /** Opens or closes one block. */
   toggleGroup(key: string): void
+  /** Opens a block that is closed, and leaves an open one open. Find in page uses it. */
+  openGroup(key: string): void
   /** Whether the filter has text. While it does, every block is shown open and the toggles do nothing. */
   filtering: boolean
   /** Whether a block is closed. Always false while the filter has text, so a match is never hidden. */
   isClosed(key: string): boolean
   isPicked(key: string): boolean
   toggleMore(key: string): void
+  /** Shows the rest of a list that is folded, and leaves an open one open. Find in page uses it. */
+  openMore(key: string): void
   isMore(key: string): boolean
 }
 
@@ -234,11 +238,24 @@ export function usePage(): Page {
         mirrorClosed(boardId, closed)
         set({ closed })
       },
+      openGroup(key) {
+        const closed = read(boardId).closed
+        if (!closed.has(key)) return
+        const next = new Set(closed)
+        next.delete(key)
+        mirrorClosed(boardId, next)
+        set({ closed: next })
+      },
       isPicked: (key) => state.picked === key,
       isClosed: (key) => !filtering && state.closed.has(key),
       toggleMore(key) {
         const more = read(boardId).more
         set({ more: { ...more, [key]: !more[key] } })
+      },
+      openMore(key) {
+        const more = read(boardId).more
+        if (more[key]) return
+        set({ more: { ...more, [key]: true } })
       },
       isMore: (key) => state.more[key] === true,
     }

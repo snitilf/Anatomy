@@ -633,7 +633,9 @@ test('a group head folds its rows', async ({ page }) => {
   await expect(head).toHaveAttribute('aria-expanded', 'true')
   await head.click()
   await expect(head).toHaveAttribute('aria-expanded', 'false')
-  await expect(partRow(page, /^Web form/)).toHaveCount(0)
+  // The rows stay in the page, folded until found, so find in page reaches them.
+  await expect(partRow(page, /^Web form/)).toHaveCount(1)
+  await expect(partRow(page, /^Web form/)).toBeHidden()
   await head.click()
   await expect(partRow(page, /^Web form/)).toBeVisible()
 })

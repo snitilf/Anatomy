@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight, Check, ChevronDown, CircleDashed, CircleHelp, GraduationCap, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { GroupMarker } from '../app/GroupMarker'
 import { useAppStore } from '../app/store'
 import { useUiApi } from '../app/ui'
@@ -14,6 +14,7 @@ import { isCapped, isWaiting, type ConnItem, type GroupBlock, type PartItem, typ
 import { ClampText, CutText, KindGlyph, LeadBox, SignalCell } from './cells'
 import { QUIET_BUTTON, SELECTABLE } from './classes'
 import { EmptyLine, Goal, NoMatchLine, PillAction } from './fields'
+import { useFolded } from './fold'
 import { OpenRow } from './OpenRow'
 import styles from './Overview.module.css'
 import { usePage } from './pageState'
@@ -27,6 +28,17 @@ const headingId = (id: string) => `brief-${id}-h`
 interface ListProps {
   brief: Brief
   keys: RowKeys
+}
+
+/** The rows of a fold. A folded block stays in the page until found, so find in page reaches it, and a match opens it. */
+function Fold({ fold, folded, children }: { fold: string; folded: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useFolded(ref, folded)
+  return (
+    <div ref={ref} data-fold={fold}>
+      {children}
+    </div>
+  )
 }
 
 /** One section: its name with its count on the left edge, one hairline, then its rows. */
@@ -317,7 +329,7 @@ function GroupRows({ group, brief, keys }: ListProps & { group: GroupBlock }) {
           onToggle={() => page.toggleGroup(group.key)}
         />
       )}
-      {!closed && (
+      <Fold fold={`group:${group.key}`} folded={closed}>
         <ul className={styles.rows} {...keys.listProps(group.label)}>
           {group.rows.map((r) => (
             <OpenRow
@@ -334,7 +346,7 @@ function GroupRows({ group, brief, keys }: ListProps & { group: GroupBlock }) {
             />
           ))}
         </ul>
-      )}
+      </Fold>
     </section>
   )
 }
@@ -398,7 +410,7 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
           >{`Between ${endName(brief.base.board, layer.proposals, between.a)} and ${endName(brief.base.board, layer.proposals, between.b)}.`}</p>
         )}
         <ul className={styles.rows} {...keys.listProps('Connections')}>
-          {(capped && !open ? rows.slice(0, CONNECTION_LIMIT) : rows).map((r) => (
+          {rows.map((r, i) => (
             <OpenRow
               key={r.key}
               row={r}
@@ -407,6 +419,7 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
               keys={keys}
               itemClassName={styles.item}
               className={clsx(styles.row, styles.connRow)}
+              fold={capped && !open && i >= CONNECTION_LIMIT ? 'more:connections' : undefined}
               yours={r.mine}
               render={renderConn}
             />
@@ -456,7 +469,7 @@ export function OpenSection({ brief, keys }: ListProps) {
                 fixed={page.filtering}
                 onToggle={() => page.toggleGroup(g.key)}
               />
-              {!closed && (
+              <Fold fold={`group:${g.key}`} folded={closed}>
                 <ul className={styles.rows} {...keys.listProps(g.label)}>
                   {g.rows.map((r) => (
                     <OpenRow
@@ -471,7 +484,7 @@ export function OpenSection({ brief, keys }: ListProps) {
                     />
                   ))}
                 </ul>
-              )}
+              </Fold>
             </section>
           )
         })}
@@ -562,7 +575,9 @@ export function ScopeSection({ brief }: { brief: Brief }) {
             <ChevronDown className={styles.chevron} size={14} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </h3>
-        {open && <ul className={styles.rows}>{list(items, Icon, id)}</ul>}
+        <Fold fold={`more:${id}`} folded={!open}>
+          <ul className={styles.rows}>{list(items, Icon, id)}</ul>
+        </Fold>
       </section>
     )
   }
