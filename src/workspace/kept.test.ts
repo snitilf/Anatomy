@@ -56,6 +56,11 @@ describe('the copies that go to make room for one more', () => {
     expect(copiesToRemove(many(MAX_COPIES, 'item note-a').toReversed())).toEqual([fileAt(1)])
   })
 
+  it('go by the time of the copy, also when the names of the files run the other way', () => {
+    const copies = many(MAX_COPIES, 'item note-a').map((c) => ({ ...c, file: `copy.${(MAX_COPIES - c.time).toString(16).padStart(16, '0')}.json` }))
+    expect(copiesToRemove(copies)).toEqual([copies[0]!.file])
+  })
+
   it('are none when too few copies can go, so nothing is removed and the save waits', () => {
     const unique = Array.from({ length: MAX_COPIES }, (_, i) => copy(i + 1, `item note-${i}`))
     expect(copiesToRemove(unique)).toBeUndefined()

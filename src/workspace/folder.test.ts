@@ -16,6 +16,7 @@ import {
 } from './folder'
 import { createMemoryFolder, type MemoryFile } from './memoryFolder'
 import { createSaveLog, folderKey } from './saveLog'
+import { MAX_READ_BYTES } from './kept'
 import { TEST_FOLDER_KEY, testFolderAccess } from './testFolder'
 
 // The folder layer writes inside `.anatomy` and in two folders below it, `guide` and `kept`, and nowhere else.
@@ -742,6 +743,15 @@ describe.each(benches)('versions in %s', (_, make) => {
       expect(bench.get(parkedFile('shop'))).toBe(layer('note-parked'))
     })
 
+    it('removes the copy that was kept first, whatever its name', async () => {
+      for (let i = 0; i < 200; i++) bench.put(nameAt(i), layer('note-a'), 2000 - i)
+      const next = layer('note-a', 'note-new')
+      await folder.write(await copyOf(next), next)
+      expect(kept()).toHaveLength(200)
+      expect(bench.get(nameAt(199))).toBeUndefined()
+      expect(bench.get(nameAt(0))).toBe(layer('note-a'))
+    })
+
     it('removes no copy and refuses one more when each copy holds an item that no newer one holds', async () => {
       for (let i = 0; i < 200; i++) bench.put(nameAt(i), layer(`note-${i}`), 1000 + i)
       const before = bench.paths()
@@ -755,6 +765,28 @@ describe.each(benches)('versions in %s', (_, make) => {
     const name = await copyOf('copy')
     await folder.write(name, 'copy')
     expect(bench.get(name)).toBe('copy')
+  })
+})
+
+// The end-to-end test folder keeps its files in localStorage, which holds no file this large.
+describe.each(benches.filter(([where]) => where !== 'the end-to-end test folder'))('a full kept folder in %s', (_, make) => {
+  let bench: Bench
+  beforeEach(async () => {
+    bench = await make()
+  })
+  afterEach(noLocks)
+
+  it('keeps the oldest copy when it is too large to read, because it may hold anything', async () => {
+    const layer = (...ids: string[]) => JSON.stringify({ boardId: 'shop', notes: ids.map((id) => ({ id })) })
+    const nameAt = (i: number) => `kept/copy.${i.toString(16).padStart(16, '0')}.json`
+    const large = `${layer('note-a')}${' '.repeat(MAX_READ_BYTES)}`
+    bench.put(nameAt(0), large, 1000)
+    for (let i = 1; i < 200; i++) bench.put(nameAt(i), layer('note-a'), 1000 + i)
+    const next = layer('note-a', 'note-new')
+    await bench.folder.write(await copyOf(next), next)
+    expect(bench.paths().filter((path) => path.startsWith('kept/copy.'))).toHaveLength(200)
+    expect(bench.get(nameAt(0))).toBe(large)
+    expect(bench.get(nameAt(1))).toBeUndefined()
   })
 })
 

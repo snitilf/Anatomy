@@ -1777,6 +1777,28 @@ describe('rule: the kept folder', () => {
     expect(listing(keptOf(dir))).toEqual(expect.arrayContaining(['parked.other.json', 'notes.txt', '.gitignore']))
   })
 
+  it.each([
+    ['too large to read', (text: string) => `${text}${' '.repeat(8_000_000)}`],
+    ['not a layer', () => 'not a layer'],
+  ])('keeps the oldest copy when it is %s, because it may hold anything', async (_, oldest) => {
+    const dir = project()
+    const root = await open(dir)
+    mkdirSync(keptOf(dir))
+    const layer = (...ids: string[]) => JSON.stringify({ boardId: 'shop', notes: ids.map((id) => ({ id })) })
+    const texts = [oldest(layer('note-a')), ...Array.from({ length: 199 }, (_, i) => `${layer('note-a')}${' '.repeat(i)}`)]
+    texts.forEach((text, i) => {
+      const file = join(dir, '.anatomy', copyName(text))
+      writeFileSync(file, text)
+      utimesSync(file, 1_000_000 + i, 1_000_000 + i)
+    })
+    const next = layer('note-a', 'note-new')
+    expect((await put(root, copyName(next), next)).status).toBe(204)
+    const copies = listing(keptOf(dir)).filter((name) => name.startsWith('copy.'))
+    expect(copies).toHaveLength(200)
+    expect(copies).toContain(basename(copyName(texts[0]!)))
+    expect(copies).not.toContain(basename(copyName(texts[1]!)))
+  })
+
   it('removes no copy and refuses copy number 201 when each copy holds an item that no newer one holds', async () => {
     const dir = project()
     const root = await open(dir)
