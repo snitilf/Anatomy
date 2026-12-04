@@ -10,7 +10,7 @@ import { share } from '../layer/share'
 import { diffBoards } from '../layer/diff'
 import { readLayer } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
-import { detectFolderAccess, FILES, FileTooLargeError, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
+import { detectFolderAccess, FILES, FileTooLargeError, type CopyFile, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
 import type { AskPath, BridgeEvents, OpenPath } from '../workspace/bridge'
 import type * as LayerFileModule from '../workspace/layerFile'
 import type * as SafetyCopiesModule from './safetyCopies'
@@ -187,6 +187,8 @@ export function WorkspaceProvider({
   const persistedRef = useRef<Persisted | undefined>(undefined)
   /** The layer most recently handed to the save queue, until that is written. */
   const scheduledRef = useRef<Persisted | undefined>(undefined)
+  /** Safety copies that could not be merged whole and wait to be kept as files, with what the page says then. */
+  const restoredCopies = useRef(new WeakMap<Layer, (copy: CopyFile) => string>())
   /** What each folder that work is saved in holds in `layer.json`, as far as the page knows. */
   const layerFiles = useRef(new WeakMap<Sink, LayerFileModule.LayerFileState>())
   const layerCode = useRef<LayerFileCode | undefined>(undefined)
@@ -278,7 +280,7 @@ export function WorkspaceProvider({
           if (!merged.ok || !merged.keepsTheirs) toKeep = [...toKeep, moved.theirs]
         }
         if (toKeep.length > 0) {
-          await keepLayers(target, toKeep, say)
+          for (const kept of toKeep) await keepLayers(target, [kept], say, restoredCopies.current.get(kept))
           dispatch({ type: 'copiesKept', layers: toKeep })
         }
         const before = layerFiles.current.get(sink) ?? { version: null, base: undefined }
@@ -566,12 +568,12 @@ export function WorkspaceProvider({
             label,
             run: () => {
               dispatch({ type: 'dismissWarnings', message })
-              const { board } = appStore.getState()
+              const { board, toKeep: waiting = [] } = appStore.getState()
               if (sinkRef.current !== sink || board?.id !== opened.id) return
-              const theirs = offers.restoredLayer(found.layer, board, new Date())
-              dispatch({ type: 'layerMerged', base, theirs, merge: code.mergeLayers })
+              dispatch({ type: 'copyRestored', base, copy: found.layer, merge: code.mergeLayers, now: new Date() })
               // A copy that could not be merged is kept as a file by the next save, which a layer with no change would not start.
               const after = appStore.getState()
+              for (const kept of after.toKeep ?? []) if (!waiting.includes(kept)) restoredCopies.current.set(kept, offers.keptRestore)
               if (after.board && after.layer && after.toKeep?.length) {
                 scheduledRef.current = { sink, board: after.board, json: JSON.stringify(after.layer) }
                 queueRef.current?.schedule({ sink, board: after.board, layer: after.layer, toKeep: after.toKeep })

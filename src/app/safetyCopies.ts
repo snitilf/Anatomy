@@ -1,8 +1,7 @@
 import type { Board } from '../board/schema'
 import { hasUserWork, type Layer } from '../layer/model'
 import { readLayer } from '../layer/upgrade'
-import type { SafetyCopies, SafetyCopy } from '../workspace/folder'
-import { initialState, reducer } from './state'
+import type { CopyFile, SafetyCopies, SafetyCopy } from '../workspace/folder'
 
 /*
  * The offer of the notes in a safety copy, for a board that opens with no work of the user (ADR 0013). The server keeps the copies.
@@ -67,13 +66,8 @@ export async function findOffer(copies: SafetyCopies, board: Board): Promise<{ c
   return undefined
 }
 
-/**
- * The layer of a copy as it would be if it had been the folder's layer.json when the board opened: the agent's answers in
- * this revision go next to the items, and the places and the revision the reader last reviewed are carried to this board.
- */
-export function restoredLayer(copy: Layer, board: Board, now: Date): Layer {
-  return reducer(initialState, { type: 'boardOpened', board, layer: copy, warnings: [], now }).layer ?? copy
-}
+/** What the page says when the copy could not be merged whole, so it was kept as a file instead. */
+export const keptRestore = (copy: CopyFile) => `Not all notes from the safety copy could be brought back. The copy is kept as ${copy}.`
 
 /** The part of `sessionStorage` that this needs. */
 export interface TabStore {
