@@ -15,6 +15,7 @@ import {
   type ParkedFile,
 } from './folder'
 import { createMemoryFolder, type MemoryFile } from './memoryFolder'
+import { createSaveLog, folderKey } from './saveLog'
 import { TEST_FOLDER_KEY, testFolderAccess } from './testFolder'
 
 // The folder layer writes inside `.anatomy` and in two folders below it, `guide` and `kept`, and nowhere else.
@@ -222,6 +223,49 @@ describe('the browser folder', () => {
     const { folder, root } = await browserFolder()
     await expect(folder.write(name as FileName, 'x')).rejects.toThrow()
     expect(root.paths()).toEqual([])
+  })
+})
+
+describe('the key of a picked folder', () => {
+  /** A browser that keeps one ID for each handle, as the store does for one entry on disk. */
+  const keeper = () => {
+    const ids = new Map<DirectoryHandle, string>()
+    return vi.fn(async (handle: DirectoryHandle) => {
+      if (!ids.has(handle)) ids.set(handle, String(ids.size + 1).padStart(32, '0'))
+      return ids.get(handle)!
+    })
+  }
+  const pickOf = (root: FakeDir, idOf: (handle: DirectoryHandle) => Promise<string>) =>
+    browserFolderAccess({ showDirectoryPicker: async () => root }, { idOf }).pick()
+
+  it('is the ID that the browser keeps with the handle', async () => {
+    const root = new FakeDir('shop')
+    const idOf = keeper()
+    const folder = (await pickOf(root, idOf))!
+    expect(folder.key).toBe(`picked:${'1'.padStart(32, '0')}`)
+    expect(idOf).toHaveBeenCalledWith(root)
+    expect((await pickOf(root, idOf))!.key).toBe(folder.key)
+  })
+
+  it('is another one for another folder of the same name, so a save in one never explains a version of the other', async () => {
+    const idOf = keeper()
+    const [one, two] = [(await pickOf(new FakeDir('shop'), idOf))!, (await pickOf(new FakeDir('shop'), idOf))!]
+    expect(one.key).not.toBe(two.key)
+    const log = createSaveLog()
+    const [from, to] = [await versionOf(bytesOf('older')), await versionOf(bytesOf('newer'))]
+    const [placeOfOne, placeOfTwo] = [log.place(folderKey(one)), log.place(folderKey(two))]
+    log.announce(folderKey(one), from, to)
+    expect(log.explains(folderKey(one), placeOfOne, from, to)).toBe(true)
+    expect(log.explains(folderKey(two), placeOfTwo, from, to)).toBe(false)
+  })
+
+  it('is one of this page alone when the browser cannot keep an ID, and never the name of the folder', async () => {
+    const root = new FakeDir('shop')
+    const fails = vi.fn(async (): Promise<string> => Promise.reject(new Error('no storage')))
+    const [one, two] = [(await pickOf(root, fails))!, (await pickOf(root, fails))!]
+    expect(one.key).toMatch(/^picked:[0-9a-f]{32}$/)
+    expect(two.key).toMatch(/^picked:[0-9a-f]{32}$/)
+    expect(one.key).not.toBe(two.key)
   })
 })
 
