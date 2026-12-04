@@ -5,6 +5,8 @@ import { agentReadme, SEND_PROMPT } from '../app/agentReadme'
 import { boardJsonSchema } from '../board/jsonSchema'
 import { LIMITS } from '../board/schema'
 import { usage } from './anatomy'
+import { PATCH_LIMITS } from './apply'
+import { MAX_SHOW_IDS } from './readCommands'
 
 // Every place that tells an agent how to change a board must say the same thing, and name only what the tool has.
 // These are text checks over the files, with no framework.
@@ -320,5 +322,24 @@ describe('the fields of board-format.md', () => {
     }
     expect(at('revision').type).toBe('integer')
     expect(Object.fromEntries(table(section(format, '## Limits'), 'Limit').map(([limit, value]) => [limit, value]))).toEqual(expected)
+  })
+})
+
+describe('the numbers of a limit in the prose', () => {
+  it.each([
+    ['docs/board-format.md', `| \`components\` | yes | The parts of the system. At least ${one(['components'], 'minItems')}, at most ${LIMITS.components}. |`],
+    [
+      'docs/board-format.md',
+      `| \`text\` | The answer, ${one(['responses.items[].text'], 'minLength')} to ${one(['responses.items[].text'], 'maxLength')} characters. |`,
+    ],
+    ['docs/board-format.md', `this revision added or changed for the item. Up to ${one(['responses.items[].changed'], 'maxItems')}. |`],
+    ['docs/board-format.md', `The file is not JSON, is larger than ${grouped(LIMITS.fileBytes)} bytes, or is not an Anatomy board.`],
+    ['docs/board-format.md', `never a board that the indents would take over ${grouped(LIMITS.fileBytes)} bytes.`],
+    ['docs/board-format.md', `a patch of more than ${PATCH_LIMITS.ops} operations or ${grouped(PATCH_LIMITS.bytes)} bytes is refused.`],
+    ['docs/board-format.md', `It takes at most ${MAX_SHOW_IDS} IDs.`],
+    ['docs/authoring-guide.md', `Keep each \`label\` at most ${LIMITS.label} characters.`],
+    ['docs/authoring-guide.md', `| \`text\` | The answer, at most ${one(['responses.items[].text'], 'maxLength')} characters. |`],
+  ])('%s says: %s', (path, sentence) => {
+    expect(docs[path], path).toContain(sentence)
   })
 })
