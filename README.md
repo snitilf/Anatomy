@@ -29,12 +29,6 @@ Your agent does the thinking, and Anatomy shows it.
 
 1. Install the command, as the section "Install" of [the command](docs/command.md) says, then open a terminal in your project folder and run `anatomy`.
    Your project opens in your browser.
-
-   ```sh
-   npm install -g ./release/anatomy.tgz
-   ```
-
-   That line is the last of the install steps, which build the tarball first.
    If the project has no board yet, the page says so, and **Copy prompt** in the next step starts one.
    The command writes nothing into your project.
    Over ssh, no browser opens: the command prints an address, and you forward the port first with `ssh -L 4173:127.0.0.1:4173 <this host>` on your own computer.
