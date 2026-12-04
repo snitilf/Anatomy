@@ -297,6 +297,29 @@ test('1, 2, 3 and 4 jump to Parts, Connections, Open questions and Yours, and Es
   await expect(overview.getByRole('searchbox', { name: 'Filter' })).toHaveValue('2')
 })
 
+test('a jump by key right after a click is not undone when the double-click time ends', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 })
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  const row = rowOf(page, 'part:link-store')
+  await row.scrollIntoViewIfNeeded()
+  await overview.evaluate((el) => {
+    const row = el.querySelector('[data-row="part:link-store"]')!.getBoundingClientRect()
+    el.scrollTop += row.bottom - (el.getBoundingClientRect().bottom - 8)
+  })
+  await row.click()
+  await page.keyboard.press('3')
+  const top = () =>
+    overview
+      .locator('[data-section="open"]')
+      .evaluate((el) => Math.round(el.getBoundingClientRect().top - el.closest<HTMLElement>('[data-overview-page]')!.getBoundingClientRect().top))
+  await expect.poll(top).toBeLessThan(120)
+  // The click's own wait for a double click is over after this long.
+  for (let frame = 0; frame < 60; frame++) await nextFrame(page)
+  expect(await top()).toBeLessThan(120)
+})
+
 test('the marker of a group has its hue, and its head has the hue of the area on the map', async ({ page }) => {
   await open(page, EXAMPLES[0].file)
   const areas = await page

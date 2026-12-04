@@ -213,7 +213,12 @@ function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className,
     if (!picked) return
     // A key brings the panel into view at once. After a click the page waits out a double click, because a page that moves under the
     // pointer takes the second click away from the row.
-    const reveal = () => el.scrollIntoView({ block: 'nearest' })
+    // A reader who has moved the page since the click, with a jump key or the wheel, keeps that place.
+    const at = scroller.scrollTop
+    const reveal = () => {
+      if (Math.abs(scroller.scrollTop - at) > 1) return
+      el.scrollIntoView({ block: 'nearest' })
+    }
     if (byKey.current) reveal()
     else {
       const timer = window.setTimeout(reveal, DOUBLE_CLICK)
