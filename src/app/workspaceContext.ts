@@ -9,6 +9,8 @@ import type { Action } from './state'
 export type SaveState =
   | { kind: 'none' }
   | { kind: 'saving' }
+  /** The file lost the work of the page, and nothing writes it until the page changes or leaves. */
+  | { kind: 'unsaved' }
   | { kind: 'saved'; where: 'folder' | 'browser' }
   | { kind: 'error'; error: StorageError; startFailed?: true | undefined }
 
@@ -153,7 +155,7 @@ export function canRetrySave(save: SaveState): boolean {
  * saves anything, so only work the user made counts there.
  */
 export function unsavedWork(save: SaveState, layer: Layer | undefined): boolean {
-  if (save.kind === 'saving') return true
+  if (save.kind === 'saving' || save.kind === 'unsaved') return true
   if (save.kind !== 'error') return false
   return !save.startFailed || (layer !== undefined && hasUserWork(layer))
 }

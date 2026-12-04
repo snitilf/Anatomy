@@ -45,7 +45,7 @@ export function SaveStatus() {
   // One live region that stays mounted, so a screen reader hears the text arrive. It is empty, and takes no room, until a save is slow.
   return (
     <p className={styles.line} role="status" data-save-state={save.kind}>
-      {saving && slow ? 'Saving' : ''}
+      {save.kind === 'unsaved' ? 'Not saved' : saving && slow ? 'Saving' : ''}
     </p>
   )
 }

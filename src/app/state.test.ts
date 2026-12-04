@@ -489,7 +489,75 @@ describe('reducer: a layer that a save merged', () => {
     const state: AppState = { ...opened(), layer: { ...before, notes: [] }, history: { past: [before], future: [] } }
     const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: changed(state.layer!, noteOf('note-theirs', 'theirs')) })
     expect(texts(merged)).toEqual(['theirs'])
-    expect(merged.history).toEqual({ past: [], future: [] })
+    // The undo cannot be made without the note of the other window, so it changes nothing, and nothing is left to undo or redo.
+    const undone = reducer(merged, { type: 'undo' })
+    expect(undone.layer).toBe(merged.layer)
+    expect(undone.history).toEqual({ past: [], future: [] })
+    expect(reducer(undone, { type: 'redo' }).layer).toBe(merged.layer)
+  })
+
+  it('makes a step again for the work of another window only when it is undone or redone', () => {
+    let calls = 0
+    const counted: typeof merge = (...args) => {
+      calls++
+      return merge(...args)
+    }
+    const state = run(start(), ...Array.from({ length: 40 }, (_, i) => move(i + 1)), { type: 'undo' }, { type: 'undo' })
+    const first = reducer(state, { type: 'layerMerged', merge: counted, base: state.layer, theirs: changed(state.layer!, noteOf('note-one', 'one')) })
+    const second = reducer(first, { type: 'layerMerged', merge: counted, base: first.layer, theirs: changed(first.layer!, noteOf('note-two', 'two')) })
+    // At most the present is merged when the work comes in, not each of the 41 steps.
+    expect(calls).toBeLessThanOrEqual(2)
+    calls = 0
+    const undone = reducer(second, { type: 'undo' })
+    expect(calls).toBeLessThanOrEqual(2)
+    expect(undone.layer!.positions[card!.id]).toEqual({ x: 37, y: 0 })
+    expect(texts(undone)).toEqual(['v1', 'one', 'two'])
+    const redone = run(undone, { type: 'redo' }, { type: 'redo' }, { type: 'redo' })
+    expect(redone.layer!.positions[card!.id]).toEqual({ x: 40, y: 0 })
+    expect(texts(redone)).toEqual(['v1', 'one', 'two'])
+    // Every step down to the first keeps both notes, and the note of this page goes with the first undo of it.
+    const back = run(second, ...Array.from({ length: 41 }, () => ({ type: 'undo' }) as const))
+    expect(back.layer!.positions[card!.id]).toBeUndefined()
+    expect(texts(back)).toEqual(['one', 'two'])
+  })
+
+  it('does not bring back by undo a note of the other window that this page deleted since', () => {
+    const state = run(start(), move(10))
+    const first = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: changed(state.layer!, noteOf('note-one', 'one')) })
+    const deleted = run(first, { type: 'noteDeleted', id: 'note-one' }, move(20))
+    expect(texts(run(deleted, { type: 'undo' }))).toEqual(['v1'])
+    expect(texts(run(deleted, { type: 'undo' }, { type: 'undo' }))).toEqual(['v1', 'one'])
+    // Nor by redo.
+    expect(texts(run(first, { type: 'noteDeleted', id: 'note-one' }, { type: 'undo' }, { type: 'redo' }))).toEqual(['v1'])
+    // So it is when the oldest steps fall off the end of the history.
+    const full = run(start(), ...Array.from({ length: HISTORY_LIMIT }, (_, i) => move(i + 1)))
+    const merged = reducer(full, { type: 'layerMerged', merge, base: full.layer, theirs: changed(full.layer!, noteOf('note-one', 'one')) })
+    const after = run(merged, { type: 'noteDeleted', id: 'note-one' }, move(500))
+    expect(after.history.past).toHaveLength(HISTORY_LIMIT)
+    expect(texts(run(after, { type: 'undo' }))).toEqual(['v1'])
+    expect(texts(run(after, { type: 'undo' }, { type: 'undo' }))).toEqual(['v1', 'one'])
+    expect(texts(run(after, { type: 'undo' }, { type: 'undo' }, { type: 'undo' }))).toEqual(['v1', 'one'])
+  })
+
+  it('makes each step again for the work that came in after it, and for no work before it', () => {
+    const state = run(start(), move(10))
+    const first = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: changed(state.layer!, noteOf('note-one', 'one')) })
+    // A step taken after the first work came in already holds it.
+    const later = run(first, move(20), edit('note-one', 'one, edited here'))
+    const second = reducer(later, { type: 'layerMerged', merge, base: later.layer, theirs: changed(later.layer!, noteOf('note-two', 'two')) })
+    const undo = (times: number) => run(second, ...Array.from({ length: times }, () => ({ type: 'undo' }) as const))
+    // The edit of the note of the other window is this page's own step, so its undo brings back the words of that window.
+    expect(texts(undo(1))).toEqual(['v1', 'one', 'two'])
+    expect(undo(1).layer!.positions[card!.id]).toEqual({ x: 20, y: 0 })
+    expect(undo(2).layer!.positions[card!.id]).toEqual({ x: 10, y: 0 })
+    expect(texts(undo(2))).toEqual(['v1', 'one', 'two'])
+    expect(undo(3).layer!.positions[card!.id]).toBeUndefined()
+    expect(texts(undo(3))).toEqual(['v1', 'one', 'two'])
+    expect(texts(undo(4))).toEqual(['one', 'two'])
+    // A new step drops what could be redone, and with it the work that waited for those steps.
+    const fresh = run(second, { type: 'undo' }, { type: 'undo' }, add('note-cccccc', 'new'))
+    expect(fresh.history.future).toEqual([])
+    expect(texts(run(fresh, { type: 'undo' }))).toEqual(['v1', 'one', 'two'])
   })
 
   it('waits for its copies also when a new revision of the board opens', () => {

@@ -39,7 +39,7 @@ import type { mergeLayers } from '../layer/merge'
 import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
 import { share } from '../layer/share'
 import { emptyLayer, type Layer, type Mark, type Note, type Proposal, type Response, type Sent, type Target } from '../layer/model'
-import { carryOver, emptyHistory, remember, stepBack, stepForward, type History } from './history'
+import { carryOver, emptyHistory, mapSteps, remember, stepBack, stepForward, type History } from './history'
 
 /**
  * What is selected. A bundle is the set of connections between two blocks of the far view. It is keyed by its two ends
@@ -290,10 +290,7 @@ function takeMerged(state: AppState, { base, theirs, merge }: Extract<Action, { 
   if (shared === layer) return merged.keepsTheirs ? state : next
   next.layer = shared
   next.merged = shared
-  next.history = carryOver(state.history, (step) => {
-    const carried = merge(layer, shared, step)
-    return carried.ok ? carried.layer : undefined
-  })
+  next.history = carryOver(state.history, layer, shared, merge)
   return withValidSelection(next)
 }
 
@@ -380,7 +377,10 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'redo': {
       if (!state.layer) return state
       const step = action.type === 'undo' ? stepBack(state.history, state.layer) : stepForward(state.history, state.layer)
-      return step ? afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer) : state
+      if (!step) return state
+      // A step that cannot be made with the work of another window changes nothing, and leaves nothing to undo or redo.
+      if (step.layer === state.layer) return { ...state, history: step.history }
+      return afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer)
     }
     case 'noticeShown': {
       const others = action.also ? state.warnings.filter((w) => w.message !== action.message) : []
@@ -406,7 +406,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const board = state.board
       if (!state.layer || !board) return rest
       const clean = (l: Layer): Layer => ({ ...dropRemovedPlaces(l, board), reviewed: board })
-      return { ...rest, layer: clean(state.layer), history: { past: state.history.past.map(clean), future: state.history.future.map(clean) } }
+      return { ...rest, layer: clean(state.layer), history: mapSteps(state.history, clean) }
     }
     case 'revisionNoticeDismissed': {
       const { revisionNotice: _dropped, ...rest } = state
