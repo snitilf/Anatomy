@@ -123,3 +123,32 @@ describe('an editor on the map while another window writes the item', () => {
     expect(t.texts()).toEqual([])
   })
 })
+
+// Firefox and Safari on a Mac scroll on Home and End and leave the selection where it is, as a test page does.
+describe('Home and End in an editor on the map', () => {
+  const caret = (name: string) => {
+    const el = field(name) as HTMLTextAreaElement | HTMLInputElement
+    return [el.selectionStart, el.selectionEnd]
+  }
+
+  it.each([
+    ['sticky', 'Sticky note'],
+    ['part', 'Part name'],
+  ] as const)('end the selection of the words the %s editor opens with, so the next key adds to them', (kind, name) => {
+    open(kind)
+    expect(caret(name)).toEqual([0, 2])
+    fireEvent.keyDown(field(name), { key: 'End' })
+    expect(caret(name)).toEqual([2, 2])
+    fireEvent.keyDown(field(name), { key: 'Home', shiftKey: true })
+    expect(caret(name)).toEqual([2, 2])
+    ;(field(name) as HTMLInputElement).select()
+    fireEvent.keyDown(field(name), { key: 'Home' })
+    expect(caret(name)).toEqual([0, 0])
+  })
+
+  it('leaves a selection that Shift and End make longer', () => {
+    open('sticky')
+    fireEvent.keyDown(field('Sticky note'), { key: 'End', shiftKey: true })
+    expect(caret('Sticky note')).toEqual([0, 2])
+  })
+})
