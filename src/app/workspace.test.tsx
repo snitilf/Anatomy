@@ -1138,6 +1138,8 @@ describe('a layer file that somebody else writes', () => {
     act(() => dispatch(add('v1')))
     await waitFor(() => expect(mine(folder)).toEqual(['v1']))
     await saved()
+    // The save meets the words of the other window, not the watcher.
+    stopLooking(folder)
     addThere(folder, (layer) => ({ ...layer, notes: [noteOf('w', 'note-aaaaaa')] }))
     const gate = gated()
     const working = folder.write.bind(folder)
