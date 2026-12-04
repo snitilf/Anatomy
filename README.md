@@ -29,6 +29,16 @@ Your agent does the thinking, and Anatomy shows it.
 
 1. Install the command, as the section "Install" of [the command](docs/command.md) says, then open a terminal in your project folder and run `anatomy`.
    Your project opens in your browser.
+
+   ```sh
+   npm install -g ./release/anatomy.tgz
+   ```
+
+   That line is the last of the install steps, which build the tarball first.
+   If the project has no board yet, the page says so, and **Copy prompt** in the next step starts one.
+   The command writes nothing into your project.
+   Over ssh, no browser opens: the command prints an address, and you forward the port first with `ssh -L 4173:127.0.0.1:4173 <this host>` on your own computer.
+   Anatomy keeps its server files and safety copies of your notes in the app data folder, which [the command](docs/command.md#the-app-data-folder) names for your system.
 2. If you do not use the command, click **Open folder** and pick your project, or paste its path when your browser has no folder picker.
 3. Click **Copy prompt**.
    Anatomy writes these files into `.anatomy/` in your project:
@@ -193,8 +203,9 @@ Before you merge, run it locally: `npx playwright test e2e/performance.spec.ts -
 
 To cut a release, follow [the release checklist](docs/release-checklist.md).
 A tag that starts with `v` and matches `version` in `package.json` starts the release workflow.
-The workflow runs every gate and attaches a zip to the GitHub Release.
-The zip holds the built app, `serve.mjs` and `bridge.mjs` to run it with Node, and `README-run.txt`.
+The workflow runs every gate.
+The workflow builds a tarball, `anatomy-<version>.tgz`, for `npm install -g`, and attaches it and a zip to the GitHub Release.
+The zip holds the same folder: the built app, the server files to run it with `node serve.mjs`, `launch.mjs` for the command, and `README-run.txt`.
 
 <details>
 <summary>Stack</summary>

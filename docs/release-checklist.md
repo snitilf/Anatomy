@@ -2,7 +2,7 @@
 
 Tick every box before you tag a version.
 The automated checks cover almost everything.
-Four things need a person: the real folder picker, the folder bridge in a browser that CI does not run, the tab icon, and the zip on a computer that did not build it.
+Some things need a person: the real folder picker, the folder bridge in a browser that CI does not run, the tab icon, the zip on a computer that did not build it, and the `anatomy` command in a real terminal and browser.
 
 ## Gates
 
@@ -22,6 +22,38 @@ Four things need a person: the real folder picker, the folder bridge in a browse
   Open it in Chrome, and open each built-in example.
   The map shows, and the browser console has no error.
 - [ ] `README-run.txt` says what you just did.
+- [ ] `release/` also holds `anatomy-<version>.tgz` and `anatomy.tgz`, the same file under two names.
+
+## The command and the tarball
+
+Do this with the tarball that `node scripts/package-release.ts` just made.
+It needs Node.js 24 or later.
+
+- [ ] Install the tarball into a temporary prefix, so your own install stays as it is:
+
+  ```sh
+  npm install -g --prefix /tmp/anatomy-prefix ./release/anatomy.tgz
+  export PATH=/tmp/anatomy-prefix/bin:$PATH
+  anatomy --version
+  ```
+
+  It prints the version you are about to tag.
+- [ ] In a project folder that has a board, run `anatomy`.
+  The project opens in the browser with its map, and `anatomy status` says it runs.
+- [ ] In a project folder that has no board, run `anatomy`.
+  The page says "<folder> has no board yet", and the folder holds no new file until you click **Copy prompt**.
+- [ ] Run `anatomy` in two project folders.
+  Each opens in its own tab, each tab keeps its own folder after a reload, and the address is `http://127.0.0.1:4173` in both.
+- [ ] Open a project that 0.2.0 wrote, with `board.json`, `layer.json`, and `layer.backup.json`, and a browser that used 0.2.0 on `127.0.0.1:4173`.
+  The notes are the same, the saved boards are in the list, and the remembered folder reopens.
+  No file in the folder changes until you change something, and `layer.backup.json` is not written again.
+- [ ] Add a note in two windows on one folder, and then change the board file.
+  Both notes are in `layer.json`, or the note that did not fit is in `.anatomy/kept/`.
+- [ ] Run both move scripts, one for the bridge in Firefox and one for the picker in Chrome.
+  Every case says "kept".
+- [ ] `anatomy stop` stops the server.
+  Remove the prefix with `rm -rf /tmp/anatomy-prefix`.
+- [ ] `npm run dev` still opens the app on port 5173, and it writes no app data folder.
 
 ## The tab icon
 
@@ -83,5 +115,7 @@ git tag -a v<version> -m "Anatomy <version>"
 git push origin v<version>
 ```
 
-- [ ] The release workflow is green, and the release has the zip `anatomy-<version>.zip` and the notes.
+- [ ] The release workflow is green, and the release has the zip `anatomy-<version>.zip`, the tarball, and the notes.
 - [ ] Download that zip on another folder or computer, unzip it, run `node serve.mjs`, and open an example.
+- [ ] The release has `anatomy-<version>.tgz` and `anatomy.tgz` too.
+  Install the downloaded tarball, and run `anatomy --version`.
