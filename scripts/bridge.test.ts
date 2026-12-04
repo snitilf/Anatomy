@@ -24,12 +24,12 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createBridge, folderKey } from './release/bridge.mjs'
+import { createBridge, folderKey, LAYER_KEYS as BRIDGE_LAYER_KEYS } from './release/bridge.mjs'
 import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
 import { emptyLayer } from '../src/layer/model'
 import type { CopyFile } from '../src/workspace/folder'
-import { MAX_COPIES } from '../src/workspace/kept'
+import { LAYER_KEYS, MAX_COPIES } from '../src/workspace/kept'
 import { createMemoryFolder } from '../src/workspace/memoryFolder'
 
 // Lets a test make one step of a write fail, to prove what is left on disk.
@@ -1963,13 +1963,17 @@ describe('rule: the bridge makes room in the kept folder by the rule of the app'
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 
+  it('reads the same fields of a layer as the app', () => {
+    expect(BRIDGE_LAYER_KEYS).toEqual(LAYER_KEYS)
+  })
+
   it('removes the same copies as a folder of the app, on random folders of real layers', async () => {
     const outcomes: string[] = []
     for (let seed = 1; seed <= 12; seed++) {
       const random = randomOf(seed)
       const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!
       // A few values make copies that newer ones repeat, and many values make copies that each hold their own.
-      const pool = pick([2, 4, 400])
+      const pool = pick([2, 4, 1_000_000])
       const value = () => Math.floor(random() * pool)
       const layerText = (i: number) => {
         const text = pick([

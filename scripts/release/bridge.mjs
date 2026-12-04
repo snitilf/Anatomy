@@ -42,7 +42,29 @@ const COPY = /^copy\.([0-9a-f]{16})\.json$/
 const MAX_COPIES = 200
 /** The most bytes of a copy whose work is read when the kept folder is full. A larger copy stays, because it may hold anything. */
 const MAX_READ_BYTES = 8_000_000
-const WORK_LISTS = ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive']
+/** Every field of a layer of this format, as `LAYER_KEYS` in `src/workspace/kept.ts`. */
+export const LAYER_KEYS = [
+  'format',
+  'schemaVersion',
+  'boardId',
+  'positions',
+  'sizes',
+  'placed',
+  'notes',
+  'links',
+  'marks',
+  'proposals',
+  'reconnects',
+  'archive',
+  'answers',
+  'kept',
+  'sent',
+  'reviewed',
+  'laidOut',
+]
+const LAYER_LISTS = ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive', 'answers', 'kept']
+const LAYER_MAPS = ['positions', 'sizes', 'placed']
+const LAYER_SINGLE = ['sent', 'reviewed', 'laidOut']
 /** The file that makes the kept folder ignore itself. No request can name it. */
 const KEPT_IGNORE = { base: '.gitignore', text: '*\n' }
 const VERSION = /^[0-9a-f]{64}$/
@@ -335,9 +357,12 @@ async function writeWhole(dir, base, bytes, beforeRename) {
 const own = (value, field) => (typeof value === 'object' && value !== null && Object.hasOwn(value, field) ? value[field] : undefined)
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** A value as text, with the keys of each object in order, as in `src/workspace/kept.ts`. */
+const canonical = (value) => JSON.stringify(value, (_, v) => (isRecord(v) ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : 1))) : v))
+
 /**
- * The parts of the user's work in the text of a layer, as `workIn` in `src/workspace/kept.ts` reads them: each item by its ID, also
- * in the archive, each moved or resized card, and each kept answer. Undefined when the text is not a layer of that form.
+ * Each value of the user's work in the text of a layer, with its board and its field, as `workIn` in `src/workspace/kept.ts` reads
+ * them. Undefined when the text is not a layer of this format, of one board, with only the fields that this version knows.
  * @param {string} text
  * @returns {Set<string> | undefined}
  */
@@ -348,24 +373,22 @@ export function workIn(text) {
   } catch {
     return undefined
   }
-  if (!isRecord(layer)) return undefined
+  if (!isRecord(layer) || own(layer, 'format') !== 'anatomy-layer' || own(layer, 'schemaVersion') !== 2) return undefined
+  const boardId = own(layer, 'boardId')
+  if (typeof boardId !== 'string' || !Object.keys(layer).every((key) => LAYER_KEYS.includes(key))) return undefined
+  const board = JSON.stringify(boardId)
   const work = new Set()
-  const add = (part, id) => typeof id === 'string' && Boolean(work.add(`${part} ${id}`))
-  for (const name of WORK_LISTS) {
-    const list = own(layer, name) ?? []
+  for (const name of LAYER_LISTS) {
+    const list = Object.hasOwn(layer, name) ? layer[name] : []
     if (!Array.isArray(list)) return undefined
-    if (!list.every((entry) => add('item', own(name === 'archive' ? own(entry, 'item') : entry, 'id')))) return undefined
+    for (const entry of list) work.add(`${board} ${name} ${canonical(entry)}`)
   }
-  for (const [name, part] of [
-    ['positions', 'card at'],
-    ['sizes', 'card size'],
-  ]) {
-    const cards = own(layer, name) ?? {}
+  for (const name of LAYER_MAPS) {
+    const cards = Object.hasOwn(layer, name) ? layer[name] : {}
     if (!isRecord(cards)) return undefined
-    for (const id of Object.keys(cards)) add(part, id)
+    for (const [id, value] of Object.entries(cards)) work.add(`${board} ${name} ${JSON.stringify(id)} ${canonical(value)}`)
   }
-  const kept = own(layer, 'kept') ?? []
-  if (!Array.isArray(kept) || !kept.every((id) => add('kept', id))) return undefined
+  for (const name of LAYER_SINGLE) if (Object.hasOwn(layer, name)) work.add(`${board} ${name} ${canonical(layer[name])}`)
   return work
 }
 
@@ -389,13 +412,13 @@ export function copiesToRemove(copies) {
   return free.length < over ? undefined : free.slice(-over)
 }
 
-/** A copy in the kept folder as the rule of room sees it. A file that is not plain, or too large, or not a layer, may hold anything. */
+/** A copy in the kept folder as the rule of room sees it, with its time to the millisecond as a browser gives it. A file that is not plain, or too large, or not a layer, may hold anything. */
 async function lookAtCopy(dir, base) {
   const info = await lstatOrUndefined(join(dir, base))
   if (!info) return undefined
-  if (!isPlainFile(info) || info.size > MAX_READ_BYTES) return { base, time: info.mtimeMs, work: undefined }
+  if (!isPlainFile(info) || info.size > MAX_READ_BYTES) return { base, time: Math.floor(info.mtimeMs), work: undefined }
   const found = await readWhole(join(dir, base)).catch(() => undefined)
-  return { base, time: info.mtimeMs, work: found && workIn(found.bytes.toString('utf8')) }
+  return { base, time: Math.floor(info.mtimeMs), work: found && workIn(found.bytes.toString('utf8')) }
 }
 
 /**
