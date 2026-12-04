@@ -225,7 +225,7 @@ export async function makeCopyRoom(name: FileName, keptFiles: string[], files: K
       try {
         found = await files.open(file)
       } catch {
-        // It is there and may hold anything. With no time of its own it is the oldest, which only a copy that can go needs.
+        // It is there and may hold anything. With no time of its own it counts as the oldest.
         return [{ file, time: -Infinity, work: undefined }]
       }
       if (!found) {
