@@ -2,6 +2,7 @@ import type { Board } from '../board/schema'
 import { hasUserWork, type Layer } from '../layer/model'
 import { readLayer } from '../layer/upgrade'
 import type { SafetyCopies, SafetyCopy } from '../workspace/folder'
+import { initialState, reducer } from './state'
 
 /*
  * The offer of the notes in a safety copy, for a board that opens with no work of the user (ADR 0013). The server keeps the copies.
@@ -22,6 +23,7 @@ export function offerOrder(copies: readonly SafetyCopy[]): SafetyCopy[] {
 const hidden = (code: number) =>
   code <= 0x1f ||
   (code >= 0x7f && code <= 0x9f) ||
+  code === 0x061c ||
   code === 0x200e ||
   code === 0x200f ||
   (code >= 0x202a && code <= 0x202e) ||
@@ -63,6 +65,14 @@ export async function findOffer(copies: SafetyCopies, board: Board): Promise<{ c
     if (read.ok && read.layer.boardId === board.id && hasUserWork(read.layer)) return { copy, layer: read.layer }
   }
   return undefined
+}
+
+/**
+ * The layer of a copy as it would be if it had been the folder's layer.json when the board opened: the agent's answers in
+ * this revision go next to the items, and the places and the revision the reader last reviewed are carried to this board.
+ */
+export function restoredLayer(copy: Layer, board: Board, now: Date): Layer {
+  return reducer(initialState, { type: 'boardOpened', board, layer: copy, warnings: [], now }).layer ?? copy
 }
 
 /** The part of `sessionStorage` that this needs. */

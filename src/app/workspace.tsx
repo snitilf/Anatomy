@@ -530,12 +530,14 @@ export function WorkspaceProvider({
   /**
    * Offers the notes of a safety copy once, for a board that opened in a folder of the bridge with no work of the user (ADR 0013).
    * The offer goes when anything else opens, and when the user starts work first: a board with notes never shows one.
-   * Its action merges the copy into the open layer, which the next save writes, so nothing that is there is replaced.
+   * Its action merges the copy into the open layer, which the next save writes, so nothing that is there is replaced. The base of
+   * the merge is the layer the board opened with, so what the user did not change since comes from the copy, places included.
    */
   const offerCopies = useCallback(
     (target: Folder, opened: Board, sink: Sink, gen: number) => {
       const { copies } = target
-      if (!copies) return
+      const base = appStore.getState().layer
+      if (!copies || !base) return
       const where = target.key ?? target.path ?? target.name
       const tab = tabStore()
       const current = () => gen === generation.current && sinkRef.current === sink && appStore.getState().board?.id === opened.id
@@ -564,8 +566,16 @@ export function WorkspaceProvider({
             label,
             run: () => {
               dispatch({ type: 'dismissWarnings', message })
-              if (sinkRef.current !== sink || appStore.getState().board?.id !== opened.id) return
-              dispatch({ type: 'layerMerged', base: undefined, theirs: found.layer, merge: code.mergeLayers })
+              const { board } = appStore.getState()
+              if (sinkRef.current !== sink || board?.id !== opened.id) return
+              const theirs = offers.restoredLayer(found.layer, board, new Date())
+              dispatch({ type: 'layerMerged', base, theirs, merge: code.mergeLayers })
+              // A copy that could not be merged is kept as a file by the next save, which a layer with no change would not start.
+              const after = appStore.getState()
+              if (after.board && after.layer && after.toKeep?.length) {
+                scheduledRef.current = { sink, board: after.board, json: JSON.stringify(after.layer) }
+                queueRef.current?.schedule({ sink, board: after.board, layer: after.layer, toKeep: after.toKeep })
+              }
             },
             dismissed: () => offers.rememberDismissed(tab, opened.id, where),
           },
@@ -788,7 +798,8 @@ export function WorkspaceProvider({
       found.notices.forEach(alsoNotice)
       watch(file.stamp)
       refreshAgentFiles(target, code)
-      offerCopies(target, parsed.board, sinkRef.current, gen)
+      // A layer.json that cannot be read is not replaced, so notes brought back could not be saved.
+      if (!found.state.blocked) offerCopies(target, parsed.board, sinkRef.current, gen)
     },
     [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, offerCopies, refreshRecent, saveLog, stopWatch, switchSink, takeIn],
   )

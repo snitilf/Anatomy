@@ -322,6 +322,11 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
       if (!boardIdSchema.safeParse(board).success || !COPY_ID.test(id)) return undefined
       const res = await askCopies('copy', { board, id })
       if (!res.ok) return undefined
+      // A copy that says it is over the limit is not read at all.
+      if (Number(res.headers.get('Content-Length')) > readLimit(FILES.layer)) {
+        await res.body?.cancel().catch(() => undefined)
+        return undefined
+      }
       const bytes = await res.arrayBuffer()
       return bytes.byteLength > readLimit(FILES.layer) ? undefined : new TextDecoder().decode(bytes)
     },
