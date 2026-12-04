@@ -192,6 +192,44 @@ test('a double click on a row below an open row opens that row on the map, thoug
   await expect(page.locator('.react-flow__node-card[data-id="link-store"]')).toHaveClass(/selected/)
 })
 
+test('a second click that lands on another row, because the page moved between the two, still opens the first row on the map', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  const row = rowOf(page, 'part:web-form')
+  await row.scrollIntoViewIfNeeded()
+  const box = (await row.boundingBox())!
+  const x = box.x + 40
+  const y = box.y + box.height / 2
+  await page.mouse.click(x, y)
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
+  // Only the reading position changes here, so no other rule of the page can hide a missing one.
+  await overview.evaluate((el) => el.scrollBy(0, 120))
+  await page.mouse.click(x, y, { clickCount: 2 })
+  await expect(overview).toHaveCount(0)
+  await expect(page.locator('.react-flow__node-card[data-id="web-form"]')).toHaveClass(/selected/)
+})
+
+test('after a click near the bottom of the window the page stands still while a double click is still possible', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 560 })
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  const row = rowOf(page, 'part:link-store')
+  await row.scrollIntoViewIfNeeded()
+  await overview.evaluate((el) => {
+    const row = el.querySelector('[data-row="part:link-store"]')!.getBoundingClientRect()
+    el.scrollTop += row.bottom - (el.getBoundingClientRect().bottom - 8)
+  })
+  const box = (await row.boundingBox())!
+  await page.mouse.click(box.x + 40, box.y + box.height / 2)
+  await expect(overview.locator('[data-detail]')).toHaveCount(1)
+  for (let frame = 0; frame < 4; frame++) await nextFrame(page)
+  expect((await row.boundingBox())!.y).toBeCloseTo(box.y, 0)
+  await expect(overview.locator('[data-detail]')).toBeInViewport({ ratio: 1 })
+})
+
 test('Enter on a row opens the map with that part selected', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
@@ -369,6 +407,58 @@ test('the left list lights the section in view as the page scrolls, and a click 
   // The section holds its mark through the jump, until the reader scrolls.
   for (let frame = 0; frame < 12; frame++) await nextFrame(page)
   await expect(lit(page)).toHaveAttribute('data-rail', 'parts')
+})
+
+test('a section is lit once its heading has passed the line near the top, and not before', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await open(page, 'e2e/fixtures/sixty-parts.board.json')
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  await expect(overview.locator('[data-row^="part:"]').first()).toBeVisible()
+  const place = (top: number) =>
+    overview.evaluate((el, top) => {
+      const h = el.querySelector('[data-section="connections"]')!.getBoundingClientRect().top - el.getBoundingClientRect().top
+      el.scrollTop += h - top
+    }, top)
+  await place(400)
+  // The mark follows the scroll a frame or two later, so the frames pass before it is read.
+  for (let frame = 0; frame < 6; frame++) await nextFrame(page)
+  await expect(lit(page)).toHaveAttribute('data-rail', 'parts')
+  await place(60)
+  // The end of the page cannot bring the heading higher, and the line moves down there, so a later section may be the lit one.
+  await expect.poll(async () => await lit(page).getAttribute('data-rail')).not.toBe('parts')
+})
+
+test('a jump to a section lights only that section on the way, not each one it passes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await open(page, 'e2e/fixtures/sixty-parts.board.json')
+  await tab(page, 'Overview').click()
+  const overview = page.getByTestId('overview')
+  await expect(overview.locator('[data-row^="part:"]').first()).toBeVisible()
+  await overview.evaluate((el) => el.scrollTo({ top: 0 }))
+  await expect(lit(page)).toHaveCount(1)
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __seen: string[] }).__seen = seen
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const el = r.target as HTMLElement
+        if (el.getAttribute('aria-current')) seen.push(el.dataset['rail'] ?? '')
+      }
+    }).observe(document.querySelector('nav[aria-label="Overview"]')!, { attributes: true, subtree: true, attributeFilter: ['aria-current'] })
+  })
+  await railItem(page, 'connections').click()
+  // The scroll is smooth: wait until the page has stood still for ten frames.
+  await overview.evaluate(async (el) => {
+    let still = 0
+    let last = -1
+    while (still < 10) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      still = el.scrollTop === last ? still + 1 : 0
+      last = el.scrollTop
+    }
+  })
+  expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen)).toEqual(['connections'])
 })
 
 test('every part of a long board is in the page, so find in page reaches it, and the rows have one Tab stop', async ({ page }) => {
