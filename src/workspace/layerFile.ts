@@ -206,11 +206,11 @@ async function keep(folder: Folder, text: string): Promise<CopyFile> {
   return name
 }
 
-/** Keeps a copy of each layer that the page could not merge, and says so. */
-export async function keepLayers(folder: Folder, layers: readonly Layer[], say: Say): Promise<void> {
+/** Keeps a copy of each layer that the page could not merge, and says so, by default as the layer of another window. */
+export async function keepLayers(folder: Folder, layers: readonly Layer[], say: Say, notice: (copy: CopyFile) => string = SAY.conflict): Promise<void> {
   for (const layer of layers) {
     try {
-      say(SAY.conflict(await keep(folder, serializeLayer(layer))))
+      say(notice(await keep(folder, serializeLayer(layer))))
     } catch (error) {
       throw inFolder(error)
     }

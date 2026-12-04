@@ -4,10 +4,24 @@ import { IDBFactory } from 'fake-indexeddb'
 import { createHash } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
+import { parseBoard } from '../board/validate'
+import { layoutStamp } from '../layer/fingerprint'
 import { mergeLayers } from '../layer/merge'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
-import { copyFile, FILES, parkedFile, versionOfText, type FileName, type FileVersion, type Folder, type FolderAccess } from '../workspace/folder'
+import {
+  browserFolder,
+  copyFile,
+  FILES,
+  parkedFile,
+  versionOfText,
+  type FileName,
+  type DirectoryHandle,
+  type FileVersion,
+  type Folder,
+  type FolderAccess,
+  type SafetyCopy,
+} from '../workspace/folder'
 import type { BridgeEvents } from '../workspace/bridge'
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
 import { folderKey, windowSaves } from '../workspace/saveLog'
@@ -64,6 +78,56 @@ function app(access: ReturnType<typeof memoryFolderAccess>) {
       </WorkspaceProvider>
     </AppStoreProvider>,
   )
+}
+
+/** A folder in memory as the browser hands it over, with these files and folders in it. */
+function directory(name: string, files: Record<string, string> = {}, dirs: Record<string, DirectoryHandle> = {}): DirectoryHandle {
+  const texts = new Map(Object.entries(files))
+  const children = new Map(Object.entries(dirs))
+  const missing = () => new DOMException('Missing', 'NotFoundError')
+  return {
+    kind: 'directory',
+    name,
+    async getDirectoryHandle(child, options) {
+      let found = children.get(child)
+      if (!found) {
+        if (!options?.create) throw missing()
+        found = directory(child)
+        children.set(child, found)
+      }
+      return found
+    },
+    async getFileHandle(file, options) {
+      if (!texts.has(file)) {
+        if (!options?.create) throw missing()
+        // As in the browser, opening a new file for a write creates it empty.
+        texts.set(file, '')
+      }
+      return {
+        getFile: async () => {
+          const text = texts.get(file)
+          if (text === undefined) throw missing()
+          return new File([text], file, { lastModified: 1 })
+        },
+        createWritable: async () => {
+          let text = ''
+          return {
+            write: async (data: string) => void (text += data),
+            close: async () => void texts.set(file, text),
+            abort: async () => undefined,
+          }
+        },
+      }
+    },
+    async removeEntry(file) {
+      if (!texts.delete(file)) throw missing()
+    },
+    async *keys() {
+      yield* [...children.keys(), ...texts.keys()]
+    },
+    queryPermission: async () => 'granted',
+    requestPermission: async () => 'granted',
+  }
 }
 
 const layerOf = (folder: ReturnType<typeof repo>) => JSON.parse(folder.files.get(FILES.layer)?.text ?? 'null') as { notes: { text: string }[] } | null
@@ -1952,5 +2016,258 @@ describe('a layer file that somebody else writes', () => {
       expect(question()).toBeNull()
       expect(onPage('Only here')).not.toBeNull()
     })
+  })
+})
+
+describe('notes from a safety copy', () => {
+  const boardId = (JSON.parse(refundRaw) as { id: string }).id
+  const at = '2026-01-01T00:00:00.000Z'
+  const noteOf = (text: string, id: string) =>
+    ({ id, kind: 'note', text, target: { type: 'board' }, targetFingerprint: 'x', createdAt: at, updatedAt: at }) as const
+  const withNotes = (...notes: ReturnType<typeof noteOf>[]): Layer => ({ ...emptyLayer(boardId), notes })
+  const onPage = (text: string) => within(panel().getByRole('region', { name: 'Notes' })).queryByText(text)
+  const saved = () => waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
+  const mine = (folder: ReturnType<typeof repo>) => layerOf(folder)?.notes.map((n) => n.text)
+  const here = { id: 'a'.repeat(32), folder: '/home/me/shop', here: true, savedAt: new Date('2026-01-02T10:00:00Z'), items: 1 }
+  const there = { id: 'b'.repeat(32), folder: '/home/me/shop-main', here: false, savedAt: new Date('2026-01-03T10:00:00Z'), items: 1 }
+  const C1 = `Notes for this board were found in Anatomy's safety copies, from ${here.savedAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`
+  const C2 = 'Notes for this board exist in another folder: /home/me/shop-main.'
+
+  beforeEach(() => {
+    sessionStorage.clear()
+  })
+
+  /** A folder of the bridge, whose server keeps these copies. */
+  function withCopies(listed: SafetyCopy[], texts: Record<string, string>, files?: Record<string, string>) {
+    const folder = repo(files)
+    const copies = {
+      list: vi.fn(async (_board: string) => listed),
+      read: vi.fn(async (_board: string, id: string) => texts[id]),
+    }
+    return Object.assign(folder, { copies })
+  }
+
+  async function page(folder: ReturnType<typeof repo>) {
+    const access = memoryFolderAccess(folder)
+    const view = app(access)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await opened()
+    return { access, view }
+  }
+
+  it('offers the notes of a copy of this folder, and brings them back into the layer with one click', async () => {
+    const folder = withCopies([here], { [here.id]: serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01'))) })
+    await page(folder)
+    const notice = await screen.findByRole('status', { name: 'Notice' })
+    expect(notice).toHaveTextContent(C1)
+    expect(folder.copies.list).toHaveBeenCalledWith(boardId)
+    fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
+    await waitFor(() => expect(onPage('Kept by the server')).not.toBeNull())
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept by the server']))
+    await saved()
+    expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
+  })
+
+  it('offers the notes of another folder when this one has none, and copies them here', async () => {
+    const folder = withCopies([there], { [there.id]: serializeLayer(withNotes(noteOf('From the main checkout', 'note-main01'))) })
+    await page(folder)
+    const notice = await screen.findByRole('status', { name: 'Notice' })
+    expect(notice).toHaveTextContent(C2)
+    fireEvent.click(within(notice).getByRole('button', { name: 'Copy them here' }))
+    await waitFor(() => expect(mine(folder)).toEqual(['From the main checkout']))
+  })
+
+  it('merges, so a note written while the offer waits stays next to the notes of the copy', async () => {
+    const folder = withCopies([here], { [here.id]: serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01'))) })
+    await page(folder)
+    const notice = await screen.findByRole('status', { name: 'Notice' })
+    await addNote('Written after the open')
+    await waitFor(() => expect(mine(folder)).toEqual(['Written after the open']))
+    fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
+    await waitFor(() => expect(mine(folder)?.sort()).toEqual(['Kept by the server', 'Written after the open']))
+  })
+
+  it('asks for no copies and offers none when the layer already holds work of the user', async () => {
+    const layer = serializeLayer(withNotes(noteOf('Already here', 'note-here01')))
+    const folder = withCopies(
+      [here],
+      { [here.id]: serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01'))) },
+      {
+        [FILES.board]: refundRaw,
+        [FILES.layer]: layer,
+      },
+    )
+    await page(folder)
+    await saved()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(folder.copies.list).not.toHaveBeenCalled()
+    expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
+  })
+
+  it('offers nothing when the user writes a note while the copies are read', async () => {
+    const gate = gated()
+    const folder = withCopies([here], {})
+    folder.copies.read.mockImplementation(async () => {
+      await gate.promise
+      return serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01')))
+    })
+    await page(folder)
+    await waitFor(() => expect(folder.copies.read).toHaveBeenCalled())
+    await addNote('Written first')
+    await act(async () => gate.resolve())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
+  })
+
+  it('does not offer a copy that is not valid for the board', async () => {
+    const otherLayer = { ...withNotes(noteOf('Of another board', 'note-other1')), boardId: 'other-board' }
+    const folder = withCopies([here], { [here.id]: serializeLayer(otherLayer) })
+    await page(folder)
+    await waitFor(() => expect(folder.copies.read).toHaveBeenCalled())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
+  })
+
+  it('keeps a dismissed offer away for this board and folder in this tab', async () => {
+    const folder = withCopies([here], { [here.id]: serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01'))) })
+    const { access, view } = await page(folder)
+    const notice = await screen.findByRole('status', { name: 'Notice' })
+    fireEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
+    view.unmount()
+
+    // The page opens the folder again, as after a reload.
+    app(access)
+    await opened()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
+    expect(screen.queryByText('Kept by the server')).toBeNull()
+  })
+
+  it('offers again after a reload that left the offer standing', async () => {
+    const folder = withCopies([here], { [here.id]: serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01'))) })
+    const { access, view } = await page(folder)
+    await screen.findByRole('status', { name: 'Notice' })
+    view.unmount()
+    app(access)
+    await opened()
+    expect(await screen.findByRole('status', { name: 'Notice' })).toHaveTextContent(C1)
+  })
+
+  it('brings back the places, the revision the reader last reviewed and the answers of the agent with the notes', async () => {
+    // The copy was made on revision 1. Revision 2 has a new title and answers the note.
+    const board = (text: string) => {
+      const parsed = parseBoard(text)
+      if (!parsed.ok) throw new Error('The fixture board is not valid.')
+      return parsed.board
+    }
+    const before = board(refundRaw)
+    const now = board(
+      JSON.stringify({
+        ...before,
+        revision: 2,
+        title: 'Refund approval, revision 2',
+        responses: { respondsTo: 'feedback-1', items: [{ feedbackId: 'note-kept01', status: 'answered', text: 'It waits a day.' }] },
+      }),
+    )
+    const part = before.components[0]!.id
+    const copy: Layer = {
+      ...withNotes(noteOf('Kept by the server', 'note-kept01')),
+      positions: { [part]: { x: 1234, y: 567 } },
+      placed: { [part]: { x: 1234, y: 567, width: 240, height: 120 } },
+      laidOut: layoutStamp(now),
+      reviewed: before,
+    }
+    const folder = withCopies([here], { [here.id]: serializeLayer(copy) }, { [FILES.board]: JSON.stringify(now) })
+    const access = memoryFolderAccess(folder)
+    app(access)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+    await within(await screen.findByTestId('inspector')).findByRole('heading', { name: now.title })
+    const notice = await screen.findByRole('status', { name: 'Notice' })
+    fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept by the server']))
+    const written = JSON.parse(folder.files.get(FILES.layer)!.text) as Layer
+    expect(written.positions[part]).toEqual({ x: 1234, y: 567 })
+    expect(written.placed?.[part]).toEqual({ x: 1234, y: 567, width: 240, height: 120 })
+    expect(written.reviewed?.revision).toBe(1)
+    expect(written.answers).toEqual([{ id: 'note-kept01', response: { respondsTo: 'feedback-1', status: 'answered', text: 'It waits a day.', changed: [] } }])
+  })
+
+  it('keeps the copy in a file, and says so, when it cannot be merged into the open layer', async () => {
+    const full = withNotes(...Array.from({ length: 500 }, (_, n) => noteOf(`Kept ${n}`, `note-kept${String(n).padStart(3, '0')}`)))
+    const folder = withCopies([here], { [here.id]: serializeLayer(full) })
+    await page(folder)
+    const notice = await screen.findByRole('status', { name: 'Notice' })
+    await addNote('Written after the open')
+    await waitFor(() => expect(mine(folder)).toEqual(['Written after the open']))
+    fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
+    const kept = await waitFor(() => {
+      const found = [...folder.files.keys()].filter((name) => name.startsWith('kept/copy.'))
+      expect(found).toHaveLength(1)
+      return found[0]!
+    })
+    expect(await screen.findByText(`Not all notes from the safety copy could be brought back. The copy is kept as ${kept}.`)).toBeInTheDocument()
+    expect(screen.queryByText(/Another window changed the same notes/)).toBeNull()
+    expect((JSON.parse(folder.files.get(kept as FileName)!.text) as Layer).notes).toHaveLength(500)
+    expect(mine(folder)).toEqual(['Written after the open'])
+  })
+
+  it('shows what changed since the revision the copy last reviewed, with no reload', async () => {
+    // The copy was last reviewed at revision 1. Revision 2 adds a part.
+    const parsed = parseBoard(refundRaw)
+    if (!parsed.ok) throw new Error('The fixture board is not valid.')
+    const before = parsed.board
+    const added = { ...before.components[0]!, id: 'audit-log', label: 'Audit log' }
+    const now = { ...before, revision: 2, components: [...before.components, added] }
+    const copy: Layer = { ...withNotes(noteOf('Kept by the server', 'note-kept01')), reviewed: before }
+    const folder = withCopies([here], { [here.id]: serializeLayer(copy) }, { [FILES.board]: JSON.stringify(now) })
+    await page(folder)
+    const notice = await screen.findByRole('status', { name: 'Notice' })
+    expect(screen.queryByRole('status', { name: 'Revision update' })).toBeNull()
+    fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
+    expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/1 new part/)
+    await waitFor(() => expect(mine(folder)).toEqual(['Kept by the server']))
+    expect((JSON.parse(folder.files.get(FILES.layer)!.text) as Layer).reviewed?.revision).toBe(1)
+  })
+
+  it('asks for no copies when layer.json cannot be read, since nothing could be saved', async () => {
+    const folder = withCopies(
+      [here],
+      { [here.id]: serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01'))) },
+      {
+        [FILES.board]: refundRaw,
+        [FILES.layer]: 'x'.repeat(17_000_000),
+      },
+    )
+    await page(folder)
+    expect(await screen.findByText('Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.')).toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(folder.copies.list).not.toHaveBeenCalled()
+    expect(screen.queryByText(C1)).toBeNull()
+  })
+
+  it('sends no request for a folder that the user picked in the browser', async () => {
+    const fetching = vi.spyOn(globalThis, 'fetch')
+    try {
+      const folder = browserFolder(directory('shop', {}, { '.anatomy': directory('.anatomy', { [FILES.board]: refundRaw }) }))
+      expect(folder.copies).toBeUndefined()
+      app(memoryFolderAccess(folder))
+      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
+      await opened()
+      await addNote('Only in the folder')
+      await saved()
+      expect(fetching).not.toHaveBeenCalled()
+      expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
+    } finally {
+      fetching.mockRestore()
+    }
+  })
+
+  it('asks for nothing in a folder of the browser, which has no safety copies', async () => {
+    const folder = repo()
+    await page(folder)
+    await saved()
+    expect('copies' in folder).toBe(false)
+    expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
   })
 })

@@ -60,6 +60,16 @@ export type BoardProblemNotice =
   /** The file is valid, but its revision (`found`) is not higher than the one open. */
   | { kind: 'not-rising'; found: number }
 
+/** What a notice offers besides Dismiss. `dismissed` runs when the user dismisses the notice instead. */
+export interface NoticeAction {
+  label: string
+  run: () => void
+  dismissed?: () => void
+}
+
+/** A line of the notices: a warning of the board, or a message of the app, which may offer one action. */
+export type Notice = BoardProblem & { action?: NoticeAction }
+
 export interface AppState {
   board?: Board
   layer?: Layer
@@ -73,7 +83,7 @@ export interface AppState {
   previousBoard?: Board
   /** What the latest re-import added, removed, and changed. */
   changes?: ReturnType<typeof diffBoards>
-  warnings: BoardProblem[]
+  warnings: Notice[]
   openErrors?: { fileName: string; errors: BoardProblem[]; omitted?: number }
   selection?: Selection
   /** The revision had no room for a new part in its group, so the layout was tidied. One undo puts the still layout back. */
@@ -130,10 +140,15 @@ export type Action =
     }
   | { type: 'closed' }
   /** `also` leaves the notices that are shown. Without it they go. */
-  | { type: 'noticeShown'; message: string; also?: boolean }
+  | { type: 'noticeShown'; message: string; also?: boolean; action?: NoticeAction }
   /** A save met the layer of another window. `base` is what the page handed to the save, and `theirs` is what the save wrote.
    * `merge` is the merge, which loads with the first folder. */
   | { type: 'layerMerged'; base: Layer | undefined; theirs: Layer; merge: typeof mergeLayers }
+  /**
+   * The notes of a safety copy come back. `copy` is the layer the server kept, and `base` is the layer the board opened with.
+   * `merge` is the merge, which loads with the first folder.
+   */
+  | { type: 'copyRestored'; base: Layer; copy: Layer; merge: typeof mergeLayers; now: Date }
   /** The user's words are about to replace some of another window, so the layer as it is goes to the copies. */
   | { type: 'presentKept' }
   /** These layers are copies on the disk now. */
@@ -282,6 +297,28 @@ function takeMerged(state: AppState, { base, theirs, merge }: Extract<Action, { 
   return withValidSelection(next)
 }
 
+/**
+ * The copy opens on the board as layer.json would have: the agent's answers in this revision go next to the items, and its
+ * places and the revision the reader last reviewed are carried to this board. It is then merged like the layer of another
+ * window, so what the user did not change since the board opened comes from the copy. Not a step of undo.
+ */
+function takeRestored(state: AppState, { base, copy, merge, now }: Extract<Action, { type: 'copyRestored' }>): AppState {
+  const { board } = state
+  if (!board || copy.boardId !== board.id) return state
+  const opened = reducer(initialState, { type: 'boardOpened', board, layer: copy, warnings: [], now })
+  if (!opened.layer) return state
+  const next = takeMerged(state, { type: 'layerMerged', base, theirs: opened.layer, merge })
+  // The revision the reader last reviewed came with the copy, so the changes since it show now, as they would on an open.
+  const reviewed = opened.layer.reviewed
+  if (next === state || !reviewed || !next.layer?.reviewed || share(reviewed, next.layer.reviewed) !== reviewed) return next
+  const out: AppState = { ...next }
+  for (const key of ['changes', 'previousBoard', 'revisionNotice'] as const) delete out[key]
+  if (opened.changes) out.changes = opened.changes
+  if (opened.previousBoard) out.previousBoard = opened.previousBoard
+  if (opened.revisionNotice) out.revisionNotice = opened.revisionNotice
+  return out
+}
+
 export function reducer(state: AppState, action: Action): AppState {
   if (isLayerAction(action)) return edit(state, action)
   switch (action.type) {
@@ -347,10 +384,13 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'noticeShown': {
       const others = action.also ? state.warnings.filter((w) => w.message !== action.message) : []
-      return { ...state, warnings: [...others, { path: '', message: action.message }] }
+      const shown: Notice = action.action ? { path: '', message: action.message, action: action.action } : { path: '', message: action.message }
+      return { ...state, warnings: [...others, shown] }
     }
     case 'layerMerged':
       return takeMerged(state, action)
+    case 'copyRestored':
+      return takeRestored(state, action)
     case 'presentKept':
       return state.layer ? { ...state, toKeep: [...(state.toKeep ?? []), state.layer] } : state
     case 'copiesKept': {

@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import type { BoardProblem } from '../board/validate'
 import { Notices } from './Notices'
 import { AppStoreContext, createAppStore } from './store'
@@ -46,5 +46,44 @@ describe('the board error notice', () => {
     const panel = shown([problem(0)])
     expect(panel.querySelectorAll('wbr').length).toBe(2)
     expect(panel.querySelector('h2')?.textContent).toBe('shop/.anatomy/board.json was not opened')
+  })
+})
+
+describe('a notice with an action', () => {
+  function withAction() {
+    const api = createAppStore()
+    const run = vi.fn()
+    const dismissed = vi.fn()
+    api.dispatch({ type: 'noticeShown', message: 'The first notice.' })
+    api.dispatch({ type: 'noticeShown', message: 'Notes were found.', also: true, action: { label: 'Bring them back', run, dismissed } })
+    render(
+      <AppStoreContext.Provider value={api}>
+        <Notices />
+      </AppStoreContext.Provider>,
+    )
+    return { api, run, dismissed, panel: screen.getByRole('status', { name: 'Notice' }) }
+  }
+
+  it('shows the action beside its own message only', () => {
+    const { panel } = withAction()
+    const items = within(panel).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(within(items[0]!).queryByRole('button')).toBeNull()
+    expect(within(items[1]!).getByRole('button', { name: 'Bring them back' })).toBeTruthy()
+  })
+
+  it('runs the action on a click', () => {
+    const { run, dismissed } = withAction()
+    fireEvent.click(screen.getByRole('button', { name: 'Bring them back' }))
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(dismissed).not.toHaveBeenCalled()
+  })
+
+  it('tells the action when the notice is dismissed', () => {
+    const { api, run, dismissed } = withAction()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(dismissed).toHaveBeenCalledTimes(1)
+    expect(run).not.toHaveBeenCalled()
+    expect(api.store.getState().warnings).toEqual([])
   })
 })
