@@ -165,6 +165,7 @@ Labels keep off every card, every line, and every other label.
 A label that has no place on one line tries two lines.
 A label sits on its line, near the middle of a run where it can.
 It moves along a long run, and only then beside a run, when the line has no free stretch that keeps the label shown down to about 55% zoom.
+A label moves from beside its line onto it only at the same width or narrower, so the labels placed after it keep their room.
 
 While the user drags or resizes a card, the app redraws only the connections of that card, as plain elbows with no labels.
 After the drop, one full layout pass routes the connections and places the labels.

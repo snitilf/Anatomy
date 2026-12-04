@@ -6,7 +6,7 @@
         "agent-uses-kit": "90aedb78e5c0",
         "kit-writes-board": "10f87a254283",
         "workspace-writes-kit": "11ef53930a04",
-        "board-to-workspace": "672ad9bd6238",
+        "board-to-workspace": "c40090aaf952",
         "file-to-validator": "4095cd3255c8",
         "validator-to-canvas": "be93264dd395",
         "validator-to-overview": "b1d29a58d7b2",
@@ -23,11 +23,10 @@
       "groups": "395c9b251046",
       "ends": "c361d6939744",
       "solved": "07c1e20c7007",
-      "noRoom": "81abab8fde15"
+      "noRoom": "75174e2a32c6"
     },
     "movedOnce": {
       "edges": {
-        "board-to-workspace": "672ad9bd6238",
         "file-to-validator": "4095cd3255c8",
         "validator-to-canvas": "be93264dd395",
         "validator-to-overview": "b1d29a58d7b2",
@@ -37,10 +36,11 @@
         "send-reads-layer": "e22179752c27",
         "review-answers": "41ebc3d7a983",
         "overview-opens-canvas": "6d4909257233",
-        "agent-writes-file": "c1c81cd40a73",
+        "agent-writes-file": "eb6afb511dc6",
         "agent-uses-kit": "26b193b445d0",
         "kit-writes-board": "96a270fc05e4",
         "workspace-writes-kit": "e9870926d05f",
+        "board-to-workspace": "a23fabdeb09d",
         "send-writes-feedback": "dfed913f6d6e",
         "agent-reads-feedback": "1b228527454f",
         "validator-to-review": "01a4ade6eec2"
@@ -48,7 +48,7 @@
       "groups": "4ffffde1b771",
       "ends": "c361d6939744",
       "solved": "33c7aeccc2a3",
-      "noRoom": "ffa497a6fad3"
+      "noRoom": "ff0e410eb0c3"
     },
     "checked": "c383e3c37452"
   },
@@ -65,14 +65,14 @@
         "tools-write-files": "6efb497b6793",
         "tools-to-context": "55cfb8d1b58e",
         "context-to-loop": "e5b0059be044",
-        "loop-fires-hooks": "0f3d03ae74ee",
+        "loop-fires-hooks": "04a38ffafe14",
         "loop-to-subagents": "2006fae89b8e",
-        "tools-call-mcp": "e511f769472d"
+        "tools-call-mcp": "51d2ce7d1ad0"
       },
       "groups": "84a712329196",
       "ends": "71f29194f2f9",
       "solved": "6ef4a3eca93a",
-      "noRoom": "8001513bbf64"
+      "noRoom": "bc402b898a57"
     },
     "movedOnce": {
       "edges": {
@@ -84,16 +84,16 @@
         "tools-write-files": "6efb497b6793",
         "tools-to-context": "55cfb8d1b58e",
         "context-to-loop": "e5b0059be044",
-        "loop-fires-hooks": "0f3d03ae74ee",
+        "loop-fires-hooks": "04a38ffafe14",
         "loop-to-subagents": "2006fae89b8e",
-        "tools-call-mcp": "e511f769472d",
+        "tools-call-mcp": "51d2ce7d1ad0",
         "you-to-loop": "8bdf71b24a26",
         "you-decide": "7e532eacb683"
       },
       "groups": "58605dd27a90",
       "ends": "71f29194f2f9",
       "solved": "5913996a391d",
-      "noRoom": "8001513bbf64"
+      "noRoom": "bc402b898a57"
     },
     "checked": "75b5d74c2513"
   },
@@ -165,7 +165,7 @@
         "r-25": "f475cb56d52e",
         "r-26": "cbe15212dd00",
         "r-27": "766e49670fbe",
-        "r-28": "cdba6b079b93",
+        "r-28": "17fdf109e6d9",
         "r-29": "1f1dc2a879c9",
         "r-30": "599acf987702",
         "r-31": "1c12849e0810",
@@ -192,7 +192,7 @@
       "groups": "0aa6d3ff0300",
       "ends": "5cbfa94c6dcc",
       "solved": "52c5c43dc3d1",
-      "noRoom": "a0c973e45b47"
+      "noRoom": "4f53cda18c2b"
     },
     "movedOnce": {
       "edges": {
@@ -222,7 +222,7 @@
         "r-25": "f475cb56d52e",
         "r-26": "cbe15212dd00",
         "r-27": "766e49670fbe",
-        "r-28": "cdba6b079b93",
+        "r-28": "17fdf109e6d9",
         "r-29": "1f1dc2a879c9",
         "r-30": "599acf987702",
         "r-31": "1c12849e0810",
@@ -251,9 +251,9 @@
       "groups": "0aa6d3ff0300",
       "ends": "5cbfa94c6dcc",
       "solved": "8095a7beda90",
-      "noRoom": "a0c973e45b47"
+      "noRoom": "4f53cda18c2b"
     },
-    "checked": "8036c785ccea"
+    "checked": "62b876dc1922"
   },
   "e2e/fixtures/refund-approval.board.json": {
     "solved": {
@@ -294,63 +294,63 @@
     "solved": {
       "edges": {
         "r-0": "5fbf06f58c5a",
-        "r-1": "0b97b1d270f0",
-        "r-2": "493b73a5d1cd",
-        "r-3": "556fbc22cca3",
-        "r-4": "5331e6725dac",
-        "r-5": "dbf203ffb1d4",
-        "r-6": "04af81e66b45",
-        "r-7": "c3aac629e47d",
-        "r-8": "a31fe0e54a53",
+        "r-1": "16b93e98b825",
+        "r-2": "8b3d5c8660e2",
+        "r-3": "18ae4c7a20aa",
+        "r-4": "1c4143d40960",
+        "r-5": "103f81a05a7e",
+        "r-6": "c98c1dadc70b",
+        "r-7": "137560350163",
+        "r-8": "23b8a019c91d",
         "r-9": "3d98a857d7d7",
-        "r-10": "49edaf4c3b3c",
-        "r-11": "9075add064f1",
+        "r-10": "b9028c2d830a",
+        "r-11": "dce334424780",
         "r-12": "b6a22f6e8dfb",
-        "r-13": "a3c7bd6b8117",
-        "r-14": "5f1a3f05ceae",
-        "x-0": "bf3b846aa774",
-        "x-3": "5a8c2413949d",
-        "x-6": "f99bf32efb84",
-        "x-9": "5dabc6a837e8"
+        "r-13": "60be574316dc",
+        "r-14": "b011b04f03b7",
+        "x-0": "f8cec8cddaab",
+        "x-3": "35362ba3d8b4",
+        "x-6": "65244cc3499a",
+        "x-9": "dfba0eb5382b"
       },
-      "groups": "9a21918ba878",
+      "groups": "bb1bb6555192",
       "ends": "e089c55d45bc",
-      "solved": "b54b2a9e66e2",
-      "noRoom": "12887f48454f"
+      "solved": "2e89c3eaa508",
+      "noRoom": "72d44cce1c46"
     },
     "movedOnce": {
       "edges": {
-        "r-1": "0b97b1d270f0",
-        "r-2": "493b73a5d1cd",
-        "r-3": "556fbc22cca3",
-        "r-4": "5331e6725dac",
-        "r-7": "c3aac629e47d",
-        "r-8": "a31fe0e54a53",
+        "r-1": "16b93e98b825",
+        "r-2": "8b3d5c8660e2",
+        "r-3": "18ae4c7a20aa",
+        "r-4": "1c4143d40960",
+        "r-7": "137560350163",
+        "r-8": "23b8a019c91d",
         "r-9": "3d98a857d7d7",
-        "r-10": "49edaf4c3b3c",
-        "r-11": "9075add064f1",
+        "r-10": "b9028c2d830a",
+        "r-11": "dce334424780",
         "r-12": "b6a22f6e8dfb",
-        "r-13": "a3c7bd6b8117",
-        "r-14": "5f1a3f05ceae",
-        "x-3": "5a8c2413949d",
-        "x-6": "f99bf32efb84",
-        "x-9": "5dabc6a837e8",
+        "r-13": "60be574316dc",
+        "r-14": "b011b04f03b7",
+        "x-3": "35362ba3d8b4",
+        "x-6": "65244cc3499a",
+        "x-9": "dfba0eb5382b",
         "r-0": "2368110f2096",
-        "r-5": "1d390122cfc9",
-        "r-6": "656f7cd86b7a",
-        "x-0": "ce6c4dc77b95"
+        "r-5": "0a72683b8049",
+        "r-6": "1c9f3d3fa798",
+        "x-0": "0a69605b4c53"
       },
-      "groups": "bb315e7a9d1d",
+      "groups": "0d6e22f61c08",
       "ends": "e089c55d45bc",
-      "solved": "7bc77eeedf54",
-      "noRoom": "250499ef413a"
+      "solved": "0c2b82eba80f",
+      "noRoom": "0b7caac71fe2"
     },
-    "checked": "c9033caaf8dd"
+    "checked": "cc8d32cfb14b"
   },
   "e2e/fixtures/sixty-parts-walkthrough.board.json": {
     "solved": {
       "edges": {
-        "r-0": "a9315e651bf7",
+        "r-0": "f8f39529348b",
         "r-1": "8c31a0c1ec0b",
         "r-2": "d4816e379d26",
         "r-3": "3c68012fccf8",
@@ -432,7 +432,7 @@
       "groups": "4a9e6481fa8a",
       "ends": "423ba568c262",
       "solved": "8bde2d6dbe9b",
-      "noRoom": "7d63e8da61d3"
+      "noRoom": "ea972fa5365e"
     },
     "movedOnce": {
       "edges": {
@@ -520,12 +520,12 @@
       "solved": "73450257e579",
       "noRoom": "a9176e6a0360"
     },
-    "checked": "16622f37d8d3"
+    "checked": "38ffab649a6e"
   },
   "e2e/fixtures/sixty-parts.board.json": {
     "solved": {
       "edges": {
-        "r-0": "a9315e651bf7",
+        "r-0": "f8f39529348b",
         "r-1": "8c31a0c1ec0b",
         "r-2": "d4816e379d26",
         "r-3": "3c68012fccf8",
@@ -607,7 +607,7 @@
       "groups": "4a9e6481fa8a",
       "ends": "423ba568c262",
       "solved": "8bde2d6dbe9b",
-      "noRoom": "7d63e8da61d3"
+      "noRoom": "ea972fa5365e"
     },
     "movedOnce": {
       "edges": {
@@ -695,7 +695,7 @@
       "solved": "73450257e579",
       "noRoom": "a9176e6a0360"
     },
-    "checked": "16622f37d8d3"
+    "checked": "38ffab649a6e"
   },
   "e2e/fixtures/thirteen-parts.board.json": {
     "solved": {

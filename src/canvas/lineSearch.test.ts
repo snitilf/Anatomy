@@ -10,7 +10,7 @@ import { Drawn, LaneRuns, Obstacles, resetRouteStats, routeConnection, routeConn
 
 /** What the search of each board does, counted before the search read its runs by lane. Less work or more work is another search. */
 const WORK = {
-  'sixteen-parts': { searches: 11, expansions: 3_003 },
+  'sixteen-parts': { searches: 11, expansions: 2_935 },
   'forty-parts': { searches: 47, expansions: 7_119 },
   'sixty-parts': { searches: 152, expansions: 39_578 },
 }

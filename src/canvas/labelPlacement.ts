@@ -268,9 +268,10 @@ export function placeLabel(runs: readonly Run[], text: string, ctx: LabelContext
   // The usual wrap first in each. Another wrap wins only where it shows at more zoom levels: a narrower pill fits a
   // short gap between two cards side by side, and one line fits a short gap between two cards one above the other.
   const tiers = ctx.roomy ? [{ ...ctx, taken: ctx.roomy, grow: LABEL_ROOM }, ctx] : [ctx]
-  const pick = (tier: LabelContext, sides: readonly number[]) => {
+  const pick = (tier: LabelContext, sides: readonly number[], widest = Infinity) => {
     let best: { spot: LabelSpot; beside: boolean; room: number } | undefined
     for (const size of sizes) {
+      if (size.width > widest) continue
       const placed = placeSized(runs, size, tier, sides)
       if (!placed) continue
       const room = tenths(roomAt(placed.spot, tier))
@@ -287,8 +288,9 @@ export function placeLabel(runs: readonly Run[], text: string, ctx: LabelContext
   if (!best) return fallback()
   if (!best.beside) return best.spot
   // A label beside its line reads as loose. A place on the line, free of the room every label keeps, wins while it shows
-  // most of the way out to the far view.
-  const on = pick(ctx, ON_ONLY)
+  // most of the way out to the far view. Only a pill no wider than the one beside the line moves, so the labels placed
+  // after it keep the room across that they had.
+  const on = pick(ctx, ON_ONLY, best.spot.width)
   return on && on.room >= tenths(ON_LINE_ROOM) ? on.spot : best.spot
 }
 
