@@ -179,7 +179,10 @@ describe('the recent folders on the start screen', () => {
 
 describe('two recent folders with one name', () => {
   const HOUR = 3_600_000
-  const rowOf = (name: string, index: number) => main().getAllByRole('button', { name: `Open ${name}` })[index]!.closest('li')!
+  const rowOf = (name: string, index: number) => {
+    const opens = main().getAllByRole('button', { name: `Open ${name}` })
+    return opens[index]!.closest('li')!
+  }
 
   it('say when each was opened last, so they read differently', async () => {
     const now = Date.now()

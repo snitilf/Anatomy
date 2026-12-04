@@ -789,7 +789,12 @@ export function WorkspaceProvider({
         else if (source.kind === 'folder') await openFolderNow(source.folder)
         else if (source.kind === 'reopen') setFolder({ folder: source.folder, state: 'reopen' })
         else if (source.kind === 'gone')
-          setFolder({ state: 'gone', name: source.name, ...(source.path === undefined ? {} : { path: source.path }), ...(source.unreadable ? { unreadable: true } : {}) })
+          setFolder({
+            state: 'gone',
+            name: source.name,
+            ...(source.path === undefined ? {} : { path: source.path }),
+            ...(source.unreadable ? { unreadable: true } : {}),
+          })
       }
       // It stands beside what the open said, which may be why nothing opened.
       // The title of a gone folder says it already, so a notice that says the same adds nothing.
@@ -923,7 +928,7 @@ export function WorkspaceProvider({
         dispatch(action)
         return
       }
-      // A board that is opened from a file is kept in this browser. Firefox asks the user for this in a click, so it is asked before anything waits.
+      // A board that is opened from a file is kept in this browser. Some browsers allow the request only in the turn of a click, so it is made before anything waits.
       if (!askedToKeep.current) {
         askedToKeep.current = true
         void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})

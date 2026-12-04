@@ -173,7 +173,7 @@ test('one folder that is named in two spellings is one entry', async ({ page }) 
   await shows(page, 'The shop')
   await toStart(page)
   await expect(recentList(page).getByRole('listitem')).toHaveCount(1)
-  await expect(recentList(page).getByRole('listitem')).toContainText(`${shop}`)
+  await expect(recentList(page).getByRole('listitem')).toContainText(shop)
   await expect(recentList(page).getByRole('listitem')).not.toContainText(`${shop}/`)
 })
 

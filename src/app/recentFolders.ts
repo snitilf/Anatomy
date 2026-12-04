@@ -49,7 +49,10 @@ export function useRecentFolders(access: FolderAccess | undefined) {
   /** Starts opening a folder. Call it in the click: a folder of the browser asks for its permission before anything waits. */
   const open = useCallback((key: string): Promise<RecentOpened> | undefined => entries.current.get(key)?.open(), [])
 
-  const markGone = useCallback((key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, gone: true, unreadable: false } : row))), [])
+  const markGone = useCallback(
+    (key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, gone: true, unreadable: false } : row))),
+    [],
+  )
 
   const markUnreadable = useCallback((key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, unreadable: true } : row))), [])
 
