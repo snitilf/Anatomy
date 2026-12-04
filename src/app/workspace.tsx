@@ -923,6 +923,11 @@ export function WorkspaceProvider({
         dispatch(action)
         return
       }
+      // A board that is opened from a file is kept in this browser. Firefox asks the user for this in a click, so it is asked before anything waits.
+      if (!askedToKeep.current) {
+        askedToKeep.current = true
+        void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})
+      }
       const gen = ++generation.current
       const { clear, free, go } = leaveOpen(gen)
       const { id } = action.board
@@ -930,11 +935,6 @@ export function WorkspaceProvider({
       const open = b?.id === id && l ? { board: b, layer: l } : undefined
       const store = storeRef.current
       const take = (next: Action) => {
-        // The board is kept in this browser from here on, so ask the browser not to clear it. Once, and quietly.
-        if (!askedToKeep.current) {
-          askedToKeep.current = true
-          void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})
-        }
         go()
         leaveTab()
         setOrigin(from)
