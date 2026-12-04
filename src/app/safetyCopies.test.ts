@@ -59,7 +59,7 @@ describe('offerNotice', () => {
   })
 
   it('shows no control characters or direction marks of a path', () => {
-    const { message } = offerNotice(copy(false, '2026-01-02T10:00:00Z', '/home/me/\u001b[31mred‮evil\u0007'))
+    const { message } = offerNotice(copy(false, '2026-01-02T10:00:00Z', '/home/me/\u001b[31mred\u202Eevil\u0007'))
     expect(message).toBe('Notes for this board exist in another folder: /home/me/[31mredevil.')
   })
 

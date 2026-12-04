@@ -60,6 +60,16 @@ export type BoardProblemNotice =
   /** The file is valid, but its revision (`found`) is not higher than the one open. */
   | { kind: 'not-rising'; found: number }
 
+/** What a notice offers besides Dismiss. `dismissed` runs when the user dismisses the notice instead. */
+export interface NoticeAction {
+  label: string
+  run: () => void
+  dismissed?: () => void
+}
+
+/** A line of the notices: a warning of the board, or a message of the app, which may offer one action. */
+export type Notice = BoardProblem & { action?: NoticeAction }
+
 export interface AppState {
   board?: Board
   layer?: Layer
@@ -73,7 +83,7 @@ export interface AppState {
   previousBoard?: Board
   /** What the latest re-import added, removed, and changed. */
   changes?: ReturnType<typeof diffBoards>
-  warnings: BoardProblem[]
+  warnings: Notice[]
   openErrors?: { fileName: string; errors: BoardProblem[]; omitted?: number }
   selection?: Selection
   /** The revision had no room for a new part in its group, so the layout was tidied. One undo puts the still layout back. */
@@ -130,7 +140,7 @@ export type Action =
     }
   | { type: 'closed' }
   /** `also` leaves the notices that are shown. Without it they go. */
-  | { type: 'noticeShown'; message: string; also?: boolean }
+  | { type: 'noticeShown'; message: string; also?: boolean; action?: NoticeAction }
   /** A save met the layer of another window. `base` is what the page handed to the save, and `theirs` is what the save wrote.
    * `merge` is the merge, which loads with the first folder. */
   | { type: 'layerMerged'; base: Layer | undefined; theirs: Layer; merge: typeof mergeLayers }
@@ -347,7 +357,8 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'noticeShown': {
       const others = action.also ? state.warnings.filter((w) => w.message !== action.message) : []
-      return { ...state, warnings: [...others, { path: '', message: action.message }] }
+      const shown: Notice = action.action ? { path: '', message: action.message, action: action.action } : { path: '', message: action.message }
+      return { ...state, warnings: [...others, shown] }
     }
     case 'layerMerged':
       return takeMerged(state, action)

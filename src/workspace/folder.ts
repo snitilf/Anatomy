@@ -226,6 +226,28 @@ export interface Folder {
    * permission, or a server that does not answer. Absent in a folder that cannot tell.
    */
   gone?(): Promise<boolean>
+  /** The safety copies that the local server keeps of the layers of this folder's boards (ADR 0013). Absent where there are none. */
+  readonly copies?: SafetyCopies
+}
+
+/** One safety copy of a layer, as the local server lists it. Its `folder` is a path that the server saw, and only data. */
+export interface SafetyCopy {
+  readonly id: string
+  /** The folder whose layer this copies. */
+  readonly folder: string
+  /** Whether it is a copy of the open folder. */
+  readonly here: boolean
+  readonly savedAt: Date
+  /** How many items of the user it holds. */
+  readonly items: number
+}
+
+/** The safety copies of one folder's boards. The server answers only for the board that the folder holds. */
+export interface SafetyCopies {
+  /** The copies of the board, of this folder and of other folders with the same board. */
+  list(boardId: string): Promise<readonly SafetyCopy[]>
+  /** The text of one copy, or undefined when it is gone or too large. */
+  read(boardId: string, id: string): Promise<string | undefined>
 }
 
 /** What is left of a remembered folder that is not there any more: its name, and its path when it was opened through the bridge. */

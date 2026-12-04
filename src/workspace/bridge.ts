@@ -1,10 +1,13 @@
 import { z } from 'zod'
+import { boardId as boardIdSchema } from '../layer/model'
 import { StorageError } from './db'
 import { normalPath } from './normalPath'
 import {
   checkReadSize,
   checkRemove,
   FileChangedError,
+  FILES,
+  readLimit,
   versionOf,
   versionOfText,
   withStore,
@@ -13,6 +16,7 @@ import {
   type FileVersion,
   type Folder,
   type FolderAccess,
+  type SafetyCopies,
 } from './folder'
 
 /*
@@ -63,6 +67,15 @@ const fileVersion = z
   .string()
   .regex(/^[0-9a-f]{64}$/)
   .transform((text) => text as FileVersion)
+/** One entry of the list of safety copies. An entry of another shape is left out. */
+const listedCopy = z.object({
+  id: z.string().regex(/^[0-9a-f]{32}$/),
+  folder: z.string(),
+  here: z.boolean(),
+  savedAt: z.iso.datetime({ offset: true }).transform((text) => new Date(text)),
+  items: z.number().int().nonnegative(),
+})
+const COPY_ID = /^[0-9a-f]{32}$/
 /** The answer to a write or a removal of a file that is another version. */
 const changed = z.object({ error: z.literal('changed'), version: z.union([fileVersion, z.literal('none').transform(() => null)]) })
 
@@ -286,9 +299,38 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
     return found === expected ? undefined : new Response(JSON.stringify({ error: 'changed', version: found ?? 'none' }), { status: 412 })
   }
 
+  /** One request about the safety copies of a board. The board and the copy are checked here, so nothing else goes in the address. */
+  const askCopies = (endpoint: 'copies' | 'copy', query: Record<string, string>) =>
+    attempt(() => server.call(`${endpoint}?${new URLSearchParams({ root, ...query }).toString()}`), READ_FAILED)
+
+  const copies: SafetyCopies = {
+    async list(board) {
+      if (!boardIdSchema.safeParse(board).success) return []
+      const res = await askCopies('copies', { board })
+      // The server tells this when the folder does not hold the board any more.
+      if (res.status === 404 && (await codeOf(res.clone())) === 'no-board') return []
+      if (!res.ok) throw await refusal(res, READ_FAILED)
+      const found: unknown = await res.json().catch(() => undefined)
+      const entries = typeof found === 'object' && found !== null && 'copies' in found ? found.copies : undefined
+      if (!Array.isArray(entries)) return []
+      return entries.flatMap((entry) => {
+        const parsed = listedCopy.safeParse(entry)
+        return parsed.success ? [parsed.data] : []
+      })
+    },
+    async read(board, id) {
+      if (!boardIdSchema.safeParse(board).success || !COPY_ID.test(id)) return undefined
+      const res = await askCopies('copy', { board, id })
+      if (!res.ok) return undefined
+      const bytes = await res.arrayBuffer()
+      return bytes.byteLength > readLimit(FILES.layer) ? undefined : new TextDecoder().decode(bytes)
+    },
+  }
+
   return {
     name: first.name,
     path,
+    copies,
     // What the server calls the folder, which every window of every browser on this server agrees on.
     get key() {
       return folder ?? path

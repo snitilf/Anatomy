@@ -79,8 +79,20 @@ export function Notices() {
             <Info className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
             <ul className={styles.list}>
               {warnings.map((w, i) => (
-                <li key={i} className={styles.problem}>
+                <li key={i} className={clsx(styles.problem, w.action && styles.offer)}>
                   <span>{w.message}</span>
+                  {w.action && (
+                    <button
+                      type="button"
+                      className={clsx(buttons.button, buttons.primary, buttons.small)}
+                      onClick={(event) => {
+                        focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                        w.action?.run()
+                      }}
+                    >
+                      {w.action.label}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -89,6 +101,7 @@ export function Notices() {
               className={clsx(buttons.button, buttons.quiet)}
               onClick={(event) => {
                 focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                for (const w of warnings) w.action?.dismissed?.()
                 dispatch({ type: 'dismissWarnings' })
               }}
             >

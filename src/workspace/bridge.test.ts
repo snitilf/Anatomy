@@ -1006,7 +1006,7 @@ describe('the safety copies of a bridge folder', () => {
   function copiesServer(answer: (url: URL) => Response | Promise<Response>) {
     const calls: { url: URL; init: RequestInit | undefined }[] = []
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(String(input), 'http://127.0.0.1:1')
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://127.0.0.1:1')
       calls.push({ url, init })
       return answer(url)
     }) as typeof fetch

@@ -7,7 +7,17 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { mergeLayers } from '../layer/merge'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
-import { copyFile, FILES, parkedFile, versionOfText, type FileName, type FileVersion, type Folder, type FolderAccess, type SafetyCopy } from '../workspace/folder'
+import {
+  copyFile,
+  FILES,
+  parkedFile,
+  versionOfText,
+  type FileName,
+  type FileVersion,
+  type Folder,
+  type FolderAccess,
+  type SafetyCopy,
+} from '../workspace/folder'
 import type { BridgeEvents } from '../workspace/bridge'
 import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
 import { folderKey, windowSaves } from '../workspace/saveLog'
@@ -2025,10 +2035,14 @@ describe('notes from a safety copy', () => {
 
   it('asks for no copies and offers none when the layer already holds work of the user', async () => {
     const layer = serializeLayer(withNotes(noteOf('Already here', 'note-here01')))
-    const folder = withCopies([here], { [here.id]: serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01'))) }, {
-      [FILES.board]: refundRaw,
-      [FILES.layer]: layer,
-    })
+    const folder = withCopies(
+      [here],
+      { [here.id]: serializeLayer(withNotes(noteOf('Kept by the server', 'note-kept01'))) },
+      {
+        [FILES.board]: refundRaw,
+        [FILES.layer]: layer,
+      },
+    )
     await page(folder)
     await saved()
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
@@ -2073,7 +2087,7 @@ describe('notes from a safety copy', () => {
     await opened()
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
-    expect(onPage('Kept by the server')).toBeNull()
+    expect(screen.queryByText('Kept by the server')).toBeNull()
   })
 
   it('offers again after a reload that left the offer standing', async () => {
