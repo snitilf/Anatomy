@@ -11,6 +11,7 @@ const MESSAGES: Record<OpenFailure, string> = {
   missing: 'No folder at that path.',
   'not-a-folder': 'That path is a file, not a folder.',
   'not-absolute': 'Type the full path.',
+  denied: 'Anatomy has no permission to read that folder.',
   stopped: STOPPED_MESSAGE,
 }
 

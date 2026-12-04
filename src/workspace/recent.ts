@@ -1,16 +1,29 @@
 import { bridgePath, type OpenPath } from './bridge'
 import { StorageError } from './db'
 import type { DirectoryHandle, Folder, RecentFolder } from './folder'
+import { plain, plainPath } from './plain'
 
 /** What the start screen says of a folder that is not there any more: the path for a folder of the bridge, else the name. */
 export const goneMessage = (name: string, path?: string): string =>
-  path === undefined ? `Anatomy could not find the folder ${name}.` : `Anatomy could not find the folder at ${path}.`
+  path === undefined ? `Anatomy could not find the folder ${plain(name)}.` : `Anatomy could not find the folder at ${plainPath(path)}.`
+
+/** What the start screen says of a folder that is there but that the system does not let Anatomy read. */
+export const unreadableMessage = (name: string, path?: string): string =>
+  path === undefined ? `Anatomy has no permission to read the folder ${plain(name)}.` : `Anatomy has no permission to read the folder at ${plainPath(path)}.`
 
 /** What to do about a folder that is not there. */
 export const GONE_HINT = 'If you moved or renamed it, open it again.'
 
+/** What to do about a folder that may not be read. */
+export const UNREADABLE_HINT = 'Change who may read it, then open it again.'
+
+/** The message for a folder that cannot be opened: why, from the way it failed. */
+export const lostMessage = (name: string, path: string | undefined, unreadable: boolean | undefined): string =>
+  unreadable === true ? unreadableMessage(name, path) : goneMessage(name, path)
+
 /** What a save says when its folder is not there any more. */
-const goneSaveMessage = (name: string, path?: string): string => (path === undefined ? `The folder ${name} is gone.` : `The folder is not at ${path} any more.`)
+const goneSaveMessage = (name: string, path?: string): string =>
+  path === undefined ? `The folder ${plain(name)} is gone.` : `The folder is not at ${plainPath(path)} any more.`
 
 /**
  * The error of a failed save into a folder, or the error that says the folder is gone when it is. A server that does not answer,
@@ -43,32 +56,42 @@ interface RowSources {
   handleFolder?: ((handle: DirectoryHandle) => Folder) | undefined
   /** Takes the stored entry out of the list. */
   forget(entry: unknown): Promise<void>
+  /** When each entry was opened last, by the entry itself. */
+  openedAt?: ReadonlyMap<unknown, number> | undefined
 }
 
-/** The row for a folder that a path names. The server tells whether the path leads to a folder. */
-function pathRow(entry: unknown, path: string, open: OpenPath, forget: RowSources['forget']): RecentFolder {
+/** The row for a folder that a path names. The server tells whether the path leads to a folder, and whether it may be read. */
+function pathRow(entry: unknown, path: string, open: OpenPath, forget: RowSources['forget'], openedAt: number | undefined): RecentFolder {
+  /** One question to the server, for the two things that the list asks about the folder. */
+  let asked: ReturnType<OpenPath> | undefined
+  const check = () => (asked ??= open(path))
   return {
     key: `path:${path}`,
     name: folderName(path),
     path,
+    ...(openedAt === undefined ? {} : { openedAt }),
     async gone() {
-      const found = await open(path)
-      return typeof found === 'string' && found !== 'stopped'
+      const found = await check()
+      return typeof found === 'string' && found !== 'stopped' && found !== 'denied'
+    },
+    async unreadable() {
+      return (await check()) === 'denied'
     },
     async open() {
       const found = await open(path)
       if (typeof found !== 'string') return { folder: found }
-      return found === 'stopped' ? 'stopped' : 'gone'
+      return found === 'stopped' ? 'stopped' : found === 'denied' ? 'unreadable' : 'gone'
     },
     forget: () => forget(entry),
   }
 }
 
 /** The row for a folder that a handle names. Permission is asked first, in the turn of the click that calls `open`. */
-function handleRow(entry: unknown, index: number, folder: Folder, forget: RowSources['forget']): RecentFolder {
+function handleRow(entry: unknown, index: number, folder: Folder, forget: RowSources['forget'], openedAt: number | undefined): RecentFolder {
   return {
     key: `handle:${index}:${folder.name}`,
     name: folder.name,
+    ...(openedAt === undefined ? {} : { openedAt }),
     gone: () => (folder.gone ? folder.gone().catch(() => false) : Promise.resolve(false)),
     open() {
       const permission = folder.permission(true)
@@ -82,13 +105,13 @@ function handleRow(entry: unknown, index: number, folder: Folder, forget: RowSou
 }
 
 /** The rows of the stored list, in its order. What this page cannot open, or what is no folder, has no row. */
-export function recentRows(entries: readonly unknown[], { open, handleFolder, forget }: RowSources): RecentFolder[] {
+export function recentRows(entries: readonly unknown[], { open, handleFolder, forget, openedAt }: RowSources): RecentFolder[] {
   const rows: RecentFolder[] = []
   entries.forEach((entry, index) => {
     const path = bridgePath(entry)
     if (path !== undefined) {
-      if (open) rows.push(pathRow(entry, path, open, forget))
-    } else if (isHandle(entry) && handleFolder) rows.push(handleRow(entry, index, handleFolder(entry), forget))
+      if (open) rows.push(pathRow(entry, path, open, forget, openedAt?.get(entry)))
+    } else if (isHandle(entry) && handleFolder) rows.push(handleRow(entry, index, handleFolder(entry), forget, openedAt?.get(entry)))
   })
   return rows
 }

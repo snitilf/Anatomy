@@ -622,7 +622,7 @@ Errors are JSON `{ "error": "<code>" }`.
 | Method and path | Body | Answer |
 | --- | --- | --- |
 | `GET /__anatomy/bridge` | | 204. A check that the token is right. The app does not call it. |
-| `POST /__anatomy/bridge/open` | `{ "path": "<what the user typed>" }` | 200 `{ "root": "<id>", "name": "<folder name>", "folder": "<64 hex>" }`. `folder` is the SHA-256 of the real path: after a restart of the server, the page goes on only when its path still gives the same one. The bridge takes the path as it is (the dialog trims what the user types), turns a leading `~` into the home folder, needs an absolute path (`400 not-absolute`), takes its real path, and needs a folder (`404 missing`, `400 not-a-folder`). |
+| `POST /__anatomy/bridge/open` | `{ "path": "<what the user typed>" }` | 200 `{ "root": "<id>", "name": "<folder name>", "folder": "<64 hex>", "path": "<path>" }`. `folder` is the SHA-256 of the real path: after a restart of the server, the page goes on only when its path still gives the same one. `path` is the typed path with its `~` and the separators at its end written out, so two spellings of one folder give one path; the page keeps it in its list of recent folders. The bridge takes the path as it is (the dialog trims what the user types), turns a leading `~` into the home folder, needs an absolute path (`400 not-absolute`), takes its real path, and needs a folder (`404 missing`, `400 not-a-folder`). A folder that is there but may not be searched is `403 denied`, not `missing`. |
 | `GET /__anatomy/bridge/stat?root=&name=` | | 200 `{ "lastModified": <ms>, "size": <bytes> }`, or `404 missing`. |
 | `GET /__anatomy/bridge/file?root=&name=` | | 200 with the text and the headers `X-Anatomy-Modified: <ms>` and `X-Anatomy-Version: <64 hex>`, or `404 missing`, `413 too-large`. For `layer.json` it adds `X-Anatomy-Line: <32 hex>`: the line of the file, which names a run of versions that this server wrote one after the other. The line changes when a write finds a file that the server did not write last. |
 | `PUT /__anatomy/bridge/file?root=&name=` | the text | 204 with `X-Anatomy-Version`, and with `X-Anatomy-Line` for `layer.json`. Creates `.anatomy`, `.anatomy/guide` and `.anatomy/kept` when they are missing. The optional header `X-Anatomy-If-Version: <64 hex>` or `none` names the version it replaces. Another version on disk is 412 `{ "error": "changed", "version": "<64 hex or none>" }`. A parked layer needs this header, and a copy does not use it. `403 read-only` for `board.json`, `413 too-large`, also when the file on disk is over the limit and a version is named. |
@@ -674,7 +674,7 @@ The user opens a board file or an example.
 The app keeps the board and its layer in IndexedDB, with the board ID as the key.
 The Open menu lists the boards saved in this browser.
 
-IndexedDB holds one database, `anatomy`, with three stores: `boards`, `layers`, and `meta`, which holds what was opened last, the folder handle, and the recent folders.
+IndexedDB holds one database, `anatomy`, with three stores: `boards`, `layers`, and `meta`, which holds what was opened last, the folder handle, and the recent folders (each with the time it was opened last).
 When a board is first kept in the browser, the app asks the browser once to keep the store (`navigator.storage.persist()`), so that the browser does not clear it when space is low. The answer is not shown.
 The top bar shows the save state: saved, saving, or not saved.
 If saving fails, the app keeps the work in memory and offers an export.

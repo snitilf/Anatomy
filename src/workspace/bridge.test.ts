@@ -36,6 +36,9 @@ function fakeServer(files: Record<string, string> = {}, options: { sizes?: Recor
       if (path === '/a-file') return json(400, { error: 'not-a-folder' })
       if (path === 'relative') return json(400, { error: 'not-absolute' })
       if (path === '/odd') return json(400, { error: 'bad-request' })
+      if (path === '/locked/x') return json(403, { error: 'denied' })
+      // A server that writes the path out tells it, and one that is older does not.
+      if (path === '~/shop') return json(200, { root: 'r'.repeat(32), name: 'shop', path: '/home/me/shop' })
       return json(200, { root: 'r'.repeat(32), name: path.split('/').pop() })
     }
     if (init?.method === 'PUT') {
@@ -750,6 +753,7 @@ describe('the bridge folder access', () => {
     ['/a-file', 'not-a-folder'],
     ['relative', 'not-absolute'],
     ['/odd', 'missing'],
+    ['/locked/x', 'denied'],
   ])('reports %s as %s', async (path, failure) => {
     const open = bridgeFolderAccess(
       TOKEN,
@@ -777,6 +781,19 @@ describe('the bridge folder access', () => {
     await bridgeFolderAccess(TOKEN, ask, fakeServer({}, { refuse: status, code }).fetcher, events).pick()
     expect(answers).toEqual(['missing'])
     expect(events.stopped).not.toHaveBeenCalled()
+  })
+
+  it('keeps the path that the server wrote out, else the typed path without its trailing separators', async () => {
+    const paths: (string | undefined)[] = []
+    const ask: AskPath = async (open) => {
+      for (const typed of ['~/shop', '/home/me/shop/', '/home/me/shop//', '/', 'C:\\work\\shop\\']) {
+        const found = await open(typed)
+        paths.push(typeof found === 'string' ? found : found.path)
+      }
+      return undefined
+    }
+    await bridgeFolderAccess(TOKEN, ask, fakeServer().fetcher).pick()
+    expect(paths).toEqual(['/home/me/shop', '/home/me/shop', '/home/me/shop', '/', 'C:\\work\\shop'])
   })
 
   it("reports an answer that is not the bridge's as stopped", async () => {

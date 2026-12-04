@@ -6,7 +6,7 @@ import buttons from './buttons.module.css'
 import { ChunkBoundary } from './ChunkBoundary'
 import styles from './EmptyState.module.css'
 import { EXAMPLES, openExample, type Example } from './examples'
-import { goneMessage, GONE_HINT } from '../workspace/recent'
+import { lostMessage, GONE_HINT, UNREADABLE_HINT } from '../workspace/recent'
 import { RecentFolderList } from './RecentFolderList'
 import { SavedBoardList } from './SavedBoards'
 import { WatchBadge } from './WatchBadge'
@@ -48,8 +48,8 @@ function Lead() {
   if (folder?.state === 'gone') {
     return (
       <header className={styles.lead}>
-        <h1 className={styles.title}>{goneMessage(folder.name, folder.path)}</h1>
-        <p className={styles.hint}>{GONE_HINT}</p>
+        <h1 className={styles.title}>{lostMessage(folder.name, folder.path, folder.unreadable)}</h1>
+        <p className={styles.hint}>{folder.unreadable ? UNREADABLE_HINT : GONE_HINT}</p>
         <div className={styles.actions}>
           {canOpenFolder && (
             <button type="button" className={primary} onClick={openFolder}>

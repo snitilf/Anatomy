@@ -15,7 +15,8 @@ import type { AskPath, BridgeEvents, OpenPath } from '../workspace/bridge'
 import type * as LayerFileModule from '../workspace/layerFile'
 import { must } from '../util/must'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
-import { goneMessage, saveFailure } from '../workspace/recent'
+import { plain } from '../workspace/plain'
+import { goneMessage, lostMessage, saveFailure, unreadableMessage } from '../workspace/recent'
 import { untilReady } from '../workspace/untilReady'
 import { folderKey, windowSaves, type SaveLog } from '../workspace/saveLog'
 import { watchBoard, watchLayer } from '../workspace/watch'
@@ -57,12 +58,17 @@ interface Adrift {
 }
 
 /** The repository folder of the page. A folder that is gone is not open: only its name and path are left to say so. */
-type OpenedFolder = { folder: Folder; state: 'open' | 'missing' | 'reopen' } | { state: 'gone'; name: string; path?: string }
+type OpenedFolder = { folder: Folder; state: 'open' | 'missing' | 'reopen' } | { state: 'gone'; name: string; path?: string; unreadable?: true }
 
 const statusOf = (opened: OpenedFolder | undefined): FolderStatus | undefined => {
   if (!opened) return undefined
-  if ('folder' in opened) return { name: opened.folder.name, state: opened.state }
-  return { name: opened.name, state: 'gone', ...(opened.path === undefined ? {} : { path: opened.path }) }
+  if ('folder' in opened) return { name: plain(opened.folder.name), state: opened.state }
+  return {
+    name: plain(opened.name),
+    state: 'gone',
+    ...(opened.path === undefined ? {} : { path: opened.path }),
+    ...(opened.unreadable ? { unreadable: true } : {}),
+  }
 }
 
 const BROWSER: Sink = { kind: 'browser' }
@@ -525,7 +531,7 @@ export function WorkspaceProvider({
       try {
         code = layerCode.current ??= await import('../workspace/layerFile')
       } catch {
-        if (gen === generation.current) notice(`Anatomy could not read the folder ${target.name}.`)
+        if (gen === generation.current) notice(`Anatomy could not read the folder ${plain(target.name)}.`)
         return
       }
       if (gen !== generation.current) return
@@ -550,7 +556,7 @@ export function WorkspaceProvider({
       } catch (error) {
         if (error instanceof FileTooLargeError) tooLarge = error
         else {
-          if (gen === generation.current && !(await sayGone())) notice(`Anatomy could not read the folder ${target.name}.`)
+          if (gen === generation.current && !(await sayGone())) notice(`Anatomy could not read the folder ${plain(target.name)}.`)
           return
         }
       }
@@ -669,7 +675,7 @@ export function WorkspaceProvider({
         settle()
         setFolder({ folder: target, state: 'open' })
         dispatch({ type: 'closed' })
-        dispatch({ type: 'openFailed', fileName: `${target.name}/.anatomy/${FILES.board}`, errors: [{ path: '', message: tooLarge.message }] })
+        dispatch({ type: 'openFailed', fileName: `${plain(target.name)}/.anatomy/${FILES.board}`, errors: [{ path: '', message: tooLarge.message }] })
         watch(undefined)
         refreshAgentFiles(target, code)
         return
@@ -687,7 +693,7 @@ export function WorkspaceProvider({
         dispatch({ type: 'closed' })
         dispatch({
           type: 'openFailed',
-          fileName: `${target.name}/.anatomy/${FILES.board}`,
+          fileName: `${plain(target.name)}/.anatomy/${FILES.board}`,
           errors: parsed?.errors ?? [],
           ...(parsed?.omitted === undefined ? {} : { omitted: parsed.omitted }),
         })
@@ -708,7 +714,7 @@ export function WorkspaceProvider({
         }
         if (gen !== generation.current) return
         if (!found) {
-          notice(`Anatomy could not read ${FILES.layer} in ${target.name}, so the board was not opened.`)
+          notice(`Anatomy could not read ${FILES.layer} in ${plain(target.name)}, so the board was not opened.`)
           return
         }
       } while (!clear() || persistedRef.current !== held)
@@ -782,11 +788,17 @@ export function WorkspaceProvider({
         if (source.kind === 'file') await openStored(source.id, { quiet: true })
         else if (source.kind === 'folder') await openFolderNow(source.folder)
         else if (source.kind === 'reopen') setFolder({ folder: source.folder, state: 'reopen' })
-        else if (source.kind === 'gone') setFolder({ state: 'gone', name: source.name, ...(source.path === undefined ? {} : { path: source.path }) })
+        else if (source.kind === 'gone')
+          setFolder({
+            state: 'gone',
+            name: source.name,
+            ...(source.path === undefined ? {} : { path: source.path }),
+            ...(source.unreadable ? { unreadable: true } : {}),
+          })
       }
       // It stands beside what the open said, which may be why nothing opened.
       // The title of a gone folder says it already, so a notice that says the same adds nothing.
-      const repeats = source.kind === 'gone' && source.notice === goneMessage(source.name, source.path)
+      const repeats = source.kind === 'gone' && source.notice === lostMessage(source.name, source.path, source.unreadable)
       if (live && source.notice !== undefined && !repeats) alsoNotice(source.notice)
     })()
     return () => {
@@ -861,7 +873,7 @@ export function WorkspaceProvider({
     void remembered
       .permission(true)
       .then((permission) => (permission === 'granted' ? openFolderNow(remembered) : undefined))
-      .catch(() => notice(`Anatomy could not open ${remembered.name}.`))
+      .catch(() => notice(`Anatomy could not open ${plain(remembered.name)}.`))
   }, [folder, notice, openFolderNow])
 
   /** One click on a recent folder. The folder is asked for in the click itself, because a browser asks for permission only there. */
@@ -876,10 +888,13 @@ export function WorkspaceProvider({
             recent.markGone(key)
             // On the start screen the row says it. Over a board, only the notice does.
             if (appStore.getState().board) notice(goneMessage(row.name, row.path))
+          } else if (opened === 'unreadable') {
+            recent.markUnreadable(key)
+            if (appStore.getState().board) notice(unreadableMessage(row.name, row.path))
           } else if (opened === 'stopped') notice(STOPPED_NOTICE)
           else if (opened !== 'denied') return openFolderNow(opened.folder)
         })
-        .catch(() => notice(`Anatomy could not open ${row.name}.`))
+        .catch(() => notice(`Anatomy could not open ${plain(row.name)}.`))
     },
     [appStore, notice, openFolderNow, recent],
   )
@@ -913,6 +928,11 @@ export function WorkspaceProvider({
         dispatch(action)
         return
       }
+      // A board that is opened from a file is kept in this browser. Some browsers allow the request only in the turn of a click, so it is made before anything waits.
+      if (!askedToKeep.current) {
+        askedToKeep.current = true
+        void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})
+      }
       const gen = ++generation.current
       const { clear, free, go } = leaveOpen(gen)
       const { id } = action.board
@@ -920,11 +940,6 @@ export function WorkspaceProvider({
       const open = b?.id === id && l ? { board: b, layer: l } : undefined
       const store = storeRef.current
       const take = (next: Action) => {
-        // The board is kept in this browser from here on, so ask the browser not to clear it. Once, and quietly.
-        if (!askedToKeep.current) {
-          askedToKeep.current = true
-          void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})
-        }
         go()
         leaveTab()
         setOrigin(from)

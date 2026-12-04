@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -149,3 +149,62 @@ test('a folder that is gone when the page starts is said in place of "has no boa
   await expect(main(page).getByText('If you moved or renamed it, open it again.')).toBeVisible()
   await expect(main(page).getByText(/has no board yet/)).toHaveCount(0)
 })
+
+test('two folders with one name show their paths and when each was opened', async ({ page }) => {
+  const first = await project('one/shop', 'The first shop')
+  const second = await project('two/shop', 'The second shop')
+  await launch(page, first)
+  await shows(page, 'The first shop')
+  await launch(page, second)
+  await shows(page, 'The second shop')
+  await toStart(page)
+  const rows = recentList(page).getByRole('listitem')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText(second)
+  await expect(rows.nth(1)).toContainText(first)
+  for (const row of await rows.all()) await expect(row).toContainText('Opened just now')
+})
+
+test('one folder that is named in two spellings is one entry', async ({ page }) => {
+  const shop = await project('shop', 'The shop')
+  await launch(page, `${shop}/`)
+  await shows(page, 'The shop')
+  await launch(page, shop)
+  await shows(page, 'The shop')
+  await toStart(page)
+  await expect(recentList(page).getByRole('listitem')).toHaveCount(1)
+  await expect(recentList(page).getByRole('listitem')).toContainText(shop)
+  await expect(recentList(page).getByRole('listitem')).not.toContainText(`${shop}/`)
+})
+
+// The folder that closes may be the project folder itself, or one above it.
+for (const closes of ['the folder itself', 'a folder above it'] as const) {
+  test(`a folder that may not be read says so, and not that it could not be found (${closes})`, async ({ page }) => {
+    const kept = await project('kept', 'The kept project')
+    const closed = await project('closed/inside', 'The closed project')
+    const shut = closes === 'the folder itself' ? closed : join(code, 'closed')
+    await launch(page, closed)
+    await shows(page, 'The closed project')
+    await launch(page, kept)
+    await shows(page, 'The kept project')
+    await chmod(shut, 0o000)
+    try {
+      await toStart(page)
+      const row = recentList(page).getByRole('listitem').filter({ hasText: 'inside' })
+      await expect(row).toContainText(`Anatomy has no permission to read the folder at ${closed}.`)
+      await expect(row).not.toContainText('could not find')
+      // Open asks the server again, which says no again: the row keeps its words and its button.
+      const [answer] = await Promise.all([
+        page.waitForResponse((res) => res.url().endsWith('/__anatomy/bridge/open') && res.request().postData()?.includes(closed) === true),
+        row.getByRole('button', { name: 'Open inside' }).click(),
+      ])
+      expect(answer.status()).toBe(403)
+      expect(await answer.json()).toEqual({ error: 'denied' })
+      await expect(row).toContainText('Anatomy has no permission to read the folder')
+      await expect(row.getByRole('button', { name: 'Open inside' })).toBeVisible()
+      await expect(main(page).getByText(/has no board yet/)).toHaveCount(0)
+    } finally {
+      await chmod(shut, 0o700)
+    }
+  })
+}

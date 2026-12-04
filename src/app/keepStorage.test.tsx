@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
-import { FILES } from '../workspace/folder'
+import type { Board } from '../board/schema'
+import { FILES, withStore } from '../workspace/folder'
 import { createMemoryFolder, memoryFolderAccess } from '../workspace/memoryFolder'
 import { AppStoreProvider } from './AppStoreProvider'
 import { EXAMPLES } from './examples'
@@ -55,6 +56,16 @@ describe('asking the browser to keep the store', () => {
     page()
     fireEvent.click(screen.getByRole('button', { name: 'Open the file' }))
     await screen.findByRole('heading', { level: 2 })
+    fireEvent.click(screen.getByRole('button', { name: 'Open the file' }))
+    expect(persist).toHaveBeenCalledOnce()
+  })
+
+  it('happens in the click itself for a board that this browser has kept already, before anything waits', async () => {
+    const board = JSON.parse(refundRaw) as Board
+    await withStore((store) => store.saveBoard(board))
+    page()
+    // The page lists what the browser kept before it takes the file.
+    await screen.findByRole('button', { name: `Open ${board.title}` })
     fireEvent.click(screen.getByRole('button', { name: 'Open the file' }))
     expect(persist).toHaveBeenCalledOnce()
   })

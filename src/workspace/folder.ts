@@ -233,13 +233,18 @@ export interface GoneFolder {
   readonly kind: 'gone'
   readonly name: string
   readonly path?: string
+  /** The folder is there but may not be read, which is another thing to say than that it is gone. */
+  readonly unreadable?: true
 }
 
 /** Whether a recalled folder is only what is left of one that is gone. */
 export const isGoneFolder = (found: Folder | GoneFolder): found is GoneFolder => 'kind' in found
 
-/** What opening a recent folder gives: the folder, or why it did not open. `denied` is for a folder that the user did not allow. */
-export type RecentOpened = { folder: Folder } | 'gone' | 'denied' | 'stopped'
+/**
+ * What opening a recent folder gives: the folder, or why it did not open. `denied` is for a folder that the user did not allow,
+ * and `unreadable` for a folder that the system does not let this app read.
+ */
+export type RecentOpened = { folder: Folder } | 'gone' | 'unreadable' | 'denied' | 'stopped'
 
 /** One folder of the list of recent folders. */
 export interface RecentFolder {
@@ -248,8 +253,12 @@ export interface RecentFolder {
   readonly name: string
   /** The absolute path, for a folder that is reached through the bridge. */
   readonly path?: string
+  /** When the folder was opened last, in milliseconds. Absent for a folder that an older page listed. */
+  readonly openedAt?: number
   /** Whether the folder is not there any more. False while that cannot be found out. */
   gone(): Promise<boolean>
+  /** Whether the folder is there but the system does not let this app read it. Absent where that cannot be told apart. */
+  unreadable?(): Promise<boolean>
   /** Opens the folder. A folder of the browser that needs permission asks for it first, so call this in a click. */
   open(): Promise<RecentOpened>
   /** Takes the folder out of the list. */
@@ -489,8 +498,12 @@ export function browserFolderAccess(win: PickerWindow = window): FolderAccess {
       return isHandle(handle) ? browserFolder(handle) : undefined
     },
     async recent() {
-      const entries = await withStore((store) => store.getRecentFolders())
-      return recentRows(entries, { handleFolder: browserFolder, forget: (entry) => withStore((store) => store.forgetRecentFolder(entry)) })
+      const items = await withStore((store) => store.getRecentOpened())
+      const openedAt = new Map(items.flatMap(({ entry, openedAt }) => (openedAt === undefined ? [] : [[entry, openedAt] as const])))
+      return recentRows(
+        items.map((item) => item.entry),
+        { handleFolder: browserFolder, forget: (entry) => withStore((store) => store.forgetRecentFolder(entry)), openedAt },
+      )
     },
   }
 }

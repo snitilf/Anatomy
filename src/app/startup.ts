@@ -10,7 +10,7 @@ export type StartSource =
   /** The browser must ask for permission again, in a click. */
   | { kind: 'reopen'; folder: Folder; notice?: string }
   /** The folder is not there any more. */
-  | { kind: 'gone'; name: string; path?: string; notice?: string }
+  | { kind: 'gone'; name: string; path?: string; unreadable?: true; notice?: string }
 
 interface StartDeps {
   lastOpened(): Promise<LastOpened | undefined>

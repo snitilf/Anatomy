@@ -1,6 +1,8 @@
 import { clsx } from 'clsx'
 import { useId } from 'react'
-import { goneMessage } from '../workspace/recent'
+import { plain, plainPath } from '../workspace/plain'
+import { goneMessage, unreadableMessage } from '../workspace/recent'
+import { openedAgo } from './openedAgo'
 import buttons from './buttons.module.css'
 import styles from './SavedBoards.module.css'
 import { useCutTitle } from './useCutTitle'
@@ -8,7 +10,7 @@ import { useWorkspace } from './workspaceContext'
 
 /**
  * The folders opened before, each with Open. A folder that is not there says so in its own row, with the one thing to do about
- * it: take it out of the list. `lead` gives the rows the lead of an icon row, as in `SavedBoardList`.
+ * it: take it out of the list. A folder that may not be read says so, and keeps Open to try again. `lead` gives the rows the lead of an icon row, as in `SavedBoardList`.
  */
 export function RecentFolderList({ onChosen, lead }: { onChosen?: () => void; lead?: boolean }) {
   const { recentFolders, openRecent, forgetRecent } = useWorkspace()
@@ -17,16 +19,20 @@ export function RecentFolderList({ onChosen, lead }: { onChosen?: () => void; le
     <ul className={clsx(styles.list, lead && styles.lead)}>
       {recentFolders.map((row) => {
         const said = `${id}${row.key}`
+        const when = openedAgo(row.openedAt)
         return (
           <li key={row.key} className={styles.item}>
             <span className={styles.info}>
-              <FolderName name={row.name} cut={lead === true} />
-              {row.gone ? (
+              <FolderName name={plain(row.name)} cut={lead === true} />
+              {row.gone || row.unreadable ? (
                 <span className={styles.meta} id={said}>
-                  {goneMessage(row.name, row.path)}
+                  {row.gone ? goneMessage(row.name, row.path) : unreadableMessage(row.name, row.path)}
                 </span>
               ) : (
-                row.path !== undefined && <span className={styles.meta}>{row.path}</span>
+                <>
+                  {row.path !== undefined && <span className={styles.meta}>{plainPath(row.path)}</span>}
+                  {when && <span className={styles.meta}>{when}</span>}
+                </>
               )}
             </span>
             <span className={styles.actions}>
@@ -43,7 +49,8 @@ export function RecentFolderList({ onChosen, lead }: { onChosen?: () => void; le
                 <button
                   type="button"
                   className={clsx(buttons.button, buttons.small)}
-                  aria-label={`Open ${row.name}`}
+                  aria-label={`Open ${plain(row.name)}`}
+                  aria-describedby={row.unreadable ? said : undefined}
                   onClick={() => {
                     onChosen?.()
                     openRecent(row.key)
