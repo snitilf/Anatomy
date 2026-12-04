@@ -67,28 +67,26 @@ describe('App', () => {
     expect(boardMenu()).toHaveAttribute('aria-description', 'From Example')
   })
 
-  it('opens the Overview page on the goal, the facts, Needs you when it has content, and the tabs over the parts', async () => {
+  it('opens the Overview page as one document: the title and goal, then its sections, with a left list that counts them', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: /^How the Claude Code harness works$/ }))
     await screen.findByTestId('inspector')
     press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
-    const goal = page.getByRole('heading', { level: 1 }).nextElementSibling!
-    const tabs = page.getByRole('tablist', { name: 'Overview' })
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(before(goal, tabs)).toBe(true)
-    expect(
-      within(tabs)
-        .getAllByRole('tab')
-        .map((t) => t.textContent),
-    ).toEqual(['Parts 10', 'Connections 13', 'Questions 6'])
-    expect(before(tabs, page.getAllByRole('listbox')[0]!)).toBe(true)
-    // Scope and Start here live in the sidebar now, not on the page.
-    expect(page.queryByRole('heading', { name: 'Scope' })).not.toBeInTheDocument()
-    expect(page.queryByRole('heading', { name: 'Start here' })).not.toBeInTheDocument()
-    expect(page.queryByRole('heading', { name: 'Details' })).not.toBeInTheDocument()
-    expect(page.getByText('Revision 1')).toBeInTheDocument()
-    expect(page.getByText('Not sent yet')).toBeInTheDocument()
+    const title = page.getByRole('heading', { level: 1 })
+    expect(page.queryByRole('tablist')).not.toBeInTheDocument()
+    const sections = page.getAllByRole('heading', { level: 2 })
+    expect(sections.map((h) => h.textContent)).toEqual(expect.arrayContaining(['Parts10', 'Connections13', 'Open questions6']))
+    expect(sections.every((h) => before(title, h))).toBe(true)
+    const names = sections.map((h) => h.textContent ?? '')
+    expect(names.findIndex((n) => n.startsWith('Parts'))).toBeLessThan(names.findIndex((n) => n.startsWith('Connections')))
+    expect(names.findIndex((n) => n.startsWith('Connections'))).toBeLessThan(names.findIndex((n) => n.startsWith('Open questions')))
+    const list = within(page.getByRole('navigation', { name: 'Overview' }))
+    expect(list.getByRole('button', { name: /^Parts/ })).toHaveTextContent('10')
+    expect(list.getByRole('button', { name: /^Connections/ })).toHaveTextContent('13')
+    expect(list.getByRole('button', { name: /^Open questions/ })).toHaveTextContent('6')
+    expect(page.getByText(/^Revision 1, not sent yet/)).toBeInTheDocument()
   })
 
   it('draws the line key button as a key, not a question mark', async () => {

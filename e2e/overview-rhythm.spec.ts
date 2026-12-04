@@ -6,8 +6,9 @@ import { everyState, seedFolder } from './states.ts'
 import { expectNear, fontsReady } from './geometry.ts'
 
 /*
- * The Overview's measures: one 24px gutter, a sticky stack of a 44px tab bar, a 28px column header and a 32px group bar
- * over rows of 36px, and a table whose header and rows share one set of tracks (220px, then three of 56px).
+ * The Overview's measures: the left list of 232px (208px under 1100px) and one column of sections.
+ * Two edges carry the column: the left edge (title, goal, section names, markers) and the text edge, one marker's room in (every name in a row).
+ * A hover or picked fill reaches 8px past the column on both sides, and no text moves for it.
  * One shipped example, the longest-text board, and the every-state board (Needs you showing), wide and mid width.
  */
 
@@ -47,96 +48,89 @@ for (const board of BOARDS) {
   for (const size of WIDTHS) {
     const where = `${board.name} at ${size.name}`
 
-    test(`${where}: a 24px gutter, a 20px header, and a sticky stack of 44, 28 and 32`, async ({ page }) => {
+    test(`${where}: the list is ${size.width < 1100 ? 208 : 232}px with one hairline, and the column stands centered in what is left`, async ({ page }) => {
       const overview = await openBoard(page, board, size)
       const m = await overview.evaluate((root) => {
-        const rect = (el: Element) => {
-          const r = el.getBoundingClientRect()
-          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height }
-        }
-        const css = (el: Element) => getComputedStyle(el)
-        const tabs = root.querySelector('[role="tablist"]')!.parentElement!
-        const header = root.querySelector('[data-column-header]')!
-        const bar = root.querySelector('[data-head]')!.parentElement!
+        const list = root.querySelector('nav')!
+        const section = root.querySelector('[data-section="parts"]')!
+        const title = root.querySelector('h1')!.getBoundingClientRect()
+        const box = list.getBoundingClientRect()
+        const column = section.getBoundingClientRect()
         return {
-          page: { ...rect(root), clientWidth: root.clientWidth, padLeft: css(root).paddingLeft, padRight: css(root).paddingRight },
-          title: rect(root.querySelector('h1')!),
-          tabs: { ...rect(tabs), position: css(tabs).position, top: css(tabs).top },
-          header: { ...rect(header), position: css(header).position, top: css(header).top },
-          bar: { ...rect(bar), position: css(bar).position, top: css(bar).top },
+          list: { left: box.left, right: box.right, width: box.width, line: getComputedStyle(list).borderRightWidth, height: box.height },
+          column: { left: column.left, right: column.right },
+          title: title.left,
+          page: { left: root.getBoundingClientRect().left, width: root.clientWidth, height: root.clientHeight },
         }
       })
-      expect(m.page.padLeft, `${where}: left gutter`).toBe('24px')
-      expect(m.page.padRight, `${where}: right gutter`).toBe('24px')
-      const banner = await overview.locator('[class*="problem"]').count()
-      if (banner === 0) expectNear(m.title.top - m.page.top, 20, `${where}: the header's top air`)
-      for (const [name, el, height, top] of [
-        ['tab bar', m.tabs, 44, '0px'],
-        ['column header', m.header, 28, '44px'],
-        ['group bar', m.bar, 32, '72px'],
-      ] as const) {
-        expect(el.position, `${where}: the ${name} sticks`).toBe('sticky')
-        expect(el.top, `${where}: where the ${name} sticks`).toBe(top)
-        expectNear(el.height, height, `${where}: the ${name} height`)
-        // Full bleed: the bar runs from one edge of the page to the other.
-        expectNear(el.left, m.page.left, `${where}: the ${name} left edge`)
-        expectNear(el.right, m.page.left + m.page.clientWidth, `${where}: the ${name} right edge`)
-      }
+      expectNear(m.list.width, size.width < 1100 ? 208 : 232, `${where}: the list width`)
+      expectNear(m.list.left, m.page.left, `${where}: the list at the page's left edge`)
+      expectNear(m.list.height, m.page.height, `${where}: the list is as tall as the page`)
+      expect(m.list.line, `${where}: the hairline of the list`).toBe('1px')
+      expectNear(m.title, m.column.left, `${where}: the title on the column edge`)
+      expectNear(m.column.left - m.list.right, m.page.left + m.page.width - m.column.right, `${where}: the column between the list and the page's edge`)
     })
 
-    test(`${where}: rows are 36 high on one line, share the header's tracks, and the name starts on the gutter`, async ({ page }) => {
+    test(`${where}: the title, the goal, every section name and every marker stand on one edge, and every name on one text edge`, async ({ page }) => {
       const overview = await openBoard(page, board, size)
       const m = await overview.evaluate((root) => {
-        const header = root.querySelector('[data-column-header]')!
-        const tracks = getComputedStyle(header).gridTemplateColumns
-        const cols = (el: Element) => [...el.children].filter((c) => !c.classList.contains('sr-only')).map((c) => c.getBoundingClientRect())
-        const head = cols(header)
-        const rows = [...root.querySelectorAll('[data-row^="part:"]')].map((row) => ({
-          id: row.getAttribute('data-row')!,
-          height: row.getBoundingClientRect().height,
-          left: row.getBoundingClientRect().left,
-          tracks: getComputedStyle(row).gridTemplateColumns,
-          nameLeft: row.querySelector('[data-part-title]')!.getBoundingClientRect().left,
-          cols: cols(row),
-          line: getComputedStyle(row).borderBottomWidth,
-        }))
-        return { tracks, head, rows, page: root.getBoundingClientRect().left }
-      })
-      expect(m.rows.length, `${where}: part rows`).toBeGreaterThan(3)
-      expect(m.head.length, `${where}: header columns`).toBe(5)
-      expect(m.tracks.split(' ').map(Number.parseFloat).slice(0, 1), `${where}: the name column`).toEqual([220])
-      for (const row of m.rows) {
-        expect(row.height, `${where}: ${row.id} height`).toBeGreaterThanOrEqual(36)
-        expect(row.height, `${where}: ${row.id} height`).toBeLessThanOrEqual(37)
-        expect(row.line, `${where}: ${row.id} hairline`).toBe('1px')
-        expect(row.tracks, `${where}: ${row.id} tracks`).toBe(m.tracks)
-        expectNear(row.nameLeft, m.page + 24, `${where}: ${row.id} name against the gutter`)
-        for (let i = 0; i < 5; i++) {
-          expectNear(row.cols[i]!.left, m.head[i]!.left, `${where}: ${row.id} column ${i + 1} left`)
-          expectNear(row.cols[i]!.right, m.head[i]!.right, `${where}: ${row.id} column ${i + 1} right`)
+        const left = (el: Element | null | undefined) => (el ? el.getBoundingClientRect().left : undefined)
+        const some = <T>(list: (T | undefined)[]) => list.filter((x): x is T => x !== undefined)
+        const lefts = (selector: string) => some([...root.querySelectorAll(selector)].map(left))
+        // Start here sets its short rows in two columns: the first column stands on the edge.
+        const first = (selector: string) => lefts(selector).filter((x) => x < root.querySelector('h1')!.getBoundingClientRect().left + 100)
+        return {
+          edge: left(root.querySelector('h1'))!,
+          goal: left(root.querySelector('[data-about] p')),
+          headings: lefts('[data-section] > h2, [data-needs] > h2'),
+          markers: lefts('[data-head] [data-group-marker], [data-row] > [data-lead], [data-need] > span:first-child').concat(
+            first('[data-start] > span:first-child'),
+          ),
+          names: {
+            part: lefts('[data-row^="part:"] > [data-name]'),
+            conn: lefts('[data-row^="conn:"] > [data-name]'),
+            question: lefts('[data-row^="q:"] > span:last-child > [data-name]'),
+            yours: lefts('[data-row^="yours:"] > [data-name]'),
+            need: lefts('[data-need] [data-cut]'),
+            start: first('[data-start] [data-cut]'),
+          },
         }
-      }
+      })
+      expect(m.headings.length, `${where}: section names`).toBeGreaterThan(1)
+      if (m.goal !== undefined) expectNear(m.goal, m.edge, `${where}: the goal`)
+      for (const x of m.headings) expectNear(x, m.edge, `${where}: a section name`)
+      expect(m.markers.length, `${where}: markers`).toBeGreaterThan(3)
+      for (const x of m.markers) expectNear(x, m.edge, `${where}: a marker`)
+      const all = Object.entries(m.names).flatMap(([kind, xs]) => xs.map((x) => [kind, x] as const))
+      expect(all.length, `${where}: names`).toBeGreaterThan(5)
+      const text = all[0]![1]
+      expect(text - m.edge, `${where}: the text edge is one marker in`).toBeGreaterThanOrEqual(16)
+      for (const [kind, x] of all) expectNear(x, text, `${where}: the name of a ${kind} row`)
     })
   }
 }
 
 for (const size of WIDTHS) {
-  test(`Needs you at ${size.name}: the card sits inside the gutter and its heading is on the column edge`, async ({ page }) => {
+  test(`Needs you at ${size.name}: its heading is on the column edge and each line ends with its action`, async ({ page }) => {
     const overview = await openBoard(page, BOARDS[2]!, size)
     const m = await overview.evaluate((root) => {
-      const page = root.getBoundingClientRect()
-      const card = root.querySelector('[data-section="needs"] [data-raised]')!.getBoundingClientRect()
-      const heading = root.querySelector('[data-section="needs"] h2')!.getBoundingClientRect()
+      const heading = root.querySelector('[data-needs] h2')!.getBoundingClientRect()
       const title = root.querySelector('h1')!.getBoundingClientRect()
-      return { left: page.left, right: page.left + root.clientWidth, card, heading, title }
+      const column = root.querySelector('[data-section="parts"]')!.getBoundingClientRect()
+      const ends = [...root.querySelectorAll('[data-need]')].map((row) => ({
+        right: row.lastElementChild!.getBoundingClientRect().right,
+        rowRight: row.getBoundingClientRect().right,
+      }))
+      return { heading: heading.left, title: title.left, right: column.right, ends }
     })
-    expectNear(m.card.left, m.left + 24, 'the card against the left gutter')
-    expectNear(m.card.right, m.right - 24, 'the card against the right gutter')
-    expectNear(m.heading.left, m.title.left, 'the heading against the title')
+    expectNear(m.heading, m.title, 'the heading against the title')
+    expect(m.ends.length).toBeGreaterThan(1)
+    // The action words end on the right edge of the column, 8px of the fill inside the row.
+    for (const e of m.ends) expectNear(e.right, m.right, 'the action word against the right edge')
   })
 }
 
-test('a row fills across the page on hover, a selected row takes the accent tint even while hovered, and focus draws a ring inside the row', async ({
+test('a row fills across the column on hover, a picked row takes the active fill even while hovered, and focus draws a ring inside the row', async ({
   page,
 }) => {
   const overview = await openBoard(page, { file: EXAMPLE }, { width: 1440, height: 900 })
@@ -154,16 +148,20 @@ test('a row fills across the page on hover, a selected row takes the accent tint
   const bg = (el: typeof row) => el.evaluate((e) => getComputedStyle(e).backgroundColor)
   await other.hover()
   await expect.poll(() => bg(other)).toBe(await color('var(--hover)'))
-  const [rowBox, pageBox] = await Promise.all([other.boundingBox(), overview.evaluate((el) => ({ x: el.getBoundingClientRect().x, width: el.clientWidth }))])
-  expectNear(rowBox!.x, pageBox.x, 'the hover fill against the left edge')
-  expectNear(rowBox!.width, pageBox.width, 'the hover fill across the page')
+  const [rowBox, column] = await Promise.all([
+    other.boundingBox(),
+    overview.locator('[data-section="parts"]').evaluate((el) => ({ x: el.getBoundingClientRect().x, width: el.getBoundingClientRect().width })),
+  ])
+  // The fill reaches 8px past the column on both sides.
+  expectNear(rowBox!.x, column.x - 8, 'the hover fill against the left edge')
+  expectNear(rowBox!.width, column.width + 16, 'the hover fill across the column')
   await row.click()
-  await expect(row).toHaveAttribute('aria-selected', 'true')
+  await expect(row).toHaveAttribute('data-picked', 'true')
   await row.hover()
-  await expect.poll(() => bg(row)).toBe(await color('var(--accent-tint)'))
+  await expect.poll(() => bg(row)).toBe(await color('var(--active)'))
   await page.mouse.move(2, 2)
-  await expect.poll(() => bg(row)).toBe(await color('var(--accent-tint)'))
-  // A key focus draws the ring inside the row, so it is never cut at the page's edge.
+  await expect.poll(() => bg(row)).toBe(await color('var(--active)'))
+  // A key focus draws the ring inside the row, so it is never cut at the edge of the page.
   await row.focus()
   await page.keyboard.press('j')
   const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow)
@@ -173,33 +171,39 @@ test('a row fills across the page on hover, a selected row takes the accent tint
   expect(pageRing, 'the page root shows no ring').toBe('none')
 })
 
-test('J and K step across a group bar, and stop at the first bar and the last row', async ({ page }) => {
+test('J and K step across a group head, and stop at the first head and the last row', async ({ page }) => {
   const overview = await openBoard(page, { file: SIXTY }, { width: 1440, height: 900 })
-  const bars = overview.locator('[data-head]')
-  const groups = overview.locator('[data-table] > div:has(> h3)')
+  const heads = overview.locator('[data-section="parts"] [data-head]')
+  const groups = overview.locator('[data-section="parts"] section[aria-label]')
   const first = groups.nth(0)
   const second = groups.nth(1)
-  await bars.first().focus()
+  await heads.first().focus()
   await page.keyboard.press('k')
-  await expect(bars.first(), 'K on the first bar').toBeFocused()
+  await expect(heads.first(), 'K on the first head').toBeFocused()
   await page.keyboard.press('j')
-  await expect(first.locator('[data-row]').first(), 'J from the first bar').toBeFocused()
+  await expect(first.locator('[data-row]').first(), 'J from the first head').toBeFocused()
   await first.locator('[data-row]').last().focus()
   await page.keyboard.press('ArrowDown')
-  await expect(bars.nth(1), 'ArrowDown from the last row of a group').toBeFocused()
+  await expect(heads.nth(1), 'ArrowDown from the last row of a group').toBeFocused()
   await page.keyboard.press('j')
-  await expect(second.locator('[data-row]').first(), 'J from a bar').toBeFocused()
+  await expect(second.locator('[data-row]').first(), 'J from a head').toBeFocused()
   await page.keyboard.press('ArrowUp')
-  await expect(bars.nth(1), 'ArrowUp from the first row of a group').toBeFocused()
+  await expect(heads.nth(1), 'ArrowUp from the first row of a group').toBeFocused()
   await page.keyboard.press('k')
-  await expect(first.locator('[data-row]').last(), 'K from a bar').toBeFocused()
-  const last = overview.locator('[data-row^="part:"]').last()
+  await expect(first.locator('[data-row]').last(), 'K from a head').toBeFocused()
+  // Walking goes on into the next section, and stops at the last row of the page.
+  // A row folded behind Show all is in the page but not on the walk.
+  const last = overview.locator('[data-table] [data-row]').filter({ visible: true }).last()
   await last.focus()
   await page.keyboard.press('j')
   await expect(last, 'J on the last row').toBeFocused()
+  await page.keyboard.press('End')
+  await expect(last, 'End').toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(heads.first(), 'Home').toBeFocused()
 })
 
-test('J walking down the list keeps each row below the sticky stack and above the page bottom', async ({ page }) => {
+test('J walking down the list keeps each row below the stuck head and above the page bottom', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const overview = await openBoard(page, { file: SIXTY }, { width: 1440, height: 700 })
   await overview.locator('[data-row^="part:"]').first().focus()
@@ -207,16 +211,17 @@ test('J walking down the list keeps each row below the sticky stack and above th
     await page.keyboard.press('j')
     const m = await page.evaluate(() => {
       const root = document.querySelector('[data-testid="overview"]')!.getBoundingClientRect()
-      const r = document.activeElement!.getBoundingClientRect()
-      return { top: r.top - root.top, bottom: root.bottom - r.bottom }
+      const el = document.activeElement!
+      const r = el.getBoundingClientRect()
+      return { row: el.hasAttribute('data-row'), top: r.top - root.top, bottom: root.bottom - r.bottom }
     })
-    // Under the tab bar, the column header and a group bar: 44 + 28 + 32.
-    expect(m.top, `row ${i + 1}: below the sticky stack`).toBeGreaterThanOrEqual(103)
-    expect(m.bottom, `row ${i + 1}: above the page bottom`).toBeGreaterThanOrEqual(-0.5)
+    // Under a group head of 40px, and 8px of air.
+    expect(m.top, `step ${i + 1}: below the stuck head`).toBeGreaterThanOrEqual(m.row ? 39.5 : -0.5)
+    expect(m.bottom, `step ${i + 1}: above the page bottom`).toBeGreaterThanOrEqual(-0.5)
   }
 })
 
-test('a figure of three digits and every header word fit their columns, with room to spare for the words', async ({ page }) => {
+test('a figure of three digits fits its signal, and a part row never overflows the page sideways', async ({ page }) => {
   const { text, layer } = await everyState()
   const board = JSON.parse(text) as { items: { id: string; kind: string; text: string; about: string }[] }
   board.items = Array.from({ length: 100 }, (_, i) => ({ id: `q-many-${i}`, kind: 'question', text: `Open question number ${i + 1}.`, about: 'web-form' }))
@@ -233,51 +238,51 @@ test('a figure of three digits and every header word fit their columns, with roo
   await expect(overview.locator('[data-row="part:web-form"]')).toBeVisible()
   await fontsReady(page)
   const m = await overview.evaluate((root) => {
-    const ink = (el: Element) => {
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      return range.getBoundingClientRect().width
-    }
     const row = root.querySelector('[data-row="part:web-form"]')!
-    const slots = [...row.querySelectorAll('[data-slot]')].map((slot) => {
+    const signals = [...row.querySelectorAll('[data-signal]')].map((slot) => {
       const box = slot.getBoundingClientRect()
-      const seen = [...slot.children].filter((c) => !c.classList.contains('sr-only')).map((c) => c.getBoundingClientRect())
-      return { slot: slot.getAttribute('data-slot')!, text: slot.textContent, left: box.left, inkLeft: Math.min(...seen.map((r) => r.left), box.right) }
+      const num = slot.querySelector('[data-num]')
+      const ink = num ? num.getBoundingClientRect() : undefined
+      return {
+        kind: slot.getAttribute('data-signal')!,
+        text: num?.textContent ?? '',
+        left: box.left,
+        right: box.right,
+        inkLeft: ink?.left,
+        inkRight: ink?.right,
+      }
     })
-    const words = [...root.querySelector('[data-column-header]')!.children]
-      .slice(2, 5)
-      .map((c) => ({ word: c.textContent, width: c.getBoundingClientRect().width, text: ink(c) }))
-    return { slots, words }
+    return { signals, overflow: root.scrollWidth - root.clientWidth }
   })
-  expect(m.slots.find((s) => s.slot === 'open')!.text, 'the open figure').toContain('100')
-  expect(m.slots.find((s) => s.slot === 'notes')!.text, 'the notes figure').toContain('121')
-  for (const s of m.slots) expect(s.inkLeft, `${s.slot}: the icon and figure inside the column`).toBeGreaterThanOrEqual(s.left - 0.5)
-  for (const w of m.words) expect(w.width - w.text, `the header word ${w.word}: room to spare in its column`).toBeGreaterThanOrEqual(1.5)
+  expect(m.signals.find((s) => s.kind === 'open')!.text, 'the open figure').toBe('100')
+  expect(m.signals.find((s) => s.kind === 'yours')!.text, 'the notes figure').toBe('121')
+  for (const s of m.signals) {
+    if (s.inkLeft === undefined) continue
+    expect(s.inkLeft, `${s.kind}: the figure inside its column`).toBeGreaterThanOrEqual(s.left - 0.5)
+    expect(s.inkRight!, `${s.kind}: the figure inside its column`).toBeLessThanOrEqual(s.right + 0.5)
+  }
+  expect(m.overflow, 'no sideways overflow').toBeLessThanOrEqual(1)
 })
 
-test('a right-to-left name or summary keeps its start in view, and both cut at their end on one line', async ({ page }) => {
+test('a right-to-left name or summary keeps its start in view, and both cut at their end', async ({ page }) => {
   const overview = await openBoard(page, BOARDS[1]!, { width: 1440, height: 900 })
   const dirs = await overview
-    .locator('[data-part-title], [data-part-summary], [data-head] > span')
+    .locator('[data-row^="part:"] [data-clamp], [data-head] [data-cut]')
     .evaluateAll((els) => [...new Set(els.map((el) => el.getAttribute('dir')).filter((d) => d !== null))])
   expect(dirs, 'the direction of names, summaries, and group labels').toEqual(['auto'])
   const m = await overview.locator('[data-row="part:ar-2"]').evaluate((row) =>
-    ['[data-part-title]', '[data-part-summary]'].map((sel) => {
-      const el = row.querySelector(sel)!
+    [...row.querySelectorAll('[data-clamp]')].slice(0, 2).map((el, i) => {
       const range = document.createRange()
       range.setStart(el.firstChild!, 0)
       range.setEnd(el.firstChild!, 1)
       const first = range.getBoundingClientRect()
       const box = el.getBoundingClientRect()
-      return { sel, cut: el.scrollWidth > el.clientWidth, first: { left: first.left, right: first.right }, box: { left: box.left, right: box.right } }
+      return { sel: i === 0 ? 'name' : 'summary', first: { left: first.left, right: first.right }, box: { left: box.left, right: box.right } }
     }),
   )
+  expect(m.length).toBe(2)
   for (const c of m) {
     expect(c.first.left, `${c.sel} of ar-2: its first letter inside the cell`).toBeGreaterThanOrEqual(c.box.left - 0.5)
     expect(c.first.right, `${c.sel} of ar-2: its first letter inside the cell`).toBeLessThanOrEqual(c.box.right + 0.5)
   }
-  expect(
-    m.some((c) => c.cut),
-    'ar-2 is long enough to cut',
-  ).toBe(true)
 })

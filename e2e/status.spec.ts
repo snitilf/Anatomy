@@ -146,7 +146,7 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Left out')
 
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(overview()).toContainText('2 items not sent')
+  await expect(overview()).toContainText('2 not sent')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
 
   // A note on the stroke gives it a meaning, so it is sent: all three numbers read 3.
@@ -160,5 +160,5 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   await expect(sidebar.getByRole('button', { name: 'Yours 3' })).toBeVisible()
   await expect(sidebar.getByRole('button', { name: /A sketch of a cache/ }).locator('svg[data-state="unsent"]')).toHaveCount(1)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(overview()).toContainText('3 items not sent')
+  await expect(overview()).toContainText('3 not sent')
 })

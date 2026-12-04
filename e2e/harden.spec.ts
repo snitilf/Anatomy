@@ -41,7 +41,7 @@ for (const width of [1440, 640]) {
       const overview = page.getByTestId('overview')
       // The page loads on its own script, so wait for its content before walking its rows.
       await expect(overview).toBeVisible()
-      await overview.getByRole('tab', { name: /^Connections/ }).click()
+      await overview.locator('nav [data-rail="connections"]').click()
       await expect(overview.locator('[data-row^="conn:"]').first()).toBeVisible()
       expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
     })

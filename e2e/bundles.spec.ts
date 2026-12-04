@@ -325,7 +325,7 @@ test.describe('bundles in the far view', () => {
   })
 })
 
-test('Show on Overview for a bundle opens the Connections tab narrowed to that pair', async ({ page }) => {
+test('Show on Overview for a bundle shows Connections narrowed to that pair', async ({ page }) => {
   await open(page, SIXTY)
   const { unit, at } = await pickMany(page)
   await page.mouse.click(at.x, at.y)
@@ -336,22 +336,22 @@ test('Show on Overview for a bundle opens the Connections tab narrowed to that p
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option', { name: /^Show on Overview/ }).click()
   const overview = page.getByTestId('overview')
-  await expect(overview.getByRole('tab', { name: /^Connections/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(overview.locator('nav [data-rail="connections"]')).toHaveAttribute('aria-current', 'true')
   await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
-  const chip = overview.locator('[data-between]')
-  await expect(chip).toBeVisible()
+  const line = overview.locator('[data-between]')
+  await expect(line).toBeVisible()
+  await expect(line).toContainText('Between')
   // Selecting a row never ends the narrowing.
   await overview.locator('[data-row^="conn:"]').first().click()
-  await expect(chip).toBeVisible()
+  await expect(line).toBeVisible()
   await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
-  // Another tab ends it.
-  await overview.getByRole('tab', { name: /^Parts/ }).click()
-  await overview.getByRole('tab', { name: /^Connections/ }).click()
-  await expect(chip).toHaveCount(0)
+  // Show all at the name of the section ends it.
+  await overview.locator('[data-section="connections"] h2').getByRole('button', { name: 'Show all' }).click()
+  await expect(line).toHaveCount(0)
   expect(await overview.locator('[data-row^="conn:"]').count()).toBeGreaterThan(count)
 })
 
-test('the pair chip has a button that shows all connections', async ({ page }) => {
+test('the narrowed Connections section has a button that shows all connections', async ({ page }) => {
   await open(page, SIXTY)
   const { at } = await pickMany(page)
   await page.mouse.click(at.x, at.y)
@@ -362,8 +362,7 @@ test('the pair chip has a button that shows all connections', async ({ page }) =
   await page.getByRole('option', { name: /^Show on Overview/ }).click()
   const overview = page.getByTestId('overview')
   await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
-  const clear = overview.getByRole('button', { name: 'Show all connections' })
-  await expect(clear).toHaveAttribute('title', 'Show all connections')
+  const clear = overview.locator('[data-section="connections"] h2').getByRole('button', { name: 'Show all' })
   await clear.focus()
   await page.keyboard.press('Enter')
   await expect(overview.locator('[data-between]')).toHaveCount(0)

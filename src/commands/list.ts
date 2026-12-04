@@ -466,6 +466,15 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => showOverviewTab(c.state.board?.id ?? '', 'questions'),
   },
   {
+    id: 'overview.tab.yours',
+    group: 'Go to',
+    label: 'Yours',
+    icon: LayoutList,
+    keys: ['4'],
+    visible: (c) => hasBoard(c) && c.ui.view === 'overview',
+    run: (c) => showOverviewTab(c.state.board?.id ?? '', 'yours'),
+  },
+  {
     id: 'view.map',
     group: 'Go to',
     label: 'Go to Map',

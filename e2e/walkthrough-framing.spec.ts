@@ -413,11 +413,11 @@ test.describe('the watched folder', () => {
     })
   }
 
-  test('the Overview names the watched file in its facts, on one line', async ({ page }) => {
+  test('the Overview names the watched file in its last line', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, REFUND)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-    await expect(page.getByTestId('overview').locator('header').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('overview').locator('p').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
   })
 
   test('a folder with no board yet says it watches for the file', async ({ page }) => {

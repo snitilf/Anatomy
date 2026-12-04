@@ -1,245 +1,320 @@
 /*
- * The Overview page: a dense list, like a project view. It fills the map's column, and the sidebar stays where it is on
- * the map. Top to bottom: a header (title, goal, a strip of facts), Needs you when something waits, a sticky tab bar, and
- * one table at a time under a sticky column header.
- *
- * The page scrolls, and its 24px side padding is what the full-bleed bars and rows give back with a negative margin, so a
- * bar, a header, and a hovered row run edge to edge while their text stays on the page's left edge.
- * Sticky stack, top down: the tab bar (44), the column header (28), a group bar (32).
+ * The Overview: the left list and one column of sections, and never a third region.
+ * Two edges carry the column. The left edge: the title, the goal, every section name, every hairline and every marker. The text
+ * edge: every name in a row, at --lead plus --lead-gap from the left edge. One right edge: counts, actions and chevrons end there.
+ * A hover or selected fill reaches 8px past both, so no text ever moves for it.
+ * A section is space and one hairline under its name. It has no box, no ground and no radius of its own (briefCss.test.ts).
  */
+
 .page {
-  --bleed: var(--space-6);
-  --tab-bar: 44px;
-  --column-header: 28px;
-  --group-bar: 32px;
+  --rail: 232px;
+  --bar: 44px;
+  --bleed: 8px;
+  --head: 40px;
+  /* The room of a marker or a symbol at the start of a row, and the gap after it. Every name stands one text edge in from the left edge. */
+  --lead: var(--marker-head);
+  --lead-gap: 10px;
+  --name-ink: var(--fg);
+  --place-ink: var(--fg);
+  /* Where a jump lands: under the top of the page, or under the row of sections. */
+  --stick: 0px;
   position: absolute;
   inset: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* What focus and the arrow keys bring into view lands below a group head that is stuck to the top. */
+  scroll-padding-block: calc(var(--stick) + var(--head) + 8px) var(--space-6);
   box-sizing: border-box;
-  /* No top padding: a sticky bar sticks below its scroll container's padding, so the page's top air is the header's. */
-  padding: 0 var(--bleed) var(--space-12);
   background: var(--bg);
   color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  /* A long word wraps instead of widening the page. */
-  overflow-wrap: anywhere;
+  container: brief / size;
+}
+
+.page button,
+.page input {
+  letter-spacing: inherit;
+}
+
+@media (width < 1100px) {
+  .page {
+    --rail: 208px;
+  }
+}
+
+@media (width < 900px) {
+  .page {
+    --stick: var(--bar);
+  }
 }
 
 .page:focus,
 .page:focus-visible {
   outline: none;
-  /* The page takes focus so keys reach it. Its ring would draw on the side where the sidebar is. */
-  box-shadow: none;
 }
 
-/* A board.json that could not be opened: a quiet notice above the title, so it never covers the title or the goal. */
-.problem {
-  width: 100%;
-  margin-top: var(--space-5);
-  box-shadow: none;
-}
-
-/* Header: a 20/26 title, a 13/20 goal on three lines at the reading measure, and one row of facts. */
-.head {
+.grid {
   display: grid;
-  justify-items: start;
-  padding-top: var(--space-5);
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  align-items: start;
+  box-sizing: border-box;
+  min-height: 100%;
 }
 
-.problem + .head {
-  padding-top: var(--space-4);
-}
-
-.title {
-  margin: 0;
-  color: var(--fg);
-  font-size: var(--text-xl);
-  line-height: var(--leading-xl);
-  font-weight: var(--weight-medium);
-  text-wrap: balance;
-}
-
-.goal {
-  margin: var(--space-1) 0 0;
-  max-width: var(--measure);
-  color: var(--fg-2);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-  text-wrap: pretty;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-}
-
-.goal[data-open] {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-}
-
-.more {
-  margin-left: calc(var(--space-1) * -1);
-}
-
-.props {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-2);
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-.prop {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--leading-sm);
-}
-
-.prop > svg {
-  flex: none;
-  color: var(--icon);
-}
-
-.props .propLink {
-  height: auto;
-  min-height: 0;
-  margin-left: var(--space-1);
-  padding: 0 var(--space-1);
-  font-size: inherit;
-  line-height: inherit;
-  font-weight: var(--weight-regular);
-}
-
-.count {
-  color: var(--fg-3);
-  font-weight: var(--weight-regular);
-}
-
-.list {
-  display: grid;
+.grid[data-narrow] {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* ----- The left list ----- */
+
+.rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  height: 100cqh;
+  padding: var(--space-3) var(--space-3) 0;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.railFilter {
+  flex: none;
+  width: 100%;
+}
+
+.railScroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 0;
+  margin: 0 calc(var(--space-3) * -1);
+  padding: 0 var(--space-3) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.railBlock {
+  display: flex;
+  flex-direction: column;
+}
+
+.railBlock .railLabel {
+  padding: 0 var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.railList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.grow {
+/* A label over a list: 12px regular in the label gray, sentence case, no rule under it. */
+.sectionLabel {
+  margin: 0;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-regular);
+}
+
+/* An item: 32px, the marker's room, the name, the count at the right edge. The shape and the lit look come from .selectable. */
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--place-ink);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.navItem[aria-current='true'] {
+  color: var(--fg);
+}
+
+/* The sections' symbols stand in the room of the markers, so both lists share one text edge. */
+.navItem .navIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: max(16px, var(--marker-list));
+  height: 16px;
+  color: var(--fg-3);
+}
+
+.navItem[aria-current='true'] .navIcon {
+  color: var(--fg);
+}
+
+.navMarker {
+  width: max(16px, var(--marker-list));
+}
+
+.navItem:disabled,
+.pill:disabled {
+  color: var(--fg-3);
+  cursor: default;
+}
+
+/* The lit name is medium. Its room is kept from the start, so a name is never cut by being lit. */
+.navText {
+  display: grid;
   flex: 1;
   min-width: 0;
 }
 
-/* Needs you: one raised block, only when something waits. */
-.needs {
-  margin-top: var(--space-4);
+.navText > span,
+.navText::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Needs you leads with a coral dot: what waits for the user. The dot hangs in the margin so the words stay on the column edge,
- * and it is round, so it never reads as a square group swatch. The page's 24px side gutter keeps it from being clipped. */
-.needsHeading {
-  position: relative;
-  margin: 0 0 var(--space-1);
-  color: var(--fg);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
+.navText::after {
+  content: attr(data-text);
+  height: 0;
+  font-weight: var(--weight-medium);
+  visibility: hidden;
+}
+
+.navItem[aria-current='true'] .navText > span {
   font-weight: var(--weight-medium);
 }
 
-.needsDot {
-  position: absolute;
-  top: 50%;
-  left: calc((6px + var(--space-2)) * -1);
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: var(--attention);
-}
-
-.needsCard {
-  padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-
-/* A state glyph takes the row's 12px glyph slot, as a row icon does. */
-.needsCard svg[data-state] {
-  margin-inline: -1px;
-}
-
-.lineStatic {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--row-md);
-}
-
-.unsent {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-}
-
-.yoursText {
-  color: var(--yours-text);
-}
-
-.note {
-  margin: var(--space-2) 0 0;
+.navCount {
+  flex: none;
   color: var(--fg-3);
   font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  text-wrap: pretty;
+  font-weight: var(--weight-regular);
 }
 
-/* The tab bar: sticks to the top of the page, with the tabs on the left and the filter on the right. */
-.tabBar {
+/* ----- The row of sections (under 900px) ----- */
+
+.sectionRow {
   position: sticky;
-  z-index: 4;
+  z-index: 5;
   top: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   box-sizing: border-box;
-  height: var(--tab-bar);
-  margin: var(--space-4) calc(var(--bleed) * -1) 0;
-  padding-inline: var(--bleed);
-  background: var(--bg);
+  height: var(--bar);
+  padding: 0 var(--space-3);
   border-bottom: 1px solid var(--border);
+  background: var(--bg);
 }
+
+.barFilter {
+  flex: none;
+  width: 132px;
+}
+
+.pills {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.pills::-webkit-scrollbar {
+  display: none;
+}
+
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  height: var(--control-md);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--place-ink);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill[aria-current='true'] {
+  color: var(--fg);
+}
+
+.groupsPill[data-popup-open] {
+  background: var(--active);
+}
+
+.groupsPill svg {
+  color: var(--fg-3);
+}
+
+.groupsMenu {
+  max-width: 320px;
+  max-height: var(--available-height);
+  overflow-y: auto;
+}
+
+.menuName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- The filter field ----- */
 
 .filter {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  flex: 0 1 220px;
+  box-sizing: border-box;
+  height: 32px;
   min-width: 0;
-  margin-left: auto;
-  height: var(--control-md);
   padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg-3);
-  transition:
-    background-color var(--dur-hover) var(--ease-out),
-    border-color var(--dur-hover) var(--ease-out);
+  background: var(--hover);
+  color: var(--fg-4);
+  cursor: text;
+  transition: background-color var(--dur-hover) var(--ease-out);
 }
 
 .filter:focus-within {
-  background: var(--raised);
-  border-color: var(--accent);
-  box-shadow: var(--ring);
+  box-shadow: 0 0 0 var(--ring-width) var(--focus);
+}
+
+.filterGlyph {
+  flex: none;
 }
 
 .filter input {
@@ -251,305 +326,825 @@
   background: none;
   color: var(--fg);
   font: inherit;
+  letter-spacing: inherit;
+  font-size: var(--text-md);
   outline: none;
 }
 
 .filter input:focus-visible {
-  /* The filter draws the one ring; the field inside it does not draw a second. */
   box-shadow: none;
+  outline: none;
 }
 
 .filter input::placeholder {
   color: var(--fg-3);
+  opacity: 1;
 }
 
 .filter input::-webkit-search-cancel-button {
   display: none;
 }
 
-.kbd {
+.filterKey {
+  flex: none;
   font: inherit;
   font-size: var(--text-sm);
   color: var(--fg-3);
 }
 
-/* A window under 600px is a desktop window at 400% zoom: the key hints give way to the row text. */
+/* The keycap is quiet: no edge, a faint ground. */
+.filterKey kbd {
+  border-color: transparent;
+  background: var(--active);
+  font-weight: var(--weight-regular);
+}
+
 @media (hover: none), (width < 600px) {
-  .kbd {
+  .filterKey {
     display: none;
   }
 }
 
-.empty {
-  margin: 0;
-  padding: var(--space-3) 0;
-  color: var(--fg-3);
-}
-
-/*
- * A table: the column header and every row are grids on the same tracks (`--cols`, set by the table), so a column keeps
- * its edges from the header down. The header, the group bars, and the rows are full-bleed.
- */
-.table {
-  --gap: var(--space-3);
-}
-
-.columnHeader,
-.row {
-  display: grid;
-  grid-template-columns: var(--cols);
-  column-gap: var(--gap);
-  align-items: center;
-  box-sizing: border-box;
-  margin-inline: calc(var(--bleed) * -1);
-  padding-inline: var(--bleed);
-}
-
-.columnHeader {
-  position: sticky;
-  z-index: 3;
-  top: var(--tab-bar);
-  height: var(--column-header);
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-regular);
-  white-space: nowrap;
-}
-
-.colRight {
-  text-align: right;
-}
-
-.group {
-  position: relative;
-}
-
-/* A group bar: a neutral step under the label, and the marker of the group beside its name. It sticks under the column header while its rows pass. */
-.groupBar {
-  position: sticky;
-  z-index: 2;
-  top: calc(var(--tab-bar) + var(--column-header));
-  height: var(--group-bar);
-  box-sizing: border-box;
-  margin: 0 calc(var(--bleed) * -1);
-  padding: 0;
-  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-  font-weight: var(--weight-medium);
-}
-
-/* The user's own new parts carry no group hue: they are Sky, the color of the user's own work, under the bar and in the word, and their marker has a plus. */
-.groupBar[data-tone='yours'] {
-  background: color-mix(in srgb, var(--yours) 14%, var(--bg));
-  color: var(--yours-text);
-}
-
-/* Opaque, so rows do not show through the bar as they pass under it. */
-.groupBar[data-tone='plain'] {
-  background: linear-gradient(var(--hover), var(--hover)), var(--bg);
-}
-
-.groupToggle {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  padding: 0 var(--bleed);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  scroll-margin-block: calc(var(--tab-bar) + var(--column-header)) var(--space-1);
-}
-
-.groupToggle:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
-}
-
-.groupBar:not([data-tone='yours']) .groupToggle {
-  color: var(--fg);
-}
-
-.chevron {
-  flex: none;
-  color: var(--fg-3);
-}
-
-.groupToggle[aria-expanded='true'] .chevron {
-  rotate: 90deg;
-}
-
-.groupLabel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.groupToggle .count {
-  flex: none;
-}
-
-.rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A row is one line, with a hairline under it. Hover fills it across the page; a selected row takes the accent tint. */
-.row {
-  position: relative;
-  min-height: 36px;
-  padding-block: 8px;
-  border-bottom: 1px solid var(--border);
-  color: var(--fg);
-  cursor: default;
-  scroll-margin-block: calc(var(--tab-bar) + var(--column-header) + var(--group-bar) + var(--space-1)) var(--space-1);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .row:hover {
-    background: var(--hover);
-  }
-}
-
-.row[aria-selected='true'],
-.row[aria-selected='true']:hover {
-  background: var(--accent-tint);
-}
-
-.row:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
-}
-
-/* What the user made keeps its Sky bar. */
-.row[data-yours]::before {
-  content: '';
-  position: absolute;
-  inset-block: 4px;
-  left: 0;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--yours);
-}
-
-.cellName {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  color: var(--fg);
-  font-weight: var(--weight-medium);
-}
-
-.ellipsis,
-.cellSummary,
-.cellText,
-.cellKind {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cellSummary,
-.cellText {
-  color: var(--fg-2);
-}
-
-.cellText {
-  color: var(--fg);
-}
-
-.cellKind {
-  color: var(--fg-3);
-}
-
-.cellKind[data-yours] {
-  color: var(--yours-text);
-}
-
-.sourceMark {
-  display: inline-flex;
-  flex: none;
-  color: var(--fg-3);
-}
-
-.slot {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  white-space: nowrap;
-}
-
-.slot[data-yours] {
-  color: var(--yours-text);
-}
-
-/* A table with no group bars: the rows clear only the tab bar and the column header. */
-.table[data-flat] {
-  --group-bar: 0px;
-}
-
-/* The pair of ends the Connections tab is narrowed to: names cut with an ellipsis, and a button that shows every connection. */
-.pair {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  box-sizing: border-box;
-  max-width: 320px;
-  min-width: 0;
-  height: var(--control-sm);
-  padding: 0 var(--space-1) 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  color: var(--fg);
-  font-size: var(--text-sm);
-}
-
-.pairName {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pairAnd {
-  flex: none;
-  color: var(--fg-3);
-}
-
-.pairClear {
+.filterClear {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   width: 20px;
   height: 20px;
+  margin-right: -4px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--fg-3);
   cursor: pointer;
 }
 
-.pairClear:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .filterClear:hover {
+    background: var(--active);
+    color: var(--fg);
+  }
+}
+
+.filterClear:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
+}
+
+/* ----- Buttons and selectable rows ----- */
+
+/* The one filled pill of the page: the primary fill, 36px high, 14px medium. */
+.pillFill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
+
+.pillFill svg {
+  flex: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pillFill:hover {
+    background: color-mix(in srgb, var(--accent-fill) 88%, var(--bg));
+  }
+}
+
+.pillFill:active {
+  background: color-mix(in srgb, var(--accent-fill) 78%, var(--bg));
+}
+
+.pillFill:focus-visible {
+  outline: var(--ring-width) solid var(--focus);
+  outline-offset: var(--ring-gap);
+}
+
+/* A quiet button: no fill, no border, 28px high. */
+.quietButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: var(--control-md);
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-out),
+    color var(--dur-hover) var(--ease-out);
+}
+
+.quietButton svg {
+  flex: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quietButton:not(:disabled, [aria-disabled='true']):hover {
+    background: var(--hover);
+    color: var(--fg);
+  }
+}
+
+.quietButton:not(:disabled, [aria-disabled='true']):active,
+.quietButton[aria-pressed='true'],
+.quietButton[aria-expanded='true'] {
+  background: var(--active);
   color: var(--fg);
+}
+
+.quietButton:disabled,
+.quietButton[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.quietButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--ring-width) var(--focus);
+}
+
+/*
+ * A selectable row or nav item: the shape (--radius-sm), the quiet hover fill, and the selected fill with a medium, full-strength
+ * name. The selected state is aria-current or data-picked. The element keeps its own layout, height and inset.
+ */
+.selectable {
+  border-radius: var(--radius-sm);
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .selectable:not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+
+.selectable:is([aria-current='true'], [data-picked='true']),
+.selectable:is([aria-current='true'], [data-picked='true']):hover {
+  background: var(--active);
+}
+
+.selectable:is([aria-current='true'], [data-picked='true']) [data-name] {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+
+.selectable:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--ring-width) var(--focus);
+}
+
+/* Two lines, then cut. */
+.clamp {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Text that ends in an ellipsis. It needs a width from its track. */
+.cut {
+  display: block;
+  /* One text edge for every script: right-to-left text keeps its reading order and starts at the column's edge. */
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kind {
+  flex: none;
+  color: var(--fg-3);
+}
+
+/* ----- Signal cells ----- */
+
+/* A fixed 40px column, left-aligned inside: a 16px icon box, a 4px gap, and the number. */
+.signal {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 20px;
+  min-width: 0;
+  color: var(--fg-3);
+}
+
+.glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--fg-3);
+}
+
+.glyph svg {
+  flex: none;
+}
+
+.num {
+  flex: none;
+  width: 18px;
+  box-sizing: border-box;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.signal[data-yours] .num {
+  color: var(--yours-text);
+}
+
+/* Changed in this revision: a coral dot. The words are for a screen reader. */
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--attention);
+}
+
+.yoursMark {
+  color: var(--yours-text);
+}
+
+.planned {
+  color: var(--fg-3);
+}
+
+/* ----- The column ----- */
+
+.doc {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-8) var(--space-10) 96px;
+}
+
+.column {
+  --text-edge: calc(var(--lead) + var(--lead-gap));
+  --name: 208px;
+  max-width: 840px;
+  margin: 0 auto;
+  container: column / inline-size;
+}
+
+/* Room for most summaries on one line. */
+@media (width >= 1400px) {
+  .column {
+    max-width: 960px;
+  }
+}
+
+@media (width < 1100px) {
+  .doc {
+    padding: var(--space-6) var(--space-8) 96px;
+  }
+}
+
+.grid[data-narrow] .doc {
+  padding: var(--space-5) var(--space-6) 64px;
+}
+
+/* A board.json that could not be opened: a quiet notice above the title, so it never covers the title or the goal. */
+.problem {
+  width: 100%;
+  margin-bottom: var(--space-5);
+  box-shadow: none;
+}
+
+.about {
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: var(--weight-medium);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.about .lede {
+  max-width: 720px;
+  margin-top: var(--space-2);
+}
+
+.goal {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-2);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 2);
+  line-clamp: var(--lines, 2);
+}
+
+.goal[data-open] {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.titleRow .pillAction {
+  height: 32px;
+  margin-top: -1px;
+}
+
+/* A link button whose text sits on the list's left edge. */
+.moreLink {
+  margin-left: calc(var(--space-1) * -1);
+  color: var(--fg-3);
+  font-weight: var(--weight-regular);
+  text-decoration: none;
+}
+
+/* ----- Sections ----- */
+
+.section {
+  min-width: 0;
+  margin-top: var(--space-8);
+}
+
+.about + .section {
+  margin-top: var(--space-6);
+}
+
+.section .h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 0 8px;
+  color: var(--fg);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-medium);
+}
+
+.h2:focus,
+.title:focus,
+.h2:focus-visible,
+.title:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.h2Count {
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+}
+
+.h2 button {
+  height: 24px;
+  margin: -2px 0;
+  font-size: var(--text-sm);
+}
+
+/* One hairline under the name of the section. */
+.body {
+  padding: 6px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.blocks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.block {
+  min-width: 0;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two columns of short rows: Start here. */
+.rows[data-pairs] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-8);
+}
+
+.item {
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: var(--weight-regular);
+}
+
+/* A quiet line of text, such as an empty state. */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 8px 0;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+.empty > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ----- Rows ----- */
+
+.row {
+  display: grid;
+  align-items: start;
+  column-gap: var(--lead-gap);
+  box-sizing: border-box;
+  width: calc(100% + var(--bleed) * 2);
+  min-height: 36px;
+  margin: 0 calc(var(--bleed) * -1);
+  padding: 8px var(--bleed);
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.action,
+.more,
+.head {
+  cursor: pointer;
+}
+
+.action:active,
+.more:active,
+.head:not([aria-disabled]):active {
+  background: var(--active);
+}
+
+.action {
+  grid-template-columns: var(--lead) minmax(0, 1fr) auto;
+}
+
+.more {
+  display: block;
+  padding-left: calc(var(--bleed) + var(--text-edge));
+  color: var(--fg-2);
+}
+
+.lead {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--fg-3);
+}
+
+.lead svg {
+  flex: none;
+}
+
+/* The triangle of the symbol starts 2px inside its box. */
+.lead :global(.lucide-play) {
+  margin-left: -2px;
+}
+
+/* The ring of a row is drawn inside it, so a head that stays at the top never cuts it. */
+.page .row:focus-visible {
+  box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
+}
+
+.name {
+  color: var(--fg);
+}
+
+.summary,
+.state,
+.end {
+  color: var(--fg-2);
+}
+
+.summary {
+  text-wrap: pretty;
+}
+
+.end {
+  padding-left: var(--space-2);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
+.action[data-need] .end {
+  color: var(--fg);
+}
+
+/* ----- The head of a block: it stays at the top while its rows scroll ----- */
+
+.headItem {
+  position: sticky;
+  z-index: 2;
+  top: var(--stick);
+  margin: 0 calc(var(--bleed) * -1);
+  padding: 2px 0;
+  background: var(--bg);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: inherit;
+}
+
+/* A hairline comes under the head while rows pass below it. */
+@supports (container-type: scroll-state) {
+  .headItem {
+    container-type: scroll-state;
+  }
+
+  @container scroll-state(stuck: top) {
+    .head::after {
+      content: '';
+      position: absolute;
+      inset: auto var(--bleed) -1px;
+      border-bottom: 1px solid var(--border);
+    }
+  }
+}
+
+.head {
+  grid-template-columns: var(--lead) minmax(0, 1fr) 14px;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding-block: 0;
+  font-weight: var(--weight-medium);
+}
+
+.head .lead {
+  width: var(--lead);
+  height: 20px;
+  margin: 0;
+}
+
+.head[aria-disabled] {
+  cursor: default;
+}
+
+.headName {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  color: var(--fg);
+}
+
+.head[data-group] .headName {
+  color: var(--name-ink);
+}
+
+.headCount {
+  color: var(--fg-3);
+  font-weight: var(--weight-regular);
+}
+
+.chevron {
+  color: var(--fg-4);
+}
+
+.head[aria-expanded='false'] .chevron {
+  rotate: -90deg;
+}
+
+/* ----- The kinds of row ----- */
+
+.partRow {
+  grid-template-columns: var(--lead) var(--name) minmax(0, 1fr) var(--signals, 0px);
+}
+
+.partRow > .name,
+.connRow > .name,
+.yoursRow > .name {
+  padding-right: var(--space-4);
+}
+
+.partRow[aria-expanded='true'] {
+  grid-template-columns: var(--lead) minmax(0, 1fr) 0 var(--signals, 0px);
+}
+
+.partRow[aria-expanded='true'] > .summary,
+.connRow[aria-expanded='true'] > .summary {
+  visibility: hidden;
+  height: 20px;
+}
+
+.connRow {
+  grid-template-columns: var(--lead) var(--name) calc(var(--name) + 24px) minmax(0, 1fr);
+}
+
+.yoursRow {
+  grid-template-columns: var(--lead) minmax(0, 1fr) 176px 136px;
+}
+
+/* The last signal ends on the right edge, and the numbers of one kind stand under each other. */
+.signals {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 40px;
+  grid-column: 4;
+  justify-content: end;
+}
+
+.row .signals > * {
+  justify-content: flex-end;
+}
+
+.signals [data-num] {
+  width: auto;
+  min-width: 8px;
+  text-align: right;
+}
+
+.to {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding-right: var(--space-4);
+}
+
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  color: var(--fg-4);
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  min-height: 20px;
+}
+
+.row .mine {
+  color: var(--yours-text);
+}
+
+.proseRow {
+  grid-template-columns: var(--lead) minmax(0, 1fr);
+}
+
+.prose {
+  max-width: 76ch;
+  min-width: 0;
+  color: var(--fg);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.about2 {
+  display: block;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.footer {
+  margin: var(--space-8) 0 0;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* A narrow column: what a part does goes under its name, still two lines. */
+@container column (width < 640px) {
+  .partRow,
+  .partRow[aria-expanded='true'] {
+    grid-template-columns: var(--lead) minmax(0, 1fr) var(--signals, auto);
+  }
+
+  .partRow > .summary {
+    grid-area: 2 / 2;
+  }
+
+  .partRow[aria-expanded='true'] > .summary,
+  .connRow[aria-expanded='true'] > .summary {
+    display: none;
+  }
+
+  .signals {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .connRow {
+    grid-template-columns: var(--lead) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .connRow > .summary {
+    grid-area: 2 / 2 / auto / span 2;
+  }
+
+  .yoursRow {
+    grid-template-columns: var(--lead) minmax(0, 1fr) auto;
+  }
+
+  .yoursRow > .summary {
+    grid-area: 2 / 2;
+  }
+}
+
+@container column (width < 560px) {
+  .rows[data-pairs] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .navItem[aria-current='true'],
+  .pill[aria-current='true'] {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}
+
+/* Reduced motion: nothing inside the page eases or animates, the product's buttons and its global 120ms opacity fade included. */
+@media (prefers-reduced-motion: reduce) {
+  :global([data-overview-page]),
+  :global([data-overview-page])::before,
+  :global([data-overview-page])::after,
+  :global([data-overview-page]) *,
+  :global([data-overview-page]) *::before,
+  :global([data-overview-page]) *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Letter spacing is -0.15px on all text of the page. */
+:global([data-overview-page]) {
+  letter-spacing: var(--tracking);
 }
