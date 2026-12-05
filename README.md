@@ -4,63 +4,78 @@
 
 ### Your coding agent knows your code. Now you can see what it knows.
 
-[Try it](https://snitilf.github.io/Anatomy/) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Docs](#documentation)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.png">
-  <img src="docs/images/map-light.png" alt="A map of how Claude Code works, with the agent loop and the model lit by a walkthrough step and the rest of the parts dimmed." width="860">
-</picture>
+[Try it](https://snitilf.github.io/Anatomy/) · [Quick start](#quick-start) · [Docs](#documentation)
 
 </div>
 
 Anatomy is a local web app that shows an AI coding agent's explanation of a codebase as an interactive architecture diagram.
-
-Your agent writes a board file, `.anatomy/board.json`.
-Anatomy shows it as a map.
-Every part is a card, every connection says what it carries, and every guess is marked as a guess.
-You walk through the map, mark it up, and send your questions back to the agent.
-The map gets better each round.
-
-Anatomy runs on your machine, in your browser.
-It has no accounts, no cloud, no telemetry, and no AI inside the app.
+It runs on your machine, in your browser.
+It has no accounts, no cloud, no telemetry, and no AI inside.
 Your agent does the thinking, and Anatomy shows it.
 
 ## How it works
 
-1. Install the command, as the section "Install" of [the command](docs/command.md) says, then open a terminal in your project folder and run `anatomy`.
-   Your project opens in your browser.
-   If the project has no board yet, the page says so, and **Copy prompt** in the next step starts one.
-   The command writes nothing into your project.
-   Over ssh, no browser opens: the command prints an address, and you forward the port first with `ssh -L 4173:127.0.0.1:4173 <this host>` on your own computer.
-   Anatomy keeps its server files and safety copies of your notes in the app data folder, which [the command](docs/command.md#the-app-data-folder) names for your system.
-2. If you do not use the command, click **Open folder** and pick your project, or paste its path when your browser has no folder picker.
-3. Click **Copy prompt**.
-   Anatomy writes these files into `.anatomy/` in your project:
-   - `README.md`: a short page with the rules for your agent, and topics in `guide/` that it reads when it needs them.
-   - `board.schema.json`: the JSON Schema of a board.
-   - `anatomy.mjs`: a script that checks a board and revises it with a short patch (see [The anatomy tool](#the-anatomy-tool)).
+Your agent writes a board file, `.anatomy/board.json`, and Anatomy draws it as a map.
+Each part is a card, each connection says what it carries, and each guess is marked as a guess.
+You mark up the map and send your questions back.
+The agent answers with a patch, and the map gets better each round.
 
-   Each time you open a folder that has a board, Anatomy writes the files that are missing and refreshes the ones it wrote before.
-   It leaves a file alone when you removed its first line, the Anatomy marker (for the schema, the `$comment` key).
-4. Paste the prompt into your coding agent and finish the sentence:
+What you get:
+
+- A map that lays itself out from left to right, with lines that route around the cards.
+  A big board folds into its groups when you zoom out.
+- Walkthroughs that play a flow step by step.
+- Honest sources: each claim says if you said it, the agent read it in the code, a plan states it, or the agent only proposes it.
+- An Overview page: the goal, what waits for you, where to start, and every part, connection, and open question.
+- A whiteboard on top of the map: pen, shapes, arrows, text, sticky notes, and parts you propose.
+- Your notes stay apart from what the agent wrote, and a banner says what each new revision changed.
+- Undo for your last 100 steps, **Save as SVG**, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
+- Dark and light themes, dark by default.
+
+Anatomy is for desktop browsers.
+A board file is data and never code: Anatomy never runs a script, opens a URL, or renders HTML from it.
+
+## Quick start
+
+You need Node.js 24 or later, which includes npm.
+
+1. Build and install the `anatomy` command:
+
+   ```sh
+   git clone https://github.com/snitilf/Anatomy.git
+   cd Anatomy
+   npm install
+   npm run build
+   node scripts/package-release.ts
+   npm install -g ./release/anatomy.tgz
+   ```
+
+2. Open a terminal in your project folder and run the command:
+
+   ```sh
+   anatomy
+   ```
+
+   Your project opens in your browser.
+   Over ssh, the command prints an address instead.
+   Forward the port on your own computer first: `ssh -L 4173:127.0.0.1:4173 <this host>`.
+3. Click **Copy prompt**, paste it into your coding agent, and finish the sentence:
 
    ```text
    Read .anatomy/README.md, then write .anatomy/board.json that explains: how a refund gets approved
    ```
 
-   The map appears as soon as the agent writes the file.
-5. Mark it up with notes, questions, your own links, and drawings.
-   Click **Send to agent**, then give your agent the prompt it shows:
+   The button also writes the files for your agent into `.anatomy/`: the rules in `README.md` and `guide/`, `board.schema.json`, and the `anatomy.mjs` tool.
+   The map appears as soon as the agent writes the board.
+4. Mark up the map with notes and questions.
+   Click **Send to agent**, and give your agent the prompt that it shows:
 
    ```text
    Answer every open item in .anatomy/feedback.json. List them with `node .anatomy/anatomy.mjs feedback`, change the board with `node .anatomy/anatomy.mjs apply`, and check it with `node .anatomy/anatomy.mjs validate`. The rules are in .anatomy/README.md.
    ```
 
-   Until the agent writes back, the button reads **Waiting for the agent**.
-   When a new revision arrives, a banner says what came, with a **Review** button.
-
-Commit `.anatomy/board.json` with the code it explains.
-Add the other `.anatomy` files to `.gitignore`, because they hold your working state or Anatomy writes them again:
+Commit `.anatomy/board.json` with the code that it explains.
+Add the other files to `.gitignore`, because they hold your working state or Anatomy writes them again:
 ```gitignore
 .anatomy/layer.json
 .anatomy/layer.backup.json
@@ -70,68 +85,22 @@ Add the other `.anatomy` files to `.gitignore`, because they hold your working s
 .anatomy/board.prev.json
 ```
 
-Older versions of Anatomy wrote `layer.backup.json`.
+Only older versions of Anatomy wrote `layer.backup.json`.
 The folder `.anatomy/kept/` ignores itself, so it needs no line.
 
-To give your agent the same steps as a skill, copy the [`skills/anatomy`](skills/anatomy) folder into the skills folder of your agent.
+[The command](docs/command.md) explains which folder `anatomy` opens, how to stop it, and where it keeps its files.
+To give your agent the steps as a skill, copy the [`skills/anatomy`](skills/anatomy) folder into the skills folder of your agent.
+With no agent at hand, open one of the built-in examples on the start screen.
 
-If you have no agent at hand, open a built-in example: How the Claude Code harness works, Anatomy itself, or How a large language model like Opus 5.5 works.
-
-## What you get
-
-- A map that lays itself out from left to right, wrapping a long flow into rows like lines of text, with lines that route around the cards.
-- A big board that folds into its groups when you zoom out, with one bundled line for each pair of groups.
-- Walkthroughs that play a journey step by step, one highlight at a time.
-- Honest sources: each claim says if the user said it, the agent read it, a plan states it, or the agent proposes it and nobody decided it yet.
-- An Overview page that reads from top to bottom: the goal, what waits for you, where to start, then every part, connection, open question, note of yours, and the scope.
-- A whiteboard on top: pen, shapes, arrows, text, sticky notes, and parts you propose.
-- Undo and redo for your last 100 steps.
-- A banner that names what a new revision brought, for example "Revision 2: 5 answers, 1 new part, 1 changed part."
-- A tab title that counts the answers that wait while you are in another tab, and **J** and **K** to step through them in the **Review** tab while the map follows.
-- **Save as SVG** in the command menu: a standalone vector file with every part, group, line, and mark you drew.
-- Light and dark themes, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
-
-Anatomy is made for computers, not for phones.
-
-A board file is data, never code.
-Anatomy never runs a script, opens a URL, or renders HTML from a board file.
-
-## Quick start
-
-You need Node.js 24 or later, which includes npm.
-
-1. Clone the repository and install the packages:
-
-   ```sh
-   git clone https://github.com/snitilf/Anatomy.git
-   cd Anatomy
-   npm install
-   ```
-
-2. Start the app:
-
-   ```sh
-   npm run dev
-   ```
-
-3. Open http://127.0.0.1:5173.
-
-Anatomy opens your project folder in any browser when it runs on your computer.
-Where the browser has a folder picker, Anatomy uses it.
-Elsewhere you paste the path of the folder, and the local server reads and writes its `.anatomy` folder.
-
-To try Anatomy without installing anything, open the [hosted copy](https://snitilf.github.io/Anatomy/).
-It is the same app, but it has no local server: in a browser with no folder picker it opens a single board file.
-The page loads only its own files, and your work stays in your browser or in your folder.
-In Chrome or Edge, use the install button in the address bar to open the hosted copy in a window of its own.
+To try Anatomy with no install, open the [hosted copy](https://snitilf.github.io/Anatomy/).
+It is the same app without the local server, so a browser with no folder picker can open only a single board file.
+Without the command, run `npm run dev` in the clone, open http://127.0.0.1:5173, and click **Open folder**.
 
 ## The anatomy tool
 
-`.anatomy/anatomy.mjs` is a command line tool for your agent.
-It is not the `anatomy` command, which starts the app.
-It needs Node.js 24 or later and nothing else.
-In this repository, run the same tool from the source with `npm run anatomy -- <command>`.
-Run `node .anatomy/anatomy.mjs help` to see every command and option.
+`.anatomy/anatomy.mjs` is the command line tool for your agent, and not the `anatomy` command.
+It needs only Node.js 24 or later.
+In this repository, run it from the source with `npm run anatomy -- <command>`.
 
 | Command | What it does |
 | --- | --- |
@@ -146,23 +115,24 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 | `topic [name]` | Prints a topic of the authoring guide. |
 | `schema` | Prints every field of a board with its limits. |
 
-[Board format](docs/board-format.md#check-a-board-outside-the-app) has the details.
+`node .anatomy/anatomy.mjs help` lists every option.
 
 ## Under the hood
 
 - Layout: dagre computes the layers, and a custom orthogonal edge router draws the lines (`src/layout/autoLayout.ts`, `src/canvas/routing.ts`).
-- Board format: the board is a Zod schema (`src/board/schema.ts`).
-  CI fails when the checked-in JSON Schema, generated from it, is out of date.
+- Board format: a Zod schema (`src/board/schema.ts`).
+  CI fails when the JSON Schema that is generated from it is out of date.
 - No network: no request leaves `127.0.0.1`.
-  The built app and the hosted copy ship a Content Security Policy with `connect-src 'none'`, so the page can load only its own files.
-  Only a local server with the folder bridge lets the page call that same server, and nothing else.
-- State: your marks go to IndexedDB, or to `.anatomy/layer.json` when a folder is open.
+  The built app ships a Content Security Policy with `connect-src 'none'`.
+  Only the local server with the folder bridge lets the page call that same server, and nothing else.
+- State: your marks go to `.anatomy/layer.json` when a folder is open, and to IndexedDB when not.
 
 ## Documentation
 
+- [The command](docs/command.md): install, use, and stop `anatomy`.
 - [Board format](docs/board-format.md): every field of a board file, and every check Anatomy runs on it.
 - [Authoring guide](docs/authoring-guide.md): the rules your agent follows when it writes a board.
-- [Decision records](docs/adr/README.md): the decisions that are costly to reverse, and why they were made.
+- [Decision records](docs/adr/README.md): the decisions that are costly to reverse, and why.
 
 ## Working on Anatomy
 
@@ -181,20 +151,18 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 | `npm run tokens` | Prints the size of the agent README, each guide topic, each example board, and each output of the `anatomy` tool. |
 | `npm run agent-files -- <folder>` | Writes the agent files into `<folder>/.anatomy/`, the way **Copy prompt** does. |
 | `npm run eval` | Prints the evaluation tasks in `eval/` and scores a board file against them. |
-| `npm run shots` | Writes pictures of the main screens, in light and dark, into the ignored `shots/` folder. Run it by hand after a visual change. |
-| `npm run readme-images` | Retakes the two pictures at the top of this file with Chrome. |
+| `npm run shots` | Writes pictures of the main screens, in light and dark, into the ignored `shots/` folder. |
 
 The dev server and the preview server (`npm run preview`) listen on the loopback interface only.
 
-Each pull request and each push to `main` runs type checks, lint, the unused code check, unit tests, a production build, a schema freshness check, Chrome end-to-end tests, and the folder tests in WebKit and Firefox.
-CI reports the frame-time gate but does not enforce it.
-Before you merge, run it locally: `npx playwright test e2e/performance.spec.ts --workers=1`.
+CI runs `npm run check`, a production build, a schema freshness check, and the browser tests on each pull request and each push to `main`.
+It reports the frame-time gate but does not enforce it.
+Before you merge a change that can slow the map, run `npx playwright test e2e/performance.spec.ts --workers=1`.
 
 To cut a release, follow [the release checklist](docs/release-checklist.md).
-A tag that starts with `v` and matches `version` in `package.json` starts the release workflow.
-The workflow runs every gate.
-The workflow builds a tarball, `anatomy-<version>.tgz`, for `npm install -g`, and attaches it and a zip to the GitHub Release.
-The zip holds the same folder: the built app, the server files to run it with `node serve.mjs`, `launch.mjs` for the command, and `README-run.txt`.
+A tag `v<version>` that matches `version` in `package.json` starts the release workflow.
+It runs every check, then attaches `anatomy-<version>.tgz` (for `npm install -g`) and a zip to the GitHub Release.
+The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for the command, and `README-run.txt`.
 
 <details>
 <summary>Stack</summary>
