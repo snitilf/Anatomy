@@ -331,15 +331,49 @@ describe('layout', () => {
   const p = (x: number) => ({ x, y: 0 })
   const s = (width: number) => ({ width, height: 1 })
 
-  it('merges positions and sizes by key, and a double change does not count', () => {
+  it('merges positions and sizes by key, and mine stays when both sides gave one card another place or size', () => {
     const base = layer({ positions: { both: p(0), gone: p(0), moved: p(0) }, sizes: { both: s(0) } })
     const mine = layer({ positions: { both: p(1), moved: p(0), constructor: p(9) }, sizes: { both: s(1) } })
     const theirs = layer({ positions: { both: p(2), gone: p(0), moved: p(5), new: p(6) }, sizes: { both: s(2), new: s(3) } })
     const r = merge(base, mine, theirs)
     expect(r.layer.positions).toEqual({ both: p(1), moved: p(5), constructor: p(9), new: p(6) })
     expect(r.layer.sizes).toEqual({ both: s(1), new: s(3) })
-    expect(r.keepsTheirs).toBe(true)
+    // Both sides gave the cards `both` another place and size, so the ones of theirs lose.
+    expect(r.keepsTheirs).toBe(false)
     expect(Object.hasOwn(r.layer.sizes, 'constructor')).toBe(false)
+  })
+
+  describe.each([
+    ['a card place', (value: ReturnType<typeof p>) => layer({ positions: { card: value } }), p],
+    ['a card size', (value: ReturnType<typeof s>) => layer({ sizes: { card: value } }), s],
+  ] as const)('%s', (_name, of, make) => {
+    const [a, b, c] = [make(0), make(1), make(2)] as [never, never, never]
+
+    it('is reported when mine and theirs both changed it to something else, with or without a base', () => {
+      for (const base of [layer(), of(a)]) expect(merge(base, of(b), of(c))).toEqual({ ok: true, layer: of(b), keepsTheirs: false })
+      expect(merge(undefined, of(b), of(c))).toEqual({ ok: true, layer: of(b), keepsTheirs: false })
+    })
+
+    it('is not reported when both sides agree, when one side changed it, or when it has no conflict', () => {
+      expect(merge(of(a), of(b), of(b))).toEqual({ ok: true, layer: of(b), keepsTheirs: true })
+      expect(merge(undefined, of(b), of(b))).toEqual({ ok: true, layer: of(b), keepsTheirs: true })
+      expect(merge(of(a), of(a), of(c))).toEqual({ ok: true, layer: of(c), keepsTheirs: true })
+      expect(merge(of(a), of(b), of(a))).toEqual({ ok: true, layer: of(b), keepsTheirs: true })
+      expect(merge(layer(), of(b), layer())).toEqual({ ok: true, layer: of(b), keepsTheirs: true })
+      expect(merge(layer(), layer(), of(c))).toEqual({ ok: true, layer: of(c), keepsTheirs: true })
+      expect(merge(of(a), of(a), of(a))).toEqual({ ok: true, layer: of(a), keepsTheirs: true })
+    })
+
+    it('is not reported when the other side only took it away', () => {
+      expect(merge(of(a), of(b), layer())).toEqual({ ok: true, layer: of(b), keepsTheirs: true })
+      expect(merge(of(a), layer(), of(a))).toEqual({ ok: true, layer: layer(), keepsTheirs: true })
+    })
+  })
+
+  it('does not report two sides that moved different cards', () => {
+    const base = layer({ positions: { one: p(0), two: p(0) } })
+    const r = merge(base, layer({ positions: { one: p(1), two: p(0) } }), layer({ positions: { one: p(0), two: p(2) } }))
+    expect(r).toEqual({ ok: true, layer: layer({ positions: { one: p(1), two: p(2) } }), keepsTheirs: true })
   })
 
   it('reads only own keys, such as a part named "constructor"', () => {
@@ -368,10 +402,25 @@ describe('whole values', () => {
   it.each(values)('%s is theirs when mine equals base, and mine otherwise', (_name, a, b, c) => {
     expect(merge(layer(a), layer(a), layer(b))).toEqual({ ok: true, layer: layer(b), keepsTheirs: true })
     expect(merge(layer(a), layer(b), layer(a))).toEqual({ ok: true, layer: layer(b), keepsTheirs: true })
-    expect(merge(layer(a), layer(b), layer(c))).toEqual({ ok: true, layer: layer(b), keepsTheirs: true })
+    expect(merge(layer(a), layer(b), layer(c)).layer).toEqual(layer(b))
     expect(merge(undefined, layer(), layer(b)).layer).toEqual(layer(b))
     expect(merge(layer(a), layer(a), layer())).toEqual({ ok: true, layer: layer(), keepsTheirs: true })
     expect(Object.keys(merge(layer(a), layer(), layer(a)).layer)).toEqual(Object.keys(layer()))
+  })
+
+  it.each(values)('%s is reported when mine and theirs both changed it to something else', (_name, a, b, c) => {
+    expect(merge(layer(a), layer(b), layer(c))).toEqual({ ok: true, layer: layer(b), keepsTheirs: false })
+    expect(merge(layer(), layer(b), layer(c))).toEqual({ ok: true, layer: layer(b), keepsTheirs: false })
+    expect(merge(undefined, layer(b), layer(c))).toEqual({ ok: true, layer: layer(b), keepsTheirs: false })
+  })
+
+  it.each(values)('%s is not reported when both agree, when one side changed it, or when nothing changed', (_name, a, b) => {
+    expect(merge(layer(a), layer(b), layer(b))).toEqual({ ok: true, layer: layer(b), keepsTheirs: true })
+    expect(merge(undefined, layer(b), layer(b))).toEqual({ ok: true, layer: layer(b), keepsTheirs: true })
+    expect(merge(layer(a), layer(a), layer(b))).toEqual({ ok: true, layer: layer(b), keepsTheirs: true })
+    expect(merge(layer(a), layer(b), layer(a))).toEqual({ ok: true, layer: layer(b), keepsTheirs: true })
+    expect(merge(undefined, layer(b), layer())).toEqual({ ok: true, layer: layer(b), keepsTheirs: true })
+    expect(merge(layer(a), layer(a), layer(a))).toEqual({ ok: true, layer: layer(a), keepsTheirs: true })
   })
 
   it('never splits placed from laidOut', () => {

@@ -174,6 +174,36 @@ describe('two windows on one folder', () => {
     expect(d.writes.length).toBeLessThanOrEqual(4)
   })
 
+  it('make no copy when each window moves other cards and one marks the changes seen', async () => {
+    const d = desk()
+    const [a, b] = [await d.open(), await d.open()]
+    await pass(SEEN)
+    a.do({ type: 'cardsMoved', positions: { [card!.id]: { x: 11, y: 12 } } }, { type: 'changesDismissed' })
+    b.do({ type: 'cardsMoved', positions: { [card2!.id]: { x: 21, y: 22 } } })
+    await pass(2 * SEEN)
+    for (const layer of [a.layer(), b.layer(), d.file()!]) {
+      expect(layer.positions).toMatchObject({ [card!.id]: { x: 11, y: 12 }, [card2!.id]: { x: 21, y: 22 } })
+      expect(layer.reviewed?.revision).toBe(board.revision)
+    }
+    expect(d.copies()).toEqual([])
+  })
+
+  it('keep the place that loses in a copy when both windows move one card at the same moment', async () => {
+    const d = desk()
+    const [a, b] = [await d.open(), await d.open()]
+    await pass(SEEN)
+    a.do({ type: 'cardsMoved', positions: { [card!.id]: { x: 11, y: 12 } } })
+    b.do({ type: 'cardsMoved', positions: { [card!.id]: { x: 21, y: 22 } } })
+    await pass(2 * SEEN)
+    expect(a.layer().positions).toEqual(b.layer().positions)
+    expect(d.file()!.positions).toEqual(a.layer().positions)
+    expect(d.copies()).toHaveLength(1)
+    const copy = JSON.parse(d.disk.files.get(d.copies()[0]!)!.text) as Layer
+    const places = [copy.positions[card!.id], a.layer().positions[card!.id]]
+    expect(places).toContainEqual({ x: 11, y: 12 })
+    expect(places).toContainEqual({ x: 21, y: 22 })
+  })
+
   it('a change that waits to be saved goes out together with what came in', async () => {
     const d = desk()
     const line: Line = { delay: () => 0 }

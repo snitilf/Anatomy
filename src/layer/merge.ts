@@ -101,14 +101,24 @@ function mergeList<T>(base: readonly T[], mine: readonly T[], theirs: readonly T
   return { list: entries.map(([, value]) => value), keepsTheirs }
 }
 
-/** Where the user put cards and how large they made them. It is layout, so a value of theirs that loses is not reported. */
-function mergeLayout<T>(base: Record<string, T>, mine: Record<string, T>, theirs: Record<string, T>): Record<string, T> {
+/**
+ * Where the user put cards and how large they made them, by card. What the user did is work, so a place or a size of theirs that
+ * loses to a different one of mine is reported, as a note is.
+ */
+function mergeLayout<T>(base: Record<string, T>, mine: Record<string, T>, theirs: Record<string, T>): { record: Record<string, T>; keepsTheirs: boolean } {
   const map = (record: Record<string, T>) => new Map(Object.entries(record))
-  return Object.fromEntries(mergeMaps<T>(map(base), map(mine), map(theirs), exact).entries)
+  const { entries, keepsTheirs } = mergeMaps<T>(map(base), map(mine), map(theirs), exact)
+  return { record: Object.fromEntries(entries), keepsTheirs }
 }
 
-/** A value that makes sense only as a whole. */
-const mergeWhole = <T>(base: T, mine: T, theirs: T): T => (same(mine, base) ? theirs : mine)
+/**
+ * A value that makes sense only as a whole. Theirs wins when mine did not change it, and mine wins otherwise. The result says
+ * that it does not hold theirs only when both sides changed the value, and to different values.
+ */
+function mergeWhole<T>(base: T, mine: T, theirs: T): { value: T; keepsTheirs: boolean } {
+  if (same(mine, base)) return { value: theirs, keepsTheirs: true }
+  return { value: mine, keepsTheirs: same(theirs, base) || same(theirs, mine) }
+}
 
 function groupById(items: readonly Pick<UserItem, 'item'>[]): Map<string, UserItem['item'][]> {
   const out = new Map<string, UserItem['item'][]>()
@@ -198,15 +208,19 @@ export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer)
   const kept = mergeList(base?.kept ?? [], mine.kept, theirs.kept, bySelf)
   // The places belong to the board they were made for, so the two fields are one value.
   const places = (l: Layer | undefined) => ({ placed: l?.placed, laidOut: l?.laidOut })
-  const { placed, laidOut } = mergeWhole(places(base), places(mine), places(theirs))
+  const where = mergeWhole(places(base), places(mine), places(theirs))
+  const positions = mergeLayout(base?.positions ?? {}, mine.positions, theirs.positions)
+  const sizes = mergeLayout(base?.sizes ?? {}, mine.sizes, theirs.sizes)
+  const sent = mergeWhole(base?.sent, mine.sent, theirs.sent)
+  const reviewed = mergeWhole(base?.reviewed, mine.reviewed, theirs.reviewed)
 
   const fields: EveryField = {
     format: mine.format,
     schemaVersion: mine.schemaVersion,
     boardId: mine.boardId,
-    positions: mergeLayout(base?.positions ?? {}, mine.positions, theirs.positions),
-    sizes: mergeLayout(base?.sizes ?? {}, mine.sizes, theirs.sizes),
-    placed,
+    positions: positions.record,
+    sizes: sizes.record,
+    placed: where.value.placed,
     notes: notes.list,
     links: links.list,
     marks: marks.list,
@@ -215,9 +229,9 @@ export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer)
     archive: archive.list,
     answers: answers.list,
     kept: kept.list,
-    sent: mergeWhole(base?.sent, mine.sent, theirs.sent),
-    reviewed: mergeWhole(base?.reviewed, mine.reviewed, theirs.reviewed),
-    laidOut,
+    sent: sent.value,
+    reviewed: reviewed.value,
+    laidOut: where.value.laidOut,
   }
   const { fromMap, fromArchive, keepsTheirs } = separate(base, mine, theirs, fields)
   const onMap = <T extends { id: string }>(list: T[]) => list.filter((x) => !fromMap.has(x.id))
@@ -234,5 +248,10 @@ export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer)
 
   if (overLimit(layer)) return { ok: false, reason: 'limit' }
   const lists = [notes, links, marks, proposals, reconnects, archive, answers]
-  return { ok: true, layer, keepsTheirs: keepsTheirs && lists.every((l) => l.keepsTheirs) && !dropsShared(mine, theirs, layer) }
+  const others = [positions, sizes, where, sent, reviewed]
+  return {
+    ok: true,
+    layer,
+    keepsTheirs: keepsTheirs && lists.every((l) => l.keepsTheirs) && others.every((x) => x.keepsTheirs) && !dropsShared(mine, theirs, layer),
+  }
 }

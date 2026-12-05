@@ -123,10 +123,8 @@ async function play(seed: number) {
    * two may stay, but one of them must.
    */
   const contested = new Map<string, string[]>()
-  /** The revision that the last user who marked the changes seen saw, unless another window held a mark of its own not in the file. */
+  /** The revision that the last user who marked the changes seen saw. */
   let needReviewed = 0
-  /** The revision that each window marked seen last. */
-  const ownReviewed = [0, 0, 0]
 
   const held = () => {
     const out = new Set<string>()
@@ -145,8 +143,12 @@ async function play(seed: number) {
     Math.max(reviewedOf(d.file()), ...onPages().map(reviewedOf), ...d.copies().map((name) => reviewedOf(JSON.parse(d.disk.files.get(name)!.text) as Layer)))
   const check = () => {
     const there = held()
-    // A kept mark goes with its answer: when a new answer comes, or its item goes. So it counts while its answer is live.
-    const live = new Set([d.file(), ...onPages()].flatMap(answersOf))
+    // A kept mark goes with its answer: when a new answer comes, or its item goes. So it counts only while its answer is in the file,
+    // and no page or the file holds another answer to the same item. A page that took a new answer drops the mark before the file
+    // does, and a page that still holds an answer which the file lost holds nothing that the file will keep.
+    const current = [d.file(), ...windows.map((w) => w.store.getState().layer)].flatMap(answersOf)
+    const itemOf = (text: string) => text.split(' ')[1]
+    const live = new Set(answersOf(d.file()).filter((t) => current.every((other) => other === t || itemOf(other) !== itemOf(t))))
     const lost = [...written.keys()].filter(
       (t) => !takenAway.has(t) && !there.has(t) && !contested.get(t)?.some((rival) => there.has(rival)) && !(t.startsWith('kept ') && !live.has(t)),
     )
@@ -159,24 +161,12 @@ async function play(seed: number) {
     const w = windows[i]!
     const was = cardsOf(w.store.getState().layer)
     const before = workOf(w.store.getState().layer)
-    const wasReviewed = reviewedOf(w.store.getState().layer)
     w.do(action)
-    if (action.type === 'changesDismissed') {
-      // Two windows that mark the changes seen at the same time keep the mark of the window that saves last, and the merge makes no
-      // copy of the other. So the lower of the two must stay while the other window holds a mark of its own that is not in the file.
-      const saved = reviewedOf(d.file())
-      const rivals = windows.flatMap((other, j) =>
-        j !== i && ownReviewed[j]! > 0 && ownReviewed[j] === reviewedOf(other.layer()) && ownReviewed[j] !== saved && ownReviewed[j] !== wasReviewed
-          ? [ownReviewed[j]!]
-          : [],
-      )
-      ownReviewed[i] = reviewedOf(w.store.getState().layer)
-      needReviewed = Math.min(ownReviewed[i]!, ...rivals)
-    }
+    if (action.type === 'changesDismissed') needReviewed = reviewedOf(w.store.getState().layer)
     const after = workOf(w.store.getState().layer)
-    // Two windows that change one card at the same time keep the change of the window that saves last, and the merge makes no copy
-    // of the other. So a new place or size is contested while another window holds a change of its own to that card that is not in
-    // the file yet.
+    // A window can give a card the place or size that the file already holds, as an undo and a redo of its own move do, and then the
+    // merge sees no change of that window to keep. So a new place or size is contested while another window holds a change of its
+    // own to that card that is not in the file yet: either of the two may stay, but one of them must.
     const is = cardsOf(w.store.getState().layer)
     for (const card of new Set([...was.keys(), ...is.keys()])) {
       const value = is.get(card) ?? 'none'
@@ -195,7 +185,7 @@ async function play(seed: number) {
       else if (!before.has(t) && !textsOf(w.store.getState().layer).has(t)) takenAway.delete(t)
     }
     // A user who moves or resizes a card takes away every place or size that any window gave it before, also one that this window
-    // never saw: two windows that move one card keep the move of one of them, and the merge makes no copy of the other.
+    // never saw.
     const changed = Object.keys(action.type === 'cardsMoved' ? action.positions : {}).map((id) => `at ${id} `)
     if (action.type === 'cardResized') changed.push(`size ${action.id} `)
     if (action.type === 'layoutTidied') changed.push('at ', 'size ')
