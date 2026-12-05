@@ -162,7 +162,7 @@ test.describe('the sidebar edges', () => {
   test('the eyebrow puts 4px on each side of its dot', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     for (const [file, id] of [
-      [EXAMPLE, 'agent-loop'],
+      [EXAMPLE, 'permission-check'],
       [WORST, 'long-nospace'],
       [REFUND, 'refund-request'],
     ] as const) {
@@ -196,7 +196,7 @@ test.describe('the sidebar edges', () => {
   test('a new part opens at the top of the panel', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, EXAMPLE)
-    await pickPart(page, 'agent-loop')
+    await pickPart(page, 'permission-check')
     const scroller = page.getByRole('complementary', { name: 'Sidebar' }).locator('[data-scroll]')
     await scroller.evaluate((el) => el.scrollTo({ top: 400 }))
     expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
@@ -207,7 +207,7 @@ test.describe('the sidebar edges', () => {
   test('a new revision of the board opens the part in view at the top of the panel', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     const board = await openStandInFolder(page, EXAMPLE)
-    await pickPart(page, 'agent-loop')
+    await pickPart(page, 'permission-check')
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     const scroller = sidebar.locator('[data-scroll]')
     await scroller.evaluate((el) => el.scrollTo({ top: 400 }))
@@ -216,11 +216,11 @@ test.describe('the sidebar edges', () => {
     // The agent writes the next revision, with the part's words changed.
     const next = structuredClone(board)
     next.revision = board.revision + 1
-    next.components = next.components.map((c) => (c.id === 'agent-loop' ? { ...c, summary: `${c.summary} Web fetch and web search count as tools too.` } : c))
+    next.components = next.components.map((c) => (c.id === 'permission-check' ? { ...c, summary: `${c.summary} It checks calls to MCP tools too.` } : c))
     await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
     await expect(page.getByRole('status', { name: 'Revision update' })).toBeVisible({ timeout: 15_000 })
 
-    await expect(sidebar.getByRole('heading', { level: 2, name: 'Agent loop' })).toBeVisible()
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0)
   })
 })

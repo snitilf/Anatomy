@@ -55,47 +55,47 @@
   "src/examples/claude-code-harness.board.json": {
     "solved": {
       "edges": {
-        "you-to-loop": "e5c16da9b445",
-        "loop-to-context": "2649cf1e6207",
-        "loop-calls-model": "919d8e5a72f7",
-        "loop-to-permission": "989539a07241",
-        "you-decide": "764a3d27ed31",
-        "permission-to-tools": "4fc8ddcc3761",
-        "tools-read-files": "412a623ca553",
-        "tools-write-files": "6efb497b6793",
-        "tools-to-context": "55cfb8d1b58e",
-        "context-to-loop": "e5b0059be044",
-        "loop-fires-hooks": "04a38ffafe14",
-        "loop-to-subagents": "2006fae89b8e",
-        "tools-call-mcp": "51d2ce7d1ad0"
+        "you-to-context": "7863f76be07f",
+        "claude-md-to-context": "ffbe3a31d054",
+        "context-to-model": "90a34bed0ca5",
+        "model-to-permission": "08055fe47b38",
+        "you-decide": "31b45f15864e",
+        "permission-to-tools": "f624f31c9581",
+        "tools-to-project": "8eacea7bb0d8",
+        "tools-to-context": "f348837aecda",
+        "skills-to-context": "20d7ec1762f7",
+        "hooks-to-permission": "493275c6bc5e",
+        "tools-to-format-hook": "4e6e1fc2e82c",
+        "tools-to-subagents": "e369e77c3785",
+        "tools-call-mcp": "d40c230fd5ae"
       },
-      "groups": "84a712329196",
-      "ends": "71f29194f2f9",
-      "solved": "6ef4a3eca93a",
-      "noRoom": "bc402b898a57"
+      "groups": "fde32b8d3fef",
+      "ends": "831eaf8dcfab",
+      "solved": "49f7cf689b22",
+      "noRoom": "9a9e2e315d2f"
     },
     "movedOnce": {
       "edges": {
-        "loop-to-context": "2649cf1e6207",
-        "loop-calls-model": "919d8e5a72f7",
-        "loop-to-permission": "989539a07241",
-        "permission-to-tools": "4fc8ddcc3761",
-        "tools-read-files": "412a623ca553",
-        "tools-write-files": "6efb497b6793",
-        "tools-to-context": "55cfb8d1b58e",
-        "context-to-loop": "e5b0059be044",
-        "loop-fires-hooks": "04a38ffafe14",
-        "loop-to-subagents": "2006fae89b8e",
-        "tools-call-mcp": "51d2ce7d1ad0",
-        "you-to-loop": "8bdf71b24a26",
-        "you-decide": "7e532eacb683"
+        "claude-md-to-context": "ffbe3a31d054",
+        "context-to-model": "90a34bed0ca5",
+        "model-to-permission": "08055fe47b38",
+        "permission-to-tools": "f624f31c9581",
+        "tools-to-project": "8eacea7bb0d8",
+        "tools-to-context": "f348837aecda",
+        "hooks-to-permission": "493275c6bc5e",
+        "tools-to-format-hook": "4e6e1fc2e82c",
+        "tools-to-subagents": "e369e77c3785",
+        "tools-call-mcp": "d40c230fd5ae",
+        "you-to-context": "30714e6ebac9",
+        "you-decide": "6a0ae4d9e052",
+        "skills-to-context": "388fb1989945"
       },
-      "groups": "58605dd27a90",
-      "ends": "71f29194f2f9",
-      "solved": "5913996a391d",
-      "noRoom": "bc402b898a57"
+      "groups": "5d4e780c1f25",
+      "ends": "831eaf8dcfab",
+      "solved": "ade5ed93c34c",
+      "noRoom": "8644626fcb66"
     },
-    "checked": "75b5d74c2513"
+    "checked": "459f1ca8b024"
   },
   "src/examples/how-an-llm-works.board.json": {
     "solved": {

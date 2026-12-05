@@ -6,6 +6,8 @@ import { focusOf, nextFrame, open, openStandInFolder, pickPart, play, raw, type 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const CLAUDE = 'src/examples/claude-code-harness.board.json'
+/** The hub board has a dashed line in its first walkthrough, and opens in the far view in a small window. */
+const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const LLM = 'src/examples/how-an-llm-works.board.json'
 const SIXTY_WALK = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
 const WORST = 'e2e/fixtures/worst-text.board.json'
@@ -236,8 +238,9 @@ test.describe('with motion', () => {
     ['claude code harness', CLAUDE, 'fix-a-failing-test', undefined],
     ['large language model', LLM, 'prompt-to-first-token', undefined],
     ['claude code harness at 1440', CLAUDE, 'fix-a-failing-test', { width: 1440, height: 900 }],
-    // In the far view, but every tile is wide enough to carry its own name, so nothing needs a closer look.
     ['claude code harness at 1024', CLAUDE, 'fix-a-failing-test', { width: 1024, height: 768 }],
+    // In the far view, but every tile is wide enough to carry its own name, so nothing needs a closer look.
+    ['agent loop hub at 1024', HUB, 'fix-a-failing-test', { width: 1024, height: 768 }],
   ] as const) {
     test(`a step moves the camera only when the bar or an edge hides its parts: ${name}`, async ({ page }) => {
       if (size) await page.setViewportSize(size)
@@ -444,8 +447,8 @@ test.describe('with motion', () => {
   }
 
   test('a dashed line draws in its own dash, starting and landing softly', async ({ page }) => {
-    // The harness at its full size: step 2 follows "loop-to-context", which stores into the context, a dashed kind.
-    await open(page, CLAUDE)
+    // The hub board at its full size: step 2 follows "loop-to-context", which stores into the context, a dashed kind.
+    await open(page, HUB)
     const bar = await play(page, 'Fix a failing test')
     await settled(page)
     await watchDraw(page, 'loop-to-context')
@@ -522,9 +525,9 @@ test.describe('with motion', () => {
   })
 
   test("in the far view a followed line still draws, and rests in the far view's solid ink", async ({ page }) => {
-    // The harness at 1024 opens in the far view, and its steps never move the camera. The window is short, as above.
+    // The hub board at 1024 opens in the far view, and its steps never move the camera. The window is short, as above.
     await page.setViewportSize({ width: 1024, height: 576 })
-    await open(page, CLAUDE)
+    await open(page, HUB)
     await expect(page.locator('[data-far]')).toHaveCount(1)
     const bar = await play(page, 'Fix a failing test')
     await settled(page)
@@ -619,15 +622,8 @@ test.describe('with motion', () => {
   })
 
   for (const [name, file, scenarioId, stepIndex, litParts, dimmedPart, lines] of [
-    [
-      'claude code harness',
-      CLAUDE,
-      'fix-a-failing-test',
-      1,
-      ['agent-loop', 'model', 'context-window'],
-      'permission-check',
-      ['loop-to-context', 'loop-calls-model'],
-    ],
+    ['claude code harness', CLAUDE, 'fix-a-failing-test', 1, ['context-window', 'model'], 'permission-check', ['context-to-model']],
+    ['agent loop hub', HUB, 'fix-a-failing-test', 1, ['agent-loop', 'model', 'context-window'], 'permission-check', ['loop-to-context', 'loop-calls-model']],
     ['large language model', LLM, 'prompt-to-first-token', 0, ['tokenizer', 'context-window'], 'feed-forward', ['tokenizer-to-context']],
   ] as const) {
     test(`a step lights both ends of the lines it follows, with their labels: ${name}`, async ({ page }) => {
@@ -840,7 +836,7 @@ test.describe('a tile in the far view', () => {
 
   test('is filled Coral on a step of a walkthrough, filled ink when selected, and Coral when both', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
-    await open(page, CLAUDE)
+    await open(page, HUB)
     await expect(page.locator('[data-far]')).toHaveCount(1)
     const coral = await paint(page, '--line-strong')
     const ink = await paint(page, '--accent')

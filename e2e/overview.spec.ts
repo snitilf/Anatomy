@@ -694,7 +694,7 @@ test.describe('Open questions', () => {
     await open(page, EXAMPLES[0].file)
     const overview = await questions(page)
     const table = overview.locator('[data-section="open"]')
-    const wide = table.locator('[data-row^="q:"]').filter({ hasText: 'Claude Code changes often.' })
+    const wide = table.locator('[data-row^="q:"]').filter({ hasText: 'Claude Code changes often' })
     await expect(wide).toBeVisible()
     await expect(wide).toHaveCSS('cursor', 'default')
     await wide.click()
@@ -702,9 +702,9 @@ test.describe('Open questions', () => {
     await expect(wide).toHaveAttribute('aria-expanded', 'true')
     await expect(overview.locator('[data-detail]')).toContainText('About the whole board.')
     await expect(overview.locator('[data-detail]').getByRole('button', { name: /^Open on map/ })).toHaveCount(0)
-    const line = table.locator('[data-row^="q:"]').filter({ hasText: 'Context and memory files to Agent loop' }).first()
+    const line = table.locator('[data-row^="q:"]').filter({ hasText: 'Tools to Your project' }).first()
     await line.click()
-    await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'compaction when nearly full', level: 2 })).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'reads, edits, commands', level: 2 })).toBeVisible()
   })
 
   test('every open item is listed, with no limit, and the count equals the rows', async ({ page }, testInfo) => {

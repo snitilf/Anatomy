@@ -143,7 +143,7 @@ test('a row fills across the column on hover, a picked row takes the active fill
       probe.remove()
       return c
     }, token)
-  const row = overview.locator('[data-row="part:agent-loop"]')
+  const row = overview.locator('[data-row="part:permission-check"]')
   const other = overview.locator('[data-row="part:tools"]')
   const bg = (el: typeof row) => el.evaluate((e) => getComputedStyle(e).backgroundColor)
   await other.hover()
