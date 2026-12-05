@@ -6,6 +6,8 @@ import { open, pickPart, settleMap, showSidebar, viewport, zoomOf } from './help
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
 const SIXTEEN = 'e2e/fixtures/sixteen-parts.board.json'
 const CLAUDE = 'src/examples/claude-code-harness.board.json'
+/** The hub board opens in the title level at 1440x900, with two-line titles. The Claude Code example opens with full cards. */
+const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
 /** Waits until the map has stopped moving: the viewport and the cards are the same over a quiet window of frames. */
@@ -137,7 +139,7 @@ test.describe('detail levels with keyboard and reduced motion', () => {
 test.describe('the title level', () => {
   test('a card shows its title alone, centred in the card with its badges under it, and larger than a line label', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, CLAUDE)
+    await open(page, HUB)
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'title')
     const cards = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].map((node) => {
@@ -212,7 +214,7 @@ test.describe('a title-only card with badges', () => {
 
   test('keeps its badges clear of a two-line title, down near the far view', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await open(page, CLAUDE)
+    await open(page, HUB)
     const inspector = page.getByRole('complementary', { name: 'Sidebar' })
     // A two-line title with a note, and a two-line title with a note and a lesson.
     for (const id of ['your-files', 'permission-check']) {
@@ -242,6 +244,7 @@ test.describe('labels at the opening view', () => {
   const boards = [
     ['anatomy', 'src/examples/anatomy.board.json'],
     ['claude code harness', CLAUDE],
+    ['agent loop hub', HUB],
     ['large language model', 'src/examples/how-an-llm-works.board.json'],
     ['refund approval', REFUND],
     ['url shortener', 'e2e/fixtures/url-shortener.board.json'],
@@ -361,7 +364,7 @@ test.describe('the opening view', () => {
 
   test('follows a resize while the reader has not moved it, and keeps their zoom once they have', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, CLAUDE)
+    await open(page, HUB)
     await settled(page)
     await expectWholeAndCentred(page)
     await page.setViewportSize({ width: 1180, height: 760 })

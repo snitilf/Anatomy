@@ -4,7 +4,8 @@ import { open, pickConnection, zoomOf } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
-const CLAUDE = 'src/examples/claude-code-harness.board.json'
+/** The hub board fits in the title level at 1440x900, higher in it than the Anatomy example. */
+const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const ANATOMY = 'src/examples/anatomy.board.json'
 
 /** The smallest arrowhead a person can read as a direction, in CSS pixels on screen. */
@@ -89,7 +90,7 @@ test.describe('arrowheads', () => {
 
   test('stay readable on boards that fit higher and lower in the title level', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    for (const file of [CLAUDE, ANATOMY]) {
+    for (const file of [HUB, ANATOMY]) {
       await open(page, file)
       await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'title')
       const zoom = await zoomOf(page)

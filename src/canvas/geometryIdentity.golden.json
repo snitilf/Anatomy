@@ -134,6 +134,51 @@
     },
     "checked": "60ec11e7981f"
   },
+  "e2e/fixtures/agent-loop-hub.board.json": {
+    "solved": {
+      "edges": {
+        "you-to-loop": "e5c16da9b445",
+        "loop-to-context": "2649cf1e6207",
+        "loop-calls-model": "919d8e5a72f7",
+        "loop-to-permission": "989539a07241",
+        "you-decide": "764a3d27ed31",
+        "permission-to-tools": "4fc8ddcc3761",
+        "tools-read-files": "412a623ca553",
+        "tools-write-files": "6efb497b6793",
+        "tools-to-context": "55cfb8d1b58e",
+        "context-to-loop": "e5b0059be044",
+        "loop-fires-hooks": "04a38ffafe14",
+        "loop-to-subagents": "2006fae89b8e",
+        "tools-call-mcp": "51d2ce7d1ad0"
+      },
+      "groups": "84a712329196",
+      "ends": "71f29194f2f9",
+      "solved": "6ef4a3eca93a",
+      "noRoom": "bc402b898a57"
+    },
+    "movedOnce": {
+      "edges": {
+        "loop-to-context": "2649cf1e6207",
+        "loop-calls-model": "919d8e5a72f7",
+        "loop-to-permission": "989539a07241",
+        "permission-to-tools": "4fc8ddcc3761",
+        "tools-read-files": "412a623ca553",
+        "tools-write-files": "6efb497b6793",
+        "tools-to-context": "55cfb8d1b58e",
+        "context-to-loop": "e5b0059be044",
+        "loop-fires-hooks": "04a38ffafe14",
+        "loop-to-subagents": "2006fae89b8e",
+        "tools-call-mcp": "51d2ce7d1ad0",
+        "you-to-loop": "8bdf71b24a26",
+        "you-decide": "7e532eacb683"
+      },
+      "groups": "58605dd27a90",
+      "ends": "71f29194f2f9",
+      "solved": "5913996a391d",
+      "noRoom": "bc402b898a57"
+    },
+    "checked": "75b5d74c2513"
+  },
   "e2e/fixtures/forty-parts.board.json": {
     "solved": {
       "edges": {

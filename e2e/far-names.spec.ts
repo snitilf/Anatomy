@@ -224,7 +224,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
   test('reduced motion: activating a far-view group name settles immediately', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1024, height: 576 })
-    await open(page, 'src/examples/claude-code-harness.board.json')
+    await open(page, 'e2e/fixtures/agent-loop-hub.board.json')
     const map = page.locator('[data-detail]')
     await expect(map).toHaveAttribute('data-detail', 'far')
     await page.locator('button[data-far-label]').first().click()

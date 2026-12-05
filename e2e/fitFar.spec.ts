@@ -160,7 +160,7 @@ test('a revision banner leaves thirteen parts in the near view at 0.45, below th
 
 test('Fit board beside the open drawer holds the harness example at 0.45 in the near view', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
-  await open(page, 'src/examples/claude-code-harness.board.json')
+  await open(page, 'e2e/fixtures/agent-loop-hub.board.json')
   await showSidebar(page)
   await page.getByRole('button', { name: 'Fit board' }).click()
   await still(page)

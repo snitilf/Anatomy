@@ -7,7 +7,7 @@ import { expect, test } from './test.ts'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
-const CLAUDE = 'src/examples/claude-code-harness.board.json'
+const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 
 interface Marker {
   part: string
@@ -290,7 +290,7 @@ for (const scheme of ['light', 'dark'] as const) {
     ] as const) {
       test(`keeps clear of group names and bundle lines in the far view of the harness at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height })
-        await open(page, CLAUDE)
+        await open(page, HUB)
         await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
         const found = await markers(page)
         // A tile that a group name covers too much of has no room for a mark and goes without; the others have one, and each touches nothing.

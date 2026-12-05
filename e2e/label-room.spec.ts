@@ -9,10 +9,12 @@ import { open, settle, settleMap } from './helpers.ts'
  */
 
 const EXAMPLES = ['src/examples/anatomy.board.json', 'src/examples/claude-code-harness.board.json', 'src/examples/how-an-llm-works.board.json']
+/** The hub board: a line runs into the first card of a group under the name of the group. */
+const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const CROWDED = ['e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/sixty-parts.board.json']
 /** A board that leaves a label out of its first view at 1024x768. Of the examples, only the one about language models does: one label there. */
 const LEFT_OUT = 'e2e/fixtures/thirteen-parts.board.json'
-// At 1440x900 the line into the harness's first card passes 1px beside the end of the name, so the wide size is a little smaller.
+// At 1440x900 the line into the first card of a group on the hub board passes 1px beside the end of the name, so the wide size is a little smaller.
 const SIZES = [
   { width: 1400, height: 880 },
   { width: 1024, height: 768 },
@@ -110,13 +112,13 @@ function expectClear(seen: Seen, where: string) {
 }
 
 test.describe('labels and group names at every zoom', () => {
-  for (const file of EXAMPLES) {
+  for (const file of [...EXAMPLES, HUB]) {
     for (const size of SIZES) {
       test(`no label covers a card or touches another, and no line runs over a group name (${file}, ${size.width} wide)`, async ({ page }) => {
         await page.setViewportSize(size)
         await open(page, file)
         await settle(page)
-        // Every label of an example shows in its first view, but for one label of one example in the smaller window.
+        // Every label of an example and of the hub board shows in its first view, but for one label of one example in the smaller window.
         if (!(file.includes('how-an-llm') && size.width < 1100)) await expect(page.getByText(/\d+ labels? hidden/)).toHaveCount(0)
         let crossed = 0
         // The fit, then two steps in, which cover the label scales from the fit up to full size.
@@ -127,8 +129,8 @@ test.describe('labels and group names at every zoom', () => {
           crossed += seen.crossings.length
           if (!(await zoom(page, 'in'))) break
         }
-        // On the harness a line runs into the first card of a group under its name, so the check above means something.
-        if (file.includes('harness')) expect(crossed).toBeGreaterThan(0)
+        // On the hub board a line runs into the first card of a group under its name, so the check above means something.
+        if (file === HUB) expect(crossed).toBeGreaterThan(0)
       })
     }
   }
