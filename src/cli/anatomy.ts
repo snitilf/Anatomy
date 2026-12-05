@@ -11,6 +11,7 @@ import { MAX_SHOW_IDS, runRead } from './readCommands.ts'
 import { runStale } from './staleCommand.ts'
 import { clip, count, cutText, finalText, jsonLine, line, MAX_WARNINGS, plain, safe, shown as quoted, type CliIo, type CliResult } from './output.ts'
 import { splitGuide, topicIndex, TOPICS } from './topics.ts'
+import { jsonObject } from '../util/json.ts'
 import { must } from '../util/must.ts'
 
 export { clip }
@@ -269,7 +270,8 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     fixes = []
     // Only a board whose file and header pass is repaired: anything else may not be a board at all.
     if (!result.ok && result.errors.every((e) => e.code === undefined || !NOT_REPAIRED.has(e.code))) {
-      const data = JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>
+      // The header passed, so the file is an object.
+      const data = must(jsonObject(JSON.parse(text.replace(/^\uFEFF/, '')) as unknown), 'a board object')
       const repair = fixIds(data)
       ;({ fixes, notes } = repair)
       if (fixes.length > 0) {
@@ -309,7 +311,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   let board = result.ok ? result.board : undefined
   // fmt writes only a valid board. The schema bounds its depth and its numbers, so the rewrite keeps every value.
   if (options.command === 'fmt' && result.ok) {
-    const doc = repaired ?? (JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>)
+    const doc = repaired ?? must(jsonObject(JSON.parse(text.replace(/^\uFEFF/, '')) as unknown), 'a board object')
     if (options.bump) {
       const from = result.board.revision
       const to = Math.max(from, lastRevision ?? 0) + 1

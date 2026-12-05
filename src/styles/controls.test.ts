@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import baseline from './controls.baseline.json'
+import { parse } from '../../scripts/lib/css.ts'
 
 /*
  * One file owns each kind of control: buttons, list rows, and the segmented control. Every other style sheet reaches
@@ -199,5 +200,71 @@ describe('surfaces that open at once', () => {
         !sheet.file.startsWith('src/lessons/') && /(?:background-color|color|border-color|text-decoration-color) 120ms var\(--ease-out\)/.test(sheet.css),
     )
     expect(late.map((sheet) => sheet.file)).toEqual([])
+  })
+})
+
+describe('selection, tool switches and presses', () => {
+  // They change in one frame: no fade, no slide, no scale. A hover may still ease.
+  const STATE = /\[(?:data-selected|aria-pressed|aria-current|aria-selected)(?:=[^\]]*)?\]|:active/g
+  const MOTION = /^(?:transition|animation)(?:-[a-z]+)?$/
+  const styleSheets = cssFiles(ROOT)
+    .map((path) => relative(process.cwd(), path))
+    .filter((file) => !file.startsWith('src/lessons/'))
+    .map((file) => ({ file, declarations: parse(file, readFileSync(file, 'utf8')) }))
+
+  it('sets no transition and no animation on a rule for a selected, pressed, current or active state', () => {
+    const found = styleSheets.flatMap(({ declarations }) =>
+      declarations
+        .filter((d) => d.selector.match(STATE) && MOTION.test(d.property) && !/^(?:none|0m?s)$/.test(d.value))
+        .map((d) => `${d.path}:${d.line} ${d.selector} { ${d.property}: ${d.value} }`),
+    )
+    expect(found).toEqual([])
+  })
+
+  // A transition on the rule at rest also runs when the state rule changes the same property. These do today; each is named, and
+  // the list can only shrink.
+  const EASED_STATES: Record<string, string> = {
+    'src/app/EmptyState.module.css .card:active': 'the example card scales as it is pressed',
+    'src/canvas/CardNode.module.css .card[data-selected]': 'the edge of a card eases to the selected ink, with the hover of its edge',
+    'src/canvas/RelationshipEdge.module.css .pill[data-selected]': 'the words of a line ease to the selected ink, with their hover',
+    'src/overview/Overview.module.css .pillFill:active': 'the filled pill eases to its pressed fill, with its hover',
+  }
+
+  /** The properties a transition names, `all` included. */
+  const eased = (value: string) => value.split(/,(?![^(]*\))/).map((part) => part.trim().split(/\s+/)[0]!)
+  const covers = (transitioned: string, changed: string) =>
+    transitioned === 'all' || transitioned === changed || changed.startsWith(`${transitioned}-`) || transitioned.startsWith(`${changed}-`)
+
+  const easedStates = () =>
+    styleSheets.flatMap(({ file, declarations }) => {
+      const rules = new Map<string, typeof declarations>()
+      for (const d of declarations) rules.set(d.selector.replace(/\s+/g, ' '), [...(rules.get(d.selector.replace(/\s+/g, ' ')) ?? []), d])
+      return [...rules].flatMap(([selector, own]) => {
+        if (!selector.match(STATE) || own.some((d) => d.property === 'transition' && d.value === 'none')) return []
+        const atRest = rules.get(selector.replace(STATE, '').replace(/:not\(\s*\)/g, '')) ?? []
+        const changed = own.map((d) => d.property)
+        const moving = atRest
+          .filter((d) => d.property === 'transition' || d.property === 'transition-property')
+          .flatMap((d) => eased(d.value))
+          .filter((name) => changed.some((property) => covers(name, property)))
+        return moving.length > 0 ? [`${file} ${selector}`] : []
+      })
+    })
+
+  it('runs no transition of the rule at rest when a state changes the same property, but the named ones', () => {
+    const found = easedStates()
+    expect(found.filter((key) => !(key in EASED_STATES)).map((key) => `${key} eases into its state`)).toEqual([])
+    expect(
+      Object.keys(EASED_STATES)
+        .filter((key) => !found.includes(key))
+        .map((key) => `${key} no longer eases: remove it from the list`),
+    ).toEqual([])
+  })
+
+  it('reads a transition list with a timing function in it, and a shorthand that holds the property', () => {
+    expect(eased('opacity 120ms var(--ease-out), border-color var(--dur-hover) cubic-bezier(0.2, 0, 0, 1)')).toEqual(['opacity', 'border-color'])
+    expect(covers('background-color', 'background')).toBe(true)
+    expect(covers('all', 'color')).toBe(true)
+    expect(covers('color', 'background-color')).toBe(false)
   })
 })

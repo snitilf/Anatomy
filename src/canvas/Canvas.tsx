@@ -798,6 +798,7 @@ export function Canvas() {
       last.fitted = undefined
       heading.current = undefined
       // Set directly: placing it would center a board that fits the map on the whole map, under the drawer.
+      // oxlint-disable-next-line no-restricted-properties -- show() frames a box beside the drawer without the limits, see above
       void flow.setViewport(frameViewport(current(), area, { box, padding, maxZoom }), { duration: 0 })
       return true
     }

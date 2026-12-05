@@ -1,6 +1,7 @@
 import guideText from '../../docs/authoring-guide.md?raw'
 import schemaText from '../../schema/board.v1.schema.json?raw'
 import { splitGuide, topicIndex } from '../cli/topics'
+import { jsonObject } from '../util/json.ts'
 import type { GuideFile } from '../workspace/folder'
 
 export { AGENT_PROMPT, SEND_PROMPT } from './agentPrompts'
@@ -124,7 +125,7 @@ function guideFiles(): AgentFile[] {
 const SCHEMA_MARK = 'Written by Anatomy, which replaces this file when the format changes. Delete this key to keep your own version.'
 
 function schemaFile(): AgentFile {
-  const text = `${JSON.stringify({ $comment: SCHEMA_MARK, ...(JSON.parse(schemaText) as object) }, null, 2)}\n`
+  const text = `${JSON.stringify({ $comment: SCHEMA_MARK, ...jsonObject(JSON.parse(schemaText) as unknown) }, null, 2)}\n`
   return { name: 'board.schema.json', text, keep: (existing) => existing === text || !markedSchema(existing) }
 }
 

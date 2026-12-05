@@ -213,7 +213,7 @@ describe('the first script', () => {
   it('runs every schema behind the jitless setting, so the Content Security Policy never sees new Function', () => {
     // Zod compiles a fast parser with `new Function` while a schema is defined, and the page's policy blocks that.
     // The bundler is free to move Zod and the schemas into a script that loads beside the first one and runs before
-    // the entry's own body, so the setting travels with them: `src/board/schema.ts` imports `src/cli/jitless.ts`
+    // the entry's own body, so the setting travels with them: `src/board/schema.ts` imports `src/board/jitless.ts`
     // before Zod, and every other module that defines a schema imports the board schema first. A script that defines
     // the board schema must carry the setting itself, whichever script it is. `e2e/csp.spec.ts` watches the running
     // page for what a text check could miss.
@@ -232,7 +232,7 @@ describe('the first script', () => {
     // A module's body runs after everything it imports statically. So a module that defines a schema is safe when the
     // setting, or the board schema that imports it, is somewhere in its static imports, whichever script the bundler
     // puts it in. A new module that imports Zod without either would define its schemas before the setting can run.
-    const setting = resolve(root, 'src/cli/jitless.ts')
+    const setting = resolve(root, 'src/board/jitless.ts')
     const boardSchema = resolve(root, 'src/board/schema.ts')
     const users = sourceFiles(join(root, 'src')).filter((file) => file !== setting && importsZodValue(readFileSync(file, 'utf8')))
     expect(users.length, 'modules that use Zod').toBeGreaterThan(3)
@@ -249,6 +249,15 @@ describe('the first script', () => {
     const atStart = [...loadedAtStart()].map((name) => chunks.find((c) => c.fileName === name)).filter((c) => c !== undefined)
     const bytes = [entry, ...atStart].reduce((sum, chunk) => sum + Buffer.byteLength(chunk.code), 0)
     expect(bytes, `the page loads ${bytes} bytes of script at start`).toBeLessThanOrEqual(FIRST_SCRIPT_BUDGET)
+  })
+})
+
+describe('the production build', () => {
+  it('holds none of the stand-in folder of the browser tests, which only the e2e build has', () => {
+    const holders = [...chunks.map((c) => ({ name: c.fileName, text: c.code })), ...assets.map((a) => ({ name: a.fileName, text: String(a.source) }))]
+      .filter((file) => file.text.includes('anatomy:test-folder'))
+      .map((file) => file.name)
+    expect(holders, 'src/workspace/testFolder.ts must load only when import.meta.env.MODE is e2e').toEqual([])
   })
 })
 

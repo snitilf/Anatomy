@@ -123,7 +123,6 @@ Elsewhere you paste the path of the folder, and the local server reads and write
 To try Anatomy without installing anything, open the [hosted copy](https://snitilf.github.io/Anatomy/).
 It is the same app, but it has no local server: in a browser with no folder picker it opens a single board file.
 The page loads only its own files, and your work stays in your browser or in your folder.
-See [the hosted copy](docs/architecture.md#the-hosted-copy) for what it does.
 In Chrome or Edge, use the install button in the address bar to open the hosted copy in a window of its own.
 
 ## The anatomy tool
@@ -163,11 +162,7 @@ Run `node .anatomy/anatomy.mjs help` to see every command and option.
 
 - [Board format](docs/board-format.md): every field of a board file, and every check Anatomy runs on it.
 - [Authoring guide](docs/authoring-guide.md): the rules your agent follows when it writes a board.
-- [Architecture](docs/architecture.md): how the app lays out the map, stores your work, and keeps your files safe.
-- [Design](docs/design.md): the color system, the job of each color, and the steps of every scale.
 - [Decision records](docs/adr/README.md): the decisions that are costly to reverse, and why they were made.
-- [Contributing](CONTRIBUTING.md): the coding standards that a reviewer checks.
-- [Glossary](docs/GLOSSARY.md): the one word for each thing in Anatomy, and the words to avoid.
 
 ## Working on Anatomy
 

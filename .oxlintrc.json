@@ -12,12 +12,19 @@
     "react/no-danger": "error",
     // Types: no `any`, no silenced compiler, no `!` (use `must` from src/util/must.ts), imports of types are `import type`.
     "typescript/no-explicit-any": "error",
-    "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true, "ts-check": false, "minimumDescriptionLength": 10 }],
+    // A @ts-expect-error belongs only in test setup, under src/test/ (see the override), with its reason.
+    "typescript/ban-ts-comment": ["error", { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true, "ts-check": false }],
     "typescript/no-non-null-assertion": "error",
     "typescript/consistent-type-imports": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "eqeqeq": "error",
+    // Every schema at a boundary rejects a field it does not know. A tolerant one takes a disable comment with the reason.
+    "no-restricted-properties": [
+      "error",
+      { "object": "z", "property": "object", "message": "Use z.strictObject, so an unknown field is a problem." },
+      { "object": "z", "property": "looseObject", "message": "Use z.strictObject, so an unknown field is a problem." }
+    ],
     // The app and the tool say things through the UI and through `bin/` output, not through the console (see the override).
     "no-console": "error",
     // The few perf rules that find real bugs. The rest of the perf category flags sequential awaits that the browser tests
@@ -50,7 +57,117 @@
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
   },
   "overrides": [
+    {
+      "files": ["src/test/**"],
+      "rules": {
+        "typescript/ban-ts-comment": [
+          "error",
+          { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true, "ts-check": false, "minimumDescriptionLength": 10 }
+        ]
+      }
+    },
     { "files": ["bin/**", "scripts/**", "eval/**", "e2e/**", ".github/scripts/**"], "rules": { "no-console": "off" } },
-    { "files": ["**/*.test.ts", "**/*.test.tsx", "src/test/**", "e2e/**"], "rules": { "typescript/no-non-null-assertion": "off", "typescript/require-array-sort-compare": "off", "react/jsx-no-constructed-context-values": "off" } }
+    // React Flow says node and edge, and those words stay in the two folders that draw with it.
+    // Raw HTML, camera moves outside the camera, requests, and browser sniffing. Each named exception is a disable comment with its reason.
+    {
+      "files": ["src/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          { "object": "z", "property": "object", "message": "Use z.strictObject, so an unknown field is a problem." },
+          { "object": "z", "property": "looseObject", "message": "Use z.strictObject, so an unknown field is a problem." },
+          { "property": "innerHTML", "message": "Board text is rendered as React text nodes, never as HTML (ADR 0001)." },
+          { "property": "outerHTML", "message": "Board text is rendered as React text nodes, never as HTML (ADR 0001)." },
+          { "property": "insertAdjacentHTML", "message": "Board text is rendered as React text nodes, never as HTML (ADR 0001)." },
+          { "property": "setViewport", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "fitView", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "setCenter", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "zoomTo", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "zoomIn", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "property": "zoomOut", "message": "Every camera move goes through moveCamera in src/canvas/camera.ts, which keeps the view inside its limits." },
+          { "object": "navigator", "property": "sendBeacon", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "object": "window", "property": "fetch", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "object": "globalThis", "property": "fetch", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "object": "navigator", "property": "userAgent", "message": "Pick a path by feature, never by browser name." },
+          { "object": "navigator", "property": "userAgentData", "message": "Pick a path by feature, never by browser name." },
+          { "object": "navigator", "property": "vendor", "message": "Pick a path by feature, never by browser name." }
+        ],
+        "no-restricted-globals": [
+          "error",
+          { "name": "fetch", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "XMLHttpRequest", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "WebSocket", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "EventSource", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [{ "name": "@xyflow/react", "message": "React Flow stays in src/canvas and src/whiteboard." }],
+            "patterns": [{ "group": ["@xyflow/react/**"], "message": "React Flow stays in src/canvas and src/whiteboard." }]
+          }
+        ]
+      }
+    },
+    { "files": ["src/canvas/**", "src/whiteboard/**"], "rules": { "no-restricted-imports": "off" } },
+    // The pure modules hold logic without React, so the app, the anatomy tool in Node, and the tests all run them.
+    // scripts/imports.test.ts keeps the same line between folders.
+    {
+      "files": ["src/board/**", "src/layout/**", "src/layer/**", "src/feedback/**", "src/cli/**", "src/workspace/**", "src/util/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "A pure module holds no React." },
+              { "name": "react-dom", "message": "A pure module holds no React." },
+              { "name": "zustand", "message": "A pure module reads no app state." },
+              { "name": "@xyflow/react", "message": "React Flow stays in src/canvas and src/whiteboard." }
+            ],
+            "patterns": [{ "group": ["react/**", "react-dom/**", "zustand/**", "@xyflow/react/**"], "message": "A pure module holds no React and reads no app state." }]
+          }
+        ]
+      }
+    },
+    // These also run in Node, and the layout is a function of the board alone: no window, no document, no browser storage.
+    // src/workspace keeps the browser database and the folder watcher, so it is not here.
+    {
+      "files": ["src/board/**", "src/layout/**", "src/layer/**", "src/feedback/**", "src/cli/**", "src/util/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          { "name": "window", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "document", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "navigator", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "location", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "localStorage", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "sessionStorage", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "indexedDB", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "matchMedia", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "getComputedStyle", "message": "A pure module runs in Node too: take what it needs as an argument." },
+          { "name": "innerWidth", "message": "The layout never reads the window size." },
+          { "name": "innerHeight", "message": "The layout never reads the window size." },
+          { "name": "devicePixelRatio", "message": "The layout never reads the window size." },
+          { "name": "screen", "message": "The layout never reads the window size." },
+          { "name": "fetch", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "XMLHttpRequest", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "WebSocket", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." },
+          { "name": "EventSource", "message": "The app makes no request after it loads, except the bridge to its own server in src/workspace/bridge.ts." }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx", "src/test/**", "e2e/**"],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        "typescript/require-array-sort-compare": "off",
+        "react/jsx-no-constructed-context-values": "off",
+        "no-restricted-globals": "off",
+        "no-restricted-properties": [
+          "error",
+          { "object": "z", "property": "object", "message": "Use z.strictObject, so an unknown field is a problem." },
+          { "object": "z", "property": "looseObject", "message": "Use z.strictObject, so an unknown field is a problem." }
+        ]
+      }
+    }
   ]
 }

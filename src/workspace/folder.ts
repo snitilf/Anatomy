@@ -624,7 +624,7 @@ export function detectFolderAccess(ask: AskPath, win: PickerWindow = window, doc
   const picker = canPickFolders(win) ? browserFolderAccess(win) : undefined
   const token = bridgeToken(doc)
   if (token === undefined) return picker
-  const bridge = bridgeFolderAccess(token, ask, fetch, events)
+  const bridge = bridgeFolderAccess(token, ask, undefined, events)
   stayAwake(bridge.ping)
   return folderAccess(bridge, picker)
 }

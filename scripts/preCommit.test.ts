@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTargets, testsFor } from './pre-commit.ts'
+import { branchProblem, formatTargets, testsFor } from './pre-commit.ts'
 
 describe('the pre-commit hook', () => {
   const files = new Set(['src/a.test.ts', 'src/b.test.tsx', 'src/my dir/c.test.ts', 'src/d.test.ts'])
@@ -29,5 +29,10 @@ describe('the pre-commit hook', () => {
       'src/c.module.css',
       'scripts/x.mjs',
     ])
+  })
+
+  it('refuses a commit on main, names the way out, and lets every other branch and a detached HEAD through', () => {
+    expect(branchProblem('main')).toMatch(/^pre-commit: this commit is on main\..*SKIP_SIMPLE_GIT_HOOKS=1/)
+    for (const branch of ['chore/commit-and-doc-checks', 'main-fix', 'fix/main', '']) expect(branchProblem(branch), branch).toBeUndefined()
   })
 })

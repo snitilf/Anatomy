@@ -5,3 +5,7 @@
  */
 // oxlint-disable-next-line typescript/no-explicit-any -- the one place for loose test JSON, see the comment above
 export type LooseJson = Record<string, any>
+
+/** A parsed JSON value as an object, or undefined when it is null, an array, or a single value. Fields stay `unknown` until checked. */
+export const jsonObject = (value: unknown): Record<string, unknown> | undefined =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined

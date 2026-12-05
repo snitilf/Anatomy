@@ -1,5 +1,5 @@
 // Before Zod: the setting that keeps its parser compilation off must run first, wherever the bundler puts this file.
-import '../cli/jitless.ts'
+import './jitless.ts'
 import { z } from 'zod'
 
 /**

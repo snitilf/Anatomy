@@ -36,3 +36,6 @@ playwright-report/
 
 # Screenshots from npm run shots
 /shots/
+
+# Settings that coding agents write into the checkout
+.claude/

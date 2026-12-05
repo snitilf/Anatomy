@@ -2,17 +2,7 @@
 
 Tick every box before you tag a version.
 The automated checks cover almost everything.
-Some things need a person: the real folder picker, the folder bridge in a browser that CI does not run, the tab icon, the zip on a computer that did not build it, and the `anatomy` command in a real terminal and browser.
-
-## Gates
-
-- [ ] The latest commit on `main` has a green `check` and a green `e2e` run on GitHub.
-- [ ] `npm run check`, `npm run build`, and `npm run schema` pass, and `git diff --exit-code -- schema/` shows nothing.
-- [ ] The browser suite passes: `npm run test:e2e`.
-- [ ] The frame-time gate holds on a quiet machine: `npx playwright test e2e/performance.spec.ts --workers=1`.
-- [ ] The journey and the folder bridge pass in WebKit and Firefox: `npm run test:browsers` (CI runs them too).
-  Run `npx playwright install webkit firefox` once first.
-- [ ] `version` in `package.json` is the version you are about to tag, and `docs/release-notes/<version>.md` exists and is true.
+Some things need a person: the real folder picker, the folder bridge in a browser that CI does not run, the tab icon, the zip on a computer that did not build it, and the `anatomy` command in a real browser.
 
 ## The zip
 
@@ -22,24 +12,20 @@ Some things need a person: the real folder picker, the folder bridge in a browse
   Open it in Chrome, and open each built-in example.
   The map shows, and the browser console has no error.
 - [ ] `README-run.txt` says what you just did.
-- [ ] `release/` also holds `anatomy-<version>.tgz` and `anatomy.tgz`, the same file under two names.
 
-## The command and the tarball
+## The command in a browser
 
-Do this with the tarball that `node scripts/package-release.ts` just made.
-It needs Node.js 24 or later.
+`scripts/release/smoke.mjs` already installs the tarball into a temporary prefix, starts the command, hands over a folder, checks `anatomy status` and `anatomy stop`, and checks that no file appears in the project.
+The release workflow runs it, so do not repeat those steps.
+These steps need a browser or a second window, and they need Node.js 24 or later.
 
-- [ ] Install the tarball into a temporary prefix, so your own install stays as it is:
+Set up the command first, with the tarball that `node scripts/package-release.ts` just made:
 
-  ```sh
-  npm install -g --prefix /tmp/anatomy-prefix ./release/anatomy.tgz
-  export PATH=/tmp/anatomy-prefix/bin:$PATH
-  anatomy --version
-  ```
+```sh
+npm install -g --prefix /tmp/anatomy-prefix ./release/anatomy.tgz
+export PATH=/tmp/anatomy-prefix/bin:$PATH
+```
 
-  It prints the version you are about to tag.
-- [ ] In a project folder that has a board, run `anatomy`.
-  The project opens in the browser with its map, and `anatomy status` says it runs.
 - [ ] In a project folder that has no board, run `anatomy`.
   The page says "<folder> has no board yet", and the folder holds no new file until you click **Copy prompt**.
 - [ ] Run `anatomy` in two project folders.
@@ -47,12 +33,9 @@ It needs Node.js 24 or later.
 - [ ] Open a project that 0.2.0 wrote, with `board.json`, `layer.json`, and `layer.backup.json`, and a browser that used 0.2.0 on `127.0.0.1:4173`.
   The notes are the same, the saved boards are in the list, and the remembered folder reopens.
   No file in the folder changes until you change something, and `layer.backup.json` is not written again.
-- [ ] Add a note in two windows on one folder, and then change the board file.
-  Both notes are in `layer.json`, or the note that did not fit is in `.anatomy/kept/`.
 - [ ] Run both move scripts, one for the bridge in Firefox and one for the picker in Chrome.
   Every case says "kept".
-- [ ] `anatomy stop` stops the server.
-  Remove the prefix with `rm -rf /tmp/anatomy-prefix`.
+- [ ] `anatomy stop`, and then `rm -rf /tmp/anatomy-prefix`.
 - [ ] `npm run dev` still opens the app on port 5173, and it writes no app data folder.
 
 ## The tab icon
@@ -106,16 +89,12 @@ Clean up with `rm -rf /tmp/anatomy-check /tmp/refund-board.json`.
 
 ## Tag
 
-The tag and `version` in `package.json` must match, or the release workflow stops before it builds anything.
-For a new version, run `npm version <patch|minor> --no-git-tag-version`, write `docs/release-notes/<version>.md`, and merge both to `main` first.
-
 ```sh
 git switch main && git pull
 git tag -a v<version> -m "Anatomy <version>"
 git push origin v<version>
 ```
 
-- [ ] The release workflow is green, and the release has the zip `anatomy-<version>.zip`, the tarball, and the notes.
+- [ ] The release workflow is green, and the release has the zip `anatomy-<version>.zip`, the tarballs, and the notes.
 - [ ] Download that zip on another folder or computer, unzip it, run `node serve.mjs`, and open an example.
-- [ ] The release has `anatomy-<version>.tgz` and `anatomy.tgz` too.
-  Install the downloaded tarball, and run `anatomy --version`.
+- [ ] Install the downloaded `anatomy.tgz` on that computer, and `anatomy --version` prints the version you tagged.
