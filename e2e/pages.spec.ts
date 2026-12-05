@@ -99,7 +99,7 @@ for (const example of EXAMPLES) {
     const seen = watch(page)
     await page.goto(`${origin}${SUBPATH}`)
     // The theme file in the head loaded from the subpath and set the theme.
-    await expect(page.locator('html')).toHaveAttribute('data-theme', /^(light|dark)$/)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.getByRole('button', { name: example.name }).click()
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: example.title })).toBeVisible()

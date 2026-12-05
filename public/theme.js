@@ -4,7 +4,9 @@
   try {
     t = localStorage.getItem('anatomy:theme')
   } catch {}
-  if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  // No stored choice, or one that cannot be read, is dark. Only a stored `system` follows the system theme.
+  if (t === 'system') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  else if (t !== 'light') t = 'dark'
   document.documentElement.dataset.theme = t
   // The browser bar takes the theme of the page, not the system theme, when the two differ: every theme-color meta gets the color of the chosen theme.
   var metas = document.querySelectorAll('meta[name="theme-color"]')

@@ -135,7 +135,6 @@
   /* Signals: one hue per meaning, on a glyph, a dot or a count, always next to a word. The -text step is for words. */
   --attention: #c23a22; /* Coral: something waits for the user */
   --attention-text: #b0351f;
-  --attention-tint: rgb(223 75 50 / 0.1);
   --success: #2a8554; /* Sage: done, used by the agent */
   --success-text: #1f6e43;
   --warning: #b4771e; /* Amber: check this, it may be out of date */
@@ -223,7 +222,6 @@
 
   --attention: #ff6b4f;
   --attention-text: #ff8f78;
-  --attention-tint: rgb(255 107 79 / 0.14);
   --success: #4cc38a;
   --success-text: #7ad8a8;
   --warning: #e3a032;

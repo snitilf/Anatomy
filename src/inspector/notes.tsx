@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { focusInstead } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
-import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
+import { useKeepTheirs, useTypedWords, useWhenLost } from '../app/otherWindow'
 import { Segmented, type SegmentedOption } from '../app/Segmented'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { Tip } from '../app/Tip'
@@ -224,6 +224,7 @@ export function NoteEditor({ note, onClose }: { note: Note; onClose: () => void 
   const kind = note.kind === 'note' ? 'note' : 'question'
   const text = draft.trim()
   const keepTheirs = useKeepTheirs()
+  useTypedWords(note.id, start, text)
   useWhenLost(note.id, () => {
     if (text !== start.trim()) dispatch({ type: 'noteAdded', id: note.id, kind: note.kind, target: note.target, text, now: new Date() })
   })

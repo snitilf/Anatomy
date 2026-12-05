@@ -234,6 +234,13 @@ export function blocker(box: Rect, ctx: LabelContext, host?: Run): 'frame' | 'ca
 const ARROW = 14
 /** A run's ends keep this much clear for a corner, an arrowhead, or the card. */
 const END_CLEAR = 14
+/**
+ * The places a pill is tried at along a run: every 4px for the first 192px each way from the middle, where a label reads best.
+ * A label with no place on its line there tries the rest of each run every 16px, so a crowded middle does not push it off its line.
+ */
+const NEAR_STEP = 4
+const NEAR_REACH = 192
+const FAR_STEP = 16
 /** A label beside a run has at least this much of its middle over the run. */
 const OVERLAP = 12
 
@@ -261,25 +268,51 @@ export function placeLabel(runs: readonly Run[], text: string, ctx: LabelContext
   // The usual wrap first in each. Another wrap wins only where it shows at more zoom levels: a narrower pill fits a
   // short gap between two cards side by side, and one line fits a short gap between two cards one above the other.
   const tiers = ctx.roomy ? [{ ...ctx, taken: ctx.roomy, grow: LABEL_ROOM }, ctx] : [ctx]
-  for (const tier of tiers) {
-    let best: { spot: LabelSpot; room: number } | undefined
+  const pick = (tier: LabelContext, sides: readonly number[], widest = Infinity) => {
+    let best: { spot: LabelSpot; beside: boolean; room: number } | undefined
     for (const size of sizes) {
-      const spot = placeSized(runs, size, tier)
-      if (!spot) continue
-      const room = tenths(roomAt(spot, tier))
-      if (!best || room > best.room) best = { spot, room }
+      if (size.width > widest) continue
+      const placed = placeSized(runs, size, tier, sides)
+      if (!placed) continue
+      const room = tenths(roomAt(placed.spot, tier))
+      if (!best || room > best.room) best = { ...placed, room }
       if (room >= tenths(LABEL_ROOM)) break
     }
-    if (best) return best.spot
+    return best
   }
-  return fallback()
+  let best: ReturnType<typeof pick>
+  for (const tier of tiers) {
+    best = pick(tier, ON_OR_BESIDE)
+    if (best) break
+  }
+  if (!best) return fallback()
+  if (!best.beside) return best.spot
+  // A label beside its line reads as loose. A place on the line, free of the room every label keeps, wins while it shows
+  // most of the way out to the far view. Only a pill no wider than the one beside the line moves, so the labels placed
+  // after it keep the room across that they had.
+  const on = pick(ctx, ON_ONLY, best.spot.width)
+  return on && on.room >= tenths(ON_LINE_ROOM) ? on.spot : best.spot
 }
+
+/** The sides of a run a label is tried on: on the run (0), then beside it on each side. */
+const ON_OR_BESIDE: readonly number[] = [0, 1, -1]
+const ON_ONLY: readonly number[] = [0]
+/**
+ * A place on its line that stays shown out to this scale beats a place beside the line: down to a zoom of about 55
+ * percent, most of the way out to the far view.
+ */
+const ON_LINE_ROOM = 1.8
 
 /** A scale in whole tenths, as the map steps it, up to `LABEL_ROOM`. */
 const tenths = (scale: number) => Math.floor(Math.min(scale, LABEL_ROOM) * 10 + 1e-6)
 
-/** The best place for a pill of this size on or beside the runs, or `undefined` when none is free. */
-function placeSized(runs: readonly Run[], size: { lines: number; width: number }, ctx: LabelContext): LabelSpot | undefined {
+/** The best place for a pill of this size on (side 0) or beside the runs, and whether it is beside, or `undefined` when none is free. */
+function placeSized(
+  runs: readonly Run[],
+  size: { lines: number; width: number },
+  ctx: LabelContext,
+  sides: readonly number[],
+): { spot: LabelSpot; beside: boolean } | undefined {
   const height = pillHeight(size.lines)
   const last = runs[runs.length - 1] as Run
   const end = last[1]
@@ -287,55 +320,72 @@ function placeSized(runs: readonly Run[], size: { lines: number; width: number }
 
   // Distance along the line to the middle of it: labels prefer the middle.
   const total = runs.reduce((sum, r) => sum + length(r), 0)
-  let walked = 0
-  let best: { spot: LabelSpot; cost: number } | undefined
-  runs.forEach((run, k) => {
-    const [a, b] = run
-    const len = length(run)
-    const before = walked
-    walked += len
-    const level = a.y === b.y
-    if (!level && a.x !== b.x) return
-    const dir = level ? Math.sign(b.x - a.x) : Math.sign(b.y - a.y)
-    const along = level ? size.width : height
-    const across = level ? height : size.width
-    // The pill lies on the run, with the line visible for a few pixels on each side, or beside it. Beside, it may reach
-    // past an end of the run, as long as its middle is over the run and nothing is in the way.
-    for (const side of [0, 1, -1]) {
-      const margin = side === 0 ? along / 2 + 10 + END_CLEAR : OVERLAP
-      const lo = side === 0 ? margin : margin
-      const hi = side === 0 ? len - margin - ARROW * (k === runs.length - 1 ? 1 : 0) : len - margin
-      if (hi < lo) continue
-      const steps = Math.min(48, Math.floor((hi - lo) / 4))
-      const centre = Math.min(hi, Math.max(lo, len / 2))
-      for (let s = 0; s <= steps * 2; s++) {
-        // Outward from the middle of the run.
-        const t = centre + Math.ceil(s / 2) * 4 * (s % 2 === 1 ? 1 : -1)
-        if (t < lo || t > hi) continue
-        const px = a.x + (level ? dir * t : 0)
-        const py = a.y + (level ? 0 : dir * t)
-        const shift = side === 0 ? 0 : side * (across / 2 + LABEL_GAP)
-        const cx = px + (level ? 0 : shift)
-        const cy = py + (level ? shift : 0)
-        const box: Rect = { x: cx - size.width / 2, y: cy - height / 2, width: size.width, height }
-        if (overlaps(box, arrow)) continue
-        labelStats.candidates++
-        // Beside the run, the box and the run bound a strip that no other line may cross either.
-        if (!labelFits(side === 0 ? box : reaching(box, px, py), ctx, run)) continue
-        const mid = before + t
-        const cost =
-          (side === 0 ? 0 : 40) +
-          (level ? 0 : 12) +
-          Math.abs(mid - total / 2) / 12 +
-          (k === runs.length - 1 ? 6 : 0) +
-          (side === 0 ? 0 : overhang(t, len, along) / 4) +
-          crowding(box, ctx) +
-          lostScale(roomAt({ x: cx, y: cy, width: size.width, lines: size.lines }, ctx))
-        if (!best || cost < best.cost) best = { spot: { x: cx, y: cy, width: size.width, lines: size.lines }, cost }
+  let best: { spot: LabelSpot; cost: number; beside: boolean } | undefined
+  /**
+   * Tries the pill at each place along each straight run, outward from the middle of the run: on it (side 0) or beside it.
+   * `near` tries every 4px up to `NEAR_REACH` from the middle; otherwise it tries every 16px from there, and each end of the run.
+   */
+  const sweep = (sides: readonly number[], near: boolean) => {
+    let walked = 0
+    runs.forEach((run, k) => {
+      const [a, b] = run
+      const len = length(run)
+      const before = walked
+      walked += len
+      const level = a.y === b.y
+      if (!level && a.x !== b.x) return
+      const dir = level ? Math.sign(b.x - a.x) : Math.sign(b.y - a.y)
+      const along = level ? size.width : height
+      const across = level ? height : size.width
+      // The pill lies on the run, with the line visible for a few pixels on each side, or beside it. Beside, it may reach
+      // past an end of the run, as long as its middle is over the run and nothing is in the way.
+      for (const side of sides) {
+        const lo = side === 0 ? along / 2 + 10 + END_CLEAR : OVERLAP
+        const hi = side === 0 ? len - lo - ARROW * (k === runs.length - 1 ? 1 : 0) : len - lo
+        if (hi < lo) continue
+        const centre = Math.min(hi, Math.max(lo, len / 2))
+        const tryAt = (t: number) => {
+          const px = a.x + (level ? dir * t : 0)
+          const py = a.y + (level ? 0 : dir * t)
+          const shift = side === 0 ? 0 : side * (across / 2 + LABEL_GAP)
+          const cx = px + (level ? 0 : shift)
+          const cy = py + (level ? shift : 0)
+          const box: Rect = { x: cx - size.width / 2, y: cy - height / 2, width: size.width, height }
+          if (overlaps(box, arrow)) return
+          labelStats.candidates++
+          // Beside the run, the box and the run bound a strip that no other line may cross either.
+          if (!labelFits(side === 0 ? box : reaching(box, px, py), ctx, run)) return
+          const mid = before + t
+          const cost =
+            (side === 0 ? 0 : 40) +
+            (level ? 0 : 12) +
+            Math.abs(mid - total / 2) / 12 +
+            (k === runs.length - 1 ? 6 : 0) +
+            (side === 0 ? 0 : overhang(t, len, along) / 4) +
+            crowding(box, ctx) +
+            lostScale(roomAt({ x: cx, y: cy, width: size.width, lines: size.lines }, ctx))
+          if (!best || cost < best.cost) best = { spot: { x: cx, y: cy, width: size.width, lines: size.lines }, cost, beside: side !== 0 }
+        }
+        if (near) {
+          for (let d = 0; d <= NEAR_REACH && (centre + d <= hi || centre - d >= lo); d += NEAR_STEP)
+            for (let sign = 1; sign >= (d === 0 ? 1 : -1); sign -= 2) {
+              const t = centre + sign * d
+              if (t >= lo && t <= hi) tryAt(t)
+            }
+          continue
+        }
+        // Past the near reach, to each end of the run, and on the end itself when the last step would pass it.
+        for (let d = NEAR_REACH + FAR_STEP; centre + d - FAR_STEP < hi || centre - d + FAR_STEP > lo; d += FAR_STEP) {
+          if (centre + d - FAR_STEP < hi && Math.min(centre + d, hi) > centre + NEAR_REACH) tryAt(Math.min(centre + d, hi))
+          if (centre - d + FAR_STEP > lo && Math.max(centre - d, lo) < centre - NEAR_REACH) tryAt(Math.max(centre - d, lo))
+        }
       }
-    }
-  })
-  return best?.spot
+    })
+  }
+  sweep(sides, true)
+  // A label that found no place on its line near the middle of a run tries the rest of each long run before it sits beside one.
+  if (!best || best.beside) sweep([0], false)
+  return best && { spot: best.spot, beside: best.beside }
 }
 
 /**

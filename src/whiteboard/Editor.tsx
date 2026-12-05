@@ -78,6 +78,17 @@ export function Editor({
     // Keys typed here are the field's own. None of them reach the map or the commands.
     event.stopPropagation()
     if (composing(event)) return
+    // The editor opens with its words selected. On a Mac, some browsers scroll on Home and End and leave the selection, so the
+    // next key would replace every word. The selection ends first, and the browser then does what it does for the key.
+    const field = event.target
+    const plain = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey
+    if ((event.key === 'Home' || event.key === 'End') && plain && (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement)) {
+      const { selectionStart: from, selectionEnd: to } = field
+      if (from !== null && to !== null && from !== to) {
+        const at = event.key === 'End' ? to : from
+        field.setSelectionRange(at, at)
+      }
+    }
     if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
       event.preventDefault()
       finish()

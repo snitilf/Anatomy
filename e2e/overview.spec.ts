@@ -891,7 +891,7 @@ test('a link the user drew shows in Connections with the mark of the user', asyn
   await expect(mine.locator('[data-lead][data-state="yours"]')).toContainText('Yours')
 })
 
-test('undo does nothing on the Overview, and the sidebar holds the scope beside the Scope section', async ({ page }) => {
+test('undo does nothing on the Overview, and the sidebar leaves the scope to the Scope section', async ({ page }) => {
   await open(page, SHORTENER)
   await page.locator('.react-flow__node-card').first().click()
   const composer = page.locator('[data-composer]')
@@ -912,11 +912,12 @@ test('undo does nothing on the Overview, and the sidebar holds the scope beside 
   await expect(page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Undo' })).toBeEnabled()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
-  // With nothing selected, the sidebar beside the Overview holds the scope too.
+  // With nothing selected, the sidebar beside the Overview leaves the scope to the page, and says what it shows.
   await tab(page, 'Overview').click()
   await showSidebar(page)
   await showSidebar(page)
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Select a row to see it here.')).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toHaveCount(0)
   await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope', level: 2 })).toHaveCount(1)
 })
 
@@ -1017,7 +1018,12 @@ test('a walkthrough step in the far view names the tiles it highlights', async (
   await open(page, path)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await showSidebar(page)
-  await page.getByRole('button', { name: 'Play A tour' }).click()
+  // The Overview plays it from its own Start here; the sidebar beside it leaves that list to the page.
+  await page
+    .getByTestId('overview')
+    .getByRole('region', { name: 'Start here' })
+    .getByRole('button', { name: /^A tour/ })
+    .click()
   await expect(page.getByRole('region', { name: 'Walkthrough: A tour' })).toBeVisible()
   await expect(page.locator('[data-far]')).toBeVisible()
   const tip = page.locator(`.react-flow__node[data-id="${ids[0]}"] [class*="tip"]`)

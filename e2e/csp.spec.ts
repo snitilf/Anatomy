@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs'
-import { open } from './helpers.ts'
+import { chooseTheme, open } from './helpers.ts'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 
@@ -127,7 +127,7 @@ async function expectThemeBeforePaint(page: Page, expected: 'light' | 'dark') {
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`the ${scheme} theme is set before the first paint, by a file that is loaded in the head`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme })
+    await chooseTheme(page, scheme)
     await watchTheme(page)
     await page.goto('/')
     const head = await page.evaluate(() =>
@@ -160,9 +160,27 @@ for (const [system, stored] of [
   })
 }
 
+for (const system of ['light', 'dark'] as const) {
+  test(`with no theme chosen, dark is set before the first paint, whatever the ${system} system theme is`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: system })
+    await watchTheme(page)
+    await page.goto('/')
+    expect(await page.evaluate(() => localStorage.getItem('anatomy:theme'))).toBeNull()
+    await expectThemeBeforePaint(page, 'dark')
+  })
+
+  test(`a stored system choice follows the ${system} system theme, before the first paint`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: system })
+    await page.addInitScript(() => localStorage.setItem('anatomy:theme', 'system'))
+    await watchTheme(page)
+    await page.goto('/')
+    await expectThemeBeforePaint(page, system)
+  })
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`toasts, hover, and bundle highlights still render in the ${scheme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme })
+    await chooseTheme(page, scheme)
     await page.setViewportSize({ width: 1440, height: 900 })
     // A toast: Tidy layout on a board that is laid out already says so in one.
     await open(page, SHORTENER)
@@ -200,7 +218,7 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 
   test(`a bundle highlight renders in the ${scheme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme })
+    await chooseTheme(page, scheme)
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, SIXTY)
     const unit = page.locator('[data-unit]:has(button[aria-label$="Show them."])').first()

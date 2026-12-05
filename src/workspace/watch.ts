@@ -159,6 +159,8 @@ export interface LayerWatchOptions extends Timing {
   onLayer: (found: FoundLayer) => void
   /** The file that the page knows of is not there any more. */
   onGone: (known: LayerFileState) => void
+  /** The file changed, and holds no layer of the board that the page can take: the layer of another board, or one it cannot read. */
+  onForeign?: (known: LayerFileState) => void
   /** Where the saves of the windows stand now. It is asked before every read of the file. */
   place?: () => Place
 }
@@ -205,10 +207,12 @@ export function watchLayer(folder: Folder, options: LayerWatchOptions): () => vo
       const place = options.place?.()
       const file = await folder.read(FILES.layer)
       const board = options.board()
-      const layer = file && board && file.version !== known.version ? await layerIn(file, board) : undefined
+      const changed = file !== undefined && board !== undefined && file.version !== known.version
+      const layer = changed ? await layerIn(file, board) : undefined
       if (!file || isOver()) return
       state = { seen: file.stamp }
       if (layer) options.onLayer({ layer, version: file.version, known, ...(file.line === undefined ? {} : { line: file.line }), ...(place ? { place } : {}) })
+      else if (changed) options.onForeign?.(known)
     } catch (error) {
       // A file over the size limit is looked at again only when it changes, and any other failure as often as a quiet file.
       const seen = error instanceof FileTooLargeError ? state.pending : state.seen

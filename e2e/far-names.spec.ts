@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { pixel } from './geometry.ts'
-import { nextFrame, open, settleMap, showSidebar, viewport } from './helpers.ts'
+import { chooseTheme, nextFrame, open, settleMap, showSidebar, viewport } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
@@ -172,7 +172,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
 
   for (const theme of ['light', 'dark'] as const) {
     test(`a name on its block shows the block's wash in the ${theme} theme`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: theme })
+      await chooseTheme(page, theme)
       await page.setViewportSize({ width: 1024, height: 576 })
       await open(page, 'src/examples/how-an-llm-works.board.json')
       const result = await inspectFarNames(page)

@@ -40,8 +40,8 @@ describe('the files of a release', () => {
 })
 
 describe('the version', () => {
-  it('is 0.2.0 in package.json and in the lock file', () => {
-    expect(pkg.version).toBe('0.2.0')
+  it('is 0.3.0 in package.json and in the lock file', () => {
+    expect(pkg.version).toBe('0.3.0')
     expect(lock.version).toBe(pkg.version)
     expect(lock.packages['']?.version).toBe(pkg.version)
   })

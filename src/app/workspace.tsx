@@ -61,6 +61,8 @@ interface Persisted {
   sink: Sink
   board: Board
   json: string
+  /** The layer file does not hold the notes of the page any more, and nothing writes it until the page changes or leaves. */
+  gone?: true
 }
 
 /** What a save wrote over the layer it was given, for a page that shows something else by now. */
@@ -178,7 +180,8 @@ export function WorkspaceProvider({
   const [queueStatus, setQueueStatus] = useState<SaveStatus>('idle')
   const [persisted, setPersisted] = useState<Persisted | undefined>()
   const [deleting, setDeleting] = useState<BoardSummary | undefined>()
-  const [choice, setChoice] = useState<FileChoice | undefined>()
+  /** With the `go` of the open that waits for it. */
+  const [choice, setChoice] = useState<(FileChoice & { go: () => void }) | undefined>()
   const [sink, setSink] = useState<Sink>(BROWSER)
   const [folder, setFolder] = useState<OpenedFolder | undefined>()
   const [origin, setOrigin] = useState<BoardOrigin | undefined>()
@@ -243,6 +246,14 @@ export function WorkspaceProvider({
 
   const queueRef = useRef<SaveQueue<Job> | undefined>(undefined)
   const saving = useRef(false)
+  /**
+   * Counts the times the user left work without saving. Each save notes the count when it is handed to the queue, so a save with
+   * a lower count is for work that was left: it is still written when it can be, but its failure is not said and not tried again.
+   */
+  const left = useRef(0)
+  const leftCount = useRef(new WeakMap<Job, number>())
+  /** The generation of an open that the user asked for, while it saves what is open or asks. A board from the folder waits for it. */
+  const userFree = useRef<number | undefined>(undefined)
   /**
    * Puts the work of another window on the page. Returns the layer when it is what the file holds. Otherwise it is saved. A job
    * that waits was made before, and reads as if the user had deleted what came in. It must not be written.
@@ -329,16 +340,25 @@ export function WorkspaceProvider({
   const statusRef = useRef<SaveStatus>('idle')
   useEffect(() => {
     // A save into a folder that is gone says so, instead of "could not write".
-    const queue = createSaveQueue<Job>(async (job) => {
+    const saves = createSaveQueue<Job>(async (job) => {
       saving.current = true
       try {
         await write(job)
       } catch (error) {
-        throw job.sink.kind === 'folder' ? await saveFailure(job.sink.folder, error) : error
+        const failure = job.sink.kind === 'folder' ? await saveFailure(job.sink.folder, error) : error
+        // The failure of work that the user left, even while the page looked at its folder, is not the failure of what is open now.
+        if ((leftCount.current.get(job) ?? left.current) >= left.current) throw failure
       } finally {
         saving.current = false
       }
     })
+    const queue: SaveQueue<Job> = {
+      ...saves,
+      schedule(job) {
+        leftCount.current.set(job, left.current)
+        saves.schedule(job)
+      },
+    }
     queueRef.current = queue
     const off = queue.onStatus((status) => {
       setQueueStatus(status)
@@ -421,6 +441,8 @@ export function WorkspaceProvider({
    */
   const leaveOpen = useCallback(
     (gen: number, wait?: () => void) => {
+      // Words typed into a note belong to the board that is open, so they are saved with it, as Save would.
+      dispatch({ type: 'typedSaved' })
       let givenUp: Layer | undefined
       const clear = () => {
         if (unsavedJob()) return givenUp !== undefined && appStore.getState().layer === givenUp
@@ -443,6 +465,14 @@ export function WorkspaceProvider({
         return answer
       }
       const free = async (): Promise<boolean> => {
+        if (!wait) userFree.current = gen
+        try {
+          return await freeing()
+        } finally {
+          if (userFree.current === gen) userFree.current = undefined
+        }
+      }
+      const freeing = async (): Promise<boolean> => {
         while (!clear()) {
           await Promise.race([saveOpen(), new Promise((resolve) => setTimeout(resolve, SLOW_SAVE_MS))])
           if (gen !== generation.current) return false
@@ -460,16 +490,18 @@ export function WorkspaceProvider({
         }
         return true
       }
-      /** A save that failed for the board that goes is not the failure of the next one. */
+      /** What the user chose to leave is still written when it can be. A save of it that fails is not the failure of the next board. */
       const go = () => {
-        if (!givenUp || typeof statusRef.current !== 'object') return
+        if (!givenUp) return
+        left.current++
+        if (typeof statusRef.current !== 'object') return
         queueRef.current?.cancel()
         statusRef.current = 'idle'
         setQueueStatus('idle')
       }
       return { clear, free, go }
     },
-    [appStore, saveOpen, unsavedJob],
+    [appStore, dispatch, saveOpen, unsavedJob],
   )
 
   const leave = useCallback(
@@ -650,6 +682,16 @@ export function WorkspaceProvider({
         markPersisted(undefined)
       }
 
+      /**
+       * The layer file does not hold the notes of the page any more: it was deleted, or holds the layer of another board. Nothing
+       * writes it now, since `git stash -u` gives the file back later. The page says that it is not saved, so leaving saves it first.
+       */
+      const notInFile = (sink: Sink) => {
+        const { board, layer } = appStore.getState()
+        if (sinkRef.current !== sink || !board || !layer || !hasUserWork(layer)) return
+        markPersisted({ sink, board, json: '', gone: true })
+      }
+
       /** Looks for what another window writes. What the page and the file disagree on after it is saved like a change. */
       const watchNotes = (sink: Sink) =>
         watchLayer(target, {
@@ -659,13 +701,15 @@ export function WorkspaceProvider({
           onLayer: ({ layer: theirs, version, known, line, place }) => {
             const { board, layer, toKeep = [] } = appStore.getState()
             if (!board || !layer) return
-            // The rules of the save settle what the page could not read or write before.
-            if (known.blocked || known.toPark || known.parked || known.tried) {
+            // The rules of the save settle what the page could not read before, and a write of its own that may have landed.
+            if (known.blocked || known.toPark || known.parked || known.tried?.some((t) => t.version === version)) {
               queueRef.current?.schedule({ sink, board, layer, toKeep })
               return
             }
+            // The work of another window shows also while the page cannot write, such as in a read-only folder.
+            const base = code.sharedBase(known, layer)
             // Two layers that are too large for one stay apart until the next save, which keeps a copy.
-            const merged = code.mergeLayers(known.base, layer, theirs)
+            const merged = code.mergeLayers(base, layer, theirs)
             if (!merged.ok) return
             // A version that no window saved can lack what the page holds. Nobody deleted that, so the save keeps a copy of it first.
             const explained = (line !== undefined && line === known.line) || saveLog.explains(folderKey(target), known.place, known.version, version)
@@ -678,7 +722,7 @@ export function WorkspaceProvider({
             if (line === undefined) delete next.line
             else next.line = line
             layerFiles.current.set(sink, next)
-            const held = takeIn(sink, known.base, theirs, code)
+            const held = takeIn(sink, base, theirs, code)
             if (held && waits) queueRef.current?.schedule({ sink, board, layer: held, toKeep: [] })
             else if (held) {
               scheduledRef.current = undefined
@@ -688,7 +732,10 @@ export function WorkspaceProvider({
           // The next save writes it again. What it held is not known any more, so nothing in the next file counts as deleted.
           onGone: (known) => {
             if (!known.blocked && !known.toPark && !known.parked && !known.tried) layerFiles.current.set(sink, { ...known, version: null, base: undefined })
+            notInFile(sink)
           },
+          // The next save settles it by the rules of the save: the notes of the page are parked when the file holds another board.
+          onForeign: () => notInFile(sink),
         })
 
       const watch = (seen: FileStamp | undefined) => {
@@ -773,6 +820,17 @@ export function WorkspaceProvider({
         refreshAgentFiles(target, code)
         return
       }
+      // A checkout can put the layer of the next board in place before its board, and the page may not have looked at it yet.
+      const was = sinkRef.current
+      const open = appStore.getState().board
+      if (open && open.id !== parsed.board.id && was.kind === 'folder' && folderKey(was.folder) === folderKey(target)) {
+        const there = await target.read(FILES.layer).then(
+          (f) => (f === undefined ? null : f.version),
+          () => undefined,
+        )
+        if (gen !== generation.current) return
+        if (there !== layerFiles.current.get(was)?.version) notInFile(was)
+      }
       let found
       let held
       // What the user adds meanwhile belongs to the board that is open. When that is saved in this folder, the file is another one.
@@ -806,9 +864,12 @@ export function WorkspaceProvider({
     [access, alsoNotice, appStore, dispatch, leaveFolder, leaveOpen, markPersisted, notice, offerCopies, refreshRecent, saveLog, stopWatch, switchSink, takeIn],
   )
 
-  // A board that arrives while the user is asked waits for the answer, so the answer still counts.
+  // A board that arrives while an open of the user saves what is open, or asks, waits for it, so the click and the answer still count.
   useEffect(() => {
-    openFolderLater.current = leaving ? async (target) => void (pendingOpen.current = target) : openFolderNow
+    openFolderLater.current = async (target, options) => {
+      if (leaving || userFree.current === generation.current) pendingOpen.current = target
+      else await openFolderNow(target, options)
+    }
   }, [leaving, openFolderNow])
 
   const shutdown = useCallback(() => {
@@ -1026,22 +1087,53 @@ export function WorkspaceProvider({
           return
         }
         if (existing?.layer && hasUserWork(existing.layer) && JSON.stringify(existing.layer) !== JSON.stringify(action.layer)) {
-          setChoice({ title: action.board.title, file: action, origin: from, existing: { board: existing.board, layer: existing.layer } })
+          setChoice({ title: action.board.title, file: action, origin: from, existing: { board: existing.board, layer: existing.layer }, go })
           return
         }
         take(existing ? { ...action, previous: existing.board } : action)
       }
+      // The notes of a board from a folder stay in that folder. This browser may keep notes of its own for the board, maybe saved by
+      // another tab since this one listed the boards.
+      const fromFolder = open !== undefined && sinkRef.current.kind === 'folder' && store !== undefined
       // The notes on the page stay when the file is the board that is open.
-      if (open) {
+      if (open && !fromFolder) {
         decide(open)
         return
       }
-      const known = savedRef.current.some((s) => s.id === id)
+      const unread = `The notes this browser keeps for "${action.board.title}" could not be read, so the file was not opened.`
+      /** What this browser keeps for the board, or nothing when it could not be read, which is said: the file never replaces it. */
+      const load = async (from: BoardStore) => {
+        try {
+          return { raw: await from.loadBoard(id) }
+        } catch (error) {
+          if (gen === generation.current) notice(`${unread} ${asStorageError(error).message}`)
+        }
+      }
       void (async () => {
         let raw: Awaited<ReturnType<BoardStore['loadBoard']>>
+        if (fromFolder) {
+          const got = await load(store)
+          if (!got || gen !== generation.current) return
+          raw = got.raw
+          const stored = checkStored(raw)
+          if (stored.ok && stored.layerProblem) {
+            notice(unread)
+            return
+          }
+          // With no notes of its own here, the notes on the page come along, as they do for a board from this browser.
+          if (!stored.ok || !stored.layer || !hasUserWork(stored.layer)) {
+            const { board: b, layer: l } = appStore.getState()
+            if (b?.id === id && l) decide({ board: b, layer: l })
+            return
+          }
+        }
         do {
           if (!clear() && !(await free())) return
-          if (known && store) raw = await store.loadBoard(id).catch(() => undefined)
+          if (store) {
+            const got = await load(store)
+            if (!got) return
+            raw = got.raw
+          }
           if (gen !== generation.current) return
         } while (!clear())
         const stored = checkStored(raw)
@@ -1059,6 +1151,7 @@ export function WorkspaceProvider({
       setChoice(undefined)
       if (!pending || use === undefined) return
       const layer = use === 'file' ? pending.file.layer : pending.existing.layer
+      pending.go()
       leaveTab()
       setOrigin(pending.origin)
       dispatch({ ...pending.file, layer, previous: pending.existing.board })
@@ -1148,7 +1241,9 @@ export function WorkspaceProvider({
     if (sink.kind === 'browser' && phase === 'unavailable' && unavailable) return { kind: 'error', error: unavailable, startFailed: true }
     if (typeof queueStatus === 'object') return { kind: 'error', error: queueStatus.error }
     const clean = persisted?.sink === sink && (sink.kind === 'folder' || persisted.board === board) && persisted.json === layerJson
-    return clean && queueStatus !== 'pending' && queueStatus !== 'saving' ? { kind: 'saved', where: sink.kind } : { kind: 'saving' }
+    const busy = queueStatus === 'pending' || queueStatus === 'saving'
+    if (busy || clean) return busy ? { kind: 'saving' } : { kind: 'saved', where: sink.kind }
+    return persisted?.sink === sink && persisted.gone ? { kind: 'unsaved' } : { kind: 'saving' }
   }, [board, sink, phase, unavailable, queueStatus, persisted, layerJson])
 
   // Ask before the page closes or reloads with work that is not saved yet, and start writing it.

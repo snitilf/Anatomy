@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseBoard } from '../board/validate'
-import { allBoards } from '../layer/testBoards'
+import { allBoards, claudeCodeBoard } from '../layer/testBoards'
 import type { Rect } from '../layout/geometry'
 import { settleMoves } from '../layout/groups'
 import { boardSources, fileName, GENERATED_BOARDS, generatedBoard } from '../test/boards'
@@ -15,6 +15,7 @@ import {
   measureAt,
   measureBoard,
   minParallel,
+  pillRect,
   shown,
   slopedRuns,
 } from '../test/lineMetrics'
@@ -118,5 +119,25 @@ describe('a line keeps out of the lane 8px outside a group it does not belong to
 
   it('has three on forty parts', () => {
     expect(found('forty-parts.board.json')).toHaveLength(LEFT['forty-parts.board.json'] as number)
+  })
+})
+
+describe('a label sits on its own line when the line has a free stretch', () => {
+  it('puts "was this already paid?" on its line on the refund board, not beside a short run', () => {
+    const entry = Object.entries(boardSources).find(([path]) => fileName(path) === 'refund-approval.board.json')
+    const parsed = parseBoard(entry![1])
+    if (!parsed.ok) throw new Error('refund-approval')
+    const edge = measureBoard(parsed.board).edges.find((e) => e.id === 'payout-reads-ledger')!
+    const box = pillRect(edge)
+    const across = (edge.runs ?? []).some(([a, b]) => (a.y === b.y ? a.y > box.y && a.y < box.y + box.height : a.x > box.x && a.x < box.x + box.width))
+    expect(edge.labelHidden).toBeFalsy()
+    expect(across).toBe(true)
+  })
+
+  it('takes no more room across to reach its line: "runs hooks around tool calls" on the harness keeps two lines', () => {
+    // As one line it reaches the label of the next line, and a slightly wider font hides that label at the fit of a small window.
+    const edge = measureBoard(claudeCodeBoard()).edges.find((e) => e.id === 'loop-fires-hooks')!
+    expect(edge.labelHidden).toBeFalsy()
+    expect(edge.labelLines).toBe(2)
   })
 })

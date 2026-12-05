@@ -1,12 +1,12 @@
 /// <reference lib="dom" />
-import { open, pickConnection } from './helpers.ts'
+import { chooseTheme, open, pickConnection } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`names the moved end on its own line, in the ${scheme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme })
+    await chooseTheme(page, scheme)
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, REFUND)
     const inspector = page.getByRole('complementary', { name: 'Sidebar' })
