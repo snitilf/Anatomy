@@ -694,7 +694,7 @@ test.describe('Open questions', () => {
     await open(page, EXAMPLES[0].file)
     const overview = await questions(page)
     const table = overview.locator('[data-section="open"]')
-    const wide = table.locator('[data-row^="q:"]').filter({ hasText: 'Claude Code changes often' })
+    const wide = table.locator('[data-row^="q:"]').filter({ hasText: 'documentation as it was on 5 December 2026' })
     await expect(wide).toBeVisible()
     await expect(wide).toHaveCSS('cursor', 'default')
     await wide.click()

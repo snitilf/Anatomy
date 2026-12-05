@@ -86,7 +86,7 @@ describe('App', () => {
     expect(list.getByRole('button', { name: /^Parts/ })).toHaveTextContent('12')
     expect(list.getByRole('button', { name: /^Connections/ })).toHaveTextContent('13')
     expect(list.getByRole('button', { name: /^Open questions/ })).toHaveTextContent('3')
-    expect(page.getByText(/^Revision 2, not sent yet/)).toBeInTheDocument()
+    expect(page.getByText(/^Revision 1, not sent yet/)).toBeInTheDocument()
   })
 
   it('draws the line key button as a key, not a question mark', async () => {
