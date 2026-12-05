@@ -80,7 +80,7 @@ test('the first-run hint gives its words 12px of air past the border, and even a
 test('the slash of the selection trail sits at the base type size', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, EXAMPLE)
-  await pickPart(page, 'agent-loop')
+  await pickPart(page, 'permission-check')
   const slash = page.getByRole('navigation', { name: 'Selection' }).locator('span[aria-hidden="true"]').nth(1)
   await expect(slash).toBeVisible()
   expect(await slash.evaluate((el) => getComputedStyle(el).fontSize)).toBe('13px')

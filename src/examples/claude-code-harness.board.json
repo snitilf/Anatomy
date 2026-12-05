@@ -4,27 +4,34 @@
   "id": "claude-code-harness",
   "revision": 1,
   "title": "How the Claude Code harness works",
-  "goal": "Understand what happens between typing a prompt into Claude Code and a change landing in your repository: the loop, the tools, the permission check, the context, and the places where you can extend it.",
+  "goal": "Understand what happens between your prompt and a change in your project: the model proposes a tool call, Claude Code checks it and runs it, the result goes back into the context, and the loop repeats. Also see the places where you can extend it.",
   "scope": {
     "includes": [
-      "The agent loop: the model proposes tool calls, the harness runs them, and the results go back into the context",
-      "The permission check, the context and memory files, and the extension points: hooks, subagents, MCP servers, and skills"
+      "The agent loop: the model proposes a tool call, Claude Code checks it and runs it, and the result goes back into the context",
+      "The permission check, the context window, your instructions (CLAUDE.md and skills), and three extension points: hooks, subagents, and MCP servers",
+      "One suggestion for your own setup, marked as a proposal: a hook that formats files after edits"
     ],
     "excludes": [
-      "The system prompt text and the per-model compaction thresholds, which change often",
-      "Settings, flags, and version differences, which change often. Check the current documentation before you rely on a detail"
+      "The text of the system prompt, and the size of the context window of each model",
+      "Cloud sessions, the desktop app, the IDE extensions, and plugins",
+      "Auto mode, where a classifier reviews actions instead of you, and the other permission modes in detail"
     ]
   },
   "groups": [
     {
-      "id": "harness",
-      "label": "The harness",
-      "description": "The Claude Code program around the model. It runs the loop, the tools, and the checks."
-    },
-    {
       "id": "your-machine",
       "label": "Your machine",
-      "description": "What you type into, and what Claude Code changes."
+      "description": "You, and the project that Claude Code works on."
+    },
+    {
+      "id": "instructions",
+      "label": "Your instructions",
+      "description": "Text that you give Claude ahead of time. CLAUDE.md loads in every session, and a skill loads only when it is used."
+    },
+    {
+      "id": "harness",
+      "label": "The harness",
+      "description": "Claude Code, the layer around the model. It manages the context, checks each tool call, and runs the tools."
     },
     {
       "id": "extensions",
@@ -35,159 +42,33 @@
   "components": [
     {
       "id": "you",
-      "label": "You and your prompt",
-      "summary": "You type the task, answer permission questions, and can stop or steer Claude.",
-      "explanation": "You type a task. You are part of the loop, not only the start of it.\n\n- You answer permission questions.\n- You can **interrupt** at any point with `Esc`.\n- You can type a correction while Claude works. Claude reads it after the current tool calls finish.",
+      "label": "You",
+      "summary": "You give the task, answer permission prompts, and steer.",
+      "explanation": "You start the loop with a prompt, and you stay part of it.\n\n- You answer permission prompts.\n- Press `Esc` to stop Claude. The running tool call is canceled.\n- Type a correction while Claude works. Claude reads it when the current tool calls finish.",
       "group": "your-machine",
       "inputs": [
-        "A task in plain language",
-        "Answers to permission questions"
+        "Permission prompts",
+        "Claude's replies"
       ],
       "outputs": [
-        "The prompt",
+        "Your prompt",
         "Approvals, refusals, and corrections"
       ],
       "source": {
         "kind": "documented-intent",
         "references": [
           {
-            "label": "How Claude Code works",
-            "path": "Claude Code docs: How Claude Code works",
-            "note": "Section: Interrupt and steer."
-          }
-        ]
-      }
-    },
-    {
-      "id": "agent-loop",
-      "label": "Agent loop",
-      "summary": "Repeats three phases until the task is done: gather context, act, verify.",
-      "explanation": "The harness asks the model what to do next. The model answers with a tool call or with a final reply. The harness runs the tool, adds the result to the context, and asks again.\n\nThe documentation describes the phases as **gather context**, **take action**, and **verify results**. They blend together, and the loop ends when the task is complete or you stop it.",
-      "group": "harness",
-      "inputs": [
-        "Your prompt",
-        "The model's next step",
-        "Results of tool calls"
-      ],
-      "outputs": [
-        "Requests to the model",
-        "Tool calls to check and run",
-        "The final reply to you"
-      ],
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "How Claude Code works",
-            "path": "Claude Code docs: How Claude Code works",
-            "note": "Documented: the three phases. The step-by-step mechanism is this board's explanation."
-          }
-        ]
-      }
-    },
-    {
-      "id": "model",
-      "label": "The Claude model",
-      "summary": "Reads the context and proposes the next step. It does not run anything itself.",
-      "explanation": "The model reasons about your task and decides which tool to use. The harness provides the tools and manages what the model sees.\n\nThe model only **proposes**. Nothing happens on your machine until the harness runs the call.",
-      "source": {
-        "kind": "agent-explanation",
-        "references": [
-          {
-            "label": "How Claude Code works",
-            "path": "Claude Code docs: How Claude Code works",
-            "note": "Documented: models reason, tools act. The proposes-then-runs split is this board's explanation."
-          }
-        ]
-      },
-      "group": "harness"
-    },
-    {
-      "id": "context-window",
-      "label": "Context and memory files",
-      "summary": "Everything the model can see now, plus your CLAUDE.md files.",
-      "explanation": "**CLAUDE.md files** hold instructions you write once, such as build commands and conventions. Claude Code loads them at the start of every session. Claude treats them as **context, not enforced rules**, so a rule that must always hold belongs in a hook or a permission rule. Claude Code also keeps auto memory, which are notes that Claude writes itself.\n\nThe window has a limit. When it nears the limit, Claude Code **compacts** the conversation into a summary. The summary keeps your requests and key code, but detailed instructions from early in the conversation may be lost. A new session starts with a fresh window.",
-      "group": "harness",
-      "inputs": [
-        "Prompts and replies",
-        "Tool results",
-        "CLAUDE.md files and auto memory",
-        "Subagent summaries"
-      ],
-      "outputs": [
-        "The context for each model request"
-      ],
-      "source": {
-        "kind": "documented-intent",
-        "references": [
-          {
-            "label": "How Claude Code works",
-            "path": "Claude Code docs: How Claude Code works",
-            "note": "Sections: The context window, When context fills up."
-          },
-          {
-            "label": "How Claude remembers your project",
-            "path": "Claude Code docs: Memory",
-            "note": "Memory files are context, not enforced configuration."
-          }
-        ]
-      }
-    },
-    {
-      "id": "permission-check",
-      "label": "Permission check",
-      "summary": "Decides before each tool runs: run it, ask you, or refuse.",
-      "explanation": "Deny rules, ask rules, and allow rules are checked in that order. The result also depends on the **permission mode** and on your rules.\n\n- **Manual**: asks before file edits and shell commands.\n- **Accept edits**: edits files and runs common filesystem commands without asking.\n- **Plan**: explores and proposes a plan without editing your source files.\n- **Auto**: a second AI check reviews actions and blocks the risky ones.\n\nThe prompt shows the exact action. If you choose \"don't ask again\", Claude Code remembers that choice. For shell commands it is kept per project. For file edits it lasts until the session ends. A remembered choice stops the same question from coming back. The lesson shows why an approval must belong to one exact version of an action.",
-      "group": "harness",
-      "inputs": [
-        "A proposed tool call",
-        "Permission mode and rules",
-        "Decisions from hooks"
-      ],
-      "outputs": [
-        "Run, ask you, or refuse"
-      ],
-      "lesson": "approval-gate",
-      "source": {
-        "kind": "documented-intent",
-        "references": [
-          {
-            "label": "Configure permissions",
-            "path": "Claude Code docs: Permissions",
-            "note": "Rules are evaluated in order: deny, then ask, then allow."
-          }
-        ]
-      }
-    },
-    {
-      "id": "tools",
-      "label": "Tools",
-      "summary": "What Claude can do: read and edit files, search, run commands, use the web.",
-      "explanation": "The built-in tools fall into five groups: file operations, search, execution, web, and code intelligence.\n\nEach tool call returns information that goes back into the context. That result decides what the model proposes next.",
-      "group": "harness",
-      "inputs": [
-        "An approved tool call"
-      ],
-      "outputs": [
-        "A result: file text, search matches, or command output",
-        "Changes to files"
-      ],
-      "source": {
-        "kind": "documented-intent",
-        "references": [
-          {
-            "label": "How Claude Code works",
-            "path": "Claude Code docs: How Claude Code works",
-            "note": "Section: Tools."
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Sections: The agentic loop. Interrupt and steer."
           }
         ]
       }
     },
     {
       "id": "your-files",
-      "label": "Your repository and terminal",
-      "summary": "The files, git state, and commands that tools act on. The change lands here.",
-      "explanation": "Before Claude edits a file, Claude Code snapshots it, so you can rewind with `Esc` twice. These checkpoints cover file changes only. They cannot undo actions on remote systems.",
+      "label": "Your project",
+      "summary": "Your files, git state, and terminal. Changes land here.",
+      "explanation": "When you run `claude` in a directory, Claude Code can work with the files in it, your terminal, and your git state.\n\nClaude Code snapshots the files that Claude edits. Run `/rewind`, or press `Esc` twice on an empty prompt, to restore them. Checkpoints track only the edits that Claude makes with its file tools. Files that only a shell command changed are not restored, and an action on a remote system, such as a deployment, cannot be undone.",
       "group": "your-machine",
       "inputs": [
         "File edits and new files",
@@ -201,9 +82,165 @@
         "kind": "documented-intent",
         "references": [
           {
-            "label": "How Claude Code works",
-            "path": "Claude Code docs: How Claude Code works",
-            "note": "Section: Undo changes with checkpoints."
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Sections: What Claude can access. Undo changes with checkpoints."
+          },
+          {
+            "label": "Claude Code docs: Checkpointing",
+            "note": "The rewind menu, and what a checkpoint does not track."
+          }
+        ]
+      }
+    },
+    {
+      "id": "claude-md",
+      "label": "CLAUDE.md",
+      "summary": "Instructions you write once. Loaded in every session.",
+      "explanation": "A CLAUDE.md file holds instructions that you write in plain text, such as build commands and conventions. Claude reads it at the start of every session.\n\nClaude treats it as **context, not enforced configuration**. To block an action whatever Claude decides, use a hook or a permission rule.\n\nClaude Code also keeps **auto memory**: notes that Claude writes itself from your corrections and preferences.",
+      "group": "instructions",
+      "inputs": [
+        "Instructions that you write"
+      ],
+      "outputs": [
+        "Your instructions, in every session"
+      ],
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude remembers your project",
+            "note": "CLAUDE.md files load in every session. They are context, not enforced configuration."
+          }
+        ]
+      }
+    },
+    {
+      "id": "skills",
+      "label": "Skills",
+      "summary": "Instructions in a SKILL.md file. Loaded only when used.",
+      "explanation": "A skill is a `SKILL.md` file with instructions. Claude sees a short description of each skill at the start of a session, unless the skill turns that off with `disable-model-invocation`. The full text loads only when the skill is used.\n\nClaude uses a skill when it is relevant, or you run it yourself with `/skill-name`.",
+      "group": "instructions",
+      "inputs": [
+        "A SKILL.md file"
+      ],
+      "outputs": [
+        "Skill instructions, when used"
+      ],
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Extend Claude with skills",
+            "note": "Claude uses a skill when relevant, or you run it with its name."
+          },
+          {
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Descriptions load at session start. The full content loads when a skill is used."
+          }
+        ]
+      }
+    },
+    {
+      "id": "context-window",
+      "label": "Context window",
+      "summary": "Everything the model sees now. It fills up as you work.",
+      "explanation": "The context window holds your conversation, file contents, command output, CLAUDE.md, auto memory, loaded skills, and system instructions.\n\nIt has a limit. Near the limit, Claude Code **compacts** the conversation into a summary. The summary keeps your requests and key code. Instructions that you gave only in the conversation get summarized, so keep lasting rules in CLAUDE.md.\n\nAfter a compaction, Claude Code loads the project-root CLAUDE.md and auto memory again from disk. A new session starts with a fresh context window. Run `/context` to see what uses the space.",
+      "group": "harness",
+      "inputs": [
+        "Your prompts and Claude's replies",
+        "Tool results",
+        "CLAUDE.md and auto memory",
+        "Skill text and subagent summaries"
+      ],
+      "outputs": [
+        "What the model sees on each step"
+      ],
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Sections: The context window. When context fills up."
+          },
+          {
+            "label": "Claude Code docs: Explore the context window",
+            "note": "Section: What survives compaction."
+          }
+        ]
+      }
+    },
+    {
+      "id": "model",
+      "label": "Claude model",
+      "summary": "Reads the context and proposes the next step. It runs nothing.",
+      "explanation": "The model reasons about your task and chooses the next step: a tool call, or a reply to you.\n\nThe model only **proposes**. Claude Code, the harness around it, runs the tools and enforces the permission rules. When the documentation says that Claude decides, it means the model.",
+      "group": "harness",
+      "inputs": [
+        "The context"
+      ],
+      "outputs": [
+        "A tool call to check and run",
+        "Or a reply to you"
+      ],
+      "source": {
+        "kind": "agent-explanation",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Documented: models reason, tools act, and Claude Code is the layer around the model. That the model only proposes is this board's reading."
+          }
+        ]
+      }
+    },
+    {
+      "id": "permission-check",
+      "label": "Permission check",
+      "summary": "Decides before a tool runs: run it, ask you, or refuse.",
+      "explanation": "Claude Code enforces the permission rules, not the model. Rules are checked in this order: **deny**, then **ask**, then **allow**. The first match decides.\n\nThe **permission mode** sets what runs without asking. A matching ask rule still prompts in every mode.\n\n- **Manual**: asks before file edits and shell commands.\n- **Accept edits**: edits files and runs common filesystem commands without asking.\n- **Plan**: explores and proposes a plan without editing your source files.\n- **Auto**: a classifier, which is a second model, reviews actions and blocks the risky ones.\n\nReading a file in your project needs no approval. A prompt shows the exact action. If you choose \"don't ask again\", Claude Code keeps that choice per repository for a shell command, and until the session ends for a file edit.",
+      "group": "harness",
+      "inputs": [
+        "A proposed tool call",
+        "Permission mode and rules",
+        "Decisions from hooks",
+        "Your answer, when it asks"
+      ],
+      "outputs": [
+        "Run, ask you, or refuse"
+      ],
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions",
+            "note": "Rules are evaluated in order: deny, then ask, then allow."
+          },
+          {
+            "label": "Claude Code docs: Choose a permission mode",
+            "note": "What each mode runs without asking."
+          }
+        ]
+      },
+      "lesson": "approval-gate"
+    },
+    {
+      "id": "tools",
+      "label": "Tools",
+      "summary": "Read and edit files, search, run commands, and use the web.",
+      "explanation": "Without tools, Claude can only answer with text. The built-in tools fall into five groups: file operations, search, execution, web, and code intelligence. Claude also has tools that start subagents and ask you questions.\n\nEach tool call returns information that goes back into the context. That result shapes what the model proposes next.",
+      "group": "harness",
+      "inputs": [
+        "An approved tool call"
+      ],
+      "outputs": [
+        "A result: file text, search matches, or command output",
+        "Changes to your files"
+      ],
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Section: Tools."
           }
         ]
       }
@@ -211,23 +248,52 @@
     {
       "id": "hooks",
       "label": "Hooks",
-      "summary": "Your own scripts that run at set moments. A hook can block a tool call.",
-      "explanation": "A hook is a handler that runs at an event, such as before a tool runs (`PreToolUse`) or when Claude finishes replying (`Stop`). A command hook reads the event as structured data (JSON) and can block the action by exiting with code 2, a signal that means stop.\n\nA hook can deny a call, but a hook that says nothing does not approve it.",
+      "summary": "Your commands, run at set moments. Can block a tool call.",
+      "explanation": "Most hooks are shell commands that you define. A hook can also call a URL, an MCP tool, or a Claude model. Claude Code runs them at set points, such as before a tool call (`PreToolUse`), after one succeeds (`PostToolUse`), or when Claude finishes responding (`Stop`).\n\nA hook gets the event as JSON. A `PreToolUse` hook that exits with code 2 blocks the tool call, even when an allow rule would permit it. A hook that allows a call does not get past a deny rule.\n\nUnlike an instruction in CLAUDE.md, a command hook does not depend on the model choosing to follow it.",
       "group": "extensions",
       "inputs": [
-        "Event details such as the tool name and its input"
+        "The event as JSON, such as the tool name and its input"
       ],
       "outputs": [
-        "Allow, deny, or ask decisions",
+        "A decision: deny, ask, or allow",
         "Extra context for Claude"
       ],
       "source": {
         "kind": "documented-intent",
         "references": [
           {
-            "label": "Hooks reference",
-            "path": "Claude Code docs: Hooks",
-            "note": "Hook events, exit codes, and PreToolUse decisions."
+            "label": "Claude Code docs: Automate actions with hooks",
+            "note": "Hooks run at set points in the lifecycle, and command hooks are shell commands that you define."
+          },
+          {
+            "label": "Claude Code docs: Hooks reference",
+            "note": "Hook events, JSON input, and exit code 2."
+          },
+          {
+            "label": "Claude Code docs: Configure permissions",
+            "note": "Section: Precedence among rules, hooks, and mods."
+          }
+        ]
+      }
+    },
+    {
+      "id": "format-hook",
+      "label": "Format-on-edit hook",
+      "summary": "A suggestion for your setup: format each file Claude edits.",
+      "explanation": "This part is a **suggestion** for your own setup. It is not a built-in feature, and nothing sets it up for you.\n\nA `PostToolUse` hook with the matcher `Edit|Write` runs after each file edit. It passes the path of the edited file to your formatter, so formatting stays consistent without a reminder in CLAUDE.md.\n\nIt goes in `.claude/settings.json` in your project. The hooks guide in the Claude Code documentation shows a version that runs Prettier.",
+      "group": "extensions",
+      "inputs": [
+        "The path of the file that Claude edited"
+      ],
+      "outputs": [
+        "The same file, formatted"
+      ],
+      "source": {
+        "kind": "agent-proposal",
+        "references": [
+          {
+            "label": "Claude Code docs: Automate actions with hooks",
+            "note": "Section: Auto-format code after edits. The example that this suggestion follows."
           }
         ]
       }
@@ -235,11 +301,11 @@
     {
       "id": "subagents",
       "label": "Subagents",
-      "summary": "Helpers that work in their own context window and send back only a summary.",
-      "explanation": "A subagent has its own system prompt, its own tool access, and its own permissions. Its many file reads stay out of your main context.\n\nBuilt-in subagents include Explore, which searches the codebase read-only, and Plan.",
+      "summary": "Helpers with their own context. Only a summary comes back.",
+      "explanation": "A subagent runs in its own context window, with its own system prompt and its own set of tools. Your permission rules apply to it too.\n\nIts searches and file reads stay out of your main context. Claude gets back only a summary.\n\nBuilt-in subagents include **Explore**, which searches a codebase and has no tools that edit files, and **Plan**.",
       "group": "extensions",
       "inputs": [
-        "A task written by Claude"
+        "A task that Claude writes"
       ],
       "outputs": [
         "A summary of the result"
@@ -248,44 +314,38 @@
         "kind": "documented-intent",
         "references": [
           {
-            "label": "Custom subagents",
-            "path": "Claude Code docs: Subagents",
-            "note": "Own context window, summary returned."
+            "label": "Claude Code docs: Create custom subagents",
+            "note": "Own context window, system prompt, and tool access. The built-in subagents."
           }
         ]
       }
     },
     {
-      "id": "mcp-and-skills",
-      "label": "MCP servers and skills",
-      "summary": "MCP connects outside tools and data. Skills are instructions loaded when used.",
-      "explanation": "**MCP** stands for Model Context Protocol. A server can run as a local process or be reached over HTTP. Its tools appear next to the built-in tools, and the permission check covers them too. Tool definitions load on demand, so they cost little context until Claude uses one.\n\nA **skill** is a SKILL.md file with a description and instructions. Claude sees the description, and the full text loads into the context only when the skill is used. You can run one yourself with `/skill-name`.",
+      "id": "mcp-servers",
+      "label": "MCP servers",
+      "summary": "Connect outside tools and data, such as an issue tracker.",
+      "explanation": "**MCP** is the Model Context Protocol, an open source standard. An MCP server gives Claude Code access to your tools, databases, and APIs.\n\nA server can run as a local process on your machine, or be reached over HTTP. Its tools appear next to the built-in tools, and permission rules apply to them too.\n\nOnly the tool names and the server instructions load at the start. A full tool definition loads when Claude needs it, so a server costs little context until it is used.",
       "group": "extensions",
       "inputs": [
-        "A tool call for an outside service",
-        "A SKILL.md file"
+        "A tool call for an outside system"
       ],
       "outputs": [
-        "Data from the outside service",
-        "Skill instructions, when used"
+        "Data from that system"
       ],
       "source": {
         "kind": "documented-intent",
         "references": [
           {
-            "label": "Connect Claude Code to tools",
-            "path": "Claude Code docs: MCP",
-            "note": "Transports and scopes."
+            "label": "Claude Code docs: Connect Claude Code to tools via MCP",
+            "note": "What MCP is. Remote HTTP servers and local stdio servers."
           },
           {
-            "label": "Extend Claude with skills",
-            "path": "Claude Code docs: Skills",
-            "note": "Descriptions load at start. Full content loads when used."
+            "label": "Claude Code docs: Configure permissions",
+            "note": "Section: MCP. Permission rules for MCP tools."
           },
           {
-            "label": "How Claude Code works",
-            "path": "Claude Code docs: How Claude Code works",
-            "note": "Section: The context window. MCP tool definitions load on demand."
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Section: When context fills up. MCP tool definitions load on demand."
           }
         ]
       }
@@ -293,47 +353,71 @@
   ],
   "relationships": [
     {
-      "id": "you-to-loop",
+      "id": "you-to-context",
       "from": "you",
-      "to": "agent-loop",
+      "to": "context-window",
       "kind": "sends-data-to",
       "label": "your prompt",
-      "explanation": "Your prompt starts the loop. Claude Code adds it to the task and works until it judges the task is done.",
+      "explanation": "Your prompt joins the conversation in the context window. It starts the loop.",
       "source": {
-        "kind": "agent-explanation"
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Explore the context window",
+            "note": "Your prompt enters the context."
+          }
+        ]
       }
     },
     {
-      "id": "loop-to-context",
-      "from": "agent-loop",
+      "id": "claude-md-to-context",
+      "from": "claude-md",
       "to": "context-window",
-      "kind": "stores-in",
-      "label": "prompts, replies, and results",
-      "explanation": "Each prompt, each reply, and each tool result is added to the context, so the model has the story so far on its next step.",
+      "kind": "sends-data-to",
+      "label": "loaded every session",
+      "explanation": "Claude Code loads your CLAUDE.md files into the context before you type anything. After a compaction, it loads the project CLAUDE.md again from disk.",
       "source": {
-        "kind": "agent-explanation"
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Explore the context window",
+            "note": "Sections: What the timeline shows. What survives compaction."
+          }
+        ]
       }
     },
     {
-      "id": "loop-calls-model",
-      "from": "agent-loop",
+      "id": "context-to-model",
+      "from": "context-window",
       "to": "model",
-      "kind": "calls",
-      "label": "what should happen next?",
-      "explanation": "The model answers with a tool call to run, or with a final reply for you.",
+      "kind": "sends-data-to",
+      "label": "the context",
+      "explanation": "On each step, the model gets the context: the conversation so far, with every tool result in it.",
       "source": {
-        "kind": "agent-explanation"
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Explore the context window",
+            "note": "The context window holds everything Claude knows about the session."
+          }
+        ]
       }
     },
     {
-      "id": "loop-to-permission",
-      "from": "agent-loop",
+      "id": "model-to-permission",
+      "from": "model",
       "to": "permission-check",
-      "kind": "calls",
-      "label": "may this tool call run?",
-      "explanation": "Before a tool call runs, the loop asks the permission check. A call that is not allowed never reaches the tool.",
+      "kind": "sends-data-to",
+      "label": "proposed tool call",
+      "explanation": "The model answers with a tool call. Claude Code checks the call before anything runs.",
       "source": {
-        "kind": "agent-explanation"
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions",
+            "note": "Claude Code checks each tool call against the rules and the mode before it runs."
+          }
+        ]
       }
     },
     {
@@ -341,14 +425,14 @@
       "from": "you",
       "to": "permission-check",
       "kind": "sends-data-to",
-      "label": "your approval or refusal",
-      "explanation": "The permission check asks you only when the mode and the rules do not already decide the call. Your answer comes back here.",
+      "label": "your answer",
+      "explanation": "The permission check asks you only when the mode and the rules do not already decide the call. If you answer No, the tool does not run. If you add a comment, Claude gets it as the reason and continues. If you answer No without a comment, Claude Code stops the turn.",
       "source": {
         "kind": "documented-intent",
         "references": [
           {
-            "label": "Permissions",
-            "path": "Claude Code docs: Permissions"
+            "label": "Claude Code docs: Configure permissions",
+            "note": "Section: Add a comment when you answer a permission prompt."
           }
         ]
       }
@@ -358,32 +442,33 @@
       "from": "permission-check",
       "to": "tools",
       "kind": "triggers",
-      "label": "runs the approved call",
-      "explanation": "Only a call that passed the check is sent to a tool. The tool then runs it, for example by reading a file or running a command.",
+      "label": "approved call",
+      "explanation": "Only a call that passes the check reaches a tool. The tool then runs it.",
       "source": {
-        "kind": "agent-explanation"
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions",
+            "note": "A call runs only when the rules and the mode allow it, or you approve it."
+          }
+        ]
       }
     },
     {
-      "id": "tools-read-files",
+      "id": "tools-to-project",
       "from": "tools",
       "to": "your-files",
-      "kind": "reads-from",
-      "label": "files, search matches, git state",
-      "explanation": "Reading tools return file contents, search matches, and git state without changing anything. This is how Claude learns what is in your repository.",
+      "kind": "calls",
+      "label": "reads, edits, commands",
+      "explanation": "File tools read and edit your files. The shell tool runs commands in your terminal. This is where the change that you asked for lands.",
       "source": {
-        "kind": "agent-explanation"
-      }
-    },
-    {
-      "id": "tools-write-files",
-      "from": "tools",
-      "to": "your-files",
-      "kind": "stores-in",
-      "label": "edits, new files, shell effects",
-      "explanation": "Editing and shell tools change your files and run commands. This is where the change you asked for lands.",
-      "source": {
-        "kind": "agent-explanation"
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Sections: Tools. What Claude can access."
+          }
+        ]
       }
     },
     {
@@ -397,66 +482,87 @@
         "kind": "documented-intent",
         "references": [
           {
-            "label": "How Claude Code works",
-            "path": "Claude Code docs: How Claude Code works",
-            "note": "Each tool use feeds back into the loop."
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Each tool use returns information that feeds back into the loop."
           }
         ]
       }
     },
     {
-      "id": "context-to-loop",
-      "from": "context-window",
-      "to": "agent-loop",
-      "kind": "unknown",
-      "label": "compaction when nearly full",
-      "explanation": "The documentation says Claude Code compacts the conversation into a summary near the limit, and reads the project CLAUDE.md again afterwards. How the summary is written is not shown, so what this connection hands back to the loop stays unknown.",
-      "source": {
-        "kind": "agent-explanation"
-      }
-    },
-    {
-      "id": "loop-fires-hooks",
-      "from": "agent-loop",
-      "to": "hooks",
-      "kind": "triggers",
-      "label": "runs hooks around tool calls",
-      "explanation": "A hook can block a call, and it stops the call even when an allow rule would permit it. A deny rule still wins over a hook that allows.",
+      "id": "skills-to-context",
+      "from": "skills",
+      "to": "context-window",
+      "kind": "sends-data-to",
+      "label": "loaded when used",
+      "explanation": "The description of a skill is in the context from the start, unless the skill sets `disable-model-invocation`. Its full text joins the context only when Claude or you use the skill.",
       "source": {
         "kind": "documented-intent",
         "references": [
           {
-            "label": "Permissions",
-            "path": "Claude Code docs: Permissions",
-            "note": "Precedence among rules and hooks."
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Section: Manage context with skills and subagents."
           }
         ]
       }
     },
     {
-      "id": "loop-to-subagents",
-      "from": "agent-loop",
+      "id": "hooks-to-permission",
+      "from": "hooks",
+      "to": "permission-check",
+      "kind": "sends-data-to",
+      "label": "can block the call",
+      "explanation": "A `PreToolUse` hook runs before the permission prompt. It can block the call, force a prompt, or skip the prompt. A block from a hook holds even when an allow rule would permit the call. A matching deny rule still blocks the call, and a matching ask rule still prompts, whatever the hook returns.",
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Claude Code docs: Configure permissions",
+            "note": "Section: Extend permissions with hooks."
+          }
+        ]
+      }
+    },
+    {
+      "id": "tools-to-format-hook",
+      "from": "tools",
+      "to": "format-hook",
+      "kind": "triggers",
+      "label": "after each file edit",
+      "explanation": "A suggestion. If you add this hook, Claude Code runs it each time an `Edit` or `Write` tool call succeeds.",
+      "source": {
+        "kind": "agent-proposal",
+        "references": [
+          {
+            "label": "Claude Code docs: Automate actions with hooks",
+            "note": "Section: Auto-format code after edits."
+          }
+        ]
+      }
+    },
+    {
+      "id": "tools-to-subagents",
+      "from": "tools",
       "to": "subagents",
       "kind": "calls",
-      "label": "hand off a task, get a summary",
+      "label": "a task",
+      "explanation": "Claude starts a subagent with a tool call. The subagent works in its own context window, and only its summary comes back as the result.",
       "source": {
         "kind": "documented-intent",
         "references": [
           {
-            "label": "Subagents",
-            "path": "Claude Code docs: Subagents"
+            "label": "Claude Code docs: How Claude Code works",
+            "note": "Claude has tools that start subagents. A subagent returns a summary."
           }
         ]
-      },
-      "explanation": "A subagent works in its own context window. Only a summary comes back to the main conversation."
+      }
     },
     {
       "id": "tools-call-mcp",
       "from": "tools",
-      "to": "mcp-and-skills",
+      "to": "mcp-servers",
       "kind": "calls",
       "label": "outside tool calls",
-      "explanation": "Some tool calls go to an MCP server, which reaches outside data or services. The result comes back like the result of any other tool.",
+      "explanation": "An MCP tool call goes to the server, which reaches the outside system. The result comes back like the result of any other tool.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -466,94 +572,70 @@
     {
       "id": "a-manual-mode",
       "kind": "assumption",
-      "text": "The walkthroughs assume Manual mode, where Claude asks before file edits and shell commands. Other modes ask less, and Auto mode lets a classifier decide.",
+      "text": "The walkthroughs use Manual mode, where Claude Code asks before file edits and shell commands. In auto mode, a classifier approves or blocks actions instead, so most calls do not prompt you. Current versions start a terminal session in auto mode unless a flag or the `permissions.defaultMode` setting picks another mode.",
       "about": "permission-check"
     },
     {
-      "id": "q-which-rules-must-hold",
-      "kind": "question",
-      "text": "Which rules in your project must always hold? Memory files are context, so a rule like that needs a hook or a deny rule.",
-      "about": "context-window"
+      "id": "a-local-session",
+      "kind": "assumption",
+      "text": "This board shows a local session, where the tools run on your machine. In a cloud session they run in a cloud environment instead.",
+      "about": "tools-to-project"
     },
     {
-      "id": "u-compaction-rules",
-      "kind": "unknown",
-      "text": "How the summary is written is not shown. The docs list what is loaded again afterwards, such as the project CLAUDE.md, but not the choices the summary makes.",
-      "about": "context-to-loop"
-    },
-    {
-      "id": "u-prompt-text",
-      "kind": "unknown",
-      "text": "The full system prompt and the exact wording of the built-in tool descriptions were not part of the pages this board draws on.",
-      "about": "model"
-    },
-    {
-      "id": "u-refusal-result",
-      "kind": "unknown",
-      "text": "What the model sees after you refuse a call, and how it chooses its next step, is not described in the pages this board draws on.",
-      "about": "permission-check"
-    },
-    {
-      "id": "q-docs-change",
-      "kind": "question",
-      "text": "Claude Code changes often. Does this board still match the current documentation, including mode names and hook events?"
+      "id": "a-docs-date",
+      "kind": "assumption",
+      "text": "This board follows the Claude Code documentation as it was on 5 December 2026."
     }
   ],
   "scenarios": [
     {
       "id": "fix-a-failing-test",
       "title": "Fix a failing test",
-      "summary": "One pass through the loop, from your prompt to a change in your files.",
+      "summary": "The core loop, from your prompt to a fix and a reply.",
       "steps": [
         {
-          "caption": "You ask Claude to fix a failing test. Memory files were loaded into the context at the start of the session.",
+          "caption": "You ask Claude to fix a failing test.",
           "highlight": [
             "you",
-            "you-to-loop",
+            "you-to-context",
             "context-window"
           ]
         },
         {
-          "caption": "The harness sends the context to the model. The model proposes a tool call: run the tests.",
+          "caption": "The model reads the context and proposes a tool call: run the tests.",
           "highlight": [
-            "agent-loop",
-            "loop-to-context",
-            "loop-calls-model",
+            "context-to-model",
             "model"
           ]
         },
         {
-          "caption": "The permission check sees a shell command. In Manual mode it asks you, and you approve.",
+          "caption": "In Manual mode, the permission check asks you first. You approve.",
           "highlight": [
-            "loop-to-permission",
+            "model-to-permission",
             "permission-check",
             "you-decide"
           ]
         },
         {
-          "caption": "The tool runs the tests in your terminal. The failure output goes back into the context.",
+          "caption": "The tool runs the tests in your project.",
           "highlight": [
-            "permission-to-tools",
             "tools",
-            "tools-read-files",
-            "tools-to-context"
-          ]
-        },
-        {
-          "caption": "The model proposes an edit. After approval, the tool changes the file in your repository.",
-          "highlight": [
-            "permission-check",
-            "tools",
-            "tools-write-files",
+            "tools-to-project",
             "your-files"
           ]
         },
         {
-          "caption": "The loop runs the tests again to verify. It ends when they pass, and Claude reports back to you.",
+          "caption": "The test output goes back into the context.",
           "highlight": [
-            "agent-loop",
-            "tools-read-files",
-            "tools-to-context"
+            "tools-to-context",
+            "context-window"
+          ]
+        },
+        {
+          "caption": "Claude keeps running and fixing until it judges the task done. Then it replies to you.",
+          "highlight": [
+            "model",
+            "you"
           ]
         }
       ]
@@ -567,31 +649,26 @@
           "caption": "The model proposes a shell command that deletes files.",
           "highlight": [
             "model",
-            "loop-calls-model",
-            "agent-loop"
+            "model-to-permission"
           ]
         },
         {
-          "caption": "The permission check asks you. A matching deny rule would refuse the call before it asks.",
+          "caption": "The permission check holds the call. In Manual mode it asks you first.",
           "highlight": [
-            "loop-to-permission",
-            "permission-check",
+            "permission-check"
+          ]
+        },
+        {
+          "caption": "You answer No and add a comment. The tool does not run.",
+          "highlight": [
+            "you",
             "you-decide",
-            "you"
+            "permission-check"
           ]
         },
         {
-          "caption": "You refuse. The tool does not run, and your files stay as they were.",
+          "caption": "Claude gets your comment as the reason, and continues working.",
           "highlight": [
-            "permission-check",
-            "tools",
-            "your-files"
-          ]
-        },
-        {
-          "caption": "What Claude does next is not described on this board. See the open item about refusals.",
-          "highlight": [
-            "agent-loop",
             "model"
           ]
         }
@@ -600,7 +677,7 @@
     {
       "id": "long-session",
       "title": "A long session fills the context",
-      "summary": "Why rules that matter belong in memory files and not in your first message.",
+      "summary": "Why lasting rules belong in CLAUDE.md and not in your first message.",
       "steps": [
         {
           "caption": "File contents and command output keep arriving in the context window.",
@@ -612,21 +689,21 @@
         {
           "caption": "Near the limit, Claude Code compacts the conversation into a summary.",
           "highlight": [
-            "context-window",
-            "context-to-loop",
-            "agent-loop"
+            "context-window"
           ]
         },
         {
-          "caption": "Detailed instructions from early in the conversation may be lost in the summary.",
+          "caption": "Instructions that you gave only in the conversation get summarized.",
           "highlight": [
-            "context-window",
-            "you"
+            "you",
+            "you-to-context"
           ]
         },
         {
-          "caption": "After compaction, Claude Code reads the project CLAUDE.md again, so the rules in it survive. Put persistent rules there.",
+          "caption": "Claude Code loads the project-root CLAUDE.md again, so the rules in it survive.",
           "highlight": [
+            "claude-md",
+            "claude-md-to-context",
             "context-window"
           ]
         }
@@ -635,42 +712,52 @@
     {
       "id": "extend-the-harness",
       "title": "Hooks, helpers, and outside tools",
-      "summary": "How the four extension points join the loop.",
+      "summary": "How hooks, subagents, MCP servers, and skills join the loop.",
       "steps": [
         {
           "caption": "A hook runs before a tool call. It blocks a command that you never want to run.",
           "highlight": [
             "hooks",
-            "loop-fires-hooks",
+            "hooks-to-permission",
             "permission-check"
           ]
         },
         {
-          "caption": "A subagent searches the codebase in its own context window.",
+          "caption": "Claude hands a search to a subagent, which works in its own context window.",
           "highlight": [
-            "loop-to-subagents",
+            "tools",
+            "tools-to-subagents",
             "subagents"
           ]
         },
         {
-          "caption": "Only a short summary comes back, so your main context stays small.",
+          "caption": "Only a summary comes back, so your main context stays small.",
           "highlight": [
-            "loop-to-subagents",
+            "subagents",
+            "tools-to-context",
             "context-window"
           ]
         },
         {
-          "caption": "An MCP server adds a tool that reads from an outside service. The permission check covers it too.",
+          "caption": "An MCP server adds tools that reach an outside system, such as an issue tracker.",
           "highlight": [
             "tools-call-mcp",
-            "mcp-and-skills"
+            "mcp-servers"
           ]
         },
         {
           "caption": "A skill adds its instructions to the context only when it is used.",
           "highlight": [
-            "mcp-and-skills",
+            "skills",
+            "skills-to-context",
             "context-window"
+          ]
+        },
+        {
+          "caption": "A suggestion for your setup: a hook that formats each file after Claude edits it.",
+          "highlight": [
+            "tools-to-format-hook",
+            "format-hook"
           ]
         }
       ]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseBoard } from '../board/validate'
-import { allBoards, claudeCodeBoard } from '../layer/testBoards'
+import { allBoards, hubBoard } from '../layer/testBoards'
 import type { Rect } from '../layout/geometry'
 import { settleMoves } from '../layout/groups'
 import { boardSources, fileName, GENERATED_BOARDS, generatedBoard } from '../test/boards'
@@ -134,9 +134,9 @@ describe('a label sits on its own line when the line has a free stretch', () => 
     expect(across).toBe(true)
   })
 
-  it('takes no more room across to reach its line: "runs hooks around tool calls" on the harness keeps two lines', () => {
+  it('takes no more room across to reach its line: "runs hooks around tool calls" on the hub board keeps two lines', () => {
     // As one line it reaches the label of the next line, and a slightly wider font hides that label at the fit of a small window.
-    const edge = measureBoard(claudeCodeBoard()).edges.find((e) => e.id === 'loop-fires-hooks')!
+    const edge = measureBoard(hubBoard()).edges.find((e) => e.id === 'loop-fires-hooks')!
     expect(edge.labelHidden).toBeFalsy()
     expect(edge.labelLines).toBe(2)
   })

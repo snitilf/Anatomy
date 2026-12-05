@@ -8,7 +8,9 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { drawerRested, nextFrame, open, viewport } from './helpers.ts'
 
-const HARNESS = 'src/examples/claude-code-harness.board.json'
+/** The hub board: one part with a line to almost every other part, and a far view at these sizes. */
+const HARNESS = 'e2e/fixtures/agent-loop-hub.board.json'
+const CLAUDE = 'src/examples/claude-code-harness.board.json'
 const ENDS = Object.fromEntries(
   (JSON.parse(readFileSync(HARNESS, 'utf8')) as { relationships: { id: string; from: string; to: string }[] }).relationships.map((r) => [r.id, [r.from, r.to]]),
 ) as Record<string, string[]>
@@ -290,6 +292,7 @@ for (const win of WINDOWS) {
 
     for (const [name, file] of [
       ['harness', HARNESS],
+      ['claude code', CLAUDE],
       ['sixty parts', SIXTY],
     ] as const) {
       test(`with the drawer open, no control sits under it (${name})`, async ({ page }) => {
@@ -320,6 +323,7 @@ for (const win of WINDOWS) {
 
     for (const [name, file] of [
       ['harness', HARNESS],
+      ['claude code', CLAUDE],
       ['sixty parts', SIXTY],
     ] as const) {
       test(`with the drawer open, Fit board fits the whole board left of it, and closing the drawer leaves the view (${name})`, async ({ page }) => {

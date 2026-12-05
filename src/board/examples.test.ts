@@ -51,20 +51,35 @@ describe('the two practical examples', () => {
     }
   })
 
-  it.each(['claude-code', 'llm'])('%s uses open items and cited sources honestly', (id) => {
+  it.each(['claude-code', 'llm'])('%s cites a source for every documented claim and says what it assumes', (id) => {
     const board = byId(id)
-    expect(board.items.some((i) => i.kind === 'unknown')).toBe(true)
-    expect(board.items.some((i) => i.kind === 'question')).toBe(true)
     expect(board.items.some((i) => i.kind === 'assumption')).toBe(true)
     for (const c of board.components) {
       if (c.source.kind === 'documented-intent') expect(c.source.references?.length).toBeGreaterThan(0)
     }
   })
 
-  it('the Claude Code board uses every kind of connection and links the approval lesson at the permission check', () => {
+  it('the language model board uses open items of every kind', () => {
+    const board = byId('llm')
+    expect(board.items.some((i) => i.kind === 'unknown')).toBe(true)
+    expect(board.items.some((i) => i.kind === 'question')).toBe(true)
+  })
+
+  it('the Claude Code board leaves nothing open: every claim was checked against the documentation', () => {
     const board = byId('claude-code')
+    expect(board.items.map((i) => i.kind).filter((kind) => kind !== 'assumption')).toEqual([])
+    expect(board.relationships.filter((r) => r.kind === 'unknown')).toEqual([])
+    // Most parts cite the documentation, and a reference is a label: a path names a file, and the documentation is none.
+    const documented = board.components.filter((c) => c.source.kind === 'documented-intent')
+    expect(documented.length).toBeGreaterThan(board.components.length / 2)
+    for (const c of board.components) for (const reference of c.source.references ?? []) expect(reference).not.toHaveProperty('path')
+  })
+
+  it('the Claude Code board marks its one suggestion as a proposal, and links the approval lesson at the permission check', () => {
+    const board = byId('claude-code')
+    expect(board.components.filter((c) => c.source.kind === 'agent-proposal').map((c) => c.id)).toEqual(['format-hook'])
     const kinds = new Set(board.relationships.map((r) => r.kind))
-    for (const kind of ['calls', 'sends-data-to', 'stores-in', 'reads-from', 'triggers', 'unknown']) expect(kinds).toContain(kind)
+    for (const kind of ['calls', 'sends-data-to', 'triggers']) expect(kinds).toContain(kind)
     expect(board.components.find((c) => c.id === 'permission-check')?.lesson).toBe('approval-gate')
   })
 

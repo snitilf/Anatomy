@@ -65,6 +65,7 @@ const RECORDED: Record<string, Recorded> = {
   'anatomy.board.json': { coverage: 0.144, fit: { '1440x900': 0.518, '1280x800': 0.435, '1024x768': 0.302 }, backward: 4, crossings: 15 },
   'claude-code-harness.board.json': { coverage: 0.129, fit: { '1440x900': 0.562, '1280x800': 0.486, '1024x768': 0.367 }, backward: 4, crossings: 12 },
   'how-an-llm-works.board.json': { coverage: 0.16, fit: { '1440x900': 0.625, '1280x800': 0.524, '1024x768': 0.364 }, backward: 1, crossings: 0 },
+  'agent-loop-hub.board.json': { coverage: 0.22, fit: { '1440x900': 0.72, '1280x800': 0.609, '1024x768': 0.431 }, backward: 4, crossings: 3 },
   'forty-parts.board.json': { coverage: 0.138, fit: { '1440x900': 0.295, '1280x800': 0.255, '1024x768': 0.186 }, backward: 15, crossings: 352 },
   'refund-approval.board.json': { coverage: 0.175, fit: { '1440x900': 0.815, '1280x800': 0.685, '1024x768': 0.475 }, backward: 2, crossings: 6 },
   'sixteen-parts.board.json': { coverage: 0.155, fit: { '1440x900': 0.453, '1280x800': 0.391, '1024x768': 0.342 }, backward: 5, crossings: 45 },
