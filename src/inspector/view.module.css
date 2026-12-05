@@ -517,6 +517,15 @@ ul.bleed {
   font-weight: var(--weight-medium);
 }
 
+/* In a part, the bullets stand in the column of the bullets of the explanation above, and the text on edge B. */
+.takes .bullets li {
+  padding-left: 22px;
+}
+
+.takes .bullets li::before {
+  left: 7px;
+}
+
 /* Open items: the kind above the text, both on edge A. */
 .items {
   display: grid;
