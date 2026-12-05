@@ -282,32 +282,39 @@ describe('a layer file that somebody else writes', () => {
     })
 
     it('writes the save that failed after its board left no more, when the next one is left too', async () => {
-      const { folder } = await page()
-      const gate = gated()
-      const working = folder.write.bind(folder)
-      let broken = true
-      const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
-        await gate.promise
-        if (broken) throw new Error('disk full')
-        return working(name, text, options)
-      })
-      await addNote('late')
-      await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
-      click('Start screen')
-      await leaveAnyway()
-      // The failure is there once the page knows the version of the text that it could not write.
-      const digest = vi.spyOn(crypto.subtle, 'digest')
-      gate.resolve()
-      await waitFor(() => expect(digest.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'fulfilled' })))
-      await act(() => new Promise((resolve) => setTimeout(resolve)))
-      click('Start screen')
-      broken = false
-      click('Open example')
-      await other()
-      await addNote('on the example')
-      await saved()
-      expect(write).toHaveBeenCalledTimes(1)
-      expect(mine(folder)).toEqual([])
+      // The slow-save limit (1000 ms) passes when the test moves the clock, so a busy machine cannot make the question come late.
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const { folder } = await page()
+        const gate = gated()
+        const working = folder.write.bind(folder)
+        let broken = true
+        const write = vi.spyOn(folder, 'write').mockImplementation(async (name, text, options) => {
+          await gate.promise
+          if (broken) throw new Error('disk full')
+          return working(name, text, options)
+        })
+        await addNote('late')
+        await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
+        click('Start screen')
+        await act(() => vi.advanceTimersByTimeAsync(1100))
+        await leaveAnyway()
+        // The failure is there once the page knows the version of the text that it could not write.
+        const digest = vi.spyOn(crypto.subtle, 'digest')
+        gate.resolve()
+        await waitFor(() => expect(digest.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'fulfilled' })))
+        await act(() => vi.advanceTimersByTimeAsync(0))
+        click('Start screen')
+        broken = false
+        click('Open example')
+        await other()
+        await addNote('on the example')
+        await saved()
+        expect(write).toHaveBeenCalledTimes(1)
+        expect(mine(folder)).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('still opens what waits for the save when the user stays', async () => {
