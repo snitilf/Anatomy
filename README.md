@@ -6,7 +6,7 @@
 
 [Try it](https://snitilf.github.io/Anatomy/) · [Quick start](#quick-start) · [Docs](#documentation)
 
-<img src="docs/images/anatomy-demo.webp" alt="Anatomy plays a walkthrough of how Claude Code works, shows where a part's claim comes from, and takes a question that the agent answers in the next revision." width="880">
+<img src="docs/images/anatomy-demo.avif" alt="Anatomy maps how Claude Code works, shows where a part's claim comes from, and takes a question that the agent answers in the next revision." width="880">
 
 </div>
 
