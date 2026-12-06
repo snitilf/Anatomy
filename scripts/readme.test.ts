@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { trackedFiles } from './lib/tracked.ts'
@@ -63,6 +63,43 @@ describe('README.md', () => {
     const rows = [...readme.matchAll(/^\| `([^`]+)` \| ([^ |]+) \|/gm)].filter((m) => pinned[m[1] ?? ''] !== undefined)
     expect(rows.length).toBeGreaterThan(10)
     for (const [, name = '', version] of rows) expect(version, `${name} in README.md`).toBe(pinned[name])
+  })
+
+  describe('the video under the tagline', () => {
+    const img = /<img\b[^>]*>/.exec(readme)?.[0] ?? ''
+    const attr = (name: string) => new RegExp(`${name}="([^"]*)"`).exec(img)?.[1] ?? ''
+
+    it('sits in the centered header block, after the link row and before the description', () => {
+      const at = readme.indexOf(img)
+      expect(img).not.toBe('')
+      expect(at).toBeGreaterThan(readme.indexOf('[Try it]('))
+      expect(at).toBeLessThan(readme.indexOf('</div>'))
+      expect(at).toBeLessThan(readme.indexOf('Anatomy is a local web app'))
+    })
+
+    it('is a sharp animated WebP that loops forever and stays under 3 MB', () => {
+      const path = attr('src')
+      expect(path).toMatch(/^docs\/images\/[a-z-]+\.webp$/)
+      expect(existsSync(join(root, path)), `${path} does not exist`).toBe(true)
+      const file = readFileSync(join(root, path))
+      expect(file.subarray(0, 4).toString('latin1')).toBe('RIFF')
+      expect(file.subarray(8, 16).toString('latin1')).toBe('WEBPVP8X')
+      // The canvas width, stored less one in three bytes, after the extended header flags.
+      expect(file.readUIntLE(24, 3) + 1, 'the canvas is narrower than 1600').toBeGreaterThanOrEqual(1600)
+      const anim = file.indexOf('ANIM', 12, 'latin1')
+      expect(anim, 'the WebP is not animated').toBeGreaterThan(0)
+      expect(file.readUInt16LE(anim + 12), 'the loop count is not forever').toBe(0)
+      expect(statSync(join(root, path)).size, `${path} is over 3 MB`).toBeLessThan(3 * 1024 * 1024)
+    })
+
+    it('has a width, and alt text of one plain sentence', () => {
+      expect(Number(attr('width'))).toBeGreaterThan(0)
+      const alt = attr('alt')
+      expect(alt.length).toBeGreaterThan(20)
+      expect(alt.endsWith('.')).toBe(true)
+      expect(alt.slice(0, -1)).not.toMatch(/[.!?]/)
+      expect(alt).not.toMatch(/\b(image|picture|screenshot|video|animation)\b/i)
+    })
   })
 })
 

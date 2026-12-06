@@ -6,6 +6,8 @@
 
 [Try it](https://snitilf.github.io/Anatomy/) · [Quick start](#quick-start) · [Docs](#documentation)
 
+<img src="docs/images/anatomy-demo.webp" alt="Anatomy plays a walkthrough of how Claude Code works, shows where a part's claim comes from, and takes a question that the agent answers in the next revision." width="880">
+
 </div>
 
 Anatomy is a local web app that shows an AI coding agent's explanation of a codebase as an interactive architecture diagram.
