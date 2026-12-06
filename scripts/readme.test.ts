@@ -77,18 +77,22 @@ describe('README.md', () => {
       expect(at).toBeLessThan(readme.indexOf('Anatomy is a local web app'))
     })
 
-    it('is a sharp animated WebP that loops forever and stays under 3 MB', () => {
+    it('is a sharp animated AVIF that loops and stays under 3 MB', () => {
       const path = attr('src')
-      expect(path).toMatch(/^docs\/images\/[a-z-]+\.webp$/)
+      expect(path).toMatch(/^docs\/images\/[a-z-]+\.avif$/)
       expect(existsSync(join(root, path)), `${path} does not exist`).toBe(true)
       const file = readFileSync(join(root, path))
-      expect(file.subarray(0, 4).toString('latin1')).toBe('RIFF')
-      expect(file.subarray(8, 16).toString('latin1')).toBe('WEBPVP8X')
-      // The canvas width, stored less one in three bytes, after the extended header flags.
-      expect(file.readUIntLE(24, 3) + 1, 'the canvas is narrower than 1600').toBeGreaterThanOrEqual(1600)
-      const anim = file.indexOf('ANIM', 12, 'latin1')
-      expect(anim, 'the WebP is not animated').toBeGreaterThan(0)
-      expect(file.readUInt16LE(anim + 12), 'the loop count is not forever').toBe(0)
+      // The first box is the file type, and its major brand "avis" marks an image sequence.
+      expect(file.subarray(4, 8).toString('latin1')).toBe('ftyp')
+      expect(file.subarray(8, 12).toString('latin1'), 'the AVIF is not animated').toBe('avis')
+      // The image size box holds a version and flags, then the width and the height as 32-bit numbers.
+      const ispe = file.indexOf('ispe', 12, 'latin1')
+      expect(ispe, 'the AVIF has no image size').toBeGreaterThan(0)
+      expect(file.readUInt32BE(ispe + 8), 'the frame is narrower than 1600').toBeGreaterThanOrEqual(1600)
+      // The edit list of the sequence repeats when the lowest bit of its flags is set.
+      const elst = file.indexOf('elst', 12, 'latin1')
+      expect(elst, 'the AVIF has no edit list').toBeGreaterThan(0)
+      expect(file.readUIntBE(elst + 5, 3) & 1, 'the sequence does not loop').toBe(1)
       expect(statSync(join(root, path)).size, `${path} is over 3 MB`).toBeLessThan(3 * 1024 * 1024)
     })
 
