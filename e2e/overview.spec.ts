@@ -1132,6 +1132,16 @@ test.describe('the Overview page layout', () => {
     const lines = needs.locator('[data-need]')
     expect(await lines.count()).toBeGreaterThan(0)
     await expect(overview.locator('[data-raised]')).toHaveCount(0)
+    // Every Needs you row ends with a quiet trailing arrow at rest, and undecided uses Lightbulb rather than unsent's dashed circle.
+    for (const row of await lines.all()) {
+      await expect(row.locator('svg.lucide-arrow-right')).toBeVisible()
+    }
+    const undecided = needs.locator('[data-need="undecided"]')
+    if ((await undecided.count()) > 0) {
+      await expect(undecided.locator('svg.lucide-lightbulb')).toBeVisible()
+      await expect(undecided.locator('svg.lucide-circle-dashed')).toHaveCount(0)
+    }
+    await expect(needs.locator('[data-need="unsent"] svg[data-state="unsent"]')).toBeVisible()
     // The words and the title stand on one edge.
     const [heading, title] = await Promise.all([
       needs.getByRole('heading', { level: 2 }).boundingBox(),
@@ -1193,6 +1203,17 @@ test.describe('the Overview page layout', () => {
       }
       const more = overview.locator('[data-about]').getByRole('button', { name: 'Show more' })
       if ((await more.count()) > 0) {
+        const moreStyle = await more.evaluate((el) => {
+          const probe = document.createElement('span')
+          probe.style.color = 'var(--fg)'
+          document.body.appendChild(probe)
+          const fg = getComputedStyle(probe).color
+          probe.remove()
+          const s = getComputedStyle(el)
+          return { color: s.color, fg, decoration: s.textDecorationLine }
+        })
+        expect(moreStyle.color).toBe(moreStyle.fg)
+        expect(moreStyle.decoration).toBe('underline')
         await more.click()
         await expect(overview.locator('[data-about]').getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
       }

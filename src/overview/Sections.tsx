@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowRight, Check, ChevronDown, CircleDashed, CircleHelp, GraduationCap, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, CircleHelp, GraduationCap, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { GroupMarker } from '../app/GroupMarker'
 import { useAppStore } from '../app/store'
@@ -122,7 +122,10 @@ function ActionRow({
           {lead}
         </span>
         <CutText text={title} className={styles.name} />
-        <span className={styles.end}>{end}</span>
+        <span className={styles.end}>
+          <span>{end}</span>
+          {rest['data-need'] !== undefined && <ArrowRight className={styles.endArrow} size={14} strokeWidth={1.5} aria-hidden="true" />}
+        </span>
       </button>
     </li>
   )
@@ -193,7 +196,7 @@ export function NeedsSection({ brief }: { brief: Brief }) {
           {needs.undecided > 0 && (
             <ActionRow
               data-need="undecided"
-              lead={<CircleDashed size={14} strokeWidth={1.5} />}
+              lead={<Lightbulb size={14} strokeWidth={1.5} />}
               title={`${needs.undecided} undecided`}
               end={page.undecided ? 'Show all' : 'Show'}
               onClick={() => page.setUndecided(!page.undecided)}

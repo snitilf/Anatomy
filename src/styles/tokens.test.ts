@@ -821,7 +821,7 @@ describe('the map', () => {
 describe('the palette', () => {
   // Every color of the app. A color token is one of these, alone or with an alpha, and each of these has a token.
   const QUARTZ: Record<string, string> = {
-    'neutrals, light': 'ffffff fafafa ebebeb dddddd 8a8a8a 666666 646464 5d5d5d 292929 000000',
+    'neutrals, light': 'ffffff fafafa ebebeb dddddd 8a8a8a 646464 555555 292929 000000',
     'neutrals, dark': 'ededed b4b4b4 a0a0a0 7a7a7a 707070 383838 2a2a2a 212121 1a1a1a 161616',
     violet: '6a5cf5 d6d0fe 5441d4 8a7dff 272439 9a8dff',
     yellow: 'f2ab13 fee09c 8f5d06 f3cc52 2b2718 ecc650',
@@ -864,6 +864,19 @@ describe('the palette', () => {
 
   it('has one theme attribute: no second palette switch', () => {
     expect(tokensCss).not.toMatch(/data-(palette|hues|system)/)
+  })
+
+  it('aligns --icon with --fg-3 and keeps --fg-2 separated from --fg-3 in both themes', () => {
+    for (const [theme, block] of themes) {
+      expect(token(block, '--icon'), `${theme} --icon`).toBe(token(block, '--fg-3'))
+      expect(contrastRatio(parseColor(token(block, '--fg-2')), parseColor(token(block, '--fg-3'))), `${theme} --fg-2/--fg-3`).toBeGreaterThanOrEqual(1.2)
+    }
+  })
+
+  it('keeps public/favicon.svg synced with light --line-strong', () => {
+    const svg = readSource('public/favicon.svg')
+    const hex = svg.match(/fill="(#[0-9a-f]{6})"/i)?.[1]?.toLowerCase()
+    expect(hex).toBe(token(light, '--line-strong').toLowerCase())
   })
 })
 

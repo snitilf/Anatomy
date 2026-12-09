@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore, type AppStoreApi } from '../app/store'
-import { claudeCodeBoard, refundBoard } from '../layer/testBoards'
+import { claudeCodeBoard, refundBoard, urlShortenerBoard } from '../layer/testBoards'
 import { Shellless } from '../test/Shellless'
 import { OverviewPage } from './OverviewPage'
 import { overviewMemory, showOverviewTab } from './memory'
@@ -133,6 +133,28 @@ describe('the Overview as one document', () => {
   it('names every group of rows', () => {
     mount()
     for (const list of document.querySelectorAll('[data-row]')) expect(list.closest('ul')).toHaveAttribute('aria-label')
+  })
+
+  it('distinguishes undecided from unsent in Needs you and renders a resting trailing arrow on each action row', () => {
+    const app = mount(urlShortenerBoard())
+    act(() => {
+      app.dispatch({
+        type: 'noteAdded',
+        kind: 'note',
+        text: 'Check rate limit',
+        target: { type: 'board' },
+        now: new Date('2026-11-28T10:01:00.000Z'),
+        id: 'note-aaaaaa',
+      })
+    })
+    const page = screen.getByTestId('overview')
+    const undecided = page.querySelector('[data-need="undecided"]')!
+    const unsent = page.querySelector('[data-need="unsent"]')!
+    expect(undecided.querySelector('svg.lucide-lightbulb')).not.toBeNull()
+    expect(undecided.querySelector('svg.lucide-circle-dashed')).toBeNull()
+    expect(unsent.querySelector('svg[data-state="unsent"]')).not.toBeNull()
+    expect(undecided.lastElementChild?.querySelector('svg.lucide-arrow-right')).not.toBeNull()
+    expect(unsent.lastElementChild?.querySelector('svg.lucide-arrow-right')).not.toBeNull()
   })
 })
 

@@ -34,7 +34,7 @@ test.describe('the icon of the page', () => {
   })
 
   for (const scheme of ['light', 'dark'] as const) {
-    test(`paints only Coral 500 when the browser is in the ${scheme} scheme`, async ({ page, request }) => {
+    test(`paints only --line-strong when the browser is in the ${scheme} scheme`, async ({ page, request }) => {
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto('/')
       const href = await page.locator('link[rel="icon"]').getAttribute('href')
@@ -53,8 +53,8 @@ test.describe('the icon of the page', () => {
         for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) seen.add(`${data[i]},${data[i + 1]},${data[i + 2]}`)
         return { seen: [...seen], corners: [0, 63 * 4, 63 * 64 * 4, (64 * 64 - 1) * 4].map((i) => data[i + 3]) }
       }, svg)
-      // One flat color on no tile, the same in both schemes because a tab bar does not always match the scheme: every solid pixel is Coral 500, #e2664b.
-      expect(result.seen).toEqual(['226,102,75'])
+      // One flat color on no tile, the same in both schemes because a tab bar does not always match the scheme: every solid pixel is light --line-strong, #cf3f27.
+      expect(result.seen).toEqual(['207,63,39'])
       expect(result.corners).toEqual([0, 0, 0, 0])
     })
   }

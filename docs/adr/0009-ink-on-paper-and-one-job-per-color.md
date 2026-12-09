@@ -20,7 +20,7 @@ Amber for the user's work clashed with amber for a warning.
 - No blue carries an action.
 - The rest of 0007 stands: every value is a token, and no meaning is carried by color alone.
 
-The jobs, the grounds, and every step of every scale are in [docs/design.md](../design.md).
+The jobs, the grounds, and every step of every scale are in [src/styles/tokens.css](../../src/styles/tokens.css).
 
 ## Alternatives
 

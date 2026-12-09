@@ -101,11 +101,11 @@
 
   /* Text. The first three tiers pass 4.5 to 1 on every surface they sit on, with the fill or the tint of that surface on it. The name of a thing is --fg. */
   --fg: #292929;
-  --fg-2: #5d5d5d;
+  --fg-2: #555555;
   --fg-3: #646464;
   /* The fourth tier: a placeholder, a disabled word, and glyphs with no words. 3 to 1 is enough, so it is never the only carrier of a fact. */
   --fg-4: #8a8a8a;
-  --icon: #666666;
+  --icon: #646464;
 
   /* The accent is ink: selection, focus and the primary action are the text color, never a hue. */
   --accent: #292929;
