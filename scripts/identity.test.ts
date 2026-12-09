@@ -16,8 +16,8 @@ function token(name: string, theme: 'light' | 'dark'): string {
   return value[1]!.toLowerCase()
 }
 
-/** The color of the icon of the page: Coral 500. */
-const ICON = '#e2664b'
+/** The color of the icon of the page: --line-strong in light. */
+const ICON = token('--line-strong', 'light')
 
 const tags = (name: string) => [...html.matchAll(new RegExp(`<${name}\\s[^>]*>`, 'g'))].map((m) => m[0])
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1]

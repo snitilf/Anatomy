@@ -130,7 +130,7 @@ for (const size of WIDTHS) {
   })
 }
 
-test('a row fills across the column on hover, a picked row takes the active fill even while hovered, and focus draws a ring inside the row', async ({
+test('a row fills across the column on hover, a picked row takes the selection fill even while hovered, and focus draws a ring inside the row', async ({
   page,
 }) => {
   const overview = await openBoard(page, { file: EXAMPLE }, { width: 1440, height: 900 })
@@ -158,9 +158,9 @@ test('a row fills across the column on hover, a picked row takes the active fill
   await row.click()
   await expect(row).toHaveAttribute('data-picked', 'true')
   await row.hover()
-  await expect.poll(() => bg(row)).toBe(await color('var(--active)'))
+  await expect.poll(() => bg(row)).toBe(await color('var(--accent-tint)'))
   await page.mouse.move(2, 2)
-  await expect.poll(() => bg(row)).toBe(await color('var(--active)'))
+  await expect.poll(() => bg(row)).toBe(await color('var(--accent-tint)'))
   // A key focus draws the ring inside the row, so it is never cut at the edge of the page.
   await row.focus()
   await page.keyboard.press('j')

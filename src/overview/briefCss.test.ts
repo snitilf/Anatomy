@@ -31,4 +31,12 @@ describe('a section of the Overview', () => {
     const body = rulesOf(/^\.body(\s|$|:|,)/).join(';')
     expect(body).toMatch(/border-top\s*:\s*1px solid var\(--border\)/)
   })
+
+  it('keeps Show more as a link button and clamps prose to --measure', () => {
+    const moreLink = rulesOf(/^\.moreLink$/).join(';')
+    expect(moreLink).not.toMatch(/color\s*:/)
+    expect(moreLink).not.toMatch(/text-decoration\s*:/)
+    const prose = rulesOf(/^\.prose$/).join(';')
+    expect(prose).toMatch(/max-width\s*:\s*var\(--measure\)/)
+  })
 })

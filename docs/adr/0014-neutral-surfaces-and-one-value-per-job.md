@@ -25,7 +25,7 @@ Warm greys next to the four hues made the hues look dull.
   Corners are 4, 8, 12 and 16px, and a button with a ground is a pill.
 - The rest of 0007 stands: every value is a token, and no meaning is carried by color alone.
 
-The values, the surfaces and the rules are in [docs/design.md](../design.md).
+The values, the surfaces and the rules are in [src/styles/tokens.css](../../src/styles/tokens.css).
 
 ## Alternatives
 

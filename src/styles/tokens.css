@@ -101,11 +101,11 @@
 
   /* Text. The first three tiers pass 4.5 to 1 on every surface they sit on, with the fill or the tint of that surface on it. The name of a thing is --fg. */
   --fg: #292929;
-  --fg-2: #5d5d5d;
+  --fg-2: #555555;
   --fg-3: #646464;
   /* The fourth tier: a placeholder, a disabled word, and glyphs with no words. 3 to 1 is enough, so it is never the only carrier of a fact. */
   --fg-4: #8a8a8a;
-  --icon: #666666;
+  --icon: #646464;
 
   /* The accent is ink: selection, focus and the primary action are the text color, never a hue. */
   --accent: #292929;
@@ -164,7 +164,7 @@
   --spot-card: 0.45;
   --line: color-mix(in srgb, var(--fg) 52%, transparent);
 
-  --group-mark-1: #8a7dff;
+  --group-mark-1: #8c86ec;
   --group-mark-2: #f3cc52;
   --group-mark-3: #55dcc5;
   --group-mark-4: #b4b9ca;
@@ -176,13 +176,13 @@
   --group-mark-card-2: color-mix(in oklab, var(--group-mark-2) 62%, white);
   --group-mark-card-3: color-mix(in oklab, var(--group-mark-3) 62%, white);
   --group-mark-card-4: color-mix(in oklab, var(--group-mark-4) 62%, white);
-  --group-1: #8a7dff;
+  --group-1: #8c86ec;
   --group-2: #f3cc52;
   --group-3: #4fd6be;
   --group-4: #adb3c6;
-  --group-line-1: #9a8dff;
-  --group-line-2: #ecc650;
-  --group-line-3: #5ddac4;
+  --group-line-1: #9c8ff6;
+  --group-line-2: #e1c369;
+  --group-line-3: #73d2c0;
   --group-line-4: #bac0d2;
   --wash-1: 8%;
   --wash-1-2: 15.36%;
@@ -204,28 +204,28 @@
   --accent: #ededed;
   --accent-fill: #ededed;
   --accent-text: #ededed;
-  --line-strong: #ff7357;
+  --line-strong: #ef7e66;
   --accent-tint: rgb(255 255 255 / 0.1);
   --on-accent: #1a1a1a;
 
-  --guide: rgb(255 107 79 / 0.85);
+  --guide: rgb(237 123 100 / 0.85);
 
   --yours: #4cb3f5;
   --yours-text: #8fd0ff;
   --yours-ink: #4cb3f5;
   --yours-tint: rgb(76 179 245 / 0.14);
 
-  --danger: #ff738b;
-  --danger-tint: rgb(255 115 139 / 0.1);
-  --danger-fill: #c9263f;
+  --danger: #f28090;
+  --danger-tint: rgb(242 128 144 / 0.1);
+  --danger-fill: #bb3e49;
   --on-danger: #ffffff;
 
-  --attention: #ff6b4f;
-  --attention-text: #ff8f78;
-  --success: #4cc38a;
-  --success-text: #7ad8a8;
-  --warning: #e3a032;
-  --warning-text: #f2c06a;
+  --attention: #ed7b64;
+  --attention-text: #f79783;
+  --success: #6dbe89;
+  --success-text: #88d4ac;
+  --warning: #d9a455;
+  --warning-text: #ecc27c;
 
   --focus: #ededed;
   --scrim: rgb(0 0 0 / 0.6);

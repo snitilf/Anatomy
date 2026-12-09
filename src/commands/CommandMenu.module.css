@@ -82,9 +82,9 @@
   user-select: none;
 }
 
-/* The row Enter runs: the press fill, so it stays apart from a row under the pointer. */
+/* The row Enter runs: the selection fill, so it stays apart from a row under the pointer. */
 .item[data-selected='true'] {
-  background: var(--active);
+  background: var(--accent-tint);
 }
 
 .item[data-disabled='true'] {

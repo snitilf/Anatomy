@@ -475,10 +475,14 @@
   }
 }
 
-.quietButton:not(:disabled, [aria-disabled='true']):active,
+.quietButton:not(:disabled, [aria-disabled='true']):active {
+  background: var(--active);
+  color: var(--fg);
+}
+
 .quietButton[aria-pressed='true'],
 .quietButton[aria-expanded='true'] {
-  background: var(--active);
+  background: var(--accent-tint);
   color: var(--fg);
 }
 
@@ -510,7 +514,7 @@
 
 .selectable:is([aria-current='true'], [data-picked='true']),
 .selectable:is([aria-current='true'], [data-picked='true']):hover {
-  background: var(--active);
+  background: var(--accent-tint);
 }
 
 .selectable:is([aria-current='true'], [data-picked='true']) [data-name] {
@@ -706,9 +710,7 @@
 /* A link button whose text sits on the list's left edge. */
 .moreLink {
   margin-left: calc(var(--space-1) * -1);
-  color: var(--fg-3);
   font-weight: var(--weight-regular);
-  text-decoration: none;
 }
 
 /* ----- Sections ----- */
@@ -900,7 +902,31 @@
 }
 
 .action[data-need] .end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--fg);
+}
+
+.endArrow {
+  flex: none;
+  color: var(--fg-3);
+  transition:
+    color var(--dur-hover) var(--ease-out),
+    transform var(--dur-hover) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action[data-need]:hover .endArrow {
+    color: var(--fg);
+    transform: translateX(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action[data-need]:hover .endArrow {
+    transform: none;
+  }
 }
 
 /* ----- The head of a block: it stays at the top while its rows scroll ----- */
@@ -1058,7 +1084,7 @@
 }
 
 .prose {
-  max-width: 76ch;
+  max-width: var(--measure);
   min-width: 0;
   color: var(--fg);
   text-wrap: pretty;
