@@ -823,15 +823,15 @@ describe('the palette', () => {
   const QUARTZ: Record<string, string> = {
     'neutrals, light': 'ffffff fafafa ebebeb dddddd 8a8a8a 646464 555555 292929 000000',
     'neutrals, dark': 'ededed b4b4b4 a0a0a0 7a7a7a 707070 383838 2a2a2a 212121 1a1a1a 161616',
-    violet: '6a5cf5 d6d0fe 5441d4 8a7dff 272439 9a8dff',
-    yellow: 'f2ab13 fee09c 8f5d06 f3cc52 2b2718 ecc650',
-    teal: '1cb394 b4ebdc 0f6f5c 55dcc5 4fd6be 1a2d29 5ddac4',
+    violet: '6a5cf5 d6d0fe 5441d4 8c86ec 272439 9c8ff6',
+    yellow: 'f2ab13 fee09c 8f5d06 f3cc52 2b2718 e1c369',
+    teal: '1cb394 b4ebdc 0f6f5c 55dcc5 4fd6be 1a2d29 73d2c0',
     'cool grey': '7c99b8 cadcee 7b99b2 4b5d7a b4b9ca 282a31 adb3c6 bac0d2',
-    coral: 'cf3f27 c23a22 b0351f ff7357 ff6b4f ff8f78',
+    coral: 'cf3f27 c23a22 b0351f ef7e66 ed7b64 f79783',
     sky: '0a74c0 075a98 0a7fd1 4cb3f5 8fd0ff',
-    amber: 'b4771e 84570b e3a032 f2c06a',
-    sage: '2a8554 1f6e43 4cc38a 7ad8a8',
-    crimson: 'bb2040 c9263f ff738b',
+    amber: 'b4771e 84570b d9a455 ecc27c',
+    sage: '2a8554 1f6e43 6dbe89 88d4ac',
+    crimson: 'bb2040 c9263f bb3e49 f28090',
   }
   const steps = new Set(Object.values(QUARTZ).flatMap((family) => family.split(' ')))
 
@@ -877,6 +877,29 @@ describe('the palette', () => {
     const svg = readSource('public/favicon.svg')
     const hex = svg.match(/fill="(#[0-9a-f]{6})"/i)?.[1]?.toLowerCase()
     expect(hex).toBe(token(light, '--line-strong').toLowerCase())
+  })
+
+  it('caps dark signal and group OKLCH chroma to prevent high-chroma halation', () => {
+    const chroma = (name: string) => rgbToOklch(parseColor(token(dark, name))).C
+    const signals = [
+      '--line-strong',
+      '--attention',
+      '--attention-text',
+      '--yours',
+      '--yours-text',
+      '--success',
+      '--success-text',
+      '--warning',
+      '--warning-text',
+      '--danger',
+    ] as const
+    for (const name of signals) {
+      expect(chroma(name), `dark ${name} chroma`).toBeLessThanOrEqual(0.146)
+    }
+    expect(chroma('--danger-fill'), 'dark --danger-fill chroma').toBeLessThanOrEqual(0.161)
+    for (const name of [...groupMarks, ...groupLines]) {
+      expect(chroma(name), `dark ${name} chroma`).toBeLessThanOrEqual(0.15)
+    }
   })
 })
 
