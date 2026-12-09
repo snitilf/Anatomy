@@ -1090,7 +1090,7 @@ describe('surfaces and what holds them up', () => {
 describe('the line tones of the lesson kit', () => {
   // The kit keeps its own small palette, because a lesson also renders outside the app. Its three line tones are the line colors of the app.
   const TONES = ['--anatomy-red', '--anatomy-green', '--anatomy-blue']
-  const DARK = ['#ff7357', '#4fc58a', '#9a8dff']
+  const DARK = ['#ef7e66', '#6dbe89', '#9c8ff6']
   const LIGHT = ['#cf3f27', '#247250', '#5441d4']
 
   it('keeps every other color of the kit neutral: no warm grey is left', () => {
