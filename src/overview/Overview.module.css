@@ -510,7 +510,7 @@
 
 .selectable:is([aria-current='true'], [data-picked='true']),
 .selectable:is([aria-current='true'], [data-picked='true']):hover {
-  background: var(--active);
+  background: var(--accent-tint);
 }
 
 .selectable:is([aria-current='true'], [data-picked='true']) [data-name] {

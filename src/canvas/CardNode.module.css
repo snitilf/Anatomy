@@ -109,10 +109,6 @@
   text-align: center;
 }
 
-:global([data-far]) .card[data-yours] .tileName {
-  color: var(--yours-text);
-}
-
 :global([data-far]) .card[data-highlighted] .tileName,
 :global([data-far]) .card[data-selected] .tileName {
   color: var(--on-accent);

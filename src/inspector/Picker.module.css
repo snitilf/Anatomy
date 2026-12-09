@@ -61,7 +61,7 @@
 }
 
 .item[data-selected='true'] {
-  background: var(--active);
+  background: var(--accent-tint);
 }
 
 .empty {

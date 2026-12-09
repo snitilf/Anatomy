@@ -576,6 +576,31 @@ describe('contrast matrix', () => {
     expect(contrastRatio(onAccent, parseColor(token(dark, '--accent-fill')))).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(parseColor(token(dark, '--on-danger')), parseColor(token(dark, '--danger-fill')))).toBeGreaterThanOrEqual(4.5)
   })
+
+  it('paints every input and textarea placeholder with --fg-3 so it clears 4.5:1', () => {
+    const cssFiles: string[] = []
+    const collect = (dir: string) => {
+      for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`
+        if (entry.isDirectory()) collect(path)
+        else if (entry.name.endsWith('.css')) cssFiles.push(path)
+      }
+    }
+    collect('src')
+    const failures: string[] = []
+    for (const path of cssFiles) {
+      const css = readSource(path).replace(/\/\*[\s\S]*?\*\//g, '')
+      for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const selector = match[1]!.trim()
+        const body = match[2]!
+        if (!selector.includes('::placeholder')) continue
+        const color = body.match(/color:\s*var\((--[a-z0-9-]+)\)/)?.[1]
+        if (color !== '--fg-3') failures.push(`${path}: ${selector} uses ${color ?? 'no token'}`)
+      }
+    }
+    expect(cssFiles.length).toBeGreaterThan(0)
+    expect(failures).toEqual([])
+  })
 })
 
 describe('grounds, wells, fields, and tracks', () => {
@@ -672,6 +697,31 @@ describe('grounds, wells, fields, and tracks', () => {
     expect(failures).toEqual([])
   })
 
+  it('uses --accent-tint for selected and current controls, keeping --active for press states', () => {
+    const selected = [
+      ['src/overview/Overview.module.css', ".selectable:is([aria-current='true'], [data-picked='true']),"],
+      ['src/app/TopBar.module.css', '.bar .tab[aria-current]:not(:disabled) {'],
+      ['src/app/Segmented.module.css', ".segment[aria-selected='true'],"],
+      ['src/commands/CommandMenu.module.css', ".item[data-selected='true'] {"],
+      ['src/inspector/Picker.module.css', ".item[data-selected='true'] {"],
+      ['src/app/menu.module.css', '.item[data-highlighted] {'],
+      ['src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {"],
+      ['src/whiteboard/Toolbar.module.css', '.split[data-active] {'],
+    ] as const
+    for (const [path, selector] of selected) {
+      expect(paintedWith(path, selector, 'background'), `${path}: ${selector}`).toBe('--accent-tint')
+    }
+    for (const [theme, block] of themes) {
+      for (const ground of ['--bg', '--panel', '--frame', '--raised'] as const) {
+        const under = parseColor(token(block, ground))
+        const step = contrastRatio(over(block, '--accent-tint', under), under)
+        const onHover = contrastRatio(over(block, '--accent-tint', under), over(block, '--hover', under))
+        expect(step, `${theme}: --accent-tint on ${ground}`).toBeGreaterThanOrEqual(1.11)
+        expect(onHover, `${theme}: --accent-tint against --hover on ${ground}`).toBeGreaterThanOrEqual(1.04)
+      }
+    }
+  })
+
   it('keeps a hairline visible on every ground it parts, and the strong one a step above it', () => {
     for (const [theme, block] of themes)
       for (const ground of ['--bg', '--panel', '--raised'] as const) {
@@ -749,6 +799,22 @@ describe('the map', () => {
       }
     }
     expect(failures).toEqual([])
+  })
+
+  it('reads the name on a far-view user-proposed tile at 4.5:1 in both themes', () => {
+    const css = readSource('src/canvas/CardNode.module.css')
+    const tileRule = css.slice(css.indexOf(':global([data-far]) .card[data-yours] {'))
+    const tileBody = tileRule.slice(tileRule.indexOf('{') + 1, tileRule.indexOf('}'))
+    const mix = tileBody.match(/background:\s*color-mix\(in srgb,\s*var\(--yours\)\s*(\d+)%,\s*var\(--bg\)\)/)
+    if (!mix?.[1]) throw new Error('Missing color-mix background on :global([data-far]) .card[data-yours]')
+    const share = Number(mix[1]) / 100
+    expect(css).not.toMatch(/:global\(\[data-far\]\)\s+\.card\[data-yours\]\s+\.tileName\b/)
+    const textToken = paintedWith('src/canvas/CardNode.module.css', ':global([data-far]) .tileName {', 'color')
+    expect(textToken).toBe('--fg')
+    for (const [theme, block] of themes) {
+      const tile = mixSrgb(parseColor(token(block, '--yours')), parseColor(token(block, '--bg')), share)
+      expect(contrastRatio(parseColor(token(block, textToken)), tile), `${theme} far [data-yours] tile`).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })
 
@@ -1013,6 +1079,27 @@ describe('the line tones of the lesson kit', () => {
     expect(found.map((values) => values[0])).toEqual(DARK)
     expect(found.map((values) => values[1])).toEqual(LIGHT)
     expect(found.map((values) => values.length)).toEqual([2, 2, 2])
+  })
+
+  it('reads --anatomy-muted at 4.5:1 on the plate and page in both themes, and keeps corner labels at 12px sentence case', () => {
+    const source = readSource('src/lessons/kit/iso.css')
+    const darkBlock = source.slice(source.indexOf('.iso{'), source.indexOf('}', source.indexOf('.iso{')))
+    const lightBlock = source.slice(source.indexOf('.iso[data-theme="light"]{'), source.indexOf('}', source.indexOf('.iso[data-theme="light"]{')))
+    for (const [theme, block] of [
+      ['dark', darkBlock],
+      ['light', lightBlock],
+    ] as const) {
+      const muted = block.match(/--anatomy-muted:(#[0-9a-f]{6})\b/i)?.[1]
+      const card = block.match(/--anatomy-card:(#[0-9a-f]{6})\b/i)?.[1]
+      const page = block.match(/--anatomy-page:(#[0-9a-f]{6})\b/i)?.[1]
+      if (!muted || !card || !page) throw new Error(`Missing lesson kit tokens in ${theme}`)
+      expect(contrastRatio(parseColor(muted), parseColor(card)), `${theme} --anatomy-muted on --anatomy-card`).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(parseColor(muted), parseColor(page)), `${theme} --anatomy-muted on --anatomy-page`).toBeGreaterThanOrEqual(4.5)
+    }
+    const cornerRule = source.match(/\.iso-plate-corner\{([^}]*)\}/)?.[1] ?? ''
+    const fontSize = cornerRule.match(/font-size:\s*([\d.]+)px/)?.[1]
+    expect(Number(fontSize)).toBeGreaterThanOrEqual(12)
+    expect(source).not.toMatch(/\.iso-plate-corner[^}]*text-transform:\s*uppercase/)
   })
 })
 
@@ -1279,9 +1366,20 @@ describe('group marker', () => {
     expect(fills.length).toBeGreaterThan(0)
     for (const value of fills) {
       expect(value, 'a fill').not.toMatch(/--group-line|--group-\d|--fg(?!-4)|-text\b|--accent/)
-      expect(value, 'a fill').toMatch(
-        /^(none|Canvas|CanvasText|var\(--(group-mark|group-mark-tint|group-mark-card|yours-tint|yours-ink|fg-4)\)|color-mix\(in srgb, var\(--fg-4\) \d+%, transparent\))$/,
-      )
+      expect(value, 'a fill').toMatch(/^(none|Canvas|CanvasText|var\(--(group-mark|group-mark-tint|group-mark-card|yours-tint|yours-ink|fg-4)\))$/)
+    }
+  })
+
+  it('draws ungrouped GroupMarker tiles at 3:1 or higher against every shell and canvas surface', () => {
+    const fill = paintedWith('src/app/GroupMarker.module.css', "[data-form='ungrouped'] .card {", 'fill')
+    expect(fill).toBe('--fg-4')
+    for (const [theme, block] of themes) {
+      const tile = parseColor(token(block, fill))
+      for (const ground of ['--bg', '--panel', '--raised'] as const) {
+        expect(contrastRatio(tile, parseColor(token(block, ground))), `${theme} ${fill} on ${ground}`).toBeGreaterThanOrEqual(3)
+      }
+      const selectedPanel = over(block, '--accent-tint', parseColor(token(block, '--panel')))
+      expect(contrastRatio(tile, selectedPanel), `${theme} ${fill} on selected panel`).toBeGreaterThanOrEqual(3)
     }
   })
 

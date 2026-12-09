@@ -56,7 +56,7 @@
 
 .segment[aria-selected='true'],
 .segment[aria-checked='true'] {
-  background: var(--active);
+  background: var(--accent-tint);
   color: var(--fg);
 }
 

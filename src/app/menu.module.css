@@ -44,7 +44,7 @@
 }
 
 .item[data-highlighted] {
-  background: var(--active);
+  background: var(--accent-tint);
 }
 
 .icon {

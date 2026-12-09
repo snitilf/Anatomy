@@ -33,7 +33,7 @@
 }
 
 [data-form='ungrouped'] .card {
-  fill: color-mix(in srgb, var(--fg-4) 55%, transparent);
+  fill: var(--fg-4);
 }
 
 /* The user's new parts: the dash and the color of the user's own cards on the map, and a plus. */
