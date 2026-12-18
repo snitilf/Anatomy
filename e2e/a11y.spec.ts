@@ -197,7 +197,6 @@ test.describe('focus in the panels after an action takes its row away', () => {
     const lost = { ...(layer.notes.at(-1) as Record<string, unknown>), id: 'note-lost0001', text: 'A second note with no part' }
     await seedFolder(page, text, { ...layer, notes: [...layer.notes, lost] })
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await showSidebar(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })

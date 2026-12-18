@@ -2,7 +2,6 @@ import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
 import { groupAreas } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
-import type { Reconnect } from '../layer/model'
 import { groupBand, groupNameRect } from './bands'
 import {
   LABEL_GROWTH,
@@ -37,12 +36,6 @@ import {
  * Where every line and label of the map goes. The feedback and the sidebar need it without a map, so it is apart from
  * `buildGraph.ts`, which turns it into what React Flow draws and loads with the map.
  */
-
-/**
- * The line of a connection whose ends the user moved, as the user wants it. Its original stays, dimmed, under its own
- * ID. A board ID cannot contain a colon, so the two never clash.
- */
-export const EDITED_PREFIX = 'edit:'
 
 export interface GroupBox {
   id: string
@@ -113,8 +106,6 @@ function frameOf(rects: readonly Rect[]): Rect {
   return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y }
 }
 
-export const editedId = (id: string) => `${EDITED_PREFIX}${id}`
-
 /** The side of a card that a point on its edge lies on. */
 function sideAt(card: Rect | undefined, p: Point | undefined): Side | undefined {
   if (!card || !p) return undefined
@@ -131,8 +122,8 @@ function sideAt(card: Rect | undefined, p: Point | undefined): Side | undefined 
  * did not move keeps its line, and its label keeps its place, as long as they are still clear of the moved cards and
  * every other label. Only the connections of moved cards, and those that a moved card now covers, are solved again.
  */
-export function computeGeometry(board: Board, rects: Readonly<Record<string, Rect>>, previous?: Geometry, reconnects: readonly Reconnect[] = []): Geometry {
-  const steps = geometrySteps(board, rects, previous, reconnects)
+export function computeGeometry(board: Board, rects: Readonly<Record<string, Rect>>, previous?: Geometry): Geometry {
+  const steps = geometrySteps(board, rects, previous)
   for (;;) {
     const step = steps.next()
     if (step.done) return step.value
@@ -143,12 +134,7 @@ export function computeGeometry(board: Board, rects: Readonly<Record<string, Rec
  * The same solve as `computeGeometry`, in steps. It yields after each line is routed and after each label is placed,
  * so a caller can spread the work over several frames. Run to the end it returns exactly what `computeGeometry` returns.
  */
-export function* geometrySteps(
-  board: Board,
-  rects: Readonly<Record<string, Rect>>,
-  previous?: Geometry,
-  reconnects: readonly Reconnect[] = [],
-): Generator<void, Geometry, void> {
+export function* geometrySteps(board: Board, rects: Readonly<Record<string, Rect>>, previous?: Geometry): Generator<void, Geometry, void> {
   const boxOf = new Map<string, Rect>(Object.entries(rects))
   const boxes = [...boxOf.values()]
   const groups = groupBounds(board, rects)
@@ -164,22 +150,12 @@ export function* geometrySteps(
     return out
   }
   const obstacles = new Obstacles(boxes, groups)
-  const editOf = new Map(reconnects.map((e) => [e.relationshipId, e]))
   const ends: EdgeEnds[] = []
   const texts = new Map<string, string>()
   for (const r of board.relationships) {
     ends.push(r)
     // The question mark icon on an unknown connection is wider than the character, so the width is measured with two.
-    const text = r.kind === 'unknown' ? `?? ${r.label}` : r.label
-    const edit = editOf.get(r.id)
-    const from = edit?.from ?? r.from
-    const to = edit?.to ?? r.to
-    if (edit && from !== to && boxOf.has(from) && boxOf.has(to)) {
-      // The label moves with the line the user drew. The original keeps its line only.
-      ends.push({ id: editedId(r.id), from, to })
-      texts.set(editedId(r.id), text)
-      texts.set(r.id, '')
-    } else texts.set(r.id, text)
+    texts.set(r.id, r.kind === 'unknown' ? `?? ${r.label}` : r.label)
   }
 
   // The cards that moved since the lines were last solved.
@@ -378,11 +354,10 @@ export function* geometrySteps(
 }
 
 /**
- * The scales at which each shown label has no room, from `stepsWithoutRoom`. Labels held back or with no words have none, and
- * neither has the original of a line whose end the user moved: the map draws its label on the moved line.
+ * The scales at which each shown label has no room, from `stepsWithoutRoom`. Labels held back or with no words have none.
  */
 function noRoomOf(edges: ReadonlyMap<string, EdgeShape>, cards: readonly Rect[], groups: readonly GroupBox[]): Map<string, string> {
-  const shown = [...edges.values()].filter((e) => !e.labelHidden && e.labelWidth > 0 && !edges.has(editedId(e.id)))
+  const shown = [...edges.values()].filter((e) => !e.labelHidden && e.labelWidth > 0)
   const steps = stepsWithoutRoom(
     shown.map((e) => ({ x: e.labelX, y: e.labelY, width: e.labelWidth, lines: e.labelLines })),
     cards,

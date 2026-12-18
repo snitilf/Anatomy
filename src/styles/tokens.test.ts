@@ -464,8 +464,8 @@ describe('contrast matrix', () => {
   describe('faded line labels', () => {
     // A faded label keeps its cutout and steps back only by the color of its words: the label ink at `--faded-label`
     // over the cutout. The cutout is the map color with the group areas under the label painted again on it,
-    // so it is the ground, one group wash, or two overlapping ones. `--yours-text` fades the same way while a sidebar row is pointed at.
-    const inks = ['--fg-2', '--yours-text'] as const
+    // so it is the ground, one group wash, or two overlapping ones.
+    const inks = ['--fg-2'] as const
     const grounds = (block: Record<string, string>): Array<[string, Rgba]> => [['--bg', parseColor(token(block, '--bg'))], ...areas(block)]
 
     function faded(block: Record<string, string>, ink: string, under: Rgba): Rgba {
@@ -517,7 +517,6 @@ describe('contrast matrix', () => {
       }
       const emphasis = readFileSync(resolve(process.cwd(), 'src/canvas/emphasis.ts'), 'utf8')
       expect(emphasis).toContain('color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent);')
-      expect(emphasis).toContain('color: color-mix(in srgb, var(--yours-text) var(--faded-label), transparent);')
     })
   })
 
@@ -1073,10 +1072,8 @@ describe('lit line ink', () => {
     expect(readSource('src/canvas/RelationshipEdge.tsx')).not.toContain("'var(--line-strong)'")
   })
 
-  it('draws the words of a selected line in the text color, and of a moved one in the color of the user', () => {
-    const file = 'src/canvas/RelationshipEdge.module.css'
-    expect(paintedWith(file, '.pill[data-selected] {', 'color')).toBe('--fg')
-    expect(paintedWith(file, '.pill[data-edited][data-selected] {', 'color')).toBe('--yours-text')
+  it('draws the words of a selected line in the text color', () => {
+    expect(paintedWith('src/canvas/RelationshipEdge.module.css', '.pill[data-selected] {', 'color')).toBe('--fg')
   })
 
   it('passes the ink of a line as a token name in the custom property --lit, never a hex or a style element per line', () => {

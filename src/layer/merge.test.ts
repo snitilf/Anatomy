@@ -31,15 +31,8 @@ const item = {
     note: text,
     createdAt: T0,
   }),
-  /** A reconnect holds no text, so the text is the name of the part it now starts at. */
-  reconnect: (text: string, n = 1): Layer['reconnects'][number] => ({
-    id: `edit-item${n}aa`,
-    relationshipId: `line-${n}`,
-    from: text,
-    createdAt: T0,
-  }),
 }
-const LISTS = { note: 'notes', mark: 'marks', reconnect: 'reconnects' } as const
+const LISTS = { note: 'notes', mark: 'marks' } as const
 const TYPES = Object.keys(LISTS) as UserItemType[]
 
 /** A user item as the layer keeps it, with the text in the field that carries it. */
@@ -202,39 +195,6 @@ describe('an item that both sides hold', () => {
   it('is not reported while one copy of it is in the result', () => {
     expect(merge(both, live(v), both)).toEqual({ ok: true, layer: live(v), keepsTheirs: true })
     expect(merge(live(v, v), live(v), live(v, v))).toEqual({ ok: true, layer: live(v), keepsTheirs: true })
-  })
-})
-
-describe('reconnects', () => {
-  const at = (n: number, line: string, from: string) => ({ ...item.reconnect(from, n), relationshipId: line })
-  const lines = (...reconnects: Layer['reconnects']) => layer({ reconnects })
-
-  it('match by the connection, so one connection never has two', () => {
-    const mine = lines(at(1, 'x', 'mine'))
-    const theirs = lines(at(2, 'x', 'theirs'), at(3, 'y', 'theirs'))
-    expect(merge(undefined, mine, theirs)).toEqual({ ok: true, layer: lines(at(1, 'x', 'mine'), at(3, 'y', 'theirs')), keepsTheirs: false })
-    expect(merge(lines(at(4, 'x', 'base')), mine, theirs)).toMatchObject({
-      layer: { reconnects: [at(1, 'x', 'mine'), at(3, 'y', 'theirs')] },
-      keepsTheirs: false,
-    })
-  })
-
-  it('take one that replaced another one on the same connection', () => {
-    const base = lines(at(1, 'x', 'base'))
-    const next = lines(at(2, 'x', 'next'))
-    expect(merge(base, next, base)).toEqual({ ok: true, layer: next, keepsTheirs: true })
-    expect(merge(base, base, next)).toEqual({ ok: true, layer: next, keepsTheirs: true })
-    expect(merge(base, next, lines())).toEqual({ ok: true, layer: next, keepsTheirs: true })
-  })
-
-  it('keep the archived one of mine next to a new one of theirs', () => {
-    const old = at(1, 'x', 'old')
-    const filed = layer({ archive: [entry({ type: 'reconnect', item: old })] })
-    expect(merge(lines(old), filed, lines(at(2, 'x', 'new')))).toEqual({
-      ok: true,
-      layer: { ...filed, reconnects: [at(2, 'x', 'new')] },
-      keepsTheirs: true,
-    })
   })
 })
 
@@ -481,7 +441,7 @@ describe('limits', () => {
     expect(mergeLayers(undefined, mine, layer({ notes: many(1, 't') }))).toEqual({ ok: false, reason: 'limit' })
   })
 
-  it.each(['marks', 'reconnects', 'archive', 'answers', 'kept', 'positions', 'sizes'] as const)('refuses too many %s', (field) => {
+  it.each(['marks', 'archive', 'answers', 'kept', 'positions', 'sizes'] as const)('refuses too many %s', (field) => {
     const limit = field === 'kept' ? LAYER_LIMITS.answers : LAYER_LIMITS[field]
     const side = (prefix: string, count: number): Layer => {
       const numbers = Array.from({ length: count }, (_, i) => i)
@@ -489,7 +449,6 @@ describe('limits', () => {
       const l = layer()
       for (const i of numbers) {
         if (field === 'marks') l.marks.push({ ...item.mark('a'), id: id('mark', i) })
-        if (field === 'reconnects') l.reconnects.push({ ...item.reconnect('a'), id: id('edit', i), relationshipId: id('line', i) })
         if (field === 'archive') l.archive.push({ type: 'note', item: { ...item.note('a'), id: id('note', i) }, response: response(), archivedAt: T0 })
         if (field === 'answers') l.answers.push({ id: id('note', i), response: response() })
         if (field === 'kept') l.kept.push(id('note', i))
@@ -515,7 +474,6 @@ describe('every field of the layer', () => {
     placed: { placed: { one: { x: 1, y: 2, width: 3, height: 4 } } },
     notes: { notes: [item.note('a')] },
     marks: { marks: [item.mark('a')] },
-    reconnects: { reconnects: [item.reconnect('a')] },
     archive: { archive: [entry(make('note', 'a', 2))] },
     answers: { answers: [{ id: 'note-item1aa', response: response() }] },
     kept: { kept: ['note-item1aa'] },
@@ -581,9 +539,8 @@ function edit(m: Maker, l: Layer, scope: Scope): Layer {
   const n = scope.numbers[m.pick(scope.numbers.length)] as number
   const id = make(type, 'x', n).item.id
   const list = userItemsOf(l).filter((x) => x.type === type)
-  // A new reconnect on a connection has another ID, so it is found by the start of the ID.
-  const at = list.findIndex((x) => x.item.id.startsWith(id))
-  const filed = l.archive.findIndex((e) => e.item.id.startsWith(id))
+  const at = list.findIndex((x) => x.item.id === id)
+  const filed = l.archive.findIndex((e) => e.item.id === id)
   const fresh = (): UserItem => {
     const x = make(type, m.text(scope.side), n)
     if (x.type === 'note') x.item.updatedAt = time(m)
@@ -648,10 +605,7 @@ function edit(m: Maker, l: Layer, scope: Scope): Layer {
     const back = choice === 6 ? ({ type: was.type, item: was.item } as UserItem) : fresh()
     return withItems(unfiled(), type, [...list, back])
   }
-  const added = fresh()
-  // Each side gives a new reconnect an ID of its own, also on a connection that the other side moved too.
-  if (added.type === 'reconnect') added.item.id = `${id}${m.pick(3)}`
-  return withItems(l, type, [...list, added])
+  return withItems(l, type, [...list, fresh()])
 }
 
 function edits(m: Maker, l: Layer, scope: Scope, count: number): Layer {
@@ -711,8 +665,8 @@ function disjoint(seed: number) {
 
 /** A layer with its lists in a fixed order, as text. */
 function sorted(l: Layer): unknown {
-  const lists = [l.notes, l.marks, l.reconnects, l.archive, l.answers, l.kept]
-  const { notes: _n, marks: _m, reconnects: _r, archive: _a, answers: _s, kept: _k, ...rest } = l
+  const lists = [l.notes, l.marks, l.archive, l.answers, l.kept]
+  const { notes: _n, marks: _m, archive: _a, answers: _s, kept: _k, ...rest } = l
   return [rest, lists.map((list) => list.map((x) => JSON.stringify(x)).toSorted())]
 }
 
@@ -825,15 +779,6 @@ describe('generated layers', () => {
           if (!kept && !otherRemovedIt) throw new Error(`The merge lost ${x}`)
         }
       }
-    })
-  })
-
-  it('hold at most one reconnect for each connection', () => {
-    const lines = (l: Layer) => l.reconnects.map((r) => r.relationshipId)
-    const single = (l: Layer) => new Set(lines(l)).size === l.reconnects.length
-    eachSeed((seed) => {
-      const { base, mine, theirs } = at(seed)
-      if (single(mine) && single(theirs)) same(single(merge(base, mine, theirs).layer), true)
     })
   })
 

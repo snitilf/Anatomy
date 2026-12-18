@@ -1,17 +1,13 @@
 import { clsx } from 'clsx'
 import { MoveRight } from 'lucide-react'
 import { useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import rowsCss from '../app/rows.module.css'
-import { useAppStore } from '../app/store'
 import type { Board } from '../board/schema'
 import { frameConnection } from '../canvas/bundleFrame'
 import { bundleWords } from '../canvas/bundleWords'
 import { bundleGroups } from '../canvas/bundles'
 import { useCommands } from '../commands/context'
-import type { Layer } from '../layer/model'
 import { Heading, Prop, Props } from './bits'
-import { endsOf } from './flowRows'
 import { partName } from './names'
 import { usePanel } from './panelContext'
 import { spotProps } from './spotlight'
@@ -24,25 +20,21 @@ interface Row {
   to: string
 }
 
-function rowsOf(board: Board, layer: Layer | undefined, ids: readonly string[]): Row[] {
+function rowsOf(board: Board, ids: readonly string[]): Row[] {
   return ids.flatMap((id): Row[] => {
     const r = board.relationships.find((x) => x.id === id)
-    if (!r) return []
-    const now = endsOf(layer, r)
-    return [{ id, label: r.label, from: now.from, to: now.to }]
+    return r ? [{ id, label: r.label, from: r.from, to: r.to }] : []
   })
 }
 
 /** What the sidebar shows for a bundle: the pair, how many connections it holds, and each one as a row that opens it on the map. */
 export function BundleView({ board, a, b }: { board: Board; a: string; b: string }) {
-  const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const { choose } = usePanel()
   const { context } = useCommands()
-  const reconnects = layer?.reconnects
-  const pair = useMemo(() => bundleGroups(board, reconnects ?? []).find((p) => p.a === a && p.b === b), [board, reconnects, a, b])
+  const pair = useMemo(() => bundleGroups(board).find((p) => p.a === a && p.b === b), [board, a, b])
   if (!pair) return null
   const words = bundleWords(board, pair)
-  const rows = rowsOf(board, layer, pair.connectionIds)
+  const rows = rowsOf(board, pair.connectionIds)
   const name = (id: string) => partName(board, id) ?? id
   /** Opens the connection: selects it and frames it so its text reads. */
   const open = (row: Row) => {

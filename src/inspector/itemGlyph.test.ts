@@ -1,4 +1,4 @@
-import { Circle, CircleHelp, MessageSquare, Pen, Spline } from 'lucide-react'
+import { Circle, CircleHelp, MessageSquare, Pen } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import type { Mark } from '../layer/model'
 import { itemIcon } from './itemGlyph'
@@ -16,9 +16,5 @@ describe('the icon of an item in Yours and Review', () => {
   it('shows a speech square for a note and a question mark for a question', () => {
     expect(itemIcon({ type: 'note', item: { kind: 'note' } })).toBe(MessageSquare)
     expect(itemIcon({ type: 'note', item: { kind: 'question' } })).toBe(CircleHelp)
-  })
-
-  it('keeps the glyph of a moved end', () => {
-    expect(itemIcon({ type: 'reconnect', item: {} })).toBe(Spline)
   })
 })

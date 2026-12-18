@@ -11,17 +11,15 @@ import { useCommands } from '../commands/context'
 import { frontReviewCard, reviewRow } from '../commands/list'
 import type { Board } from '../board/schema'
 import type { BoardDiff } from '../layer/diff'
-import { type ArchiveEntry, type UserItem, type Layer, type Note, type Reconnect } from '../layer/model'
+import { type ArchiveEntry, type UserItem, type Layer, type Note } from '../layer/model'
 import { revisionSummary, summaryLine } from '../layer/revisionSummary'
 import { noteStatus } from '../layer/status'
 import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, reviewGroups, sameSelection, selectionOf } from '../notes/review'
 import { deletedToast } from '../notes/undoToast'
-import { StatusGlyph } from '../status/StatusGlyph'
 import { answerFor } from './answers'
 import { Group, SubHead } from './bits'
 import { itemIcon } from './itemGlyph'
 import { markTitle } from '../layer/markWords'
-import { partName } from './names'
 import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
 import notes from './notes.module.css'
 import { usePanel } from './panelContext'
@@ -29,17 +27,12 @@ import { spotOf, spotProps } from './spotlight'
 import styles from './view.module.css'
 
 /** The words of the user's item. */
-function itemWords(board: Board, previous: Board | undefined, entry: UserItem): string {
+function itemWords(entry: UserItem): string {
   switch (entry.type) {
     case 'note':
       return entry.item.text
     case 'mark':
       return markTitle(entry.item)
-    case 'reconnect':
-      return (
-        (board.relationships.find((r) => r.id === entry.item.relationshipId) ?? previous?.relationships.find((r) => r.id === entry.item.relationshipId))
-          ?.label ?? entry.item.relationshipId
-      )
   }
 }
 
@@ -49,16 +42,12 @@ function itemWords(board: Board, previous: Board | undefined, entry: UserItem): 
  * shape and place, not by color alone (see docs/adr/0007-design-tokens-and-no-color-only-meaning.md).
  */
 function ItemRow({
-  board,
-  previous,
   entry,
   live = true,
   reviewId,
   titleId,
   wrap = reviewId !== undefined,
 }: {
-  board: Board
-  previous: Board | undefined
   entry: UserItem
   live?: boolean
   reviewId?: string
@@ -74,7 +63,7 @@ function ItemRow({
       <span className={styles.rowMain}>
         {/* A card that waits for a decision shows the whole of what the user wrote. */}
         <span id={titleId} className={clsx(styles.rowTitle, wrap && styles.wraps)}>
-          {itemWords(board, previous, entry)}
+          {itemWords(entry)}
         </span>
       </span>
     </>
@@ -93,47 +82,17 @@ function ItemRow({
   )
 }
 
-/**
- * A moved connection, before and after: where the agent drew it, where the user asked for it, and whether this revision
- * has a connection between the parts the user asked for.
- */
-function ReconnectOutcome({ board, previous, reconnect }: { board: Board; previous: Board | undefined; reconnect: Reconnect }) {
-  const was = previous?.relationships.find((r) => r.id === reconnect.relationshipId) ?? board.relationships.find((r) => r.id === reconnect.relationshipId)
-  if (!was) return null
-  const name = (id: string) => partName(board, id) ?? (previous && partName(previous, id)) ?? id
-  const from = reconnect.from ?? was.from
-  const to = reconnect.to ?? was.to
-  const landed = board.relationships.some((r) => r.from === from && r.to === to)
-  return (
-    <div className={notes.state}>
-      <p className={notes.route}>
-        <s>
-          {name(was.from)} to {name(was.to)}
-        </s>
-        <ArrowRight className={styles.inlineArrow} size={12} strokeWidth={1.5} aria-hidden="true" />
-        <span className="sr-only"> asked for </span>
-        {name(from)} to {name(to)}
-      </p>
-      <p className={notes.stateLine} data-plain={!landed || undefined}>
-        {landed && <StatusGlyph state="adopted" withWord />}
-        <span>{landed ? `On the board in revision ${board.revision}.` : 'Not on the board.'}</span>
-      </p>
-    </div>
-  )
-}
-
 /** The quiet text actions under a card: Restore and Delete, Keep, Dismiss, and Reply. */
 const textAction = clsx(buttons.button, buttons.link, buttons.small, notes.textAction)
 
 /** An item that left the map, with the answer it left with, and the way back. */
-function ArchivedItem({ board, previous, entry, deletable = false }: { board: Board; previous: Board | undefined; entry: ArchiveEntry; deletable?: boolean }) {
+function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry: ArchiveEntry; deletable?: boolean }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const item = { type: entry.type, item: entry.item } as UserItem
   return (
     <li className={notes.feedItem}>
-      <ItemRow board={board} previous={previous} entry={item} live={false} />
-      {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} reconnect={entry.item} />}
+      <ItemRow entry={item} live={false} />
       <AgentAnswer board={board} answer={entry.response} />
       <div className={notes.feedActions}>
         <button type="button" className={textAction} onClick={() => dispatch({ type: 'archiveRestored', id: entry.item.id })}>
@@ -183,7 +142,7 @@ function TargetState({
  * One answer that waits for a decision: the user's words, the agent's answer, and the three ways to settle it.
  * Keep leaves both on the map, Dismiss archives them, and Reply writes a follow-up where the item lives.
  */
-function PendingItem({ board, previous, layer, entry }: { board: Board; previous: Board | undefined; layer: Layer; entry: UserItem }) {
+function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entry: UserItem }) {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const ui = useUiApi()
@@ -246,18 +205,12 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
     ui.setTab('details')
     // The view of the item comes up first; then the note field on it opens empty, as a question when it follows one up.
     // The Composer is not mounted while Review is in front, so no words of an earlier draft are in it to keep.
-    if (entry.type === 'note' || entry.type === 'reconnect')
-      requestAnimationFrame(() => ui.askComposer(entry.type === 'note' ? { kind: entry.item.kind } : undefined))
+    if (entry.type === 'note') requestAnimationFrame(() => ui.askComposer({ kind: entry.item.kind }))
   }
 
   return (
     <li className={notes.feedItem}>
-      {editingNote ? (
-        <NoteEditor note={entry.item} onClose={closeEditor} />
-      ) : (
-        <ItemRow board={board} previous={previous} entry={entry} reviewId={entry.item.id} titleId={titleId} />
-      )}
-      {entry.type === 'reconnect' && <ReconnectOutcome board={board} previous={previous} reconnect={entry.item} />}
+      {editingNote ? <NoteEditor note={entry.item} onClose={closeEditor} /> : <ItemRow entry={entry} reviewId={entry.item.id} titleId={titleId} />}
       <AgentAnswer board={board} answer={answer} />
       <TargetState board={board} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
       <div className={notes.feedActions}>
@@ -286,7 +239,7 @@ function PendingItem({ board, previous, layer, entry }: { board: Board; previous
   )
 }
 
-function Answers({ board, previous, layer }: { board: Board; previous: Board | undefined; layer: Layer }) {
+function Answers({ board, layer }: { board: Board; layer: Layer }) {
   const pending = pendingAnswers(layer)
   const adopted = adoptedNow(board, layer)
   if (pending.length + adopted.length === 0) return null
@@ -294,10 +247,10 @@ function Answers({ board, previous, layer }: { board: Board; previous: Board | u
     <Group name="answers" title="Answers" count={pending.length + adopted.length}>
       <ul className={notes.feed}>
         {pending.map((entry) => (
-          <PendingItem key={entry.item.id} board={board} previous={previous} layer={layer} entry={entry} />
+          <PendingItem key={entry.item.id} board={board} layer={layer} entry={entry} />
         ))}
         {adopted.map((entry) => (
-          <ArchivedItem key={entry.item.id} board={board} previous={previous} entry={entry} />
+          <ArchivedItem key={entry.item.id} board={board} entry={entry} />
         ))}
       </ul>
     </Group>
@@ -305,7 +258,7 @@ function Answers({ board, previous, layer }: { board: Board; previous: Board | u
 }
 
 /** Everything archived before this revision's answers: dismissed items and earlier adoptions. Closed, and restorable. */
-function Archive({ board, previous, layer }: { board: Board; previous: Board | undefined; layer: Layer }) {
+function Archive({ board, layer }: { board: Board; layer: Layer }) {
   const now = new Set(adoptedNow(board, layer))
   const older = layer.archive.filter((e) => !now.has(e)).reverse()
   if (older.length === 0) return null
@@ -313,7 +266,7 @@ function Archive({ board, previous, layer }: { board: Board; previous: Board | u
     <Group name="archive" title="Archive" count={older.length} defaultOpen={false}>
       <ul className={notes.feed}>
         {older.map((entry) => (
-          <ArchivedItem key={entry.item.id} board={board} previous={previous} entry={entry} deletable />
+          <ArchivedItem key={entry.item.id} board={board} entry={entry} deletable />
         ))}
       </ul>
     </Group>
@@ -430,7 +383,7 @@ export function Review() {
   return (
     <div className={styles.view}>
       <p className={styles.summary}>{line}</p>
-      <Answers board={board} previous={previous} layer={layer} />
+      <Answers board={board} layer={layer} />
       <NeedsRelinking board={board} needsRelinking={needsRelinking} />
       {outdated.length > 0 && (
         <Group name="outdated" title="Possibly outdated" count={outdated.length}>
@@ -442,7 +395,7 @@ export function Review() {
         </Group>
       )}
       {hasChanges(changes) && <Changes board={board} previous={previous} changes={changes} />}
-      <Archive board={board} previous={previous} layer={layer} />
+      <Archive board={board} layer={layer} />
     </div>
   )
 }

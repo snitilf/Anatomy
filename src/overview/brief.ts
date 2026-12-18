@@ -3,7 +3,6 @@ import { ITEM_LABEL } from '../app/labels'
 import { markerTarget, type MarkerTarget } from '../app/markerTarget'
 import type { Selection } from '../app/state'
 import type { Board } from '../board/schema'
-import { endsOf } from '../inspector/flowRows'
 import { shortDate } from '../inspector/names'
 import type { YoursRow as SidebarYoursRow } from '../inspector/yoursRows'
 import type { BoardDiff } from '../layer/diff'
@@ -291,8 +290,8 @@ export function briefBase(input: BriefInput): BriefBase {
   })
   const groups = flat.map(groupOf)
 
-  const ends = new Map(board.relationships.map((r) => [r.id, endsOf(layer, r)] as const))
-  const conns = connectionRows(board, layer)
+  const ends = new Map(board.relationships.map((r) => [r.id, r] as const))
+  const conns = connectionRows(board)
   const connections = conns.map((r): ConnItem => {
     const made: ConnItem = {
       key: r.key,
@@ -310,7 +309,7 @@ export function briefBase(input: BriefInput): BriefBase {
     return made
   })
 
-  const qs = questionGroups(board, layer)
+  const qs = questionGroups(board)
   const questionItem =
     (g: (typeof qs)[number]) =>
     (r: (typeof qs)[number]['rows'][number]): QuestionItem => {

@@ -11,14 +11,12 @@ import {
   confirmNote,
   deleteMark,
   deleteNote,
-  deleteReconnect,
   dropArchived,
   editNote,
   findItem,
   keepAnswer,
   moveCards,
   receiveAnswers,
-  reconnect,
   recordSent,
   relinkNote,
   resizeCard,
@@ -112,8 +110,6 @@ export type LayerAction =
   | { type: 'markAdded'; mark: Mark }
   | { type: 'markChanged'; id: string; mark: Mark }
   | { type: 'markDeleted'; id: string }
-  | { type: 'reconnected'; relationshipId: string; end: 'from' | 'to'; part: string; id: string; now: Date }
-  | { type: 'reconnectDeleted'; id: string }
   | { type: 'itemsArchived'; answers: readonly { id: string; response: Response }[]; now: Date }
   /** The user keeps an item with its answer: both stay, and the answer leaves the review. */
   | { type: 'answerKept'; id: string }
@@ -195,8 +191,6 @@ const EDITS: { [T in LayerAction['type']]: Edit<T> } = {
   markAdded: (l, b, a) => addMark(holdPlaces(l, b), a.mark),
   markChanged: (l, _b, a) => updateMark(l, a.id, () => a.mark),
   markDeleted: (l, _b, a) => deleteMark(l, a.id),
-  reconnected: (l, b, a) => reconnect(l, b, { relationshipId: a.relationshipId, end: a.end, part: a.part }, a.now, a.id).layer,
-  reconnectDeleted: (l, _b, a) => deleteReconnect(l, a.id),
   itemsArchived: (l, _b, a) => archiveItems(l, a.answers, a.now),
   answerKept: (l, _b, a) => keepAnswer(l, a.id),
   archiveRestored: (l, _b, a) => restoreArchived(l, a.id),
@@ -220,7 +214,7 @@ function selectionExists(board: Board, layer: Layer | undefined, selection: Sele
     case 'component':
       return board.components.some((c) => c.id === selection.id)
     case 'bundle':
-      return bundleGroups(board, layer?.reconnects ?? []).some((p) => p.a === selection.a && p.b === selection.b)
+      return bundleGroups(board).some((p) => p.a === selection.a && p.b === selection.b)
     case 'relationship':
       return board.relationships.some((r) => r.id === selection.id)
     case 'mark':

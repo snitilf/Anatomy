@@ -1,5 +1,4 @@
 import type { Board } from '../board/schema'
-import { editedId } from '../canvas/mapGeometry'
 import { KIND_STYLE } from '../canvas/kinds'
 import { contentBounds } from '../canvas/camera'
 import { measuringByTable, textWidth } from '../canvas/textMeasure'
@@ -25,7 +24,6 @@ export interface Palette {
   text2: string
   line: string
   yoursInk: string
-  yoursText: string
 }
 
 const MARGIN = 32
@@ -155,28 +153,22 @@ function draw(board: Board, layer: Layer, p: Palette): string {
   const lines: string[] = []
   const labels: string[] = []
   const names = new Map(board.components.map((c) => [c.id, c.label] as const))
-  const drawLine = (
-    shape: NonNullable<ReturnType<typeof geometry.edges.get>>,
-    how: { dash: string; width: number },
-    ink: string,
-    text: string,
-    ends: string,
-  ) => {
+  const drawLine = (shape: NonNullable<ReturnType<typeof geometry.edges.get>>, how: { dash: string; width: number }, text: string, ends: string) => {
     const round = how.dash.startsWith('1.5')
     lines.push(
       el(
         'g',
-        { class: 'line', 'data-ink': ink === p.yoursInk ? 'yours' : undefined },
+        { class: 'line' },
         el('title', {}, esc(text === '' ? ends : `${ends}: ${text}`)) +
           el('path', {
             d: shape.path,
             fill: 'none',
-            stroke: ink,
+            stroke: p.line,
             'stroke-width': how.width,
             'stroke-dasharray': how.dash || undefined,
             'stroke-linecap': round ? 'round' : 'butt',
           }) +
-          head(shape.points, ink),
+          head(shape.points, p.line),
       ),
     )
     const xs = shape.points.map((q) => q.x)
@@ -198,28 +190,14 @@ function draw(board: Board, layer: Layer, p: Palette): string {
       })
       return [el('rect', { ...box, fill: p.canvas }), ...wash]
     })
-    const said = words(rows, { x: shape.labelX, top, lineHeight: 16, size: 12, fill: ink === p.yoursInk ? p.yoursText : p.text2, anchor: 'middle' })
+    const said = words(rows, { x: shape.labelX, top, lineHeight: 16, size: 12, fill: p.text2, anchor: 'middle' })
     labels.push(el('g', { class: 'label' }, cutouts.join('') + said))
     routes.push({ x: shape.labelX - shape.labelWidth / 2, y: top, width: shape.labelWidth, height: rows.length * 16 })
   }
   for (const r of board.relationships) {
-    const moved = geometry.edges.get(editedId(r.id))
-    const shape = moved ?? geometry.edges.get(r.id)
-    const was = moved ? geometry.edges.get(r.id) : undefined
-    if (was)
-      lines.push(
-        el('path', {
-          class: 'ghost',
-          d: was.path,
-          fill: 'none',
-          stroke: p.line,
-          'stroke-width': KIND_STYLE[r.kind].width,
-          'stroke-dasharray': KIND_STYLE[r.kind].dash || undefined,
-          opacity: 0.6,
-        }),
-      )
-    const ends = `${names.get(moved ? (layer.reconnects.find((e) => e.relationshipId === r.id)?.from ?? r.from) : r.from) ?? r.from} to ${names.get(moved ? (layer.reconnects.find((e) => e.relationshipId === r.id)?.to ?? r.to) : r.to) ?? r.to}`
-    if (shape) drawLine(shape, KIND_STYLE[r.kind], moved ? p.yoursInk : p.line, r.kind === 'unknown' ? `? ${r.label}` : r.label, ends)
+    const shape = geometry.edges.get(r.id)
+    const ends = `${names.get(r.from) ?? r.from} to ${names.get(r.to) ?? r.to}`
+    if (shape) drawLine(shape, KIND_STYLE[r.kind], r.kind === 'unknown' ? `? ${r.label}` : r.label, ends)
   }
   const card = (label: string, summary: string, size: { width: number; height: number }, at: Point, edge: Attrs, lead: Attrs) => {
     const inner = size.width - CARD_TEXT.padX * 2

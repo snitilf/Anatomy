@@ -160,9 +160,9 @@ describe('a full folder lets the oldest copy go only when newer copies of its bo
   })
 
   it('reads every field of a layer that Anatomy writes', () => {
-    // Version 2 also held links and proposals.
-    expect(new Set(LAYER_KEYS)).toEqual(new Set([...Object.keys(layerSchema.shape), 'links', 'proposals']))
-    const full = layer({ links: [], proposals: [], placed: {}, sent: { at: 'a' }, reviewed: { revision: 1 }, laidOut: 'one' })
+    // Version 2 also held links, proposals and moved ends.
+    expect(new Set(LAYER_KEYS)).toEqual(new Set([...Object.keys(layerSchema.shape), 'links', 'proposals', 'reconnects']))
+    const full = layer({ links: [], proposals: [], reconnects: [], placed: {}, sent: { at: 'a' }, reviewed: { revision: 1 }, laidOut: 'one' })
     expect(Object.keys(JSON.parse(full) as object).toSorted()).toEqual([...LAYER_KEYS].toSorted())
     expect(workIn(full)).toBeDefined()
     expect(goes(full, full)).toBe(true)

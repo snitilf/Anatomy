@@ -16,7 +16,7 @@ const PROMPT =
 interface FeedbackFile {
   id: string
   baseRevision: number
-  items: { id: string; type: string; text?: string; connection?: { id: string }; now?: { to: { id: string } }; encloses?: { id: string }[] }[]
+  items: { id: string; type: string; text?: string; about?: { id: string }; encloses?: { id: string }[] }[]
   withdrawn: string[]
 }
 
@@ -89,7 +89,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(page.locator('[data-mark]')).toHaveCount(1)
   await page.keyboard.press('Escape')
 
-  // Move the end of a connection onto another part.
+  // A note on a connection, which asks for its end to move to another part.
   const line = await page.evaluate(() => {
     const map = document.querySelector('.react-flow')?.getBoundingClientRect()
     const label = [...document.querySelectorAll<HTMLElement>('[data-label][data-edge]')].find((l) => {
@@ -100,29 +100,24 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   })
   if (!line) throw new Error('no connection label in view')
   await page.locator(`[data-label][data-edge="${line.id}"]`).click()
-  const end = (await page.locator('[data-end="to"] circle').first().boundingBox())!
-  const other = (await cards(page)).find(
-    (c) => !line.ends.includes(c.id) && c.x > map.x && c.x + c.width < map.x + map.width - 20 && c.y + c.height < map.y + map.height - 100,
-  )
+  const other = (await cards(page)).find((c) => !line.ends.includes(c.id))
   if (!other) throw new Error('no free card')
-  await dragLine(page, { x: end.x + end.width / 2, y: end.y + end.height / 2 }, { x: other.x + other.width / 2, y: other.y + other.height / 2 }, 16)
-  await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toBeVisible()
+  await addNote(page, 'Note', 'Point this connection at another part.')
   await page.keyboard.press('Escape')
 
   // The button counts what is new, and the popover lists it.
   await expect(sendButton(page)).toHaveAccessibleName('Send to agent, 3 new')
   await page.keyboard.press('ControlOrMeta+Enter')
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await expect(popover.getByRole('listitem')).toHaveText([/Questions\s*1/, /Moved connections\s*1/, /Drawings\s*1/])
+  await expect(popover.getByRole('listitem')).toHaveText([/Notes\s*1/, /Questions\s*1/, /Drawings\s*1/])
   await popover.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(popover.getByText('Sent 3 items')).toBeVisible()
   await expect(popover.getByText('Prompt copied. Paste it to your agent.')).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(PROMPT)
   const first = await feedback(page)
-  expect(first.items.map((i) => i.type).sort()).toEqual(['question', 'reconnect', 'shape'])
-  const reconnect = first.items.find((i) => i.type === 'reconnect')!
-  expect(reconnect.connection?.id).toBe(line.id)
-  expect(reconnect.now?.to.id).toBe(other.id)
+  expect(first.items.map((i) => i.type).sort()).toEqual(['note', 'question', 'shape'])
+  const move = first.items.find((i) => i.type === 'note')!
+  expect(move.about?.id).toBe(line.id)
   expect(first.items.find((i) => i.type === 'shape')?.encloses?.map((x) => x.id)).toEqual(expect.arrayContaining([a.id, b.id]))
   expect(await standInFileText(page, 'README.md')).toContain('`feedback-format`')
   // The topic the README points to for feedback is a file next to it, and the script prints the same text.
@@ -148,7 +143,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(popover.getByText('Sent 4 items')).toBeVisible()
   const second = await feedback(page)
   expect(second.id).not.toBe(first.id)
-  expect(second.items.map((i) => i.id).sort()).toEqual([...first.items.map((i) => i.id), second.items.find((i) => i.type === 'note')!.id].sort())
+  expect(second.items.map((i) => i.id).sort()).toEqual(
+    [...first.items.map((i) => i.id), second.items.find((i) => i.text === 'The redirect should be cached.')!.id].sort(),
+  )
   await page.keyboard.press('Escape')
 
   // The agent writes revision 2: it moves the connection, answers the question, and declines the circle.
@@ -160,7 +157,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   next.responses = {
     respondsTo: second.id,
     items: [
-      { feedbackId: reconnect.id, status: 'adopted', text: 'The call goes there now.', changed: [line.id] },
+      { feedbackId: move.id, status: 'adopted', text: 'The call goes there now.', changed: [line.id] },
       { feedbackId: question.id, status: 'answered', text: 'In the link store.', changed: [] },
       { feedbackId: shape.id, status: 'declined', text: 'They are separate on purpose.', changed: [] },
     ],
@@ -174,25 +171,25 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
     /^\.anatomy\/board\.json: valid, revision 2, 2 warnings\nresponses\.items: Feedback item "[a-z0-9-]+" has no answer\.\nrelationships: \d+ connections have no explanation: .*\n$/,
   )
 
-  // The poll picks it up. The adopted move leaves the map, and the agent's own line now has the new end.
+  // The poll picks it up, and the agent's line now has the new end.
   await expect(page.getByRole('complementary').getByText('Revision', { exact: true }).locator('xpath=following-sibling::dd')).toHaveText('2', {
     timeout: 15_000,
   })
-  await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toHaveCount(0)
   await expect(page.locator(`[data-label][data-edge="${line.id}"]`)).toHaveAttribute('data-ends', `${line.ends[0]} ${other.id}`)
 
   // Nothing in the panel moved when the review became available.
   await expect(page.getByRole('tab', { name: /^Review/ })).toBeEnabled()
   expect(await panelTop()).toBe(scrollTopBefore)
 
-  // Review shows each answer, and the moved connection before and after.
+  // Review shows each answer.
   await page.getByRole('tab', { name: /^Review/ }).click()
   const review = page.getByRole('complementary')
   const answers = review.getByRole('region', { name: 'Answers' })
   await expect(answers.getByText('In the link store.')).toBeVisible()
   await expect(answers.getByText('They are separate on purpose.')).toBeVisible()
   await expect(answers.getByText('The call goes there now.')).toBeVisible()
-  await expect(answers.getByText('On the board in revision 2.')).toBeVisible()
+  const adopted = answers.getByRole('listitem').filter({ hasText: 'The call goes there now.' })
+  await expect(adopted.getByText('Adopted', { exact: true })).toBeVisible()
 
   // Dismiss the declined circle: it leaves the map and waits in the archive.
   const declined = answers.getByRole('listitem').filter({ hasText: 'They are separate on purpose.' })

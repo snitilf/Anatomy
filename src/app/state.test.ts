@@ -225,15 +225,12 @@ describe('reducer: undo and redo', () => {
   it('undoes every kind of layer change', () => {
     const board = refundBoard()
     const [a] = board.components
-    const rel = board.relationships[0]!
-    const other = board.components.find((c) => c.id !== rel.from && c.id !== rel.to)!
     const actions: Action[] = [
       { type: 'noteAdded', kind: 'note', text: 'Hi', target: { type: 'board' }, id: 'note-aaaaaa', now },
       { type: 'noteEdited', id: 'note-aaaaaa', text: 'Hello', now },
       { type: 'cardResized', id: a!.id, size: { width: 300, height: 200 } },
       { type: 'markAdded', mark: box },
       { type: 'markChanged', id: box.id, mark: { ...box, x: 40 } },
-      { type: 'reconnected', relationshipId: rel.id, end: 'to', part: other.id, id: 'edit-aaaaaa', now },
       {
         type: 'itemsArchived',
         answers: [{ id: 'note-aaaaaa', response: { respondsTo: 'feedback-aaaaaa', status: 'answered', text: 'Yes.', changed: [] } }],

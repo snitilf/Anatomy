@@ -40,13 +40,6 @@ export type FeedbackItem =
       /** Set when the board changed under the note since it was written. */
       status?: 'possibly-outdated' | 'needs-relinking'
     }
-  | {
-      id: string
-      type: 'reconnect'
-      connection: { id: string; label: string; kind: string }
-      was: { from: PartRef | MissingRef; to: PartRef | MissingRef }
-      now: { from: PartRef | MissingRef; to: PartRef | MissingRef }
-    }
   | { id: string; type: 'drawing'; note?: string; encloses: Ref[]; touches: Ref[] }
   | { id: string; type: 'shape'; shape: 'ellipse'; note?: string; encloses: Ref[]; touches: Ref[] }
 
@@ -64,8 +57,5 @@ export interface Feedback {
   withdrawn: string[]
 }
 
-/**
- * Why an item stayed out of the feedback. `touches-nothing` is a drawing or a circle with no note that goes around and touches
- * nothing. `connection-gone` is a moved connection whose connection left the board.
- */
-export type SkipReason = 'touches-nothing' | 'connection-gone'
+/** Why an item stayed out of the feedback. `touches-nothing` is a drawing or a circle with no note that goes around and touches nothing. */
+export type SkipReason = 'touches-nothing'

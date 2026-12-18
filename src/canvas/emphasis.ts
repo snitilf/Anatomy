@@ -9,8 +9,7 @@ export function stepBackRules(keep: string): string {
   // Lines fade by opacity. A label keeps its cutout, so only its words step back, by color, the same way as a faded label.
   // A line already stepped back by a selection stays where the spotlight put it.
   return `[data-hover-scope] g[data-ends]:not(${keep}):not([data-faded]) { opacity: var(--fade-line); }
-[data-hover-scope] [data-label][data-ends]:not(${keep}):not(:hover):not([data-selected]) { color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent); }
-[data-hover-scope] [data-label][data-ends][data-edited]:not(${keep}):not(:hover):not([data-selected]) { color: color-mix(in srgb, var(--yours-text) var(--faded-label), transparent); }`
+[data-hover-scope] [data-label][data-ends]:not(${keep}):not(:hover):not([data-selected]) { color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent); }`
 }
 
 /** What a row in the sidebar points at on the map: parts by id, and lines by their edge id. */
@@ -20,12 +19,6 @@ export interface Spot {
   /** Group areas, by the id of their node (`group:<id>`), which take the wash of a hovered area in the far view. */
   groups?: readonly string[]
 }
-
-/** A reconnected connection is drawn under its edited id, so a row for it names both. */
-const EDITED = 'edit:'
-
-/** The edge ids a row may mean. */
-const edgeIds = (edges: readonly string[]) => edges.flatMap((id) => (id.startsWith(EDITED) ? [id] : [id, `${EDITED}${id}`]))
 
 /** One selector for every edge of a row, with `scope` before each and `after` behind each. */
 const each = (ids: readonly string[], scope: string, tag: string, after = '') =>
@@ -46,8 +39,7 @@ function groupRules(groups: readonly string[]): string {
   return `${areas.join(',\n')} { background: color-mix(in srgb, var(--group-ink) var(--wash-share-2), transparent); border-color: var(--border-strong); }`
 }
 
-function edgeRules(edges: readonly string[]): string {
-  const ids = edgeIds(edges)
+function edgeRules(ids: readonly string[]): string {
   const keep = ids.map((id) => `[data-edge="${CSS.escape(id)}"]`).join(',')
   const far = '[data-hover-scope][data-far]'
   const quiet = '[data-hover-scope][data-labels="quiet"]'

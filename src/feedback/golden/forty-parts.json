@@ -55,6 +55,25 @@
         }
       },
       {
+        "id": "edit-moved01",
+        "type": "note",
+        "text": "Move the end of this connection from Component number 3 label to Component number 1 label.",
+        "about": {
+          "type": "relationship",
+          "id": "r-1",
+          "label": "step 2 output",
+          "from": "c-2",
+          "to": "c-3"
+        },
+        "snapshot": {
+          "type": "relationship",
+          "label": "step 2 output",
+          "kind": "sends-data-to",
+          "from": "Component number 2 label",
+          "to": "Component number 3 label"
+        }
+      },
+      {
         "id": "mark-ring01",
         "type": "shape",
         "shape": "ellipse",
@@ -171,6 +190,13 @@
           },
           {
             "type": "relationship",
+            "id": "r-34",
+            "label": "step 35 output",
+            "from": "c-35",
+            "to": "c-36"
+          },
+          {
+            "type": "relationship",
             "id": "x-9",
             "label": "skip 9",
             "from": "c-10",
@@ -199,13 +225,6 @@
             "type": "component",
             "id": "c-29",
             "label": "Component number 29 label"
-          },
-          {
-            "type": "relationship",
-            "id": "r-0",
-            "label": "step 1 output",
-            "from": "c-1",
-            "to": "c-2"
           },
           {
             "type": "relationship",
@@ -255,13 +274,6 @@
             "label": "step 28 output",
             "from": "c-28",
             "to": "c-29"
-          },
-          {
-            "type": "relationship",
-            "id": "r-34",
-            "label": "step 35 output",
-            "from": "c-35",
-            "to": "c-36"
           },
           {
             "type": "relationship",
@@ -336,39 +348,6 @@
         "note": "Nothing here.",
         "encloses": [],
         "touches": []
-      },
-      {
-        "id": "edit-moved1",
-        "type": "reconnect",
-        "connection": {
-          "id": "r-0",
-          "label": "step 1 output",
-          "kind": "calls"
-        },
-        "was": {
-          "from": {
-            "type": "component",
-            "id": "c-1",
-            "label": "Component number 1 label"
-          },
-          "to": {
-            "type": "component",
-            "id": "c-2",
-            "label": "Component number 2 label"
-          }
-        },
-        "now": {
-          "from": {
-            "type": "component",
-            "id": "c-1",
-            "label": "Component number 1 label"
-          },
-          "to": {
-            "type": "component",
-            "id": "c-3",
-            "label": "Component number 3 label"
-          }
-        }
       }
     ],
     "withdrawn": []
@@ -383,12 +362,12 @@
     "note-board1",
     "note-part01",
     "note-line01",
+    "edit-moved01",
     "mark-ring01",
     "mark-ring02",
     "mark-trace1",
     "mark-loop01",
-    "mark-ring03",
-    "edit-moved1"
+    "mark-ring03"
   ],
   "again": [],
   "sent": {
@@ -409,6 +388,10 @@
         "fingerprint": "07e7f2162522f3"
       },
       {
+        "id": "edit-moved01",
+        "fingerprint": "10a5ee02d99785"
+      },
+      {
         "id": "mark-ring01",
         "fingerprint": "099132d64bf20a"
       },
@@ -427,10 +410,6 @@
       {
         "id": "mark-ring03",
         "fingerprint": "01984ddf1aac3b"
-      },
-      {
-        "id": "edit-moved1",
-        "fingerprint": "1e2caadd4314f0"
       }
     ]
   }

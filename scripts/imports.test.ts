@@ -204,9 +204,9 @@ const MODULES: Record<Folder, Module> = {
     packages: ['@base-ui/react', '@xyflow/react', 'clsx', 'lucide-react', 'react', 'sonner', 'zustand'],
   },
   whiteboard: {
-    owns: 'The tool bar, the draw surface, the ink layer, and the handles that move line ends.',
+    owns: 'The tool bar, the draw surface, and the ink layer.',
     pure: false,
-    folders: ['app', 'board', 'commands', 'layer', 'layout'],
+    folders: ['app', 'commands', 'layer', 'layout'],
     packages: ['@xyflow/react', 'perfect-freehand', 'react'],
   },
   inspector: {

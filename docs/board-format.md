@@ -113,7 +113,7 @@ Boards without `responses` stay valid.
   "respondsTo": "feedback-k2m9x0q4z7ab",
   "items": [
     { "feedbackId": "note-a1b2c3d4e5f6", "status": "answered", "text": "The retry runs at most three times.", "changed": [] },
-    { "feedbackId": "edit-0p9o8i7u6y5t", "status": "adopted", "text": "Moved the call to the queue.", "changed": ["api-to-queue"] }
+    { "feedbackId": "note-0p9o8i7u6y5t", "status": "adopted", "text": "Moved the call to the queue.", "changed": ["api-to-queue"] }
   ]
 }
 ```
@@ -135,8 +135,7 @@ Anatomy treats each answer in one of three ways:
 - `adopted` with an empty `changed`, or with an ID that is missing: the item stays on the map with the answer next to it.
 - `declined` and `answered`: the item stays with the answer next to it until the user dismisses it.
 
-To adopt a moved connection, change `from` or `to` of the same relationship and keep its ID.
-To adopt a note that asks for a part or a connection, add it and list its new ID in `changed`.
+To adopt a note that asks for a change, make the change and list in `changed` what you added or changed.
 Anatomy sends an item with no answer again with the next feedback of the user.
 
 ### The feedback file
@@ -345,10 +344,10 @@ A patch is data: nothing in it is run, and a patch of more than 500 operations o
 [
   { "op": "test", "path": "/revision", "value": 3 },
   { "op": "replace", "path": "/components/payment/summary", "value": "Charges the card and retries twice.", "for": "note-a1b2c3d4e5f6" },
-  { "op": "add", "path": "/relationships", "value": { "id": "api-to-queue", "from": "api", "to": "queue", "kind": "sends-data-to", "label": "charge jobs", "source": { "kind": "agent-explanation" } }, "for": "edit-0p9o8i7u6y5t" },
+  { "op": "add", "path": "/relationships", "value": { "id": "api-to-queue", "from": "api", "to": "queue", "kind": "sends-data-to", "label": "charge jobs", "source": { "kind": "agent-explanation" } }, "for": "note-0p9o8i7u6y5t" },
   { "op": "remove", "path": "/relationships/api-to-payment" },
   { "op": "respond", "for": "note-a1b2c3d4e5f6", "status": "answered", "text": "It retries twice." },
-  { "op": "respond", "for": "edit-0p9o8i7u6y5t", "status": "adopted", "text": "The API now hands charges to the queue." }
+  { "op": "respond", "for": "note-0p9o8i7u6y5t", "status": "adopted", "text": "The API now hands charges to the queue." }
 ]
 ```
 

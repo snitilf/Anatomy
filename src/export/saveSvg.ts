@@ -38,7 +38,6 @@ const SOURCES: Record<Exclude<keyof Palette, 'font' | 'washes' | 'edges'>, strin
   text2: 'var(--fg-2)',
   line: 'var(--line)',
   yoursInk: 'var(--yours-ink)',
-  yoursText: 'var(--yours-text)',
 }
 
 /** The colors of the theme in use, resolved through the page, so the file looks like the map in either theme. */

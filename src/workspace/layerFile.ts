@@ -211,7 +211,6 @@ function settled(base: Layer, mine: Layer, tried: readonly { layer: Layer }[]): 
     ...base,
     notes: settledList((l) => l.notes),
     marks: settledList((l) => l.marks),
-    reconnects: settledList((l) => l.reconnects),
     archive: settledList((l) => l.archive),
     answers: settledList((l) => l.answers),
   }

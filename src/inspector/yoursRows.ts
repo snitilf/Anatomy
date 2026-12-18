@@ -50,17 +50,5 @@ export function yoursRows(board: Board, layer: Layer, skipped: ReadonlyMap<strin
     if (state === 'skipped' && reason) row.reason = SKIP_REASON_TEXT[reason]
     ;(state === 'skipped' ? out : rows).push(row)
   }
-  for (const e of layer.reconnects) {
-    const r = board.relationships.find((x) => x.id === e.relationshipId)
-    if (r)
-      rows.push({
-        key: e.id,
-        icon: itemIcon({ type: 'reconnect', item: e }),
-        text: r.label,
-        where: 'Moved connection',
-        state: itemState(board, layer, { type: 'reconnect', item: e }),
-        select: { type: 'relationship', id: r.id },
-      })
-  }
   return [...rows, ...out]
 }

@@ -36,10 +36,9 @@
     },
     {
       "id": "edit-f6a1b2c3d4e5",
-      "type": "reconnect",
-      "connection": { "id": "agent-reads-feedback", "label": "reads", "kind": "reads-from" },
-      "was": { "from": { "type": "component", "id": "agent", "label": "Your agent" }, "to": { "type": "component", "id": "feedback-file", "label": "Feedback file" } },
-      "now": { "from": { "type": "component", "id": "agent", "label": "Your agent" }, "to": { "type": "component", "id": "layer-file", "label": "Layer file" } }
+      "type": "note",
+      "text": "Move the end of this connection from Feedback file to Layer file.",
+      "about": { "type": "relationship", "id": "agent-reads-feedback", "label": "reads", "from": "agent", "to": "feedback-file" }
     },
     {
       "id": "mark-1b2c3d4e5f6a",

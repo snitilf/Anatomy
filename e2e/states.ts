@@ -114,7 +114,6 @@ export async function everyState(file = SHORTENER) {
     sizes: {},
     notes,
     marks: [],
-    reconnects: [],
     archive: [],
     answers,
     sent,

@@ -1,5 +1,4 @@
 import type { Board } from '../board/schema'
-import type { Reconnect } from '../layer/model'
 
 /** One connection, as far as bundling cares: where it goes. */
 export interface MapLine {
@@ -11,12 +10,6 @@ export interface MapLine {
 /** What a part belongs to in the far view: its group, or itself when it has none. */
 export const clusterOf = (board: Board): Map<string, string> =>
   new Map(board.components.map((c) => [c.id, c.group !== undefined && board.groups.some((g) => g.id === c.group) ? `group:${c.group}` : c.id]))
-
-/** Every connection of the board, with the ends the user moved to. */
-export function linesOf(board: Board, reconnects: readonly Reconnect[]): MapLine[] {
-  const edit = new Map(reconnects.map((e) => [e.relationshipId, e]))
-  return board.relationships.map((r) => ({ id: r.id, from: edit.get(r.id)?.from ?? r.from, to: edit.get(r.id)?.to ?? r.to }))
-}
 
 export interface Pair {
   /** The two ends, in order of name, so a pair is the same in either direction. An end is `group:<id>`, or the id of a part with no group. */
@@ -57,6 +50,6 @@ export function countPairs(clusters: ReadonlyMap<string, string>, connections: r
  * Which connections fall between which two groups, and how many. A part with no group is an end of its own. A
  * connection inside one group is left out. It uses no layout and no routing, so a list of the links between groups can share it.
  */
-export function bundleGroups(board: Board, reconnects: readonly Reconnect[] = []): Pair[] {
-  return countPairs(clusterOf(board), linesOf(board, reconnects))
+export function bundleGroups(board: Board): Pair[] {
+  return countPairs(clusterOf(board), board.relationships)
 }

@@ -16,9 +16,9 @@ describe('the solve memo', () => {
 
   it('builds again from scratch after the text sizes change, as the font refresh does', () => {
     text.scale = 1
-    const before = solve(board, rects, undefined, undefined)
+    const before = solve(board, rects, undefined)
     text.scale = 1.5
-    const after = solve(board, { ...rects }, undefined, undefined)
+    const after = solve(board, { ...rects }, undefined)
     expect(after).not.toBe(before)
     const widths = (g: typeof before) => [...g.edges.values()].map((e) => e.labelWidth)
     expect(widths(after)).not.toEqual(widths(before))
@@ -26,9 +26,9 @@ describe('the solve memo', () => {
 
   it('does not solve the same change twice when it builds on a previous solve', () => {
     text.scale = 1
-    const previous = solve(board, rects, undefined, undefined)
+    const previous = solve(board, rects, undefined)
     const next = { ...rects, [board.components[0]!.id]: { ...rects[board.components[0]!.id]!, width: 400 } }
-    const first = solve(board, next, previous, undefined)
-    expect(solve(board, { ...next }, previous, undefined)).toBe(first)
+    const first = solve(board, next, previous)
+    expect(solve(board, { ...next }, previous)).toBe(first)
   })
 })

@@ -18,8 +18,6 @@ export function selectionOf(entry: UserItem): Selection {
   switch (entry.type) {
     case 'note':
       return entry.item.target.type === 'board' ? { type: 'board' } : { type: entry.item.target.type, id: entry.item.target.id }
-    case 'reconnect':
-      return { type: 'relationship', id: entry.item.relationshipId }
     default:
       return { type: entry.type, id: entry.item.id }
   }

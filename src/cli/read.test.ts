@@ -116,7 +116,7 @@ describe('feedback', () => {
   it('describes every item type and shows the snapshot only when the target changed', () => {
     const result = run(['feedback'], { [BOARD]: exampleBoard, [FEEDBACK]: exampleFeedback })
     const out = result.stdout
-    for (const type of ['question', 'note', 'reconnect', 'drawing', 'shape']) expect(out, type).toMatch(new RegExp(`  ${type}  `))
+    for (const type of ['question', 'note', 'drawing', 'shape']) expect(out, type).toMatch(new RegExp(`  ${type}  `))
     expect(out).toContain('possibly-outdated')
     expect(out).toContain('needs-relinking')
     // The question has no status, so its snapshot is left out.

@@ -220,27 +220,12 @@ describe('the description a screen reader reads after a card', () => {
   it('ends the description with how many connections a card has and which way they run, the way the map draws them', () => {
     const board = refundBoard()
     const rects = placeCards(board, { positions: {}, sizes: {} })
-    const c = board.components[2]!.id
-    const rel = board.relationships[0]!
-    const reconnect = { id: 'edit:one', relationshipId: rel.id, to: c, createdAt: '2026-01-01T00:00:00.000Z' }
-    const { nodes } = assembleGraph(
-      board,
-      rects,
-      computeGeometry(board, rects, undefined, [reconnect]),
-      undefined,
-      undefined,
-      new Map(),
-      new GraphCache(),
-      undefined,
-      undefined,
-      [reconnect],
-    )
+    const { nodes } = assembleGraph(board, rects, computeGeometry(board, rects), undefined, undefined, new Map(), new GraphCache())
     const description = (id: string) =>
       (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
-    const ends = board.relationships.map((r) => (r.id === rel.id ? { from: r.from, to: c } : r))
     for (const id of board.components.map((x) => x.id)) {
-      const out = ends.filter((r) => r.from === id).length
-      const into = ends.filter((r) => r.to === id).length
+      const out = board.relationships.filter((r) => r.from === id).length
+      const into = board.relationships.filter((r) => r.to === id).length
       const all = out + into
       const noun = all === 1 ? 'connection' : 'connections'
       const words = description(id)
@@ -384,33 +369,6 @@ describe('card sizes', () => {
   })
 })
 
-describe('the user layer on the map', () => {
-  const board = refundBoard()
-  const iso = '2026-01-01T00:00:00.000Z'
-  const rects = placeCards(board, { positions: {}, sizes: {} })
-  const rel = board.relationships[0]!
-  const third = board.components.find((c) => c.id !== rel.from && c.id !== rel.to)!.id
-  const reconnect = { id: 'edit-abcdef', relationshipId: rel.id, to: third, createdAt: iso }
-
-  it('draws a moved connection where the user put it, with its original dimmed under it and its label on the new line', () => {
-    const geometry = computeGeometry(board, rects, undefined, [reconnect])
-    const moved = geometry.edges.get(`edit:${rel.id}`)
-    expect(moved).toMatchObject({ from: rel.from, to: third })
-    expect(moved!.labelWidth).toBeGreaterThan(0)
-    expect(geometry.edges.get(rel.id)!.labelWidth).toBe(0)
-    const { edges } = assembleGraph(board, rects, geometry, undefined, undefined, new Map(), new GraphCache(), undefined, undefined, [reconnect])
-    const edge = edges.find((e) => e.id === rel.id)!
-    expect(edge).toMatchObject({ source: rel.from, target: third, data: { edited: true, ghost: geometry.edges.get(rel.id)!.path, path: moved!.path } })
-  })
-
-  it('a later build keeps its lines, and drops the moved line once the edit is gone', () => {
-    const edited = computeGeometry(board, rects, undefined, [reconnect])
-    const back = computeGeometry(board, rects, edited, [])
-    expect(back.edges.has(`edit:${rel.id}`)).toBe(false)
-    expect(back.edges.get(rel.id)!.labelWidth).toBeGreaterThan(0)
-  })
-})
-
 describe('a kept line after another card moves', () => {
   it('meets its cards where a fresh build would put it, so a shared side is shared the same way', () => {
     const base = forty()
@@ -499,7 +457,6 @@ describe('the hue of a group area', () => {
 
 // Task C6: a lit line takes the hue of the group it leads to.
 describe('the ink of a lit line', () => {
-  const iso = '2026-01-01T00:00:00.000Z'
   /** Seven groups; part A in the first, part B in the third. Line 1 runs A to B, line 2 runs C to A. */
   function litBoard() {
     const board = structuredClone(anatomyBoard())
@@ -543,17 +500,6 @@ describe('the ink of a lit line', () => {
     const edge = draw(board, { type: 'component', id: a.id }).get(one.id)
     expect(litOf(edge)).toBe('var(--fg)')
     expect(markerOf(edge)).toBe('var(--fg)')
-  })
-
-  it('keeps the color of the user on a line the user reconnected, lit or not', () => {
-    const { board, a, one } = litBoard()
-    const rects = placeCards(board, { positions: {}, sizes: {} })
-    const elsewhere = board.components.find((c) => c.id !== one.from && c.id !== one.to)!.id
-    const reconnect = { id: 'edit-abcdef', relationshipId: one.id, to: elsewhere, createdAt: iso }
-    const geometry = computeGeometry(board, rects, undefined, [reconnect])
-    const selection = { type: 'component' as const, id: a.id }
-    const { edges } = assembleGraph(board, rects, geometry, selection, undefined, new Map(), new GraphCache(), undefined, undefined, [reconnect])
-    expect(litOf(edges.find((e) => e.id === one.id))).toBe('var(--yours-ink)')
   })
 
   it('takes the hue of the target for a selected connection', () => {

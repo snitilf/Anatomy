@@ -33,16 +33,6 @@
   color: var(--fg-3);
 }
 
-.was {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
 .what {
   /* The name is what you click and keeps its width; the label is what gives way first, down to 64px. */
   flex: 1 1 0;
@@ -67,9 +57,4 @@
   color: var(--fg-3);
   text-decoration: line-through;
   cursor: default;
-}
-
-/* An end the user moved has the old end struck through: the glyph is sky, the words stay as they are. */
-.row[data-yours] .arrow {
-  color: var(--yours);
 }

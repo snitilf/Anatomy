@@ -26,17 +26,15 @@ import type { Point, Rect, Size } from '../layout/geometry'
 import { settleMoves } from '../layout/groups'
 import { newId } from '../layer/edits'
 import type { Board } from '../board/schema'
-import type { Mark, Reconnect } from '../layer/model'
+import type { Mark } from '../layer/model'
 import { DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
-import { EndHandles, type EndHandle } from '../whiteboard/EndHandles'
-import { endDropAction, type Drop, type EndRef } from '../whiteboard/endDrop'
 import { markBounds, type Scene } from '../whiteboard/geometry'
 import { InkLayer } from '../whiteboard/InkLayer'
 import { Toolbar } from '../whiteboard/Toolbar'
 import { isDrawing, mapProps, ONE_USE_TOOLS } from '../whiteboard/tools'
 import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLines, type Event, type Interaction } from './interaction'
 import { onTextMeasured } from './textMeasure'
-import { assembleGraph, editedId, GraphCache, moveCard, type Geometry } from './buildGraph'
+import { assembleGraph, GraphCache, moveCard, type Geometry } from './buildGraph'
 import {
   boxInView,
   clampViewport,
@@ -73,7 +71,7 @@ import { bundleSelection } from '../app/state'
 import { onMid } from '../app/useMid'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
 import { bundleWords, type BundleWords } from './bundleWords'
-import { bundleGroups, linesOf } from './bundles'
+import { bundleGroups } from './bundles'
 import { useRouteBox } from './useRouteBox'
 import { sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
@@ -106,7 +104,6 @@ const ARIA_LABELS = {
 /** The map as it is drawn now. While a card moves, its lines are hidden. A full build follows the drop. */
 interface View {
   board: Board
-  reconnects: readonly Reconnect[] | undefined
   /** The stored positions and sizes this view was built from. */
   base: CardPlacement | undefined
   rects: Record<string, Rect>
@@ -121,18 +118,11 @@ const NO_PLACEMENT: CardPlacement = { positions: {}, sizes: {} }
 const placeAll = (board: Board, base: CardPlacement | undefined): Record<string, Rect> => placeCards(board, base ?? NO_PLACEMENT)
 
 /** A build with no previous geometry, from the cards where they are now: nothing in motion or unsaved moves. */
-const rebuildFromRects = (v: View): View => fullView(v.board, v.base, v.reconnects, v.rects, undefined, next(v.interaction, { type: 'rebuilt' }))
+const rebuildFromRects = (v: View): View => fullView(v.board, v.base, v.rects, undefined, next(v.interaction, { type: 'rebuilt' }))
 
 /** `previous` is the map of the same board. Lines that nothing has moved into keep their place. */
-function fullView(
-  board: Board,
-  base: CardPlacement | undefined,
-  reconnects: View['reconnects'],
-  rects = placeAll(board, base),
-  previous?: Geometry,
-  interaction: Interaction = IDLE,
-): View {
-  return { board, reconnects, base, rects, geometry: solve(board, rects, previous, reconnects), interaction }
+function fullView(board: Board, base: CardPlacement | undefined, rects = placeAll(board, base), previous?: Geometry, interaction: Interaction = IDLE): View {
+  return { board, base, rects, geometry: solve(board, rects, previous), interaction }
 }
 
 /** The cheap update for one card that moved or changed size: its lines are hidden and its group area follows. */
@@ -144,9 +134,9 @@ function changed(view: View, id: string, rect: Rect, event: Event): View {
   return { ...view, rects, geometry: moveCard(view.board, view.geometry, rects, id), interaction: next(view.interaction, event) }
 }
 
-/** Only cards that were already there moved or changed size, and nothing else about the lines changed. */
-function movedOnly(view: View, rects: Record<string, Rect>, reconnects: View['reconnects']): boolean {
-  if (view.interaction.stale || reconnects !== view.reconnects) return false
+/** Only cards that were already there moved or changed size. */
+function movedOnly(view: View, rects: Record<string, Rect>): boolean {
+  if (view.interaction.stale) return false
   const ids = Object.keys(rects)
   return ids.length === Object.keys(view.rects).length && ids.every((id) => view.rects[id] !== undefined)
 }
@@ -182,10 +172,10 @@ function keepMoving(view: View, rects: Record<string, Rect>): Record<string, Rec
 /** The map with the card in hand back where it was, or where another window put it meanwhile. */
 function putBack(view: View, { id, before }: Hold): View {
   const interaction = next(view.interaction, { type: 'escape' })
-  if (view.base === before.base && view.reconnects === before.reconnects) return { ...view, rects: before.rects, geometry: before.geometry, interaction }
+  if (view.base === before.base) return { ...view, rects: before.rects, geometry: before.geometry, interaction }
   const home = before.rects[id]
   const was = { ...view, interaction, rects: home ? { ...view.rects, [id]: home } : view.rects }
-  return fullView(view.board, view.base, view.reconnects, keepMoving(was, placeAll(view.board, view.base)), view.geometry, interaction)
+  return fullView(view.board, view.base, keepMoving(was, placeAll(view.board, view.base)), view.geometry, interaction)
 }
 
 /** How long one frame may spend on the build that follows a drop or a resize. */
@@ -201,7 +191,6 @@ function solveInSlices(view: View, reuse: boolean, bundles: boolean, done: (geom
     board: view.board,
     rects: view.rects,
     previous: reuse ? view.geometry : undefined,
-    reconnects: view.reconnects,
     bundles,
   })
   let frame = 0
@@ -272,27 +261,25 @@ const CROWDED_LINES = 20
 const CROWDED_RATIO = 1.5
 
 export function Canvas() {
-  const { board, positions, sizes, placed, notes, answers, kept, sent, marks, reconnects, selection, walkthrough, changes, previousBoard, cameIn } =
-    useAppStore(
-      useShallow((s) => ({
-        board: s.board,
-        positions: s.layer?.positions,
-        sizes: s.layer?.sizes,
-        placed: s.layer?.placed,
-        changes: s.changes,
-        previousBoard: s.previousBoard,
-        notes: s.layer?.notes,
-        answers: s.layer?.answers,
-        kept: s.layer?.kept,
-        sent: s.layer?.sent,
-        marks: s.layer?.marks,
-        reconnects: s.layer?.reconnects,
-        selection: s.selection,
-        walkthrough: s.walkthrough,
-        // The layer is what the work of another window made of it.
-        cameIn: s.layer !== undefined && s.layer === s.merged,
-      })),
-    )
+  const { board, positions, sizes, placed, notes, answers, kept, sent, marks, selection, walkthrough, changes, previousBoard, cameIn } = useAppStore(
+    useShallow((s) => ({
+      board: s.board,
+      positions: s.layer?.positions,
+      sizes: s.layer?.sizes,
+      placed: s.layer?.placed,
+      changes: s.changes,
+      previousBoard: s.previousBoard,
+      notes: s.layer?.notes,
+      answers: s.layer?.answers,
+      kept: s.layer?.kept,
+      sent: s.layer?.sent,
+      marks: s.layer?.marks,
+      selection: s.selection,
+      walkthrough: s.walkthrough,
+      // The layer is what the work of another window made of it.
+      cameIn: s.layer !== undefined && s.layer === s.merged,
+    })),
+  )
   const stored = useMemo(() => (positions && sizes ? { positions, sizes, placed } : undefined), [positions, sizes, placed])
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
@@ -300,31 +287,29 @@ export function Canvas() {
   const chosenTool = useUi((u) => u.tool)
   const spaceHand = useUi((u) => u.spaceHand)
   const tool = spaceHand ? 'hand' : chosenTool
-  const [view, setView] = useState<View | undefined>(() => (board ? fullView(board, stored, reconnects) : undefined))
-  // The map is rebuilt in full when the board changes. When positions, sizes, or moved connection ends change from
-  // outside the map, only the lines that changed are solved again.
+  const [view, setView] = useState<View | undefined>(() => (board ? fullView(board, stored) : undefined))
+  // The map is rebuilt in full when the board changes. When positions or sizes change from outside the map, only the
+  // lines that changed are solved again.
   // What the user is moving stays where it is when another window changes any of it.
   let shown = view
   if (board && (!view || view.board !== board)) {
-    shown = fullView(board, stored, reconnects)
+    shown = fullView(board, stored)
     setView(shown)
-  } else if (view && (stored !== view.base || reconnects !== view.reconnects)) {
+  } else if (view && stored !== view.base) {
     const moving = cameIn && isBusy(view.interaction)
     const laid = placeAll(view.board, stored)
     const rects = moving ? keepMoving(view, laid) : laid
-    shown =
-      sameRects(rects, view.rects) && reconnects === view.reconnects
-        ? { ...view, base: stored, interaction: next(view.interaction, { type: 'external', change: 'same' }) }
-        : movedOnly(view, rects, reconnects)
-          ? settling(view, stored, rects)
-          : fullView(
-              view.board,
-              stored,
-              reconnects,
-              rects,
-              reusesLines(view.interaction) ? view.geometry : undefined,
-              next(view.interaction, moving ? { type: 'external', change: 'moved' } : { type: 'rebuilt' }),
-            )
+    shown = sameRects(rects, view.rects)
+      ? { ...view, base: stored, interaction: next(view.interaction, { type: 'external', change: 'same' }) }
+      : movedOnly(view, rects)
+        ? settling(view, stored, rects)
+        : fullView(
+            view.board,
+            stored,
+            rects,
+            reusesLines(view.interaction) ? view.geometry : undefined,
+            next(view.interaction, moving ? { type: 'external', change: 'moved' } : { type: 'rebuilt' }),
+          )
     setView(shown)
   }
   // Text measured before its font faces loaded was sized with the fallback. When they are in, the map is built again, once.
@@ -559,10 +544,7 @@ export function Canvas() {
   const solved = shown?.geometry.solved
   // The lines of the far view run around the outside of the cards, so a fit that lands in the far view frames them too.
   // They are solved once for each layout and shared with the far layer below.
-  const bundlesFor = useCallback(
-    (rects: Readonly<Record<string, Rect>>): Bundle[] => (board ? sharedBundles(board, rects, bundleGroups(board, reconnects ?? [])) : []),
-    [board, reconnects],
-  )
+  const bundlesFor = useCallback((rects: Readonly<Record<string, Rect>>): Bundle[] => (board ? sharedBundles(board, rects, bundleGroups(board)) : []), [board])
   const routesBox = useCallback(
     () =>
       solved
@@ -828,8 +810,7 @@ export function Canvas() {
         if (s.type === 'bundle') return boundsOf([blockRect(shown, rectOf, s.a), blockRect(shown, rectOf, s.b)])
         if (s.type === 'relationship') {
           const r = shown.relationships.find((x) => x.id === s.id)
-          const moved = layer?.reconnects.find((x) => x.relationshipId === s.id)
-          return r && boundsOf([rectOf(moved?.from ?? r.from), rectOf(moved?.to ?? r.to)])
+          return r && boundsOf([rectOf(r.from), rectOf(r.to)])
         }
         const m = layer?.marks.find((x) => x.id === s.id)
         return m && markBounds(m)
@@ -952,31 +933,16 @@ export function Canvas() {
   const graph = useMemo(
     () =>
       board && rectsNow && geometryNow
-        ? assembleGraph(
-            board,
-            rectsNow,
-            geometryNow,
-            selection,
-            step?.lit,
-            noteCounts,
-            cache,
-            held,
-            pushed,
-            reconnects ?? [],
-            far,
-            noteStates,
-            revision,
-            arriving,
-          )
+        ? assembleGraph(board, rectsNow, geometryNow, selection, step?.lit, noteCounts, cache, held, pushed, far, noteStates, revision, arriving)
         : undefined,
-    [board, rectsNow, geometryNow, held, selection, step, noteCounts, noteStates, cache, pushed, reconnects, far, revision, arriving],
+    [board, rectsNow, geometryNow, held, selection, step, noteCounts, noteStates, cache, pushed, far, revision, arriving],
   )
 
-  // What drawings can touch: every card, and every connection's drawn line, where the user's moved line wins.
+  // What drawings can touch: every card, and every connection's drawn line.
   const scene = useMemo<Scene>(() => {
     const lines = new Map<string, readonly Point[]>()
     for (const r of board?.relationships ?? []) {
-      const shape = geometryNow?.edges.get(editedId(r.id)) ?? geometryNow?.edges.get(r.id)
+      const shape = geometryNow?.edges.get(r.id)
       if (shape) lines.set(r.id, shape.points)
     }
     return { rects: rectsNow ?? {}, lines }
@@ -1030,12 +996,12 @@ export function Canvas() {
   /** The parts a selected bundle's connections touch, lifted like a spotlighted card. One rule, so the map does not render again. */
   const bundleLift = useMemo(() => {
     if (selection?.type !== 'bundle' || !board || step) return ''
-    const pair = bundleGroups(board, reconnects ?? []).find((p) => p.a === selection.a && p.b === selection.b)
+    const pair = bundleGroups(board).find((p) => p.a === selection.a && p.b === selection.b)
     const ids = new Set(pair?.connectionIds)
     const parts = new Set<string>()
-    for (const c of linesOf(board, reconnects ?? [])) if (ids.has(c.id)) parts.add(c.from).add(c.to)
+    for (const c of board.relationships) if (ids.has(c.id)) parts.add(c.from).add(c.to)
     return parts.size > 0 ? partRules([...parts]) : ''
-  }, [selection, board, reconnects, step])
+  }, [selection, board, step])
   /** How a bundle reads, for its tag and its button. */
   const describeBundle = useCallback(
     (b: Bundle): BundleWords => (board ? bundleWords(board, b) : { first: '', second: '', way: 'both', title: '', tag: '', spoken: '' }),
@@ -1047,7 +1013,7 @@ export function Canvas() {
   const openBundle = useCallback(
     (b: Bundle) => {
       if (!board) return
-      const only = b.count === 1 ? linesOf(board, reconnects ?? []).find((c) => c.id === b.connectionIds[0]) : undefined
+      const only = b.count === 1 ? board.relationships.find((c) => c.id === b.connectionIds[0]) : undefined
       if (!only) {
         dispatch({ type: 'select', selection: bundleSelection(b.a, b.b) })
         return
@@ -1055,7 +1021,7 @@ export function Canvas() {
       dispatch({ type: 'select', selection: { type: 'relationship', id: only.id } })
       requestAnimationFrame(() => frameConnection(camera, camera.rectOf(only.from), camera.rectOf(only.to)))
     },
-    [board, reconnects, dispatch, camera],
+    [board, dispatch, camera],
   )
   const lineCount = board?.relationships.length ?? 0
   const crowded = lineCount > CROWDED_LINES || (board !== undefined && lineCount > board.components.length * CROWDED_RATIO)
@@ -1332,37 +1298,11 @@ export function Canvas() {
   const onInkSelect = useCallback((id: string) => dispatch({ type: 'select', selection: { type: 'mark', id } }), [dispatch])
   const onInkMoved = useCallback((id: string, mark: Mark) => dispatch({ type: 'markChanged', id, mark }), [dispatch])
 
-  /** A dragged end, let go: that end of the connection moves to another part. */
-  const onEndDrop = useCallback(
-    (ref: EndRef, drop: Drop) => {
-      const { board: b, layer } = store.getState()
-      if (!b || !layer) return
-      const action = endDropAction(ref, drop, { board: b, layer }, { id: newId('edit'), now: new Date() })
-      if (action) dispatch(action)
-    },
-    [dispatch, store],
-  )
-
   const onPaneClick = useCallback(() => {
     dispatch({ type: 'select', selection: { type: 'board' } })
     // A click on the empty map puts the drawer away.
     if (onMid() && uiApi.store.getState().tool === 'select') uiApi.setSidebarOpen(false)
   }, [dispatch, uiApi])
-
-  const handles = useMemo<EndHandle[]>(() => {
-    if (activeTool !== 'select' || selection?.type !== 'relationship' || !geometryNow) return []
-    const { id } = selection
-    const moved = geometryNow.edges.has(editedId(id)) && reconnects?.some((r) => r.relationshipId === id)
-    const points = geometryNow.edges.get(moved ? editedId(id) : id)?.points
-    const a = points?.[0]
-    const b = points?.[points.length - 1]
-    return points && points.length > 1 && a && b
-      ? [
-          { ref: { id, end: 'from' }, at: a, fixed: b },
-          { ref: { id, end: 'to' }, at: b, fixed: a },
-        ]
-      : []
-  }, [activeTool, selection, geometryNow, reconnects])
 
   if (!board || !graph) return null
   const props = mapProps(activeTool)
@@ -1464,9 +1404,7 @@ export function Canvas() {
             interactive={activeTool === 'select'}
             onSelect={onInkSelect}
             onMoved={onInkMoved}
-          >
-            {handles.length > 0 && <EndHandles handles={handles} onDrop={onEndDrop} />}
-          </InkLayer>
+          ></InkLayer>
           {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
           {!step && <Toolbar />}
           <SpaceHand />

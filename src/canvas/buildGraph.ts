@@ -5,12 +5,11 @@ import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
 import { groupAreas, summaryLinesFor } from '../layout/cards'
 import { overlaps, type Rect } from '../layout/geometry'
-import type { Reconnect } from '../layer/model'
 import { groupBand, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
-import { clusterOf, linesOf, countPairs } from './bundles'
+import { clusterOf, countPairs } from './bundles'
 import { LABEL_GROWTH, LABEL_ROOM, pillHeight } from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
-import { computeGeometry, editedId, type EdgeShape, type Geometry } from './mapGeometry'
+import { computeGeometry, type EdgeShape, type Geometry } from './mapGeometry'
 import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
 import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
@@ -32,7 +31,7 @@ export const EDGE_OUT_HANDLE = 'edge-out'
 export const EDGE_IN_HANDLE = 'edge-in'
 
 // The map reads these with the graph. They sit apart because the first script needs them and the rest of this file loads with the map.
-export { editedId, type Geometry }
+export type { Geometry }
 
 export interface CardData extends Record<string, unknown> {
   componentId: string
@@ -107,9 +106,6 @@ export interface EdgeData extends Record<string, unknown> {
   tint: string
   /** The label scales, in tenths, at which the label has no room and is not drawn. See `stepsWithoutRoom`. */
   noRoom: string
-  /** The user moved an end: the line is drawn where the user wants it, and `ghost` is the original, dimmed. */
-  edited: boolean
-  ghost?: string
   /** What the open revision did to this connection, until it is marked seen. */
   revision?: RevisionKind | undefined
   /** Which side of the label the revision's tab sits on: the first that keeps off every card. */
@@ -225,8 +221,6 @@ export function assembleGraph(
   held?: string,
   /** Cards a drop just pushed aside. They glide to their new place. */
   pushed?: ReadonlySet<string>,
-  /** The connection ends the user moved. */
-  reconnects: readonly Reconnect[] = [],
   /** The far view: the lines are out of the picture, so they leave the tab order. They stay in the page. */
   far = false,
   /** The state of the notes on each part, for the badge. A part with notes and no entry shows as not sent. */
@@ -238,7 +232,6 @@ export function assembleGraph(
 ): { nodes: Node[]; edges: Edge[] } {
   const playing = highlight !== undefined && highlight.size > 0
   const names = new Map(board.components.map((c) => [c.id, c.label]))
-  const editOf = new Map(reconnects.map((e) => [e.relationshipId, e]))
   const selectedPart = selection?.type === 'component' ? selection.id : undefined
   // Picking a part leaves its own lines strong and softens the rest. Not while a card is held, and not during a walkthrough.
   const selectedLine = selection?.type === 'relationship' ? selection.id : undefined
@@ -250,25 +243,20 @@ export function assembleGraph(
   const touching = new Set<string>()
   if (softening && bundle) {
     const clusters = clusterOf(board)
-    const all = linesOf(board, reconnects)
-    const pair = countPairs(clusters, all).find((p) => p.a === bundle.a && p.b === bundle.b)
+    const pair = countPairs(clusters, board.relationships).find((p) => p.a === bundle.a && p.b === bundle.b)
     for (const id of pair?.connectionIds ?? []) bundled.add(id)
     // The parts the connections touch stay. The rest of the two groups steps back with everything else.
-    for (const c of all) if (bundled.has(c.id)) touching.add(c.from).add(c.to)
+    for (const c of board.relationships) if (bundled.has(c.id)) touching.add(c.from).add(c.to)
   } else if (softening) {
     if (selectedPart !== undefined) {
       touching.add(selectedPart)
       for (const r of board.relationships) {
-        const edit = editOf.get(r.id)
-        const from = edit?.from ?? r.from
-        const to = edit?.to ?? r.to
-        if (from === selectedPart) touching.add(to)
-        if (to === selectedPart) touching.add(from)
+        if (r.from === selectedPart) touching.add(r.to)
+        if (r.to === selectedPart) touching.add(r.from)
       }
     } else if (selection?.type === 'relationship') {
       const r = board.relationships.find((x) => x.id === selection.id)
-      const edit = r ? editOf.get(r.id) : undefined
-      if (r) touching.add(edit?.from ?? r.from).add(edit?.to ?? r.to)
+      if (r) touching.add(r.from).add(r.to)
     }
   }
 
@@ -306,7 +294,7 @@ export function assembleGraph(
 
   const groupLabel = new Map(board.groups.map((g) => [g.id, g.label]))
   const counts = new Map<string, { out: number; in: number }>()
-  for (const r of linesOf(board, reconnects)) {
+  for (const r of board.relationships) {
     for (const [id, way] of [
       [r.from, 'out'],
       [r.to, 'in'],
@@ -389,20 +377,16 @@ export function assembleGraph(
   const hueOfPart = new Map(board.components.map((c) => [c.id, c.group === undefined ? undefined : hueOfGroup.get(c.group)] as const))
   const edges: Edge[] = []
   for (const r of board.relationships) {
-    const original = geometry.edges.get(r.id)
-    const edit = editOf.get(r.id)
-    const moved = edit ? geometry.edges.get(editedId(r.id)) : undefined
-    const shape = moved ?? original
-    if (!shape || !original) continue
-    const from = moved ? (edit?.from ?? r.from) : r.from
-    const to = moved ? (edit?.to ?? r.to) : r.to
+    const shape = geometry.edges.get(r.id)
+    if (!shape) continue
+    const { from, to } = r
     const selected = selection?.type === 'relationship' && selection.id === r.id
     const active = selected || bundled.has(r.id) || (selectedPart !== undefined && (from === selectedPart || to === selectedPart))
     const highlighted = playing && highlight.has(r.id)
     // A lit line takes the color of where it leads, seen from the selected part: the far end of one of its lines, else the target.
-    // The path of a walkthrough wins over every other case, and a line the user moved keeps the user's color.
-    const lit = highlighted ? 'var(--line-strong)' : moved ? 'var(--yours-ink)' : litInk(hueOfPart.get(to === selectedPart ? from : to))
-    const color = active || highlighted ? lit : moved ? 'var(--yours-ink)' : LINE_INK
+    // The path of a walkthrough wins over every other case.
+    const lit = highlighted ? 'var(--line-strong)' : litInk(hueOfPart.get(to === selectedPart ? from : to))
+    const color = active || highlighted ? lit : LINE_INK
     const marked = revision.lines.get(r.id)
     edges.push(
       stable(cache.edges, {
@@ -418,7 +402,7 @@ export function assembleGraph(
         hidden: shape.cheap === true,
         interactionWidth: 28,
         markerEnd: markerFor(color),
-        ariaLabel: `${names.get(from) ?? from} ${r.kind === 'unknown' ? 'connects to' : KIND_WORDS[r.kind]} ${names.get(to) ?? to}: ${r.label}${moved ? '. You moved its end.' : ''}${marked ? `. ${marked.words}` : ''}`,
+        ariaLabel: `${names.get(from) ?? from} ${r.kind === 'unknown' ? 'connects to' : KIND_WORDS[r.kind]} ${names.get(to) ?? to}: ${r.label}${marked ? `. ${marked.words}` : ''}`,
         data: {
           relationshipId: r.id,
           label: r.label,
@@ -437,8 +421,6 @@ export function assembleGraph(
           moving: shape.cheap === true,
           tint: labelTint(geometry.groups, shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, shape.labelHidden === true, far && selected),
           noRoom: geometry.noRoom?.get(shape.id) ?? '',
-          edited: moved !== undefined,
-          ...(moved ? { ghost: original.path } : {}),
           ...(marked
             ? {
                 revision: marked.kind,

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowUpRight, ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
+import { ChevronRight, type LucideIcon } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { ITEM_LABEL } from '../app/labels'
@@ -114,30 +114,19 @@ export function PartLink({ id, name }: { id: string; name: string | undefined })
   )
 }
 
-/** A quiet icon button that selects a part, so an end shown as a picker still leads to the part. */
-export function GoToPart({ id, name }: { id: string; name: string | undefined }) {
+/** A part named as a property's value. It goes to the part. */
+export function GoToPart({ id, name }: { id: string; name: string }) {
   const { choose } = usePanel()
-  if (name === undefined) return null
   return (
     <button
       type="button"
-      className={clsx(buttons.button, buttons.quiet, buttons.small, buttons.icon, styles.goTo)}
+      className={clsx(buttons.button, buttons.quiet, buttons.small, styles.partValue)}
       aria-label={`Go to ${name}`}
       title={`Go to ${name}`}
       onClick={() => choose({ type: 'component', id })}
     >
-      <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
+      <span className={styles.clip}>{name}</span>
     </button>
-  )
-}
-
-/** The value of a row that can change: the part's name and a chevron, as a button that opens a picker. */
-export function PickerValue({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <span className={styles.clip}>{children}</span>
-      <ChevronDown className={styles.pickerChevron} size={12} strokeWidth={1.5} aria-hidden="true" />
-    </>
   )
 }
 

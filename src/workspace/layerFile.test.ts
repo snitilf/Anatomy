@@ -1152,7 +1152,6 @@ describe('a save that meets more than one change', () => {
   it.each<Partial<Layer>>([
     { notes: [note('one')] },
     { marks: [{ id: 'mark-aaaaaa', kind: 'ellipse', x: 0, y: 0, width: 10, height: 10, createdAt: T0 }] },
-    { reconnects: [{ id: 'edit-aaaaaa', relationshipId: 'line', from: 'one', createdAt: T0 }] },
     { archive: [{ type: 'note', item: note('one'), response, archivedAt: T0 }] },
     { answers: [{ id: 'note-oneaaaa', response }] },
   ])('keeps an item that it deleted unheard and that the user took back: %o', async (list) => {
@@ -1550,7 +1549,7 @@ describe('losesWork', () => {
 
 describe('a file of an older version', () => {
   const sticky = { id: 'mark-stick1', createdAt: T0, kind: 'sticky', x: 5000, y: 5000, width: 160, height: 120, text: 'Check this.' }
-  const old = JSON.stringify({ ...emptyLayer(board.id), schemaVersion: 2, links: [], marks: [sticky], proposals: [] })
+  const old = JSON.stringify({ ...emptyLayer(board.id), schemaVersion: 2, links: [], marks: [sticky], proposals: [], reconnects: [] })
   const told = async () => `Anatomy now draws with a pen and a circle. 1 of the things you added is now a note. The old file is kept as ${await copyOf(old)}.`
 
   it('is kept as a copy before anything is written, and the page says once what became of it', async () => {

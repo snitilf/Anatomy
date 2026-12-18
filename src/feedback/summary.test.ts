@@ -7,11 +7,10 @@ describe('leftOutLine', () => {
   })
 
   it('gives one sentence for several marks', () => {
-    expect(leftOutLine(['touches-nothing', 'connection-gone'])).toBe('2 items left out. They say nothing your agent can use.')
+    expect(leftOutLine(['touches-nothing', 'touches-nothing'])).toBe('2 items left out. They say nothing your agent can use.')
   })
 
-  it('has a hover text for each reason, none for a gone connection', () => {
+  it('has a hover text for the reason', () => {
     expect(SKIP_REASON_TEXT['touches-nothing']).toBe('It has no note and touches nothing.')
-    expect(SKIP_REASON_TEXT['connection-gone']).toBe('')
   })
 })

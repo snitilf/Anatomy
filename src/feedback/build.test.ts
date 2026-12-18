@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { placeCards } from '../layout/cards'
-import { addMark, addNote, archiveItems, deleteNote, editNote, reconnect, recordSent } from '../layer/edits'
+import { addMark, addNote, archiveItems, deleteNote, editNote, recordSent } from '../layer/edits'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
 import { allBoards, refundBoard } from '../layer/testBoards'
 import { provideConnectionLines, readLayer } from '../layer/upgrade'
@@ -144,14 +144,6 @@ describe('buildFeedback', () => {
     ])
   })
 
-  it('skips a moved connection whose connection left the board as connection-gone', () => {
-    const board = refundBoard()
-    const rel = board.relationships[0]!
-    const reconnect = { id: 'edit-aaaaaa', relationshipId: 'rel-gone', from: rel.to, createdAt: iso }
-    const layer = { ...emptyLayer(board.id), reconnects: [reconnect] } as Layer
-    expect(build(board, layer).skipped).toEqual([{ id: 'edit-aaaaaa', reason: 'connection-gone' }])
-  })
-
   it('previews the same draft as a build with the stand-in id and time', () => {
     const board = refundBoard()
     const nowhere: Mark = { id: 'mark-empty1', createdAt: iso, kind: 'ellipse', x: -9000, y: -9000, width: 20, height: 20 }
@@ -159,22 +151,6 @@ describe('buildFeedback', () => {
     const draft = previewFeedback(board, layer)
     expect(draft.skipped).toEqual([{ id: 'mark-empty1', reason: 'touches-nothing' }])
     expect(unsentCount(draft)).toBe(0)
-  })
-
-  it('describes a reconnect as was and now', () => {
-    const board = refundBoard()
-    const rel = board.relationships[0]!
-    const other = board.components.find((c) => c.id !== rel.from && c.id !== rel.to)!
-    const moved = reconnect(emptyLayer(board.id), board, { relationshipId: rel.id, end: 'to', part: other.id }, t0, 'edit-aaaaaa')
-    if (!moved.ok) throw new Error('reconnect')
-    const part = (id: string) => ({ type: 'component', id, label: board.components.find((x) => x.id === id)!.label })
-    expect(build(board, moved.layer).feedback.items).toContainEqual({
-      id: 'edit-aaaaaa',
-      type: 'reconnect',
-      connection: { id: rel.id, label: rel.label, kind: rel.kind },
-      was: { from: part(rel.from), to: part(rel.to) },
-      now: { from: part(rel.from), to: part(other.id) },
-    })
   })
 
   it('draws the arrow of an older layer to the line the map draws', () => {
@@ -189,7 +165,7 @@ describe('buildFeedback', () => {
       to: { type: 'relationship', id: rel.id, t: 0.75 },
     }
     provideConnectionLines(connectionLines)
-    const read = readLayer({ ...emptyLayer(board.id), schemaVersion: 2, links: [], proposals: [], marks: [arrow] }, board)
+    const read = readLayer({ ...emptyLayer(board.id), schemaVersion: 2, links: [], proposals: [], reconnects: [], marks: [arrow] }, board)
     provideConnectionLines(undefined)
     const drawn = read.ok ? read.layer.marks[0] : undefined
     if (drawn?.kind !== 'stroke') throw new Error('the arrow is not a stroke')

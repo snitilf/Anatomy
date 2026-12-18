@@ -216,7 +216,6 @@ test('dragging a card on a board with 150 strokes and 20 circles stays smooth', 
     sizes: {},
     notes: [],
     marks: [...strokes, ...circles],
-    reconnects: [],
     archive: [],
   }
   await page.addInitScript(

@@ -73,13 +73,6 @@ function where(x: unknown): string {
   return `${shown(type, 20)} ${named(r)}`
 }
 
-/** Just the ID of an end of a connection. */
-function end(x: unknown): string {
-  const r = rec(x)
-  const id = str(r?.id)
-  return r?.type === 'missing' ? `missing ${shown(id ?? '?', NAME)}` : id === undefined ? '?' : shown(id, NAME)
-}
-
 /** A list of parts, as `id "Label"` each, with the rest counted. Undefined when it is empty or not a list. */
 function list(x: unknown, name: string): string | undefined {
   if (!Array.isArray(x) || x.length === 0) return undefined
@@ -115,16 +108,6 @@ function details(item: Rec, type: string): (string | undefined)[] {
         quoted(item.text),
         status === undefined ? undefined : shown(status, 30),
         status === undefined ? undefined : was(item.snapshot),
-      ]
-    }
-    case 'reconnect': {
-      const c = rec(item.connection)
-      const was = rec(item.was)
-      const now = rec(item.now)
-      return [
-        c === undefined ? undefined : `${named(c)} ${shown(str(c.kind) ?? '?', 20)}`,
-        `was ${end(was?.from)} > ${end(was?.to)}`,
-        `now ${end(now?.from)} > ${end(now?.to)}`,
       ]
     }
     case 'shape':

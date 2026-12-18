@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import { LIMITS as BOARD_LIMITS } from '../board/schema'
-import { answer, boardId, layerSchema, LAYER_LIMITS, mark, note, reconnect, response } from './model'
+import { answer, boardId, layerSchema, LAYER_LIMITS, mark, note, response } from './model'
 
 /**
- * The user layer, version 2, which also held rectangles, arrows, texts, sticky notes, links the user drew, and parts the
- * user added. It is only read: `upgradeV2.ts` makes the current layer of it.
+ * The user layer, version 2, which also held rectangles, arrows, texts, sticky notes, links the user drew, parts the user
+ * added, and connection ends the user moved. It is only read: `upgradeV2.ts` makes the current layer of it.
  */
 
 const coordinate = z.number().finite().min(-LAYER_LIMITS.coordinate).max(LAYER_LIMITS.coordinate)
@@ -12,7 +12,7 @@ const extent = z.number().finite().min(0).max(LAYER_LIMITS.extent)
 const box = { x: coordinate, y: coordinate, width: extent, height: extent }
 const isoDate = z.iso.datetime()
 const text = (max: number) => z.string().trim().min(1, 'must not be empty').max(max)
-const id = (prefix: 'link' | 'mark' | 'part') =>
+const id = (prefix: 'link' | 'mark' | 'part' | 'edit') =>
   z.string().regex(new RegExp(`^${prefix}-[a-z0-9]{6,32}$`), `must look like "${prefix}-" followed by 6 to 32 lowercase letters or digits`)
 
 export const link = z.strictObject({
@@ -47,6 +47,17 @@ export const proposal = z.strictObject({
   createdAt: isoDate,
 })
 
+/** Moved one or both ends of a connection the agent drew. */
+const reconnect = z
+  .strictObject({
+    id: id('edit'),
+    relationshipId: boardId,
+    from: boardId.optional(),
+    to: boardId.optional(),
+    createdAt: isoDate,
+  })
+  .refine((r) => r.from !== undefined || r.to !== undefined, { message: 'must change at least one end' })
+
 const archived = <T extends string, S extends z.ZodType>(type: T, item: S) => z.strictObject({ type: z.literal(type), item, response, archivedAt: isoDate })
 
 export const layerV2 = z.strictObject({
@@ -55,6 +66,7 @@ export const layerV2 = z.strictObject({
   links: z.array(link).max(200),
   marks: z.array(oldMark).max(LAYER_LIMITS.marks),
   proposals: z.array(proposal).max(60),
+  reconnects: z.array(reconnect).max(200),
   archive: z
     .array(
       z.discriminatedUnion('type', [
@@ -71,6 +83,7 @@ export const layerV2 = z.strictObject({
 
 export type LayerV2 = z.infer<typeof layerV2>
 export type OldProposal = z.infer<typeof proposal>
+export type OldReconnect = z.infer<typeof reconnect>
 export type OldMark = z.infer<typeof oldMark>
 export type OldArrowEnd = z.infer<typeof markEnd>
 export type OldEntry = LayerV2['archive'][number]

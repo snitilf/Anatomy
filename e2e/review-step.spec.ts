@@ -269,7 +269,6 @@ async function openAnswered(page: Page, items: Record<string, unknown[]>, replie
     sizes: {},
     notes: [],
     marks: [],
-    reconnects: [],
     archive: [],
     ...items,
     answers: replies.map((r) => ({ id: r.id, response: { respondsTo: 'feedback-step00001', status: 'answered', text: r.text, changed: [] } })),
@@ -327,7 +326,7 @@ async function panOff(page: Page, selectors: string[]) {
   expect(await wholeInView(page, selectors), 'the item never left the view').toBe(false)
 }
 
-test('J frames every kind of item with a place on the map: a connection, a drawing, a moved connection', async ({ page }) => {
+test('J frames every kind of item with a place on the map: a connection, a drawing, a part', async ({ page }) => {
   const items = {
     notes: [
       {
@@ -339,20 +338,28 @@ test('J frames every kind of item with a place on the map: a connection, a drawi
         createdAt: AT,
         updatedAt: AT,
       },
+      {
+        id: 'note-step00002',
+        kind: 'question',
+        text: 'Does the browser keep the redirect?',
+        target: { type: 'component', id: 'visitor-browser' },
+        targetFingerprint: 'x',
+        createdAt: AT,
+        updatedAt: AT,
+      },
     ],
     marks: [{ id: 'mark-step00001', kind: 'ellipse', x: 0, y: -240, width: 240, height: 120, note: 'Group these two', createdAt: AT }],
-    reconnects: [{ id: 'edit-step00001', relationshipId: 'r-visitor-to-domain', to: 'redirect-handler', createdAt: AT }],
   }
   await openAnswered(
     page,
     items,
-    ['note-step00001', 'mark-step00001', 'edit-step00001'].map((id) => ({ id, text: 'Noted.' })),
+    ['note-step00001', 'mark-step00001', 'note-step00002'].map((id) => ({ id, text: 'Noted.' })),
   )
 
   const steps = [
     { row: /^Is this lookup cached\?/, show: [node('redirect-handler'), node('link-store')] },
+    { row: /^Does the browser keep the redirect\?/, show: [node('visitor-browser')] },
     { row: /^Group these two/, show: ['[data-mark="mark-step00001"]'] },
-    { row: /^GET short code/, show: [node('visitor-browser'), node('redirect-handler')] },
   ]
   let before: (typeof steps)[number] | undefined
   for (const step of steps) {

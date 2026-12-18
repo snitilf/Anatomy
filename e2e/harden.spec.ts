@@ -47,12 +47,16 @@ for (const width of [1440, 640]) {
       expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
     })
 
-    test('a connection between long-named parts keeps its Move end buttons inside the sidebar, with the full name on hover', async ({ page }) => {
+    test('a connection between long-named parts keeps the names of its ends inside the sidebar, with the full name on hover', async ({ page }) => {
       await open(page, WORST)
       await pickConnection(page, 'approvedActionVersio')
-      const from = page.getByTestId('inspector').getByRole('button', { name: 'From', exact: true })
+      const from = page
+        .getByTestId('inspector')
+        .locator('dt', { hasText: /^From$/ })
+        .locator('+ dd')
+        .getByRole('button')
       await expect(from).toBeVisible()
-      await expect(from).toHaveAttribute('title', /^From: Authentication_/)
+      await expect(from).toHaveAttribute('title', /^Go to Authentication_/)
       expect(await pastRight(page, '[data-testid="inspector"]')).toEqual([])
       // On the map the selected label stays within two lines and a capped width.
       const pill = (await page.locator('[data-label][data-selected]').boundingBox())!

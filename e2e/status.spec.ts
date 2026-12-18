@@ -80,7 +80,6 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
     boardId: board.id,
     positions: {},
     sizes: {},
-    reconnects: [],
     archive: [],
     answers: [],
   }

@@ -55,6 +55,25 @@
         }
       },
       {
+        "id": "edit-moved01",
+        "type": "note",
+        "text": "Move the end of this connection from Short code generator to Web form.",
+        "about": {
+          "type": "relationship",
+          "id": "r-create-to-generator",
+          "label": "request short code",
+          "from": "create-endpoint",
+          "to": "code-generator"
+        },
+        "snapshot": {
+          "type": "relationship",
+          "label": "request short code",
+          "kind": "calls",
+          "from": "Create endpoint",
+          "to": "Short code generator"
+        }
+      },
+      {
         "id": "mark-ring01",
         "type": "shape",
         "shape": "ellipse",
@@ -135,10 +154,24 @@
           },
           {
             "type": "relationship",
+            "id": "r-form-to-create",
+            "label": "submit long URL",
+            "from": "web-form",
+            "to": "create-endpoint"
+          },
+          {
+            "type": "relationship",
             "id": "r-visitor-to-domain",
             "label": "GET short code",
             "from": "visitor-browser",
             "to": "edge-dns"
+          },
+          {
+            "type": "relationship",
+            "id": "r-redirect-to-visitor",
+            "label": "redirect or not found",
+            "from": "redirect-handler",
+            "to": "visitor-browser"
           }
         ]
       },
@@ -172,39 +205,6 @@
         "note": "Nothing here.",
         "encloses": [],
         "touches": []
-      },
-      {
-        "id": "edit-moved1",
-        "type": "reconnect",
-        "connection": {
-          "id": "r-form-to-create",
-          "label": "submit long URL",
-          "kind": "calls"
-        },
-        "was": {
-          "from": {
-            "type": "component",
-            "id": "web-form",
-            "label": "Web form"
-          },
-          "to": {
-            "type": "component",
-            "id": "create-endpoint",
-            "label": "Create endpoint"
-          }
-        },
-        "now": {
-          "from": {
-            "type": "component",
-            "id": "web-form",
-            "label": "Web form"
-          },
-          "to": {
-            "type": "component",
-            "id": "visitor-browser",
-            "label": "Visitor browser"
-          }
-        }
       }
     ],
     "withdrawn": []
@@ -219,12 +219,12 @@
     "note-board1",
     "note-part01",
     "note-line01",
+    "edit-moved01",
     "mark-ring01",
     "mark-ring02",
     "mark-trace1",
     "mark-loop01",
-    "mark-ring03",
-    "edit-moved1"
+    "mark-ring03"
   ],
   "again": [],
   "sent": {
@@ -245,6 +245,10 @@
         "fingerprint": "0a8376b1dd8c8e"
       },
       {
+        "id": "edit-moved01",
+        "fingerprint": "1a4ffce37405ce"
+      },
+      {
         "id": "mark-ring01",
         "fingerprint": "099132d64bf20a"
       },
@@ -263,10 +267,6 @@
       {
         "id": "mark-ring03",
         "fingerprint": "01984ddf1aac3b"
-      },
-      {
-        "id": "edit-moved1",
-        "fingerprint": "011bf5d3d48070"
       }
     ]
   }

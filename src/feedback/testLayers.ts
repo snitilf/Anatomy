@@ -1,6 +1,6 @@
 import type { Board } from '../board/schema'
 import { pointAlong, type Point } from '../layout/geometry'
-import { addMark, addNote, moveCards, reconnect } from '../layer/edits'
+import { addMark, addNote, moveCards } from '../layer/edits'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
 import { must } from '../util/must.ts'
 import { mapSceneOf } from './build'
@@ -9,8 +9,8 @@ const at = new Date('2026-05-01T10:00:00.000Z')
 const iso = at.toISOString()
 
 /**
- * A layer with every kind of thing the user can add: notes on the board, a part and a connection, drawings and circles that
- * go around, cross and follow parts and lines, one on empty map, a moved end, and one card moved. Marks sit where the
+ * A layer with every kind of thing the user can add: notes on the board, a part and connections, drawings and circles that
+ * go around, cross and follow parts and lines, one on empty map, and one card moved. Marks sit where the
  * solved map draws the cards and lines.
  */
 export function markedLayer(board: Board): Layer {
@@ -59,6 +59,18 @@ export function markedLayer(board: Board): Layer {
     },
     at,
     'note-line01',
+  )
+  // What a moved connection end of an older version becomes: a note on that connection, under the ID it had.
+  layer = addNote(
+    layer,
+    board,
+    {
+      kind: 'note',
+      text: `Move the end of this connection from ${must(board.components.find((x) => x.id === other.to)).label} to ${a.label}.`,
+      target: { type: 'relationship', id: other.id },
+    },
+    at,
+    'edit-moved01',
   )
 
   const marks: Mark[] = [
@@ -121,10 +133,5 @@ export function markedLayer(board: Board): Layer {
     },
   ]
   for (const m of marks) layer = addMark(layer, m)
-
-  const to = board.components.find((p) => p.id !== rel.from && p.id !== rel.to)
-  if (!to) throw new Error('board too small')
-  const moved = reconnect(layer, board, { relationshipId: rel.id, end: 'to', part: to.id }, at, 'edit-moved1')
-  if (!moved.ok) throw new Error('reconnect')
-  return moved.layer
+  return layer
 }

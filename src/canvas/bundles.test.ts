@@ -3,7 +3,7 @@ import sixtyText from '../../e2e/fixtures/sixty-parts.board.json?raw'
 import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { placeCards } from '../layout/cards'
-import { bundleGroups, clusterOf, linesOf, countPairs } from './bundles'
+import { bundleGroups, clusterOf, countPairs } from './bundles'
 import {
   arrowOf,
   nearestBundle,
@@ -64,7 +64,7 @@ describe('counting pairs', () => {
   })
 
   it('accounts for all connections of the board', () => {
-    const pairs = countPairs(clusters, linesOf(board, []))
+    const pairs = countPairs(clusters, board.relationships)
     const inside = board.relationships.filter((r) => clusters.get(r.from) === clusters.get(r.to)).length
     expect(pairs.reduce((n, p) => n + p.count, 0)).toBe(board.relationships.length - inside)
   })
@@ -79,12 +79,6 @@ describe('counting pairs', () => {
     )
     for (const p of pairs) expect(p.connectionIds.length).toBe(p.count)
     expect(pairs.some((p) => p.a.startsWith('group:') && p.b.startsWith('group:'))).toBe(true)
-  })
-
-  it('uses the ends the user moved a connection to', () => {
-    const r = board.relationships[0]!
-    const other = board.components.find((c) => c.id !== r.from && c.id !== r.to)!
-    expect(linesOf(board, [{ relationshipId: r.id, from: other.id, to: r.to } as never])[0]?.from).toBe(other.id)
   })
 })
 

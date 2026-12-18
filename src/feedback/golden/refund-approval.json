@@ -55,6 +55,25 @@
         }
       },
       {
+        "id": "edit-moved01",
+        "type": "note",
+        "text": "Move the end of this connection from Policy check to Refund request.",
+        "about": {
+          "type": "relationship",
+          "id": "limit-to-policy-check",
+          "label": "current spending limit",
+          "from": "spending-limit",
+          "to": "policy-check"
+        },
+        "snapshot": {
+          "type": "relationship",
+          "label": "current spending limit",
+          "kind": "sends-data-to",
+          "from": "Spending limit",
+          "to": "Policy check"
+        }
+      },
+      {
         "id": "mark-ring01",
         "type": "shape",
         "shape": "ellipse",
@@ -100,10 +119,10 @@
           },
           {
             "type": "relationship",
-            "id": "policy-check-to-preview",
-            "label": "proposes a payout",
-            "from": "policy-check",
-            "to": "payout-preview"
+            "id": "approval-to-payout",
+            "label": "approved payout version",
+            "from": "manager-approval",
+            "to": "simulated-payout"
           }
         ],
         "touches": [
@@ -116,10 +135,10 @@
           },
           {
             "type": "relationship",
-            "id": "approval-to-payout",
-            "label": "approved payout version",
-            "from": "manager-approval",
-            "to": "simulated-payout"
+            "id": "policy-check-to-preview",
+            "label": "proposes a payout",
+            "from": "policy-check",
+            "to": "payout-preview"
           }
         ]
       },
@@ -128,6 +147,13 @@
         "type": "drawing",
         "encloses": [],
         "touches": [
+          {
+            "type": "relationship",
+            "id": "request-to-policy-check",
+            "label": "request and policy",
+            "from": "refund-request",
+            "to": "policy-check"
+          },
           {
             "type": "relationship",
             "id": "preview-to-approval",
@@ -164,6 +190,13 @@
             "label": "proposes a payout",
             "from": "policy-check",
             "to": "payout-preview"
+          },
+          {
+            "type": "relationship",
+            "id": "approval-to-payout",
+            "label": "approved payout version",
+            "from": "manager-approval",
+            "to": "simulated-payout"
           }
         ]
       },
@@ -174,39 +207,6 @@
         "note": "Nothing here.",
         "encloses": [],
         "touches": []
-      },
-      {
-        "id": "edit-moved1",
-        "type": "reconnect",
-        "connection": {
-          "id": "request-to-policy-check",
-          "label": "request and policy",
-          "kind": "sends-data-to"
-        },
-        "was": {
-          "from": {
-            "type": "component",
-            "id": "refund-request",
-            "label": "Refund request"
-          },
-          "to": {
-            "type": "component",
-            "id": "policy-check",
-            "label": "Policy check"
-          }
-        },
-        "now": {
-          "from": {
-            "type": "component",
-            "id": "refund-request",
-            "label": "Refund request"
-          },
-          "to": {
-            "type": "component",
-            "id": "spending-limit",
-            "label": "Spending limit"
-          }
-        }
       }
     ],
     "withdrawn": []
@@ -221,12 +221,12 @@
     "note-board1",
     "note-part01",
     "note-line01",
+    "edit-moved01",
     "mark-ring01",
     "mark-ring02",
     "mark-trace1",
     "mark-loop01",
-    "mark-ring03",
-    "edit-moved1"
+    "mark-ring03"
   ],
   "again": [],
   "sent": {
@@ -247,6 +247,10 @@
         "fingerprint": "1b5cec155f4df8"
       },
       {
+        "id": "edit-moved01",
+        "fingerprint": "0c8d45a38e3ab0"
+      },
+      {
         "id": "mark-ring01",
         "fingerprint": "099132d64bf20a"
       },
@@ -265,10 +269,6 @@
       {
         "id": "mark-ring03",
         "fingerprint": "01984ddf1aac3b"
-      },
-      {
-        "id": "edit-moved1",
-        "fingerprint": "09a482da3d6233"
       }
     ]
   }

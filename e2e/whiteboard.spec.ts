@@ -11,7 +11,6 @@ interface StoredLayer {
   schemaVersion: number
   marks: { kind: string; note?: string }[]
   notes: { text: string }[]
-  reconnects: unknown[]
 }
 
 const storedLayer = (page: Page) =>
@@ -52,25 +51,7 @@ const boxOf = async (page: Page, selector: string) => {
   return box
 }
 
-/** A point in the middle of a connection's drawn line, on screen, for a connection that does not touch `away`. */
-const onConnection = (page: Page, away: string) =>
-  page.evaluate((card) => {
-    const map = document.querySelector('.react-flow')?.getBoundingClientRect()
-    const path = [...document.querySelectorAll<SVGPathElement>('.react-flow__edge-relationship path.react-flow__edge-path')].find((p) => {
-      if (p.closest('[data-ends]')?.getAttribute('data-ends')?.split(' ').includes(card)) return false
-      const at = p.getPointAtLength(p.getTotalLength() / 2)
-      const m = p.getScreenCTM()
-      const x = m ? at.x * m.a + m.e : -1
-      return map !== undefined && x > map.left + 20 && x < map.right - 20
-    })
-    if (!path) throw new Error('no connection')
-    const at = path.getPointAtLength(path.getTotalLength() / 2)
-    const m = path.getScreenCTM()
-    if (!m) throw new Error('no transform')
-    return { x: at.x * m.a + m.e, y: at.y * m.d + m.f, id: path.closest<SVGElement>('.react-flow__edge')?.dataset.id ?? '' }
-  }, away)
-
-test('the whiteboard: draw, circle, re-point, undo, and everything comes back after a reload', async ({ page }) => {
+test('the whiteboard: draw, circle, undo, and everything comes back after a reload', async ({ page }) => {
   // Wide enough that the refund board opens fitted whole, with every card in the open.
   await page.setViewportSize({ width: 1440, height: 900 })
   await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
@@ -109,8 +90,8 @@ test('the whiteboard: draw, circle, re-point, undo, and everything comes back af
   // A circle around two cards. The tool goes back to Select after one use.
   await toolbar.getByRole('button', { name: 'Circle' }).click()
   const shown = (await cards(page)).filter((x) => x.x > map.x && x.x + x.width < map.x + map.width - 20)
-  const [a, b, c] = shown
-  if (!a || !b || !c) throw new Error('the board needs three cards in view')
+  const [a, b] = shown
+  if (!a || !b) throw new Error('the board needs two cards in view')
   const left = Math.min(a.x, b.x) - 16
   const top = Math.min(a.y, b.y) - 16
   await dragLine(page, { x: left, y: top }, { x: Math.max(a.x + a.width, b.x + b.width) + 16, y: Math.max(a.y + a.height, b.y + b.height) + 16 })
@@ -118,44 +99,24 @@ test('the whiteboard: draw, circle, re-point, undo, and everything comes back af
   await expect(toolbar.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('complementary').getByText('Around')).toBeVisible()
 
-  const line = await onConnection(page, c.id)
-
-  // Re-point a connection end onto another part, then undo it.
-  await page.locator(`[data-label][data-edge="${line.id}"]`).click()
-  const to = await boxOf(page, '[data-end="to"] circle')
-  const ends = (await page.locator(`[data-label][data-edge="${line.id}"]`).getAttribute('data-ends'))?.split(' ') ?? []
-  const other = (await cards(page)).find((x) => !ends.includes(x.id) && x.x + x.width < map.x + map.width - 20)
-  if (!other) throw new Error('no free card')
-  await dragLine(page, { x: to.x + to.width / 2, y: to.y + to.height / 2 }, { x: other.x + other.width / 2, y: other.y + other.height / 2 }, 16)
-  await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toBeVisible()
-  await expect.poll(async () => (await storedLayer(page))?.reconnects.length).toBe(1)
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toHaveCount(0)
+  await expect(page.locator('[data-mark]')).toHaveCount(1)
   await page.keyboard.press('ControlOrMeta+Shift+z')
-  await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toBeVisible()
+  await expect(page.locator('[data-mark]')).toHaveCount(2)
 
   // Everything is saved to the folder and comes back after a reload.
   await expect
-    .poll(async () => {
-      const layer = await storedLayer(page)
-      return (
-        layer && [
-          layer.marks
-            .map((m) => m.kind)
-            .sort()
-            .join(','),
-          layer.reconnects.length,
-        ]
-      )
-    })
-    .toEqual(['ellipse,stroke', 1])
+    .poll(async () =>
+      (await storedLayer(page))?.marks
+        .map((m) => m.kind)
+        .sort()
+        .join(','),
+    )
+    .toBe('ellipse,stroke')
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
   await page.reload()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await expect(page.locator('[data-mark]')).toHaveCount(2)
-  // The moved connection is drawn where the user put it, over its dimmed original.
-  await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toHaveCount(1)
-  await expect(page.locator(`.react-flow__edge[data-id="${line.id}"] path[class*="ghost"]`)).toHaveCount(1)
 })
 
 test('a mark is selected, moved, and deleted, and undo brings it back', async ({ page }) => {
@@ -287,10 +248,18 @@ test.describe('coarse pointer', () => {
 test('a layer of an earlier version opens with its drawings in place and the rest as notes, and says so once', async ({ page }) => {
   const board = await readFile('e2e/fixtures/refund-approval.board.json', 'utf8')
   const createdAt = '2026-11-13T00:00:00.000Z'
+  const { id, components, relationships } = JSON.parse(board) as {
+    id: string
+    components: { id: string; label: string }[]
+    relationships: { id: string; from: string; to: string }[]
+  }
+  const connection = relationships[0]!
+  const elsewhere = components.find((c) => c.id !== connection.from && c.id !== connection.to)!
+  const left = components.find((c) => c.id === connection.to)!
   const layer = {
     format: 'anatomy-layer',
     schemaVersion: 2,
-    boardId: (JSON.parse(board) as { id: string }).id,
+    boardId: id,
     positions: {},
     sizes: {},
     notes: [],
@@ -300,7 +269,7 @@ test('a layer of an earlier version opens with its drawings in place and the res
       { id: 'mark-stick00001', kind: 'sticky', x: 4000, y: 4000, width: 160, height: 120, text: 'Add a part here', createdAt },
     ],
     proposals: [{ id: 'part-rate000001', label: 'Rate limiter', summary: 'Limits requests', x: 0, y: -400, width: 240, height: 140, createdAt }],
-    reconnects: [],
+    reconnects: [{ id: 'edit-move000001', relationshipId: connection.id, to: elsewhere.id, createdAt }],
     archive: [],
   }
   await page.addInitScript(
@@ -319,11 +288,15 @@ test('a layer of an earlier version opens with its drawings in place and the res
   )
   await page.goto('/')
   const said = page.getByText(/Anatomy now draws with a pen and a circle\./)
-  await expect(said).toContainText('2 of the things you added are now notes. 1 shape is now a pen drawing. The old file is kept as')
+  await expect(said).toContainText('3 of the things you added are now notes. 1 shape is now a pen drawing. The old file is kept as')
   await expect.poll(async () => (await storedLayer(page))?.schemaVersion).toBe(3)
   const stored = await storedLayer(page)
   expect(stored?.marks).toEqual([expect.objectContaining({ kind: 'stroke', note: 'These two' })])
-  expect(stored?.notes.map((n) => n.text).sort()).toEqual(['Add a part here', 'Part I added: Rate limiter. Limits requests'])
+  expect(stored?.notes.map((n) => n.text).sort()).toEqual([
+    'Add a part here',
+    `Move the end of this connection from ${left.label} to ${elsewhere.label}.`,
+    'Part I added: Rate limiter. Limits requests',
+  ])
 
   await page.reload()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()

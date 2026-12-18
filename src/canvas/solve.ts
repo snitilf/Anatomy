@@ -1,26 +1,24 @@
 import type { Board } from '../board/schema'
 import type { Rect } from '../layout/geometry'
-import type { Reconnect } from '../layer/model'
 import { computeGeometry, type Geometry } from './mapGeometry'
 
 /** The last solve. React may render the same change twice, and the second render must not solve again. */
 let lastSolve:
   | {
       board: Board
-      reconnects: readonly Reconnect[] | undefined
       previous: Geometry | undefined
       rects: Record<string, Rect>
       geometry: Geometry
     }
   | undefined
 
-export function solve(board: Board, rects: Record<string, Rect>, previous: Geometry | undefined, reconnects: readonly Reconnect[] | undefined): Geometry {
+export function solve(board: Board, rects: Record<string, Rect>, previous: Geometry | undefined): Geometry {
   // Only a solve that builds on a previous one is repeated by React. A solve from scratch, such as the one after the fonts
   // load, is never taken from the last one, because the text sizes may have changed since.
   const last = previous ? lastSolve : undefined
-  if (last && last.board === board && last.reconnects === reconnects && last.previous === previous && sameRects(last.rects, rects)) return last.geometry
-  const geometry = computeGeometry(board, rects, previous, reconnects ?? [])
-  lastSolve = { board, reconnects, previous, rects, geometry }
+  if (last && last.board === board && last.previous === previous && sameRects(last.rects, rects)) return last.geometry
+  const geometry = computeGeometry(board, rects, previous)
+  lastSolve = { board, previous, rects, geometry }
   return geometry
 }
 

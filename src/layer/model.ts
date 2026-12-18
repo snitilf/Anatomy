@@ -18,7 +18,6 @@ export const LAYER_LIMITS = {
   placed: 500,
   marks: 500,
   strokePoints: 2000,
-  reconnects: 200,
   archive: 1000,
   answers: 1000,
   sentItems: 3000,
@@ -33,7 +32,6 @@ export const LAYER_LIMITS = {
 const ID_PREFIX = {
   note: 'note',
   mark: 'mark',
-  reconnect: 'edit',
   feedback: 'feedback',
 } as const
 export type IdPrefix = (typeof ID_PREFIX)[keyof typeof ID_PREFIX]
@@ -105,17 +103,6 @@ export const mark = z.discriminatedUnion('kind', [
   z.strictObject({ ...markBase, kind: z.literal('ellipse'), ...box }),
 ])
 
-/** Moves one or both ends of a connection the agent drew. */
-export const reconnect = z
-  .strictObject({
-    id: ownId('edit'),
-    relationshipId: boardId,
-    from: boardId.optional(),
-    to: boardId.optional(),
-    createdAt: isoDate,
-  })
-  .refine((r) => r.from !== undefined || r.to !== undefined, { message: 'must change at least one end' })
-
 /** The agent's answer to one item, from the `responses` of a board revision. */
 export const response = z.strictObject({
   /** The feedback the answer belongs to, as the board names it. */
@@ -128,7 +115,7 @@ export const response = z.strictObject({
 const archived = <T extends string, S extends z.ZodType>(type: T, item: S) => z.strictObject({ type: z.literal(type), item, response, archivedAt: isoDate })
 
 /** An item the agent resolved. It leaves the map but is kept, so it can be restored. */
-export const archiveEntry = z.discriminatedUnion('type', [archived('note', note), archived('mark', mark), archived('reconnect', reconnect)])
+export const archiveEntry = z.discriminatedUnion('type', [archived('note', note), archived('mark', mark)])
 
 /** The agent's latest answer to one of the user's items that is still on the map. */
 export const answer = z.strictObject({ id: z.string().max(64), response })
@@ -166,7 +153,6 @@ export const layerSchema = z.object({
   placed: byComponent(rect, LAYER_LIMITS.placed).optional(),
   notes: z.array(note).max(LAYER_LIMITS.notes),
   marks: z.array(mark).max(LAYER_LIMITS.marks),
-  reconnects: z.array(reconnect).max(LAYER_LIMITS.reconnects),
   archive: z.array(archiveEntry).max(LAYER_LIMITS.archive),
   /** Answers the agent gave to items still on the map. Layers written before answers were kept have none. */
   answers: z.array(answer).max(LAYER_LIMITS.answers).default([]),
@@ -195,7 +181,6 @@ export type Layer = z.infer<typeof layerSchema>
 export type Target = z.infer<typeof target>
 export type Note = z.infer<typeof note>
 export type Mark = z.infer<typeof mark>
-export type Reconnect = z.infer<typeof reconnect>
 export type Response = z.infer<typeof response>
 export type ArchiveEntry = z.infer<typeof archiveEntry>
 export type Sent = z.infer<typeof sent>
@@ -214,7 +199,6 @@ export function emptyLayer(boardId: string): Layer {
     sizes: {},
     notes: [],
     marks: [],
-    reconnects: [],
     archive: [],
     answers: [],
     kept: [],
@@ -223,11 +207,7 @@ export function emptyLayer(boardId: string): Layer {
 
 /** Every item in the layer, in a fixed order. */
 export function userItemsOf(layer: Layer): UserItem[] {
-  return [
-    ...layer.notes.map((item) => ({ type: 'note' as const, item })),
-    ...layer.marks.map((item) => ({ type: 'mark' as const, item })),
-    ...layer.reconnects.map((item) => ({ type: 'reconnect' as const, item })),
-  ]
+  return [...layer.notes.map((item) => ({ type: 'note' as const, item })), ...layer.marks.map((item) => ({ type: 'mark' as const, item }))]
 }
 
 /** True when the user has made anything at all in this layer. */

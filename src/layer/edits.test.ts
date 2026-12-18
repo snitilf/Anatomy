@@ -12,7 +12,6 @@ import {
   moveCards,
   newId,
   receiveAnswers,
-  reconnect,
   relinkNote,
   resizeCard,
   restoreArchived,
@@ -20,6 +19,7 @@ import {
   updateMark,
 } from './edits'
 import { emptyLayer, LAYER_LIMITS, layerSchema, type Layer, type Mark } from './model'
+import { parseBoard } from '../board/validate'
 import { anatomyBoard, clone, refundBoard } from './testBoards'
 
 const t0 = new Date('2026-01-01T00:00:00.000Z')
@@ -130,24 +130,6 @@ describe('marks', () => {
   })
 })
 
-describe('reconnects', () => {
-  const board = refundBoard()
-  const rel = board.relationships[0]!
-  const other = board.components.find((c) => c.id !== rel.from && c.id !== rel.to)!
-
-  it('moves an end, and dropping it back on the original part removes the edit', () => {
-    const empty = emptyLayer(board.id)
-    const r1 = reconnect(empty, board, { relationshipId: rel.id, end: 'to', part: other.id }, t0, 'edit-aaaaaa')
-    if (!r1.ok) throw new Error('expected ok')
-    expect(r1.layer.reconnects).toEqual([{ id: 'edit-aaaaaa', relationshipId: rel.id, to: other.id, createdAt: iso }])
-    const back = reconnect(r1.layer, board, { relationshipId: rel.id, end: 'to', part: rel.to }, t1, 'edit-bbbbbb')
-    expect(back.ok && back.layer.reconnects).toEqual([])
-    expect(reconnect(empty, board, { relationshipId: rel.id, end: 'to', part: rel.from }, t0, 'edit-aaaaaa').ok).toBe(false)
-    expect(reconnect(empty, board, { relationshipId: 'ghost', end: 'to', part: other.id }, t0, 'edit-aaaaaa').ok).toBe(false)
-    valid(r1.layer)
-  })
-})
-
 describe('archive', () => {
   const board = anatomyBoard()
   const response = { respondsTo: 'feedback-aaaaaa', status: 'adopted' as const, text: 'Added.', changed: [] }
@@ -185,15 +167,15 @@ describe('answers from a revision', () => {
     return next
   }
 
-  it('archives an adopted reconnect whose changes are on the board, and keeps declined and answered items with their answer', () => {
+  it('archives an adopted item whose changes are on the board, and keeps declined and answered items with their answer', () => {
     for (const board of [refundBoard(), anatomyBoard()]) {
       const rel = board.relationships[0]!
       const other = board.components.find((c) => c.id !== rel.from && c.id !== rel.to)!
       let layer = addNote(emptyLayer(board.id), board, { kind: 'question', text: 'Why?', target: { type: 'board' } }, t0, 'note-aaaaaa')
       layer = addNote(layer, board, { kind: 'note', text: 'Split it.', target: { type: 'board' } }, t0, 'note-bbbbbb')
-      const moved = reconnect(layer, board, { relationshipId: rel.id, end: 'to', part: other.id }, t0, 'edit-aaaaaa')
-      if (!moved.ok) throw new Error('reconnect')
-      layer = moved.layer
+      // A moved connection end of an older version is a note now, under the ID it had, and an agent may still answer that ID.
+      const target = { type: 'relationship' as const, id: rel.id }
+      layer = addNote(layer, board, { kind: 'note', text: 'Move the end of this connection.', target }, t0, 'edit-aaaaaa')
       const next = answering(board, [
         { feedbackId: 'edit-aaaaaa', status: 'adopted', text: 'Moved it.', changed: [rel.id] },
         { feedbackId: 'note-aaaaaa', status: 'answered', text: 'Because.', changed: [] },
@@ -201,8 +183,8 @@ describe('answers from a revision', () => {
         { feedbackId: 'note-gone00', status: 'answered', text: 'Nothing here.', changed: [] },
       ])
       next.relationships[0] = { ...rel, to: other.id }
+      expect(parseBoard(JSON.stringify(next)).ok).toBe(true)
       const after = receiveAnswers(layer, next, t1)
-      expect(after.reconnects).toEqual([])
       expect(after.archive.map((e) => [e.item.id, e.response.status, e.archivedAt])).toEqual([['edit-aaaaaa', 'adopted', t1.toISOString()]])
       expect(after.notes.map((n) => n.id)).toEqual(['note-aaaaaa', 'note-bbbbbb'])
       expect(after.answers.map((a) => [a.id, a.response.status, a.response.respondsTo])).toEqual([
@@ -318,7 +300,8 @@ describe('keeping an answer', () => {
     const response = { respondsTo: 'feedback-aaaaaa', status: 'answered' as const, text: 'Yes.', changed: [] }
     const id = (n: number) => `note-${String(n).padStart(6, '0')}`
     const mark = (n: number): Mark => ({ id: `mark-${String(n).padStart(6, '0')}`, kind: 'ellipse', x: 0, y: 0, width: 10, height: 10, createdAt: at })
-    // More items than the layer keeps answers for: every note and drawing answered and kept, and one moved connection end left to answer.
+    // Every item a full layer can hold is answered and kept, so the lists have no room to spare.
+    expect(LAYER_LIMITS.notes + LAYER_LIMITS.marks).toBeLessThanOrEqual(LAYER_LIMITS.answers)
     const notes = Array.from({ length: LAYER_LIMITS.notes }, (_, n) => ({
       id: id(n),
       kind: 'question' as const,
@@ -328,18 +311,15 @@ describe('keeping an answer', () => {
       createdAt: at,
       updatedAt: at,
     }))
-    const marks = Array.from({ length: LAYER_LIMITS.answers - LAYER_LIMITS.notes }, (_, n) => mark(n))
-    const moved = { id: 'edit-aaaaaa', relationshipId: board.relationships[0]!.id, to: board.components[2]!.id, createdAt: at }
+    const marks = Array.from({ length: LAYER_LIMITS.marks }, (_, n) => mark(n))
     const answered = [...notes.map((n) => n.id), ...marks.map((m) => m.id)]
-    const layer: Layer = { ...emptyLayer(board.id), notes, marks, reconnects: [moved], answers: answered.map((x) => ({ id: x, response })), kept: answered }
-    expect(layer.kept).toHaveLength(LAYER_LIMITS.answers)
+    const layer: Layer = { ...emptyLayer(board.id), notes, marks, answers: answered.map((x) => ({ id: x, response })), kept: answered }
     valid(layer)
 
-    const next = receiveAnswers(layer, answering(moved.id, 'answered', 'Yes.'), t1)
-    // The oldest answer made room for the new one, and its kept mark went with it.
-    expect(next.answers).toHaveLength(LAYER_LIMITS.answers)
-    expect(next.kept).not.toContain(id(0))
-    expect(next.kept.every((k) => next.answers.some((a) => a.id === k))).toBe(true)
+    const next = receiveAnswers(layer, answering(id(0), 'answered', 'Again.'), t1)
+    // The new answer took the place of the old one, and it waits for a decision again.
+    expect(next.answers).toHaveLength(answered.length)
+    expect(next.kept).toEqual(answered.slice(1))
     valid(next)
   })
 })

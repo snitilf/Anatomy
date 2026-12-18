@@ -1,9 +1,9 @@
 import type { Board } from '../board/schema'
-import { computeGeometry, editedId, type Geometry } from '../canvas/mapGeometry'
+import { computeGeometry, type Geometry } from '../canvas/mapGeometry'
 import { placeCards } from '../layout/cards'
 import { center, contains, inflate, pointAlong, type Point, type Rect } from '../layout/geometry'
 import { fingerprintValue } from '../layer/fingerprint'
-import { userItemsOf, type UserItem, type Layer, type Mark, type Note, type Reconnect, type Sent } from '../layer/model'
+import { userItemsOf, type UserItem, type Layer, type Mark, type Note, type Sent } from '../layer/model'
 import { noteStatus } from '../layer/status'
 import type { Scene as MapScene } from '../whiteboard/geometry'
 import { lineWithin } from '../whiteboard/nearLine'
@@ -29,7 +29,7 @@ const SAMPLE = 6
 interface Scene {
   /** Every part with its rectangle. Needs the cards placed, never the lines solved. */
   readonly parts: { ref: PartRef; rect: Rect }[]
-  /** Each connection as it is drawn: routed around the cards, and along the user's line when they moved an end. Solves the lines the first time it is read. */
+  /** Each connection as it is drawn: routed around the cards. Solves the lines the first time it is read. */
   readonly connections: { ref: ConnectionRef; line: readonly Point[] }[]
   /** Needs the board and the layer only. */
   part: (id: string) => PartRef | MissingRef
@@ -37,24 +37,23 @@ interface Scene {
   connection: (id: string) => ConnectionRef | undefined
 }
 
-/** The line of each connection by the connection's ID, along the user's line when they moved an end. */
+/** The line of each connection by the connection's ID. */
 function linesIn(board: Board, geometry: Geometry): Map<string, readonly Point[]> {
   const lines = new Map<string, readonly Point[]>()
   for (const r of board.relationships) {
-    const shape = geometry.edges.get(editedId(r.id)) ?? geometry.edges.get(r.id)
+    const shape = geometry.edges.get(r.id)
     if (shape) lines.set(r.id, shape.points)
   }
   return lines
 }
 
 /** The lines the map would draw for these cards. */
-export const connectionLines = (board: Board, rects: Readonly<Record<string, Rect>>, reconnects: readonly Reconnect[]) =>
-  linesIn(board, computeGeometry(board, rects, undefined, reconnects))
+export const connectionLines = (board: Board, rects: Readonly<Record<string, Rect>>) => linesIn(board, computeGeometry(board, rects))
 
 /** The map as a fresh build draws it, for callers that have no map open, such as tests: the cards, the solved lines, and the scene that marks are read against. */
 export function solveMap(board: Board, layer: Layer): { scene: MapScene; geometry: Geometry } {
   const rects = placeCards(board, layer)
-  const geometry = computeGeometry(board, rects, undefined, layer.reconnects)
+  const geometry = computeGeometry(board, rects)
   return { scene: { rects, lines: linesIn(board, geometry) }, geometry }
 }
 
@@ -242,18 +241,6 @@ function describe(scene: Scene, board: Board, entry: UserItem): FeedbackItem | S
             : (scene.connection(target.id) ?? ({ type: 'missing', id: target.id } as const))
       const snapshot = snapshotOf(board, n)
       return { id: n.id, type: n.kind, text: n.text, about, ...(snapshot ? { snapshot } : {}), ...(status === 'current' ? {} : { status }) }
-    }
-    case 'reconnect': {
-      const r = entry.item
-      const original = board.relationships.find((x) => x.id === r.relationshipId)
-      if (!original) return 'connection-gone'
-      return {
-        id: r.id,
-        type: 'reconnect',
-        connection: { id: original.id, label: original.label, kind: original.kind },
-        was: { from: scene.part(original.from), to: scene.part(original.to) },
-        now: { from: scene.part(r.from ?? original.from), to: scene.part(r.to ?? original.to) },
-      }
     }
     case 'mark':
       return describeMark(scene, entry.item)

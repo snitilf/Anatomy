@@ -2,7 +2,6 @@ import { KIND_WORDS } from '../app/labels'
 import type { Board, BoardItem } from '../board/schema'
 import { clusterOf } from '../canvas/bundles'
 import type { BoardDiff } from '../layer/diff'
-import { endsOf } from '../inspector/flowRows'
 import { partName } from '../inspector/names'
 import type { Layer } from '../layer/model'
 import { plural, type PartGroup, type PartRow } from './model'
@@ -84,15 +83,14 @@ export interface QuestionGroup {
 const QUESTION_ORDER = ['question', 'unknown', 'assumption'] as const
 
 /** Every open item of the board by kind, each with what it is about. A connection is named by its two ends. */
-export function questionGroups(board: Board, layer: Layer): QuestionGroup[] {
+export function questionGroups(board: Board): QuestionGroup[] {
   const about = (id: string): QuestionRow['about'] => {
     const part = board.components.find((c) => c.id === id)
     if (part) return { label: part.label, selection: { type: 'component', id } }
     const r = board.relationships.find((x) => x.id === id)
     if (!r) return undefined
-    const now = endsOf(layer, r)
     const name = (end: string) => partName(board, end) ?? end
-    return { label: `${name(now.from)} to ${name(now.to)}`, selection: { type: 'relationship', id } }
+    return { label: `${name(r.from)} to ${name(r.to)}`, selection: { type: 'relationship', id } }
   }
   return QUESTION_ORDER.map((kind) => ({
     kind,
@@ -130,19 +128,18 @@ export interface Between {
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** Every connection of the board, one row each, with its ends as they are now. */
-export function connectionRows(board: Board, layer: Layer): ConnectionRow[] {
+/** Every connection of the board, one row each. */
+export function connectionRows(board: Board): ConnectionRow[] {
   const name = (id: string) => partName(board, id) ?? id
   const clusters = clusterOf(board)
   const end = (id: string) => clusters.get(id) ?? id
   return board.relationships.map((r): ConnectionRow => {
-    const now = endsOf(layer, r)
     return {
       id: r.id,
       key: `conn:${r.id}`,
-      from: name(now.from),
-      to: name(now.to),
-      ends: [end(now.from), end(now.to)],
+      from: name(r.from),
+      to: name(r.to),
+      ends: [end(r.from), end(r.to)],
       label: r.label,
       kind: sentence(KIND_WORDS[r.kind]),
       undecided: r.source.kind === 'agent-proposal',

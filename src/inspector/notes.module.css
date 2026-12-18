@@ -413,20 +413,6 @@
   }
 }
 
-/* A moved connection in Review: where it was, and where the user asked for it. Aligned on edge B (36px). */
-.route {
-  margin: 0;
-  padding-left: var(--indent, calc(var(--space-2) + var(--row-lead)));
-  color: var(--fg-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  text-wrap: pretty;
-}
-
-.route s {
-  color: var(--fg-3);
-}
-
 /* The pinned end of the review. */
 .footer {
   display: flex;

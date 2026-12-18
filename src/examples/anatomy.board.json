@@ -45,7 +45,7 @@
       "id": "feedback-file",
       "label": "Feedback file",
       "summary": "What you sent, in .anatomy/feedback.json. Every item says what you meant on the board, never a pixel position.",
-      "explanation": "A drawing becomes the parts it encloses and the lines it touches. A moved connection becomes its old and new ends. Each item has an ID, and the agent answers each one by that ID. Items you deleted after you sent them are listed as withdrawn. Keep this file out of version control.",
+      "explanation": "A drawing becomes the parts it encloses and the lines it touches. Each item has an ID, and the agent answers each one by that ID. Items you deleted after you sent them are listed as withdrawn. Keep this file out of version control.",
       "group": "project",
       "inputs": [
         "Your items, from Send to agent"
@@ -97,8 +97,8 @@
     {
       "id": "human-overlay",
       "label": "Your layer",
-      "summary": "Everything you add on top of the board: moved cards, notes, questions, drawings, and moved connections.",
-      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied into `.anatomy/kept/` before a new one starts. Keep it out of version control.\n\nEverything you make is drawn in your color, apart from the agent's content. A moved connection shows your new line, with the original line dimmed until the agent answers.\n\nEach item has a state: not sent, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking. Items the agent adopted move to an archive once the board shows the change. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore anything from the archive.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
+      "summary": "Everything you add on top of the board: moved cards, notes, questions, and drawings.",
+      "explanation": "It is saved to `.anatomy/layer.json` a moment after each change, and stays in this browser when no folder is open. It is kept apart from the board, so a new revision never overwrites your work. A layer file that Anatomy cannot read is copied into `.anatomy/kept/` before a new one starts. Keep it out of version control.\n\nEverything you make is drawn in your color, apart from the agent's content.\n\nEach item has a state: not sent, sent, answered, kept, adopted, declined, possibly outdated, or needs relinking. Items the agent adopted move to an archive once the board shows the change. Declined and answered items keep their answer until you settle them. Anatomy deletes nothing on its own, and you can restore anything from the archive.\n\nEvery change is one step of undo, up to 100 steps. Opening a revision and sending are barriers that undo does not cross.",
       "group": "marking",
       "inputs": [
         "Your marks and notes",
@@ -325,7 +325,7 @@
       "id": "canvas",
       "label": "Map",
       "summary": "Draws each part as a card and each connection as a line that routes around the cards. You can pan, zoom, drag, resize, and draw on it.",
-      "explanation": "Cards flow from left to right along the connections. A card you move keeps its place, and a drop pushes the cards it covers aside. You can reach every card with the keyboard, and a screen reader hears its summary and how many connections it has.\n\nHow a line is drawn says what it carries. Solid lines call, trigger, or send data. Dashed lines store or read data. Dotted lines depend on something or are not known. The **Line key** button next to the zoom bar lists them.\n\nThe map shows less as you zoom out: full cards at 75% and up, titles only down to 45%, and below that the far view. There the groups are named blocks, and the lines bundle into one line for each pair of groups.\n\nA pen and a circle draw on top of the map, to point at things for your agent. You can also drag the end of a connection to another part. The tool bar is not shown while a walkthrough plays. **Save as SVG** in the command menu saves the map as a picture file.\n\nA walkthrough plays on the map, one step at a time. Each step lights its parts and lines and dims the rest. When a step names parts that are off screen, the camera glides to them and keeps them clear of notices and controls. When they are on screen, the camera stays still. Press **Esc** to stop, and the camera glides back to the whole board.",
+      "explanation": "Cards flow from left to right along the connections. A card you move keeps its place, and a drop pushes the cards it covers aside. You can reach every card with the keyboard, and a screen reader hears its summary and how many connections it has.\n\nHow a line is drawn says what it carries. Solid lines call, trigger, or send data. Dashed lines store or read data. Dotted lines depend on something or are not known. The **Line key** button next to the zoom bar lists them.\n\nThe map shows less as you zoom out: full cards at 75% and up, titles only down to 45%, and below that the far view. There the groups are named blocks, and the lines bundle into one line for each pair of groups.\n\nA pen and a circle draw on top of the map, to point at things for your agent. The tool bar is not shown while a walkthrough plays. **Save as SVG** in the command menu saves the map as a picture file.\n\nA walkthrough plays on the map, one step at a time. Each step lights its parts and lines and dims the rest. When a step names parts that are off screen, the camera glides to them and keeps them clear of notices and controls. When they are on screen, the camera stays still. Press **Esc** to stop, and the camera glides back to the whole board.",
       "group": "reading",
       "inputs": [
         "Cards and lines",
@@ -334,7 +334,7 @@
       ],
       "outputs": [
         "Clicks, drags, and drops",
-        "Drawings and moved ends"
+        "Drawings"
       ],
       "source": {
         "kind": "agent-explanation",
@@ -362,10 +362,6 @@
           {
             "label": "The whiteboard tools",
             "path": "src/whiteboard/tools.ts"
-          },
-          {
-            "label": "Moving the end of a line",
-            "path": "src/whiteboard/endDrop.ts"
           },
           {
             "label": "The SVG picture",
@@ -586,7 +582,7 @@
       "to": "human-overlay",
       "kind": "sends-data-to",
       "label": "marks",
-      "explanation": "Every drawing, note, and moved connection end is saved in your layer. Your marks stay apart from the agent's board.",
+      "explanation": "Every drawing and note is saved in your layer. Your marks stay apart from the agent's board.",
       "source": {
         "kind": "agent-explanation"
       }
@@ -790,7 +786,7 @@
       "title": "Mark it up and send it to the agent",
       "steps": [
         {
-          "caption": "You circle two parts, ask a question, and drag a connection to another part. Anatomy saves your layer to .anatomy/layer.json.",
+          "caption": "You circle two parts, ask a question, and add a note that asks for a change. Anatomy saves your layer to .anatomy/layer.json.",
           "highlight": [
             "canvas",
             "canvas-marks-layer",
@@ -829,7 +825,7 @@
           ]
         },
         {
-          "caption": "The patch answers every item and moves the connection you dragged. The tool raises the revision, writes only a valid board, and keeps the old one as board.prev.json.",
+          "caption": "The patch answers every item and makes the change your note asked for. The tool raises the revision, writes only a valid board, and keeps the old one as board.prev.json.",
           "highlight": [
             "agent-kit",
             "kit-writes-board",
@@ -855,7 +851,7 @@
           ]
         },
         {
-          "caption": "The agent adopted your moved connection, so your line moves to the archive and the agent's line shows. In the Review tab, you keep, dismiss, or reply to each answer.",
+          "caption": "The agent adopted your note, so it moves to the archive. In the Review tab, you keep, dismiss, or reply to each answer.",
           "highlight": [
             "update-review",
             "inspector"

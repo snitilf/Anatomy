@@ -4,7 +4,6 @@ import type { Feedback, FeedbackItem, SkipReason } from './types'
 const KINDS: readonly { label: string; types: readonly FeedbackItem['type'][] }[] = [
   { label: 'Notes', types: ['note'] },
   { label: 'Questions', types: ['question'] },
-  { label: 'Moved connections', types: ['reconnect'] },
   { label: 'Drawings', types: ['drawing', 'shape'] },
 ]
 
@@ -15,10 +14,9 @@ export function summarize(feedback: Pick<Feedback, 'items' | 'withdrawn'>): { la
   return rows.filter((r) => r.count > 0)
 }
 
-/** Why a mark is left out, for a tooltip. A moved connection whose connection is gone has no row, so it has no text. */
+/** Why a mark is left out, for a tooltip. */
 export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
   'touches-nothing': 'It has no note and touches nothing.',
-  'connection-gone': '',
 }
 
 /** The line of the Send menu about the marks a send leaves out. */

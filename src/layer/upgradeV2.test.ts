@@ -228,20 +228,128 @@ describe('a version 2 layer becomes version 3', () => {
     expect(layer.archive.map((e) => e.response)).toEqual(Array.from({ length: 5 }, () => answer))
   })
 
-  it('turns a connection end moved onto an own part into a note on that connection', () => {
-    const { layer } = read(
-      oldLayer({
-        proposals: [proposal('limiter', 'Rate limiter', '', 0)],
-        reconnects: [
-          { id: 'edit-aaaaaa', relationshipId: connection.id, to: 'part-limiter', createdAt: iso },
-          { id: 'edit-bbbbbb', relationshipId: board.relationships[1]!.id, to: C, createdAt: iso },
-        ],
-      }),
-    )
-    expect(layer.reconnects.map((r) => r.id)).toEqual(['edit-bbbbbb'])
-    expect(noteBy(layer, 'edit-aaaaaa')).toMatchObject({
-      text: `Connection I moved: it goes from ${label(A)} to Rate limiter.`,
-      target: { type: 'relationship', id: connection.id },
+  describe('moved connection ends', () => {
+    const second = board.relationships[1]!
+    const move = (name: string, ends: { from?: string; to?: string }, relationshipId = connection.id) => ({
+      id: `edit-${name}`,
+      relationshipId,
+      ...ends,
+      createdAt: iso,
+    })
+    const onConnection = { type: 'relationship' as const, id: connection.id }
+
+    it('turns an end moved to another part into a note on that connection, with the names of the parts', () => {
+      const { layer, upgraded } = read(oldLayer({ reconnects: [move('aaaaaa', { to: C }), move('bbbbbb', { from: D }, second.id)] }))
+      expect(layer).not.toHaveProperty('reconnects')
+      expect(noteBy(layer, 'edit-aaaaaa')).toEqual({
+        id: 'edit-aaaaaa',
+        kind: 'note',
+        text: `Move the end of this connection from ${label(B)} to ${label(C)}.`,
+        target: onConnection,
+        targetFingerprint: fingerprintTarget(board, onConnection),
+        createdAt: iso,
+        updatedAt: iso,
+      })
+      expect(noteBy(layer, 'edit-bbbbbb')!.text).toBe(`Move the start of this connection from ${label(second.from)} to ${label(D)}.`)
+      expect(upgraded).toEqual({ notes: 2, drawings: 0, left: 0 })
+    })
+
+    it('says both ends in one note', () => {
+      const { layer } = read(oldLayer({ reconnects: [move('aaaaaa', { from: C, to: D })] }))
+      expect(layer.notes.map((n) => n.text)).toEqual([
+        `Move the start of this connection from ${label(A)} to ${label(C)}, and its end from ${label(B)} to ${label(D)}.`,
+      ])
+    })
+
+    it('names a part the user added', () => {
+      const { layer } = read(oldLayer({ proposals: [proposal('limiter', 'Rate limiter', '', 0)], reconnects: [move('aaaaaa', { to: 'part-limiter' })] }))
+      expect(noteBy(layer, 'edit-aaaaaa')).toMatchObject({ text: `Move the end of this connection from ${label(B)} to Rate limiter.`, target: onConnection })
+    })
+
+    it('keeps the move of a connection that left the board, on a note that needs a new target', () => {
+      const gone = { ...board, relationships: board.relationships.filter((r) => r.id !== connection.id) }
+      const { layer } = read(oldLayer({ reconnects: [move('aaaaaa', { to: C })] }), gone)
+      expect(noteBy(layer, 'edit-aaaaaa')).toMatchObject({
+        text: `Move the end of this connection to ${label(C)}.`,
+        target: onConnection,
+        targetFingerprint: 'gone',
+      })
+      // The board the user last reviewed still has the connection, so the old end can be named.
+      const { layer: reviewed } = read(oldLayer({ reviewed: board, reconnects: [move('aaaaaa', { to: C })] }), gone)
+      expect(noteBy(reviewed, 'edit-aaaaaa')!.text).toBe(`Move the end of this connection from ${label(B)} to ${label(C)}.`)
+    })
+
+    it('keeps the move to a part that left the board, and names it from the reviewed board when it can', () => {
+      const without = {
+        ...board,
+        components: board.components.filter((c) => c.id !== C),
+        relationships: board.relationships.filter((r) => r.from !== C && r.to !== C),
+      }
+      const { layer } = read(oldLayer({ reconnects: [move('aaaaaa', { to: C })] }), without)
+      expect(noteBy(layer, 'edit-aaaaaa')).toMatchObject({ text: `Move the end of this connection from ${label(B)} to ${C}.`, target: onConnection })
+      const { layer: reviewed } = read(oldLayer({ reviewed: board, reconnects: [move('aaaaaa', { to: C })] }), without)
+      expect(noteBy(reviewed, 'edit-aaaaaa')!.text).toBe(`Move the end of this connection from ${label(B)} to ${label(C)}.`)
+    })
+
+    it('keeps what was sent and answered for a move, under the same ID', () => {
+      const sentAsIs = move('aaaaaa', { to: C })
+      const answer = { respondsTo: 'feedback-aaaaaa', status: 'answered' as const, text: 'Why?', changed: [] }
+      const { layer } = read(
+        oldLayer({
+          reconnects: [sentAsIs, move('bbbbbb', { to: D }, second.id)],
+          answers: [{ id: 'edit-aaaaaa', response: answer }],
+          kept: ['edit-aaaaaa'],
+          sent: {
+            feedbackId: 'feedback-aaaaaa',
+            baseRevision: 1,
+            at: iso,
+            items: [
+              { id: 'edit-aaaaaa', fingerprint: fingerprintValue(sentAsIs) },
+              { id: 'edit-bbbbbb', fingerprint: 'before-an-edit' },
+            ],
+          },
+        }),
+      )
+      expect(layer.answers).toEqual([{ id: 'edit-aaaaaa', response: answer }])
+      expect(layer.kept).toEqual(['edit-aaaaaa'])
+      expect(layer.sent!.items).toEqual([
+        { id: 'edit-aaaaaa', fingerprint: fingerprintValue(noteBy(layer, 'edit-aaaaaa')) },
+        { id: 'edit-bbbbbb', fingerprint: 'before-an-edit' },
+      ])
+    })
+
+    it('keeps an archived move with its answer', () => {
+      const answer = { respondsTo: 'feedback-aaaaaa', status: 'adopted' as const, text: 'Moved.', changed: [connection.id] }
+      // The board adopted the move, so the connection ends on C now and the old end is only on the reviewed board.
+      const adopted = { ...board, relationships: board.relationships.map((r) => (r.id === connection.id ? { ...r, to: C } : r)) }
+      const archive = [{ type: 'reconnect', item: move('aaaaaa', { to: C }), response: answer, archivedAt: iso }]
+      const entry = (layer: ReturnType<typeof read>['layer']) => layer.archive.map((e) => [e.type, e.item.id, e.type === 'note' && e.item.text, e.response])
+      expect(entry(read(oldLayer({ archive }), adopted).layer)).toEqual([['note', 'edit-aaaaaa', `Move the end of this connection to ${label(C)}.`, answer]])
+      expect(entry(read(oldLayer({ archive, reviewed: board }), adopted).layer)).toEqual([
+        ['note', 'edit-aaaaaa', `Move the end of this connection from ${label(B)} to ${label(C)}.`, answer],
+      ])
+    })
+
+    it('never pushes out a note of the user, and leaves a move that does not fit for the copy of the old file', () => {
+      const mine = Array.from({ length: LAYER_LIMITS.notes }, (_, i) => noteOn(`n${String(i).padStart(5, '0')}`, 'x', { type: 'board' }))
+      const moved = move('aaaaaa', { to: C })
+      const sentItems = [{ id: moved.id, fingerprint: fingerprintValue(moved) }]
+      const { layer, upgraded } = read(
+        oldLayer({ notes: mine, reconnects: [moved], sent: { feedbackId: 'feedback-aaaaaa', baseRevision: 1, at: iso, items: sentItems } }),
+      )
+      expect(layer.notes).toEqual(mine)
+      expect(upgraded).toEqual({ notes: 0, drawings: 0, left: 1 })
+      expect(layer.sent!.items).toEqual([])
+    })
+
+    it('ends an arrow on a moved connection where the map drew the line', () => {
+      const arrow = mark('arrow01', { kind: 'arrow', from: { type: 'point', x: -900, y: -900 }, to: { type: 'relationship', id: connection.id, t: 1 } })
+      const { layer } = read(oldLayer({ marks: [arrow], reconnects: [move('aaaaaa', { to: C })] }))
+      const points = strokeBy(layer, 'mark-arrow01').points
+      const off = (r: typeof cardA) =>
+        Math.min(...points.map((p) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height))))
+      expect(off(placed[C]!)).toBeLessThanOrEqual(1.5)
+      expect(off(placed[B]!)).toBeGreaterThan(1.5)
     })
   })
 

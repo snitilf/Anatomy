@@ -12,7 +12,6 @@ import {
   type Layer,
   type Mark,
   type Note,
-  type Reconnect,
   type Response,
   type Sent,
   type Target,
@@ -23,8 +22,6 @@ import {
  * the change is not allowed or changes nothing, so callers can tell a no-op by identity.
  */
 
-export type EditResult = { ok: true; layer: Layer } | { ok: false; layer: Layer; error: string }
-
 /** A random lowercase base-36 ID: the prefix, a hyphen, and 12 characters. */
 export function newId(prefix: IdPrefix): string {
   const bytes = new Uint8Array(12)
@@ -34,7 +31,7 @@ export function newId(prefix: IdPrefix): string {
   return `${prefix}-${suffix}`
 }
 
-const COLLECTION = { note: 'notes', mark: 'marks', reconnect: 'reconnects' } as const
+const COLLECTION = { note: 'notes', mark: 'marks' } as const
 
 type Collection<K extends UserItemType> = Extract<UserItem, { type: K }>['item'][]
 type Entry = { id: string }
@@ -209,38 +206,6 @@ export function updateMark(layer: Layer, id: string, change: (mark: Mark) => Mar
 }
 
 export const deleteMark = (layer: Layer, id: string): Layer => removeItem(layer, 'mark', id)
-
-// Reconnects
-
-/**
- * Moves an end of one of the agent's connections. An end dropped back on its original part is no longer an edit,
- * and a connection with no edited end has no reconnect at all.
- */
-export function reconnect(layer: Layer, board: Board, input: { relationshipId: string; end: 'from' | 'to'; part: string }, now: Date, id: string): EditResult {
-  const relationship = board.relationships.find((r) => r.id === input.relationshipId)
-  if (!relationship) return { ok: false, layer, error: `There is no connection "${input.relationshipId}".` }
-  if (!board.components.some((c) => c.id === input.part)) return { ok: false, layer, error: `There is no part "${input.part}".` }
-  const existing = layer.reconnects.find((r) => r.relationshipId === relationship.id)
-  const ends = { from: existing?.from, to: existing?.to, [input.end]: input.part === relationship[input.end] ? undefined : input.part }
-  const from = ends.from ?? relationship.from
-  const to = ends.to ?? relationship.to
-  if (from === to) return { ok: false, layer, error: 'A connection needs two different parts.' }
-  const others = layer.reconnects.filter((r) => r !== existing)
-  if (ends.from === undefined && ends.to === undefined) return { ok: true, layer: existing ? { ...layer, reconnects: others } : layer }
-  if (existing && existing.from === ends.from && existing.to === ends.to) return { ok: true, layer }
-  if (!existing && layer.reconnects.length >= LAYER_LIMITS.reconnects) return { ok: false, layer, error: 'There are too many changed connections.' }
-  const next: Reconnect = {
-    id: existing?.id ?? id,
-    relationshipId: relationship.id,
-    createdAt: existing?.createdAt ?? now.toISOString(),
-    ...(ends.from === undefined ? {} : { from: ends.from }),
-    ...(ends.to === undefined ? {} : { to: ends.to }),
-  }
-  const at = existing ? layer.reconnects.indexOf(existing) : layer.reconnects.length
-  return { ok: true, layer: { ...layer, reconnects: [...others.slice(0, at), next, ...others.slice(at)] } }
-}
-
-export const deleteReconnect = (layer: Layer, id: string): Layer => removeItem(layer, 'reconnect', id)
 
 // The agent's answers
 

@@ -66,7 +66,7 @@ import type { Command, CommandContext } from './types'
 
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
 /** A part or a line is selected, so it has a name and a place on the map. */
-const onTrail = (c: CommandContext) => c.state.board !== undefined && trailOf(c.state.board, c.state.layer, c.state.selection) !== undefined
+const onTrail = (c: CommandContext) => c.state.board !== undefined && trailOf(c.state.board, c.state.selection) !== undefined
 const playing = (c: CommandContext) => c.state.walkthrough !== undefined
 /** The map is the view in front: the Overview page covers it and takes its own keys. */
 const onMap = (c: CommandContext) => c.ui.view === 'map'
@@ -156,9 +156,9 @@ const walk = (move: Walk, id: string, label: string, icon: Command['icon'], key:
   keywords: ['walk', 'follow', ...keywords],
   visible: (c) => onMap(c) && !playing(c) && onTrail(c),
   // The key is always taken while a part or line is selected, so a step with nowhere to go never reaches the browser (Alt+arrow is Back and Forward on Windows and Linux). It does nothing, in silence.
-  available: (c) => !!c.state.board && walkStep(c.state.board, c.state.layer, c.state.selection, currentTrail(), move) !== undefined,
+  available: (c) => !!c.state.board && walkStep(c.state.board, c.state.selection, currentTrail(), move) !== undefined,
   run: (c) => {
-    const step = c.state.board && walkStep(c.state.board, c.state.layer, c.state.selection, currentTrail(), move)
+    const step = c.state.board && walkStep(c.state.board, c.state.selection, currentTrail(), move)
     if (!step) return
     rememberStep(step)
     c.dispatch({ type: 'select', selection: step.selection })
@@ -566,7 +566,7 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['label', 'title'],
     visible: (c) => onMap(c) && !playing(c) && onTrail(c),
     run: (c) => {
-      const name = c.state.board && trailOf(c.state.board, c.state.layer, c.state.selection)?.last.label
+      const name = c.state.board && trailOf(c.state.board, c.state.selection)?.last.label
       if (name === undefined) return
       void copyText(name).then((ok) => (ok ? toast('Name copied') : toast.error('Could not copy the name')))
     },

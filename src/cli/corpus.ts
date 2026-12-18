@@ -109,7 +109,7 @@ const feedbackFile = (extra: Json = {}) =>
     createdAt: '2026-11-14T10:02:00.000Z',
     items: [
       { id: 'note-a1b2c3d4e5f6', type: 'question', text: 'What happens when the payment call times out?' },
-      { id: 'edit-0p9o8i7u6y5t', type: 'reconnect' },
+      { id: 'edit-0p9o8i7u6y5t', type: 'note', text: 'Use Ledger.' },
       { id: 'mark-9z8y7x6w5v4u', type: 'drawing', note: 'Fraud check' },
     ],
     withdrawn: ['note-old000000001'],

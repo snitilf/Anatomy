@@ -1,6 +1,5 @@
 import { clsx } from 'clsx'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
@@ -21,7 +20,7 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
   const nameRef = useCutTitle<HTMLButtonElement>(name ?? row.part)
   const select = row.select
   return (
-    <li className={styles.row} data-yours={row.yours} data-side={row.side} {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}>
+    <li className={styles.row} data-side={row.side} {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}>
       {name === undefined ? (
         <span className={clsx(rowsCss.row, rowsCss.sm, styles.part, styles.gone)}>
           <Glyph className={styles.arrow} size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -33,12 +32,6 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
           <span className={styles.name} data-cut>
             {name}
           </span>
-          {row.was !== undefined && (
-            <>
-              <s className={styles.was}>{names(row.was) ?? row.was}</s>
-              <span className="sr-only"> moved from</span>
-            </>
-          )}
         </button>
       )}
       {select && (
@@ -54,9 +47,9 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
 
 /** One Connections section for incoming and outgoing rows together, incoming first, with the direction arrow as the row icon and the line's label as meta. */
 export function ConnectionsBlock({ partId }: { partId: string }) {
-  const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
+  const board = useAppStore((s) => s.board)
   if (!board) return null
-  const rows = connectionRows(board, layer, partId)
+  const rows = connectionRows(board, partId)
   if (rows.length === 0) return null
   const names = (id: string) => partName(board, id)
 

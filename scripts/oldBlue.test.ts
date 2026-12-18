@@ -137,17 +137,12 @@ const CORAL_FILES: Record<string, string> = {
   'src/status/state.ts': 'an answer, which waits for the user',
 }
 
-// Sky is the user's own work only: their notes, drawings and moved ends. Each file that reads it is listed with its use.
+// Sky is the user's own work only: their notes and drawings. Each file that reads it is listed with its use.
 const SKY = /(?<![\w-])--yours(?![\w])/
 const SKY_FILES: Record<string, string> = {
   'src/app/rows.module.css': "the mark of a row that is the user's",
   'src/canvas/CardNode.module.css': "a card with the user's notes",
-  'src/canvas/RelationshipEdge.module.css': 'the label of a connection that the user moved',
-  'src/canvas/RelationshipEdge.tsx': 'a line that the user moved',
-  'src/canvas/buildGraph.ts': 'the ink of a line that the user moved',
-  'src/canvas/emphasis.ts': 'the faded label of a connection that the user moved',
   'src/export/saveSvg.ts': "the user's marks in the exported picture",
-  'src/inspector/Flow.module.css': 'the glyph of an end the user moved, in a flow',
   'src/inspector/notes.module.css': "the user's notes",
   'src/inspector/view.module.css': "the user's group and items in the sidebar",
   'src/overview/Detail.module.css': "the user's items in a detail",

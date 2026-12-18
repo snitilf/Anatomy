@@ -2,19 +2,19 @@ import type { Board } from '../board/schema'
 import { placeCards } from '../layout/cards'
 import { center, inflate, lengthOf, pointAlong, type Point, type Rect } from '../layout/geometry'
 import { fingerprintTarget, fingerprintValue } from './fingerprint'
-import { emptyLayer, LAYER_LIMITS, type ArchiveEntry, type Layer, type Mark, type Note, type Reconnect, type Target, type UserItem } from './model'
-import type { LayerV2, OldArrowEnd, OldItem, OldMark, OldProposal } from './v2'
+import { emptyLayer, LAYER_LIMITS, type ArchiveEntry, type Layer, type Mark, type Note, type Target, type UserItem } from './model'
+import type { LayerV2, OldArrowEnd, OldItem, OldMark, OldProposal, OldReconnect } from './v2'
 
 /**
- * A layer of version 2 as one of the current version, which holds pen and circle marks, notes, and moved connections.
- * Rectangles and arrows are drawn again with the pen, at the same place. Everything else becomes a note with the same words,
- * under the ID it had, so what was sent to the agent and what it answered still names it. Pure: two reads of one file give
- * the same layer.
+ * A layer of version 2 as one of the current version, which holds pen and circle marks, and notes. Rectangles and arrows are
+ * drawn again with the pen, at the same place. Everything else becomes a note with the same words, under the ID it had, so
+ * what was sent to the agent and what it answered still names it. A moved connection end becomes a note on that connection,
+ * which says where the end was to go. Pure: two reads of one file give the same layer.
  */
 
 /** What an upgrade changed, for the page to tell. */
 export interface Upgrade {
-  /** Texts, sticky notes, links, new parts, and moved connections that are notes now. */
+  /** Texts, sticky notes, links, new parts, and moved connection ends that are notes now. */
   notes: number
   /** Rectangles and arrows that are pen drawings now. */
   drawings: number
@@ -23,7 +23,7 @@ export interface Upgrade {
 }
 
 /** The line of each connection as the map draws it, by connection ID. */
-type ConnectionLines = (board: Board, rects: Readonly<Record<string, Rect>>, reconnects: readonly Reconnect[]) => ReadonlyMap<string, readonly Point[]>
+type ConnectionLines = (board: Board, rects: Readonly<Record<string, Rect>>) => ReadonlyMap<string, readonly Point[]>
 
 let connectionLines: ConnectionLines | undefined
 
@@ -124,7 +124,8 @@ function reading(old: LayerV2, board: Board | undefined) {
   if (!board) for (const [id, p] of Object.entries(old.positions)) if (rects[id]) rects[id] = { ...rects[id], ...p }
   for (const p of proposals.values()) rects[p.id] = { x: p.x, y: p.y, width: p.width, height: p.height }
 
-  const name = (id: string) => proposals.get(id)?.label ?? components.get(id)?.label ?? id
+  /** A part that left the board may still be on the one the user last reviewed. */
+  const name = (id: string) => proposals.get(id)?.label ?? components.get(id)?.label ?? old.reviewed?.components.find((c) => c.id === id)?.label ?? id
   const target = (to: Target): { target: Target; targetFingerprint: string } => ({
     target: to,
     targetFingerprint: (board && fingerprintTarget(board, to)) ?? 'gone',
@@ -151,13 +152,23 @@ function reading(old: LayerV2, board: Board | undefined) {
     return best?.id
   }
 
+  /** The board as the map drew it: each connection between the ends the user had moved it to. */
+  const drawn = board && {
+    ...board,
+    relationships: board.relationships.map((r) => {
+      const moved = old.reconnects.find((x) => x.relationshipId === r.id)
+      const from = moved?.from ?? r.from
+      const to = moved?.to ?? r.to
+      return from !== to && rects[from] && rects[to] ? { ...r, from, to } : r
+    }),
+  }
+
   let lines: ReadonlyMap<string, readonly Point[]> | undefined
   const straight = (): ReadonlyMap<string, readonly Point[]> =>
     new Map(
-      (board?.relationships ?? []).flatMap((r) => {
-        const moved = old.reconnects.find((x) => x.relationshipId === r.id)
-        const from = rects[moved?.from ?? r.from]
-        const to = rects[moved?.to ?? r.to]
+      (drawn?.relationships ?? []).flatMap((r) => {
+        const from = rects[r.from]
+        const to = rects[r.to]
         return from && to ? [[r.id, [rectExit(from, center(to)), rectExit(to, center(from))]] as const] : []
       }),
     )
@@ -165,7 +176,7 @@ function reading(old: LayerV2, board: Board | undefined) {
   const rough = (end: OldArrowEnd): Point | undefined => {
     if (end.type === 'point') return { x: end.x, y: end.y }
     if (end.type === 'part') return rects[end.id] && center(rects[end.id] as Rect)
-    lines ??= (board && connectionLines?.(board, rects, old.reconnects)) ?? straight()
+    lines ??= (drawn && connectionLines?.(drawn, rects)) ?? straight()
     return pointAlong(lines.get(end.id) ?? [], end.t ?? 0.5)
   }
   /** The two ends of an arrow as it was drawn: an end on a part stopped at its edge. */
@@ -190,7 +201,21 @@ function reading(old: LayerV2, board: Board | undefined) {
     return `${joined(' ', 'Arrow', a && `from ${a}`, b && `to ${b}`)}.`
   }
 
-  return { board, proposals, name, target, onPart, home, under, ends, arrowWords }
+  /**
+   * What a moved end asked for, in words. The old end is the one of this board, or of the one last reviewed when this board
+   * has already moved it there. It is left out when neither says another part.
+   */
+  const moveWords = ({ relationshipId, from, to }: OldReconnect): string => {
+    const span = (end: 'from' | 'to', part: string) => {
+      const before = [board, old.reviewed].map((b) => b?.relationships.find((r) => r.id === relationshipId)?.[end]).find((p) => p !== undefined && p !== part)
+      return joined(' ', before && `from ${name(before)}`, `to ${name(part)}`)
+    }
+    const start = from && `the start of this connection ${span('from', from)}`
+    const finish = to && `${from ? 'its end' : 'the end of this connection'} ${span('to', to)}`
+    return `Move ${joined(', and ', start, finish)}.`
+  }
+
+  return { board, proposals, name, target, onPart, home, under, ends, arrowWords, moveWords }
 }
 type Reading = ReturnType<typeof reading>
 
@@ -253,10 +278,7 @@ function convert(old: OldItem, read: Reading): UserItem[] {
     }
     case 'reconnect': {
       const { item } = old
-      if (![item.from, item.to].some((end) => end !== undefined && read.proposals.has(end))) return [old]
-      const was = read.board?.relationships.find((r) => r.id === item.relationshipId)
-      const words = `Connection I moved: it goes from ${read.name(item.from ?? was?.from ?? '?')} to ${read.name(item.to ?? was?.to ?? '?')}.`
-      return notes(item, words, read.target({ type: 'relationship', id: item.relationshipId }))
+      return notes(item, read.moveWords(item), read.target({ type: 'relationship', id: item.relationshipId }))
     }
     case 'mark':
       return ofMark(old.item, read)
@@ -292,7 +314,6 @@ export function upgradeV2(old: LayerV2, board?: Board): { layer: Layer; upgraded
     if (first && first.item !== entry.item && entry.type !== 'note') changed.push({ id: entry.item.id, type: first.type })
     out.forEach((next, i) => {
       if (next.type === 'mark') layer.marks.push(next.item as Mark)
-      else if (next.type === 'reconnect') layer.reconnects.push(next.item)
       else if (entry.type === 'note' && i === 0) layer.notes.push(next.item)
       else made.push({ owner: entry.item.id, note: next.item })
     })
@@ -319,7 +340,7 @@ export function upgradeV2(old: LayerV2, board?: Board): { layer: Layer; upgraded
   for (const { owner } of later.slice(space)) left.add(owner)
 
   if (old.sent) {
-    const now = new Map([...layer.notes, ...layer.marks, ...layer.reconnects].map((item) => [item.id, item]))
+    const now = new Map([...layer.notes, ...layer.marks].map((item) => [item.id, item]))
     const before = new Map(items.map(({ item }) => [item.id, fingerprintValue(item)]))
     layer.sent = {
       ...old.sent,

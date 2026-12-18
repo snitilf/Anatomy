@@ -51,7 +51,7 @@ describe('readLayer', () => {
   it('rejects a __proto__ key, out-of-range numbers, unknown keys inside a known field, and too many items, without polluting', () => {
     const layer = emptyLayer('x')
     const direct = JSON.parse(
-      '{"format":"anatomy-layer","schemaVersion":3,"boardId":"x","positions":{"__proto__":{"x":1,"y":2}},"sizes":{},"notes":[],"marks":[],"reconnects":[],"archive":[]}',
+      '{"format":"anatomy-layer","schemaVersion":3,"boardId":"x","positions":{"__proto__":{"x":1,"y":2}},"sizes":{},"notes":[],"marks":[],"archive":[]}',
     )
     expect(readLayer(direct).ok).toBe(false)
     expect(({} as Record<string, unknown>).x).toBeUndefined()
@@ -63,7 +63,9 @@ describe('readLayer', () => {
     expect(readLayer({ ...layer, positions: many }).ok).toBe(false)
     const points = Array.from({ length: LAYER_LIMITS.strokePoints + 1 }, (_, i) => ({ x: i, y: 0 }))
     expect(readLayer({ ...layer, marks: [{ id: 'mark-aaaaaa', createdAt: iso, kind: 'stroke', points }] }).ok).toBe(false)
-    expect(readLayer({ ...layer, reconnects: [{ id: 'edit-aaaaaa', relationshipId: 'r', createdAt: iso }] }).ok).toBe(false)
+    // A moved end of a version 2 layer names at least one end.
+    const reconnects = [{ id: 'edit-aaaaaa', relationshipId: 'r', createdAt: iso }]
+    expect(readLayer({ ...layer, schemaVersion: 2, links: [], proposals: [], reconnects }).ok).toBe(false)
   })
 })
 

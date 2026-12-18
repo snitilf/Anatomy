@@ -16,14 +16,12 @@ const PALETTE: Palette = {
   text2: '#484b58',
   line: 'rgba(26, 27, 35, 0.6)',
   yoursInk: '#9c6400',
-  yoursText: '#6d4500',
 }
 
 const AT = '2026-11-14T00:00:00.000Z'
 
-/** A layer with a moved connection end, a pen drawing, and a circle. */
+/** A layer with a pen drawing and a circle. */
 function busyLayer(board: Board): Layer {
-  const c = board.components[2]
   const layer = emptyLayer(board.id)
   layer.marks = [
     {
@@ -38,7 +36,6 @@ function busyLayer(board: Board): Layer {
     },
     { id: 'mark-ellipse01', kind: 'ellipse', createdAt: AT, x: 200, y: -140, width: 100, height: 60 },
   ]
-  layer.reconnects = [{ id: 'edit-move00001', relationshipId: board.relationships[0]!.id, to: c!.id, createdAt: AT }]
   return layer
 }
 
@@ -94,7 +91,7 @@ describe('boardToSvg', () => {
     expect(part.textContent).toContain(first.label)
   })
 
-  it('draws every mark, and the moved end of a connection once, in the ink of the user', () => {
+  it('draws every mark once, over the parts and lines of the board', () => {
     const board = urlShortenerBoard()
     const layer = busyLayer(board)
     const doc = parse(boardToSvg(board, layer, PALETTE))
@@ -103,7 +100,6 @@ describe('boardToSvg', () => {
     expect(count(doc, '.line')).toBe(board.relationships.length)
     expect(count(doc, '.mark')).toBe(layer.marks.length)
     for (const kind of ['stroke', 'ellipse']) expect(count(doc, `.mark[data-kind="${kind}"]`), kind).toBe(1)
-    expect(count(doc, `.line[data-ink="yours"]`)).toBe(1)
   })
 
   it('has no reference to anything outside the file, no script, and no picture', () => {
@@ -267,17 +263,6 @@ describe('boardToSvg', () => {
     }
     expect(twoRows, 'a label of two rows').toBeGreaterThan(0)
     expect(overGroup, 'a label over a group').toBeGreaterThan(0)
-  })
-
-  it('shows where a moved connection ran before, dimmed, as the map does', () => {
-    const board = urlShortenerBoard()
-    const layer = busyLayer(board)
-    const doc = parse(boardToSvg(board, layer, PALETTE))
-    expect(count(doc, '.line[data-ink="yours"]')).toBe(1)
-    const ghost = doc.querySelector('.ghost')!
-    expect(ghost.getAttribute('opacity')).toBe('0.6')
-    expect(ghost.getAttribute('stroke')).toBe(PALETTE.line)
-    expect(count(doc, '.ghost')).toBe(1)
   })
 
   it('names every part and every mark with a title', () => {

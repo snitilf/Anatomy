@@ -1,5 +1,4 @@
 import type { Board, BoardPart } from '../board/schema'
-import { endsOf } from '../inspector/flowRows'
 import type { Layer } from '../layer/model'
 import { partStates, type ItemState } from '../status/state'
 import { must } from '../util/must.ts'
@@ -25,8 +24,8 @@ export interface PartGroup {
   rows: PartRow[]
 }
 
-/** How many connections come in to each part and go out of it, with the user's moved ends applied. */
-function degrees(board: Board, layer: Layer): Map<string, { in: number; out: number }> {
+/** How many connections come in to each part and go out of it. */
+function degrees(board: Board): Map<string, { in: number; out: number }> {
   const out = new Map<string, { in: number; out: number }>()
   const bump = (id: string, side: 'in' | 'out') => {
     const d = out.get(id) ?? { in: 0, out: 0 }
@@ -34,9 +33,8 @@ function degrees(board: Board, layer: Layer): Map<string, { in: number; out: num
     out.set(id, d)
   }
   for (const r of board.relationships) {
-    const e = endsOf(layer, r)
-    bump(e.from, 'out')
-    bump(e.to, 'in')
+    bump(r.from, 'out')
+    bump(r.to, 'in')
   }
   return out
 }
@@ -48,7 +46,7 @@ export function ungroupedLabel(board: Pick<Board, 'groups'>): string {
 
 /** Every part as one row of the list, grouped in the board's order. Parts with no group come last under `ungroupedLabel`. */
 export function partGroups(board: Board, layer: Layer): PartGroup[] {
-  const flow = degrees(board, layer)
+  const flow = degrees(board)
   const states = partStates(board, layer)
   const open = new Map<string, number>()
   for (const i of board.items) if (i.about) open.set(i.about, (open.get(i.about) ?? 0) + 1)
