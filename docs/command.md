@@ -74,7 +74,8 @@ If the page says that the link was used already or is too old, run `anatomy` aga
 
 Over ssh, forward the port on your own computer first: `ssh -L 4173:127.0.0.1:4173 <this host>`.
 
-If the command cannot start the server, for example in a sandbox, it prints `Anatomy could not start here. Run anatomy in your own terminal.`
+If the system does not let the command open the port, for example in the sandbox of an agent, it prints `Port 4173 was blocked by the system, so Anatomy could not start. Run anatomy in your own terminal, or allow local ports in your sandbox.`
+If the command cannot start the server for another reason, it prints `Anatomy could not start here. Run anatomy in your own terminal.`
 
 ## One server
 
