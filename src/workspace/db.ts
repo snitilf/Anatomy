@@ -36,13 +36,9 @@ const META = 'meta'
 const LAST_OPENED = 'lastOpened'
 const FOLDER = 'folder'
 const RECENT_FOLDERS = 'recentFolders'
-const FOLDER_IDS = 'folderIds'
 
 /** The most folders the list of recent folders holds. */
 export const MAX_RECENT_FOLDERS = 5
-/** The most picked folders that keep an ID. The one used longest ago goes first, and gets a new ID when it comes back. */
-export const MAX_FOLDER_IDS = 32
-const FOLDER_ID = /^[0-9a-f]{32}$/
 
 /** What to open again after a reload: a board saved in this browser, or the repository folder. */
 export type LastOpened = { mode: 'file'; boardId: string } | { mode: 'folder' }
@@ -63,9 +59,9 @@ export interface BoardStore {
   deleteBoard(id: string): Promise<void>
   getLastOpened(): Promise<LastOpened | undefined>
   setLastOpened(last: LastOpened): Promise<void>
-  /** The stored handle of the repository folder. Untrusted: the caller checks what it is. */
+  /** What is stored of the folder that was open. Untrusted: the caller checks what it is. */
   getFolder(): Promise<unknown>
-  setFolder(handle: unknown): Promise<void>
+  setFolder(folder: unknown): Promise<void>
   /**
    * The folders that were opened before, newest first, at most `MAX_RECENT_FOLDERS`, each as the value `getFolder` gives. A store
    * that only knows the remembered folder lists that one. Untrusted: the caller checks what each entry is.
@@ -74,28 +70,19 @@ export interface BoardStore {
   /** The same list, each entry with the time it was opened last, in milliseconds. A folder that an older page listed has none. */
   getRecentOpened(): Promise<RecentOpenedEntry[]>
   /**
-   * Puts a folder first in the list and takes out the entry for the same folder. Reads and writes the list in one turn, in all
-   * tabs of the browser, so two tabs that add at the same moment both keep their folder. `same` decides whether two entries name
-   * one folder, and a comparison that fails says no.
+   * Puts a folder first in the list and takes out the entry for the same path. Reads and writes the list in one turn, in all
+   * tabs of the browser, so two tabs that add at the same moment both keep their folder.
    */
-  rememberRecentFolder(entry: unknown, same?: SameFolder): Promise<void>
+  rememberRecentFolder(entry: unknown): Promise<void>
   /**
    * Writes `next` where `entry` is in the list, with the time of `entry`, for a path that the server spelled out. A folder that
    * is in the list under `next` already is merged with it, at the place that comes first.
    */
-  replaceRecentFolder(entry: unknown, next: unknown, same?: SameFolder): Promise<void>
+  replaceRecentFolder(entry: unknown, next: unknown): Promise<void>
   /** Takes a folder out of the list, and out of the remembered folder when that is the same one. */
-  forgetRecentFolder(entry: unknown, same?: SameFolder): Promise<void>
-  /**
-   * The ID that this browser keeps with a picked folder: 32 hex characters, made the first time the folder is used. Every tab that
-   * has a handle of the same folder gets the same one, and a folder of the same name gets another one. A comparison that fails says
-   * that the folders differ, so it costs a new ID and never gives the ID of another folder.
-   */
-  folderId(handle: unknown, same?: SameFolder): Promise<string>
+  forgetRecentFolder(entry: unknown): Promise<void>
   close(): void
 }
-
-export type SameFolder = (a: unknown, b: unknown) => Promise<boolean>
 
 /** A folder of the list, and when it was opened last. */
 export interface RecentOpenedEntry {
@@ -121,19 +108,10 @@ const isTimed = (item: unknown): item is { entry: unknown; openedAt: number } =>
 const toItem = (item: unknown): RecentOpenedEntry => (isTimed(item) ? { entry: spelled(item.entry), openedAt: item.openedAt } : { entry: spelled(item) })
 const toStored = ({ entry, openedAt }: RecentOpenedEntry): unknown => (openedAt === undefined ? entry : { entry, openedAt })
 
-/** Whether two stored folders are one folder: the same path for the bridge, `isSameEntry` for handles. */
-export const sameFolder: SameFolder = async (a, b) => {
-  const [first, second] = [pathOf(a), pathOf(b)]
-  if (first !== undefined || second !== undefined) return first === second
-  const isSameEntry = (a as { isSameEntry?: unknown } | null | undefined)?.isSameEntry
-  if (typeof isSameEntry !== 'function') return false
-  const same: unknown = await (isSameEntry as (other: unknown) => Promise<unknown>).call(a, b)
-  return same === true
-}
-
-/** A new ID for a picked folder. */
-export function newFolderId(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+/** Whether two stored folders are one folder: the same path. */
+const sameFolder = (a: unknown, b: unknown): boolean => {
+  const path = pathOf(a)
+  return path !== undefined && path === pathOf(b)
 }
 
 /** How long a turn waits for the one before it. A wait that ends fails like any other write to the store. */
@@ -293,21 +271,8 @@ function createStore(db: IDBDatabase): BoardStore {
   }
   const readRecent = async (): Promise<unknown[]> => (await readItems()).map((item) => item.entry)
   const writeItems = (items: readonly RecentOpenedEntry[]) => setMeta(RECENT_FOLDERS, items.slice(0, MAX_RECENT_FOLDERS).map(toStored))
-  /** The handles with their IDs, the one used last first. Anything else that is stored is left out. */
-  const readIds = async (): Promise<{ handle: unknown; id: string }[]> => {
-    const list = await getMeta(FOLDER_IDS)
-    if (!Array.isArray(list)) return []
-    return list.filter((entry): entry is { handle: unknown; id: string } => {
-      const id = (entry as { id?: unknown } | null)?.id
-      return typeof id === 'string' && FOLDER_ID.test(id)
-    })
-  }
   /** The items without the ones that are the folder of `entry`. */
-  const without = async (items: readonly RecentOpenedEntry[], entry: unknown, same: SameFolder) => {
-    const rest: RecentOpenedEntry[] = []
-    for (const item of items) if (!(await same(entry, item.entry).catch(() => false))) rest.push(item)
-    return rest
-  }
+  const without = (items: readonly RecentOpenedEntry[], entry: unknown) => items.filter((item) => !sameFolder(entry, item.entry))
   return {
     listBoards() {
       return transact(
@@ -401,37 +366,25 @@ function createStore(db: IDBDatabase): BoardStore {
 
     getRecentOpened: readItems,
 
-    rememberRecentFolder(entry, same = sameFolder) {
-      return inTurn(async () => writeItems([{ entry: spelled(entry), openedAt: Date.now() }, ...(await without(await readItems(), entry, same))]))
+    rememberRecentFolder(entry) {
+      return inTurn(async () => writeItems([{ entry: spelled(entry), openedAt: Date.now() }, ...without(await readItems(), entry)]))
     },
 
-    replaceRecentFolder(entry, next, same = sameFolder) {
+    replaceRecentFolder(entry, next) {
       return inTurn(async () => {
         const merged: RecentOpenedEntry[] = []
         for (const item of await readItems()) {
-          const here = (await same(entry, item.entry).catch(() => false)) ? { ...item, entry: spelled(next) } : item
-          if (!(await Promise.all(merged.map((kept) => same(kept.entry, here.entry).catch(() => false)))).includes(true)) merged.push(here)
+          const here = sameFolder(entry, item.entry) ? { ...item, entry: spelled(next) } : item
+          if (!merged.some((kept) => sameFolder(kept.entry, here.entry))) merged.push(here)
         }
         await writeItems(merged)
       })
     },
 
-    forgetRecentFolder(entry, same = sameFolder) {
+    forgetRecentFolder(entry) {
       return inTurn(async () => {
-        await writeItems(await without(await readItems(), entry, same))
-        const remembered = await getMeta(FOLDER)
-        if (remembered !== undefined && (await same(entry, remembered).catch(() => false))) await setMeta(FOLDER, undefined)
-      })
-    },
-
-    folderId(handle, same = sameFolder) {
-      return inTurn(async () => {
-        const list = await readIds()
-        let found: { handle: unknown; id: string } | undefined
-        for (const entry of list) if (!found && (await same(handle, entry.handle).catch(() => false))) found = entry
-        const kept = found ?? { handle, id: newFolderId() }
-        await setMeta(FOLDER_IDS, [kept, ...list.filter((entry) => entry !== found)].slice(0, MAX_FOLDER_IDS))
-        return kept.id
+        await writeItems(without(await readItems(), entry))
+        if (sameFolder(entry, await getMeta(FOLDER))) await setMeta(FOLDER, undefined)
       })
     },
 

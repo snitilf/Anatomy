@@ -1,21 +1,19 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { pickConnection, pickPart } from './helpers.ts'
+import { pickConnection, pickPart, standInFolder } from './helpers.ts'
 
 const BOARD_FILE = 'e2e/fixtures/refund-approval.board.json'
 const BOARD_TITLE = 'Refund approval: paying back a customer'
 
-test('open, inspect, walk through, learn, take a note, reload, export, and open the export in a fresh browser', async ({ page }, testInfo) => {
+test('open, inspect, walk through, learn, take a note, reload, export, and put the export back in a project in a fresh browser', async ({ page }, testInfo) => {
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
 
   const inspector = page.getByRole('complementary', { name: 'Sidebar' })
   const noteText = `Check the approval rule again ${Date.now()}`
 
-  // Import a bare board file.
-  await page.goto('/')
-  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
-  await page.getByLabel('Board file').setInputFiles(BOARD_FILE)
+  // The project folder opens as the command opens it.
+  await standInFolder(page, await readFile(BOARD_FILE, 'utf8'))
   await expect(page.getByRole('heading', { name: BOARD_TITLE, level: 2 })).toBeVisible()
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
 
@@ -70,7 +68,7 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
   await expect(inspector.getByRole('region', { name: 'Notes' }).getByText(noteText)).toBeVisible()
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
 
-  // Reload: the board and the note come back from this browser.
+  // Reload: the board and the note come back from the folder.
   await page.reload()
   await expect(page.getByRole('heading', { name: BOARD_TITLE, level: 2 })).toBeVisible()
   await pickPart(page, 'manager-approval')
@@ -85,21 +83,23 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
     .click()
   const exportPath = testInfo.outputPath('anatomy-export.json')
   await (await download).saveAs(exportPath)
-  const exported = JSON.parse(await readFile(exportPath, 'utf8')) as { format: string }
+  const exported = JSON.parse(await readFile(exportPath, 'utf8')) as { format: string; board: unknown; layer: unknown }
   expect(exported.format).toBe('anatomy-export')
 
-  // A fresh browser has nothing saved. Opening the export there brings the note back.
+  // A fresh browser and a project with nothing in it. The two parts of the export, saved as its files, bring the note back.
   await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const request = indexedDB.deleteDatabase('anatomy')
-        request.onsuccess = request.onerror = request.onblocked = () => resolve()
-      }),
+    ([board, layer]) => {
+      indexedDB.deleteDatabase('anatomy')
+      const file = (text: string) => ({ text, lastModified: 2 })
+      localStorage.setItem(
+        'anatomy:test-folder',
+        JSON.stringify({ name: 'restored', files: { 'board.json': file(board), 'layer.json': file(layer) }, remembered: false }),
+      )
+      sessionStorage.clear()
+    },
+    [JSON.stringify(exported.board), JSON.stringify(exported.layer)] as const,
   )
-  await page.goto('/')
-  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: BOARD_TITLE })).toHaveCount(0)
-  await page.getByLabel('Board file').setInputFiles(exportPath)
+  await page.reload()
   await expect(page.getByRole('heading', { name: BOARD_TITLE, level: 2 })).toBeVisible()
   await pickPart(page, 'manager-approval')
   await expect(inspector.getByRole('region', { name: 'Notes' }).getByText(noteText)).toBeVisible()

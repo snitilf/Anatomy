@@ -74,11 +74,8 @@ function asAnnouncement(data: unknown): Announcement | undefined {
   return { key, from, to }
 }
 
-/**
- * The name that the windows of one folder share: its key (what the server calls it, or the ID that the browser keeps with a picked
- * handle), else its path, else its name.
- */
-export const folderKey = (folder: Pick<Folder, 'key' | 'path' | 'name'>): string => (folder.key ?? folder.path ?? folder.name).slice(0, MAX_KEY_LENGTH)
+/** The name that the windows of one folder share: its key, as the server calls it, else its path. */
+export const folderKey = (folder: Pick<Folder, 'key' | 'path'>): string => (folder.key ?? folder.path).slice(0, MAX_KEY_LENGTH)
 
 /** A log. `post` tells the other windows. */
 export function createSaveLog(post?: (message: Announcement) => void): SaveLog {

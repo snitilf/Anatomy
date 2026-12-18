@@ -5,12 +5,12 @@ import { toast } from 'sonner'
 import { copyPromptAndFiles } from './agentFiles'
 import { AGENT_PROMPT, FIRST_BOARD_PROMPT } from './agentPrompts'
 import { AppToaster } from './AppToaster'
+import { bridgeToken } from '../workspace/bridge'
 import guideText from '../../docs/authoring-guide.md?raw'
 import schemaText from '../../schema/board.v1.schema.json?raw'
 import buttons from './buttons.module.css'
 import styles from './HowToDialog.module.css'
 import { Tip } from './Tip'
-import { bridgeToken } from '../workspace/bridge'
 import { useWorkspace } from './workspaceContext'
 
 const DIALOG_TOASTER = 'how-to'
@@ -18,15 +18,12 @@ const DIALOG_TOASTER = 'how-to'
 /**
  * How to make a board, in the same three steps as the start screen. With a repository folder open, the agent reads the
  * guide that Copy prompt writes into the folder, so the prompt is the short one and nothing is downloaded. Otherwise the
- * agent gets the guide and the schema as files, and the last step opens the project folder where the browser can, or
- * the file it wrote.
+ * agent gets the guide and the schema as files, and the last step runs the `anatomy` command in the project folder.
  */
 export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { folder, canOpenFolder, writeFolderFile } = useWorkspace()
-  const inFolder = folder !== undefined && folder.state !== 'reopen'
+  const { folder, writeFolderFile } = useWorkspace()
+  const inFolder = folder !== undefined && folder.state !== 'gone'
   const text = inFolder ? FIRST_BOARD_PROMPT : AGENT_PROMPT
-  // The hosted copy has no server of its own, so the command does nothing for it. A page of the local server holds a bridge token.
-  const hasServer = bridgeToken() !== undefined
   const dialog = useRef<HTMLDialogElement>(null)
   const [failed, setFailed] = useState(false)
   const prompt = useRef<HTMLTextAreaElement>(null)
@@ -119,19 +116,11 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
             <ol className={styles.steps}>
               <li>Give your agent the guide and the schema.</li>
               <li>Paste the prompt below and say what you want explained. The agent asks a few questions first.</li>
-              {canOpenFolder ? (
-                <li>
-                  It writes <code className={styles.path}>.anatomy/board.json</code> in your project. Open the project folder here
-                  {hasServer && (
-                    <>
-                      , or run <code className={styles.path}>anatomy</code> in it on your computer
-                    </>
-                  )}
-                  .
-                </li>
-              ) : (
-                <li>Save the JSON it writes, then open that file here.</li>
-              )}
+              <li>
+                It writes <code className={styles.path}>.anatomy/board.json</code> in your project.{' '}
+                {bridgeToken() === undefined ? 'Install Anatomy on your computer, then run ' : 'Run '}
+                <code className={styles.path}>anatomy</code> there to open the map.
+              </li>
             </ol>
             <div className={styles.row}>
               <button type="button" className={buttons.button} onClick={() => download(guideText, 'authoring-guide.md', 'text/markdown')}>

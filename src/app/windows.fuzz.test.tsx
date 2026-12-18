@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
-import { FILES, MAX_COPIES } from '../workspace/folder'
+import { MAX_COPIES } from '../../scripts/release/bridge.mjs'
+import { FILES } from '../workspace/folder'
 import {
   board,
   bus,

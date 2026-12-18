@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
+import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, openStandInFolder, settleMap, showSidebar, viewport, writeStandInFile, zoomOf } from './helpers.ts'
+import { open, openedView, openStandInFolder, settleMap, showSidebar, standInFolder, viewport, writeStandInFile, zoomOf } from './helpers.ts'
 import { FAR_ENTER } from '../src/canvas/far.ts'
 
 const RP_LOOP = 'src/canvas/fixtures/rp-loop.board.json'
@@ -55,8 +56,12 @@ async function insideMap(page: Page) {
 
 test('Fit frames the lines of the board that was opened last, not the one before', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 480 })
-  await open(page, 'e2e/fixtures/forty-parts.board.json')
-  await page.getByLabel('Board file').setInputFiles(RP_LOOP)
+  await standInFolder(page, await readFile('e2e/fixtures/forty-parts.board.json', 'utf8'))
+  await openedView(page)
+  // The folder takes another board as a later revision.
+  const next = { ...(JSON.parse(await readFile(RP_LOOP, 'utf8')) as { title: string }), revision: 100 }
+  await writeStandInFile(page, 'board.json', JSON.stringify(next))
+  await expect(page.getByRole('heading', { name: next.title }).first()).toBeAttached()
   // A board with no remembered view may open on the Overview; the fit is the map's.
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.getByRole('button', { name: 'Fit board' })).toBeVisible()

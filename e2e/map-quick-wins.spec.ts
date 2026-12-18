@@ -5,7 +5,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { grabbable, linkPair, nextFrame, open, pickPart, viewport } from './helpers.ts'
+import { grabbable, linkPair, nextFrame, open, openStandInFolder, pickPart, viewport, writeStandInFile } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -35,7 +35,7 @@ async function moveACard(page: Page) {
 
 /**
  * Loads a second revision of the open board with one more part and connection, which keeps the map still, so that Tidy layout has
- * something to do. Opening a file is no touch of the map, so the first-run hint stays.
+ * something to do. A board that the agent writes is no touch of the map, so the first-run hint stays.
  */
 async function revise(page: Page, testInfo: TestInfo, file: string) {
   const board = JSON.parse(await readFile(file, 'utf8')) as {
@@ -55,7 +55,8 @@ async function revise(page: Page, testInfo: TestInfo, file: string) {
   } as (typeof board.relationships)[number])
   const path = testInfo.outputPath(`revision-${board.revision}.board.json`)
   await writeFile(path, JSON.stringify(board))
-  await page.getByLabel('Board file').setInputFiles(path)
+  await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
+  await expect(page.locator('.react-flow__node-card[data-id="added-in-revision"]')).toBeAttached()
 }
 
 /** Makes a toast with a button, the widest the app shows on a board with nothing new in it: Tidy layout, with Undo. */
@@ -76,7 +77,7 @@ for (const size of WINDOWS) {
 
         test('inside the room the fit keeps free, above the bottom controls, centered on the map', async ({ page }, testInfo) => {
           if (!hint) await page.addInitScript(() => window.localStorage.setItem('anatomy:map-hint-seen', '1'))
-          await open(page, REFUND)
+          await openStandInFolder(page, REFUND)
           if (bar) {
             await page.keyboard.press('ControlOrMeta+k')
             const menu = page.getByRole('dialog', { name: 'Command menu' })

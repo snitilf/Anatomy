@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { emptyLayer, layerSchema } from '../layer/model'
-import { copiesToRemove, LAYER_KEYS, MAX_COPIES, workIn, type KeptCopy } from './kept'
+import { emptyLayer, layerSchema } from '../src/layer/model'
+import { copiesToRemove, LAYER_KEYS, MAX_COPIES, workIn } from './release/bridge.mjs'
+
+type KeptCopy = Parameters<typeof copiesToRemove>[0][number]
 
 /** A kept copy, kept at `time`, that holds these parts of the user's work. Undefined: it cannot be read. */
 const copy = (time: number, ...work: string[] | [undefined]): KeptCopy => ({
-  file: `copy.${time.toString(16).padStart(16, '0')}.json`,
+  base: `copy.${time.toString(16).padStart(16, '0')}.json`,
   time,
   work: work[0] === undefined && work.length === 1 ? undefined : new Set(work as string[]),
 })
 /** `count` copies kept at the times 1, 2, 3 and on, each holding these parts. */
 const many = (count: number, ...work: string[]) => Array.from({ length: count }, (_, i) => copy(i + 1, ...work))
-const fileAt = (time: number) => copy(time).file
+const fileAt = (time: number) => copy(time).base
 
 describe('the copies that go to make room for one more', () => {
   it('are none below the limit', () => {
@@ -58,8 +60,8 @@ describe('the copies that go to make room for one more', () => {
   })
 
   it('go by the time of the copy, also when the names of the files run the other way', () => {
-    const copies = many(MAX_COPIES, 'item note-a').map((c) => ({ ...c, file: `copy.${(MAX_COPIES - c.time).toString(16).padStart(16, '0')}.json` }))
-    expect(copiesToRemove(copies)).toEqual([copies[0]!.file])
+    const copies = many(MAX_COPIES, 'item note-a').map((c) => ({ ...c, base: `copy.${(MAX_COPIES - c.time).toString(16).padStart(16, '0')}.json` }))
+    expect(copiesToRemove(copies)).toEqual([copies[0]!.base])
   })
 
   it('are none when too few copies can go, so nothing is removed and the save waits', () => {
@@ -76,8 +78,8 @@ describe('a full folder lets the oldest copy go only when newer copies of its bo
   /** Whether the oldest copy of a full folder goes, when it holds `old` and every newer copy holds `newer`. */
   const goes = (old: string, newer: string) => {
     const copies = [
-      { file: 'copy.old.json', time: 1, work: workIn(old) },
-      ...Array.from({ length: MAX_COPIES - 1 }, (_, i) => ({ file: `copy.${i}.json`, time: i + 2, work: workIn(newer) })),
+      { base: 'copy.old.json', time: 1, work: workIn(old) },
+      ...Array.from({ length: MAX_COPIES - 1 }, (_, i) => ({ base: `copy.${i}.json`, time: i + 2, work: workIn(newer) })),
     ]
     return copiesToRemove(copies)?.includes('copy.old.json') ?? false
   }
@@ -94,9 +96,9 @@ describe('a full folder lets the oldest copy go only when newer copies of its bo
 
   it('goes when the newer copies hold its work spread over several of them', () => {
     const copies = [
-      { file: 'copy.old.json', time: 1, work: workIn(layer({ notes: [note('note-1'), note('note-2')] })) },
-      { file: 'copy.one.json', time: 2, work: workIn(layer({ notes: [note('note-1')] })) },
-      ...Array.from({ length: MAX_COPIES - 2 }, (_, i) => ({ file: `copy.${i}.json`, time: i + 3, work: workIn(layer({ notes: [note('note-2')] })) })),
+      { base: 'copy.old.json', time: 1, work: workIn(layer({ notes: [note('note-1'), note('note-2')] })) },
+      { base: 'copy.one.json', time: 2, work: workIn(layer({ notes: [note('note-1')] })) },
+      ...Array.from({ length: MAX_COPIES - 2 }, (_, i) => ({ base: `copy.${i}.json`, time: i + 3, work: workIn(layer({ notes: [note('note-2')] })) })),
     ]
     expect(copiesToRemove(copies)).toContain('copy.old.json')
   })

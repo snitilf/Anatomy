@@ -9,7 +9,7 @@ import { expect, test } from './test.ts'
 
 // The command `anatomy` writes a launch ticket into the app data folder and opens the page with it. Here the test is the command.
 // The shared preview server takes no tickets, so this file starts one of its own, on the same build and a free port, with a
-// temporary app data folder. These tests run in a browser with a folder picker: a launched folder takes the bridge all the same.
+// temporary app data folder.
 const FIXTURE = 'e2e/fixtures/url-shortener.board.json'
 const USED = 'That link was used already, or is older than 5 minutes. Run anatomy again.'
 
@@ -99,7 +99,6 @@ test('a ticket opens the board of its folder, leaves the address, and a reload o
   await launch(page, await project('shop', 'The shop'))
   await shows(page, 'The shop')
   expect(page.url()).toBe(`${origin}/`)
-  expect(await page.evaluate(() => typeof window.showDirectoryPicker)).toBe('function')
   await page.reload()
   await shows(page, 'The shop')
   // The ticket is in the body of one request and in no address.
@@ -182,16 +181,17 @@ test('a ticket in a tab with notes that are not saved asks first, and the notes 
   await shows(page, 'The next project')
 })
 
-test('a board file that the user opens in a tab with a folder is still there after a reload, and the other tab keeps its folder', async ({ context, page }) => {
+test('an example that the user opens in a tab with a folder is still there after a reload, and the other tab keeps its folder', async ({ context, page }) => {
   await launch(page, await project('left', 'The project that is left'))
   await shows(page, 'The project that is left')
   const other = await context.newPage()
   await launch(other, await project('stays', 'The project that stays'))
   await shows(other, 'The project that stays')
-  await page.getByLabel('Board file').setInputFiles(FIXTURE)
-  await shows(page, 'URL shortener: create and open a short link')
+  await page.getByRole('banner').locator('[data-board-menu]').click()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
+  await shows(page, 'Anatomy: how a board becomes a map')
   await page.reload()
-  await shows(page, 'URL shortener: create and open a short link')
+  await shows(page, 'Anatomy: how a board becomes a map')
   await other.reload()
   await shows(other, 'The project that stays')
 })

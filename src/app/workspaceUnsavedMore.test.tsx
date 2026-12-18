@@ -4,8 +4,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { emptyLayer, type Layer } from '../layer/model'
 import { FILES, parkedFile } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess } from '../workspace/memoryFolder'
-import { openBoardFile } from '../test/openFile'
+import { createMemoryFolder, memoryFolderAccess } from '../test/memoryFolder'
+import { openBoardText } from '../test/openText'
 import { otherBoard } from '../test/otherBoard'
 import {
   NOTHING,
@@ -103,11 +103,11 @@ describe('a layer file that somebody else writes', () => {
     it('says nothing on the next board when the save of the board that the user left fails, and never writes it', async () => {
       const { folder, access } = await page()
       const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
-      access.pick = async () => second
+      access.next = second
       click('Pick again')
       await other()
       await saved()
-      access.pick = async () => folder
+      access.next = folder
       click('Pick again')
       await opened()
       await saved()
@@ -119,7 +119,7 @@ describe('a layer file that somebody else writes', () => {
       await addNote('late')
       await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
       // A folder that was open before needs no save when it opens again.
-      access.pick = async () => second
+      access.next = second
       click('Pick again')
       await leaveAnyway()
       await other()
@@ -139,11 +139,11 @@ describe('a layer file that somebody else writes', () => {
       const { folder, access } = await page()
       const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
       // A folder that was open before needs no save when it opens again, so no save of it hides what the page says.
-      access.pick = async () => second
+      access.next = second
       click('Pick again')
       await other()
       await saved()
-      access.pick = async () => folder
+      access.next = folder
       click('Pick again')
       await opened()
       await saved()
@@ -156,7 +156,7 @@ describe('a layer file that somebody else writes', () => {
       folder.gone = gone
       await addNote('late')
       await waitFor(() => expect(gone).toHaveBeenCalled())
-      access.pick = async () => second
+      access.next = second
       click('Pick again')
       await leaveAnyway()
       await other()
@@ -174,7 +174,7 @@ describe('a layer file that somebody else writes', () => {
         if (name === FILES.layer) await gate.promise
         return working(name)
       })
-      there.access.pick = async () => there.second
+      there.access.next = there.second
       click('Pick again')
       await leaveAnyway()
       await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
@@ -193,7 +193,7 @@ describe('a layer file that somebody else writes', () => {
         if (name === FILES.layer) await gate.promise
         return working(name)
       })
-      there.access.pick = async () => there.second
+      there.access.next = there.second
       click('Pick again')
       await waitFor(() => expect(question()).not.toBeNull())
       there.broken.clear()
@@ -210,7 +210,7 @@ describe('a layer file that somebody else writes', () => {
 
     it('asks again for what the user adds while the notes of a board file are read from this browser', async () => {
       const there = await unsaved()
-      act(() => openBoardFile(otherBoard, 'other.board.json'))
+      act(() => openBoardText(otherBoard, 'other.board.json'))
       await leaveAnyway()
       // The read starts in these steps, and ends after them.
       for (let i = 0; i < 10; i++) await Promise.resolve()
@@ -226,8 +226,8 @@ describe('a layer file that somebody else writes', () => {
       await store.saveBoard(JSON.parse(otherBoard) as Parameters<typeof store.saveBoard>[0])
       store.close()
       await page()
-      act(() => openBoardFile(otherBoard, 'other.board.json'))
-      act(() => openBoardFile(refundRaw, 'board.json'))
+      act(() => openBoardText(otherBoard, 'other.board.json'))
+      act(() => openBoardText(refundRaw, 'board.json'))
       await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
       await opened()
     })
@@ -236,7 +236,7 @@ describe('a layer file that somebody else writes', () => {
       const there = await unsaved()
       click('Start screen')
       await waitFor(() => expect(question()).not.toBeNull())
-      there.access.pick = async () => there.second
+      there.access.next = there.second
       // The folder that the user picked last still saves.
       vi.spyOn(there.folder, 'write').mockImplementation(() => new Promise(() => {}))
       click('Pick again')
@@ -271,7 +271,7 @@ describe('a layer file that somebody else writes', () => {
       click('Start screen')
       const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
       vi.spyOn(second, 'read').mockRejectedValue(new Error('no disk'))
-      access.pick = async () => second
+      access.next = second
       click('Pick again')
       await act(() => new Promise((resolve) => setTimeout(resolve)))
       gate.resolve()
@@ -323,7 +323,7 @@ describe('a layer file that somebody else writes', () => {
         const there = await unsaved()
         await there.folder.write(FILES.board, otherBoard.replace('"revision":1', '"revision":2'))
         await act(() => vi.advanceTimersByTimeAsync(6100))
-        there.access.pick = async () => there.second
+        there.access.next = there.second
         click('Pick again')
         await waitFor(() => expect(question()).not.toBeNull())
         answer('Stay')
@@ -432,7 +432,7 @@ describe('a layer file that somebody else writes', () => {
 
     it('does not ask when the board file is the board that is open, because its notes stay', async () => {
       await unsaved()
-      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      act(() => openBoardText(refundRaw, 'again.board.json'))
       await saved()
       expect(question()).toBeNull()
       expect(onPage('Kept in the page')).not.toBeNull()
@@ -448,7 +448,7 @@ describe('a layer file that somebody else writes', () => {
       const { folder } = await page()
       await addNote('In the folder')
       await waitFor(() => expect(mine(folder)).toEqual(['In the folder']))
-      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      act(() => openBoardText(refundRaw, 'again.board.json'))
       await waitFor(() => expect(onPage('In this browser')).not.toBeNull())
       await saved()
       expect(question()).toBeNull()
@@ -466,7 +466,7 @@ describe('a layer file that somebody else writes', () => {
       await store.saveLayer({ ...NOTHING, notes: [noteOf('In this browser', 'note-bbbbbb')] })
       store.close()
       const there = await failing()
-      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      act(() => openBoardText(refundRaw, 'again.board.json'))
       await waitFor(() => expect(question()).not.toBeNull(), { timeout: 3000 })
       answer('Stay')
       expect(onPage('Kept in the page')).not.toBeNull()
@@ -481,7 +481,7 @@ describe('a layer file that somebody else writes', () => {
       await store.saveLayer(NOTHING)
       store.close()
       await unsaved()
-      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      act(() => openBoardText(refundRaw, 'again.board.json'))
       await saved()
       expect(question()).toBeNull()
       expect(onPage('Kept in the page')).not.toBeNull()
@@ -508,7 +508,7 @@ describe('a layer file that somebody else writes', () => {
       await addNote('In the folder')
       await waitFor(() => expect(mine(folder)).toEqual(['In the folder']))
       await savedElsewhere()
-      act(() => openBoardFile(refundRaw, 'again.board.json'))
+      act(() => openBoardText(refundRaw, 'again.board.json'))
       await waitFor(() => expect(onPage('In this browser')).not.toBeNull())
       await saved()
       expect(((await keptHere()) as Layer).notes.map((n) => n.text)).toEqual(['In this browser'])
@@ -523,7 +523,7 @@ describe('a layer file that somebody else writes', () => {
       await store.saveBoard(board)
       await store.saveLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] })
       store.close()
-      act(() => openBoardFile(otherBoard, 'other.board.json'))
+      act(() => openBoardText(otherBoard, 'other.board.json'))
       await other()
       await waitFor(() => expect(onPage('In this browser')).not.toBeNull())
     })
@@ -534,8 +534,10 @@ describe('a layer file that somebody else writes', () => {
       await waitFor(() => expect(mine(folder)).toEqual(['In the folder']))
       const newer = { ...NOTHING, format: 'anatomy-layer-99', notes: [noteOf('From a newer Anatomy', 'note-bbbbbb')] }
       await savedElsewhere(newer)
-      act(() => openBoardFile(refundRaw, 'again.board.json'))
-      await screen.findByText(`The notes this browser keeps for "${refund.title}" could not be read, so the file was not opened.`)
+      act(() => openBoardText(refundRaw, 'again.board.json'))
+      await screen.findByText(
+        `The notes this browser keeps for "${refund.title}" could not be read, so it was not opened. Download it under Recent to keep them.`,
+      )
       await saved()
       expect(onPage('In the folder')).not.toBeNull()
       expect(await keptHere()).toEqual(newer)
@@ -549,8 +551,8 @@ describe('a layer file that somebody else writes', () => {
       const get = vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(() => {
         throw new DOMException('The disk is not there.', 'UnknownError')
       })
-      act(() => openBoardFile(refundRaw, 'again.board.json'))
-      await screen.findByText(/^The notes this browser keeps for ".*" could not be read, so the file was not opened\./)
+      act(() => openBoardText(refundRaw, 'again.board.json'))
+      await screen.findByText(/^The notes this browser keeps for ".*" could not be read, so it was not opened\./)
       get.mockRestore()
       await saved()
       expect(onPage('In the folder')).not.toBeNull()
@@ -583,7 +585,6 @@ describe('a layer file that somebody else writes', () => {
         return working(name, text, options)
       }
       appWithPicker(memoryFolderAccess(folder))
-      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
       await opened()
       await screen.findByRole('alert')
       click('Open example')
@@ -596,18 +597,17 @@ describe('a layer file that somebody else writes', () => {
         throw new DOMException('no', 'SecurityError')
       })
       appWithPicker(memoryFolderAccess(undefined))
-      await waitFor(() => expect(document.querySelector('input[type="file"]')).not.toBeNull())
-      act(() => openBoardFile(refundRaw, 'board.json'))
+      act(() => openBoardText(refundRaw, 'board.json'))
       await opened()
       click('Open example')
       await other()
       await addNote('Only here')
-      act(() => openBoardFile(refundRaw, 'board.json'))
+      act(() => openBoardText(refundRaw, 'board.json'))
       await waitFor(() => expect(question()).not.toBeNull())
       answer('Stay')
       expect(onPage('Only here')).not.toBeNull()
       // The file of the board that is open asks nothing, because its notes stay.
-      act(() => openBoardFile(otherBoard, 'board.json'))
+      act(() => openBoardText(otherBoard, 'board.json'))
       await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
       expect(question()).toBeNull()
       expect(onPage('Only here')).not.toBeNull()

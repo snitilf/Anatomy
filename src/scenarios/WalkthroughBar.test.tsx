@@ -1,9 +1,10 @@
+import { IDBFactory } from 'fake-indexeddb'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { openPart } from '../test/openOnMap'
-import { openBoardFile } from '../test/openFile'
+import { keepAsLast } from '../test/keptBoard'
 import { mapLoaded } from '../test/mapLoaded'
 
 beforeAll(() => {
@@ -22,10 +23,13 @@ const refund = JSON.parse(refundRaw) as {
 }
 const walk = refund.scenarios[0]!
 
-async function loadRefund() {
-  openBoardFile(refundRaw, 'refund-approval.board.json')
+/** The app, on the refund board that this browser kept from before. */
+async function renderRefund() {
+  await keepAsLast(refundRaw)
+  const view = render(<App />)
   await screen.findByTestId('inspector')
   await mapLoaded()
+  return view
 }
 
 function play() {
@@ -37,10 +41,14 @@ function play() {
 
 const bar = () => screen.getByRole('region', { name: `Walkthrough: ${walk.title}` })
 
+// Each test starts with a browser that keeps nothing.
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+})
+
 describe('walkthroughs', () => {
   it('lists the walkthroughs in the overview, with a step count', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const panel = screen.getByTestId('inspector')
     expect(within(panel).getByRole('heading', { name: /^Start here/ })).toBeInTheDocument()
     for (const s of refund.scenarios) expect(within(panel).getByText(s.title)).toBeInTheDocument()
@@ -48,8 +56,7 @@ describe('walkthroughs', () => {
   })
 
   it('plays from the overview and shows step 1 with its caption', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     const player = within(bar())
     expect(player.getByText(walk.steps[0]!.caption)).toBeInTheDocument()
@@ -59,8 +66,7 @@ describe('walkthroughs', () => {
   })
 
   it('shows the step as "1 / 5", says it in words to a screen reader, and has no line about nothing running', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     const player = within(bar())
     const total = walk.steps.length
@@ -73,8 +79,7 @@ describe('walkthroughs', () => {
   })
 
   it('has no button named Close, and closes from Close walkthrough', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     const player = within(bar())
     expect(player.queryByRole('button', { name: /^Close$/ })).not.toBeInTheDocument()
@@ -83,15 +88,13 @@ describe('walkthroughs', () => {
   })
 
   it('tells the map it covers the bottom of it, so the camera keeps the parts of a step above it', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     expect(bar()).toHaveAttribute('data-covers-map')
   })
 
   it('offers the next walkthrough on the last step, and plays it with focus on Next', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const start = play()
     const player = within(bar())
     const after = refund.scenarios[1]!
@@ -113,8 +116,7 @@ describe('walkthroughs', () => {
   })
 
   it('gives focus back to where the first walkthrough started, even when a click on Play next does not focus it', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const start = play()
     const player = within(bar())
     const after = refund.scenarios[1]!
@@ -130,16 +132,14 @@ describe('walkthroughs', () => {
   })
 
   it('announces the step number when it changes, from the step beside the title', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     const count = within(bar()).getByText(`Step 1 of ${walk.steps.length}`)
     expect(count.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite')
   })
 
   it('offers nothing after the last walkthrough of the board', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const last = refund.scenarios[refund.scenarios.length - 1]!
     const button = screen.getByRole('button', { name: new RegExp(`^Play ${last.title}`) })
     fireEvent.click(button)
@@ -152,8 +152,7 @@ describe('walkthroughs', () => {
   })
 
   it('moves with Next, Previous, and the arrow keys, and stops at both ends', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     const player = within(bar())
     fireEvent.click(player.getByRole('button', { name: 'Next' }))
@@ -174,8 +173,7 @@ describe('walkthroughs', () => {
   })
 
   it('moves focus into the player on start, and Escape closes it and returns focus to Play', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const button = play()
     await waitFor(() => expect(bar().contains(document.activeElement)).toBe(true))
     fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
@@ -184,8 +182,7 @@ describe('walkthroughs', () => {
   })
 
   it('keeps the tooltip shut for the focus that starts a walkthrough, and shows it for a later keyboard focus', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     const next = within(bar()).getByRole('button', { name: 'Next' })
     await waitFor(() => expect(next).toHaveFocus())
@@ -201,16 +198,14 @@ describe('walkthroughs', () => {
   })
 
   it('closes from the Close button', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     fireEvent.click(within(bar()).getByRole('button', { name: 'Close walkthrough' }))
     expect(screen.queryByRole('region', { name: /^Walkthrough:/ })).not.toBeInTheDocument()
   })
 
   it('names the main button Next on every step but the last', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     const player = within(bar())
     for (let step = 1; step < walk.steps.length; step++) {
@@ -222,8 +217,7 @@ describe('walkthroughs', () => {
   })
 
   it('names the last step button Done, and it closes the walkthrough', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const start = play()
     const player = within(bar())
     for (let step = 1; step < walk.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
@@ -237,8 +231,7 @@ describe('walkthroughs', () => {
   })
 
   it('keeps the arrow key at the end of the walkthrough, so only Done closes it', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     for (let i = 0; i < walk.steps.length + 3; i++) fireEvent.keyDown(bar(), { key: 'ArrowRight' })
     expect(within(bar()).getByText(`Step ${walk.steps.length} of ${walk.steps.length}`)).toBeInTheDocument()
@@ -246,8 +239,7 @@ describe('walkthroughs', () => {
   })
 
   it('keeps Previous as an icon button and Close as the Esc key cap, and both name themselves', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     play()
     const player = within(bar())
     expect(player.getByRole('button', { name: 'Previous' })).toHaveTextContent('')
@@ -258,8 +250,7 @@ describe('walkthroughs', () => {
   })
 
   it('marks the highlighted parts and dims the others', async () => {
-    const { container } = render(<App />)
-    await loadRefund()
+    const { container } = await renderRefund()
     expect(container.querySelector('[data-highlighted]')).toBeNull()
     expect(container.querySelector('[data-dimmed]')).toBeNull()
     play()
@@ -293,8 +284,7 @@ describe('walkthroughs', () => {
 
 describe('lessons in the sidebar', () => {
   it('offers the lesson for Approval and opens it, then returns focus to the button', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const approval = refund.components.find((c) => c.lesson)!
     await openPart(approval.label)
     const panel = screen.getByTestId('inspector')
@@ -316,8 +306,7 @@ describe('lessons in the sidebar', () => {
   })
 
   it('shows no lesson section for a part without one', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const plain = refund.components.find((c) => !c.lesson)!
     await openPart(plain.label)
     const panel = screen.getByTestId('inspector')
@@ -327,8 +316,7 @@ describe('lessons in the sidebar', () => {
 
 describe('Escape on the map', () => {
   it('gives focus back to the card that was focused when the sidebar button disappears', async () => {
-    const { container } = render(<App />)
-    await loadRefund()
+    const { container } = await renderRefund()
     const card = container.querySelector<HTMLElement>('.react-flow__node[data-id="payout-preview"]')
     expect(card).not.toBeNull()
     card!.focus()
@@ -344,8 +332,7 @@ describe('Escape on the map', () => {
   })
 
   it('falls back to the panel heading when no map element had focus', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     await openPart(/^Manager approval/)
     const panel = screen.getByTestId('inspector')
     const back = within(screen.getByRole('navigation', { name: 'Selection' })).getByRole('button', { name: 'Back to board' })

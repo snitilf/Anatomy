@@ -26,11 +26,11 @@ export function RecentFolderList({ onChosen, lead }: { onChosen?: () => void; le
               <FolderName name={plain(row.name)} cut={lead === true} />
               {row.gone || row.unreadable ? (
                 <span className={styles.meta} id={said}>
-                  {row.gone ? goneMessage(row.name, row.path) : unreadableMessage(row.name, row.path)}
+                  {row.gone ? goneMessage(row.path) : unreadableMessage(row.path)}
                 </span>
               ) : (
                 <>
-                  {row.path !== undefined && <span className={styles.meta}>{plainPath(row.path)}</span>}
+                  <span className={styles.meta}>{plainPath(row.path)}</span>
                   {when && <span className={styles.meta}>{when}</span>}
                 </>
               )}

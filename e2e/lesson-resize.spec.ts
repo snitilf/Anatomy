@@ -1,6 +1,7 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
-import { showSidebar } from './helpers.ts'
+import { openStandInFolder, showSidebar, writeStandInFile } from './helpers.ts'
 
 const DESKTOP = { width: 1440, height: 900 }
 const NARROW = { width: 720, height: 450 }
@@ -24,8 +25,8 @@ async function selectPart(page: Page) {
 }
 
 /** The lesson row in the part's details, the way a visitor reaches it: pick the part, then the row. */
-async function openFromPart(page: Page): Promise<Locator> {
-  await openHarness(page)
+async function openFromPart(page: Page, show: (page: Page) => Promise<unknown> = openHarness): Promise<Locator> {
+  await show(page)
   await selectPart(page)
   await page
     .getByTestId('inspector')
@@ -167,8 +168,13 @@ test('focus does not fall to the page when the desktop sidebar is hidden and the
 })
 
 test('opening another board while the lesson is open closes it', async ({ page }) => {
-  await openFromPart(page)
-  await page.getByLabel('Board file').setInputFiles('e2e/fixtures/url-shortener.board.json')
+  await openFromPart(page, async () => {
+    await page.setViewportSize(DESKTOP)
+    await openStandInFolder(page, 'src/examples/claude-code-harness.board.json')
+  })
+  // The folder takes another board as a later revision.
+  const other = JSON.parse(await readFile('e2e/fixtures/url-shortener.board.json', 'utf8')) as object
+  await writeStandInFile(page, 'board.json', JSON.stringify({ ...other, revision: 100 }))
   await expect(page.getByRole('dialog', { name: 'Approval gate' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /URL shortener/i }).first()).toBeVisible()
 })

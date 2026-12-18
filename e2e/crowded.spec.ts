@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
+import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, openedView, settleMap, showSidebar, viewport, zoomOrZero } from './helpers.ts'
+import { open, openedView, openKept, settleMap, showSidebar, viewport, zoomOrZero } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -390,7 +391,6 @@ test.describe('the map says which view its first frame chose', () => {
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview')).toBeVisible()
     await page.goto('/')
-    await page.getByLabel('Board file').setInputFiles(SIXTY)
     await expect(page.getByTestId('overview')).toBeVisible()
     await expect(page.locator('.react-flow')).toHaveAttribute('data-opened', 'overview')
   })
@@ -409,8 +409,7 @@ test.describe('the map says which view its first frame chose', () => {
   ])
     test(`${name} opens on the ${opens}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
-      await page.goto('/')
-      await page.getByLabel('Board file').setInputFiles(file)
+      await openKept(page, await readFile(file, 'utf8'))
       expect(await openedView(page)).toBe(opens)
     })
 
@@ -418,7 +417,6 @@ test.describe('the map says which view its first frame chose', () => {
     await page.setViewportSize({ width: 720, height: 450 })
     await open(page, SIXTY)
     await page.goto('/')
-    await page.getByLabel('Board file').setInputFiles(SIXTY)
     expect(await openedView(page)).toBe('map')
   })
 })

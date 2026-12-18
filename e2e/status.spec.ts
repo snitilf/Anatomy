@@ -8,7 +8,6 @@ async function openStates(page: Page) {
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
 }
@@ -113,7 +112,6 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   ]
   await seedFolder(page, text, own)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
 

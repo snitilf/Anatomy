@@ -31,7 +31,6 @@ async function openFolder(page: Page, file: string) {
     [KEY, board] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   // A board the reader left on the Overview opens there. These tests are about the map, so they go there.
   // The map decides at its first fit, and the Overview page loads on its own script, a moment after the view is chosen,
   // so the tab in front says which way it went before the page's content is there.
@@ -371,7 +370,6 @@ test('a proposal uses its label as name and summary as description', async ({ pa
     [KEY, board, JSON.stringify(layer)] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   const proposal = page.locator('.react-flow__node-proposal')
   await expect(proposal).toHaveAttribute('aria-label', 'Rate limiter')
   await expect(proposal).toHaveAttribute('aria-description', 'Limits incoming requests')

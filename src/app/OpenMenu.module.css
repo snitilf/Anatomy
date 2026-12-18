@@ -26,16 +26,17 @@
   box-shadow: var(--shadow-float);
 }
 
-.keys {
-  font: inherit;
-  font-size: var(--text-sm);
-}
-
 .section {
   display: grid;
   gap: 0;
   padding-top: var(--space-1);
   border-top: 1px solid var(--border);
+}
+
+/* The first list sits at the top of the panel, with nothing above it to part it from. */
+.section:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .heading {

@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
@@ -31,7 +30,6 @@ import { ChunkBoundary } from './ChunkBoundary'
 import { commandMenuScript, onDemand, preloadWhenIdle, shortcutsScript, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
-import { readFileText } from './openFile'
 import { RevisionBanner } from './RevisionBanner'
 import styles from './Shell.module.css'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
@@ -171,9 +169,7 @@ function ShellBody() {
     uiApi.setShortcutsOpen(false)
     setShortcutsSeen(false)
   })
-  const { openText, writeFolderFile } = useWorkspace()
-  const input = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState(false)
+  const { writeFolderFile } = useWorkspace()
   const playOrigin = useRef<HTMLElement | null>(null)
   /** The board whose first walkthrough plays once it opens. */
   const pendingPlay = useRef<string | undefined>(undefined)
@@ -263,22 +259,8 @@ function ShellBody() {
     else sidebarHeading()?.focus()
   }, [walkthrough, sidebarHeading])
 
-  async function openFile(file: File | undefined) {
-    if (!file) return
-    const read = await readFileText(file)
-    if (read.ok) openText(file.name, read.text)
-    else dispatch({ type: 'openFailed', fileName: file.name, errors: [{ path: '', message: read.message }] })
-  }
-
-  function onPicked(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    void openFile(file)
-  }
-
   const shell = useMemo<ShellActions>(
     () => ({
-      openFile: () => input.current?.click(),
       toBoard: () => {
         const selection = store.getState().selection
         if (!selection || selection.type === 'board') return
@@ -314,43 +296,6 @@ function ShellBody() {
     }),
     [dispatch, store, uiApi, writeFolderFile, focusIfLost],
   )
-
-  // Drop a .json file anywhere on the window to open it.
-  useEffect(() => {
-    const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false
-    let depth = 0
-    const enter = (e: DragEvent) => {
-      if (!hasFiles(e)) return
-      depth++
-      setDragging(true)
-    }
-    const over = (e: DragEvent) => {
-      if (hasFiles(e)) e.preventDefault()
-    }
-    const leave = (e: DragEvent) => {
-      if (!hasFiles(e)) return
-      depth = Math.max(0, depth - 1)
-      if (depth === 0) setDragging(false)
-    }
-    const drop = (e: DragEvent) => {
-      if (!hasFiles(e)) return
-      e.preventDefault()
-      depth = 0
-      setDragging(false)
-      void openFile(e.dataTransfer?.files[0])
-    }
-    window.addEventListener('dragenter', enter)
-    window.addEventListener('dragover', over)
-    window.addEventListener('dragleave', leave)
-    window.addEventListener('drop', drop)
-    return () => {
-      window.removeEventListener('dragenter', enter)
-      window.removeEventListener('dragover', over)
-      window.removeEventListener('dragleave', leave)
-      window.removeEventListener('drop', drop)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the window listeners are set once, when the shell mounts
-  }, [])
 
   function onFocus(event: FocusEvent<HTMLElement>) {
     if (!hasBoard) usedStart.current = true
@@ -423,7 +368,6 @@ function ShellBody() {
             )}
           </div>
         </main>
-        <input ref={input} type="file" name="board-file" accept=".json,application/json" hidden onChange={onPicked} aria-label="Board file" />
         <RestoreFocus
           pendingRef={restoreFocus}
           restore={() => {
@@ -452,11 +396,6 @@ function ShellBody() {
         )}
         {shortcutsReady && <shortcutsScript.Component open={shortcuts} onClose={closeShortcuts} />}
         {menuReady && <commandMenuScript.Component />}
-        {dragging && (
-          <div className={styles.drop} aria-hidden="true">
-            <p>Drop to open</p>
-          </div>
-        )}
       </div>
     </CommandsProvider>
   )

@@ -3,10 +3,10 @@ import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { ticketStore } from '../scripts/release/tickets.mjs'
+import { openRemembered } from './helpers.ts'
 import { expect, test } from './test.ts'
 import type { Page, TestInfo } from '@playwright/test'
 
-// The page takes the folder bridge when the browser has no folder picker, so this file removes the picker in every engine.
 // No test here sets TEST_FOLDER_KEY: the e2e build has no stand-in folder without it, so the app calls the bridge.
 const FIXTURE = 'e2e/fixtures/url-shortener.board.json'
 const BOARD_TITLE = 'URL shortener: create and open a short link'
@@ -17,12 +17,6 @@ interface Board {
   relationships: { id: string; from: string; to: string; label: string }[]
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker
-  })
-})
-
 /** A project folder with the fixture board in `.anatomy/board.json`. */
 async function makeProject(testInfo: TestInfo): Promise<{ project: string; board: string }> {
   const project = testInfo.outputPath('project')
@@ -30,13 +24,6 @@ async function makeProject(testInfo: TestInfo): Promise<{ project: string; board
   const board = join(project, '.anatomy', 'board.json')
   await cp(FIXTURE, board)
   return { project, board }
-}
-
-async function openByPath(page: Page, path: string) {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
-  await page.getByLabel('Folder path').fill(path)
-  await page.getByLabel('Folder path').press('Enter')
 }
 
 async function opened(page: Page) {
@@ -55,15 +42,15 @@ async function addNote(page: Page, text: string) {
 
 const diskText = async (path: string) => readFile(path, 'utf8').catch(() => '')
 
-test('opens a project by its path and shows the board', async ({ page }, testInfo) => {
+test('opens a remembered project folder and shows the board', async ({ page }, testInfo) => {
   const { project } = await makeProject(testInfo)
-  await openByPath(page, project)
+  await openRemembered(page, project)
   await opened(page)
 })
 
 test('saves a note to layer.json in the project', async ({ page }, testInfo) => {
   const { project } = await makeProject(testInfo)
-  await openByPath(page, project)
+  await openRemembered(page, project)
   await opened(page)
   const text = `Check the short code length ${testInfo.workerIndex}`
   await addNote(page, text)
@@ -72,7 +59,7 @@ test('saves a note to layer.json in the project', async ({ page }, testInfo) => 
 
 test('opens a new revision that the agent writes to board.json', async ({ page }, testInfo) => {
   const { project, board } = await makeProject(testInfo)
-  await openByPath(page, project)
+  await openRemembered(page, project)
   await opened(page)
   const next = JSON.parse(await readFile(FIXTURE, 'utf8')) as Board
   next.revision += 1
@@ -85,35 +72,17 @@ test('opens a new revision that the agent writes to board.json', async ({ page }
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${next.revision}:`, { timeout: 15_000 })
 })
 
-test('a reload opens the same folder with no dialog', async ({ page }, testInfo) => {
+test('a reload opens the same folder', async ({ page }, testInfo) => {
   const { project } = await makeProject(testInfo)
-  await openByPath(page, project)
+  await openRemembered(page, project)
   await opened(page)
   await page.reload()
   await opened(page)
-  await expect(page.getByRole('dialog', { name: 'Open folder' })).toHaveCount(0)
-})
-
-test('a missing path and the path of a file are refused with a reason', async ({ page }, testInfo) => {
-  const { project, board } = await makeProject(testInfo)
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
-  const field = page.getByLabel('Folder path')
-  await field.fill(join(project, 'nothing-here'))
-  await field.press('Enter')
-  await expect(page.getByRole('alert')).toHaveText('No folder at that path.')
-  await expect(field).toHaveValue(join(project, 'nothing-here'))
-  await field.fill(board)
-  await field.press('Enter')
-  await expect(page.getByRole('alert')).toHaveText('That path is a file, not a folder.')
-  await field.fill('relative/path')
-  await field.press('Enter')
-  await expect(page.getByRole('alert')).toHaveText('Type the full path.')
 })
 
 test('Send to agent writes feedback.json in the project', async ({ page }, testInfo) => {
   const { project } = await makeProject(testInfo)
-  await openByPath(page, project)
+  await openRemembered(page, project)
   await opened(page)
   const text = `Is the short code unique? ${testInfo.workerIndex}`
   await addNote(page, text)
@@ -145,7 +114,7 @@ test('every request of the page goes to 127.0.0.1, and no console error is left 
   })
   page.on('pageerror', (error) => errors.push(error.message))
   const { project } = await makeProject(testInfo)
-  await openByPath(page, project)
+  await openRemembered(page, project)
   await opened(page)
   await addNote(page, 'A note for the request check')
   await expect.poll(() => diskText(join(project, '.anatomy', 'layer.json'))).toContain('A note for the request check')
@@ -181,7 +150,7 @@ test.describe('a server that restarted', () => {
 
   async function withServer(page: Page, testInfo: TestInfo) {
     const { project } = await makeProject(testInfo)
-    await openByPath(page, project)
+    await openRemembered(page, project)
     await opened(page)
     const layer = join(project, '.anatomy', 'layer.json')
     await addNote(page, 'ALPHA before')
@@ -285,11 +254,9 @@ test.describe('notes from a safety copy', () => {
 
   const notice = (page: Page) => page.getByRole('status', { name: 'Notice' })
 
+  /** Opens a project as `anatomy` in its folder does: with a launch ticket. */
   async function openOnServer(page: Page, path: string) {
-    await page.goto(`${origin}/`)
-    await page.getByRole('button', { name: 'Open folder' }).click()
-    await page.getByLabel('Folder path').fill(path)
-    await page.getByLabel('Folder path').press('Enter')
+    await page.goto(`${origin}/#open=${await ticketStore(home).issue(path)}`)
     await opened(page)
   }
 

@@ -425,7 +425,6 @@ test('leads the row of badges when line labels take both top corners of a card w
   )
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.keyboard.press('Shift+Digit0')
   await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'full')

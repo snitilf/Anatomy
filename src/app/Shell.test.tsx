@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import App from '../App'
-import { openBoardFile } from '../test/openFile'
+import { keepAsLast } from '../test/keptBoard'
 
 // The map's script, held back until the test lets it arrive.
 const { arrive, arrived } = vi.hoisted(() => {
@@ -23,8 +23,8 @@ afterEach(() => {
 })
 
 it('shows the first card as soon as the map has loaded, with no wait after it', async () => {
+  await keepAsLast(refundRaw)
   render(<App />)
-  openBoardFile(refundRaw, 'refund-approval.board.json')
   expect(await screen.findByTestId('inspector')).toBeInTheDocument()
   expect(screen.queryByTestId('first-card')).toBeNull()
 
