@@ -67,7 +67,7 @@ test('the page loads from the folder server, with its own files only', async ({ 
   const seen = watch(page)
   await page.goto(origin)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
+  await expect(page.getByText('Anatomy is running.')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'self'")
   expect(seen.errors).toEqual([])

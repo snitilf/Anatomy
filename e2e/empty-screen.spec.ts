@@ -15,8 +15,8 @@ test.describe('the empty screen', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
-    await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
-    await expect(page.getByRole('main')).toContainText('Run anatomy in the project folder.')
+    await expect(page.getByRole('heading', { name: 'Anatomy is running.' })).toBeVisible()
+    await expect(page.getByRole('main')).toContainText('To open your project here, run this again in its folder.')
     // Nothing here opens a folder or a file: the command does.
     await expect(page.getByRole('button', { name: /^Open (folder|file)$/ })).toHaveCount(0)
     await expect(page.locator('input[type="file"]')).toHaveCount(0)
@@ -123,7 +123,7 @@ test.describe('the empty screen', () => {
     test('keeps previews, steps, and buttons inside the viewport without horizontal scroll', async ({ page }) => {
       await page.goto('/')
 
-      await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Anatomy is running.' })).toBeVisible()
 
       for (const example of EXAMPLES) {
         const preview = page.getByTestId(`example-preview-${example.id}`)

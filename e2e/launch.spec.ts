@@ -200,7 +200,7 @@ test('a ticket that is no ticket leaves the address and is ignored', async ({ pa
   const asked: string[] = []
   page.on('request', (request) => asked.push(new URL(request.url()).pathname))
   await page.goto(`${origin}/#open=/etc/passwd`)
-  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
+  await expect(page.getByText('Anatomy is running.')).toBeVisible()
   expect(page.url()).toBe(`${origin}/`)
   expect(asked).not.toContain('/__anatomy/bridge/ticket')
   await expect(notice(page)).toHaveCount(0)
@@ -393,7 +393,7 @@ test('work that the browser keeps at localhost holds the page there, which says 
   // The work is where it was, and once the user removes it the address leads on.
   await page.goto(`${localhost()}/`)
   await page.getByRole('button', { name: `Open ${EXAMPLE_TITLE}` }).click()
-  await expect(page.getByText(NOTE.text)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notes' }).getByText(NOTE.text)).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: `Delete ${EXAMPLE_TITLE}` }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
