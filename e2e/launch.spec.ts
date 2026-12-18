@@ -283,3 +283,25 @@ test('notes of a folder behind a link are not written into the folder that the l
   await expect.poll(() => layerOf(first)).toContain('BRAVO while stopped')
   expect(await layerOf(second)).toBe('')
 })
+
+// `picked-folder.layer.json` is what Anatomy wrote into a folder that was opened with the folder picker of the browser, while
+// it had one: a note, a sticky note on the map, and the places of two cards. The command opens the same folder.
+test('a folder that the folder picker worked in keeps every note, mark, and card place under the command', async ({ page }) => {
+  const path = await project('picked')
+  await cp(FIXTURE, join(path, '.anatomy', 'board.json'))
+  const stored = await readFile('e2e/fixtures/picked-folder.layer.json', 'utf8')
+  await writeFile(join(path, '.anatomy', 'layer.json'), stored)
+  const kept = JSON.parse(stored) as { positions: Record<string, { x: number; y: number }>; notes: { text: string }[]; marks: { text: string }[] }
+
+  await launch(page, path)
+  await shows(page, 'URL shortener: create and open a short link')
+  const panel = page.getByRole('complementary')
+  for (const { text } of kept.notes) await expect(panel.getByText(text).first()).toBeVisible()
+  for (const { text } of kept.marks) await expect(page.locator('.react-flow').getByText(text)).toBeVisible()
+  expect(Object.keys(kept.positions)).not.toHaveLength(0)
+  for (const [id, { x, y }] of Object.entries(kept.positions)) {
+    await expect(page.locator(`.react-flow__node[data-id="${id}"]`)).toHaveCSS('transform', `matrix(1, 0, 0, 1, ${x}, ${y})`)
+  }
+  // Nothing of it was rewritten by opening.
+  expect(JSON.parse(await layerOf(path))).toMatchObject({ positions: kept.positions, notes: kept.notes, marks: kept.marks })
+})
