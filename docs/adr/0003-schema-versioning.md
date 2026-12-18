@@ -14,9 +14,10 @@ Each file format names itself and carries a version.
 
 - A board has `format: "anatomy-board"` and `schemaVersion` (`BOARD_FORMAT` and `SCHEMA_VERSION` in `src/board/schema.ts`, now 1).
   A board with another version is rejected with a message that names both versions.
-- A user layer has `format: "anatomy-layer"` and `schemaVersion` (`LAYER_FORMAT` and `LAYER_VERSION` in `src/layer/model.ts`, now 2).
+- A user layer has `format: "anatomy-layer"` and `schemaVersion` (`LAYER_FORMAT` and `LAYER_VERSION` in `src/layer/model.ts`, now 3).
   `readLayer` in `src/layer/upgrade.ts` also reads a version 1 overlay (`anatomy-overlay`) and upgrades it.
   The upgrade drops positions that equal where the layout puts the card, because version 1 saved every position, moved or not.
+  It reads a version 2 layer the same way (0016).
 - The Zod schemas are the source of truth.
   `npm run schema` writes `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the board schema.
   CI runs it and fails when the files change.

@@ -21,5 +21,6 @@ A new record replaces it, and the old one gets the status `superseded`.
 | [0013](0013-safety-copies-outside-the-project.md) | Safety copies outside the project are copies only. |
 | [0014](0014-neutral-surfaces-and-one-value-per-job.md) | Neutral surfaces, and one value for each job of a color. |
 | [0015](0015-lessons-are-removed.md) | Lessons are removed, and a board that names one still opens. |
+| [0016](0016-a-pen-a-circle-and-notes.md) | The user draws with a pen and a circle, and notes say the rest. |
 
 The shape of a record: Status, Context, Decision, Alternatives, Consequences.
