@@ -50,10 +50,6 @@ It can also have these fields:
 - `group`
 - `inputs` and `outputs`, which are lists
 - `position`, a starting position (`x`, `y`)
-- `lesson`
-
-A `lesson` is the ID of a built-in interactive lesson, for example `approval-gate`.
-If Anatomy does not have that lesson, it opens the board and shows a warning.
 
 ## Relationships
 
@@ -255,7 +251,8 @@ So fix the errors and run the tool again.
 A valid board can still get warnings.
 They do not stop the board from opening:
 
-- A lesson that this version of Anatomy does not have.
+- A `lesson` field on a component, which older versions used.
+  `fmt --fix` removes it.
 - An ID in `changed` that is not on the board.
 - A component with no connection.
 - Connections with no `explanation`.

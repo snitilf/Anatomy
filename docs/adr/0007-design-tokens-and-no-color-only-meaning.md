@@ -1,6 +1,6 @@
 # 0007. Design tokens, and no meaning by color alone
 
-Status: accepted. Amended by 0009.
+Status: accepted. Amended by 0009 and 0015.
 
 ## Context
 

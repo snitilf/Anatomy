@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import guide from '../../docs/authoring-guide.md?raw'
-import { LESSON_IDS } from '../lessons/catalog'
 import { EXAMPLES } from '../app/examples'
 import { readFeedback } from './advice'
 import { parseBoard } from './validate'
@@ -13,7 +12,7 @@ describe('every bundled example board', () => {
   })
 
   it.each(Object.entries(boards))('%s passes the full validator without warnings', (_path, text) => {
-    const result = parseBoard(text, { knownLessons: LESSON_IDS })
+    const result = parseBoard(text)
     expect(result.ok ? result.warnings : result.errors).toEqual([])
   })
 })
@@ -30,7 +29,7 @@ describe('the two practical examples', () => {
     const raw = boards[`../examples/${EXAMPLES.find((e) => e.id === id)!.fileName}`]!
     const board = JSON.parse(raw) as {
       groups: { id: string }[]
-      components: { id: string; label: string; lesson?: string; group?: string; source: { kind: string; references?: unknown[] } }[]
+      components: { id: string; label: string; group?: string; source: { kind: string; references?: unknown[] } }[]
       relationships: { kind: string; source: { kind: string } }[]
       items: { kind: string; about?: string }[]
       scenarios: { steps: unknown[] }[]
@@ -75,12 +74,11 @@ describe('the two practical examples', () => {
     for (const c of board.components) for (const reference of c.source.references ?? []) expect(reference).not.toHaveProperty('path')
   })
 
-  it('the Claude Code board marks its one suggestion as a proposal, and links the approval lesson at the permission check', () => {
+  it('the Claude Code board marks its one suggestion as a proposal', () => {
     const board = byId('claude-code')
     expect(board.components.filter((c) => c.source.kind === 'agent-proposal').map((c) => c.id)).toEqual(['format-hook'])
     const kinds = new Set(board.relationships.map((r) => r.kind))
     for (const kind of ['calls', 'sends-data-to', 'triggers']) expect(kinds).toContain(kind)
-    expect(board.components.find((c) => c.id === 'permission-check')?.lesson).toBe('approval-gate')
   })
 
   it('the language model board says what is not public as unknown items', () => {

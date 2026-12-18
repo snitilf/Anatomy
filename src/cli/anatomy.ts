@@ -1,9 +1,9 @@
 import { boardAdvice, explanationAdvice, feedbackAdvice, firstBoardAdvice, readFeedback, revisionAdvice } from '../board/advice.ts'
+import { withoutRetiredFields } from '../board/retiredFields.ts'
 import { board as boardSchema, LIMITS } from '../board/schema.ts'
 import { inSchemaOrder } from '../board/shape.ts'
 import { checkBoard, formatPath, parseBoard, type BoardProblem, type ParseResult, type ProblemCode } from '../board/validate.ts'
 import { editDistance } from '../board/suggest.ts'
-import { LESSON_IDS } from '../lessons/ids.ts'
 import { runApply, type ApplyOptions } from './applyCommand.ts'
 import { fixIds, type IdFix } from './fix.ts'
 import { idsOn, makeId, previousName, revisionIn } from './ids.ts'
@@ -40,7 +40,7 @@ Commands:
 Options:
   --json         Print the result as one JSON object (validate, fmt, apply, id, feedback, outline, show, stale).
   --bump         Raise revision by one, after you edit the file by hand (fmt).
-  --fix          Add missing part and connection IDs, made from their names, and correct IDs of the wrong form, even when other errors remain (fmt).
+  --fix          Add or correct part and connection IDs, made from their names, and remove old fields, even when other errors remain (fmt).
   --strict       Exit with 1 when there are warnings (validate, fmt).
   --base N       Stop unless the board is at revision N (apply).
   --cascade      Drop what refers to a removed part (apply).
@@ -258,10 +258,10 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   let text = read.text
   let formatted: boolean | undefined
   let bumped: { from: number; to: number } | undefined
-  const parseOptions = { knownLessons: LESSON_IDS }
-  let result: ParseResult = parseBoard(text, parseOptions)
-  // With --fix, the ID repairs: the document they made, the repairs, and why an ID was left alone.
+  let result: ParseResult = parseBoard(text)
+  // With --fix, the repairs: the document they made, the ID repairs, the old fields taken out, and why an ID was left alone.
   let fixes: IdFix[] | undefined
+  let removed: string[] = []
   let notes = new Map<string, string>()
   let repaired: Record<string, unknown> | undefined
   // The text of a repaired board that still has errors, when it is safe to write.
@@ -269,29 +269,31 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   if (options.fix) {
     fixes = []
     // Only a board whose file and header pass is repaired: anything else may not be a board at all.
-    if (!result.ok && result.errors.every((e) => e.code === undefined || !NOT_REPAIRED.has(e.code))) {
+    if (result.ok || result.errors.every((e) => e.code === undefined || !NOT_REPAIRED.has(e.code))) {
       // The header passed, so the file is an object.
       const data = must(jsonObject(JSON.parse(text.replace(/^\uFEFF/, '')) as unknown), 'a board object')
-      const repair = fixIds(data)
+      const old = withoutRetiredFields(data)
+      removed = old.parts.map((i) => `components[${i}].lesson`)
+      const repair = fixIds(must(jsonObject(old.data), 'a board object'))
       ;({ fixes, notes } = repair)
-      if (fixes.length > 0) {
-        const fixed = checkBoard(repair.doc, parseOptions)
+      if (fixes.length > 0 || removed.length > 0) {
+        const fixed = checkBoard(repair.doc)
         if (fixed.ok) {
           result = fixed
           repaired = repair.doc
         } else {
-          // Other errors remain. The repairs are still written when they take away shape problems and add none, and when
-          // the file keeps every number and stays under the size limit.
+          // Other errors remain. The repairs are still written when they take away shape problems or old fields and add no
+          // problem, and when the file keeps every number and stays under the size limit.
           try {
             const before = shapeProblems(data)
             const now = shapeProblems(repair.doc)
             const next = `${JSON.stringify(inSchemaOrder(repair.doc), null, 2)}\n`
-            const after = parseBoard(next, parseOptions)
+            const after = parseBoard(next)
             if (
               !after.ok &&
               after.errors[0]?.code !== 'file-too-large' &&
               exact(repair.doc) &&
-              now.size < before.size &&
+              (removed.length > 0 || now.size < before.size) &&
               [...now].every((key) => before.has(key))
             ) {
               partial = next
@@ -322,7 +324,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
     }
     const next = `${JSON.stringify(inSchemaOrder(doc), null, 2)}\n`
     // Indents and repairs make the file longer, so the text is checked once more, as the app will read it.
-    const final = parseBoard(next, parseOptions)
+    const final = parseBoard(next)
     if (!final.ok) {
       const bytes = new TextEncoder().encode(next).length.toLocaleString('en-US')
       const limit = LIMITS.fileBytes.toLocaleString('en-US')
@@ -396,7 +398,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
       ...(fixes === undefined
         ? {}
         : result.ok || partial !== undefined
-          ? { fixes: fixes.map((f) => (f.was === undefined ? f : { ...f, was: cutText(f.was, 80) })) }
+          ? { fixes: fixes.map((f) => (f.was === undefined ? f : { ...f, was: cutText(f.was, 80) })), ...(removed.length > 0 ? { removed } : {}) }
           : { fixable: fixes.length }),
       errors: errors.map(plain),
       omittedErrors,
@@ -409,10 +411,14 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
 
   const status: string[] = []
   const fixCount = fixes?.length ?? 0
-  const fixed = (result.ok || partial !== undefined) && fixCount > 0
-  if (formatted === true && options.dryRun) status.push('dry run, nothing written', fixed ? `would fix ${count(fixCount, 'ID')}` : 'would format')
+  const fixed = (result.ok || partial !== undefined) && fixCount + removed.length > 0
+  const repairs = (fix: string, remove: string) =>
+    [...(fixCount > 0 ? [`${fix} ${count(fixCount, 'ID')}`] : []), ...(removed.length > 0 ? [`${remove} ${count(removed.length, 'old field')}`] : [])].join(
+      ' and ',
+    )
+  if (formatted === true && options.dryRun) status.push('dry run, nothing written', fixed ? `would ${repairs('fix', 'remove')}` : 'would format')
   else if (formatted !== undefined)
-    status.push(fixed ? `fixed ${count(fixCount, 'ID')}` : formatted ? 'formatted' : options.fix ? 'nothing to fix' : 'already formatted')
+    status.push(fixed ? repairs('fixed', 'removed') : formatted ? 'formatted' : options.fix ? 'nothing to fix' : 'already formatted')
   else if (options.fix) status.push('not changed')
   if (result.ok) {
     status.push(bumped === undefined ? `valid, revision ${result.board.revision}` : `valid, revision ${bumped.from} to ${bumped.to}`)
@@ -426,7 +432,7 @@ function runCommand(args: readonly string[], io: CliIo): CliResult {
   ]
   const lines = [
     `${shown}: ${status.join(', ')}`,
-    ...(fixed ? (fixes ?? []).map(fixLine) : []),
+    ...(fixed ? [...(fixes ?? []).map(fixLine), ...removed.map((path) => `${path}: removed`)] : []),
     ...[...errors, ...warnings].map(line),
     ...more,
     ...(skipped === undefined ? [] : [skipped]),

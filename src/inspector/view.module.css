@@ -127,59 +127,6 @@
   gap: 6px;
 }
 
-/* Raised lesson row: icon on edge A (16px), title and 1-line summary on edge B (36px), Open lesson pill at right. */
-.lessonSection {
-  display: grid;
-}
-
-.lessonCard {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  width: calc(100% + var(--space-4));
-  margin-inline: calc(var(--space-2) * -1);
-  padding: var(--space-3) var(--space-3) var(--space-3) 7px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-hover) var(--ease-out),
-    border-color var(--dur-hover) var(--ease-out);
-}
-
-.lessonCard:focus-visible {
-  outline: none;
-  box-shadow: var(--ring);
-}
-
-.lessonCard:active {
-  background: color-mix(in srgb, var(--raised), var(--fg) 6%);
-  border-color: var(--border-strong);
-  transition: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .lessonCard:hover {
-    background: color-mix(in srgb, var(--raised), var(--fg) 3%);
-    border-color: var(--border-strong);
-  }
-}
-
-.lessonIcon {
-  flex: none;
-  color: var(--fg-2);
-}
-
-.lessonAction {
-  flex: none;
-  pointer-events: none;
-}
-
 /* Label and value rows (connections and user items): 72px labels on edge A. */
 .props {
   display: grid;

@@ -30,11 +30,6 @@ export interface UiState {
   howToOpen: boolean
   /** The keyboard shortcut sheet. */
   shortcutsOpen: boolean
-  /**
-   * The lesson dialog that is open. It is held here, not in the row that opened it, so it survives the sidebar turning into a drawer.
-   * `opener` names the row to give focus back to when it closes: the id of the part the lesson belongs to.
-   */
-  lesson?: { id: string; opener: string } | undefined
   lineKeyOpen: boolean
   /** Set when a command asks the part view for its link picker. Counts up so the same request twice still opens it. */
   linkPicker: number
@@ -113,8 +108,6 @@ export interface UiApi {
   setSendOpen(open: boolean): void
   setHowToOpen(open: boolean): void
   setShortcutsOpen(open: boolean): void
-  openLesson(id: string, opener: string): void
-  closeLesson(): void
   setLineKeyOpen(open: boolean): void
   askLinkPicker(): void
   /** Opens the note composer. A reply sets the kind it starts as, unless the user has words in it already. */
@@ -177,8 +170,6 @@ export function createUi(): UiApi {
     setSendOpen: (sendOpen) => store.setState({ sendOpen }),
     setHowToOpen: (howToOpen) => store.setState({ howToOpen }),
     setShortcutsOpen: (shortcutsOpen) => store.setState({ shortcutsOpen }),
-    openLesson: (id, opener) => store.setState({ lesson: { id, opener } }),
-    closeLesson: () => store.setState((s) => (s.lesson === undefined ? s : { lesson: undefined })),
     setLineKeyOpen: (lineKeyOpen) => store.setState({ lineKeyOpen }),
     askLinkPicker: () => store.setState((s) => ({ linkPicker: s.linkPicker + 1 })),
     askComposer: (draft) => store.setState((s) => ({ composer: s.composer + 1, composerDraft: draft })),

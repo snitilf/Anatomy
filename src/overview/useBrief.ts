@@ -4,11 +4,8 @@ import { useAppStore } from '../app/store'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { previewFeedback, unsentCount } from '../feedback/build'
 import { yoursRows } from '../inspector/yoursRows'
-import { LESSON_IDS } from '../lessons/catalog'
 import { briefBase, briefView, type BriefBase, type BriefView } from './brief'
 import type { Page } from './pageState'
-
-const LESSON_SET: ReadonlySet<string> = new Set(LESSON_IDS)
 
 export interface Brief {
   base: BriefBase
@@ -26,7 +23,7 @@ export function useBrief(page: Pick<Page, 'query' | 'undecided' | 'between'>): B
     if (!board || !layer) return undefined
     const draft = previewFeedback(board, layer, camera.get()?.scene())
     const skipped = new Map(draft.skipped.map((s) => [s.id, s.reason]))
-    return briefBase({ board, layer, changes, lessons: LESSON_SET, yours: yoursRows(board, layer, skipped), unsent: unsentCount(draft) })
+    return briefBase({ board, layer, changes, yours: yoursRows(board, layer, skipped), unsent: unsentCount(draft) })
   }, [board, layer, changes, camera])
   const { undecided, between } = page
   // The field takes the key at once. The lists of a long board catch up in the next render, so a key never waits for them.

@@ -6,7 +6,7 @@ import { inSchemaOrder, keysOf, schemaAt } from './shape'
 describe('schemaAt and keysOf', () => {
   it('follow the schema through lists, defaults, and refinements', () => {
     expect(keysOf(schemaAt([]))).toEqual(expect.arrayContaining(['format', 'schemaVersion', 'id', 'components', 'responses']))
-    expect(keysOf(schemaAt(['components', 3]))).toEqual(['id', 'label', 'summary', 'explanation', 'group', 'inputs', 'outputs', 'source', 'position', 'lesson'])
+    expect(keysOf(schemaAt(['components', 3]))).toEqual(['id', 'label', 'summary', 'explanation', 'group', 'inputs', 'outputs', 'source', 'position'])
     expect(keysOf(schemaAt(['components', 0, 'source']))).toEqual(['kind', 'references'])
     expect(keysOf(schemaAt(['scenarios', 0, 'steps', 1]))).toEqual(['caption', 'highlight'])
     expect(keysOf(schemaAt(['responses', 'items', 0]))).toEqual(['feedbackId', 'status', 'text', 'changed'])

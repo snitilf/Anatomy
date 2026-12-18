@@ -1,5 +1,4 @@
 import { Handle, NodeResizeControl, Position, useStore, type Node, type NodeProps } from '@xyflow/react'
-import { GraduationCap } from 'lucide-react'
 import { memo, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { CARD_MAX, CARD_MIN } from '../layout/cards'
 import { StatusGlyph } from '../status/StatusGlyph'
@@ -23,10 +22,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
   // A tile wide enough on screen carries the part's name in the far view. It renders on the crossing, not on every zoom.
   const lines = useStore((s) => (data.far ? nameLines(s.transform[2], data.width, data.height) : 0))
   // How many title lines a title-only card holds. It changes only on a few zooms just above the far view.
-  const foot = data.hasLesson || mine > 0
-  // Without a lesson, the count of notes has no row: at the full level it sits in the corner, beside the title.
-  const corner = mine > 0 && !data.hasLesson
-  const heading = useStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, foot)))
+  const heading = useStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, mine > 0)))
   const tip = useTipClamp(data.far, selected || data.highlighted)
   const { context } = useCommands()
   // Where the press on the start mark began, so a press that moved (a drag of the card) plays nothing.
@@ -62,8 +58,6 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
       </button>
     </Tip>
   )
-  // A mark at the bottom left of a card with a lesson leads the row of badges, so the row keeps the left edge of the text.
-  const startInRow = data.startCorner === 'bl' && data.hasLesson
   // The dots sit beside the card, not inside it: the card clips its own paint.
   return (
     <>
@@ -79,7 +73,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         data-highlighted={data.highlighted ? 'true' : undefined}
         data-dimmed={data.dimmed ? 'true' : undefined}
         data-faded={data.faded ? 'true' : undefined}
-        data-count-corner={corner || undefined}
+        data-count-corner={mine > 0 || undefined}
         data-proposal={data.sourceKind === 'agent-proposal' || undefined}
         data-start={data.starts.length > 0 && !data.far ? data.startCorner : undefined}
         data-arriving={data.arriving && data.revision === 'new' ? '' : undefined}
@@ -88,7 +82,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         style={{ '--title-lines': heading } as CSSProperties}
       >
         {data.far && mine > 0 && <span className={styles.dot} aria-hidden="true" />}
-        {!startInRow && start}
+        {start}
         {lines > 0 && (
           <div className={styles.tileName} data-lines={lines} aria-hidden="true">
             {data.label}
@@ -98,28 +92,18 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         <p className={styles.summary} style={{ WebkitLineClamp: data.summaryLines }}>
           {data.summary}
         </p>
-        {foot && (
+        {mine > 0 && (
           <div className={styles.foot}>
-            {startInRow && start}
-            {data.hasLesson && (
-              <Tip label="Has a lesson" side="top">
-                <span className={styles.lesson} role="img" aria-label="Has a lesson">
-                  <GraduationCap size={14} strokeWidth={1.5} aria-hidden="true" />
-                </span>
-              </Tip>
-            )}
-            {mine > 0 && (
-              <span
-                className={styles.mine}
-                data-state={data.noteState}
-                style={stateTextColor(data.noteState)}
-                role="img"
-                aria-label={noteBadgeLabel(mine, data.noteState, data.noteStateCount)}
-              >
-                <StatusGlyph state={data.noteState} withWord />
-                <span aria-hidden="true">{mine}</span>
-              </span>
-            )}
+            <span
+              className={styles.mine}
+              data-state={data.noteState}
+              style={stateTextColor(data.noteState)}
+              role="img"
+              aria-label={noteBadgeLabel(mine, data.noteState, data.noteStateCount)}
+            >
+              <StatusGlyph state={data.noteState} withWord />
+              <span aria-hidden="true">{mine}</span>
+            </span>
           </div>
         )}
       </div>

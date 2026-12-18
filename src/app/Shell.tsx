@@ -26,7 +26,6 @@ import { copyText } from './clipboard'
 import { leaveDrawer } from './drawerFocus'
 import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
-import { LessonHost } from './LessonHost'
 import { ChunkBoundary } from './ChunkBoundary'
 import { commandMenuScript, onDemand, preloadWhenIdle, shortcutsScript, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
@@ -435,7 +434,6 @@ function ShellBody() {
           }}
         />
         <Dialogs />
-        <LessonHost />
         {howToSeen && (
           <ChunkBoundary
             fallback={null}

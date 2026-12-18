@@ -90,8 +90,8 @@ function markers(page: Page): Promise<Marker[]> {
       )
       check('the title', [...cardEl.querySelectorAll('[class*="_label_"], [class*="_tileName_"]')].filter(seen).flatMap(words))
       check(
-        'the lesson or note badge',
-        [...cardEl.querySelectorAll('[class*="_lesson_"], [class*="_mine_"]')].filter(seen).map((e) => e.getBoundingClientRect()),
+        'the note badge',
+        [...cardEl.querySelectorAll('[class*="_mine_"]')].filter(seen).map((e) => e.getBoundingClientRect()),
       )
       // The resize control has the bottom right corner of the card (D247). It is hidden until the pointer comes, but it takes the pointer's place.
       check(
@@ -360,12 +360,12 @@ test('is reached from the keyboard, and is in its end state at once under reduce
   expect(state.transition).toBe('opacity')
 })
 
-test('leads the row of badges when line labels take both top corners of a card with a lesson', async ({ page }) => {
+test('takes the bottom left when line labels take both top corners of a card', async ({ page }) => {
   // Two columns of cards with a line down each, and a wide card between them whose top corners meet the two labels. Each label
   // keeps its room at every zoom, so it stays where it is, and the card sits just clear of both: close enough that the pill of
   // each label reaches the mark on that top corner at the largest label scale.
   const source = { kind: 'agent-explanation' }
-  const part = (id: string, label: string, extra: object = {}) => ({ id, label, summary: `${label} does its one job.`, source, ...extra })
+  const part = (id: string, label: string) => ({ id, label, summary: `${label} does its one job.`, source })
   const board = {
     format: 'anatomy-board',
     schemaVersion: 1,
@@ -379,7 +379,7 @@ test('leads the row of badges when line labels take both top corners of a card w
       part('archive', 'Archive'),
       part('pricing', 'Pricing'),
       part('billing', 'Billing'),
-      part('review', 'Manager review', { lesson: 'approval-gate' }),
+      part('review', 'Manager review'),
       part('distant', 'Distant part'),
     ],
     relationships: [
@@ -435,39 +435,9 @@ test('leads the row of badges when line labels take both top corners of a card w
   const [found] = await markers(page)
   expect(found!.corner).toBe('bl')
   expectQuietMark(found!, 'the bottom left')
-  // The mark is the first badge of the row: on the left edge of the title, and centred on the lesson badge.
-  const row = await page.evaluate(() => {
-    const card = document.querySelector('.react-flow__node[data-id="review"] [data-card]')!
-    const box = (selector: string) => card.querySelector(selector)!.getBoundingClientRect()
-    const [mark, title, lesson] = [box('[data-flow-start]'), box('[class*="_label_"]'), box('[class*="_lesson_"]')]
-    return {
-      markLeft: mark.left,
-      titleLeft: title.left,
-      markMiddle: mark.top + mark.height / 2,
-      lessonMiddle: lesson.top + lesson.height / 2,
-      lessonLeft: lesson.left,
-      markRight: mark.right,
-    }
-  })
-  expect(Math.abs(row.markLeft - row.titleLeft)).toBeLessThanOrEqual(0.5)
-  expect(Math.abs(row.markMiddle - row.lessonMiddle)).toBeLessThanOrEqual(0.5)
-  expect(row.lessonLeft).toBeGreaterThan(row.markRight)
-  // The row is one size: at every zoom and detail level the mark is as tall on screen as the lesson icon beside it.
-  const sizes = () =>
-    page.evaluate(() => {
-      const card = document.querySelector('.react-flow__node[data-id="review"] [data-card]')!
-      const [mark, icon] = [card.querySelector('[data-flow-start]')!, card.querySelector('[class*="_lesson_"] svg')!].map((e) => e.getBoundingClientRect())
-      return { mark: mark!.height, icon: icon!.height, detail: document.querySelector('[data-detail]')!.getAttribute('data-detail') }
-    })
-  const seen: string[] = []
-  for (const key of ['ControlOrMeta+Equal', 'Shift+Digit0', 'ControlOrMeta+Minus', 'ControlOrMeta+Minus', 'ControlOrMeta+Minus']) {
-    await page.keyboard.press(key)
-    await settleMap(page)
-    const size = await sizes()
-    seen.push(size.detail!)
-    expect(Math.abs(size.mark - size.icon), `${size.detail} after ${key}`).toBeLessThanOrEqual(0.75)
-  }
-  expect(seen).toContain('title')
+  // At 100% the card is above the window: the whole board is brought into view before the pointer goes to it.
+  await page.keyboard.press('Shift+Digit1')
+  await settleMap(page)
   await page.locator('.react-flow__node[data-id="review"] [data-flow-start]').hover()
   await expect(page.getByRole('tooltip')).toHaveText('Starts the walkthrough Check a request')
 })

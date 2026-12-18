@@ -39,7 +39,7 @@ export default defineConfig({
   preview: { host: '127.0.0.1', strictPort: true, cors: false },
   // The first script and the shared script beside it hold React, Base UI, Zod, and the layout and routing code.
   // The map view with React Flow, the Overview page, the example boards, the how-to dialog, the text of
-  // the files written into `.anatomy/`, the lessons, and the command line tool load on their own scripts.
+  // the files written into `.anatomy/`, and the command line tool load on their own scripts.
   // `scripts/firstLoad.test.ts` holds the same line in bytes.
   build: { chunkSizeWarningLimit: 980 },
   test: {

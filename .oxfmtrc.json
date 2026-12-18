@@ -13,7 +13,6 @@
     "**/*.generated.ts",
     "package-lock.json",
     "schema/**",
-    "src/lessons/kit/**",
     "eval/tasks/*/fixture/**",
     "public/**"
   ]

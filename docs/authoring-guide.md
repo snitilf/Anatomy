@@ -147,7 +147,6 @@ Put each component in at most one group, for example Frontend, Backend, or Infra
 A group can have a short `description`.
 Groups have one level only.
 Give every relationship one `kind`: `calls`, `sends-data-to`, `stores-in`, `reads-from`, `depends-on`, `triggers`, or `unknown`.
-Do not write the `lesson` field, unless the user names a built-in lesson.
 
 ## 6. Scenarios
 

@@ -47,22 +47,10 @@ test('open, inspect, walk through, learn, take a note, reload, export, and open 
   await player.getByRole('button', { name: 'Close walkthrough' }).click()
   await expect(player).toBeHidden()
 
-  // Open the lesson from the Manager approval part. A second send of the same approved version is blocked.
+  // The Manager approval part says where its claim comes from.
   await pickPart(page, 'manager-approval')
   await expect(inspector.getByRole('heading', { name: 'Manager approval', level: 2 })).toBeVisible()
   await expect(inspector.getByText('From a written plan')).toBeVisible()
-  await inspector.getByRole('button', { name: /^Approval gate/ }).click()
-  const lesson = page.getByRole('dialog', { name: 'Approval gate' })
-  await expect(lesson.getByRole('group', { name: 'Controls' })).toBeVisible()
-  await lesson.getByRole('button', { name: /^Approve/ }).click()
-  const send = lesson.getByRole('button', { name: /^Send/ })
-  await send.click()
-  await expect(lesson.getByText('v1 approved · sent v1', { exact: true })).toBeVisible()
-  await send.click()
-  await expect(lesson.getByText(/Blocked\. Version 1 already went out/).first()).toBeVisible()
-  await expect(lesson.getByText('v1 approved · sent v1', { exact: true })).toBeVisible()
-  await lesson.getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(lesson).toBeHidden()
 
   // Add a note to Manager approval and wait for it to be saved.
   await inspector.getByRole('textbox', { name: 'Add a note' }).fill(noteText)

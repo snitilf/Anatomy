@@ -1087,58 +1087,6 @@ describe('surfaces and what holds them up', () => {
   })
 })
 
-describe('the line tones of the lesson kit', () => {
-  // The kit keeps its own small palette, because a lesson also renders outside the app. Its three line tones are the line colors of the app.
-  const TONES = ['--anatomy-red', '--anatomy-green', '--anatomy-blue']
-  const DARK = ['#ef7e66', '#6dbe89', '#9c8ff6']
-  const LIGHT = ['#cf3f27', '#247250', '#5441d4']
-
-  it('keeps every other color of the kit neutral: no warm grey is left', () => {
-    const source = readSource('src/lessons/kit/iso.css')
-    const strays = [...source.matchAll(/(--anatomy-[a-z0-9-]+):(#[0-9a-f]{6})\b/gi)]
-      .filter(([, name]) => !TONES.includes(name!))
-      .filter(([, , hex]) => hex!.slice(1, 3) !== hex!.slice(3, 5) || hex!.slice(1, 3) !== hex!.slice(5, 7))
-    expect(strays.map((m) => m[0])).toEqual([])
-  })
-
-  it('draws the three tones at 3:1 on the plate of the lesson, in each theme', () => {
-    const plates = { dark: '#161616', light: '#fafafa' }
-    const source = readSource('src/lessons/kit/iso.css')
-    expect([...source.matchAll(/--anatomy-card:(#[0-9a-f]{6})/gi)].map((m) => m[1])).toEqual([plates.dark, plates.light])
-    for (const tone of DARK) expect(contrastRatio(parseColor(tone), parseColor(plates.dark)), tone).toBeGreaterThanOrEqual(3)
-    for (const tone of LIGHT) expect(contrastRatio(parseColor(tone), parseColor(plates.light)), tone).toBeGreaterThanOrEqual(3)
-  })
-
-  it('sets the tones in src/lessons/kit/iso.css dark first and light second', () => {
-    const source = readSource('src/lessons/kit/iso.css')
-    const found = TONES.map((tone) => [...source.matchAll(new RegExp(`${tone}:(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1]!.toLowerCase()))
-    expect(found.map((values) => values[0])).toEqual(DARK)
-    expect(found.map((values) => values[1])).toEqual(LIGHT)
-    expect(found.map((values) => values.length)).toEqual([2, 2, 2])
-  })
-
-  it('reads --anatomy-muted at 4.5:1 on the plate and page in both themes, and keeps corner labels at 12px sentence case', () => {
-    const source = readSource('src/lessons/kit/iso.css')
-    const darkBlock = source.slice(source.indexOf('.iso{'), source.indexOf('}', source.indexOf('.iso{')))
-    const lightBlock = source.slice(source.indexOf('.iso[data-theme="light"]{'), source.indexOf('}', source.indexOf('.iso[data-theme="light"]{')))
-    for (const [theme, block] of [
-      ['dark', darkBlock],
-      ['light', lightBlock],
-    ] as const) {
-      const muted = block.match(/--anatomy-muted:(#[0-9a-f]{6})\b/i)?.[1]
-      const card = block.match(/--anatomy-card:(#[0-9a-f]{6})\b/i)?.[1]
-      const page = block.match(/--anatomy-page:(#[0-9a-f]{6})\b/i)?.[1]
-      if (!muted || !card || !page) throw new Error(`Missing lesson kit tokens in ${theme}`)
-      expect(contrastRatio(parseColor(muted), parseColor(card)), `${theme} --anatomy-muted on --anatomy-card`).toBeGreaterThanOrEqual(4.5)
-      expect(contrastRatio(parseColor(muted), parseColor(page)), `${theme} --anatomy-muted on --anatomy-page`).toBeGreaterThanOrEqual(4.5)
-    }
-    const cornerRule = source.match(/\.iso-plate-corner\{([^}]*)\}/)?.[1] ?? ''
-    const fontSize = cornerRule.match(/font-size:\s*([\d.]+)px/)?.[1]
-    expect(Number(fontSize)).toBeGreaterThanOrEqual(12)
-    expect(source).not.toMatch(/\.iso-plate-corner[^}]*text-transform:\s*uppercase/)
-  })
-})
-
 // Task C6: a lit line takes the hue of the group it leads to.
 describe('lit line ink', () => {
   const edgeFiles = ['src/canvas/RelationshipEdge.module.css', 'src/canvas/Canvas.module.css', 'src/canvas/emphasis.ts'] as const
@@ -1292,17 +1240,16 @@ describe('the type and the shapes', () => {
       const selector = path === 'SendMenu' ? '.panel {' : '.dialog {'
       expect(radius(`src/app/${path}.module.css`, selector), path).toBe('--radius-lg')
     }
-    expect(radius('src/lessons/LessonDialog.module.css', '.dialog {')).toBe('--radius-lg')
     expect(radius('src/commands/CommandMenu.module.css', '.root {')).toBe('--radius-lg')
     expect(radius('src/app/menu.module.css', '.popup {')).toBe('--radius-md')
     expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-pill')
     for (const flat of ['.icon {', '.quiet {', '.link {']) expect(radius('src/app/buttons.module.css', flat), flat).toBe('--radius-sm')
   })
 
-  it('rounds no corner and sets no weight with a number of its own, outside the lessons', () => {
+  it('rounds no corner and sets no weight with a number of its own', () => {
     const found: string[] = []
     for (const [path, source] of sources) {
-      if (!path.endsWith('.css') || path.startsWith('src/lessons/') || path === 'src/styles/tokens.css') continue
+      if (!path.endsWith('.css') || path === 'src/styles/tokens.css') continue
       // A mark of a few pixels takes 1 or 2, and a dot is a circle.
       for (const [, radius] of source.matchAll(/border(?:-[a-z]+)*-radius:\s*([^;}]+)/g)) {
         const numbers = radius!.replaceAll('var(--label-scale, 1)', '').match(/(?<![-\w])\d[\d.]*[a-z%]*/g) ?? []
@@ -1325,13 +1272,13 @@ describe('the type and the shapes', () => {
     'src/whiteboard/Editor.module.css: 18px !important',
   ]
 
-  it('sets every font size from a type token, and a leading of its own only where it is named, outside the lessons', () => {
+  it('sets every font size from a type token, and a leading of its own only where it is named', () => {
     // A number inside a token, or in the fallback of one, is the token's. A leading of 1 sets no leading at all, for one glyph.
     const own = (value: string) => /(?<![-\w])\d/.test(value.replace(/var\(--[a-z0-9-]+(?:,[^()]*)?\)/g, ''))
     const sizes: string[] = []
     const leadings: string[] = []
     for (const [path, source] of sources) {
-      if (!path.endsWith('.css') || path.startsWith('src/lessons/') || path === 'src/styles/tokens.css') continue
+      if (!path.endsWith('.css') || path === 'src/styles/tokens.css') continue
       for (const [, size] of source.matchAll(/(?<![-\w])font(?:-size)?:\s*([^;}]+)/g)) if (own(size!.trim())) sizes.push(`${path}: ${size!.trim()}`)
       for (const [, leading] of source.matchAll(/(?<![-\w])line-height:\s*([^;}]+)/g)) {
         if (own(leading!.trim()) && leading!.trim() !== '1') leadings.push(`${path}: ${leading!.trim()}`)

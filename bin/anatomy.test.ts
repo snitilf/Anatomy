@@ -10,7 +10,6 @@ import { clip, runAnatomy } from '../src/cli/anatomy.ts'
 import { baseBoard, CORPUS, memoryIo, type CorpusCase } from '../src/cli/corpus.ts'
 import { keepScript, SCRIPT_BANNER, SCRIPT_MARK } from '../src/cli/script.ts'
 import { splitGuide, TOPICS } from '../src/cli/topics.ts'
-import { LESSON_IDS } from '../src/lessons/ids.ts'
 
 // These tests run the file the app writes, `.anatomy/anatomy.mjs`, in a real Node process, the way an agent does.
 // They prove that the bundle and the app's own `parseBoard` agree on every board in the corpus and the repository.
@@ -136,7 +135,7 @@ describe('the bundled tool', () => {
         warnings: { path: string; message: string }[]
         omittedWarnings: number
       }
-      const app = parseBoard(c.text, { knownLessons: LESSON_IDS })
+      const app = parseBoard(c.text)
       // The tool cuts long quoted values, so the app side is cut the same way before the comparison.
       const pick = (list: { path: string; message: string; code?: string }[]) =>
         list.filter((p) => p.code !== 'more-problems').map(({ path, message }) => ({ path, message: clip(message) }))

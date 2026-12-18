@@ -77,7 +77,6 @@
       "group": "screens",
       "inputs": ["The previewed payout version", "The manager's decision"],
       "outputs": ["Approved or rejected payout version"],
-      "lesson": "approval-gate",
       "source": {
         "kind": "documented-intent",
         "references": [{ "label": "Refund scope", "path": "docs/refund-scope.md", "note": "Editing invalidates approval." }]

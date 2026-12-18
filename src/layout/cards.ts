@@ -27,7 +27,6 @@ export const CARD_TEXT = {
   titleLines: 2,
   /** At most this many summary lines on a card that was not resized. */
   summaryLines: 3,
-  foot: 16,
 } as const
 
 /** What the user changed about where cards sit and how big they are, and where the map last held them. All keyed by component ID. */
@@ -93,17 +92,16 @@ export function clampSize(size: Size): Size {
   }
 }
 
-/** The height of the text block of a card: title, summary, and the footer row. */
-function contentHeight(c: { label: string; summary: string; lesson?: string | undefined }, width: number, summaryLines: number): number {
+/** The height of the text block of a card: title and summary. */
+function contentHeight(c: { label: string; summary: string }, width: number, summaryLines: number): number {
   const inner = width - CARD_TEXT.padX * 2
   const title = Math.min(CARD_TEXT.titleLines, lineCount(c.label, inner, CARD_TEXT.titleChar))
   const summary = Math.min(summaryLines, lineCount(c.summary, inner, CARD_TEXT.summaryChar))
-  const foot = c.lesson !== undefined ? CARD_TEXT.gap + CARD_TEXT.foot : 0
-  return CARD_TEXT.padY * 2 + title * CARD_TEXT.titleLine + CARD_TEXT.gap + summary * CARD_TEXT.summaryLine + foot
+  return CARD_TEXT.padY * 2 + title * CARD_TEXT.titleLine + CARD_TEXT.gap + summary * CARD_TEXT.summaryLine
 }
 
 /** The size of a card the user has not resized: the standard width, and as tall as its text, on the grid. */
-export function contentSize(c: { label: string; summary: string; lesson?: string | undefined }): Size {
+export function contentSize(c: { label: string; summary: string }): Size {
   const height = contentHeight(c, CARD_WIDTH, CARD_TEXT.summaryLines)
   return { width: CARD_WIDTH, height: clamp(Math.ceil(height / GRID) * GRID, CARD_MIN.height, CARD_MAX.height) }
 }
@@ -114,16 +112,13 @@ export const NOTE_BADGE_ROOM = 48
 /**
  * How many summary lines fit on a card of this size. The card clamps its summary to this.
  * The user's notes take no row: the count sits in the top right corner beside the title, so a note never costs a summary
- * line. A card with a lesson keeps the footer row for the lesson mark, and the count joins it there. Beside the corner,
- * a title that no longer fits one line wraps to two, and takes its line from the summary.
+ * line. Beside the corner, a title that no longer fits one line wraps to two, and takes its line from the summary.
  */
-export function summaryLinesFor(c: { label: string; lesson?: string | undefined }, size: Size, notes = 0): number {
-  const corner = notes > 0 && c.lesson === undefined
+export function summaryLinesFor(c: { label: string }, size: Size, notes = 0): number {
   // The room already counts the card's right padding, which `inner` has taken off.
-  const inner = size.width - CARD_TEXT.padX * 2 - (corner ? NOTE_BADGE_ROOM - CARD_TEXT.padX : 0)
+  const inner = size.width - CARD_TEXT.padX * 2 - (notes > 0 ? NOTE_BADGE_ROOM - CARD_TEXT.padX : 0)
   const title = Math.min(CARD_TEXT.titleLines, lineCount(c.label, inner, CARD_TEXT.titleChar))
-  const foot = c.lesson !== undefined ? CARD_TEXT.gap + CARD_TEXT.foot : 0
-  const room = size.height - CARD_TEXT.padY * 2 - title * CARD_TEXT.titleLine - CARD_TEXT.gap - foot
+  const room = size.height - CARD_TEXT.padY * 2 - title * CARD_TEXT.titleLine - CARD_TEXT.gap
   return Math.max(1, Math.floor(room / CARD_TEXT.summaryLine))
 }
 

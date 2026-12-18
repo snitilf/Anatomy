@@ -42,7 +42,7 @@ question 1: q-timeout
 scenarios 1
 place-order  "Place an order"  3 steps
 
-## unknown lesson: outline
+## old lesson field: outline
 (exit 0)
 shop  rev 3  "How an order moves through the shop"
 groups  frontend "Frontend"  backend "Backend"

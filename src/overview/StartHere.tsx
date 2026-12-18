@@ -1,17 +1,16 @@
 import { clsx } from 'clsx'
-import { ArrowRight, GraduationCap, Play } from 'lucide-react'
+import { ArrowRight, Play } from 'lucide-react'
 import { useState } from 'react'
 import buttons from '../app/buttons.module.css'
 import rowStyles from '../app/rows.module.css'
 import { useCutTitle } from '../app/useCutTitle'
 import type { Board } from '../board/schema'
-import { plural, startHereLessons } from './model'
+import { plural } from './model'
 import styles from './StartHere.module.css'
 
 export interface StartHereProps {
   board: Board
   onPlay: (scenarioId: string, rowKey: string) => void
-  onOpenLesson: (lessonId: string, partId: string) => void
   /** Compact row height (--row-sm) for the sidebar; defaults to --row-md for the Overview. */
   compact?: boolean | undefined
   /** Optional cap on visible items (for example 5 in the sidebar), with a "Show all N" link. */
@@ -22,9 +21,7 @@ export interface StartHereProps {
   rowClassName?: string | undefined
 }
 
-type WalkEntry = { kind: 'walk'; id: string; title: string; steps: number }
-type LessonEntry = { kind: 'lesson'; partId: string; partLabel: string; lessonId: string; title: string }
-type Entry = WalkEntry | LessonEntry
+type Walk = { id: string; title: string; steps: number }
 
 /*
  * In the sidebar (`compact`) a row is one line: the title ends in an ellipsis, the figure ends on the panel's edge with no
@@ -32,17 +29,7 @@ type Entry = WalkEntry | LessonEntry
  * shows its arrow.
  */
 
-function WalkRow({
-  entry,
-  compact,
-  className,
-  onPlay,
-}: {
-  entry: WalkEntry
-  compact: boolean
-  className: string | undefined
-  onPlay: StartHereProps['onPlay']
-}) {
+function WalkRow({ entry, compact, className, onPlay }: { entry: Walk; compact: boolean; className: string | undefined; onPlay: StartHereProps['onPlay'] }) {
   const ref = useCutTitle<HTMLButtonElement>(entry.title)
   const steps = plural(entry.steps, 'step', 'steps')
   return (
@@ -64,79 +51,36 @@ function WalkRow({
   )
 }
 
-function LessonRow({
-  entry,
-  compact,
-  className,
-  onOpenLesson,
-}: {
-  entry: LessonEntry
-  compact: boolean
-  className: string | undefined
-  onOpenLesson: StartHereProps['onOpenLesson']
-}) {
-  const ref = useCutTitle<HTMLButtonElement>(`${entry.title} on ${entry.partLabel}`)
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={clsx(rowStyles.row, compact ? rowStyles.sm : rowStyles.wrap, className)}
-      data-row={`lesson:${entry.partId}`}
-      data-lesson-opener={entry.partId}
-      onClick={() => onOpenLesson(entry.lessonId, entry.partId)}
-    >
-      <GraduationCap className={rowStyles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-      <span className={clsx(styles.title, compact && styles.cut)} data-cut={compact || undefined}>
-        {entry.title}
-      </span>
-      <span className={clsx(rowStyles.meta, compact && styles.cutMeta)} data-cut={compact || undefined}>
-        on {entry.partLabel}
-      </span>
-      {!compact && <span className={rowStyles.end} aria-hidden="true" />}
-    </button>
-  )
-}
-
 /**
- * Shared "Start here" list of walkthroughs and interactive lessons.
+ * Shared "Start here" list of walkthroughs.
  * Used on the Overview page and ready for the sidebar board view.
  */
-export function StartHere({ board, onPlay, onOpenLesson, compact = false, limit, listClassName, rowClassName }: StartHereProps) {
+export function StartHere({ board, onPlay, compact = false, limit, listClassName, rowClassName }: StartHereProps) {
   const [expanded, setExpanded] = useState(false)
-  const lessons = startHereLessons(board)
-  const entries: Entry[] = [
-    ...board.scenarios.map((s) => ({ kind: 'walk' as const, id: s.id, title: s.title, steps: s.steps.length })),
-    ...lessons.map(({ part, lesson }) => ({ kind: 'lesson' as const, partId: part.id, partLabel: part.label, lessonId: lesson.id, title: lesson.title })),
-  ]
+  const walks = board.scenarios.map((s): Walk => ({ id: s.id, title: s.title, steps: s.steps.length }))
 
-  if (entries.length === 0) return null
+  if (walks.length === 0) return null
 
-  const capped = limit !== undefined && !expanded && entries.length > limit
-  const shown = capped ? entries.slice(0, limit) : entries
+  const capped = limit !== undefined && !expanded && walks.length > limit
+  const shown = capped ? walks.slice(0, limit) : walks
 
   return (
     <>
       <ul className={clsx(styles.list, listClassName)}>
-        {shown.map((entry) =>
-          entry.kind === 'walk' ? (
-            <li key={`walk:${entry.id}`}>
-              <WalkRow entry={entry} compact={compact} className={rowClassName} onPlay={onPlay} />
-            </li>
-          ) : (
-            <li key={`lesson:${entry.partId}`}>
-              <LessonRow entry={entry} compact={compact} className={rowClassName} onOpenLesson={onOpenLesson} />
-            </li>
-          ),
-        )}
+        {shown.map((entry) => (
+          <li key={entry.id}>
+            <WalkRow entry={entry} compact={compact} className={rowClassName} onPlay={onPlay} />
+          </li>
+        ))}
       </ul>
-      {limit !== undefined && entries.length > limit && (
+      {limit !== undefined && walks.length > limit && (
         <button
           type="button"
           className={clsx(buttons.button, buttons.link, buttons.small, styles.showAll)}
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? 'Show less' : `Show all ${entries.length}`}
+          {expanded ? 'Show less' : `Show all ${walks.length}`}
         </button>
       )}
     </>
