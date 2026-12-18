@@ -42,7 +42,7 @@ const COPY = /^copy\.([0-9a-f]{16})\.json$/
 export const MAX_COPIES = 200
 /** The most bytes of a copy whose work is read when the kept folder is full. A larger copy stays, because it may hold anything. */
 export const MAX_READ_BYTES = 8_000_000
-/** Every field of a layer of this format. A copy with any other field stays, since its value is not read. */
+/** Every field of a layer of this format and of version 2. A copy with any other field stays, since its value is not read. */
 export const LAYER_KEYS = [
   'format',
   'schemaVersion',
@@ -62,6 +62,8 @@ export const LAYER_KEYS = [
   'reviewed',
   'laidOut',
 ]
+/** A copy of version 2 is read too, or the copies an earlier version of Anatomy made would fill the folder for good. */
+const READ_VERSIONS = [2, 3]
 const LAYER_LISTS = ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive', 'answers', 'kept']
 const LAYER_MAPS = ['positions', 'sizes', 'placed']
 const LAYER_SINGLE = ['sent', 'reviewed', 'laidOut']
@@ -374,7 +376,7 @@ export function workIn(text) {
   } catch {
     return undefined
   }
-  if (!isRecord(layer) || own(layer, 'format') !== 'anatomy-layer' || own(layer, 'schemaVersion') !== 2) return undefined
+  if (!isRecord(layer) || own(layer, 'format') !== 'anatomy-layer' || !READ_VERSIONS.includes(own(layer, 'schemaVersion'))) return undefined
   const boardId = own(layer, 'boardId')
   if (typeof boardId !== 'string' || !Object.keys(layer).every((key) => LAYER_KEYS.includes(key))) return undefined
   const board = JSON.stringify(boardId)

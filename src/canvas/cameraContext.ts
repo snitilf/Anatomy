@@ -43,8 +43,8 @@ export interface Camera {
   /** Where a card is on the map now. */
   rectOf(id: string): Rect | undefined
   /**
-   * The box around something selected on the map: a part, both ends of a connection as drawn (a moved end where the user
-   * moved it) or of a link or bundle, a new part, or a drawing. Nothing for the board.
+   * The box around something selected on the map: a part, both ends of a connection or of a bundle, or a drawing. Nothing
+   * for the board.
    */
   boxOf(selection: Selection): Rect | undefined
   /** Every card and every drawn line, as the map shows them now. */

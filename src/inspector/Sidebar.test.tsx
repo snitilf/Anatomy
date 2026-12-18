@@ -119,7 +119,7 @@ describe('the sidebar at mid width', () => {
 })
 
 describe('the Note field of a mark', () => {
-  const mark: Mark = { id: 'mark-notefocus', kind: 'sticky', createdAt: '2026-11-28T10:00:00.000Z', x: 0, y: 0, width: 160, height: 96, text: 'Who owns this?' }
+  const mark: Mark = { id: 'mark-notefocus', kind: 'ellipse', createdAt: '2026-11-28T10:00:00.000Z', x: 0, y: 0, width: 160, height: 96 }
   afterEach(() => {
     window.matchMedia = real
   })

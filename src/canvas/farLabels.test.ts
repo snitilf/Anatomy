@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bundle } from './bundleRoutes'
-import { countHeight, countWidth, farNames, isMixed, nameRoom, placeCounts, tagRect, YOURS_TICK } from './farLabels'
+import { farNames, nameRoom, placeCounts, tagRect } from './farLabels'
 
 const bundle = (id: string, count: number, points: { x: number; y: number }[]): Bundle => ({
   id,
@@ -10,8 +10,6 @@ const bundle = (id: string, count: number, points: { x: number; y: number }[]): 
   ab: count,
   ba: 0,
   connectionIds: [],
-  mine: false,
-  yours: 0,
   d: '',
   points,
   width: 2,
@@ -49,18 +47,6 @@ describe('counts on bundled lines', () => {
   it('keeps two counts apart', () => {
     const at = placeCounts([bundle('x', 5, line), bundle('y', 5, line)], [], 4)
     expect(at.get('x')).not.toEqual(at.get('y'))
-  })
-})
-
-describe("the user's mark on a count", () => {
-  it('is on a bundle that mixes their links with the agent lines, and the count makes room for it', () => {
-    expect(isMixed({ mine: false, yours: 1 })).toBe(true)
-    expect(isMixed({ mine: false, yours: 0 })).toBe(false)
-    // A bundle of only their links is drawn in their dash and dot already.
-    expect(isMixed({ mine: true, yours: 2 })).toBe(false)
-    // The mark sits under the number: the count is taller, and as wide as before, which leaves room for the mark's 13 px.
-    expect(countHeight({ mine: false, yours: 1 }) - countHeight({ mine: false, yours: 0 })).toBe(YOURS_TICK)
-    expect(countWidth({ count: 2 })).toBeGreaterThanOrEqual(13)
   })
 })
 

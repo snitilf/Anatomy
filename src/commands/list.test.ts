@@ -268,18 +268,8 @@ describe('Keyboard shortcuts command', () => {
 describe('Cmd+X and the Delete that explains itself', () => {
   const at = { x: 0, y: 0, width: 10, height: 10 }
   const marks: Layer['marks'] = [
-    { id: 'm1', kind: 'rect', createdAt: '2026-01-01T00:00:00.000Z', ...at },
     { id: 'm2', kind: 'ellipse', createdAt: '2026-01-01T00:00:00.000Z', ...at },
     { id: 'm3', kind: 'stroke', createdAt: '2026-01-01T00:00:00.000Z', points: [{ x: 0, y: 0 }] },
-    { id: 'm4', kind: 'text', createdAt: '2026-01-01T00:00:00.000Z', text: 'a', ...at },
-    { id: 'm5', kind: 'sticky', createdAt: '2026-01-01T00:00:00.000Z', text: 'a', ...at },
-    {
-      id: 'm6',
-      kind: 'arrow',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      from: { type: 'point', x: 0, y: 0 },
-      to: { type: 'point', x: 5, y: 5 },
-    },
   ]
   const withSelection = (selection: NonNullable<CommandContext['state']['selection']>) => {
     const { ctx, dispatch } = makeContext({ hasBoard: true, view: 'map', layer: { ...emptyLayer(board.id), marks } })
@@ -300,17 +290,11 @@ describe('Cmd+X and the Delete that explains itself', () => {
     expect(command.keys?.some(press('x', false))).toBe(false)
   })
 
-  it('deletes a link, a mark and a new part with Cmd+X, and the toast offers Undo', () => {
+  it('deletes a mark with Cmd+X, and the toast offers Undo', () => {
     const command = commandById('selection.delete')
     const cases = [
-      [{ type: 'link', id: 'l1' }, { type: 'linkDeleted', id: 'l1' }, 'Link deleted'],
-      [{ type: 'mark', id: 'm1' }, { type: 'markDeleted', id: 'm1' }, 'Rectangle deleted'],
-      [{ type: 'mark', id: 'm2' }, { type: 'markDeleted', id: 'm2' }, 'Ellipse deleted'],
+      [{ type: 'mark', id: 'm2' }, { type: 'markDeleted', id: 'm2' }, 'Circle deleted'],
       [{ type: 'mark', id: 'm3' }, { type: 'markDeleted', id: 'm3' }, 'Drawing deleted'],
-      [{ type: 'mark', id: 'm4' }, { type: 'markDeleted', id: 'm4' }, 'Text deleted'],
-      [{ type: 'mark', id: 'm5' }, { type: 'markDeleted', id: 'm5' }, 'Sticky note deleted'],
-      [{ type: 'mark', id: 'm6' }, { type: 'markDeleted', id: 'm6' }, 'Arrow deleted'],
-      [{ type: 'proposal', id: 'p1' }, { type: 'proposalDeleted', id: 'p1' }, 'Part deleted'],
     ] as const
     for (const [selection, action, message] of cases) {
       const { ctx, dispatch } = withSelection(selection)
@@ -497,16 +481,14 @@ describe('the key review', () => {
     expect(isEnabled(commandById('sidebar.toggle'), makeContext({ hasBoard: true, view: 'overview' }).ctx)).toBe(true)
   })
 
-  it('offers Add note for a part and a connection, and not for a bundle, a link or a new part', () => {
+  it('offers Add note for a part and a mark, and not for a bundle', () => {
     const note = commandById('note.add')
     const on = (selection: NonNullable<CommandContext['state']['selection']>) => {
       const { ctx } = makeContext({ hasBoard: true, view: 'map' })
       return isEnabled(note, { ...ctx, state: { ...ctx.state, selection } })
     }
     expect(on({ type: 'component', id: board.components[0]!.id })).toBe(true)
-    expect(on({ type: 'mark', id: 'm1' })).toBe(true)
-    expect(on({ type: 'link', id: 'l1' })).toBe(false)
-    expect(on({ type: 'proposal', id: 'p1' })).toBe(false)
+    expect(on({ type: 'mark', id: 'm2' })).toBe(true)
     expect(on({ type: 'bundle', id: 'a|b', a: 'a', b: 'b' })).toBe(false)
   })
 

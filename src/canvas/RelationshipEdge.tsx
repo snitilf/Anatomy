@@ -153,17 +153,9 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   const style = KIND_STYLE[data.kind]
   const ends = `${source} ${target}`
   const emphasized = selected || data.active || data.highlighted
-  const ink = data.edited ? 'var(--yours-ink)' : `var(--line-ink, ${LINE_INK})`
+  const ink = `var(--line-ink, ${LINE_INK})`
   return (
     <>
-      {data.ghost && (
-        <path
-          className={styles.ghost}
-          d={data.ghost}
-          style={{ stroke: LINE_INK, strokeWidth: style.width, strokeDasharray: style.dash || undefined }}
-          aria-hidden="true"
-        />
-      )}
       <g
         ref={line}
         className={styles.line}
@@ -207,7 +199,6 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           data-hover={hover || undefined}
           data-no-room={data.noRoom || undefined}
           data-kind={data.kind}
-          data-edited={data.edited || undefined}
           data-revision={data.revision}
           style={
             {

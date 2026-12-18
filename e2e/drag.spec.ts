@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
-import { cardTransform, grabbable, linkPair, nextFrame, open, settleMap } from './helpers.ts'
+import { cardTransform, grabbable, nextFrame, open, settleMap } from './helpers.ts'
 
 const BOARD_FILE = 'e2e/fixtures/refund-approval.board.json'
 
@@ -134,60 +134,3 @@ test('Escape during a drag brings the hidden lines back where they were', async 
   const pathsAfter = await page.evaluate(() => [...document.querySelectorAll('.react-flow__edge-path')].map((p) => p.getAttribute('d')).sort())
   expect(pathsAfter).toEqual(pathsBefore)
 })
-
-const BOARDS_FOR_LINKS = [
-  { name: 'sixteen parts', file: 'e2e/fixtures/sixteen-parts.board.json' },
-  { name: 'Anatomy example', file: 'src/examples/anatomy.board.json' },
-]
-
-for (const board of BOARDS_FOR_LINKS) {
-  test(`a link dropped on the middle of another card joins them: ${board.name}`, async ({ page }) => {
-    await open(page, board.file)
-    const inspector = page.getByRole('complementary', { name: 'Sidebar' })
-    const pair = await linkPair(page)
-    const mine = page.locator('.react-flow__edge[data-id^="manual:"]')
-    const before = await mine.count()
-
-    await page.mouse.move(pair.from.x, pair.from.y)
-    await page.mouse.down()
-    for (let i = 1; i <= 12; i++) {
-      await page.mouse.move(pair.from.x + ((pair.to.x - pair.from.x) * i) / 12, pair.from.y + ((pair.to.y - pair.from.y) * i) / 12)
-      await nextFrame(page)
-    }
-    await page.mouse.up()
-
-    await expect(inspector.getByRole('heading', { name: 'Link', level: 2 })).toBeVisible()
-    await expect(mine).toHaveCount(before + 1)
-    await expect(page.getByText('Link added')).toBeVisible()
-  })
-
-  test(`a link dropped on empty space does nothing and keeps the selection: ${board.name}`, async ({ page }) => {
-    await open(page, board.file)
-    const inspector = page.getByRole('complementary', { name: 'Sidebar' })
-    const pair = await linkPair(page)
-    const mine = page.locator('.react-flow__edge[data-id^="manual:"]')
-    const before = await mine.count()
-    // Pick a part first, so a stray reselect of the board would show.
-    await page.mouse.click(pair.to.x, pair.to.y)
-    const heading = await inspector.getByRole('heading', { level: 2 }).innerText()
-
-    const empty = await page.evaluate(() => {
-      const map = document.querySelector('.react-flow')!.getBoundingClientRect()
-      for (let y = map.top + 40; y < map.bottom - 120; y += 20) {
-        for (let x = map.left + 40; x < map.right - 120; x += 20) {
-          const hit = document.elementFromPoint(x, y)
-          if (hit?.classList.contains('react-flow__pane') || hit?.closest('.react-flow__pane') === hit) return { x, y }
-        }
-      }
-      return undefined
-    })
-    expect(empty).toBeDefined()
-    await page.mouse.move(pair.from.x, pair.from.y)
-    await page.mouse.down()
-    await page.mouse.move(empty!.x, empty!.y, { steps: 8 })
-    await page.mouse.up()
-    await nextFrame(page)
-    await expect(inspector.getByRole('heading', { level: 2 })).toHaveText(heading)
-    await expect(mine).toHaveCount(before)
-  })
-}

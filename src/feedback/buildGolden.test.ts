@@ -27,8 +27,9 @@ describe('buildFeedback output', () => {
         now: new Date('2026-05-02T09:00:00.000Z'),
       }
       const plain = buildFeedback(board, layer, options)
-      expect(plain.feedback.items.length).toBeGreaterThan(10)
+      expect(plain.feedback.items.length).toBeGreaterThan(8)
       expect(plain.fresh.length).toBe(plain.feedback.items.length)
+      expect(plain.skipped).toEqual([{ id: 'mark-ring04', reason: 'touches-nothing' }])
       await expect(`${JSON.stringify(plain, null, 2)}\n`).toMatchFileSnapshot(`./golden/${name}.json`)
       expect(
         buildFeedback(board, layer, {

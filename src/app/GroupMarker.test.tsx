@@ -99,15 +99,6 @@ describe('the marker of a group', () => {
     expect(cards(marker!)).toHaveLength(tileRects(rest, TILE_SIZES.list).rects.length)
   })
 
-  it('has its own form for the parts the user added: a plus, and no map', () => {
-    mount(open(anatomyBoard()), [{ form: 'yours' }])
-    const [marker] = markers()
-    expect(marker!.dataset.form).toBe('yours')
-    expect(marker!.dataset.hue).toBeUndefined()
-    expect(marker!.querySelector('path')).not.toBeNull()
-    expect(cards(marker!)).toHaveLength(0)
-  })
-
   it('moves a card of the tile when the user moves the part on the map', () => {
     const board = anatomyBoard()
     const part = board.components.find((c) => c.group !== undefined)!
@@ -122,7 +113,7 @@ describe('the marker of a group', () => {
   it('does no work when a note is written, a part is selected, or the walkthrough moves: 12 groups of 60 parts', () => {
     const board = crowded()
     const store = open(board)
-    mount(store, [...board.groups.map((g, i) => ({ form: 'group' as const, id: g.id, hue: (i % 4) + 1 })), { form: 'ungrouped' }, { form: 'yours' }])
+    mount(store, [...board.groups.map((g, i) => ({ form: 'group' as const, id: g.id, hue: (i % 4) + 1 })), { form: 'ungrouped' }])
     expect(drawn).toHaveBeenCalled()
     const html = markers().map((m) => m.outerHTML)
     drawn.mockClear()

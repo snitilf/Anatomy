@@ -30,8 +30,9 @@ test('open, inspect, walk through, learn, take a note, reload, export, and put t
   // Inspect a connection: its kind in plain English.
   await pickConnection(page, 'proposes a payout')
   await expect(inspector.getByRole('heading', { name: 'proposes a payout', level: 2 })).toBeVisible()
-  await expect(inspector.getByRole('button', { name: 'From', exact: true })).toContainText('Policy check')
-  await expect(inspector.getByRole('button', { name: 'To', exact: true })).toContainText('Payout preview')
+  const end = (label: 'From' | 'To') => inspector.locator('dt', { hasText: new RegExp(`^${label}$`) }).locator('+ dd')
+  await expect(end('From')).toHaveText('Policy check')
+  await expect(end('To')).toHaveText('Payout preview')
   await expect(inspector.getByText('Triggers', { exact: true })).toBeVisible()
 
   // Play a walkthrough.

@@ -3,7 +3,7 @@ import sixtyText from '../../e2e/fixtures/sixty-parts.board.json?raw'
 import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { placeCards } from '../layout/cards'
-import { bundleGroups, clusterOf, linesOf, countPairs } from './bundles'
+import { bundleGroups, clusterOf, countPairs } from './bundles'
 import {
   arrowOf,
   nearestBundle,
@@ -41,12 +41,12 @@ describe('counting pairs', () => {
       ['x3', 'group:h'],
     ])
     const pairs = countPairs(map, [
-      { id: 'r1', from: 'x1', to: 'x3', mine: false },
-      { id: 'r2', from: 'x3', to: 'x2', mine: false },
-      { id: 'r3', from: 'x1', to: 'x2', mine: false },
-      { id: 'r4', from: 'x1', to: 'missing', mine: false },
+      { id: 'r1', from: 'x1', to: 'x3' },
+      { id: 'r2', from: 'x3', to: 'x2' },
+      { id: 'r3', from: 'x1', to: 'x2' },
+      { id: 'r4', from: 'x1', to: 'missing' },
     ])
-    expect(pairs).toEqual([{ a: 'group:g', b: 'group:h', count: 2, ab: 1, ba: 1, connectionIds: ['r1', 'r2'], mine: false, yours: 0 }])
+    expect(pairs).toEqual([{ a: 'group:g', b: 'group:h', count: 2, ab: 1, ba: 1, connectionIds: ['r1', 'r2'] }])
   })
 
   it('counts which way each connection of a pair runs', () => {
@@ -55,16 +55,16 @@ describe('counting pairs', () => {
       ['q', 'group:b'],
     ])
     const [one] = countPairs(map, [
-      { id: 'r1', from: 'p', to: 'q', mine: false },
-      { id: 'r2', from: 'p', to: 'q', mine: false },
+      { id: 'r1', from: 'p', to: 'q' },
+      { id: 'r2', from: 'p', to: 'q' },
     ])
     expect([one?.ab, one?.ba]).toEqual([2, 0])
-    const [back] = countPairs(map, [{ id: 'r3', from: 'q', to: 'p', mine: false }])
+    const [back] = countPairs(map, [{ id: 'r3', from: 'q', to: 'p' }])
     expect([back?.ab, back?.ba]).toEqual([0, 1])
   })
 
   it('accounts for all connections of the board', () => {
-    const pairs = countPairs(clusters, linesOf(board, [], []))
+    const pairs = countPairs(clusters, board.relationships)
     const inside = board.relationships.filter((r) => clusters.get(r.from) === clusters.get(r.to)).length
     expect(pairs.reduce((n, p) => n + p.count, 0)).toBe(board.relationships.length - inside)
   })
@@ -79,45 +79,6 @@ describe('counting pairs', () => {
     )
     for (const p of pairs) expect(p.connectionIds.length).toBe(p.count)
     expect(pairs.some((p) => p.a.startsWith('group:') && p.b.startsWith('group:'))).toBe(true)
-  })
-
-  it('counts a link the user drew with the pair it joins', () => {
-    const x = board.components.find((c) => c.group === 'g-1')!
-    const y = board.components.find((c) => c.group === 'g-2')!
-    const before = bundleGroups(board).find((p) => p.a === 'group:g-1' && p.b === 'group:g-2')!.count
-    const after = bundleGroups(board, [{ id: 'link-1', from: x.id, to: y.id, label: '' } as never]).find((p) => p.a === 'group:g-1' && p.b === 'group:g-2')!
-    expect(after.count).toBe(before + 1)
-    expect(after.connectionIds).toContain('link-1')
-  })
-
-  it('treats a proposed part as a block of its own, so a link to it is counted', () => {
-    const part = board.components.find((c) => c.group === 'g-1')!
-    const link = { id: 'link-2', from: part.id, to: 'part-new', label: '' } as never
-    expect(bundleGroups(board, [link]).some((p) => p.connectionIds.includes('link-2'))).toBe(false)
-    const pairs = bundleGroups(board, [link], [], [{ id: 'part-new' }])
-    const pair = pairs.find((p) => p.connectionIds.includes('link-2'))!
-    expect([pair.a, pair.b].sort()).toEqual(['group:g-1', 'part-new'])
-    expect(pair.mine).toBe(true)
-    expect(pair.yours).toBe(1)
-  })
-
-  it("counts the user's links in a bundle they share with the agent's lines", () => {
-    const map = new Map([
-      ['p', 'group:g'],
-      ['q', 'group:h'],
-    ])
-    const [pair] = countPairs(map, [
-      { id: 'r1', from: 'p', to: 'q', mine: false },
-      { id: 'link-1', from: 'p', to: 'q', mine: true },
-      { id: 'r2', from: 'q', to: 'p', mine: false },
-    ])
-    expect(pair).toMatchObject({ count: 3, mine: false, yours: 1 })
-  })
-
-  it('uses the ends the user moved a connection to', () => {
-    const r = board.relationships[0]!
-    const other = board.components.find((c) => c.id !== r.from && c.id !== r.to)!
-    expect(linesOf(board, [], [{ relationshipId: r.id, from: other.id, to: r.to } as never])[0]?.from).toBe(other.id)
   })
 })
 
@@ -139,14 +100,6 @@ describe('routing the bundles', () => {
 
   it('keeps the same picture from one build to the next', () => {
     expect(computeBundles(board, rects, bundleGroups(board))).toEqual(bundles)
-  })
-
-  it('draws a line to a proposed part, which is a block of its own', () => {
-    const part = board.components.find((c) => c.group === 'g-1')!
-    const placed = { ...rects, 'part-new': { x: -600, y: 0, width: 240, height: 112 } }
-    const pairs = bundleGroups(board, [{ id: 'link-2', from: part.id, to: 'part-new', label: '' } as never], [], [{ id: 'part-new' }])
-    const drawn = computeBundles(board, placed, pairs)
-    expect(drawn.some((b) => b.connectionIds.includes('link-2'))).toBe(true)
   })
 })
 
@@ -182,7 +135,7 @@ describe('direction', () => {
 })
 
 describe('arrowheads at a crowded edge', () => {
-  const bundle = (id: string, to: string, y: number, mine = false): Bundle => ({
+  const bundle = (id: string, to: string, y: number): Bundle => ({
     id,
     a: 'x',
     b: to,
@@ -190,8 +143,6 @@ describe('arrowheads at a crowded edge', () => {
     ba: 0,
     count: 1,
     connectionIds: [],
-    mine,
-    yours: mine ? 1 : 0,
     d: '',
     points: [],
     width: 1.5,
@@ -203,11 +154,6 @@ describe('arrowheads at a crowded edge', () => {
     expect([...visibleArrows(list, 1)].sort()).toEqual(['a', 'b', 'c', 'd'])
     // At 12 board pixels per screen pixel, heads need 72 apart.
     expect([...visibleArrows(list, 12)].sort()).toEqual(['a', 'd'])
-  })
-
-  it('keeps the head of a bundle that is yours', () => {
-    const list = [bundle('a', 'g', 0), bundle('b', 'g', 10, true)]
-    expect([...visibleArrows(list, 12)].sort()).toEqual(['a', 'b'])
   })
 })
 

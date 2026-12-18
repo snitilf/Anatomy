@@ -197,8 +197,7 @@ Answer the items in a `responses` block:
 - Set `respondsTo` to the `id` of the feedback file.
 - Answer every item by its `id`, with the status `adopted`, `declined`, or `answered`.
 - For each adopted item, list in `changed` the IDs that you added or changed.
-- To adopt a `reconnect`, change `from` or `to` of the same relationship and keep its ID. List that ID in `changed`.
-- To adopt a `link` or a `new-part`, add the relationship or component, and list the new IDs in `changed`.
+- A note may ask for a change, such as "add a part here". To adopt it, make the change, and list in `changed` what you added or changed.
 - Do not answer the items in `withdrawn`.
 
 An item comes again when the user changed it, or when no answer to it arrived.
@@ -268,11 +267,11 @@ This is an example of `.anatomy/feedback.json`:
       "snapshot": { "type": "component", "label": "Payment", "summary": "Charges the card." }
     },
     {
-      "id": "edit-0p9o8i7u6y5t",
-      "type": "reconnect",
-      "connection": { "id": "api-to-payment", "label": "charges", "kind": "calls" },
-      "was": { "from": { "type": "component", "id": "api", "label": "API" }, "to": { "type": "component", "id": "payment", "label": "Payment" } },
-      "now": { "from": { "type": "component", "id": "api", "label": "API" }, "to": { "type": "component", "id": "queue", "label": "Queue" } }
+      "id": "note-0p9o8i7u6y5t",
+      "type": "note",
+      "text": "Hand charges to the queue. Do not call the card service here.",
+      "about": { "type": "relationship", "id": "api-to-payment", "label": "charges", "from": "api", "to": "payment" },
+      "snapshot": { "type": "relationship", "label": "charges", "kind": "calls", "from": "api", "to": "payment" }
     }
   ],
   "withdrawn": []
@@ -280,18 +279,14 @@ This is an example of `.anatomy/feedback.json`:
 ```
 
 Every mark is described by what it means on the board, never in pixels.
-A part is `{ "type": "component" }` for one of yours, or `{ "type": "new-part" }` for one the user proposed.
+The user draws with a pen or a circle to point at things, and says the rest in the `note`.
+A part is `{ "type": "component" }`, and a connection is `{ "type": "relationship" }`.
 `missing` means the user pointed at something that is no longer on the board.
 
 | `type` | What the user did | Fields |
 | --- | --- | --- |
 | `note`, `question` | Wrote a note or asked a question about the board, a part, or a connection. | `text`, `about`, `snapshot` (the target as the user saw it), and `status` when the target changed or left after they wrote it. |
-| `link` | Drew a connection you do not have. | `from`, `to`, `label`. |
-| `reconnect` | Moved one or both ends of one of your connections. | `connection`, `was` and `now` ends. |
-| `new-part` | Proposed a part. | `label`, `summary`, its `links`, and the parts it sits `near`. |
-| `drawing`, `shape` | Drew around or across parts and connections. | `note`, what it `encloses`, what it `touches`. |
-| `arrow` | Drew an arrow. | `note`, `from`, `to`. On a connection, `at` says where along it, from 0 at its start to 1 at its end. |
-| `text`, `sticky` | Wrote text on the map. | `text`, `note`, the parts it is `on`. |
+| `drawing`, `shape` | Drew with the pen, or drew a circle. A circle is a `shape` with `shape` set to `ellipse`. | `note`, what it `encloses`, what it `touches`. |
 
 `withdrawn` lists items the user deleted after an earlier send.
 
@@ -302,7 +297,7 @@ A part is `{ "type": "component" }` for one of yours, or `{ "type": "new-part" }
   "respondsTo": "feedback-k2m9x0q4z7ab",
   "items": [
     { "feedbackId": "note-a1b2c3d4e5f6", "status": "answered", "text": "It retries three times, then shows an error.", "changed": [] },
-    { "feedbackId": "edit-0p9o8i7u6y5t", "status": "adopted", "text": "The API now hands charges to the queue.", "changed": ["api-to-payment"] }
+    { "feedbackId": "note-0p9o8i7u6y5t", "status": "adopted", "text": "The API now hands charges to the queue.", "changed": ["api-to-payment"] }
   ]
 }
 ```

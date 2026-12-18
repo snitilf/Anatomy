@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyLayer, layerSchema } from '../src/layer/model'
+import { LAYER_VERSION, emptyLayer, layerSchema } from '../src/layer/model'
 import { copiesToRemove, LAYER_KEYS, MAX_COPIES, workIn } from './release/bridge.mjs'
 
 type KeptCopy = Parameters<typeof copiesToRemove>[0][number]
@@ -146,7 +146,7 @@ describe('a full folder lets the oldest copy go only when newer copies of its bo
     ['JSON that is not a layer', JSON.stringify({ notes: [] })],
     ['a damaged layer with a field it does not know', layer({ notess: [note('note-1')] })],
     ['a layer of a newer Anatomy, with a field this one does not know', layer({ pins: [{ id: 'pin-1' }] })],
-    ['a layer of a newer format', JSON.stringify({ ...JSON.parse(layer()), schemaVersion: 3 })],
+    ['a layer of a newer format', JSON.stringify({ ...JSON.parse(layer()), schemaVersion: LAYER_VERSION + 1 })],
     ['an overlay of the first format', JSON.stringify({ format: 'anatomy-layer', schemaVersion: 1, boardId: 'shop', manualLinks: [] })],
     ['a layer without its format', JSON.stringify({ ...JSON.parse(layer()), format: undefined })],
     ['a layer whose board ID is not text', JSON.stringify({ ...JSON.parse(layer()), boardId: 7 })],
@@ -160,11 +160,18 @@ describe('a full folder lets the oldest copy go only when newer copies of its bo
   })
 
   it('reads every field of a layer that Anatomy writes', () => {
-    expect(new Set(LAYER_KEYS)).toEqual(new Set(Object.keys(layerSchema.shape)))
-    const full = layer({ placed: {}, sent: { at: 'a' }, reviewed: { revision: 1 }, laidOut: 'one' })
+    // Version 2 also held links, proposals and moved ends.
+    expect(new Set(LAYER_KEYS)).toEqual(new Set([...Object.keys(layerSchema.shape), 'links', 'proposals', 'reconnects']))
+    const full = layer({ links: [], proposals: [], reconnects: [], placed: {}, sent: { at: 'a' }, reviewed: { revision: 1 }, laidOut: 'one' })
     expect(Object.keys(JSON.parse(full) as object).toSorted()).toEqual([...LAYER_KEYS].toSorted())
     expect(workIn(full)).toBeDefined()
     expect(goes(full, full)).toBe(true)
+  })
+
+  it('lets a copy that version 2 wrote go like any other, when newer copies hold the same values', () => {
+    const old = JSON.stringify({ ...JSON.parse(layer({ notes: [note('note-1')] })), schemaVersion: 2, links: [], proposals: [] })
+    expect(goes(old, layer({ notes: [note('note-1')] }))).toBe(true)
+    expect(goes(old, layer())).toBe(false)
   })
 
   it('takes only its own fields, never one that an object inherits', () => {

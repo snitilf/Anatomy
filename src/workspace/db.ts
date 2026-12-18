@@ -33,6 +33,8 @@ const DB_VERSION = 1
 const BOARDS = 'boards'
 const LAYERS = 'layers'
 const META = 'meta'
+/** Where `META` holds the layer of a board as an earlier version of Anatomy saved it. */
+const layerBefore = (boardId: string) => `layerBefore:${boardId}`
 const LAST_OPENED = 'lastOpened'
 const FOLDER = 'folder'
 const RECENT_FOLDERS = 'recentFolders'
@@ -326,9 +328,19 @@ function createStore(db: IDBDatabase): BoardStore {
     saveLayer(layer) {
       return transact(
         db,
-        [LAYERS],
+        [LAYERS, META],
         'readwrite',
-        (tx) => tx.objectStore(LAYERS).put(layer, layer.boardId),
+        (tx) => {
+          const layers = tx.objectStore(LAYERS)
+          const stored = layers.get(layer.boardId)
+          // A layer of an older version is kept aside, as it was, before the first save writes over it.
+          stored.onsuccess = () => {
+            const old = stored.result as { schemaVersion?: unknown } | undefined
+            if (old && old.schemaVersion !== layer.schemaVersion) tx.objectStore(META).put(old, layerBefore(layer.boardId))
+            layers.put(layer, layer.boardId)
+          }
+          return stored
+        },
         () => undefined,
       )
     },
@@ -336,9 +348,9 @@ function createStore(db: IDBDatabase): BoardStore {
     deleteBoard(id) {
       return transact(
         db,
-        [BOARDS, LAYERS],
+        [BOARDS, LAYERS, META],
         'readwrite',
-        (tx) => [tx.objectStore(BOARDS).delete(id), tx.objectStore(LAYERS).delete(id)],
+        (tx) => [tx.objectStore(BOARDS).delete(id), tx.objectStore(LAYERS).delete(id), tx.objectStore(META).delete(layerBefore(id))],
         () => undefined,
       )
     },

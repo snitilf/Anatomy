@@ -1,15 +1,13 @@
 import { useEffect } from 'react'
 import type { FocusEventHandler, PointerEventHandler } from 'react'
 import type { Selection } from '../app/state'
-import { MANUAL_PREFIX } from '../canvas/mapGeometry'
 import { spotlight, type Spot } from '../canvas/emphasis'
 
 /** What a sidebar row about this selection points at on the map. A board, a note on the board, and a drawing point at nothing. */
 export function spotOf(selection: Selection | undefined): Spot | undefined {
   if (!selection) return undefined
-  if (selection.type === 'component' || selection.type === 'proposal') return { parts: [selection.id] }
+  if (selection.type === 'component') return { parts: [selection.id] }
   if (selection.type === 'relationship') return { edges: [selection.id] }
-  if (selection.type === 'link') return { edges: [`${MANUAL_PREFIX}${selection.id}`] }
   return undefined
 }
 

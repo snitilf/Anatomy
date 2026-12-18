@@ -3,32 +3,25 @@ import { LIMITS as BOARD_LIMITS } from '../board/schema'
 import { checkBoard } from '../board/validate'
 
 /**
- * The user layer, version 2: everything the user adds on top of a board.
+ * The user layer, version 3: everything the user adds on top of a board.
  * It is stored apart from the board (in `.anatomy/layer.json` or in the browser) and never changes the board.
  * The types below are inferred from these schemas, so the two cannot drift apart.
  */
 
 export const LAYER_FORMAT = 'anatomy-layer'
-export const LAYER_VERSION = 2
+export const LAYER_VERSION = 3
 
 export const LAYER_LIMITS = {
   notes: 500,
-  links: 200,
   positions: 500,
   sizes: 500,
   placed: 500,
   marks: 500,
   strokePoints: 2000,
-  proposals: 60,
-  reconnects: 200,
   archive: 1000,
   answers: 1000,
   sentItems: 3000,
   noteText: 2000,
-  markText: 2000,
-  linkLabel: 60,
-  partLabel: BOARD_LIMITS.label,
-  partSummary: BOARD_LIMITS.summary,
   responseText: BOARD_LIMITS.shortText,
   changed: 60,
   coordinate: BOARD_LIMITS.coordinate,
@@ -38,10 +31,7 @@ export const LAYER_LIMITS = {
 /** The kinds of things a user makes. Each has its own ID prefix. */
 const ID_PREFIX = {
   note: 'note',
-  link: 'link',
   mark: 'mark',
-  proposal: 'part',
-  reconnect: 'edit',
   feedback: 'feedback',
 } as const
 export type IdPrefix = (typeof ID_PREFIX)[keyof typeof ID_PREFIX]
@@ -50,9 +40,6 @@ const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export const boardId = z.string().regex(ID_PATTERN, 'must use lowercase letters, digits, and single hyphens').max(BOARD_LIMITS.id)
 const ownId = (prefix: IdPrefix) =>
   z.string().regex(new RegExp(`^${prefix}-[a-z0-9]{6,32}$`), `must look like "${prefix}-" followed by 6 to 32 lowercase letters or digits`)
-
-/** A part on the map: a component of the board, or a part the user proposed. Proposal IDs fit the board ID pattern too. */
-const partId = boardId
 
 const coordinate = z.number().finite().min(-LAYER_LIMITS.coordinate).max(LAYER_LIMITS.coordinate)
 const extent = z.number().finite().min(0).max(LAYER_LIMITS.extent)
@@ -86,8 +73,14 @@ export const target = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('relationship'), id: boardId }),
 ])
 
+/**
+ * A note keeps the ID of what it was made from, when an earlier version of Anatomy stored it as a text, a sticky note, a link,
+ * a new part, or a moved connection. So what was sent to the agent and what it answered still names it.
+ */
+const noteId = z.string().regex(/^(?:note|mark|link|part|edit)-[a-z0-9]{6,32}$/, 'must look like "note-" followed by 6 to 32 lowercase letters or digits')
+
 export const note = z.strictObject({
-  id: ownId('note'),
+  id: noteId,
   kind: z.enum(['note', 'question']),
   text: text(LAYER_LIMITS.noteText),
   target,
@@ -97,25 +90,6 @@ export const note = z.strictObject({
   updatedAt: isoDate,
 })
 
-/** A line the user drew between two parts. */
-export const link = z.strictObject({
-  id: ownId('link'),
-  from: partId,
-  to: partId,
-  label: z.string().trim().max(LAYER_LIMITS.linkLabel),
-  createdAt: isoDate,
-})
-
-/**
- * Where an arrow ends: on a part, on a connection, or at a free point.
- * On a connection, `t` is how far along the drawn line the end sits, from 0 at its start to 1 at its end.
- */
-export const markEnd = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('part'), id: partId }),
-  z.strictObject({ type: z.literal('relationship'), id: boardId, t: z.number().min(0).max(1).optional() }),
-  z.strictObject({ type: z.literal('point'), x: coordinate, y: coordinate }),
-])
-
 const markBase = {
   id: ownId('mark'),
   createdAt: isoDate,
@@ -123,35 +97,11 @@ const markBase = {
   note: text(LAYER_LIMITS.noteText).optional(),
 }
 
-/** Something drawn on the whiteboard, in board coordinates. */
+/** Something drawn with the pen or the circle, in board coordinates. */
 export const mark = z.discriminatedUnion('kind', [
   z.strictObject({ ...markBase, kind: z.literal('stroke'), points: z.array(point).min(1).max(LAYER_LIMITS.strokePoints) }),
-  z.strictObject({ ...markBase, kind: z.literal('rect'), ...box }),
   z.strictObject({ ...markBase, kind: z.literal('ellipse'), ...box }),
-  z.strictObject({ ...markBase, kind: z.literal('arrow'), from: markEnd, to: markEnd }),
-  z.strictObject({ ...markBase, kind: z.literal('text'), ...box, text: text(LAYER_LIMITS.markText) }),
-  z.strictObject({ ...markBase, kind: z.literal('sticky'), ...box, text: z.string().trim().max(LAYER_LIMITS.markText) }),
 ])
-
-/** A new part the user sketched. It can be linked like any part. */
-export const proposal = z.strictObject({
-  id: ownId('part'),
-  label: text(LAYER_LIMITS.partLabel),
-  summary: z.string().trim().max(LAYER_LIMITS.partSummary),
-  ...box,
-  createdAt: isoDate,
-})
-
-/** Moves one or both ends of a connection the agent drew. */
-export const reconnect = z
-  .strictObject({
-    id: ownId('edit'),
-    relationshipId: boardId,
-    from: partId.optional(),
-    to: partId.optional(),
-    createdAt: isoDate,
-  })
-  .refine((r) => r.from !== undefined || r.to !== undefined, { message: 'must change at least one end' })
 
 /** The agent's answer to one item, from the `responses` of a board revision. */
 export const response = z.strictObject({
@@ -165,13 +115,7 @@ export const response = z.strictObject({
 const archived = <T extends string, S extends z.ZodType>(type: T, item: S) => z.strictObject({ type: z.literal(type), item, response, archivedAt: isoDate })
 
 /** An item the agent resolved. It leaves the map but is kept, so it can be restored. */
-export const archiveEntry = z.discriminatedUnion('type', [
-  archived('note', note),
-  archived('link', link),
-  archived('mark', mark),
-  archived('proposal', proposal),
-  archived('reconnect', reconnect),
-])
+export const archiveEntry = z.discriminatedUnion('type', [archived('note', note), archived('mark', mark)])
 
 /** The agent's latest answer to one of the user's items that is still on the map. */
 export const answer = z.strictObject({ id: z.string().max(64), response })
@@ -208,10 +152,7 @@ export const layerSchema = z.object({
    */
   placed: byComponent(rect, LAYER_LIMITS.placed).optional(),
   notes: z.array(note).max(LAYER_LIMITS.notes),
-  links: z.array(link).max(LAYER_LIMITS.links),
   marks: z.array(mark).max(LAYER_LIMITS.marks),
-  proposals: z.array(proposal).max(LAYER_LIMITS.proposals),
-  reconnects: z.array(reconnect).max(LAYER_LIMITS.reconnects),
   archive: z.array(archiveEntry).max(LAYER_LIMITS.archive),
   /** Answers the agent gave to items still on the map. Layers written before answers were kept have none. */
   answers: z.array(answer).max(LAYER_LIMITS.answers).default([]),
@@ -239,11 +180,7 @@ export const layerSchema = z.object({
 export type Layer = z.infer<typeof layerSchema>
 export type Target = z.infer<typeof target>
 export type Note = z.infer<typeof note>
-export type Link = z.infer<typeof link>
 export type Mark = z.infer<typeof mark>
-export type MarkEnd = z.infer<typeof markEnd>
-export type Proposal = z.infer<typeof proposal>
-export type Reconnect = z.infer<typeof reconnect>
 export type Response = z.infer<typeof response>
 export type ArchiveEntry = z.infer<typeof archiveEntry>
 export type Sent = z.infer<typeof sent>
@@ -261,10 +198,7 @@ export function emptyLayer(boardId: string): Layer {
     positions: {},
     sizes: {},
     notes: [],
-    links: [],
     marks: [],
-    proposals: [],
-    reconnects: [],
     archive: [],
     answers: [],
     kept: [],
@@ -273,13 +207,7 @@ export function emptyLayer(boardId: string): Layer {
 
 /** Every item in the layer, in a fixed order. */
 export function userItemsOf(layer: Layer): UserItem[] {
-  return [
-    ...layer.notes.map((item) => ({ type: 'note' as const, item })),
-    ...layer.links.map((item) => ({ type: 'link' as const, item })),
-    ...layer.marks.map((item) => ({ type: 'mark' as const, item })),
-    ...layer.proposals.map((item) => ({ type: 'proposal' as const, item })),
-    ...layer.reconnects.map((item) => ({ type: 'reconnect' as const, item })),
-  ]
+  return [...layer.notes.map((item) => ({ type: 'note' as const, item })), ...layer.marks.map((item) => ({ type: 'mark' as const, item }))]
 }
 
 /** True when the user has made anything at all in this layer. */

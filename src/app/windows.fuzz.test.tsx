@@ -208,7 +208,7 @@ async function play(seed: number) {
     const i = pick(3)
     const w = windows[i]!
     const { line } = w
-    const choice = pick(29)
+    const choice = pick(26)
     const note = one(w.layer().notes)
     const mark = one(w.layer().marks)
     log.push(`${step}: ${'ABC'[i]} ${choice} ${JSON.stringify(w.notes())} file ${JSON.stringify(d.file()?.notes.map((n) => n.text))}`)
@@ -222,9 +222,9 @@ async function play(seed: number) {
     else if (choice === 10) acts(i, { type: 'cardsMoved', positions: { [one([card!, card2!])!.id]: { x: pick(500), y: pick(500) } } })
     else if (choice === 11) {
       const id = nextId('mark')
-      const sticky: Mark = { id, kind: 'sticky', x: 1, y: 2, width: 200, height: 100, text: text(i), createdAt: now.toISOString() }
-      acts(i, { type: 'markAdded', mark: sticky })
-    } else if (choice === 12 && mark?.kind === 'sticky') acts(i, { type: 'markChanged', id: mark.id, mark: { ...mark, text: text(i) } })
+      const circle: Mark = { id, kind: 'ellipse', x: 1, y: 2, width: 200, height: 100, note: text(i), createdAt: now.toISOString() }
+      acts(i, { type: 'markAdded', mark: circle })
+    } else if (choice === 12 && mark) acts(i, { type: 'markChanged', id: mark.id, mark: { ...mark, note: text(i) } })
     else if (choice === 13 && mark) acts(i, { type: 'markDeleted', id: mark.id })
     else if (choice === 14) line.fail = one([undefined, undefined, 'before', 'after'] as const)
     else if (
@@ -258,7 +258,7 @@ async function play(seed: number) {
         d.disk.files.delete(FILES.layer)
         removals++
       }
-    } else if (choice === 26 && !process.env.NO_ROLLBACK) {
+    } else if (choice === 23 && !process.env.NO_ROLLBACK) {
       const older = one(d.writes)
       if (older) {
         await d.disk.write(FILES.layer, older)
@@ -271,20 +271,11 @@ async function play(seed: number) {
         log.push('older file')
       }
     } else if (choice === 20) {
-      acts(i, { type: 'linkAdded', from: card!.id, to: card2!.id, label: text(i), id: nextId('link'), now })
-    } else if (choice === 21) {
-      const l = one(w.layer().links)
-      if (l) acts(i, { type: 'linkEdited', id: l.id, change: { label: text(i) } })
-    } else if (choice === 22) {
-      const l = one(w.layer().links)
-      if (l) acts(i, { type: 'linkDeleted', id: l.id })
-    } else if (choice === 23) {
       acts(i, { type: 'layoutTidied' })
-    } else if (choice === 24) {
+    } else if (choice === 21) {
       acts(i, { type: 'cardResized', id: card!.id, size: { width: 200 + pick(200), height: 100 + pick(100) } })
-    } else if (choice === 25) {
-      const all = [...w.layer().notes, ...w.layer().links]
-      const it = one(all)
+    } else if (choice === 22) {
+      const it = one(w.layer().notes)
       if (it) {
         const next = {
           ...(JSON.parse(refundRaw) as object),
@@ -296,10 +287,10 @@ async function play(seed: number) {
         }
         await d.disk.write(FILES.board, JSON.stringify(next))
       }
-    } else if (choice === 27) {
+    } else if (choice === 24) {
       const answer = one(w.layer().answers.filter((a) => !w.layer().kept.includes(a.id)))
       if (answer) acts(i, { type: 'answerKept', id: answer.id })
-    } else if (choice === 28) acts(i, { type: 'changesDismissed' })
+    } else if (choice === 25) acts(i, { type: 'changesDismissed' })
     else if (choice === 19) window.dispatchEvent(new Event('focus'))
     check()
     await pass(one([0, 5, 60, 260, 450, 900, 2300])!)

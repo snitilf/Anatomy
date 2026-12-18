@@ -1,6 +1,6 @@
 import type { Board } from '../board/schema'
 import type { UserItem, Layer, Note } from '../layer/model'
-import { linkStatus, noteStatus, wasSent } from '../layer/status'
+import { noteStatus, wasSent } from '../layer/status'
 import { must } from '../util/must.ts'
 
 /**
@@ -26,7 +26,7 @@ export const STATE_WORD: Record<ItemState, string> = {
  * The color of each state, one per state. The plain token is for the glyph and the -text token is for the word.
  * Not sent is still only the user's, so it is sky. Sent, declined and left out wait on nothing, so they are neutral. An answer is
  * what needs the user, so it is coral. Kept and adopted are done, so they are sage. A part that may be out of date, or a
- * link that lost its part, needs a check, so they are amber.
+ * note that lost its part, needs a check, so they are amber.
  */
 export const STATE_TONE: Record<ItemState, { glyph: string; text: string }> = {
   unsent: { glyph: '--yours', text: '--yours-text' },
@@ -63,7 +63,7 @@ export const STATE_MEANING: Record<ItemState, string> = {
  */
 const PRIORITY: readonly ItemState[] = ['relinking', 'answered', 'declined', 'adopted', 'outdated', 'unsent', 'skipped', 'sent', 'kept']
 
-type StateLayer = Pick<Layer, 'answers' | 'sent'> & Partial<Pick<Layer, 'proposals' | 'notes' | 'links' | 'kept'>>
+type StateLayer = Pick<Layer, 'answers' | 'sent'> & Partial<Pick<Layer, 'notes' | 'kept'>>
 
 /** The kept answers of the last layer asked about, as a set, so the states of a whole layer do not search the list per item. */
 let kept: [readonly string[], Set<string>] = [[], new Set()]
@@ -78,7 +78,6 @@ function answerState(layer: Pick<Layer, 'answers'> & Partial<Pick<Layer, 'kept'>
 /** The state of one item that is on the map. `leftOut` holds the marks a send would skip now. They only ever replace Not sent. */
 export function itemState(board: Board, layer: StateLayer, entry: UserItem, leftOut?: ReadonlySet<string>): ItemState {
   if (entry.type === 'note' && noteStatus(board, entry.item) === 'needs-relinking') return 'relinking'
-  if (entry.type === 'link' && linkStatus(board, { proposals: layer.proposals ?? [] }, entry.item) === 'needs-relinking') return 'relinking'
   const answer = answerState(layer, entry.item.id)
   if (answer) return answer
   if (entry.type === 'note' && noteStatus(board, entry.item) === 'possibly-outdated') return 'outdated'

@@ -28,17 +28,6 @@ describe('partGroups', () => {
       expect(r.open).toBe(board.items.filter((i) => i.about === r.id).length)
     }
   })
-
-  it('puts the parts the user proposed last, under their own group', () => {
-    const board = urlShortenerBoard()
-    const layer = {
-      ...emptyLayer(board.id),
-      proposals: [{ id: 'part-abc123', label: 'Rate limiter', summary: '', x: 0, y: 0, width: 100, height: 60, createdAt: '2026-11-01T00:00:00.000Z' }],
-    }
-    const groups = partGroups(board, layer)
-    expect(groups.at(-1)).toMatchObject({ key: 'yours', yours: true })
-    expect(groups.at(-1)!.rows[0]).toMatchObject({ type: 'proposal', label: 'Rate limiter' })
-  })
 })
 
 describe('filterGroups', () => {
@@ -84,7 +73,7 @@ describe('the Needs you lines', () => {
 describe('questionGroups', () => {
   it('lists every open item once on every board, by kind, each with the part it is about', () => {
     for (const board of allBoards()) {
-      const groups = questionGroups(board, emptyLayer(board.id))
+      const groups = questionGroups(board)
       const rows = groups.flatMap((g) => g.rows)
       expect(rows.map((r) => r.id).sort()).toEqual(board.items.map((i) => i.id).sort())
       for (const g of groups) expect(g.rows.map((r) => r.id)).toEqual(board.items.filter((i) => i.kind === g.kind).map((i) => i.id))
@@ -96,12 +85,11 @@ describe('questionGroups', () => {
     }
   })
 
-  it('names a part by its label and a connection by its two ends, with the ends the user moved', () => {
+  it('names a part by its label and a connection by its two ends', () => {
     const board = claudeCodeBoard()
     const part = board.items.find((i) => i.about && board.components.some((c) => c.id === i.about))!
     const line = board.items.find((i) => i.about && board.relationships.some((r) => r.id === i.about))!
-    const layer = emptyLayer(board.id)
-    const rows = () => questionGroups(board, layer).flatMap((g) => g.rows)
+    const rows = () => questionGroups(board).flatMap((g) => g.rows)
     expect(rows().find((r) => r.id === part.id)?.about).toEqual({
       label: board.components.find((c) => c.id === part.about)!.label,
       selection: { type: 'component', id: part.about },
@@ -112,26 +100,22 @@ describe('questionGroups', () => {
       label: `${label(relationship.from)} to ${label(relationship.to)}`,
       selection: { type: 'relationship', id: relationship.id },
     })
-    const other = board.components.find((c) => c.id !== relationship.from && c.id !== relationship.to)!
-    layer.reconnects.push({ id: 'edit-moved', relationshipId: relationship.id, from: other.id, createdAt: '2026-01-01T00:00:00.000Z' })
-    expect(rows().find((r) => r.id === line.id)?.about?.label).toBe(`${other.label} to ${label(relationship.to)}`)
   })
 
   it('leaves a board-wide item with no part, and a board with no items with no groups', () => {
     const board = claudeCodeBoard()
     expect(
-      questionGroups(board, emptyLayer(board.id))
+      questionGroups(board)
         .flatMap((g) => g.rows)
         .some((r) => r.about === undefined),
     ).toBe(true)
-    expect(questionGroups({ ...board, items: [] }, emptyLayer(board.id))).toEqual([])
+    expect(questionGroups({ ...board, items: [] })).toEqual([])
   })
 })
 
 describe('rowSlots and showRowSource', () => {
   const base: PartRow = {
     id: 'p1',
-    type: 'component',
     label: 'Worker',
     summary: 'Runs jobs',
     open: 0,
@@ -150,12 +134,11 @@ describe('rowSlots and showRowSource', () => {
     })
   })
 
-  it('shows the source icon only for an undecided component', () => {
-    expect(showRowSource({ type: 'component', source: 'agent-proposal' })).toBe(true)
-    expect(showRowSource({ type: 'component', source: 'agent-explanation' })).toBe(false)
-    expect(showRowSource({ type: 'component', source: 'documented-intent' })).toBe(false)
-    expect(showRowSource({ type: 'component', source: 'user-stated' })).toBe(false)
-    expect(showRowSource({ type: 'proposal', source: 'agent-proposal' })).toBe(false)
+  it('shows the source icon only for an undecided part', () => {
+    expect(showRowSource({ source: 'agent-proposal' })).toBe(true)
+    expect(showRowSource({ source: 'agent-explanation' })).toBe(false)
+    expect(showRowSource({ source: 'documented-intent' })).toBe(false)
+    expect(showRowSource({ source: 'user-stated' })).toBe(false)
   })
 })
 

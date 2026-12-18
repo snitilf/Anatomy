@@ -172,30 +172,6 @@
   pointer-events: none;
 }
 
-/* The label on a link the user drew is in the user's color. */
-.pill.mine {
-  color: var(--yours-text);
-}
-
-.pill.mine[data-selected] {
-  color: var(--yours-text);
-}
-
-/* Where a connection ran before the user moved its end: the agent's line, dimmed, under the user's. */
-.ghost {
-  fill: none;
-  opacity: 0.6;
-  pointer-events: none;
-}
-
-.pill[data-edited] {
-  color: var(--yours-text);
-}
-
-.pill[data-edited][data-selected] {
-  color: var(--yours-text);
-}
-
 /*
  * What the open revision did to this connection, in a tab against its label: above it, or below, left, or right when a card
  * is in the way (`tabSide`). New in solid ink, Changed outlined in coral, the same tabs the cards carry. It holds its size on screen, and goes with its label: hidden while the label has no place or its

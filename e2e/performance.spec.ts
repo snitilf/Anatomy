@@ -189,7 +189,7 @@ for (const board of [BOARDS[2]!, BOARDS[3]!, { name: 'sixty parts', file: 'e2e/f
   })
 }
 
-test('dragging a card on a board with 150 strokes and 20 sticky notes stays smooth', async ({ page }) => {
+test('dragging a card on a board with 150 strokes and 20 circles stays smooth', async ({ page }) => {
   const board = await readFile(BOARDS[2]!.file, 'utf8')
   const id = (JSON.parse(board) as { id: string }).id
   const now = '2026-11-14T00:00:00.000Z'
@@ -199,27 +199,23 @@ test('dragging a card on a board with 150 strokes and 20 sticky notes stays smoo
     kind: 'stroke',
     points: Array.from({ length: 40 }, (_, k) => ({ x: (i % 15) * 120 + k * 3, y: Math.floor(i / 15) * 90 + Math.sin(k / 4) * 20 })),
   }))
-  const stickies = Array.from({ length: 20 }, (_, i) => ({
-    id: `mark-sticky${String(i).padStart(3, '0')}`,
+  const circles = Array.from({ length: 20 }, (_, i) => ({
+    id: `mark-circle${String(i).padStart(3, '0')}`,
     createdAt: now,
-    kind: 'sticky',
+    kind: 'ellipse',
     x: i * 160,
     y: 1400,
     width: 160,
     height: 120,
-    text: `Sticky ${i}`,
   }))
   const layer = {
     format: 'anatomy-layer',
-    schemaVersion: 2,
+    schemaVersion: 3,
     boardId: id,
     positions: {},
     sizes: {},
     notes: [],
-    links: [],
-    marks: [...strokes, ...stickies],
-    proposals: [],
-    reconnects: [],
+    marks: [...strokes, ...circles],
     archive: [],
   }
   await page.addInitScript(
@@ -232,7 +228,7 @@ test('dragging a card on a board with 150 strokes and 20 sticky notes stays smoo
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.waitForTimeout(400)
   const spot = await grabbable(page)
-  await budget(page, 'drag, 150 strokes and 20 stickies', () => drag(page, spot, 90, 60))
+  await budget(page, 'drag, 150 strokes and 20 circles', () => drag(page, spot, 90, 60))
 })
 
 test('a pen stroke of 300 moves on forty parts stays smooth, and is saved as one drawing', async ({ page }) => {

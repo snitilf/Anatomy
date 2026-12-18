@@ -169,8 +169,8 @@ async function layerIn({ text, version }: { text: string; version: FileVersion }
   if (text.includes('\ufffd') && (await versionOfText(text)) !== version) return undefined
   try {
     const found = readLayer(JSON.parse(text), board)
-    // A layer of a later version, or of another board, is for the rules of the save too.
-    return found.ok && found.dropped === undefined && found.layer.boardId === board.id ? found.layer : undefined
+    // A layer of a later or an older version, or of another board, is for the rules of the save too, which keep a copy first.
+    return found.ok && found.dropped === undefined && found.upgraded === undefined && found.layer.boardId === board.id ? found.layer : undefined
   } catch {
     return undefined
   }

@@ -5,11 +5,8 @@ import { StatusGlyph } from '../status/StatusGlyph'
 import { noteBadgeLabel, stateTextColor } from '../status/state'
 import { nameLines, titleLines } from './far'
 import { useTipClamp } from './useTipClamp'
-import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData, type Side } from './buildGraph'
-import { SIDE_POSITION } from './sidePosition'
+import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData } from './buildGraph'
 import styles from './CardNode.module.css'
-
-const SIDES = Object.keys(SIDE_POSITION) as Side[]
 
 export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Node<CardData>>) {
   const mine = data.noteCount
@@ -18,14 +15,10 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
   // How many title lines a title-only card holds. It changes only on a few zooms just above the far view.
   const heading = useStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, mine > 0)))
   const tip = useTipClamp(data.far, selected || data.highlighted)
-  // The dots sit beside the card, not inside it: the card clips its own paint.
   return (
     <>
       <Handle id={EDGE_IN_HANDLE} type="target" position={Position.Top} isConnectable={false} className={styles.handle} />
       <Handle id={EDGE_OUT_HANDLE} type="source" position={Position.Top} isConnectable={false} className={styles.handle} />
-      {SIDES.map((side) => (
-        <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={SIDE_POSITION[side]} className={styles.drawHandle} />
-      ))}
       <div
         className={styles.card}
         data-card=""

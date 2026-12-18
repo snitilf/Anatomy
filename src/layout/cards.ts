@@ -35,8 +35,6 @@ export interface CardPlacement {
   sizes: Readonly<Record<string, Size>>
   /** Where each card was drawn when the map last had to hold still (`placed` in the layer). A card with a place here keeps it. */
   placed?: Readonly<Record<string, Rect>> | undefined
-  /** Room a card without a place keeps clear of, such as the user's sticky notes when a revision opens. */
-  avoid?: readonly Rect[] | undefined
 }
 
 const own = <T>(record: Readonly<Record<string, T>>, id: string): T | undefined => (Object.hasOwn(record, id) ? record[id] : undefined)
@@ -241,7 +239,7 @@ function placeHeld(
   const ghosts = Object.entries(held)
     .filter(([id]) => !ids.has(id))
     .map(([, r]) => r)
-  const beside = placeBeside(board, out, pending, sizeOf, [...ghosts, ...(placement.avoid ?? [])])
+  const beside = placeBeside(board, out, pending, sizeOf, ghosts)
   for (const [id, p] of Object.entries(beside.at)) out[id] = { x: p.x, y: p.y, ...sizeOf(id) }
   return { rects: out, crowded: beside.crowded }
 }

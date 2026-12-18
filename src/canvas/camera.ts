@@ -1,6 +1,7 @@
 import type { ReactFlowInstance, Viewport } from '@xyflow/react'
 import type { Rect } from '../layout/geometry'
-import type { Mark, Proposal } from '../layer/model'
+import type { Mark } from '../layer/model'
+import { markBounds } from '../whiteboard/geometry'
 import { FAR_ENTER, FAR_EXIT } from './far'
 import {
   boardFitZoom,
@@ -42,37 +43,14 @@ export function union(rects: readonly Rect[]): Rect | undefined {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
 
-/** The box around one mark, in board coordinates. An arrow counts only by its free ends. */
-function markBox(mark: Mark): Rect | undefined {
-  switch (mark.kind) {
-    case 'stroke': {
-      const xs = mark.points.map((p) => p.x)
-      const ys = mark.points.map((p) => p.y)
-      return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
-    }
-    case 'arrow': {
-      const ends = [mark.from, mark.to].flatMap((e) => (e.type === 'point' ? [{ x: e.x, y: e.y, width: 0, height: 0 }] : []))
-      return union(ends)
-    }
-    default:
-      return { x: mark.x, y: mark.y, width: mark.width, height: mark.height }
-  }
-}
-
-/** Everything on the map, as one box: cards, group areas, marks, proposed parts, and the routes of the far-view lines when given. */
+/** Everything on the map, as one box: cards, group areas, drawings, and the routes of the far-view lines when given. */
 export function contentBounds(
   cards: readonly Rect[],
   groups: readonly Rect[] = [],
   marks: readonly Mark[] = [],
-  proposals: readonly Proposal[] = [],
   routes: readonly Rect[] = [],
 ): Rect | undefined {
-  const boxes: Rect[] = [...cards, ...groups, ...routes, ...proposals.map((p) => ({ x: p.x, y: p.y, width: p.width, height: p.height }))]
-  for (const m of marks) {
-    const box = markBox(m)
-    if (box) boxes.push(box)
-  }
-  return union(boxes)
+  return union([...cards, ...groups, ...routes, ...marks.map(markBounds)])
 }
 
 /** The smallest zoom of a walkthrough step: cards still show their names there, whatever view the map was in before. */

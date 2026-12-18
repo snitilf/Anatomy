@@ -5,17 +5,13 @@ import {
   archiveEntry,
   LAYER_LIMITS,
   mark as markSchema,
-  proposal as proposalSchema,
   type ArchiveEntry,
   type IdPrefix,
   type UserItem,
   type UserItemType,
   type Layer,
-  type Link,
   type Mark,
   type Note,
-  type Proposal,
-  type Reconnect,
   type Response,
   type Sent,
   type Target,
@@ -26,8 +22,6 @@ import {
  * the change is not allowed or changes nothing, so callers can tell a no-op by identity.
  */
 
-export type EditResult = { ok: true; layer: Layer } | { ok: false; layer: Layer; error: string }
-
 /** A random lowercase base-36 ID: the prefix, a hyphen, and 12 characters. */
 export function newId(prefix: IdPrefix): string {
   const bytes = new Uint8Array(12)
@@ -37,7 +31,7 @@ export function newId(prefix: IdPrefix): string {
   return `${prefix}-${suffix}`
 }
 
-const COLLECTION = { note: 'notes', link: 'links', mark: 'marks', proposal: 'proposals', reconnect: 'reconnects' } as const
+const COLLECTION = { note: 'notes', mark: 'marks' } as const
 
 type Collection<K extends UserItemType> = Extract<UserItem, { type: K }>['item'][]
 type Entry = { id: string }
@@ -127,46 +121,6 @@ export function relinkNote(layer: Layer, board: Board, id: string, target: Targe
 
 export const deleteNote = (layer: Layer, id: string): Layer => removeItem(layer, 'note', id)
 
-// Parts and links
-
-/** Every part a link can join: the board's components and the user's proposed parts. */
-export function partIds(board: Board, layer: Layer): Set<string> {
-  return new Set([...board.components.map((c) => c.id), ...layer.proposals.map((p) => p.id)])
-}
-
-function checkEnds(board: Board, layer: Layer, from: string, to: string): string | undefined {
-  if (from === to) return 'A link needs two different parts.'
-  const ids = partIds(board, layer)
-  if (!ids.has(from)) return `There is no part "${from}".`
-  if (!ids.has(to)) return `There is no part "${to}".`
-  return undefined
-}
-
-export function addLink(layer: Layer, board: Board, input: { from: string; to: string; label: string }, now: Date, id: string): EditResult {
-  const error = checkEnds(board, layer, input.from, input.to)
-  if (error) return { ok: false, layer, error }
-  const label = input.label.trim()
-  if (label.length > LAYER_LIMITS.linkLabel) return { ok: false, layer, error: 'The label is too long.' }
-  if (layer.links.length >= LAYER_LIMITS.links) return { ok: false, layer, error: 'There are too many links.' }
-  const link: Link = { id, from: input.from, to: input.to, label, createdAt: now.toISOString() }
-  return { ok: true, layer: { ...layer, links: [...layer.links, link] } }
-}
-
-export function editLink(layer: Layer, board: Board, id: string, change: { from?: string; to?: string; label?: string }): EditResult {
-  const existing = layer.links.find((l) => l.id === id)
-  if (!existing) return { ok: false, layer, error: 'There is no such link.' }
-  const from = change.from ?? existing.from
-  const to = change.to ?? existing.to
-  const label = (change.label ?? existing.label).trim()
-  const error = checkEnds(board, layer, from, to)
-  if (error) return { ok: false, layer, error }
-  if (label.length > LAYER_LIMITS.linkLabel) return { ok: false, layer, error: 'The label is too long.' }
-  if (from === existing.from && to === existing.to && label === existing.label) return { ok: true, layer }
-  return { ok: true, layer: mapItem(layer, 'link', id, (l) => ({ ...l, from, to, label })) }
-}
-
-export const deleteLink = (layer: Layer, id: string): Layer => removeItem(layer, 'link', id)
-
 // Cards
 
 const inRange = (n: number, limit: number, min = -limit) => Number.isFinite(n) && n >= min && n <= limit
@@ -253,92 +207,6 @@ export function updateMark(layer: Layer, id: string, change: (mark: Mark) => Mar
 
 export const deleteMark = (layer: Layer, id: string): Layer => removeItem(layer, 'mark', id)
 
-// Proposals
-
-export function addProposal(layer: Layer, input: Proposal): Layer {
-  if (layer.proposals.length >= LAYER_LIMITS.proposals) return layer
-  const parsed = proposalSchema.safeParse(input)
-  return parsed.success ? { ...layer, proposals: [...layer.proposals, parsed.data] } : layer
-}
-
-/** Moves proposed parts, as one change. Unknown IDs and points out of range are ignored. */
-export function moveProposals(layer: Layer, moves: Readonly<Record<string, Point>>): Layer {
-  let moved = false
-  const proposals = layer.proposals.map((p) => {
-    const to = Object.hasOwn(moves, p.id) ? moves[p.id] : undefined
-    if (!to || (to.x === p.x && to.y === p.y) || !inRange(to.x, LAYER_LIMITS.coordinate) || !inRange(to.y, LAYER_LIMITS.coordinate)) return p
-    moved = true
-    return { ...p, x: to.x, y: to.y }
-  })
-  return moved ? { ...layer, proposals } : layer
-}
-
-export function updateProposal(layer: Layer, id: string, change: Partial<Omit<Proposal, 'id' | 'createdAt'>>): Layer {
-  return mapItem(layer, 'proposal', id, (p) => {
-    const parsed = proposalSchema.safeParse({ ...p, ...change })
-    return parsed.success && JSON.stringify(parsed.data) !== JSON.stringify(p) ? parsed.data : p
-  })
-}
-
-/**
- * Removes a proposed part with everything that hangs on it: its links and the connection ends moved onto it.
- * Arrows that pointed at it keep pointing at the spot where it was.
- */
-export function deleteProposal(layer: Layer, id: string): Layer {
-  const part = layer.proposals.find((p) => p.id === id)
-  if (!part) return layer
-  const spot = { type: 'point' as const, x: part.x + part.width / 2, y: part.y + part.height / 2 }
-  const reconnects: Reconnect[] = []
-  for (const r of layer.reconnects) {
-    const from = r.from === id ? undefined : r.from
-    const to = r.to === id ? undefined : r.to
-    if (from === undefined && to === undefined) continue
-    reconnects.push({ id: r.id, relationshipId: r.relationshipId, createdAt: r.createdAt, ...(from ? { from } : {}), ...(to ? { to } : {}) })
-  }
-  const unpin = (end: Extract<Mark, { kind: 'arrow' }>['from']) => (end.type === 'part' && end.id === id ? spot : end)
-  return {
-    ...layer,
-    proposals: layer.proposals.filter((p) => p.id !== id),
-    links: layer.links.filter((l) => l.from !== id && l.to !== id),
-    reconnects,
-    marks: layer.marks.map((m) =>
-      m.kind === 'arrow' && (m.from !== unpin(m.from) || m.to !== unpin(m.to)) ? { ...m, from: unpin(m.from), to: unpin(m.to) } : m,
-    ),
-  }
-}
-
-// Reconnects
-
-/**
- * Moves an end of one of the agent's connections. An end dropped back on its original part is no longer an edit,
- * and a connection with no edited end has no reconnect at all.
- */
-export function reconnect(layer: Layer, board: Board, input: { relationshipId: string; end: 'from' | 'to'; part: string }, now: Date, id: string): EditResult {
-  const relationship = board.relationships.find((r) => r.id === input.relationshipId)
-  if (!relationship) return { ok: false, layer, error: `There is no connection "${input.relationshipId}".` }
-  if (!partIds(board, layer).has(input.part)) return { ok: false, layer, error: `There is no part "${input.part}".` }
-  const existing = layer.reconnects.find((r) => r.relationshipId === relationship.id)
-  const ends = { from: existing?.from, to: existing?.to, [input.end]: input.part === relationship[input.end] ? undefined : input.part }
-  const from = ends.from ?? relationship.from
-  const to = ends.to ?? relationship.to
-  if (from === to) return { ok: false, layer, error: 'A connection needs two different parts.' }
-  const others = layer.reconnects.filter((r) => r !== existing)
-  if (ends.from === undefined && ends.to === undefined) return { ok: true, layer: existing ? { ...layer, reconnects: others } : layer }
-  if (existing && existing.from === ends.from && existing.to === ends.to) return { ok: true, layer }
-  if (!existing && layer.reconnects.length >= LAYER_LIMITS.reconnects) return { ok: false, layer, error: 'There are too many changed connections.' }
-  const next: Reconnect = {
-    id: existing?.id ?? id,
-    relationshipId: relationship.id,
-    createdAt: existing?.createdAt ?? now.toISOString(),
-    ...(ends.from === undefined ? {} : { from: ends.from }),
-    ...(ends.to === undefined ? {} : { to: ends.to }),
-  }
-  const at = existing ? layer.reconnects.indexOf(existing) : layer.reconnects.length
-  return { ok: true, layer: { ...layer, reconnects: [...others.slice(0, at), next, ...others.slice(at)] } }
-}
-
-export const deleteReconnect = (layer: Layer, id: string): Layer => removeItem(layer, 'reconnect', id)
-
 // The agent's answers
 
 const sameResponse = (a: Response, b: Response) => JSON.stringify(a) === JSON.stringify(b)
@@ -417,6 +285,8 @@ export function archiveItems(layer: Layer, answers: readonly { id: string; respo
 export function restoreArchived(layer: Layer, id: string): Layer {
   const entry = layer.archive.find((e) => e.item.id === id)
   if (!entry || findItem(layer, id)) return layer
+  // A list that is full takes nothing back, since a layer past its limit could not be read again.
+  if (list(layer, entry.type).length >= LAYER_LIMITS[COLLECTION[entry.type]]) return layer
   const back = withList(layer, entry.type, [...(list(layer, entry.type) as readonly Entry[]), entry.item])
   return {
     ...back,

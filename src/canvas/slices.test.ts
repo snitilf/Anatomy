@@ -53,8 +53,8 @@ describe.each([
     const board = load(text)
     const { rects, previous } = resized(board)
     resetRouteStats()
-    const { value, widest } = drain(buildSteps({ board, rects, previous, links: [], reconnects: [], proposals: [], bundles: false }))
-    expect(value).toEqual(computeGeometry(board, rects, [], previous))
+    const { value, widest } = drain(buildSteps({ board, rects, previous, bundles: false }))
+    expect(value).toEqual(computeGeometry(board, rects, previous))
     expect(widest).toBeLessThanOrEqual(2 * SEARCH_SLICE)
   })
 
@@ -62,7 +62,7 @@ describe.each([
     const board = load(text)
     const { rects, previous } = resized(board)
     resetRouteStats()
-    const { value, widest } = drain(buildSteps({ board, rects, previous, links: [], reconnects: [], proposals: [], bundles: true }))
+    const { value, widest } = drain(buildSteps({ board, rects, previous, bundles: true }))
     expect(widest).toBeLessThanOrEqual(2 * SEARCH_SLICE)
     const pairs = bundleGroups(board)
     resetRouteStats()
@@ -74,7 +74,7 @@ describe.each([
   it('leaves the far-view lines alone when the far view is not showing', () => {
     const board = load(text)
     const { rects, previous } = resized(board)
-    const { value } = drain(buildSteps({ board, rects, previous, links: [], reconnects: [], proposals: [], bundles: false }))
+    const { value } = drain(buildSteps({ board, rects, previous, bundles: false }))
     resetRouteStats()
     sharedBundles(board, value.solved, bundleGroups(board))
     expect(routeStats.searches).toBeGreaterThan(0)

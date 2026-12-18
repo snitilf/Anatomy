@@ -134,7 +134,7 @@ function Outline({ board, layer }: { board: Board; layer: Layer }) {
         {groups.map((g) => {
           const at = board.groups.findIndex((x) => x.id === g.key)
           return (
-            <div key={g.key} className={styles.outlineGroup} data-yours={g.yours || undefined}>
+            <div key={g.key} className={styles.outlineGroup}>
               <div className={styles.outlineHead}>
                 <GroupMarker target={markerTarget(g, at)} />
                 <span className={styles.outlineLabel}>{g.label}</span>
@@ -143,14 +143,10 @@ function Outline({ board, layer }: { board: Board; layer: Layer }) {
               <ul className={styles.rows}>
                 {g.rows.map((r) => {
                   const slots = rowSlots(r)
-                  const select: Selection = { type: r.type, id: r.id }
+                  const select: Selection = { type: 'component', id: r.id }
                   return (
                     <li key={r.id} {...spotProps(spotOf(select))}>
-                      <button
-                        type="button"
-                        className={clsx(rowsCss.row, rowsCss.sm, r.type === 'proposal' && rowsCss.yours, styles.outlineRow)}
-                        onClick={() => choose(select)}
-                      >
+                      <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.outlineRow)} onClick={() => choose(select)}>
                         <span className={styles.outlineName}>{r.label}</span>
                         {slots.open !== undefined && (
                           <span className={styles.signal}>

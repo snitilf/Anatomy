@@ -145,11 +145,6 @@
   pointer-events: none !important;
 }
 
-/* A text, sticky note, or part being typed in place hides under its editor. */
-.canvas :global(.react-flow__node.editing) {
-  visibility: hidden;
-}
-
 /*
  * The far view: one bundled line per pair of groups stands in for the lines between parts. The real lines of the
  * selection and of the part under the pointer show through. They are drawn at no opacity, not removed, so they stay in the page.
@@ -194,13 +189,10 @@
   opacity: var(--spot-line);
 }
 
-/*
- * A dash is drawn at the zoom of the map, so it is a speck in the far view. The lines of the selection are solid there,
- * except the user's links, which keep their dash and dot at its size on screen (`--far-dash`).
- */
+/* A dash is drawn at the zoom of the map, so it is a speck in the far view. The lines of the selection are solid there. */
 .canvas[data-far] g[data-active] :global(.react-flow__edge-path),
 .canvas[data-far] g[data-selected] :global(.react-flow__edge-path) {
-  stroke-dasharray: var(--far-dash, none) !important;
+  stroke-dasharray: none !important;
   /* The map's own scale takes the line down with the board, so the width is multiplied back to screen pixels. */
   stroke-width: calc(2px * var(--label-scale, 1)) !important;
 }

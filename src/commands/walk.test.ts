@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { allBoards, clone, refundBoard } from '../layer/testBoards'
-import { emptyLayer } from '../layer/model'
 import { currentTrail, neighbors, noteSelection, rememberStep, walkStep, type Trail } from './walk'
 
 /** A small board by hand: a feeds b and c, b feeds d, c feeds d, and d feeds nothing. */
@@ -16,15 +15,15 @@ function diamond(): Board {
 }
 
 const at = (id: string) => ({ type: 'component' as const, id })
-const to = (board: Board, selection: ReturnType<typeof at> | undefined, trail: Trail | undefined, move: Parameters<typeof walkStep>[4]) =>
-  walkStep(board, undefined, selection, trail, move)
+const to = (board: Board, selection: ReturnType<typeof at> | undefined, trail: Trail | undefined, move: Parameters<typeof walkStep>[3]) =>
+  walkStep(board, selection, trail, move)
 
 describe('walkStep', () => {
   it('follows the first line out or in, in the order the sidebar lists them', () => {
     const board = diamond()
     expect(to(board, at('a'), undefined, 'target')?.selection).toEqual(at('b'))
     expect(to(board, at('d'), undefined, 'source')?.selection).toEqual(at('b'))
-    expect(neighbors(board, undefined, 'a', 'out')).toEqual(['b', 'c'])
+    expect(neighbors(board, 'a', 'out')).toEqual(['b', 'c'])
   })
 
   it('has nowhere to go from a part with no line that way, or from a part on its own', () => {
@@ -67,39 +66,24 @@ describe('walkStep', () => {
 
   it('goes from a selected connection to the part at its end', () => {
     const board = diamond()
-    expect(walkStep(board, undefined, { type: 'relationship', id: 'ab' }, undefined, 'target')?.selection).toEqual(at('b'))
-    expect(walkStep(board, undefined, { type: 'relationship', id: 'ab' }, undefined, 'source')?.selection).toEqual(at('a'))
-    expect(walkStep(board, undefined, { type: 'relationship', id: 'ab' }, undefined, 'next')).toBeUndefined()
-  })
-
-  it('follows the end the user moved a connection to', () => {
-    const board = diamond()
-    const layer = clone(emptyLayer(board.id))
-    layer.reconnects.push({ id: 'edit-aaaaaa', relationshipId: 'ab', to: 'lone', createdAt: '2026-01-01T00:00:00.000Z' } as never)
-    expect(walkStep(board, layer, at('a'), undefined, 'target')?.selection).toEqual(at('lone'))
-  })
-
-  it('follows a link the user drew, to a new part too', () => {
-    const board = diamond()
-    const layer = clone(emptyLayer(board.id))
-    layer.links.push({ id: 'link-aaaaaa', from: 'd', to: 'a', label: '', createdAt: '2026-01-01T00:00:00.000Z' } as never)
-    expect(walkStep(board, layer, at('d'), undefined, 'target')?.selection).toEqual(at('a'))
-    expect(walkStep(board, layer, { type: 'link', id: 'link-aaaaaa' }, undefined, 'source')?.selection).toEqual(at('d'))
+    expect(walkStep(board, { type: 'relationship', id: 'ab' }, undefined, 'target')?.selection).toEqual(at('b'))
+    expect(walkStep(board, { type: 'relationship', id: 'ab' }, undefined, 'source')?.selection).toEqual(at('a'))
+    expect(walkStep(board, { type: 'relationship', id: 'ab' }, undefined, 'next')).toBeUndefined()
   })
 
   it('does nothing for the board, a drawing, or a part that is gone', () => {
     const board = diamond()
-    expect(walkStep(board, undefined, { type: 'board' }, undefined, 'target')).toBeUndefined()
-    expect(walkStep(board, undefined, { type: 'mark', id: 'mark-aaaaaa' }, undefined, 'target')).toBeUndefined()
-    expect(walkStep(board, undefined, at('gone'), undefined, 'target')).toBeUndefined()
-    expect(walkStep(board, undefined, undefined, undefined, 'target')).toBeUndefined()
+    expect(walkStep(board, { type: 'board' }, undefined, 'target')).toBeUndefined()
+    expect(walkStep(board, { type: 'mark', id: 'mark-aaaaaa' }, undefined, 'target')).toBeUndefined()
+    expect(walkStep(board, at('gone'), undefined, 'target')).toBeUndefined()
+    expect(walkStep(board, undefined, undefined, 'target')).toBeUndefined()
   })
 
   it('never steps onto the part it is on, and never to a part that is not there', () => {
     for (const board of allBoards()) {
       for (const part of board.components) {
         for (const move of ['target', 'source', 'next', 'previous'] as const) {
-          const step = walkStep(board, undefined, at(part.id), undefined, move)
+          const step = walkStep(board, at(part.id), undefined, move)
           if (step) {
             expect(step.selection).not.toEqual(at(part.id))
             expect(board.components.some((c) => c.id === (step.selection as { id: string }).id)).toBe(true)
@@ -113,7 +97,7 @@ describe('walkStep', () => {
 describe('the trail', () => {
   it('is kept for the step that made it, and cleared by any other change of selection', () => {
     const board = diamond()
-    const step = walkStep(board, undefined, at('a'), undefined, 'target')!
+    const step = walkStep(board, at('a'), undefined, 'target')!
     rememberStep(step)
     noteSelection(step.selection)
     expect(currentTrail()).toEqual(step.trail)
@@ -123,7 +107,7 @@ describe('the trail', () => {
 
   it('does not survive a click on another part and back to the same one', () => {
     const board = diamond()
-    const step = walkStep(board, undefined, at('a'), undefined, 'target')!
+    const step = walkStep(board, at('a'), undefined, 'target')!
     rememberStep(step)
     noteSelection(step.selection)
     noteSelection(at('d'))

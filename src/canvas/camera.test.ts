@@ -45,7 +45,7 @@ describe('zoom limits', () => {
     ])
   })
 
-  it('counts cards, group areas, marks, and proposed parts in the content', () => {
+  it('counts cards, group areas, and marks in the content', () => {
     const bounds = contentBounds(
       [{ x: 0, y: 0, width: 100, height: 100 }],
       [{ x: -20, y: -40, width: 140, height: 160 }],
@@ -60,9 +60,8 @@ describe('zoom limits', () => {
           ],
         },
       ],
-      [{ id: 'part-aaaaaa', label: 'New', summary: '', x: -300, y: 0, width: 200, height: 100, createdAt: '2026-11-14T00:00:00Z' }],
     )
-    expect(bounds).toEqual({ x: -300, y: -40, width: 820, height: 440 })
+    expect(bounds).toEqual({ x: -20, y: -40, width: 540, height: 440 })
   })
 })
 
@@ -71,7 +70,7 @@ describe('far-view routes in the fit', () => {
   const route = { x: 780, y: -40, width: 500, height: 700 }
 
   it('counts the routes of the far view in the content', () => {
-    expect(contentBounds(cards, [], [], [], [route])).toEqual({ x: 0, y: -40, width: 1280, height: 700 })
+    expect(contentBounds(cards, [], [], [route])).toEqual({ x: 0, y: -40, width: 1280, height: 700 })
   })
 
   it('adds the routes to the box when the fit lands in the far view', () => {
@@ -181,7 +180,7 @@ describe('opening a board with many parts', () => {
 
   it('frames the box it is given, not a far mark in the limits', () => {
     const parts = { x: 0, y: 0, width: 2000, height: 1000 }
-    const far = contentBounds([parts], [], [{ kind: 'sticky', x: -9000, y: 0, width: 100, height: 100 } as never])
+    const far = contentBounds([parts], [], [{ kind: 'ellipse', x: -9000, y: 0, width: 100, height: 100 } as never])
     const view = frameViewport(zoomLimits(far, map), { ...map, top: 0 }, { readable: true, box: parts })
     // The parts, not the empty space toward the far mark, are in the middle of the view.
     const middle = (map.width / 2 - view.x) / view.zoom

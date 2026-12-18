@@ -1,8 +1,7 @@
 import type { Board } from '../board/schema'
-import type { Point } from '../layout/geometry'
-import { addLink, addMark, addNote, addProposal, moveCards, reconnect } from '../layer/edits'
+import { pointAlong, type Point } from '../layout/geometry'
+import { addMark, addNote, moveCards } from '../layer/edits'
 import { emptyLayer, type Layer, type Mark } from '../layer/model'
-import { pointAlong } from '../whiteboard/nearLine'
 import { must } from '../util/must.ts'
 import { mapSceneOf } from './build'
 
@@ -10,9 +9,9 @@ const at = new Date('2026-05-01T10:00:00.000Z')
 const iso = at.toISOString()
 
 /**
- * A layer with every kind of thing the user can add: notes on the board, a part and a connection, drawings that circle,
- * cross and follow parts and lines, arrows with each kind of end, a sticky and a text, a new part with a link, a link
- * between two parts, a moved end, and one card moved. Marks sit where the solved map draws the cards and lines.
+ * A layer with every kind of thing the user can add: notes on the board, a part and connections, drawings and circles that
+ * go around, cross and follow parts and lines, one on empty map, and one card moved. Marks sit where the
+ * solved map draws the cards and lines.
  */
 export function markedLayer(board: Board): Layer {
   const [a, b, c] = board.components
@@ -61,6 +60,18 @@ export function markedLayer(board: Board): Layer {
     at,
     'note-line01',
   )
+  // What a moved connection end of an older version becomes: a note on that connection, under the ID it had.
+  layer = addNote(
+    layer,
+    board,
+    {
+      kind: 'note',
+      text: `Move the end of this connection from ${must(board.components.find((x) => x.id === other.to)).label} to ${a.label}.`,
+      target: { type: 'relationship', id: other.id },
+    },
+    at,
+    'edit-moved01',
+  )
 
   const marks: Mark[] = [
     {
@@ -74,9 +85,9 @@ export function markedLayer(board: Board): Layer {
       note: 'This one.',
     },
     {
-      id: 'mark-box001',
+      id: 'mark-ring02',
       createdAt: iso,
-      kind: 'rect',
+      kind: 'ellipse',
       x: Math.min(rb.x, rc.x) - 10,
       y: Math.min(rb.y, rc.y) - 10,
       width: Math.abs(rb.x - rc.x) + rb.width + 20,
@@ -102,72 +113,25 @@ export function markedLayer(board: Board): Layer {
       ],
     },
     {
-      id: 'mark-arrw01',
+      id: 'mark-ring03',
       createdAt: iso,
-      kind: 'arrow',
-      from: { type: 'point', x: rb.x + 5, y: rb.y + 5 },
-      to: { type: 'relationship', id: rel.id, t: 0.4 },
-    },
-    {
-      id: 'mark-arrw02',
-      createdAt: iso,
-      kind: 'arrow',
-      from: { type: 'part', id: c.id },
-      to: { type: 'point', x: -4000, y: -4000 },
-    },
-    {
-      id: 'mark-arrw03',
-      createdAt: iso,
-      kind: 'arrow',
-      from: { type: 'point', x: on(other.id, 0.25).x, y: on(other.id, 0.25).y },
-      to: { type: 'point', x: rc.x + 3, y: rc.y + 3 },
-    },
-    {
-      id: 'mark-arrw04',
-      createdAt: iso,
-      kind: 'arrow',
+      kind: 'ellipse',
       note: 'Nothing here.',
-      from: { type: 'point', x: -4000, y: -4000 },
-      to: { type: 'point', x: -3900, y: -4000 },
+      x: -4000,
+      y: -4000,
+      width: 160,
+      height: 96,
     },
     {
-      id: 'mark-stky01',
+      id: 'mark-ring04',
       createdAt: iso,
-      kind: 'sticky',
-      x: rc.x + 10,
-      y: rc.y + 10,
-      width: 120,
-      height: 90,
-      text: 'Check this.',
-    },
-    {
-      id: 'mark-text01',
-      createdAt: iso,
-      kind: 'text',
-      x: rb.x - 5,
-      y: rb.y - 5,
-      width: 80,
-      height: 24,
-      text: 'Here',
+      kind: 'ellipse',
+      x: -5000,
+      y: -5000,
+      width: 160,
+      height: 96,
     },
   ]
   for (const m of marks) layer = addMark(layer, m)
-
-  layer = addProposal(layer, {
-    id: 'part-audit1',
-    label: 'Audit log',
-    summary: 'Keeps every send.',
-    x: rb.x + rb.width + 12,
-    y: rb.y,
-    width: 260,
-    height: 150,
-    createdAt: iso,
-  })
-  const moved = reconnect(layer, board, { relationshipId: rel.id, end: 'to', part: 'part-audit1' }, at, 'edit-moved1')
-  if (!moved.ok) throw new Error('reconnect')
-  const linked = addLink(moved.layer, board, { from: c.id, to: 'part-audit1', label: 'writes' }, at, 'link-aaaaa1')
-  if (!linked.ok) throw new Error('link')
-  const second = addLink(linked.layer, board, { from: a.id, to: c.id, label: 'should call' }, at, 'link-aaaaa2')
-  if (!second.ok) throw new Error('link')
-  return second.layer
+  return layer
 }

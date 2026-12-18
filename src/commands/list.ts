@@ -20,14 +20,12 @@ import {
   LayoutGrid,
   LayoutList,
   ListFilter,
-  Link2,
   Map as MapIcon,
   Maximize,
   Minus,
   Monitor,
   Moon,
   MousePointer2,
-  MoveUpRight,
   PanelRight,
   Pen,
   Percent,
@@ -38,12 +36,9 @@ import {
   Search,
   Send,
   Spline,
-  Square,
-  SquarePlus,
   StickyNote,
   Sun,
   Trash2,
-  Type,
   Undo2,
   X,
 } from 'lucide-react'
@@ -71,16 +66,16 @@ import type { Command, CommandContext } from './types'
 
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
 /** A part or a line is selected, so it has a name and a place on the map. */
-const onTrail = (c: CommandContext) => c.state.board !== undefined && trailOf(c.state.board, c.state.layer, c.state.selection) !== undefined
+const onTrail = (c: CommandContext) => c.state.board !== undefined && trailOf(c.state.board, c.state.selection) !== undefined
 const playing = (c: CommandContext) => c.state.walkthrough !== undefined
 /** The map is the view in front: the Overview page covers it and takes its own keys. */
 const onMap = (c: CommandContext) => c.ui.view === 'map'
 const selected = (c: CommandContext) => (c.state.selection && c.state.selection.type !== 'board' ? c.state.selection : undefined)
 
-/** Selected things the user made, which the user may delete. The agent's parts and connections are not among them. */
+/** A selected drawing, which is what the user may delete on the map. The agent's parts and connections are not. */
 const deletable = (c: CommandContext) => {
   const s = selected(c)
-  return s && (s.type === 'link' || s.type === 'mark' || s.type === 'proposal') ? s : undefined
+  return s?.type === 'mark' ? s : undefined
 }
 
 /** A selected mark, as the toast of its delete names it. */
@@ -88,9 +83,6 @@ const markDeleted = (c: CommandContext, id: string): Deleted | undefined => {
   const mark = c.state.layer?.marks.find((m) => m.id === id)
   return mark && { type: 'mark', kind: mark.kind }
 }
-
-/** Selections with no note field in the sidebar: a bundle, a link of the user, and a new part of the user. */
-const NO_NOTE_FIELD = new Set(['bundle', 'link', 'proposal'])
 
 /** The box around the selection on the map. */
 const selectionBox = (c: CommandContext) => {
@@ -102,7 +94,7 @@ const selectionBox = (c: CommandContext) => {
 function overviewRow(): Selection | undefined {
   const row = document.activeElement?.closest<HTMLElement>('[data-row][data-type]')
   const { type, id } = row?.dataset ?? {}
-  return id && (type === 'component' || type === 'proposal') ? { type, id } : undefined
+  return id && type === 'component' ? { type, id } : undefined
 }
 
 /** The answers that wait for a decision, or nothing when the layer has none. */
@@ -164,9 +156,9 @@ const walk = (move: Walk, id: string, label: string, icon: Command['icon'], key:
   keywords: ['walk', 'follow', ...keywords],
   visible: (c) => onMap(c) && !playing(c) && onTrail(c),
   // The key is always taken while a part or line is selected, so a step with nowhere to go never reaches the browser (Alt+arrow is Back and Forward on Windows and Linux). It does nothing, in silence.
-  available: (c) => !!c.state.board && walkStep(c.state.board, c.state.layer, c.state.selection, currentTrail(), move) !== undefined,
+  available: (c) => !!c.state.board && walkStep(c.state.board, c.state.selection, currentTrail(), move) !== undefined,
   run: (c) => {
-    const step = c.state.board && walkStep(c.state.board, c.state.layer, c.state.selection, currentTrail(), move)
+    const step = c.state.board && walkStep(c.state.board, c.state.selection, currentTrail(), move)
     if (!step) return
     rememberStep(step)
     c.dispatch({ type: 'select', selection: step.selection })
@@ -192,10 +184,7 @@ const tool = (id: Tool, label: string, icon: Command['icon'], key: string, keywo
   keywords: ['whiteboard', 'draw', ...keywords],
   visible: (c) => hasBoard(c) && !playing(c) && onMap(c),
   checked: (c) => c.ui.tool === id,
-  run: (c) => {
-    c.uiApi.setEditing(undefined)
-    c.uiApi.setTool(id)
-  },
+  run: (c) => c.uiApi.setTool(id),
 })
 
 /** The whiteboard tools, in tool bar order. */
@@ -203,12 +192,7 @@ export const TOOLS: readonly Command[] = [
   tool('select', 'Select', MousePointer2, 'V', ['move', 'pointer']),
   tool('hand', 'Hand', Hand, 'H', ['pan']),
   tool('pen', 'Pen', Pen, 'P', ['drawing', 'freehand']),
-  tool('rect', 'Rectangle', Square, 'R', ['shape', 'box']),
-  tool('ellipse', 'Ellipse', Circle, 'O', ['shape', 'circle']),
-  tool('arrow', 'Arrow', MoveUpRight, 'A', ['line', 'connector']),
-  tool('text', 'Text', Type, 'T', ['label', 'write']),
-  tool('sticky', 'Sticky note', StickyNote, 'S', ['note', 'post-it']),
-  tool('part', 'New part', SquarePlus, 'N', ['proposal', 'component', 'card']),
+  tool('circle', 'Circle', Circle, 'O', ['shape', 'ellipse']),
 ]
 
 /** Every command with a fixed name. Toolbar buttons, tooltips, the menu, and the keys all read this one list. */
@@ -375,10 +359,7 @@ export const COMMANDS: readonly Command[] = [
     sheet: false,
     unlisted: true,
     enabled: (c) => c.ui.tool !== 'select',
-    run: (c) => {
-      c.uiApi.setEditing(undefined)
-      c.uiApi.setTool('select')
-    },
+    run: (c) => c.uiApi.setTool('select'),
   },
   {
     // At mid width Escape closes the drawer first, and clears the selection on the next press. The drawer is the same on the Overview.
@@ -541,7 +522,7 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['question', 'comment'],
     visible: hasBoard,
     // On the Overview a note belongs to the part under focus, so the key needs a part row.
-    enabled: (c) => (onMap(c) && !NO_NOTE_FIELD.has(selected(c)?.type ?? '')) || overviewRow() !== undefined,
+    enabled: (c) => (onMap(c) && selected(c)?.type !== 'bundle') || overviewRow() !== undefined,
     run: (c) => {
       const row = c.ui.view === 'overview' ? overviewRow() : undefined
       if (row) {
@@ -558,22 +539,6 @@ export const COMMANDS: readonly Command[] = [
     },
   },
   {
-    id: 'link.add',
-    group: 'Selection',
-    label: 'Add link',
-    icon: Link2,
-    keys: ['L'],
-    visible: (c) => {
-      const s = selected(c)
-      return onMap(c) && (s?.type === 'component' || s?.type === 'proposal')
-    },
-    run: (c) => {
-      c.uiApi.setSidebarOpen(true)
-      c.uiApi.setTab('details')
-      c.uiApi.askLinkPicker()
-    },
-  },
-  {
     id: 'selection.overview',
     group: 'Selection',
     label: 'Show on Overview',
@@ -583,10 +548,9 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => {
       const { board, selection } = c.state
       if (!board || !selection || selection.type === 'board') return
-      if (selection.type === 'component' || selection.type === 'proposal') {
-        const group = selection.type === 'proposal' ? 'yours' : (board.components.find((p) => p.id === selection.id)?.group ?? 'other')
-        revealRow(board.id, `part:${selection.id}`, group)
-      } else if (selection.type === 'relationship' || selection.type === 'link') revealRow(board.id, `conn:${selection.id}`)
+      if (selection.type === 'component') {
+        revealRow(board.id, `part:${selection.id}`, board.components.find((p) => p.id === selection.id)?.group ?? 'other')
+      } else if (selection.type === 'relationship') revealRow(board.id, `conn:${selection.id}`)
       else if (selection.type === 'bundle') {
         // The Connections table, narrowed to the connections between the two ends.
         showPair(board.id, selection.a, selection.b)
@@ -602,7 +566,7 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['label', 'title'],
     visible: (c) => onMap(c) && !playing(c) && onTrail(c),
     run: (c) => {
-      const name = c.state.board && trailOf(c.state.board, c.state.layer, c.state.selection)?.last.label
+      const name = c.state.board && trailOf(c.state.board, c.state.selection)?.last.label
       if (name === undefined) return
       void copyText(name).then((ok) => (ok ? toast('Name copied') : toast.error('Could not copy the name')))
     },
@@ -622,11 +586,9 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => {
       const s = deletable(c)
       if (!s) return
-      const deleted: Deleted | undefined = s.type === 'mark' ? markDeleted(c, s.id) : s.type === 'link' ? { type: 'link' } : { type: 'proposal' }
+      const deleted = markDeleted(c, s.id)
       if (!deleted) return
-      if (s.type === 'link') c.dispatch({ type: 'linkDeleted', id: s.id })
-      else if (s.type === 'mark') c.dispatch({ type: 'markDeleted', id: s.id })
-      else c.dispatch({ type: 'proposalDeleted', id: s.id })
+      c.dispatch({ type: 'markDeleted', id: s.id })
       deletedToast(deletedMessage(deleted), c.dispatch)
     },
   },

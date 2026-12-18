@@ -67,7 +67,7 @@ describe('the solved map', () => {
         const at = rects[moved.id]
         if (at) after[moved.id] = { ...at, x: at.x + 70, y: at.y + 40 }
       }
-      const second = computeGeometry(board, after, [], first)
+      const second = computeGeometry(board, after, first)
       captured[name] = { solved: fingerprint(first), movedOnce: fingerprint(second), checked: short(checkLines(board, rects)) }
     }
     await expect(`${JSON.stringify(captured, null, 2)}\n`).toMatchFileSnapshot('./geometryIdentity.golden.json')

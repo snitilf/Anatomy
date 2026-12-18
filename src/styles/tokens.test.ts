@@ -51,15 +51,6 @@ function composite(top: Rgba, bottom: Rgba): Rgba {
   }
 }
 
-function mixSrgb(a: Rgba, b: Rgba, weightA: number): Rgba {
-  return {
-    r: a.r * weightA + b.r * (1 - weightA),
-    g: a.g * weightA + b.g * (1 - weightA),
-    b: a.b * weightA + b.b * (1 - weightA),
-    a: 1,
-  }
-}
-
 function srgbToLinear(channel: number): number {
   const s = channel / 255
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
@@ -456,7 +447,7 @@ describe('contrast matrix', () => {
     expect(failures).toEqual([])
   })
 
-  it('passes contrast for light UI graphics, button labels, and sticky notes', () => {
+  it('passes contrast for light UI graphics, and button labels', () => {
     const yoursInk = parseColor(token(light, '--yours-ink'))
     expect(contrastRatio(yoursInk, parseColor(token(light, '--panel')))).toBeGreaterThanOrEqual(3.5)
     expect(contrastRatio(yoursInk, parseColor(token(light, '--bg')))).toBeGreaterThanOrEqual(3.5)
@@ -468,17 +459,13 @@ describe('contrast matrix', () => {
     const onAccent = parseColor(token(light, '--on-accent'))
     expect(contrastRatio(onAccent, parseColor(token(light, '--accent-fill')))).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(onAccent, parseColor(token(light, '--danger-fill')))).toBeGreaterThanOrEqual(4.5)
-
-    const stickyMix = Number.parseFloat(token(light, '--sticky-mix')) / 100
-    const stickyBg = mixSrgb(yours, parseColor(token(light, '--raised')), stickyMix)
-    expect(contrastRatio(parseColor(token(light, '--fg')), stickyBg)).toBeGreaterThanOrEqual(4.5)
   })
 
   describe('faded line labels', () => {
     // A faded label keeps its cutout and steps back only by the color of its words: the label ink at `--faded-label`
     // over the cutout. The cutout is the map color with the group areas under the label painted again on it,
-    // so it is the ground, one group wash, or two overlapping ones. `--yours-text` fades the same way while a sidebar row is pointed at.
-    const inks = ['--fg-2', '--yours-text'] as const
+    // so it is the ground, one group wash, or two overlapping ones.
+    const inks = ['--fg-2'] as const
     const grounds = (block: Record<string, string>): Array<[string, Rgba]> => [['--bg', parseColor(token(block, '--bg'))], ...areas(block)]
 
     function faded(block: Record<string, string>, ink: string, under: Rgba): Rgba {
@@ -530,7 +517,6 @@ describe('contrast matrix', () => {
       }
       const emphasis = readFileSync(resolve(process.cwd(), 'src/canvas/emphasis.ts'), 'utf8')
       expect(emphasis).toContain('color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent);')
-      expect(emphasis).toContain('color: color-mix(in srgb, var(--yours-text) var(--faded-label), transparent);')
     })
   })
 
@@ -631,7 +617,6 @@ describe('grounds, wells, fields, and tracks', () => {
       ['src/inspector/view.module.css', '.input,'],
       ['src/inspector/notes.module.css', '.textarea {'],
       ['src/inspector/notes.module.css', '.compose {'],
-      ['src/inspector/Flow.module.css', '.input {'],
     ] as const
     const failures: string[] = []
     for (const [path, selector] of fields) {
@@ -676,13 +661,12 @@ describe('grounds, wells, fields, and tracks', () => {
   })
 
   it('marks the current item of a menu or tool bar with a fill that stays apart from the hover fill', () => {
-    // The arrow-key row, the picked item, the highlighted menu item, the tool in use, and the active Shape tool. A pointer hover is --hover; these stay.
+    // The arrow-key row, the picked item, the highlighted menu item, and the tool in use. A pointer hover is --hover; these stay.
     const current = [
       paintedWith('src/commands/CommandMenu.module.css', ".item[data-selected='true'] {", 'background'),
       paintedWith('src/inspector/Picker.module.css', ".item[data-selected='true'] {", 'background'),
       paintedWith('src/app/menu.module.css', '.item[data-highlighted] {', 'background'),
       paintedWith('src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {", 'background'),
-      paintedWith('src/whiteboard/Toolbar.module.css', '.split[data-active] {', 'background'),
     ]
     const failures: string[] = []
     for (const [theme, block] of themes) {
@@ -706,7 +690,6 @@ describe('grounds, wells, fields, and tracks', () => {
       ['src/inspector/Picker.module.css', ".item[data-selected='true'] {"],
       ['src/app/menu.module.css', '.item[data-highlighted] {'],
       ['src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {"],
-      ['src/whiteboard/Toolbar.module.css', '.split[data-active] {'],
     ] as const
     for (const [path, selector] of selected) {
       expect(paintedWith(path, selector, 'background'), `${path}: ${selector}`).toBe('--accent-tint')
@@ -744,7 +727,6 @@ describe('the map', () => {
     const edges = [
       paintedWith('src/canvas/CardNode.module.css', '.card[data-highlighted] {', 'border-color'),
       paintedWith('src/canvas/CardNode.module.css', '.card[data-selected] {', 'border-color'),
-      paintedWith('src/canvas/CardNode.module.css', '.yoursEdge[data-selected] rect,', 'stroke'),
       paintedWith('src/canvas/CardNode.module.css', ':global(.react-flow__node:focus-visible) .card {', 'border-color'),
       paintedWith('src/canvas/Canvas.module.css', '.canvas :global(.react-flow__edge:focus-visible .react-flow__edge-path) {', 'stroke'),
     ]
@@ -774,7 +756,7 @@ describe('the map', () => {
   })
 
   it("draws the user's marks (lines, arrowheads, edges, dots, drawings) at 3:1 on the card, the ground, and one or two group washes", () => {
-    // A share of amber mixed into a fill (a tile, a sticky note) is a fill, not a mark, and words have their own 4.5:1 tests.
+    // A share of amber mixed into a fill (a tile) is a fill, not a mark, and words have their own 4.5:1 tests.
     const marks = new Set<string>()
     for (const dir of ['src/canvas', 'src/whiteboard']) {
       for (const file of readdirSync(resolve(process.cwd(), dir))) {
@@ -799,22 +781,6 @@ describe('the map', () => {
       }
     }
     expect(failures).toEqual([])
-  })
-
-  it('reads the name on a far-view user-proposed tile at 4.5:1 in both themes', () => {
-    const css = readSource('src/canvas/CardNode.module.css')
-    const tileRule = css.slice(css.indexOf(':global([data-far]) .card[data-yours] {'))
-    const tileBody = tileRule.slice(tileRule.indexOf('{') + 1, tileRule.indexOf('}'))
-    const mix = tileBody.match(/background:\s*color-mix\(in srgb,\s*var\(--yours\)\s*(\d+)%,\s*var\(--bg\)\)/)
-    if (!mix?.[1]) throw new Error('Missing color-mix background on :global([data-far]) .card[data-yours]')
-    const share = Number(mix[1]) / 100
-    expect(css).not.toMatch(/:global\(\[data-far\]\)\s+\.card\[data-yours\]\s+\.tileName\b/)
-    const textToken = paintedWith('src/canvas/CardNode.module.css', ':global([data-far]) .tileName {', 'color')
-    expect(textToken).toBe('--fg')
-    for (const [theme, block] of themes) {
-      const tile = mixSrgb(parseColor(token(block, '--yours')), parseColor(token(block, '--bg')), share)
-      expect(contrastRatio(parseColor(token(block, textToken)), tile), `${theme} far [data-yours] tile`).toBeGreaterThanOrEqual(4.5)
-    }
   })
 })
 
@@ -1103,22 +1069,15 @@ describe('lit line ink', () => {
 
   it('never paints a lit line or the words of a lit line with the path color', () => {
     for (const file of edgeFiles) expect(readSource(file), file).not.toContain('var(--line-strong)')
-    for (const file of ['src/canvas/RelationshipEdge.tsx', 'src/canvas/ManualEdge.tsx']) {
-      const source = readSource(file)
-      expect(source, file).not.toContain("'var(--line-strong)'")
-    }
+    expect(readSource('src/canvas/RelationshipEdge.tsx')).not.toContain("'var(--line-strong)'")
   })
 
-  it('draws the words of a selected line in the text color, and the words of a line of the user in the color of the user', () => {
-    const file = 'src/canvas/RelationshipEdge.module.css'
-    expect(paintedWith(file, '.pill[data-selected] {', 'color')).toBe('--fg')
-    expect(paintedWith(file, '.pill.mine[data-selected] {', 'color')).toBe('--yours-text')
-    expect(paintedWith(file, '.pill[data-edited][data-selected] {', 'color')).toBe('--yours-text')
+  it('draws the words of a selected line in the text color', () => {
+    expect(paintedWith('src/canvas/RelationshipEdge.module.css', '.pill[data-selected] {', 'color')).toBe('--fg')
   })
 
   it('passes the ink of a line as a token name in the custom property --lit, never a hex or a style element per line', () => {
     expect(readSource('src/canvas/RelationshipEdge.tsx')).toContain("'--lit': data.lit")
-    expect(readSource('src/canvas/ManualEdge.tsx')).toContain("'--lit': 'var(--yours-ink)'")
     expect(readSource('src/canvas/buildGraph.ts')).not.toMatch(/lit = [^\n]*#[0-9a-f]{3,6}/i)
   })
 })
@@ -1269,7 +1228,6 @@ describe('the type and the shapes', () => {
     'src/canvas/CardNode.module.css: 18px',
     'src/canvas/CardNode.module.css: calc(17px * var(--title-scale, 1))',
     'src/canvas/RelationshipEdge.module.css: calc(16px * var(--label-scale, 1))',
-    'src/whiteboard/Editor.module.css: 18px !important',
   ]
 
   it('sets every font size from a type token, and a leading of its own only where it is named', () => {
@@ -1366,9 +1324,8 @@ describe('group marker', () => {
     }
   })
 
-  it("draws the edge of a tile with the outline of its area on the map, and the user's parts in the color of the user", () => {
+  it('draws the edge of a tile with the outline of its area on the map', () => {
     expect(sheet).toMatch(/\.ground\s*\{[^}]*stroke:\s*var\(--group-edge\)/)
-    expect(sheet).toMatch(/\[data-form='yours'\][^{]*\.ground\s*\{[^}]*stroke:\s*var\(--yours-ink\)/)
   })
 
   it('keeps its shape and its dash in forced colors, where no color is left to tell it apart', () => {

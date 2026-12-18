@@ -5,8 +5,7 @@ import { type BundleWords } from './bundleWords'
 import { middleOf, nearestBundle, visibleArrows, type Bundle } from './bundleRoutes'
 import { spotlight } from './emphasis'
 import { farLabelScale, nameLines } from './far'
-import { YOURS_DASH, YOURS_FAR_DASH } from './kinds'
-import { farNames, isMixed, placeCounts, tagRect, type FarName } from './farLabels'
+import { farNames, placeCounts, tagRect, type FarName } from './farLabels'
 import { declutterTags } from './tagDeclutter'
 import { clampTip, TIP_SETTLE } from './useTipClamp'
 import styles from './FarLayer.module.css'
@@ -255,30 +254,21 @@ export const FarLayer = memo(function FarLayer({
         })}
         {bundles.map((b) => {
           const at = placed.get(b.id)
-          const mine = b.mine || undefined
           const on = selected === b.id || undefined
           const say = said.get(b.id)
           const hint = b.count === 1 ? 'Open it.' : 'Show them.'
           const label = `${say?.spoken ?? ''}. ${hint}`
           const head = b.arrow
           return (
-            <div key={b.id} className={styles.unit} data-unit={b.id} data-mine={mine} data-on={on}>
+            <div key={b.id} className={styles.unit} data-unit={b.id} data-on={on}>
               <svg className={styles.lines} width="1" height="1" aria-hidden="true">
-                <path
-                  d={b.d}
-                  className={styles.bundle}
-                  data-bundle=""
-                  data-mine={mine}
-                  data-on={on}
-                  style={{ '--w': b.width, ...(mine ? { '--far-dash': YOURS_FAR_DASH } : {}) } as CSSProperties}
-                />
+                <path d={b.d} className={styles.bundle} data-bundle="" data-on={on} style={{ '--w': b.width } as CSSProperties} />
                 <path d={b.d} className={styles.hit} data-hit="" />
               </svg>
               {head && (
                 <div
                   className={styles.arrow}
                   data-bundle=""
-                  data-mine={mine}
                   data-on={on}
                   data-dropped={heads.has(b.id) ? undefined : ''}
                   aria-hidden="true"
@@ -290,22 +280,8 @@ export const FarLayer = memo(function FarLayer({
                 </div>
               )}
               {at ? (
-                <button
-                  type="button"
-                  className={styles.count}
-                  data-bundle=""
-                  data-mine={mine}
-                  data-on={on}
-                  aria-label={label}
-                  style={{ left: at.x, top: at.y }}
-                >
+                <button type="button" className={styles.count} data-bundle="" data-on={on} aria-label={label} style={{ left: at.x, top: at.y }}>
                   {b.count}
-                  {/* A bundle that holds a link of the user's among the agent's lines: one dash and dot of theirs under the count. */}
-                  {isMixed(b) && (
-                    <svg className={styles.yoursTick} width="13" height="4" viewBox="0 0 13 4" aria-hidden="true">
-                      <line x1="0.75" y1="2" x2="12.5" y2="2" strokeDasharray={YOURS_DASH} />
-                    </svg>
-                  )}
                 </button>
               ) : (
                 <button type="button" className={styles.reach} aria-label={label} style={{ left: middleOf(b.points).x, top: middleOf(b.points).y }} />

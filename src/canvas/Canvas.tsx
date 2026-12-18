@@ -1,14 +1,11 @@
 import {
   Background,
   BackgroundVariant,
-  ConnectionMode,
   ReactFlow,
   type EdgeChange,
-  type Connection,
   type NodeChange,
   type NodeTypes,
   type EdgeTypes,
-  type FinalConnectionState,
   type ReactFlowInstance,
   type Viewport,
   useReactFlow,
@@ -19,33 +16,25 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
 import { currentStep } from '../scenarios/step'
-import { toast } from 'sonner'
 import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { editsText } from '../commands/keys'
-import { CARD_MAX, CARD_MIN, CARD_SIZE, groupAreas, placeCards, snap, type CardPlacement } from '../layout/cards'
+import { CARD_MAX, CARD_MIN, groupAreas, placeCards, snap, type CardPlacement } from '../layout/cards'
 import type { Point, Rect, Size } from '../layout/geometry'
 import { settleMoves } from '../layout/groups'
 import { newId } from '../layer/edits'
 import type { Board } from '../board/schema'
-import type { Link, Mark, MarkEnd, Proposal, Reconnect } from '../layer/model'
-import { DrawSurface, ATTACH_PX, type Drawn } from '../whiteboard/DrawSurface'
-import { Editor, type Start, type Typed } from '../whiteboard/Editor'
-import { EndHandles, type EndHandle } from '../whiteboard/EndHandles'
-import { partUnder } from '../whiteboard/pointer'
-import { endDropAction, type Drop, type EndRef } from '../whiteboard/endDrop'
-import { arrowEnds, attachAt, markBounds, pointAlong, translateMark, type Scene } from '../whiteboard/geometry'
+import type { Mark } from '../layer/model'
+import { DrawSurface, type Drawn } from '../whiteboard/DrawSurface'
+import { markBounds, type Scene } from '../whiteboard/geometry'
 import { InkLayer } from '../whiteboard/InkLayer'
-import { ProposalNode, StickyNode, TextNode } from '../whiteboard/nodes'
-import { STICKY_MAX, STICKY_MIN, STICKY_SIZE } from '../whiteboard/sizes'
 import { Toolbar } from '../whiteboard/Toolbar'
 import { isDrawing, mapProps, ONE_USE_TOOLS } from '../whiteboard/tools'
 import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLines, type Event, type Interaction } from './interaction'
 import { onTextMeasured } from './textMeasure'
-import { assembleGraph, editedId, GraphCache, MANUAL_PREFIX, MARK_PREFIX, moveCard, type Geometry, type UserParts } from './buildGraph'
-import { MANUAL_LINE } from './kinds'
+import { assembleGraph, GraphCache, moveCard, type Geometry } from './buildGraph'
 import {
   boxInView,
   clampViewport,
@@ -82,7 +71,7 @@ import { bundleSelection } from '../app/state'
 import { onMid } from '../app/useMid'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
 import { bundleWords, type BundleWords } from './bundleWords'
-import { bundleGroups, linesOf } from './bundles'
+import { bundleGroups } from './bundles'
 import { useRouteBox } from './useRouteBox'
 import { sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
@@ -92,7 +81,6 @@ import { NO_MARKS, revisionMarkers } from './revisionMarkers'
 import styles from './Canvas.module.css'
 import { GroupNode } from './GroupNode'
 import { MapHint } from './MapHint'
-import { ManualEdge } from './ManualEdge'
 import { RelationshipEdge } from './RelationshipEdge'
 import { inView, SNAP_PX, SnapTargets } from './snap'
 import { SnapGuides, type GuideLines } from './SnapGuides'
@@ -104,11 +92,8 @@ const nodeTypes: NodeTypes = {
   card: CardNode,
   ghost: GhostNode,
   'group-area': GroupNode,
-  proposal: ProposalNode,
-  'mark-text': TextNode,
-  'mark-sticky': StickyNode,
 }
-const edgeTypes: EdgeTypes = { relationship: RelationshipEdge, 'manual-link': ManualEdge }
+const edgeTypes: EdgeTypes = { relationship: RelationshipEdge }
 const ARIA_LABELS = {
   'node.a11yDescription.keyboardDisabled': 'Press Enter to select this part. Then use the arrow keys to move it. Press Escape to clear the selection.',
   'node.a11yDescription.default': 'Press Enter to select this part. Press Escape to clear the selection.',
@@ -119,9 +104,6 @@ const ARIA_LABELS = {
 /** The map as it is drawn now. While a card moves, its lines are hidden. A full build follows the drop. */
 interface View {
   board: Board
-  links: readonly Link[] | undefined
-  proposals: readonly Proposal[] | undefined
-  reconnects: readonly Reconnect[] | undefined
   /** The stored positions and sizes this view was built from. */
   base: CardPlacement | undefined
   rects: Record<string, Rect>
@@ -132,33 +114,15 @@ interface View {
 
 const NO_PLACEMENT: CardPlacement = { positions: {}, sizes: {} }
 
-/** Where every card is: the board's parts as laid out, and the parts the user proposed, where the user put them. */
-function placeAll(board: Board, base: CardPlacement | undefined, proposals: readonly Proposal[] | undefined): Record<string, Rect> {
-  const rects = placeCards(board, base ?? NO_PLACEMENT)
-  for (const p of proposals ?? []) rects[p.id] = { x: p.x, y: p.y, width: p.width, height: p.height }
-  return rects
-}
-
-interface UserLines {
-  links: readonly Link[] | undefined
-  proposals: readonly Proposal[] | undefined
-  reconnects: readonly Reconnect[] | undefined
-}
+/** Where every card is: the board's parts as laid out. */
+const placeAll = (board: Board, base: CardPlacement | undefined): Record<string, Rect> => placeCards(board, base ?? NO_PLACEMENT)
 
 /** A build with no previous geometry, from the cards where they are now: nothing in motion or unsaved moves. */
-const rebuildFromRects = (v: View): View => fullView(v.board, v.base, v, v.rects, undefined, next(v.interaction, { type: 'rebuilt' }))
+const rebuildFromRects = (v: View): View => fullView(v.board, v.base, v.rects, undefined, next(v.interaction, { type: 'rebuilt' }))
 
-/** `previous` is the map of the same board and links. Lines that nothing has moved into keep their place. */
-function fullView(
-  board: Board,
-  base: CardPlacement | undefined,
-  user: UserLines,
-  rects = placeAll(board, base, user.proposals),
-  previous?: Geometry,
-  interaction: Interaction = IDLE,
-): View {
-  const { links, proposals, reconnects } = user
-  return { board, links, proposals, reconnects, base, rects, geometry: solve(board, rects, links, previous, reconnects), interaction }
+/** `previous` is the map of the same board. Lines that nothing has moved into keep their place. */
+function fullView(board: Board, base: CardPlacement | undefined, rects = placeAll(board, base), previous?: Geometry, interaction: Interaction = IDLE): View {
+  return { board, base, rects, geometry: solve(board, rects, previous), interaction }
 }
 
 /** The cheap update for one card that moved or changed size: its lines are hidden and its group area follows. */
@@ -170,9 +134,9 @@ function changed(view: View, id: string, rect: Rect, event: Event): View {
   return { ...view, rects, geometry: moveCard(view.board, view.geometry, rects, id), interaction: next(view.interaction, event) }
 }
 
-/** Only cards that were already there moved or changed size, and nothing else about the lines changed. */
-function movedOnly(view: View, rects: Record<string, Rect>, reconnects: View['reconnects']): boolean {
-  if (view.interaction.stale || reconnects !== view.reconnects) return false
+/** Only cards that were already there moved or changed size. */
+function movedOnly(view: View, rects: Record<string, Rect>): boolean {
+  if (view.interaction.stale) return false
   const ids = Object.keys(rects)
   return ids.length === Object.keys(view.rects).length && ids.every((id) => view.rects[id] !== undefined)
 }
@@ -181,14 +145,14 @@ function movedOnly(view: View, rects: Record<string, Rect>, reconnects: View['re
  * A resize or a drop that pushes other cards aside lands on the cheap path of a drag: the lines of every card that
  * changed are hidden, and the full build, which keeps the lines nothing touched, follows after the next paint.
  */
-function settling(view: View, base: CardPlacement | undefined, proposals: View['proposals'], rects: Record<string, Rect>): View {
+function settling(view: View, base: CardPlacement | undefined, rects: Record<string, Rect>): View {
   let geometry = view.geometry
   for (const [id, rect] of Object.entries(rects)) {
     const was = view.rects[id]
     if (was && was.x === rect.x && was.y === rect.y && was.width === rect.width && was.height === rect.height) continue
     geometry = moveCard(view.board, geometry, rects, id)
   }
-  return { ...view, base, proposals, rects, geometry, interaction: next(view.interaction, { type: 'external', change: 'moved' }) }
+  return { ...view, base, rects, geometry, interaction: next(view.interaction, { type: 'external', change: 'moved' }) }
 }
 
 /**
@@ -208,11 +172,10 @@ function keepMoving(view: View, rects: Record<string, Rect>): Record<string, Rec
 /** The map with the card in hand back where it was, or where another window put it meanwhile. */
 function putBack(view: View, { id, before }: Hold): View {
   const interaction = next(view.interaction, { type: 'escape' })
-  if (view.base === before.base && view.links === before.links && view.proposals === before.proposals && view.reconnects === before.reconnects)
-    return { ...view, rects: before.rects, geometry: before.geometry, interaction }
+  if (view.base === before.base) return { ...view, rects: before.rects, geometry: before.geometry, interaction }
   const home = before.rects[id]
   const was = { ...view, interaction, rects: home ? { ...view.rects, [id]: home } : view.rects }
-  return fullView(view.board, view.base, view, keepMoving(was, placeAll(view.board, view.base, view.proposals)), view.geometry, interaction)
+  return fullView(view.board, view.base, keepMoving(was, placeAll(view.board, view.base)), view.geometry, interaction)
 }
 
 /** How long one frame may spend on the build that follows a drop or a resize. */
@@ -228,9 +191,6 @@ function solveInSlices(view: View, reuse: boolean, bundles: boolean, done: (geom
     board: view.board,
     rects: view.rects,
     previous: reuse ? view.geometry : undefined,
-    links: view.links,
-    reconnects: view.reconnects,
-    proposals: view.proposals,
     bundles,
   })
   let frame = 0
@@ -301,25 +261,7 @@ const CROWDED_LINES = 20
 const CROWDED_RATIO = 1.5
 
 export function Canvas() {
-  const {
-    board,
-    positions,
-    sizes,
-    placed,
-    links,
-    notes,
-    answers,
-    kept,
-    sent,
-    marks,
-    proposals,
-    reconnects,
-    selection,
-    walkthrough,
-    changes,
-    previousBoard,
-    cameIn,
-  } = useAppStore(
+  const { board, positions, sizes, placed, notes, answers, kept, sent, marks, selection, walkthrough, changes, previousBoard, cameIn } = useAppStore(
     useShallow((s) => ({
       board: s.board,
       positions: s.layer?.positions,
@@ -327,14 +269,11 @@ export function Canvas() {
       placed: s.layer?.placed,
       changes: s.changes,
       previousBoard: s.previousBoard,
-      links: s.layer?.links,
       notes: s.layer?.notes,
       answers: s.layer?.answers,
       kept: s.layer?.kept,
       sent: s.layer?.sent,
       marks: s.layer?.marks,
-      proposals: s.layer?.proposals,
-      reconnects: s.layer?.reconnects,
       selection: s.selection,
       walkthrough: s.walkthrough,
       // The layer is what the work of another window made of it.
@@ -347,38 +286,30 @@ export function Canvas() {
   const uiApi = useUiApi()
   const chosenTool = useUi((u) => u.tool)
   const spaceHand = useUi((u) => u.spaceHand)
-  const editing = useUi((u) => u.editing)
   const tool = spaceHand ? 'hand' : chosenTool
-  const [view, setView] = useState<View | undefined>(() => (board ? fullView(board, stored, { links, proposals, reconnects }) : undefined))
-  // The map is rebuilt in full when the board or the links change. When positions, sizes, proposed parts, or moved
-  // connection ends change from outside the map, only the lines that changed are solved again.
+  const [view, setView] = useState<View | undefined>(() => (board ? fullView(board, stored) : undefined))
+  // The map is rebuilt in full when the board changes. When positions or sizes change from outside the map, only the
+  // lines that changed are solved again.
   // What the user is moving stays where it is when another window changes any of it.
   let shown = view
-  if (view && view.board === board && cameIn && isBusy(view.interaction) && view.links !== links) {
-    const rects = keepMoving(view, placeAll(board, stored, proposals))
-    shown = fullView(board, stored, { links, proposals, reconnects }, rects, view.geometry, next(view.interaction, { type: 'external', change: 'moved' }))
+  if (board && (!view || view.board !== board)) {
+    shown = fullView(board, stored)
     setView(shown)
-  } else if (board && (!view || view.board !== board || view.links !== links)) {
-    shown = fullView(board, stored, { links, proposals, reconnects })
-    setView(shown)
-  } else if (view && (stored !== view.base || proposals !== view.proposals || reconnects !== view.reconnects)) {
+  } else if (view && stored !== view.base) {
     const moving = cameIn && isBusy(view.interaction)
-    const laid = placeAll(view.board, stored, proposals)
+    const laid = placeAll(view.board, stored)
     const rects = moving ? keepMoving(view, laid) : laid
-    const user = { links: view.links, proposals, reconnects }
-    shown =
-      sameRects(rects, view.rects) && reconnects === view.reconnects
-        ? { ...view, base: stored, proposals, interaction: next(view.interaction, { type: 'external', change: 'same' }) }
-        : movedOnly(view, rects, reconnects)
-          ? settling(view, stored, proposals, rects)
-          : fullView(
-              view.board,
-              stored,
-              user,
-              rects,
-              reusesLines(view.interaction) ? view.geometry : undefined,
-              next(view.interaction, moving ? { type: 'external', change: 'moved' } : { type: 'rebuilt' }),
-            )
+    shown = sameRects(rects, view.rects)
+      ? { ...view, base: stored, interaction: next(view.interaction, { type: 'external', change: 'same' }) }
+      : movedOnly(view, rects)
+        ? settling(view, stored, rects)
+        : fullView(
+            view.board,
+            stored,
+            rects,
+            reusesLines(view.interaction) ? view.geometry : undefined,
+            next(view.interaction, moving ? { type: 'external', change: 'moved' } : { type: 'rebuilt' }),
+          )
     setView(shown)
   }
   // Text measured before its font faces loaded was sized with the fallback. When they are in, the map is built again, once.
@@ -613,16 +544,11 @@ export function Canvas() {
   const solved = shown?.geometry.solved
   // The lines of the far view run around the outside of the cards, so a fit that lands in the far view frames them too.
   // They are solved once for each layout and shared with the far layer below.
-  const bundlesFor = useCallback(
-    (rects: Readonly<Record<string, Rect>>): Bundle[] =>
-      board ? sharedBundles(board, rects, bundleGroups(board, links ?? [], reconnects ?? [], proposals ?? [])) : [],
-    [board, links, reconnects, proposals],
-  )
+  const bundlesFor = useCallback((rects: Readonly<Record<string, Rect>>): Bundle[] => (board ? sharedBundles(board, rects, bundleGroups(board)) : []), [board])
   const routesBox = useCallback(
     () =>
       solved
         ? contentBounds(
-            [],
             [],
             [],
             [],
@@ -642,13 +568,13 @@ export function Canvas() {
   // The ghosts of removed parts are on the map until the revision is marked seen, so a fit frames them too.
   const ghostRects = useMemo(() => revision.ghosts.map((g) => g.rect), [revision])
   const baseBounds = useMemo(
-    () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved)), marks, proposals) : undefined),
-    [board, solved, ghostRects, marks, proposals],
+    () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved)), marks) : undefined),
+    [board, solved, ghostRects, marks],
   )
   // The opening view frames the parts. A mark drawn far from them does not pull it off the board.
   const basePartsBounds = useMemo(
-    () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved)), [], proposals) : undefined),
-    [board, solved, ghostRects, proposals],
+    () => (board && solved ? contentBounds([...Object.values(solved), ...ghostRects], Object.values(groupAreas(board, solved))) : undefined),
+    [board, solved, ghostRects],
   )
   // A fitted view stays fitted while the reader leaves it alone: a new size of the map frames the whole board again.
   // Until the reader first presses, types, or scrolls, so does any other change, such as the hint coming in, or the
@@ -673,7 +599,7 @@ export function Canvas() {
     basePartsBoundsRef.current = basePartsBounds
     resolveNowRef.current = resolveNow
   })
-  // What arrow ends attach to, as drawn now. Filled in below, once the map is built.
+  // What drawings can touch, as drawn now, for the feedback. Filled in below, once the map is built.
   const sceneRef = useRef<Scene>({ rects: {}, lines: new Map() })
   // A reader who drags the map takes the camera over, so a glide in flight is going nowhere any more. The wheel and a
   // pinch move the camera themselves (`WheelZoom`), which ends the glide the same way.
@@ -884,19 +810,10 @@ export function Canvas() {
         if (s.type === 'bundle') return boundsOf([blockRect(shown, rectOf, s.a), blockRect(shown, rectOf, s.b)])
         if (s.type === 'relationship') {
           const r = shown.relationships.find((x) => x.id === s.id)
-          const moved = layer?.reconnects.find((x) => x.relationshipId === s.id)
-          return r && boundsOf([rectOf(moved?.from ?? r.from), rectOf(moved?.to ?? r.to)])
-        }
-        if (s.type === 'link') {
-          const l = layer?.links.find((x) => x.id === s.id)
-          return l && boundsOf([rectOf(l.from), rectOf(l.to)])
-        }
-        if (s.type === 'proposal') {
-          const p = layer?.proposals.find((x) => x.id === s.id)
-          return p && { x: p.x, y: p.y, width: p.width, height: p.height }
+          return r && boundsOf([rectOf(r.from), rectOf(r.to)])
         }
         const m = layer?.marks.find((x) => x.id === s.id)
-        return m && markBounds(m, sceneRef.current)
+        return m && markBounds(m)
       },
       scene: () => sceneRef.current,
     }
@@ -994,21 +911,8 @@ export function Canvas() {
     return counts
   }, [notes])
   const noteStates = useMemo(
-    () =>
-      board && notes && answers
-        ? partStates(board, { notes, answers, kept: kept ?? [], sent, proposals: proposals ?? [] })
-        : new Map<string, { state: ItemState; count: number }>(),
-    [board, notes, answers, kept, sent, proposals],
-  )
-  /** A text or sticky note being dragged or resized, until it is dropped. */
-  const [moving, setMoving] = useState<UserParts['moving']>(undefined)
-  const movingRef = useRef(moving)
-  useLayoutEffect(() => {
-    movingRef.current = moving
-  })
-  const user = useMemo<UserParts>(
-    () => ({ proposals: proposals ?? [], reconnects: reconnects ?? [], marks: marks ?? [], moving, editing: editing?.id }),
-    [proposals, reconnects, marks, moving, editing],
+    () => (board && notes && answers ? partStates(board, { notes, answers, kept: kept ?? [], sent }) : new Map<string, { state: ItemState; count: number }>()),
+    [board, notes, answers, kept, sent],
   )
   const held = interaction && heldOf(interaction)
   const rectsNow = shown?.rects
@@ -1029,32 +933,16 @@ export function Canvas() {
   const graph = useMemo(
     () =>
       board && rectsNow && geometryNow
-        ? assembleGraph(
-            board,
-            rectsNow,
-            geometryNow,
-            selection,
-            step?.lit,
-            links ?? [],
-            noteCounts,
-            cache,
-            held,
-            pushed,
-            user,
-            far,
-            noteStates,
-            revision,
-            arriving,
-          )
+        ? assembleGraph(board, rectsNow, geometryNow, selection, step?.lit, noteCounts, cache, held, pushed, far, noteStates, revision, arriving)
         : undefined,
-    [board, rectsNow, geometryNow, held, selection, step, links, noteCounts, noteStates, cache, pushed, user, far, revision, arriving],
+    [board, rectsNow, geometryNow, held, selection, step, noteCounts, noteStates, cache, pushed, far, revision, arriving],
   )
 
-  // What arrow ends attach to: every card, and every connection's drawn line, where the user's moved line wins.
+  // What drawings can touch: every card, and every connection's drawn line.
   const scene = useMemo<Scene>(() => {
     const lines = new Map<string, readonly Point[]>()
     for (const r of board?.relationships ?? []) {
-      const shape = geometryNow?.edges.get(editedId(r.id)) ?? geometryNow?.edges.get(r.id)
+      const shape = geometryNow?.edges.get(r.id)
       if (shape) lines.set(r.id, shape.points)
     }
     return { rects: rectsNow ?? {}, lines }
@@ -1062,20 +950,6 @@ export function Canvas() {
   useLayoutEffect(() => {
     sceneRef.current = scene
   })
-  // Arrows attached to the card in hand, or to a connection that is hidden with it, wait for the drop too.
-  const hiddenArrows = useMemo(() => {
-    const out = new Set<string>()
-    if (!geometryNow) return out
-    const hiddenLines = new Set<string>()
-    for (const r of board?.relationships ?? []) {
-      if (geometryNow.edges.get(r.id)?.cheap || geometryNow.edges.get(editedId(r.id))?.cheap) hiddenLines.add(r.id)
-    }
-    if (held === undefined && hiddenLines.size === 0) return out
-    const attached = (end: MarkEnd) => (end.type === 'part' && end.id === held) || (end.type === 'relationship' && hiddenLines.has(end.id))
-    for (const m of marks ?? []) if (m.kind === 'arrow' && (attached(m.from) || attached(m.to))) out.add(m.id)
-    return out
-  }, [geometryNow, held, board, marks])
-  const getScene = useCallback(() => sceneRef.current, [])
   // The bundled lines are solved once for each layout of the cards, and only while the far view shows. A card in hand
   // leaves the last ones where they are until the build that follows the drop.
   const solvedRects = geometryNow?.solved
@@ -1091,25 +965,21 @@ export function Canvas() {
   const selectedPart = selection?.type === 'component' ? selection.id : undefined
   // What the step lights: the parts it names and both ends of the connections it follows. The far layer and the card lighting agree on it.
   const stepParts = step?.lit
-  // The tiles whose name tag stays up in the far view: the selected part or proposed part, and every part a walkthrough step lights.
-  const selectedProposal = selection?.type === 'proposal' ? selection.id : undefined
+  // The tiles whose name tag stays up in the far view: the selected part, and every part a walkthrough step lights.
   const farLit = useMemo<FarLit[]>(
     () =>
       far && board && rectsNow
-        ? [...board.components, ...(proposals ?? [])].flatMap((c) => {
+        ? board.components.flatMap((c) => {
             const rect = rectsNow[c.id]
             const step = stepParts?.has(c.id) === true
-            const selected = c.id === selectedPart || c.id === selectedProposal
+            const selected = c.id === selectedPart
             // A selected tile shows its tag even where the step lights it, so the group names keep clear of it.
             return rect && (selected || step) ? [{ rect, label: c.label, step: step && !selected }] : []
           })
         : [],
-    [far, board, rectsNow, proposals, selectedPart, selectedProposal, stepParts],
+    [far, board, rectsNow, selectedPart, stepParts],
   )
-  const spotlit =
-    !step &&
-    held === undefined &&
-    (selection?.type === 'component' || selection?.type === 'relationship' || selection?.type === 'link' || selection?.type === 'bundle')
+  const spotlit = !step && held === undefined && (selection?.type === 'component' || selection?.type === 'relationship' || selection?.type === 'bundle')
   /** Frames a group, at a zoom where its cards show their text. */
   const pickGroup = useCallback(
     (id: string) => {
@@ -1126,16 +996,16 @@ export function Canvas() {
   /** The parts a selected bundle's connections touch, lifted like a spotlighted card. One rule, so the map does not render again. */
   const bundleLift = useMemo(() => {
     if (selection?.type !== 'bundle' || !board || step) return ''
-    const pair = bundleGroups(board, links ?? [], reconnects ?? [], proposals ?? []).find((p) => p.a === selection.a && p.b === selection.b)
+    const pair = bundleGroups(board).find((p) => p.a === selection.a && p.b === selection.b)
     const ids = new Set(pair?.connectionIds)
     const parts = new Set<string>()
-    for (const c of linesOf(board, links ?? [], reconnects ?? [])) if (ids.has(c.id)) parts.add(c.from).add(c.to)
+    for (const c of board.relationships) if (ids.has(c.id)) parts.add(c.from).add(c.to)
     return parts.size > 0 ? partRules([...parts]) : ''
-  }, [selection, board, links, reconnects, proposals, step])
+  }, [selection, board, step])
   /** How a bundle reads, for its tag and its button. */
   const describeBundle = useCallback(
-    (b: Bundle): BundleWords => (board ? bundleWords(board, proposals ?? [], b) : { first: '', second: '', way: 'both', title: '', tag: '', spoken: '' }),
-    [board, proposals],
+    (b: Bundle): BundleWords => (board ? bundleWords(board, b) : { first: '', second: '', way: 'both', title: '', tag: '', spoken: '' }),
+    [board],
   )
   // A walkthrough shows the map as it is.
   const activeTool = step ? 'select' : tool
@@ -1143,17 +1013,17 @@ export function Canvas() {
   const openBundle = useCallback(
     (b: Bundle) => {
       if (!board) return
-      const only = b.count === 1 ? linesOf(board, links ?? [], reconnects ?? []).find((c) => c.id === b.connectionIds[0]) : undefined
+      const only = b.count === 1 ? board.relationships.find((c) => c.id === b.connectionIds[0]) : undefined
       if (!only) {
         dispatch({ type: 'select', selection: bundleSelection(b.a, b.b) })
         return
       }
-      dispatch({ type: 'select', selection: { type: only.mine ? 'link' : 'relationship', id: only.id } })
+      dispatch({ type: 'select', selection: { type: 'relationship', id: only.id } })
       requestAnimationFrame(() => frameConnection(camera, camera.rectOf(only.from), camera.rectOf(only.to)))
     },
-    [board, links, reconnects, dispatch, camera],
+    [board, dispatch, camera],
   )
-  const lineCount = (board?.relationships.length ?? 0) + (links?.length ?? 0)
+  const lineCount = board?.relationships.length ?? 0
   const crowded = lineCount > CROWDED_LINES || (board !== undefined && lineCount > board.components.length * CROWDED_RATIO)
   const heldBackLabels = useMemo(() => {
     if (!geometryNow) return 0
@@ -1228,9 +1098,6 @@ export function Canvas() {
     if (step && chosenTool !== 'select') uiApi.setTool('select')
   }, [step, chosenTool, uiApi])
 
-  const [connecting, setConnecting] = useState(false)
-  const connectEndedAt = useRef(-Infinity)
-
   /** Picks a card up: remembers the map for Escape, and the other cards in view for the guides. */
   const pickUp = useCallback(
     (id: string, kind: Hold['kind']) => {
@@ -1261,46 +1128,10 @@ export function Canvas() {
     if (shown && hold.current && !shown.rects[hold.current.id]) letGo()
   }, [shown, letGo])
 
-  /** Text and sticky notes move and resize on their own: no lines, no guides, no push. One change on drop. */
-  const markNodeChange = useCallback(
-    (change: NodeChange) => {
-      if (!('id' in change)) return
-      const id = change.id.slice(MARK_PREFIX.length)
-      const mark = store.getState().layer?.marks.find((m) => m.id === id)
-      if (!mark || (mark.kind !== 'text' && mark.kind !== 'sticky')) return
-      if (change.type === 'select' && change.selected) {
-        if (!playing.current) {
-          selectQuietly('mark', id)
-          dispatch({ type: 'select', selection: { type: 'mark', id } })
-        }
-      } else if (change.type === 'position' && change.position && change.dragging) {
-        const { x, y } = change.position
-        setMoving((m) => ({ ...(m?.id === id ? m : {}), id, x: Math.round(x), y: Math.round(y) }))
-      } else if (change.type === 'dimensions' && change.dimensions && change.resizing !== undefined) {
-        if (change.resizing) {
-          const width = clampTo(Math.round(change.dimensions.width), STICKY_MIN.width, STICKY_MAX.width)
-          const height = clampTo(Math.round(change.dimensions.height), STICKY_MIN.height, STICKY_MAX.height)
-          setMoving((m) => ({ ...(m?.id === id ? m : { x: mark.x, y: mark.y }), id, width, height }))
-        } else {
-          const done = movingRef.current
-          setMoving(undefined)
-          if (done?.id === id && done.width !== undefined && done.height !== undefined) {
-            dispatch({ type: 'markChanged', id, mark: { ...mark, x: done.x, y: done.y, width: done.width, height: done.height } })
-          }
-        }
-      }
-    },
-    [dispatch, store],
-  )
-
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       for (const change of changes) {
         if (!('id' in change) || change.id.startsWith('group:')) continue
-        if (change.id.startsWith(MARK_PREFIX)) {
-          markNodeChange(change)
-          continue
-        }
         if (change.type === 'position' && change.position) {
           const { id, position } = change
           const held = hold.current
@@ -1351,22 +1182,16 @@ export function Canvas() {
           // While a walkthrough plays, picking up a card must not change what the panel shows. A click still does.
           if (playing.current) continue
           pickedOnMap.current = change.id
-          const proposal = store.getState().layer?.proposals.some((p) => p.id === change.id)
           // Picking a card up to drag it must not slide the drawer over it. A click opens the drawer (`onNodeClick`).
-          selectQuietly(proposal ? 'proposal' : 'component', change.id)
-          dispatch({ type: 'select', selection: { type: proposal ? 'proposal' : 'component', id: change.id } })
+          selectQuietly('component', change.id)
+          dispatch({ type: 'select', selection: { type: 'component', id: change.id } })
         }
       }
     },
-    [dispatch, pickUp, letGo, showPushed, store, markNodeChange],
+    [dispatch, pickUp, letGo, showPushed],
   )
 
-  const onDragStart = useCallback(
-    (_: unknown, node: { id: string }) => {
-      if (!node.id.startsWith(MARK_PREFIX)) pickUp(node.id, 'drag')
-    },
-    [pickUp],
-  )
+  const onDragStart = useCallback((_: unknown, node: { id: string }) => pickUp(node.id, 'drag'), [pickUp])
 
   /**
    * A press that moved a little is a click to the reader, but React Flow already took it for a drag and drops the click.
@@ -1385,24 +1210,6 @@ export function Canvas() {
 
   const onDragStop = useCallback(
     (event: unknown, node: { id: string }) => {
-      if (node.id.startsWith(MARK_PREFIX)) {
-        openIfClicked(event)
-        const done = movingRef.current
-        setMoving(undefined)
-        const id = node.id.slice(MARK_PREFIX.length)
-        const mark = store.getState().layer?.marks.find((m) => m.id === id)
-        if (done?.id === id && mark)
-          dispatch({
-            type: 'markChanged',
-            id,
-            mark: translateMark(
-              mark,
-              done.x - (mark.kind === 'stroke' || mark.kind === 'arrow' ? 0 : mark.x),
-              done.y - (mark.kind === 'stroke' || mark.kind === 'arrow' ? 0 : mark.y),
-            ),
-          })
-        return
-      }
       const held = letGo()
       // After the card is let go, so the view moves a card that sits under the drawer only once nothing is held.
       openIfClicked(event)
@@ -1418,7 +1225,7 @@ export function Canvas() {
       const next = flow ? viewportShowing(flow.getViewport(), camera.size(), rect) : undefined
       if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS, rect)
     },
-    [dispatch, letGo, showPushed, camera, store, openIfClicked],
+    [dispatch, letGo, showPushed, camera, openIfClicked],
   )
 
   // During a walkthrough a click on a part still opens it. Picking a part up does not.
@@ -1430,33 +1237,16 @@ export function Canvas() {
         if (farRef.current && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) < 5) pickGroup(node.id.slice('group:'.length))
         return
       }
-      // A click on a part or a mark opens the drawer, including the one that is selected already, whose selection does not change.
+      // A click on a part opens the drawer, including the one that is selected already, whose selection does not change.
       if (!playing.current && onMid()) {
         forgetOpener()
         uiApi.setSidebarOpen(true)
       }
-      if (!playing.current || node.id.startsWith(MARK_PREFIX)) return
+      if (!playing.current) return
       pickedOnMap.current = node.id
-      const proposal = store.getState().layer?.proposals.some((p) => p.id === node.id)
-      dispatch({ type: 'select', selection: { type: proposal ? 'proposal' : 'component', id: node.id } })
+      dispatch({ type: 'select', selection: { type: 'component', id: node.id } })
     },
-    [dispatch, store, pickGroup, uiApi],
-  )
-
-  // A double click on text, a sticky note, or a proposed part types in place.
-  const onNodeDoubleClick = useCallback(
-    (_: unknown, node: { id: string }) => {
-      if (playing.current) return
-      const layer = store.getState().layer
-      if (node.id.startsWith(MARK_PREFIX)) {
-        const mark = layer?.marks.find((m) => m.id === node.id.slice(MARK_PREFIX.length))
-        if (mark && (mark.kind === 'text' || mark.kind === 'sticky')) uiApi.setEditing({ kind: mark.kind, id: mark.id, x: mark.x, y: mark.y })
-        return
-      }
-      const proposal = layer?.proposals.find((p) => p.id === node.id)
-      if (proposal) uiApi.setEditing({ kind: 'part', id: proposal.id, x: proposal.x, y: proposal.y })
-    },
-    [store, uiApi],
+    [dispatch, pickGroup, uiApi],
   )
 
   // The card under the pointer brings its own lines forward and lets the rest step back. One style rule, no render.
@@ -1465,9 +1255,9 @@ export function Canvas() {
     if (!style || hold.current || node.id.startsWith('group:')) return
     const id = CSS.escape(node.id)
     if (farRef.current) {
-      // The far view: the lines are out of the picture, so only the part's own come in, solid (the user's links keep their dash and dot), and the bundles step back.
+      // The far view: the lines are out of the picture, so only the part's own come in, solid, and the bundles step back.
       style.textContent = `[data-hover-scope][data-far] g[data-ends~="${id}"] { opacity: 1 !important; --line-ink: var(--fg-2); }
-[data-hover-scope][data-far] g[data-ends~="${id}"] .react-flow__edge-path { stroke-dasharray: var(--far-dash, none) !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
+[data-hover-scope][data-far] g[data-ends~="${id}"] .react-flow__edge-path { stroke-dasharray: none !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
 [data-hover-scope] [data-bundle] { opacity: var(--spot-line); }`
       return
     }
@@ -1484,198 +1274,35 @@ export function Canvas() {
     (changes: EdgeChange[]) => {
       for (const change of changes) {
         if (change.type === 'select' && change.selected) {
-          dispatch({
-            type: 'select',
-            selection: change.id.startsWith(MANUAL_PREFIX)
-              ? { type: 'link', id: change.id.slice(MANUAL_PREFIX.length) }
-              : { type: 'relationship', id: change.id },
-          })
+          dispatch({ type: 'select', selection: { type: 'relationship', id: change.id } })
         }
       }
     },
     [dispatch],
   )
 
-  const addLink = useCallback(
-    (from: string, to: string) => {
-      const id = newId('link')
-      dispatch({ type: 'linkAdded', from, to, label: '', id, now: new Date() })
-      dispatch({ type: 'select', selection: { type: 'link', id } })
-      toast('Link added')
-    },
-    [dispatch],
-  )
-
-  // Dragging from one card's handle to another draws a link. It is always the user's own annotation.
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      if (!connection.source || !connection.target || connection.source === connection.target) return
-      addLink(connection.source, connection.target)
-    },
-    [addLink],
-  )
-
-  // A line dropped anywhere on another card joins the two, not only one dropped on a dot.
-  // A drop on empty space, or back on the first card, does nothing, and the click that follows keeps the selection.
-  const onConnectEnd = useCallback(
-    (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
-      setConnecting(false)
-      connectEndedAt.current = performance.now()
-      if (state.isValid) return
-      const from = state.fromNode?.id
-      if (!from) return
-      const point = 'changedTouches' in event ? event.changedTouches[0] : event
-      if (!point) return
-      const target = partUnder(point.clientX, point.clientY)
-      if (target && target !== from) addLink(from, target)
-    },
-    [addLink],
-  )
-
-  /** Something drawn: a line, a shape, or an arrow is saved at once; a click with a text tool starts typing there. */
+  /** Something drawn is saved at once. */
   const onDrawn = useCallback(
     (drawn: Drawn) => {
       const used = uiApi.store.getState().tool
-      if (drawn.mark) {
-        const id = newId('mark')
-        dispatch({ type: 'markAdded', mark: { ...drawn.mark, id, createdAt: new Date().toISOString() } as Mark })
-        // Every mark is selected once it is drawn, a pen stroke too, so the sidebar offers its note at once. The pen stays in hand.
-        selectQuietly('mark', id)
-        dispatch({ type: 'select', selection: { type: 'mark', id } })
-      } else if (drawn.place) {
-        const kind = used === 'text' ? 'text' : used === 'sticky' ? 'sticky' : 'part'
-        const size = kind === 'sticky' ? STICKY_SIZE : kind === 'part' ? CARD_SIZE : undefined
-        // A sticky note or a part is centered on the click. Text starts where the caret would be.
-        const x = Math.round(size ? drawn.place.x - size.width / 2 : drawn.place.x - 4)
-        const y = Math.round(size ? drawn.place.y - size.height / 2 : drawn.place.y - 11)
-        uiApi.setEditing({ kind, x, y })
-      }
+      const id = newId('mark')
+      dispatch({ type: 'markAdded', mark: { ...drawn, id, createdAt: new Date().toISOString() } })
+      // A drawing is selected once it is drawn, a pen stroke too, so the sidebar offers its note at once. The pen stays in hand.
+      selectQuietly('mark', id)
+      dispatch({ type: 'select', selection: { type: 'mark', id } })
       if (ONE_USE_TOOLS.has(used)) uiApi.setTool('select')
     },
     [dispatch, uiApi],
   )
 
-  /** What was typed in place is saved as one change. Nothing typed into a new one leaves nothing behind. */
-  const onTyped = useCallback(
-    ({ text, label, summary, size }: Typed, start: Start, keepTheirs: (start: string, present: string) => void) => {
-      const at = uiApi.store.getState().editing
-      uiApi.setEditing(undefined)
-      const layer = store.getState().layer
-      if (!at || !layer) return
-      const now = new Date().toISOString()
-      if (at.kind === 'part') {
-        // Only what was typed is written, so what another window wrote in the other field stays.
-        const change = { ...(label && label !== start.label?.trim() ? { label } : {}), ...(summary === (start.summary ?? '').trim() ? {} : { summary }) }
-        if (start.item) {
-          const existing = layer.proposals.find((p) => p.id === at.id)
-          if (Object.keys(change).length === 0) return
-          if (!existing) {
-            dispatch({ type: 'proposalAdded', proposal: { ...(start.item as Proposal), ...change } })
-            return
-          }
-          const fields = Object.keys(change) as (keyof typeof change)[]
-          const under = fields.find((f) => existing[f] !== start[f] && existing[f] !== change[f])
-          if (under) keepTheirs(start[under] ?? '', existing[under])
-          dispatch({ type: 'proposalChanged', id: existing.id, change })
-        } else if (label) {
-          const id = newId('part')
-          dispatch({ type: 'proposalAdded', proposal: { id, label, summary, x: at.x, y: at.y, ...CARD_SIZE, createdAt: now } })
-          selectQuietly('proposal', id)
-          dispatch({ type: 'select', selection: { type: 'proposal', id } })
-        }
-        return
-      }
-      if (text === (start.text ?? '').trim()) return
-      const existing = at.id ? layer.marks.find((m) => m.id === at.id) : undefined
-      if (existing && (existing.kind === 'text' || existing.kind === 'sticky')) {
-        if (text === existing.text) return
-        keepTheirs(start.text ?? '', existing.text)
-        if (existing.kind === 'text' && !text) dispatch({ type: 'markDeleted', id: existing.id })
-        else dispatch({ type: 'markChanged', id: existing.id, mark: { ...existing, text, ...(existing.kind === 'text' ? size : {}) } })
-        return
-      }
-      if (!text) return
-      if (start.item) {
-        dispatch({ type: 'markAdded', mark: { ...start.item, text } as Mark })
-        return
-      }
-      const id = newId('mark')
-      const box = at.kind === 'sticky' ? STICKY_SIZE : (size ?? { width: 120, height: 26 })
-      dispatch({ type: 'markAdded', mark: { id, createdAt: now, kind: at.kind, x: at.x, y: at.y, width: box.width, height: box.height, text } })
-      selectQuietly('mark', id)
-      dispatch({ type: 'select', selection: { type: 'mark', id } })
-    },
-    [dispatch, store, uiApi],
-  )
-
   const onInkSelect = useCallback((id: string) => dispatch({ type: 'select', selection: { type: 'mark', id } }), [dispatch])
   const onInkMoved = useCallback((id: string, mark: Mark) => dispatch({ type: 'markChanged', id, mark }), [dispatch])
 
-  /** A dragged end, let go: a connection or link end moves to another part, an arrow end attaches where it lands. */
-  const onEndDrop = useCallback(
-    (ref: EndRef, drop: Drop) => {
-      const { board: b, layer } = store.getState()
-      const zoom = flowRef.current?.getViewport().zoom ?? 1
-      if (!b || !layer) return
-      const action = endDropAction(ref, drop, { board: b, layer, scene: sceneRef.current, reach: ATTACH_PX / zoom }, { id: newId('edit'), now: new Date() })
-      if (action) dispatch(action)
-    },
-    [dispatch, store],
-  )
-  /** An arrow end snaps onto the connection it would attach to while it is dragged. */
-  const endTip = useCallback((ref: EndRef, at: Point, part: string | undefined): Point => {
-    if (ref.kind !== 'arrow' || part !== undefined) return at
-    const zoom = flowRef.current?.getViewport().zoom ?? 1
-    const end = attachAt(at, sceneRef.current, ATTACH_PX / zoom)
-    if (end.type !== 'relationship') return at
-    const line = sceneRef.current.lines.get(end.id)
-    return (line && pointAlong(line, end.t ?? 0.5)) ?? at
-  }, [])
-
   const onPaneClick = useCallback(() => {
-    if (performance.now() - connectEndedAt.current < PANE_CLICK_GUARD_MS) return
     dispatch({ type: 'select', selection: { type: 'board' } })
     // A click on the empty map puts the drawer away.
     if (onMid() && uiApi.store.getState().tool === 'select') uiApi.setSidebarOpen(false)
   }, [dispatch, uiApi])
-
-  const handles = useMemo<EndHandle[]>(() => {
-    if (activeTool !== 'select' || !selection || !geometryNow) return []
-    const pair = (kind: EndRef['kind'], id: string, a: Point | undefined, b: Point | undefined): EndHandle[] =>
-      a && b
-        ? [
-            { ref: { kind, id, end: 'from' }, at: a, fixed: b },
-            { ref: { kind, id, end: 'to' }, at: b, fixed: a },
-          ]
-        : []
-    if (selection.type === 'relationship' || selection.type === 'link') {
-      const key =
-        selection.type === 'link'
-          ? `${MANUAL_PREFIX}${selection.id}`
-          : geometryNow.edges.has(editedId(selection.id)) && reconnects?.some((r) => r.relationshipId === selection.id)
-            ? editedId(selection.id)
-            : selection.id
-      const points = geometryNow.edges.get(key)?.points
-      return points && points.length > 1 ? pair(selection.type, selection.id, points[0], points[points.length - 1]) : []
-    }
-    if (selection.type === 'mark') {
-      const mark = marks?.find((m) => m.id === selection.id)
-      const ends = mark?.kind === 'arrow' ? arrowEnds(mark, scene) : undefined
-      return ends ? pair('arrow', selection.id, ends.a, ends.b) : []
-    }
-    return []
-  }, [activeTool, selection, geometryNow, reconnects, marks, scene])
-
-  const editingItem = useMemo(() => {
-    if (!editing?.id) return undefined
-    const mark = marks?.find((m) => m.id === editing.id)
-    if (mark && (mark.kind === 'text' || mark.kind === 'sticky'))
-      return { initial: { text: mark.text, item: mark }, size: mark.kind === 'sticky' ? { width: mark.width, height: mark.height } : undefined }
-    const proposal = proposals?.find((p) => p.id === editing.id)
-    return proposal
-      ? { initial: { label: proposal.label, summary: proposal.summary, item: proposal }, size: { width: proposal.width, height: proposal.height } }
-      : undefined
-  }, [editing, marks, proposals])
 
   if (!board || !graph) return null
   const props = mapProps(activeTool)
@@ -1688,7 +1315,6 @@ export function Canvas() {
         // Escape never selects. React Flow takes it as a selection key on a focused card or connection, so it stops here.
         if (e.key === 'Escape' && e.target instanceof Element && e.target.closest('.react-flow__node, .react-flow__edge')) e.stopPropagation()
       }}
-      data-connecting={connecting || undefined}
       data-labels={quiet || far ? 'quiet' : undefined}
       data-detail={detail}
       data-far={far || undefined}
@@ -1723,7 +1349,6 @@ export function Canvas() {
           onNodeDragStart={onDragStart}
           onNodeDragStop={onDragStop}
           onNodeClick={onNodeClick}
-          onNodeDoubleClick={onNodeDoubleClick}
           onNodeMouseEnter={onNodeMouseEnter}
           onNodeMouseLeave={onNodeMouseLeave}
           autoPanOnNodeDrag={false}
@@ -1737,12 +1362,7 @@ export function Canvas() {
           minZoom={limits.minZoom}
           maxZoom={MAX_ZOOM}
           translateExtent={limits.extent}
-          nodesConnectable={props.nodesConnectable}
-          connectionMode={ConnectionMode.Loose}
-          connectionLineStyle={MANUAL_LINE}
-          onConnect={onConnect}
-          onConnectStart={() => setConnecting(true)}
-          onConnectEnd={onConnectEnd}
+          nodesConnectable={false}
           edgesFocusable={props.edgesFocusable && !far}
           nodesFocusable={props.nodesFocusable && !far}
           deleteKeyCode={null}
@@ -1780,25 +1400,12 @@ export function Canvas() {
           <SnapGuides ref={guides} />
           <InkLayer
             marks={marks ?? []}
-            scene={scene}
             selected={selection?.type === 'mark' ? selection.id : undefined}
             interactive={activeTool === 'select'}
             onSelect={onInkSelect}
             onMoved={onInkMoved}
-            hidden={hiddenArrows}
-          >
-            {handles.length > 0 && <EndHandles handles={handles} onDrop={onEndDrop} tip={endTip} />}
-          </InkLayer>
-          {isDrawing(activeTool) && <DrawSurface tool={activeTool} scene={getScene} onDrawn={onDrawn} />}
-          {editing && (!editing.id || editingItem) && (
-            <Editor
-              key={`${editing.kind}:${editing.id ?? `${editing.x},${editing.y}`}`}
-              editing={editing}
-              initial={editingItem?.initial ?? {}}
-              size={editingItem?.size}
-              onDone={onTyped}
-            />
-          )}
+          ></InkLayer>
+          {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
           {!step && <Toolbar />}
           <SpaceHand />
           <ZoomBar />
@@ -1864,9 +1471,6 @@ function FlowHandle({ onFlow }: { onFlow: (flow: ReactFlowInstance) => void }) {
   useLayoutEffect(() => onFlow(flow), [flow, onFlow])
   return null
 }
-
-/** The click that ends a connection drag arrives within a frame or two of the drop. */
-const PANE_CLICK_GUARD_MS = 150
 
 function cancelTimer(id: number): () => void {
   return () => window.clearTimeout(id)

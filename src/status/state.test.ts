@@ -52,11 +52,6 @@ describe('item state', () => {
     expect(itemState(board, layerWith([gone], { answers: answers(gone.id) }), { type: 'note', item: gone })).toBe('relinking')
   })
 
-  it('flags a link whose part left the board', () => {
-    const link = { id: 'link-aaaaaa', from: part.id, to: 'gone-part', label: '', createdAt: at }
-    expect(itemState(board, layerWith([], { links: [link] }), { type: 'link', item: link })).toBe('relinking')
-  })
-
   it('names the winning state of a part from its notes', () => {
     expect(topState(['sent', 'unsent'])).toBe('unsent')
     expect(topState(['outdated', 'answered'])).toBe('answered')

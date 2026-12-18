@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Selection } from '../app/state'
 import type { BoardDiff } from '../layer/diff'
-import { userItemsOf, type ArchiveEntry, type UserItem, type Layer, type Link, type Note } from '../layer/model'
+import { userItemsOf, type ArchiveEntry, type UserItem, type Layer, type Note } from '../layer/model'
 import { summarizeLayer } from '../layer/status'
 import { must } from '../util/must.ts'
 
@@ -18,8 +18,6 @@ export function selectionOf(entry: UserItem): Selection {
   switch (entry.type) {
     case 'note':
       return entry.item.target.type === 'board' ? { type: 'board' } : { type: entry.item.target.type, id: entry.item.target.id }
-    case 'reconnect':
-      return { type: 'relationship', id: entry.item.relationshipId }
     default:
       return { type: entry.type, id: entry.item.id }
   }
@@ -49,16 +47,15 @@ export interface ReviewGroups {
   pending: UserItem[]
   outdated: Note[]
   needsRelinking: Note[]
-  brokenLinks: Link[]
 }
 
 /** The groups of the Review tab. An item whose answer waits is listed only under Answers, so it is counted and decided once. */
 export function reviewGroups(board: Board, layer: Layer): ReviewGroups {
   const pending = pendingAnswers(layer)
   const waiting = new Set(pending.map((e) => e.item.id))
-  const { outdated, needsRelinking, brokenLinks } = summarizeLayer(board, layer)
+  const { outdated, needsRelinking } = summarizeLayer(board, layer)
   const own = <T extends { id: string }>(list: T[]) => list.filter((x) => !waiting.has(x.id))
-  return { pending, outdated: own(outdated), needsRelinking: own(needsRelinking), brokenLinks: own(brokenLinks) }
+  return { pending, outdated: own(outdated), needsRelinking: own(needsRelinking) }
 }
 
 /** How many entries each group of the Review tab holds. */
@@ -90,7 +87,7 @@ export function reviewCounts(board: Board | undefined, layer: Layer | undefined,
   const adopted = adoptedNow(board, layer).length
   const answers = open + adopted
   const archive = layer.archive.length - adopted
-  const relinking = groups.needsRelinking.length + groups.brokenLinks.length
+  const relinking = groups.needsRelinking.length
   const outdated = groups.outdated.length
   const changed = changes ? changeCount(changes) : 0
   return {

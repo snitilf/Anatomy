@@ -331,6 +331,14 @@ describe('watchLayer', () => {
     return { folder, state, onLayer, onGone, stop, texts: () => onLayer.mock.calls.map(([f]) => f.layer.notes.map((n) => n.text)) }
   }
 
+  it('leaves a file of an older version to the save, which keeps it first', async () => {
+    const t = await watched()
+    await t.folder.write(FILES.layer, JSON.stringify({ ...layerWith('v1', 'theirs'), schemaVersion: 2, links: [], proposals: [] }))
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(t.onLayer).not.toHaveBeenCalled()
+    t.stop()
+  })
+
   it('hands over an outside change once, after two quiet looks', async () => {
     const t = await watched()
     await t.folder.write(FILES.layer, serializeLayer(layerWith('v1', 'theirs')))

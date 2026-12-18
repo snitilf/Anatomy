@@ -6,7 +6,8 @@ import { makeExport, serializeExport } from '../layer/files'
 import { emptyLayer, hasUserWork, type Layer } from '../layer/model'
 import { share } from '../layer/share'
 import { diffBoards } from '../layer/diff'
-import { readLayer } from '../layer/upgrade'
+import { connectionLines } from '../feedback/build'
+import { provideConnectionLines, readLayer, upgradeNotice } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
 import { detectFolderAccess, FILES, FileTooLargeError, type CopyFile, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
 import type { BridgeEvents } from '../workspace/bridge'
@@ -99,7 +100,10 @@ function bridgeNews(): BridgeEvents & { listen: (to: BridgeEvents) => () => void
   }
 }
 
-type Stored = { ok: true; board: Board; layer: Layer | undefined; warnings: BoardProblem[]; layerProblem: boolean } | { ok: false }
+type Stored = { ok: true; board: Board; layer: Layer | undefined; warnings: BoardProblem[]; layerProblem: boolean; upgraded?: string } | { ok: false }
+
+// An arrow of an older layer ends on the line the map draws, which the layer cannot work out by itself.
+provideConnectionLines(connectionLines)
 
 /** Stored data is untrusted. It is checked here before the app uses any of it. */
 function checkStored(raw: { board: unknown; layer: unknown } | undefined): Stored {
@@ -108,12 +112,15 @@ function checkStored(raw: { board: unknown; layer: unknown } | undefined): Store
   if (!parsed.ok) return { ok: false }
   let layer: Layer | undefined
   let layerProblem = false
+  let upgraded: string | undefined
   if (raw.layer !== undefined) {
     const result = readLayer(raw.layer, parsed.board)
-    if (result.ok && result.layer.boardId === parsed.board.id) layer = result.layer
-    else layerProblem = true
+    if (result.ok && result.layer.boardId === parsed.board.id) {
+      layer = result.layer
+      upgraded = result.upgraded && upgradeNotice(result.upgraded, 'The old version is kept in this browser.')
+    } else layerProblem = true
   }
-  return { ok: true, board: parsed.board, layer, warnings: parsed.warnings, layerProblem }
+  return { ok: true, board: parsed.board, layer, warnings: parsed.warnings, layerProblem, ...(upgraded ? { upgraded } : {}) }
 }
 
 function stamp(date: Date): string {
@@ -531,11 +538,13 @@ export function WorkspaceProvider({
       go()
       if (options.quiet) leaveFolder()
       else leaveTab()
-      // The stored board is already saved. Only the choice of what was opened last is new.
-      markPersisted({ sink: BROWSER, board: stored.board, json: JSON.stringify(layer) })
+      // The stored board is already saved. Only the choice of what was opened last is new, and a layer that was upgraded,
+      // which is saved at once so it is told of once.
+      markPersisted({ sink: BROWSER, board: stored.board, json: stored.upgraded ? '' : JSON.stringify(layer) })
       setOrigin(isExampleBoard(stored.board.id) ? 'example' : 'file')
       void store.setLastOpened({ mode: 'file', boardId: stored.board.id }).catch(() => {})
-      dispatch({ type: 'boardOpened', board: stored.board, layer, warnings: stored.warnings, now: new Date() })
+      const warnings = stored.upgraded ? [...stored.warnings, { path: '', message: stored.upgraded }] : stored.warnings
+      dispatch({ type: 'boardOpened', board: stored.board, layer, warnings, now: new Date() })
     },
     [dispatch, leaveFolder, leaveOpen, leaveTab, markPersisted, notice],
   )
@@ -1081,9 +1090,10 @@ export function WorkspaceProvider({
         } while (!clear())
         if (kept?.raw !== undefined && !kept.stored.ok) notice(`What this browser had saved for "${id}" could not be read, so it opened without it.`)
         take(kept?.stored.ok ? kept.stored : undefined)
+        if (kept?.stored.ok && kept.stored.upgraded) alsoNotice(kept.stored.upgraded)
       })()
     },
-    [appStore, dispatch, leaveOpen, leaveTab, notice],
+    [alsoNotice, appStore, dispatch, leaveOpen, leaveTab, notice],
   )
 
   const openSaved = useCallback((id: string) => void openStored(id), [openStored])
