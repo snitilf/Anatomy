@@ -1233,19 +1233,16 @@ test.describe('the Overview page layout', () => {
         return {
           id: row.getAttribute('data-row')!,
           name: left('[data-name]'),
-          lesson: left('[data-signal="lesson"]'),
           open: left('[data-signal="open"]'),
           yours: left('[data-signal="yours"]'),
         }
       }),
     )
-    for (const key of ['name', 'lesson', 'open'] as const) {
+    for (const key of ['name', 'open'] as const) {
       const xs = m.map((r) => r[key]).filter((x): x is number => x !== undefined)
       expect(xs.length, `rows have the ${key} column`).toBeGreaterThan(0)
       expect(new Set(xs.map(Math.round)).size, `the ${key} column is one column`).toBe(1)
     }
-    // The lesson signal has its glyph and its words, on a part that has a lesson.
-    await expect(rowOf(page, 'part:permission-check').locator('[data-signal="lesson"]')).toHaveAttribute('title', 'Has a lesson')
     for (const id of ['your-files', 'context-window']) {
       const lines = await rowOf(page, `part:${id}`)
         .locator('[data-name]')

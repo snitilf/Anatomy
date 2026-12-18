@@ -138,7 +138,7 @@ describe('surfaces that open at once', () => {
     expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
   })
 
-  it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css', 'src/app/ShortcutsDialog.module.css', 'src/lessons/LessonDialog.module.css'])(
+  it.each(['src/app/Modal.module.css', 'src/app/HowToDialog.module.css', 'src/app/ShortcutsDialog.module.css'])(
     'fades %s in by opacity only, with no scale',
     (file) => {
       const css = read(file)
@@ -195,10 +195,7 @@ describe('surfaces that open at once', () => {
     const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')
     expect(tokens).toMatch(/--dur-hover:\s*150ms/)
     expect(tokens).toMatch(/--dur-dialog:\s*150ms/)
-    const late = sheets.filter(
-      (sheet) =>
-        !sheet.file.startsWith('src/lessons/') && /(?:background-color|color|border-color|text-decoration-color) 120ms var\(--ease-out\)/.test(sheet.css),
-    )
+    const late = sheets.filter((sheet) => /(?:background-color|color|border-color|text-decoration-color) 120ms var\(--ease-out\)/.test(sheet.css))
     expect(late.map((sheet) => sheet.file)).toEqual([])
   })
 })
@@ -209,7 +206,6 @@ describe('selection, tool switches and presses', () => {
   const MOTION = /^(?:transition|animation)(?:-[a-z]+)?$/
   const styleSheets = cssFiles(ROOT)
     .map((path) => relative(process.cwd(), path))
-    .filter((file) => !file.startsWith('src/lessons/'))
     .map((file) => ({ file, declarations: parse(file, readFileSync(file, 'utf8')) }))
 
   it('sets no transition and no animation on a rule for a selected, pressed, current or active state', () => {

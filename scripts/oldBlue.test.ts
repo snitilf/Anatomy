@@ -32,9 +32,8 @@ const STATE = /var\(--(attention|warning|success|danger)/
 // A line or a group area reads group tokens only, so Amber and Sage as a group hue can never be read as a state. Coral is left out: it is the word of a Changed tab on a line.
 const GROUP_CLASH = /var\(--(warning|success|danger)/
 
-// The files whose whole job is color: the tokens themselves, and the lesson kit, which carries its own small palette because
-// it also renders outside the app.
-const COLOR_FILES = new Set(['src/styles/tokens.css', 'src/lessons/kit/iso.css'])
+// The one file whose whole job is color.
+const COLOR_FILES = new Set(['src/styles/tokens.css'])
 
 // The files that draw lines and group areas. They read group tokens only, so Amber and Sage as a group hue can never look
 // like warning and done. A file lands here when the task that creates it lands.
@@ -223,7 +222,7 @@ describe('the palette of the redesign', () => {
     expect(offenders).toEqual([])
   })
 
-  it('holds every color in the tokens, outside the lesson kit', () => {
+  it('holds every color in the tokens', () => {
     const offenders: string[] = []
     for (const path of filesUnder(['src'])) {
       if (!/\.(css|ts|tsx)$/.test(path) || /\.test\.(ts|tsx)$/.test(path) || COLOR_FILES.has(path)) continue
@@ -235,9 +234,9 @@ describe('the palette of the redesign', () => {
     expect(offenders).toEqual([])
   })
 
-  it('keeps the rules of the palette in every style sheet outside the lessons', () => {
+  it('keeps the rules of the palette in every style sheet', () => {
     const offenders: string[] = []
-    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css') && !path.startsWith('src/lessons/'))
+    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css'))
     for (const path of sheets) {
       for (const declaration of parse(path, readFileSync(join(root, path), 'utf8'))) {
         const broken = ruleBreak(declaration)
@@ -252,7 +251,7 @@ describe('the palette of the redesign', () => {
   })
 
   it.each(TINTED_EDGE_OK.map(({ name, ok }) => [name, ok] as const))('still draws %s, so its entry in the list of tinted edges stays', (_, ok) => {
-    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css') && !path.startsWith('src/lessons/'))
+    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css'))
     expect(sheets.some((path) => parse(path, readFileSync(join(root, path), 'utf8')).some(ok))).toBe(true)
   })
 

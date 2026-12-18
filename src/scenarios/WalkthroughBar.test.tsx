@@ -17,7 +17,7 @@ beforeAll(() => {
 
 const refund = JSON.parse(refundRaw) as {
   scenarios: { id: string; title: string; steps: { caption: string; highlight: string[] }[] }[]
-  components: { id: string; label: string; lesson?: string }[]
+  components: { id: string; label: string }[]
   relationships: { id: string; from: string; to: string }[]
 }
 const walk = refund.scenarios[0]!
@@ -288,40 +288,6 @@ describe('walkthroughs', () => {
     }
     fireEvent.click(within(bar()).getByRole('button', { name: 'Close walkthrough' }))
     expect(container.querySelector('[data-highlighted]')).toBeNull()
-  })
-})
-
-describe('lessons in the sidebar', () => {
-  it('offers the lesson for Approval and opens it, then returns focus to the button', async () => {
-    render(<App />)
-    await loadRefund()
-    const approval = refund.components.find((c) => c.lesson)!
-    await openPart(approval.label)
-    const panel = screen.getByTestId('inspector')
-    expect(within(panel).getByRole('heading', { name: 'Lesson' })).toBeInTheDocument()
-    const open = within(panel).getByRole('button', { name: /^Approval gate/ })
-    open.focus()
-    fireEvent.click(open)
-    const dialog = await screen.findByRole('dialog', { name: 'Approval gate', hidden: true })
-    expect(dialog).toBeInTheDocument()
-    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled()
-    // Escape inside the dialog closes only the dialog. The part stays selected.
-    await act(async () => {
-      fireEvent.keyDown(dialog, { key: 'Escape' })
-      fireEvent(dialog, new Event('cancel', { cancelable: true }))
-    })
-    expect(screen.queryByRole('dialog', { name: 'Approval gate', hidden: true })).not.toBeInTheDocument()
-    expect(within(panel).getByRole('heading', { name: approval.label })).toBeInTheDocument()
-    await waitFor(() => expect(within(panel).getByRole('button', { name: /^Approval gate/ })).toHaveFocus())
-  })
-
-  it('shows no lesson section for a part without one', async () => {
-    render(<App />)
-    await loadRefund()
-    const plain = refund.components.find((c) => !c.lesson)!
-    await openPart(plain.label)
-    const panel = screen.getByTestId('inspector')
-    expect(within(panel).queryByRole('heading', { name: 'Lesson' })).not.toBeInTheDocument()
   })
 })
 

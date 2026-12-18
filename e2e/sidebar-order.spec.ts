@@ -56,7 +56,7 @@ async function textLeftEdges(sidebar: Locator): Promise<number[]> {
       // A boxed button (with a visible border or fill) aligns by its box, not its inner padding.
       const btn = el.closest('button')
       let boxLeft: number | undefined
-      if (btn && !btn.hasAttribute('data-lesson-opener')) {
+      if (btn) {
         const bs = getComputedStyle(btn)
         const hasBox =
           (bs.borderLeftWidth !== '0px' && bs.borderLeftColor !== 'rgba(0, 0, 0, 0)') ||
@@ -130,14 +130,12 @@ test.describe('sidebar header and Review switch', () => {
     await expect(back).toHaveCount(0)
   })
 
-  test('the sidebar board view has Start here section with walkthroughs and lessons on Claude Code example', async ({ page }) => {
+  test('the sidebar board view has Start here section with the walkthroughs of the Claude Code example', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     const startHere = sidebar.getByRole('region', { name: 'Start here' })
     await expect(startHere).toBeVisible()
-    const lessonRow = startHere.locator('[data-lesson-opener="permission-check"]')
-    await expect(lessonRow).toBeVisible()
-    await expect(lessonRow).toContainText('on Permission check')
+    await expect(startHere.locator('[data-row^="walk:"]')).toHaveCount(4)
   })
 })
 
@@ -181,25 +179,25 @@ test.describe('the board view as a navigator', () => {
 })
 
 test.describe('part reading order and above-the-fold visibility', () => {
-  test('part sections appear in order: Lesson, Explanation, Connections, Open items, Cited, Notes', async ({ page }) => {
+  test('part sections appear in order: Explanation, Connections, Open items, Cited, Notes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await pickPart(page, 'permission-check')
-    // Add a note so Notes is present alongside the other five sections.
+    // Add a note so Notes is present alongside the other four sections.
     await sidebar.getByRole('textbox', { name: 'Add a note' }).fill('Check this gate')
     await sidebar.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(sidebar.getByRole('region', { name: 'Notes' })).toBeVisible()
 
     const names = await sidebar.locator('[data-scroll] section[aria-label]').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
-    expect(names).toEqual(['Lesson', 'Explanation', 'Connections', 'Open items', 'Cited, not checked', 'Notes'])
+    expect(names).toEqual(['Explanation', 'Connections', 'Open items', 'Cited, not checked', 'Notes'])
   })
 
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
   ] as const) {
-    test(`Permission check shows lesson row and first 3 lines of explanation without scrolling at ${width}x${height}`, async ({ page }) => {
+    test(`Permission check shows the first 3 lines of explanation without scrolling at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await openExample(page, EXAMPLES[0])
       const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
@@ -210,12 +208,6 @@ test.describe('part reading order and above-the-fold visibility', () => {
       const scrollBox = (await scroller.boundingBox())!
       const composerBox = (await sidebar.locator('form').boundingBox())!
       const visibleBottom = Math.min(scrollBox.y + scrollBox.height, composerBox.y)
-
-      // The lesson button is fully inside the visible scroll area.
-      const lessonBtn = sidebar.getByRole('region', { name: 'Lesson' }).getByRole('button')
-      const lessonBox = (await lessonBtn.boundingBox())!
-      expect(lessonBox.y).toBeGreaterThanOrEqual(scrollBox.y)
-      expect(lessonBox.y + lessonBox.height).toBeLessThanOrEqual(visibleBottom)
 
       // At least 3 lines of explanation fit inside the visible scroll area without scrolling.
       const firstPara = sidebar.getByRole('region', { name: 'Explanation' }).locator('p').first()
@@ -340,7 +332,7 @@ test.describe('two left edges across sidebar views', () => {
     // name of a group and for the names of its parts). The marker is a tiny map, wider than the square it replaced, so the names moved in.
     expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(4)
 
-    // Part view (with lesson, explanation, connections, open items, notes)
+    // Part view (with explanation, connections, open items, notes)
     await pickPart(page, 'permission-check')
     await sidebar.getByRole('textbox', { name: 'Add a note' }).fill('Alignment check')
     await sidebar.getByRole('button', { name: 'Add', exact: true }).click()

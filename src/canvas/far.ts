@@ -91,7 +91,7 @@ export const TITLE_LINE_HEIGHT = 17 / 13
 export const TITLE_PADDING = 12
 
 /**
- * The room a title-only card keeps under its title for its badges (the lesson mark and the reader's notes), in board
+ * The room a title-only card keeps under its title for its badge (the count of the reader's notes), in board
  * pixels before they grow with the title: a 16px row and 4px above it. Matches `CardNode.module.css`.
  */
 export const TITLE_FOOT = 20

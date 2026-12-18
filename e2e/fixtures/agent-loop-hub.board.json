@@ -137,7 +137,7 @@
       "id": "permission-check",
       "label": "Permission check",
       "summary": "Decides before each tool runs: run it, ask you, or refuse.",
-      "explanation": "Deny rules, ask rules, and allow rules are checked in that order. The result also depends on the **permission mode** and on your rules.\n\n- **Manual**: asks before file edits and shell commands.\n- **Accept edits**: edits files and runs common filesystem commands without asking.\n- **Plan**: explores and proposes a plan without editing your source files.\n- **Auto**: a second AI check reviews actions and blocks the risky ones.\n\nThe prompt shows the exact action. If you choose \"don't ask again\", Claude Code remembers that choice. For shell commands it is kept per project. For file edits it lasts until the session ends. A remembered choice stops the same question from coming back. The lesson shows why an approval must belong to one exact version of an action.",
+      "explanation": "Deny rules, ask rules, and allow rules are checked in that order. The result also depends on the **permission mode** and on your rules.\n\n- **Manual**: asks before file edits and shell commands.\n- **Accept edits**: edits files and runs common filesystem commands without asking.\n- **Plan**: explores and proposes a plan without editing your source files.\n- **Auto**: a second AI check reviews actions and blocks the risky ones.\n\nThe prompt shows the exact action. If you choose \"don't ask again\", Claude Code remembers that choice. For shell commands it is kept per project. For file edits it lasts until the session ends. A remembered choice stops the same question from coming back.",
       "group": "harness",
       "inputs": [
         "A proposed tool call",
@@ -147,7 +147,6 @@
       "outputs": [
         "Run, ask you, or refuse"
       ],
-      "lesson": "approval-gate",
       "source": {
         "kind": "documented-intent",
         "references": [

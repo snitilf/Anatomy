@@ -1,19 +1,5 @@
 import { clsx } from 'clsx'
-import {
-  Boxes,
-  CircleDashed,
-  CircleHelp,
-  GraduationCap,
-  Link2,
-  ListTree,
-  MessageSquare,
-  Play,
-  SearchX,
-  Spline,
-  SquarePlus,
-  Lightbulb,
-  type LucideIcon,
-} from 'lucide-react'
+import { Boxes, CircleDashed, CircleHelp, Link2, ListTree, MessageSquare, Play, SearchX, Spline, SquarePlus, Lightbulb, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useCutTitle } from '../app/useCutTitle'
 import { StatusGlyph } from '../status/StatusGlyph'
@@ -65,33 +51,28 @@ export function KindGlyph({ kind, icon, className }: { kind?: RowKind; icon?: Lu
 /* ----- Signals ----- */
 
 function signalWords(kind: SignalKind, count: number): string {
-  if (kind === 'lesson') return 'Has a lesson'
   if (kind === 'open') return count === 1 ? 'open item' : 'open items'
   return count === 1 ? 'note of yours' : 'notes of yours'
 }
 
 /**
  * One signal of a part row, in a fixed 40px column: a 16px icon box, a 4px gap, and the number. A zero shows nothing, not even a
- * glyph. The lesson signal shows the glyph and a number only when it is more than 1. The Yours glyph is the state of the notes.
+ * glyph. The Yours glyph is the state of the notes.
  */
 export function SignalCell({ kind, count, state }: { kind: SignalKind; count: number; state?: ItemState | undefined }) {
   const shown = count > 0
-  const number = kind === 'lesson' ? count > 1 : shown
-  const words = shown ? (kind === 'lesson' ? signalWords(kind, count) : `${count} ${signalWords(kind, count)}`) : undefined
+  const words = shown ? `${count} ${signalWords(kind, count)}` : undefined
   return (
     <span className={styles.signal} data-signal={kind} data-yours={kind === 'yours' || undefined} title={words}>
       {shown && (
         <>
           <span className={styles.glyph} data-glyph="">
-            {kind === 'lesson' && <GraduationCap size={14} strokeWidth={1.5} aria-hidden="true" />}
             {kind === 'open' && <CircleHelp size={14} strokeWidth={1.5} aria-hidden="true" />}
             {kind === 'yours' && <StatusGlyph state={state ?? 'unsent'} withWord />}
           </span>
-          {number && (
-            <span className={styles.num} data-num="">
-              {count}
-            </span>
-          )}
+          <span className={styles.num} data-num="">
+            {count}
+          </span>
           <span className="sr-only">{words}</span>
         </>
       )}

@@ -58,7 +58,7 @@ test('after Send the button waits for the agent, and the revision arrives as a b
   const next = structuredClone(board)
   next.revision = 2
   next.components[0]!.summary = `${next.components[0]!.summary} It now retries once.`
-  const { position: _p, lesson: _l, ...base } = next.components[1]!
+  const { position: _p, ...base } = next.components[1]!
   next.components.push({ ...base, id: 'rate-limiter', label: 'Rate limiter', summary: 'Slows down a visitor who asks too often.' })
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'limit-line', from: base.id, to: 'rate-limiter', label: 'checks with' })
   next.responses = { respondsTo: sent.id, items: [{ feedbackId: sent.items[0]!.id, status: 'answered', text: 'In the link store.', changed: [] }] }

@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore, type AppStoreApi } from '../app/store'
 import { useUiApi, type UiApi } from '../app/ui'
 import { partGroups } from '../overview/model'
-import { LESSON_IDS } from '../lessons/catalog'
 import { allBoards, refundBoard } from '../layer/testBoards'
 import { Shellless } from '../test/Shellless'
 import { BoardView } from './BoardView'
@@ -49,7 +48,7 @@ describe('the board view as a navigator', () => {
     const board = refundBoard()
     const store = mount(board)
     const layer = store.store.getState().layer!
-    const expected = partGroups(board, layer, new Set(LESSON_IDS))
+    const expected = partGroups(board, layer)
     const groups = [...outline()!.querySelectorAll<HTMLElement>('[class*="outlineGroup"]')]
     expect(groups).toHaveLength(expected.length)
     groups.forEach((el, i) => {

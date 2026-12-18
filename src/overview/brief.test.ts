@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { emptyLayer } from '../layer/model'
-import { LESSON_IDS } from '../lessons/catalog'
 import { allBoards, anatomyBoard, clone, urlShortenerBoard } from '../layer/testBoards'
 import { briefBase, briefView, firstSentence, isCapped, isWaiting, needsOf, rowOfSelection, sectionEntries, sectionOfTab, startEntries } from './brief'
 import type { BriefFilter } from './brief'
 
-const lessons: ReadonlySet<string> = new Set(LESSON_IDS)
 const open: BriefFilter = { query: '', undecided: false, between: undefined }
 
 function base(board: Board) {
-  return briefBase({ board, layer: emptyLayer(board.id), changes: undefined, lessons, yours: [], unsent: 0 })
+  return briefBase({ board, layer: emptyLayer(board.id), changes: undefined, yours: [], unsent: 0 })
 }
 
 /** The same board with its groups taken away: every part is loose. */
@@ -47,10 +45,10 @@ describe('briefBase', () => {
 
   it('draws a column of signals only when some part has one', () => {
     const board = withoutGroups(urlShortenerBoard())
-    for (const c of board.components) delete c.lesson
-    expect(base(board).signals).not.toContain('lesson')
+    board.items = []
+    expect(base(board).signals).toEqual([])
     const b = base(anatomyBoard())
-    expect(b.signals.includes('lesson')).toBe(b.groups.some((g) => g.rows.some((r) => r.lesson)))
+    expect(b.signals.includes('open')).toBe(b.groups.some((g) => g.rows.some((r) => r.open > 0)))
   })
 })
 
@@ -132,13 +130,11 @@ describe('sectionEntries', () => {
 })
 
 describe('startEntries', () => {
-  it('puts the walkthroughs first, then the lessons, each with its own meta', () => {
+  it('lists every walkthrough in the order of the board, each with its step count', () => {
     const board = anatomyBoard()
     const entries = startEntries(board)
-    const kinds = entries.map((e) => e.kind)
-    expect(kinds).toEqual([...kinds].sort((a, b) => (a === b ? 0 : a === 'walk' ? -1 : 1)))
-    for (const e of entries.filter((x) => x.kind === 'walk')) expect(e.meta).toMatch(/^\d+ steps?$/)
-    for (const e of entries.filter((x) => x.kind === 'lesson')) expect(e.meta).toMatch(/^on /)
+    expect(entries.map((e) => e.id)).toEqual(board.scenarios.map((s) => s.id))
+    for (const e of entries) expect(e.meta).toMatch(/^\d+ steps?$/)
   })
 })
 

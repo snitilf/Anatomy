@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Action } from './state'
 import type { Board } from '../board/schema'
 import { parseBoard, type BoardProblem } from '../board/validate'
-import { LESSON_IDS } from '../lessons/catalog'
 import { makeExport, serializeExport } from '../layer/files'
 import { emptyLayer, hasUserWork, type Layer } from '../layer/model'
 import { share } from '../layer/share'
@@ -119,7 +118,7 @@ type Stored = { ok: true; board: Board; layer: Layer | undefined; warnings: Boar
 /** Stored data is untrusted. It is checked here before the app uses any of it. */
 function checkStored(raw: { board: unknown; layer: unknown } | undefined): Stored {
   if (!raw) return { ok: false }
-  const parsed = parseBoard(JSON.stringify(raw.board), { knownLessons: LESSON_IDS })
+  const parsed = parseBoard(JSON.stringify(raw.board))
   if (!parsed.ok) return { ok: false }
   let layer: Layer | undefined
   let layerProblem = false
@@ -741,7 +740,6 @@ export function WorkspaceProvider({
       const watch = (seen: FileStamp | undefined) => {
         const stopBoard = watchBoard(target, {
           seen,
-          knownLessons: LESSON_IDS,
           revision: () => appStore.getState().board?.revision ?? 0,
           onBoard: (next, warnings) => {
             const open = appStore.getState().board
@@ -787,7 +785,7 @@ export function WorkspaceProvider({
         }
       }
 
-      const parsed = file && parseBoard(file.text, { knownLessons: LESSON_IDS })
+      const parsed = file && parseBoard(file.text)
       if (!parsed?.ok && !(await free())) return
       if (tooLarge) {
         // The folder opened, but the board in it is too large to read. It is reported the way a bad board is.

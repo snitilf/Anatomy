@@ -6,10 +6,10 @@ $ validate (exit 0)
 $ validate (exit 0)
 .anatomy/board.json: valid, revision 3
 
-## unknown lesson
+## old lesson field
 $ validate (exit 0)
 .anatomy/board.json: valid, revision 3, 1 warning
-components[0].lesson: Component "cart" names the lesson "flux-capacitor", which this version of Anatomy does not have.
+components[0].lesson: Component "cart" has a "lesson" field, which is no longer used. Run fmt --fix to remove it.
 
 ## part with no connection
 $ validate (exit 0)

@@ -1,7 +1,6 @@
 import { resetSuggestStats, suggestStats } from '../board/suggest'
 import { describe, expect, it } from 'vitest'
 import { parseBoard } from '../board/validate'
-import { LESSON_IDS } from '../lessons/ids'
 import { clip, runAnatomy } from './anatomy'
 import { baseBoard, CORPUS, INVALID_CASES, memoryIo, runCase, VALID_CASES } from './corpus'
 
@@ -59,7 +58,7 @@ describe('validate', () => {
 
   it.each(INVALID_CASES.map((c) => [c.name, c] as const))('exits 1 on the invalid case "%s" and prints every problem the app finds', (_name, c) => {
     const result = runCase(c)
-    const app = parseBoard(c.text, { knownLessons: LESSON_IDS })
+    const app = parseBoard(c.text)
     expect(result.code).toBe(1)
     expect(app.ok).toBe(false)
     if (app.ok) return

@@ -131,7 +131,7 @@ test('a revision with a new part outside the fitted frame frames the whole board
   const before = await zoomOf(page)
   const next = structuredClone(board)
   next.revision += 1
-  const { position: _p, lesson: _l, ...base } = next.components[0]!
+  const { position: _p, ...base } = next.components[0]!
   // A chain of parts, so that some of them land beyond the frame of the board as it was.
   let from = next.components[0]!.id
   for (const n of [1, 2, 3, 4, 5, 6]) {

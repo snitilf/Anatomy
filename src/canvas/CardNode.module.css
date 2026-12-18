@@ -183,10 +183,6 @@
   inset: calc(-6px * var(--label-scale, 1));
 }
 
-.foot > .start::before {
-  inset: -6px;
-}
-
 .start:hover {
   color: var(--fg);
 }
@@ -201,21 +197,6 @@
   right: auto;
   bottom: calc(4px * var(--label-scale, 1));
   left: calc(4px * var(--label-scale, 1));
-}
-
-/*
- * A mark at the bottom left of a card with a lesson is the first badge of the row (`CardNode`), on the left edge of the text,
- * centred on the 16px row without making it taller. The row grows as one (`zoom` on `.foot`: `--label-scale` at the full level,
- * `--title-scale` at the title level), so the mark takes its plain size here and stays the size of the badges beside it.
- */
-.foot > .start {
-  position: relative;
-  inset: auto;
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-width: 1px;
-  margin-block: 1px;
 }
 
 .start svg {
@@ -356,8 +337,8 @@
 }
 
 /*
- * The lesson and note badges sit centred under the title and grow with it, so they read at the size the title does.
- * `zoom` grows the room they take too, which `titleLines` in `far.ts` keeps free: a 16px row and 4px above it.
+ * The note badge sits centred under the title and grows with it, so it reads at the size the title does.
+ * `zoom` grows the room it takes too, which `titleLines` in `far.ts` keeps free: a 16px row and 4px above it.
  */
 :global([data-detail='title']) .foot {
   justify-content: center;
@@ -379,7 +360,7 @@
 }
 
 /*
- * The full level: the count of a card with notes and no lesson sits in the top right corner, in line with the first line of
+ * The full level: the count of a card with notes sits in the top right corner, in line with the first line of
  * the title, so it takes no row from the summary. The title gives it room. `NOTE_BADGE_ROOM` in `layout/cards.ts` is the
  * same width. The title level puts the count back under the title, below.
  */
@@ -401,15 +382,6 @@
   gap: var(--space-2);
   margin-top: auto;
   color: var(--fg-3);
-}
-
-/* The row of badges below a title grows with the labels, so no badge draws under 12px on screen (D143). The count in the corner is a row of its own. */
-:global([data-detail='full']) .card:not([data-count-corner]) .foot {
-  zoom: var(--label-scale, 1);
-}
-
-.lesson {
-  display: inline-flex;
 }
 
 /* How many of the user's own notes sit on this part. The count takes the -text tone of the state of the notes (`stateTextColor`). */

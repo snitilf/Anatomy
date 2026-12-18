@@ -65,7 +65,6 @@ export interface CardData extends Record<string, unknown> {
   label: string
   summary: string
   sourceKind: SourceKind
-  hasLesson: boolean
   /** The walkthroughs that start at this part, by title. Empty for most parts. */
   starts: readonly string[]
   /** The walkthrough that a click on the start mark plays: the first one the mark names. Absent when no walkthrough starts here. */
@@ -418,10 +417,9 @@ export function assembleGraph(
   const cards = board.components.map((c) => {
     const rect = rects[c.id] ?? { x: 0, y: 0, width: 0, height: 0 }
     const starts = startsByPart.get(c.id) ?? NO_STARTS
-    // The count of notes sits in the top right corner of a card with no lesson, so the start mark keeps out of it.
+    // The count of notes sits in the top right corner of a card, so the start mark keeps out of it.
     const marked = revision.parts.get(c.id)
-    const countAtTopRight = (noteCounts.get(c.id) ?? 0) > 0 && c.lesson === undefined
-    const corners = cardCorners(countAtTopRight)
+    const corners = cardCorners((noteCounts.get(c.id) ?? 0) > 0)
     return stable(cache.nodes, {
       id: c.id,
       type: 'card',
@@ -445,7 +443,6 @@ export function assembleGraph(
         label: c.label,
         summary: c.summary,
         sourceKind: c.source.kind,
-        hasLesson: c.lesson !== undefined,
         starts,
         startId: startIdsByPart.get(c.id)?.[0],
         startCorner: starts.length > 0 ? (freeCorner(rect, corners, START_SCALES, labelsAt) ?? must(corners[0])) : 'tr',

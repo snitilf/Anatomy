@@ -235,12 +235,12 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     if (shape) drawLine(shape, MANUAL_STYLE, p.yoursInk, l.label === '' ? 'Your link' : l.label, `${names.get(l.from) ?? l.from} to ${names.get(l.to) ?? l.to}`)
   }
 
-  const card = (label: string, summary: string, size: { width: number; height: number }, at: Point, edge: Attrs, lead: Attrs, lesson?: string) => {
+  const card = (label: string, summary: string, size: { width: number; height: number }, at: Point, edge: Attrs, lead: Attrs) => {
     const inner = size.width - CARD_TEXT.padX * 2
     const title = wrap(label, inner, CARD_TEXT.titleChar, CARD_TEXT.titleLines)
     const x = at.x + CARD_TEXT.padX
     const top = at.y + CARD_TEXT.padY
-    const body = wrap(summary, inner, CARD_TEXT.summaryChar, summaryLinesFor({ label, lesson }, size))
+    const body = wrap(summary, inner, CARD_TEXT.summaryChar, summaryLinesFor({ label }, size))
     parts.push(
       el(
         'g',
@@ -260,16 +260,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
   }
   for (const c of board.components) {
     const r = rects[c.id]
-    if (r)
-      card(
-        c.label,
-        c.summary,
-        r,
-        r,
-        { stroke: p.cardEdge, 'stroke-width': 1 },
-        c.source.kind === 'agent-proposal' ? { 'stroke-dasharray': '4 3' } : {},
-        c.lesson,
-      )
+    if (r) card(c.label, c.summary, r, r, { stroke: p.cardEdge, 'stroke-width': 1 }, c.source.kind === 'agent-proposal' ? { 'stroke-dasharray': '4 3' } : {})
   }
   for (const q of layer.proposals) {
     const r = rects[q.id]

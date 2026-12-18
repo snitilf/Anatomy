@@ -1,7 +1,6 @@
 import type { Board } from '../board/schema.ts'
 import { nearest } from '../board/suggest.ts'
 import { parseBoard } from '../board/validate.ts'
-import { LESSON_IDS } from '../lessons/ids.ts'
 import { clip, count, cutText, jsonLine, safe, shown, type CliIo, type CliResult } from './output.ts'
 import { jsonObject } from '../util/json.ts'
 import { must } from '../util/must.ts'
@@ -44,7 +43,7 @@ export function loadBoard(file: string, io: CliIo, json: boolean): { board: Boar
   const shownFile = io.display(file)
   const read = io.read(file)
   if (!read.ok) return fail(2, `Cannot read ${shownFile}: ${read.reason}.\n`)
-  const result = parseBoard(read.text, { knownLessons: LESSON_IDS })
+  const result = parseBoard(read.text)
   if (!result.ok) {
     const total = result.errors.filter((e) => e.code !== 'more-problems').length + (result.omitted ?? 0)
     if (json) return fail(1, `${jsonLine({ file: shownFile, valid: false, errors: total })}\n`, 'stdout')
