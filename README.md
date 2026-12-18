@@ -31,7 +31,7 @@ What you get:
 - An Overview page: the goal, what waits for you, where to start, and every part, connection, and open question.
 - A pen and a circle to point at things on the map, and notes and questions on any part.
 - Your notes stay apart from what the agent wrote, and a banner says what each new revision changed.
-- Undo for your last 100 steps, **Save as SVG**, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
+- Undo for your last 100 steps, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
 - Dark and light themes, dark by default.
 
 Anatomy is for desktop browsers.

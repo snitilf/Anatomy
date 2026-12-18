@@ -1148,16 +1148,6 @@ export function WorkspaceProvider({
     }
   }, [appStore, notice])
 
-  // The serializer loads on first use, so it stays out of the first load.
-  const exportSvg = useCallback(() => {
-    const { board: b, layer: l } = appStore.getState()
-    if (!b || !l) return
-    import('../export/saveSvg')
-      .then((m) => m.saveBoardSvg(b, l))
-      .then(() => toast('Downloaded'))
-      .catch(() => notice('The SVG file could not be made. Try again.'))
-  }, [appStore, notice])
-
   const retrySave = useCallback(async () => {
     const queue = queueRef.current
     if (!queue) return false
@@ -1259,7 +1249,6 @@ export function WorkspaceProvider({
       confirmDelete,
       downloadSaved,
       exportNow,
-      exportSvg,
       retrySave,
     }),
     [
@@ -1284,7 +1273,6 @@ export function WorkspaceProvider({
       confirmDelete,
       downloadSaved,
       exportNow,
-      exportSvg,
       retrySave,
     ],
   )

@@ -18,7 +18,6 @@ const domTests: string[] = [
   'src/canvas/useRouteBox.test.ts',
   'src/commands/keys.test.ts',
   'src/commands/list.test.ts',
-  'src/export/boardSvg.test.ts',
   'src/layout/density.test.ts',
   'src/workspace/access.test.ts',
   'src/workspace/bridge.test.ts',

@@ -944,13 +944,7 @@ describe('group hues', () => {
   })
 
   it('has no area, label cutout, or preview that still paints a wash from the text color', () => {
-    for (const file of [
-      'src/canvas/GroupNode.module.css',
-      'src/canvas/RelationshipEdge.module.css',
-      'src/app/EmptyState.module.css',
-      'src/canvas/emphasis.ts',
-      'src/export/saveSvg.ts',
-    ])
+    for (const file of ['src/canvas/GroupNode.module.css', 'src/canvas/RelationshipEdge.module.css', 'src/app/EmptyState.module.css', 'src/canvas/emphasis.ts'])
       expect(readSource(file), file).not.toContain('var(--fg) var(--wash-share')
   })
 
@@ -1130,10 +1124,9 @@ describe('the pairs that the redesign measured', () => {
     expect(paintedWith('src/scenarios/WalkthroughBar.module.css', '.count', 'color')).toBe('--fg-3')
   })
 
-  it('draws the name of a group in ink on the map, in the outline and in the file that is exported', () => {
+  it('draws the name of a group in ink on the map, and in the outline', () => {
     expect(paintedWith('src/canvas/GroupNode.module.css', '.name {', 'color')).toBe('--fg')
     expect(paintedWith('src/inspector/view.module.css', '.outlineLabel {', 'color')).toBe('--fg')
-    expect(readSource('src/export/boardSvg.ts')).toMatch(/wrap\(g\.label[^\n]*fill: p\.text \}/)
   })
 
   // The name of a thing is full ink. Grey is for what describes it: a summary, a count, a section label.

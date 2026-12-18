@@ -23,7 +23,6 @@ type Folder =
   | 'cli'
   | 'commands'
   | 'examples'
-  | 'export'
   | 'feedback'
   | 'inspector'
   | 'layer'
@@ -169,7 +168,6 @@ const MODULES: Record<Folder, Module> = {
       'cli',
       'commands',
       'examples',
-      'export',
       'feedback',
       'inspector',
       'layer',
@@ -184,12 +182,6 @@ const MODULES: Record<Folder, Module> = {
     ],
     packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'sonner', 'virtual:anatomy-cli', 'zustand'],
     files: ['docs/authoring-guide.md', 'schema/board.v1.schema.json'],
-  },
-  export: {
-    owns: 'The SVG picture of the map.',
-    pure: false,
-    folders: ['app', 'board', 'canvas', 'feedback', 'layer', 'layout', 'whiteboard'],
-    packages: [],
   },
   commands: {
     owns: 'The one list of commands, their keys, the command menu, and the single key listener.',
