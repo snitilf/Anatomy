@@ -21,7 +21,6 @@
  "e2e/far-names.spec.ts": 4.71,
  "e2e/first-view.spec.ts": 2.45,
  "e2e/fitFar.spec.ts": 2.86,
- "e2e/flow-start.spec.ts": 3.21,
  "e2e/focus-return.spec.ts": 3.4,
  "e2e/folder.spec.ts": 7.13,
  "e2e/harden.spec.ts": 2.49,
@@ -64,6 +63,7 @@
  "e2e/top-bar.spec.ts": 12.0,
  "e2e/view-switch.spec.ts": 4.18,
  "e2e/walk.spec.ts": 4.66,
+  "e2e/walkthrough-camera.spec.ts": 30,
  "e2e/walkthrough-framing.spec.ts": 4.16,
  "e2e/walkthrough-glide.spec.ts": 4.22,
  "e2e/whiteboard.spec.ts": 3.41

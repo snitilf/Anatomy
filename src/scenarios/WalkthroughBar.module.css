@@ -31,7 +31,8 @@
 .caption {
   margin: 0;
   padding-right: var(--space-1);
-  max-height: 80px;
+  /* The box grows with its text before it scrolls, up to a share of the window that leaves the map its parts. */
+  max-height: max(80px, 30vh);
   overflow-y: auto;
   overscroll-behavior: contain;
   color: var(--fg);

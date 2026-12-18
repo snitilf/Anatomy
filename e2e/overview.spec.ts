@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { nextFrame, open, openStandInFolder, pickPart, settleMap, showSidebar, viewport, writeStandInFile } from './helpers.ts'
+import { fitBoard, nextFrame, open, openStandInFolder, pickPart, settleMap, showSidebar, viewport, writeStandInFile } from './helpers.ts'
 import { openStates } from './states.ts'
 import type { Locator, Page } from '@playwright/test'
 
@@ -1025,6 +1025,7 @@ test('a walkthrough step in the far view names the tiles it highlights', async (
     .getByRole('button', { name: /^A tour/ })
     .click()
   await expect(page.getByRole('region', { name: 'Walkthrough: A tour' })).toBeVisible()
+  await fitBoard(page)
   await expect(page.locator('[data-far]')).toBeVisible()
   const tip = page.locator(`.react-flow__node[data-id="${ids[0]}"] [class*="tip"]`)
   await expect(tip).toBeVisible()
