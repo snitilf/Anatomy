@@ -95,8 +95,7 @@ To give your agent the steps as a skill, copy the [`skills/anatomy`](skills/anat
 With no agent at hand, open one of the built-in examples on the start screen.
 
 To try Anatomy with no install, open the [hosted copy](https://snitilf.github.io/Anatomy/).
-It is the same app without the local server, so a browser with no folder picker can open only a single board file.
-Without the command, run `npm run dev` in the clone, open http://127.0.0.1:5173, and click **Open folder**.
+It is the same app without the local server, so it shows the built-in examples and cannot open your project.
 
 ## The anatomy tool
 
@@ -127,7 +126,7 @@ In this repository, run it from the source with `npm run anatomy -- <command>`.
 - No network: no request leaves `127.0.0.1`.
   The built app ships a Content Security Policy with `connect-src 'none'`.
   Only the local server with the folder bridge lets the page call that same server, and nothing else.
-- State: your marks go to `.anatomy/layer.json` when a folder is open, and to IndexedDB when not.
+- State: your marks on a project go to its `.anatomy/layer.json`, and your marks on an example stay in the browser.
 
 ## Documentation
 

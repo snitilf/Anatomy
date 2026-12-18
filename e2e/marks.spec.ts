@@ -6,7 +6,6 @@ async function openShortener(page: Page) {
   const { text, layer } = await everyState()
   await seedFolder(page, text, { ...layer, notes: [], answers: [] })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
 }
 

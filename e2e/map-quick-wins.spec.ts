@@ -5,7 +5,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { grabbable, open, pickPart, viewport } from './helpers.ts'
+import { grabbable, open, openStandInFolder, pickPart, viewport, writeStandInFile } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -35,7 +35,7 @@ async function moveACard(page: Page) {
 
 /**
  * Loads a second revision of the open board with one more part and connection, which keeps the map still, so that Tidy layout has
- * something to do. Opening a file is no touch of the map, so the first-run hint stays.
+ * something to do. A board that the agent writes is no touch of the map, so the first-run hint stays.
  */
 async function revise(page: Page, testInfo: TestInfo, file: string) {
   const board = JSON.parse(await readFile(file, 'utf8')) as {
@@ -55,7 +55,8 @@ async function revise(page: Page, testInfo: TestInfo, file: string) {
   } as (typeof board.relationships)[number])
   const path = testInfo.outputPath(`revision-${board.revision}.board.json`)
   await writeFile(path, JSON.stringify(board))
-  await page.getByLabel('Board file').setInputFiles(path)
+  await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
+  await expect(page.locator('.react-flow__node-card[data-id="added-in-revision"]')).toBeAttached()
 }
 
 /** Makes a toast with a button, the widest the app shows on a board with nothing new in it: Tidy layout, with Undo. */
@@ -76,7 +77,7 @@ for (const size of WINDOWS) {
 
         test('inside the room the fit keeps free, above the bottom controls, centered on the map', async ({ page }, testInfo) => {
           if (!hint) await page.addInitScript(() => window.localStorage.setItem('anatomy:map-hint-seen', '1'))
-          await open(page, REFUND)
+          await openStandInFolder(page, REFUND)
           if (bar) {
             await page.keyboard.press('ControlOrMeta+k')
             const menu = page.getByRole('dialog', { name: 'Command menu' })
@@ -288,31 +289,6 @@ test.describe('a card with a note', () => {
     expect(after.inside, 'the count is inside the card').toBe(true)
     expect(after.overTitle, 'the count is not over the title').toBe(false)
     expect(after.overSummary, 'the count is not over the summary').toBe(false)
-  })
-})
-
-test.describe('a card that starts a walkthrough and carries a note', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  test('shows the start mark and the note count apart, in different corners', async ({ page }) => {
-    await open(page, REFUND)
-    await pickPart(page, 'refund-request')
-    const inspector = page.getByRole('complementary', { name: 'Sidebar' })
-    await inspector.getByRole('textbox', { name: 'Add a note' }).fill('Who can start a refund?')
-    await inspector.getByRole('button', { name: 'Add', exact: true }).click()
-    await expect(inspector.getByRole('region', { name: 'Notes' }).getByText('Who can start a refund?')).toBeVisible()
-    await page.keyboard.press('Escape')
-    const card = page.locator('.react-flow__node-card[data-id="refund-request"]')
-    await expect(card.locator('[data-selected]')).toHaveCount(0)
-    const mark = card.locator('[data-flow-start]')
-    const count = card.locator('[class*="foot"] [role="img"]')
-    await expect(mark).toBeVisible()
-    await expect(count).toBeVisible()
-    const [m, c, k] = await Promise.all([mark.boundingBox(), count.boundingBox(), card.boundingBox()])
-    const apart = m!.x + m!.width <= c!.x || c!.x + c!.width <= m!.x || m!.y + m!.height <= c!.y || c!.y + c!.height <= m!.y
-    expect(apart, 'the mark and the count do not touch').toBe(true)
-    // The count has the top right of the card, so the mark is not there.
-    expect(m!.x + m!.width, 'the mark is not at the right edge').toBeLessThan(k!.x + k!.width - 20)
   })
 })
 

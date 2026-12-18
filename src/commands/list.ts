@@ -13,8 +13,6 @@ import {
   Copy,
   Download,
   FileImage,
-  FileUp,
-  FolderOpen,
   Hand,
   Home,
   Inbox,
@@ -307,23 +305,12 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => c.dispatch({ type: 'changesDismissed' }),
   },
   {
-    id: 'open.folder',
-    group: 'Board',
-    label: 'Open folder',
-    icon: FolderOpen,
-    keys: ['Mod+O'],
-    keywords: ['repository'],
-    visible: (c) => c.workspace.canOpenFolder,
-    run: (c) => c.workspace.openFolder(),
-  },
-  { id: 'open.file', group: 'Board', label: 'Open file', icon: FileUp, run: (c) => c.shell.openFile() },
-  {
     id: 'copy.prompt',
     group: 'Board',
     label: 'Copy prompt',
     icon: Copy,
     keywords: ['agent'],
-    visible: (c) => c.workspace.folder !== undefined && c.workspace.folder.state !== 'reopen',
+    visible: (c) => c.workspace.folder !== undefined && c.workspace.folder.state !== 'gone',
     run: (c) => c.shell.copyPrompt(),
   },
   {
@@ -357,7 +344,7 @@ export const COMMANDS: readonly Command[] = [
         // Wait for EmptyState to mount and any menu or popover to finish closing before moving focus.
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            document.querySelector<HTMLButtonElement>('main[data-empty] header button')?.focus()
+            document.querySelector<HTMLButtonElement>('main[data-empty] button')?.focus()
           })
         })
       }),
@@ -748,7 +735,7 @@ export function boardCommands(c: CommandContext): Command[] {
     group: 'Board',
     label: `Open example: ${example.title}`,
     icon: BookOpen,
-    run: (ctx) => void openExample(example, (fileName, text) => ctx.workspace.openText(fileName, text, 'example')),
+    run: (ctx) => void openExample(example, (fileName, text) => ctx.workspace.openText(fileName, text)),
   }))
   if (!board) return out
   for (const scenario of board.scenarios) {

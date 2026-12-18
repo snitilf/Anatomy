@@ -8,7 +8,6 @@ import type { Keys } from './keys'
 
 /** What the shell does itself, because it moves focus or opens a native picker. */
 export interface ShellActions {
-  openFile(): void
   /** Back to the board overview. Focus returns to the map element that had it. */
   toBoard(): void
   /** Focus returns to whatever started the walkthrough. */

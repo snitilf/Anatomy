@@ -112,14 +112,6 @@ test('the Open menu keeps the Settings menu row rhythm, and every title shares o
       const menu = await openMenuWith(page, titles)
       const where = `${size.name}: ${board.name}`
 
-      // The rows that lead with an icon: Open folder, Open file, and Start screen. The folder row prints its shortcut,
-      // so its name is a prefix, not a whole word.
-      const iconRows = menu.getByRole('button', { name: /^Open (folder|file)|^Start screen/ })
-      expect(await iconRows.count(), `${where}: icon rows`).toBeGreaterThanOrEqual(2)
-      const firstTop = await box(iconRows.nth(0))
-      const secondTop = await box(iconRows.nth(1))
-      expectSame(secondTop.top - firstTop.bottom, reference, `${where}: the first two icon rows`)
-
       const recentItems = menu.locator(RECENT).locator('li')
       const recentCount = await recentItems.count()
       expect(recentCount, `${where}: recent entries`).toBeGreaterThanOrEqual(1)
@@ -131,7 +123,7 @@ test('the Open menu keeps the Settings menu row rhythm, and every title shares o
         expectSame((await box(exampleRows.nth(i))).top - (await box(exampleRows.nth(i - 1))).bottom, reference, `${where}: example rows ${i - 1} to ${i}`)
 
       // One title edge: the Recent entries take the menu's 20 px lead, so their titles sit where an icon row's text sits.
-      const edge = await textLeft(iconRows.nth(0))
+      const edge = await textLeft(menu.getByRole('button', { name: /^Start screen/ }))
       for (const title of new Set(titles))
         expectNear(await textLeft(menu.locator(RECENT).getByText(title, { exact: true })), edge, `${where}: the recent title`)
       for (let i = 0; i < (await exampleRows.count()); i++) expectNear(await textLeft(exampleRows.nth(i).locator('span')), edge, `${where}: the example title`)
@@ -208,6 +200,8 @@ test('Delete in Recent sits below Open, and says its consequence on hover and on
   await expect(deleteBtn).not.toHaveCSS('color', danger)
   await openBtn.focus()
   await page.keyboard.press('Tab')
+  await expect(recent.getByRole('button', { name: /^Download / })).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(deleteBtn).toBeFocused()
   await expect(deleteBtn).toHaveCSS('color', danger)
 })
@@ -223,7 +217,6 @@ async function openWithItems(page: Page) {
   own.marks = [{ id: 'mark-skip00001', kind: 'ellipse', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
   await seedFolder(page, text, own)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })).toBeVisible()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
 }
@@ -333,23 +326,23 @@ test('long connection ends take the room a short title leaves, with no hole betw
   expectNear((await box(meta)).left - (await textBox(label)).right, 8, 'the gap between the title and its ends')
 })
 
-test('Tab walks the Open menu into Recent, Open before Delete', async ({ page }) => {
+test('Tab walks the Open menu into Recent: Open, then Download, then Delete', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const menu = await openMenu(page, BOARDS[0].file)
   const inside = (el: Locator) => el.evaluate((node) => node === document.activeElement)
   const recentOpen = menu.locator(RECENT).getByRole('button', { name: /^Open / })
+  const download = menu.locator(RECENT).getByRole('button', { name: /^Download / })
   const deleteBtn = menu.locator(RECENT).getByRole('button', { name: /^Delete / })
 
   // The menu's rows sit in a portal at the end of the page, so Tab walks the top bar before it reaches them.
   let openFocused = false
-  let before = ''
   for (let i = 0; i < 80 && !openFocused; i++) {
-    before = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent ?? '')
     await page.keyboard.press('Tab')
     openFocused = await inside(recentOpen)
   }
   expect(openFocused, "Tab reached the recent board's Open").toBe(true)
-  expect(before, 'the row before it is the Open file row').toContain('Open file')
+  await page.keyboard.press('Tab')
+  expect(await inside(download), 'its Download follows').toBe(true)
   await page.keyboard.press('Tab')
   expect(await inside(deleteBtn), 'and its Delete follows').toBe(true)
 })
@@ -364,7 +357,7 @@ test('under reduced motion the Open menu opens at its end state', async ({ page 
   // And the rows hold their own rule at that end state: one title edge.
   expectNear(
     await textLeft(menu.locator(RECENT).getByText('How the Claude Code harness works', { exact: true })),
-    await textLeft(menu.getByRole('button', { name: /^Open file$/ })),
+    await textLeft(menu.getByRole('button', { name: /^Start screen$/ })),
     'the recent title at the shared edge',
   )
 })

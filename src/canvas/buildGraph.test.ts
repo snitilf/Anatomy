@@ -216,48 +216,7 @@ describe('arrowheads', () => {
   })
 })
 
-describe('where a walkthrough starts', () => {
-  it('marks the first part of each walkthrough, with the names of its walkthroughs', () => {
-    const board = refundBoard()
-    const { nodes } = buildGraph(board, placeCards(board, { positions: {}, sizes: {} }), undefined)
-    const starts = Object.fromEntries(nodes.filter((n) => n.type === 'card').map((n) => [n.id, (n.data as { starts?: string[] }).starts]))
-    expect(starts['refund-request']).toEqual(['Approve and pay'])
-    expect(starts['payout-ledger']).toEqual(['A repeated payout is blocked'])
-    expect(starts['policy-check']).toEqual([])
-  })
-
-  it('puts the mark in a corner of the card that the card can hold it in, and only on parts that start a walkthrough', () => {
-    const board = refundBoard()
-    const { nodes } = buildGraph(board, placeCards(board, { positions: {}, sizes: {} }), undefined)
-    for (const n of nodes.filter((n) => n.type === 'card')) {
-      const data = n.data as { starts: string[]; startCorner: string }
-      expect(['tr', 'bl', 'tl']).toContain(data.startCorner)
-      if (data.starts.length === 0) expect(data.startCorner).toBe('tr')
-    }
-  })
-
-  it('keeps the mark off the corner where the count of notes sits', () => {
-    const board = refundBoard()
-    const rects = placeCards(board, { positions: {}, sizes: {} })
-    const corner = (notes: number) => {
-      const { nodes } = buildGraph(board, rects, undefined, undefined, new Map([['refund-request', notes]]))
-      return (nodes.find((n) => n.id === 'refund-request')!.data as { startCorner: string }).startCorner
-    }
-    expect(corner(0)).toBe('tr')
-    expect(corner(1)).not.toBe('tr')
-    expect(corner(12)).not.toBe('tr')
-  })
-
-  it('says so in the description a screen reader reads after the summary', () => {
-    const board = refundBoard()
-    const { nodes } = buildGraph(board, placeCards(board, { positions: {}, sizes: {} }), undefined)
-    const description = (id: string) =>
-      (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
-    expect(description('refund-request')).toContain('Starts the walkthrough Approve and pay.')
-    expect(description('refund-request')).toContain(board.components.find((c) => c.id === 'refund-request')!.summary)
-    expect(description('policy-check')).not.toContain('Starts')
-  })
-
+describe('the description a screen reader reads after a card', () => {
   it('ends the description with how many connections a card has and which way they run, the way the map draws them', () => {
     const board = refundBoard()
     const rects = placeCards(board, { positions: {}, sizes: {} })

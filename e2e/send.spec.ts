@@ -61,7 +61,6 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
     [KEY, boardText] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
   await expect(sendButton(page)).toHaveAccessibleName('Send to agent')

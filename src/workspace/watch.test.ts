@@ -4,7 +4,7 @@ import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { FILES, versionOfText } from './folder'
 import type { LayerFileState } from './layerFile'
-import { createMemoryFolder } from './memoryFolder'
+import { createMemoryFolder } from '../test/memoryFolder'
 import { observe, watchBoard, watchLayer } from './watch'
 
 const a = { lastModified: 1, size: 10 }

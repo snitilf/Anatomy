@@ -61,18 +61,6 @@ export function WalkthroughBar() {
     return () => cancelAnimationFrame(settled)
     // A new walkthrough played from the last step of another starts with focus on Next too.
   }, [running, step?.scenario.id])
-  // A step taken with focus on the map or on nothing moves focus to the card it is about. Anything else, the bar's buttons included, keeps its focus.
-  const stepped = useRef<{ scenario: string; index: number }>(undefined)
-  const walkedTo = step?.focusParts[0]
-  useEffect(() => {
-    const was = stepped.current
-    stepped.current = step ? { scenario: step.scenario.id, index: step.index } : undefined
-    if (!step || !walkedTo || !was || was.scenario !== step.scenario.id || was.index === step.index) return
-    const at = document.activeElement
-    if (at && at !== document.body && !at.closest('.react-flow')) return
-    document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(walkedTo)}"]`)?.focus({ preventScroll: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the step is the only trigger
-  }, [step?.scenario.id, step?.index])
   const quietFocus = useCallback(() => {
     const was = startedFocus.current
     startedFocus.current = false

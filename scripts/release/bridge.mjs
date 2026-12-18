@@ -1,5 +1,5 @@
 // The folder bridge: a few endpoints of the local server that read and write the `.anatomy` folder of a project,
-// for the page that the same server served and for nothing else. It lets a browser with no folder picker open a project folder.
+// for the page that the same server served and for nothing else. It is how the page reads a project folder.
 // Plain Node, no packages, no top-level side effect. `serve.mjs` and the Vite dev and preview servers both use it.
 // Every rule has a test in `scripts/bridge.test.ts`.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
@@ -39,10 +39,10 @@ const MAX_BOARD_ID_LENGTH = 64
 const PARKED = /^parked\.(.+)\.json$/s
 /** A layer file that could not be used or merged. The name holds the start of its version. */
 const COPY = /^copy\.([0-9a-f]{16})\.json$/
-const MAX_COPIES = 200
+export const MAX_COPIES = 200
 /** The most bytes of a copy whose work is read when the kept folder is full. A larger copy stays, because it may hold anything. */
-const MAX_READ_BYTES = 8_000_000
-/** Every field of a layer of this format and of version 2, as `LAYER_KEYS` in `src/workspace/kept.ts`. */
+export const MAX_READ_BYTES = 8_000_000
+/** Every field of a layer of this format and of version 2. A copy with any other field stays, since its value is not read. */
 export const LAYER_KEYS = [
   'format',
   'schemaVersion',
@@ -62,7 +62,7 @@ export const LAYER_KEYS = [
   'reviewed',
   'laidOut',
 ]
-/** As `READ_VERSIONS` in `src/workspace/kept.ts`. */
+/** A copy of version 2 is read too, or the copies an earlier version of Anatomy made would fill the folder for good. */
 const READ_VERSIONS = [2, 3]
 const LAYER_LISTS = ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive', 'answers', 'kept']
 const LAYER_MAPS = ['positions', 'sizes', 'placed']
@@ -359,12 +359,13 @@ async function writeWhole(dir, base, bytes, beforeRename) {
 const own = (value, field) => (typeof value === 'object' && value !== null && Object.hasOwn(value, field) ? value[field] : undefined)
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** A value as text, with the keys of each object in order, as in `src/workspace/kept.ts`. */
+/** A value as text, with the keys of each object in order, so the same value is the same text in any order or spacing. */
 const canonical = (value) => JSON.stringify(value, (_, v) => (isRecord(v) ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : 1))) : v))
 
 /**
- * Each value of the user's work in the text of a layer, with its board and its field, as `workIn` in `src/workspace/kept.ts` reads
- * them. Undefined when the text is not a layer of this format, of one board, with only the fields that this version knows.
+ * Each value of the user's work in the text of a layer, with its board and its field: each entry of a list, each card of a field of
+ * cards, and each field of one value. Undefined when the text is not a layer of this format, of one board, with only the fields that
+ * this version knows. A copy is data from the disk: its values are compared as text, and nothing in it is run.
  * @param {string} text
  * @returns {Set<string> | undefined}
  */
@@ -395,8 +396,8 @@ export function workIn(text) {
 }
 
 /**
- * The copies that go so that one more fits, as `copiesToRemove` in `src/workspace/kept.ts` chooses them: the oldest first, never
- * the newest copy, never the newest copy of a part of the work, and never a copy that cannot be read. Undefined when too few can go.
+ * The copies that go so that one more fits under the limit: the oldest first, never the newest copy, never the newest copy of a
+ * part of the work, and never a copy that cannot be read. Undefined when too few can go: then none goes.
  * @param {{ base: string, time: number, work: Set<string> | undefined }[]} copies
  */
 export function copiesToRemove(copies) {
@@ -415,7 +416,7 @@ export function copiesToRemove(copies) {
 }
 
 /**
- * A copy in the kept folder as the rule of room sees it, with its time to the millisecond as a browser gives it. Undefined when it
+ * A copy in the kept folder as the rule of room sees it, with its time to the millisecond. Undefined when it
  * is gone or is a folder. A file that is not plain, too large, not a layer, or that cannot be read may hold anything.
  */
 async function lookAtCopy(dir, base) {

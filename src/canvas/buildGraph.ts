@@ -10,13 +10,10 @@ import { groupBand, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap }
 import { clusterOf, linesOf, countPairs } from './bundles'
 import { LABEL_GROWTH, LABEL_ROOM, pillHeight } from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
-import { cardCorners, freeCorner, type Corner } from './startMarks'
-import { computeGeometry, editedId, pillBox, type EdgeShape, type Geometry } from './mapGeometry'
+import { computeGeometry, editedId, type EdgeShape, type Geometry } from './mapGeometry'
 import { LINE_INK } from './kinds'
 import type { ItemState } from '../status/state'
-import { walkthroughStartIdsOf, walkthroughStartsOf, startsLabel } from '../scenarios/starts'
 import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
-import { must } from '../util/must.ts'
 
 /** The end of a card's description: how many connections it has, and which way they run. Nothing for a card with none. */
 function connectionsLabel(count: { out: number; in: number } | undefined): string {
@@ -59,12 +56,6 @@ export interface CardData extends Record<string, unknown> {
   label: string
   summary: string
   sourceKind: SourceKind
-  /** The walkthroughs that start at this part, by title. Empty for most parts. */
-  starts: readonly string[]
-  /** The walkthrough that a click on the start mark plays: the first one the mark names. Absent when no walkthrough starts here. */
-  startId?: string | undefined
-  /** The corner of the card that its start mark sits in: the first one that no line label covers at any zoom. */
-  startCorner: Corner
   /** How many summary lines fit on the card at its size. */
   summaryLines: number
   /** What the open revision did to this part, until it is marked seen. */
@@ -210,11 +201,7 @@ function stable<T extends Node | Edge>(cache: Map<string, T>, next: T): T {
  * scales the head with `--label-scale` (see `Canvas.module.css`) so it stays at about 8 px from 45 to 100 percent.
  */
 const MARKER_BOX = 20
-/** One empty list for every part that no walkthrough starts at, so such cards compare equal from one build to the next. */
-const NO_STARTS: readonly string[] = []
 const NO_IDS: ReadonlySet<string> = new Set()
-/** The label scales a start mark is checked at: from 100 percent down to the far end of the title level. */
-const START_SCALES = [1, 1.2, 1.4, 1.7, 2, LABEL_ROOM]
 const markers = new Map<string, EdgeMarker>()
 function markerFor(color: string): EdgeMarker {
   let marker = markers.get(color)
@@ -318,8 +305,6 @@ export function assembleGraph(
   )
 
   const groupLabel = new Map(board.groups.map((g) => [g.id, g.label]))
-  const startsByPart = walkthroughStartsOf(board)
-  const startIdsByPart = walkthroughStartIdsOf(board)
   const counts = new Map<string, { out: number; in: number }>()
   for (const r of linesOf(board, reconnects)) {
     for (const [id, way] of [
@@ -331,22 +316,9 @@ export function assembleGraph(
       counts.set(id, count)
     }
   }
-  // The line labels as drawn at each label scale, for the cards that carry a start mark. Worked out on the first such card.
-  const pills = new Map<number, Rect[]>()
-  const labelsAt = (scale: number): Rect[] => {
-    let boxes = pills.get(scale)
-    if (!boxes) {
-      boxes = [...geometry.edges.values()].filter((e) => !e.labelHidden && !e.cheap).map((e) => pillBox(e, scale))
-      pills.set(scale, boxes)
-    }
-    return boxes
-  }
   const cards = board.components.map((c) => {
     const rect = rects[c.id] ?? { x: 0, y: 0, width: 0, height: 0 }
-    const starts = startsByPart.get(c.id) ?? NO_STARTS
-    // The count of notes sits in the top right corner of a card, so the start mark keeps out of it.
     const marked = revision.parts.get(c.id)
-    const corners = cardCorners((noteCounts.get(c.id) ?? 0) > 0)
     return stable(cache.nodes, {
       id: c.id,
       type: 'card',
@@ -370,9 +342,6 @@ export function assembleGraph(
         label: c.label,
         summary: c.summary,
         sourceKind: c.source.kind,
-        starts,
-        startId: startIdsByPart.get(c.id)?.[0],
-        startCorner: starts.length > 0 ? (freeCorner(rect, corners, START_SCALES, labelsAt) ?? must(corners[0])) : 'tr',
         summaryLines: summaryLinesFor(c, rect, noteCounts.get(c.id) ?? 0),
         ...(marked ? { revision: marked.kind, arriving: arriving.has(c.id) } : {}),
       },
@@ -384,10 +353,9 @@ export function assembleGraph(
       ariaRole: 'group',
       // The name is the part and its group. The summary is the description, so a screen reader does not read it as the name.
       ariaLabel: groupLabel.get(c.group ?? '') ? `${c.label}, in ${groupLabel.get(c.group ?? '')}` : c.label,
-      // After the summary, a part that a walkthrough starts at says so, since the marker on its corner is a picture.
       // A revision marker comes first, so it is heard before the summary it may be about.
       domAttributes: {
-        'aria-description': `${marked ? `${marked.words} ` : ''}${c.summary}${starts.length > 0 ? ` ${startsLabel(starts)}.` : ''}${connectionsLabel(counts.get(c.id))}`,
+        'aria-description': `${marked ? `${marked.words} ` : ''}${c.summary}${connectionsLabel(counts.get(c.id))}`,
       } as NonNullable<Node['domAttributes']>,
     } satisfies Node<CardData>)
   })

@@ -33,7 +33,6 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
   const answers = [...layer.answers, { id: relink.id, response: { respondsTo: 'feedback-state01', status: 'answered', text: RELINK_ANSWER, changed: [] } }]
   await seedFolder(page, text, { ...layer, notes, answers })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   // The sidebar is a panel beside the map, or a drawer over it in a narrow window.
   const sidebar = page.getByTestId('inspector')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
@@ -270,7 +269,6 @@ async function openRevisedReview(page: Page) {
   const answered = { id: note.id, response: { respondsTo: 'feedback-state01', status: 'answered', text: 'The cache is out of this revision.', changed: [] } }
   await seedFolder(page, text, { ...layer, notes: [...layer.notes, note], answers: [...layer.answers, answered] })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
 

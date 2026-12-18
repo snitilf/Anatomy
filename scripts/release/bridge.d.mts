@@ -16,13 +16,18 @@ export function folderKey(realRoot: string): string
 /** Whether `Host` names this server: `127.0.0.1` or `localhost` with the port of the socket. */
 export function isOwnHost(req: IncomingMessage): boolean
 
-/** Every field of a layer of this format. The same list as `LAYER_KEYS` in `src/workspace/kept.ts`. */
+/** The most kept copies of one folder. */
+export const MAX_COPIES: number
+/** The most bytes of a copy whose work is read when the kept folder is full. */
+export const MAX_READ_BYTES: number
+
+/** Every field of a layer of this format. */
 export const LAYER_KEYS: readonly string[]
 
-/** Each value of the user's work in the text of a layer. The same rule as `workIn` in `src/workspace/kept.ts`. */
+/** Each value of the user's work in the text of a layer. Undefined when the text may hold anything. */
 export function workIn(text: string): Set<string> | undefined
 
-/** The kept copies that go to make room for one more. The same rule as `copiesToRemove` in `src/workspace/kept.ts`. */
+/** The kept copies that go to make room for one more. Undefined when too few can go. */
 export function copiesToRemove(copies: readonly { base: string; time: number; work: ReadonlySet<string> | undefined }[]): string[] | undefined
 
 export interface BridgeOptions {

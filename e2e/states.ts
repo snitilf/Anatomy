@@ -145,6 +145,5 @@ export async function openStates(page: Page) {
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('[data-detail]')).toBeAttached()
 }

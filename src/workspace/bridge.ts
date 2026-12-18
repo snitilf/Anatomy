@@ -21,7 +21,7 @@ import {
 
 /*
  * The folder bridge, seen from the page. The local server that served the page reads and writes the `.anatomy` folder of a
- * project the user names by its path (scripts/release/bridge.mjs, ADR 0008). The page never sends a file path after that:
+ * project by its path: the one the command `anatomy` named, or one that was open before (scripts/release/bridge.mjs, ADR 0008). The page never sends a file path after that:
  * it sends the root id the server gave and a name from the fixed list in `filePath`.
  */
 
@@ -37,12 +37,10 @@ const TOKEN_META = 'meta[name="anatomy-bridge"]'
 /** What a user sees when the server does not answer, or something else answers in its place. */
 export const STOPPED_MESSAGE = 'Anatomy stopped. Start it again.'
 
-/** Why a typed path did not open. `stopped` also covers an answer that is not the bridge's. */
+/** Why a path did not open. `stopped` also covers an answer that is not the bridge's. */
 export type OpenFailure = 'missing' | 'not-a-folder' | 'not-absolute' | 'denied' | 'stopped'
-/** Asks the bridge to open the folder at a path the user typed. */
+/** Asks the bridge to open the folder at a path. */
 export type OpenPath = (path: string) => Promise<Folder | OpenFailure>
-/** Shows the user a place to type a path. Resolves with the folder `open` returned, or with `undefined` when the user cancels. */
-export type AskPath = (open: OpenPath) => Promise<Folder | undefined>
 
 /** The token the server wrote into the page, or undefined when this page was not served with a bridge. */
 export function bridgeToken(doc: Document = document): string | undefined {
@@ -276,7 +274,7 @@ const post = (body: object): RequestInit => ({
 const openRequest = (path: string) => post({ path })
 
 /**
- * One folder the bridge has open. `path` is what the user typed or the command named, and `first` is what the server answered. When the server
+ * One folder the bridge has open. `path` is what the command named or the browser kept, and `first` is what the server answered. When the server
  * restarts, the folder opens its path in the new run by itself, and goes on only when the path leads to the folder it had: a link
  * may name another project by then.
  */
@@ -351,9 +349,6 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
     get key() {
       return folder ?? path
     },
-    async permission() {
-      return 'granted'
-    },
     async stat(file) {
       const res = await send('stat', file, READ_FAILED)
       if (res.status === 404 && (await codeOf(res.clone())) === 'missing') return undefined
@@ -418,11 +413,8 @@ export interface BridgeAccess extends FolderAccess {
   ping: BridgeServer['ping']
 }
 
-/**
- * Folders through the bridge. `ask` shows the user where to type a path. The path is kept in the browser database, so a
- * reload opens the same folder again without a question.
- */
-export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: Fetch, events?: BridgeEvents, pagePath?: () => string): BridgeAccess {
+/** Folders through the bridge. The path is kept in the browser database, so a reload opens the same folder again. */
+export function bridgeFolderAccess(token: string, fetcher?: Fetch, events?: BridgeEvents, pagePath?: () => string): BridgeAccess {
   const server = bridgeServer(token, fetcher, events, pagePath)
   const send = (endpoint: string, body: object) => server.send(() => server.call(endpoint, post(body)), server.renew)
 
@@ -441,7 +433,7 @@ export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: Fetch,
       return code === 'not-a-folder' || code === 'not-absolute' || code === 'denied' ? code : 'missing'
     }
     const parsed = opened.safeParse(await res.json().catch(() => undefined))
-    // The server writes the path out (`~`, the separators at its end). A server that does not tell leaves the typed path, trimmed here.
+    // The server writes the path out (`~`, the separators at its end). A server that does not tell leaves the path as given, trimmed here.
     return parsed.success ? bridgeFolder(server, parsed.data.path ?? normalPath(path), parsed.data) : 'stopped'
   }
 
@@ -452,9 +444,8 @@ export function bridgeFolderAccess(token: string, ask: AskPath, fetcher?: Fetch,
       const res = await send('ticket', { ticket })
       return res.ok ? claimed.safeParse(await res.json().catch(() => undefined)).data?.path : undefined
     },
-    pick: () => ask(open),
     async remember(folder) {
-      await withStore((store) => store.setFolder(folder?.path === undefined ? undefined : { bridgePath: folder.path }))
+      await withStore((store) => store.setFolder(folder && { bridgePath: folder.path }))
     },
     async recall() {
       const path = bridgePath(await withStore((store) => store.getFolder()))

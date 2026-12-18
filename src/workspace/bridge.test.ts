@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { bridgeFolder, bridgeFolderAccess, bridgeServer, bridgeToken, LINK_MESSAGE, STOPPED_MESSAGE, tokenInPage, type AskPath, type OpenPath } from './bridge'
+import { bridgeFolder, bridgeFolderAccess, bridgeServer, bridgeToken, LINK_MESSAGE, STOPPED_MESSAGE, tokenInPage } from './bridge'
 import { idleCounter } from '../../scripts/release/lifecycle.mjs'
 import { copyFile, FileChangedError, FILES, FileTooLargeError, parkedFile, readLimit, versionOf, versionOfText, type FileVersion, type Folder } from './folder'
 
@@ -91,11 +91,10 @@ describe('tokenInPage', () => {
 })
 
 describe('the bridge folder', () => {
-  it('is always allowed, and keeps the name of the folder', async () => {
+  it('keeps the name and the path of the folder', () => {
     const folder = folderOf(fakeServer())
     expect(folder.name).toBe('shop')
-    expect(await folder.permission(false)).toBe('granted')
-    expect(await folder.permission(true)).toBe('granted')
+    expect(folder.path).toBe('/home/me/shop')
   })
 
   it('stats a file with the token, the root and the name in the request', async () => {
@@ -251,19 +250,9 @@ function restartableServer() {
     state.root = 's'.repeat(32)
   }
   const events = { stopped: vi.fn(), back: vi.fn() }
-  const access = (path = '/home/me/shop') =>
-    bridgeFolderAccess(
-      TOKEN,
-      async (open) => {
-        const folder = await open(path)
-        return typeof folder === 'string' ? undefined : folder
-      },
-      fetcher,
-      events,
-      () => '/app/',
-    )
+  const access = () => bridgeFolderAccess(TOKEN, fetcher, events, () => '/app/')
   const opened = async () => {
-    const folder = (await access().pick())!
+    const folder = (await access().open('/home/me/shop')) as Folder
     calls.length = 0
     return folder
   }
@@ -443,26 +432,14 @@ describe('a server that restarts', () => {
     await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'stopped' })
   })
 
-  it('opens a typed path after a restart, and says stopped when nothing answers', async () => {
+  it('opens a path after a restart, and says stopped when nothing answers', async () => {
     const server = restartableServer()
-    const answers: unknown[] = []
-    const access = bridgeFolderAccess(
-      TOKEN,
-      async (open) => {
-        answers.push(await open('/home/me/shop'))
-        return undefined
-      },
-      server.fetcher,
-      server.events,
-      () => '/app/',
-    )
+    const access = bridgeFolderAccess(TOKEN, server.fetcher, server.events, () => '/app/')
     server.restart()
-    await access.pick()
-    expect(answers[0]).toMatchObject({ name: 'shop' })
+    expect(await access.open('/home/me/shop')).toMatchObject({ name: 'shop' })
     expect(server.calls.map(pathOf)).toEqual(['POST bridge/open', 'GET /app/', 'POST bridge/open'])
     server.state.up = false
-    await access.pick()
-    expect(answers[1]).toBe('stopped')
+    expect(await access.open('/home/me/shop')).toBe('stopped')
     expect(server.events.stopped).toHaveBeenCalledTimes(1)
   })
 })
@@ -728,28 +705,15 @@ describe('the version of a file through the bridge', () => {
   })
 })
 
-const never: AskPath = async () => undefined
-
 describe('the bridge folder access', () => {
   beforeEach(() => {
     globalThis.indexedDB = new IDBFactory()
   })
 
-  it('pick hands the opener to the dialog and returns what the dialog returns', async () => {
+  it('opens a path with the token', async () => {
     const server = fakeServer()
-    let seen: OpenPath | undefined
-    const access = bridgeFolderAccess(
-      TOKEN,
-      async (open) => {
-        seen = open
-        const result = await open('/home/me/shop')
-        return typeof result === 'string' ? undefined : result
-      },
-      server.fetcher,
-    )
-    const folder = await access.pick()
-    expect(folder?.name).toBe('shop')
-    expect(seen).toBeTypeOf('function')
+    const folder = await bridgeFolderAccess(TOKEN, server.fetcher).open('/home/me/shop')
+    expect(folder).toMatchObject({ name: 'shop' })
     expect(server.calls[0]).toMatchObject({ method: 'POST', token: TOKEN, body: JSON.stringify({ path: '/home/me/shop' }) })
   })
 
@@ -760,15 +724,7 @@ describe('the bridge folder access', () => {
     ['/odd', 'missing'],
     ['/locked/x', 'denied'],
   ])('reports %s as %s', async (path, failure) => {
-    const open = bridgeFolderAccess(
-      TOKEN,
-      async (ask) => {
-        expect(await ask(path)).toBe(failure)
-        return undefined
-      },
-      fakeServer().fetcher,
-    )
-    await open.pick()
+    expect(await bridgeFolderAccess(TOKEN, fakeServer().fetcher).open(path)).toBe(failure)
   })
 
   it.each([
@@ -778,103 +734,52 @@ describe('the bridge folder access', () => {
     [413, 'too-large'],
   ])('reports a path that the server cannot open (%s %s) as missing, not as a server that stopped', async (status, code) => {
     const events = { stopped: vi.fn(), back: vi.fn() }
-    const answers: unknown[] = []
-    const ask: AskPath = async (open) => {
-      answers.push(await open('/home/me/shop'))
-      return undefined
-    }
-    await bridgeFolderAccess(TOKEN, ask, fakeServer({}, { refuse: status, code }).fetcher, events).pick()
-    expect(answers).toEqual(['missing'])
+    const access = bridgeFolderAccess(TOKEN, fakeServer({}, { refuse: status, code }).fetcher, events)
+    expect(await access.open('/home/me/shop')).toBe('missing')
     expect(events.stopped).not.toHaveBeenCalled()
   })
 
-  it('keeps the path that the server wrote out, else the typed path without its trailing separators', async () => {
-    const paths: (string | undefined)[] = []
-    const ask: AskPath = async (open) => {
-      for (const typed of ['~/shop', '/home/me/shop/', '/home/me/shop//', '/', 'C:\\work\\shop\\']) {
-        const found = await open(typed)
-        paths.push(typeof found === 'string' ? found : found.path)
-      }
-      return undefined
+  it('keeps the path that the server wrote out, else the given path without its trailing separators', async () => {
+    const access = bridgeFolderAccess(TOKEN, fakeServer().fetcher)
+    const paths: string[] = []
+    for (const given of ['~/shop', '/home/me/shop/', '/home/me/shop//', '/', 'C:\\work\\shop\\']) {
+      const found = await access.open(given)
+      paths.push(typeof found === 'string' ? found : found.path)
     }
-    await bridgeFolderAccess(TOKEN, ask, fakeServer().fetcher).pick()
     expect(paths).toEqual(['/home/me/shop', '/home/me/shop', '/home/me/shop', '/', 'C:\\work\\shop'])
   })
 
   it("reports an answer that is not the bridge's as stopped", async () => {
-    const answers: unknown[] = []
-    const ask: AskPath = async (open) => {
-      answers.push(await open('/home/me/shop'))
-      return undefined
-    }
-    await bridgeFolderAccess(TOKEN, ask, fakeServer({}, { refuse: 500, code: null }).fetcher).pick()
-    expect(answers).toEqual(['stopped'])
+    expect(await bridgeFolderAccess(TOKEN, fakeServer({}, { refuse: 500, code: null }).fetcher).open('/home/me/shop')).toBe('stopped')
   })
 
   it('reports a refused token or a server that no longer answers as stopped', async () => {
     for (const fetcher of [fakeServer({}, { refuse: 403 }).fetcher, (async () => Promise.reject(new TypeError('offline'))) as typeof fetch]) {
-      await bridgeFolderAccess(
-        TOKEN,
-        async (ask) => {
-          expect(await ask('/home/me/shop')).toBe('stopped')
-          return undefined
-        },
-        fetcher,
-      ).pick()
+      expect(await bridgeFolderAccess(TOKEN, fetcher).open('/home/me/shop')).toBe('stopped')
     }
   })
 
-  it('remembers the typed path and opens it again', async () => {
+  it('remembers the path of a folder and opens it again', async () => {
     const server = fakeServer()
-    const ask: AskPath = async (open) => {
-      const result = await open('~/code/shop')
-      return typeof result === 'string' ? undefined : result
-    }
-    const first = bridgeFolderAccess(TOKEN, ask, server.fetcher)
+    const first = bridgeFolderAccess(TOKEN, server.fetcher)
     expect(await first.recall()).toBeUndefined()
-    await first.remember(await first.pick())
+    await first.remember((await first.open('~/code/shop')) as Folder)
     server.calls.length = 0
     // A new access, as after a reload, finds the same path.
-    const recalled = await bridgeFolderAccess(TOKEN, never, server.fetcher).recall()
+    const recalled = await bridgeFolderAccess(TOKEN, server.fetcher).recall()
     expect(recalled?.name).toBe('shop')
     expect(server.calls.map((c) => c.body)).toEqual([JSON.stringify({ path: '~/code/shop' })])
   })
 
-  it('recalls nothing when the folder is gone or nothing was remembered', async () => {
-    const server = fakeServer()
-    const first = bridgeFolderAccess(
-      TOKEN,
-      async (open) => {
-        const result = await open('/gone/shop')
-        return typeof result === 'string' ? undefined : result
-      },
-      server.fetcher,
-    )
-    expect(await first.recall()).toBeUndefined()
-    const other = bridgeFolderAccess(
-      TOKEN,
-      async (open) => {
-        const result = await open('/home/me/shop')
-        return typeof result === 'string' ? undefined : result
-      },
-      server.fetcher,
-    )
-    await other.remember(await other.pick())
-    const gone = fakeServer({}, { refuse: 403 })
-    expect(await bridgeFolderAccess(TOKEN, never, gone.fetcher).recall()).toBeUndefined()
+  it('recalls nothing when the server refuses the remembered path', async () => {
+    const first = bridgeFolderAccess(TOKEN, fakeServer().fetcher)
+    await first.remember((await first.open('/home/me/shop')) as Folder)
+    expect(await bridgeFolderAccess(TOKEN, fakeServer({}, { refuse: 403 }).fetcher).recall()).toBeUndefined()
   })
 
   it('forgets the folder when remember gets undefined', async () => {
-    const server = fakeServer()
-    const access = bridgeFolderAccess(
-      TOKEN,
-      async (open) => {
-        const result = await open('/home/me/shop')
-        return typeof result === 'string' ? undefined : result
-      },
-      server.fetcher,
-    )
-    await access.remember(await access.pick())
+    const access = bridgeFolderAccess(TOKEN, fakeServer().fetcher)
+    await access.remember((await access.open('/home/me/shop')) as Folder)
     await access.remember(undefined)
     expect(await access.recall()).toBeUndefined()
   })
@@ -883,16 +788,7 @@ describe('the bridge folder access', () => {
 describe('the ping that keeps a background server alive', () => {
   const access = (fetcher: typeof fetch, events = { stopped: vi.fn(), back: vi.fn() }) =>
     Object.assign(
-      bridgeFolderAccess(
-        TOKEN,
-        async (open) => {
-          const folder = await open('/home/me/shop')
-          return typeof folder === 'string' ? undefined : folder
-        },
-        fetcher,
-        events,
-        () => '/app/',
-      ),
+      bridgeFolderAccess(TOKEN, fetcher, events, () => '/app/'),
       { events },
     )
 
@@ -919,7 +815,7 @@ describe('the ping that keeps a background server alive', () => {
   it('leaves a failed save failed: it does not say that the server is back', async () => {
     const server = restartableServer()
     const bridge = access(server.fetcher)
-    const folder = (await bridge.pick())!
+    const folder = (await bridge.open('/home/me/shop')) as Folder
     server.state.up = false
     await expect(folder.write(FILES.layer, '{}')).rejects.toMatchObject({ kind: 'stopped' })
     expect(bridge.events.stopped).toHaveBeenCalledOnce()
@@ -981,7 +877,7 @@ describe('a launch ticket', () => {
       calls.push([input, init])
       return new Response(JSON.stringify({ path: '/code/shop ' }))
     }) as typeof fetch
-    expect(await bridgeFolderAccess(TOKEN, never, fetcher).claim('t'.repeat(32))).toBe('/code/shop ')
+    expect(await bridgeFolderAccess(TOKEN, fetcher).claim('t'.repeat(32))).toBe('/code/shop ')
     expect(calls).toHaveLength(1)
     expect(calls[0]).toMatchObject(['/__anatomy/bridge/ticket', { method: 'POST', body: JSON.stringify({ ticket: 't'.repeat(32) }) }])
     expect(new Headers(calls[0]![1]!.headers).get('X-Anatomy-Bridge')).toBe(TOKEN)
@@ -993,12 +889,12 @@ describe('a launch ticket', () => {
     [404, { error: 'not-found' }],
     [200, { root: 'x' }],
   ])('names no folder when the server answers %s %j', async (status, body) => {
-    expect(await bridgeFolderAccess(TOKEN, never, answers(status, body)).claim('t'.repeat(32))).toBeUndefined()
+    expect(await bridgeFolderAccess(TOKEN, answers(status, body)).claim('t'.repeat(32))).toBeUndefined()
   })
 
   it('throws when the server does not answer', async () => {
     const down = (async () => Promise.reject(new TypeError('refused'))) as typeof fetch
-    await expect(bridgeFolderAccess(TOKEN, never, down).claim('t'.repeat(32))).rejects.toMatchObject({ kind: 'stopped' })
+    await expect(bridgeFolderAccess(TOKEN, down).claim('t'.repeat(32))).rejects.toMatchObject({ kind: 'stopped' })
   })
 })
 

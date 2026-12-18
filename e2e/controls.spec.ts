@@ -154,9 +154,18 @@ async function openWithItems(page: Page) {
   own.marks = [{ id: 'mark-skip00001', kind: 'ellipse', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
   await seedFolder(page, text, own)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.getByRole('banner').getByRole('button', { name: /^Send/ })).toBeVisible()
   await toMap(page)
+}
+
+/** The start screen of a project folder with no board yet, which is where the large buttons of the start screen are. */
+async function openEmptyFolder(page: Page) {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('anatomy:test-folder') === null)
+      localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'project has no board yet.' })).toBeVisible()
 }
 
 /** A crowded or narrow window opens on the Overview. These tests are about the map, so they go there. */
@@ -188,10 +197,11 @@ async function stepAtRest(page: Page) {
 test.describe('with a fine pointer', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('the start screen: Open folder is a large primary button and Open file a large default one', async ({ page }) => {
-    await page.goto('/')
-    const folder = page.getByRole('button', { name: 'Open folder' })
-    const file = page.getByRole('button', { name: 'Open file' })
+  test('a folder with no board: Copy prompt is a large primary button and How to make a board a large default one', async ({ page }) => {
+    await openEmptyFolder(page)
+    const main = page.getByRole('main')
+    const folder = main.getByRole('button', { name: 'Copy prompt' })
+    const file = main.getByRole('button', { name: 'How to make a board' })
     await expect(folder).toBeVisible()
     expect((await folder.boundingBox())!.height).toBe(32)
     expect((await file.boundingBox())!.height).toBe(32)
@@ -286,14 +296,12 @@ test.describe('with a fine pointer', () => {
     const menu = page.getByRole('dialog', { name: 'Open' })
     await expect(menu).toBeVisible()
     await settled(menu)
-    for (const name of [/^Open folder/, /^Open file/]) {
-      const row = menu.getByRole('button', { name })
-      if (await row.count()) expect((await row.boundingBox())!.height).toBe(32)
-    }
-    // A board opened from a file is kept in this browser, so the menu lists it once the save has landed.
+    expect((await menu.getByRole('button', { name: /^Start screen/ }).boundingBox())!.height).toBe(32)
+    // The board is kept in this browser, so the menu lists it.
     const saved = menu.getByRole('button', { name: /^Open Refund approval/ })
     await expect(saved).toBeVisible()
     expect((await saved.boundingBox())!.height).toBe(24)
+    expect((await menu.getByRole('button', { name: /^Download Refund approval/ }).boundingBox())!.height).toBe(24)
     expect((await menu.getByRole('button', { name: /^Delete Refund approval/ }).boundingBox())!.height).toBe(24)
     await expectSizes(menu)
   })
@@ -410,13 +418,13 @@ test.describe('with a fine pointer', () => {
   })
 
   test('a press answers at once: the primary, default, quiet, and link variants each change on the way down', async ({ page }) => {
-    await page.goto('/')
+    await openEmptyFolder(page)
     // Primary and default: the start screen.
-    const primary = await press(page, page.getByRole('button', { name: 'Open folder' }))
+    const primary = await press(page, page.getByRole('main').getByRole('button', { name: 'Copy prompt' }))
     expect(primary.held.background).not.toBe(primary.rest.background)
     expect(primary.held.transform).not.toBe('none')
     expect(primary.held.transform).not.toBe(primary.rest.transform)
-    const secondary = await press(page, page.getByRole('button', { name: 'Open file' }))
+    const secondary = await press(page, page.getByRole('main').getByRole('button', { name: 'How to make a board' }))
     expect(secondary.held.background).not.toBe(secondary.rest.background)
     expect(secondary.held.transform).not.toBe(secondary.rest.transform)
   })
@@ -444,11 +452,11 @@ test.describe('with a fine pointer', () => {
   })
 
   test('Tab reaches the primary and default variants and shows the ring', async ({ page }) => {
-    await page.goto('/')
-    for (const name of ['Open folder', 'Open file']) {
-      const button = page.getByRole('button', { name })
+    await openEmptyFolder(page)
+    for (const name of ['Copy prompt', 'How to make a board']) {
+      const button = page.getByRole('main').getByRole('button', { name })
       await tabTo(page, button)
-      if (name === 'Open folder') {
+      if (name === 'Copy prompt') {
         // A filled button stands its ring off by a gap, so the ink ring never joins the ink fill.
         const outline = await button.evaluate((el) => {
           const s = getComputedStyle(el)
@@ -540,9 +548,9 @@ test.describe('with reduced motion', () => {
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 
   test('a press does not scale, and still changes the fill', async ({ page }) => {
-    await page.goto('/')
-    for (const name of ['Open folder', 'Open file']) {
-      const { rest, held } = await press(page, page.getByRole('button', { name }))
+    await openEmptyFolder(page)
+    for (const name of ['Copy prompt', 'How to make a board']) {
+      const { rest, held } = await press(page, page.getByRole('main').getByRole('button', { name }))
       expect(held.transform, `${name} scaled`).toBe('none')
       expect(held.background).not.toBe(rest.background)
     }
@@ -564,10 +572,14 @@ test.describe('with a coarse pointer', () => {
 
   test('the start screen: every hit area is at least 44 px', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
     await expectHitAreas(page)
-    // The large button is as tall as the hit area itself.
-    expect((await page.getByRole('button', { name: 'Open file' }).boundingBox())!.height).toBe(44)
+  })
+
+  test('a folder with no board: the large buttons are as tall as a hit area', async ({ page }) => {
+    await openEmptyFolder(page)
+    await expectHitAreas(page)
+    expect((await page.getByRole('main').getByRole('button', { name: 'How to make a board' }).boundingBox())!.height).toBe(44)
   })
 
   test('the map: every hit area is at least 44 px', async ({ page }) => {

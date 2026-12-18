@@ -1,4 +1,4 @@
-# 0016. The user draws with a pen and a circle, and notes say the rest
+# 0017. The user draws with a pen and a circle, and notes say the rest
 
 Status: accepted. Amends 0002 and 0003.
 

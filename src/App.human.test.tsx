@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -9,14 +9,18 @@ import { placeCards } from './layout/cards'
 import { refundBoard } from './layer/testBoards'
 import refundRaw from '../e2e/fixtures/refund-approval.board.json?raw'
 import { openConnection, openPart } from './test/openOnMap'
-import { openBoardFile } from './test/openFile'
+import { keepAsLast } from './test/keptBoard'
 import { press } from './test/press'
 import { ITEM_STATES, STATE_MEANING, STATE_WORD } from './status/state'
 import { mapLoaded } from './test/mapLoaded'
 import { boardMenu } from './test/boardMenu'
+import { bridge } from './test/folderBridge'
+import { FILES } from './workspace/folder'
+import { createMemoryFolder, memoryFolderAccess } from './test/memoryFolder'
 
 // A test can make saving fail by setting this. The store itself stays the real one.
 const failing = vi.hoisted(() => ({ on: false }))
+vi.mock(import('./workspace/folder'), async (original) => (await import('./test/folderBridge')).withBridge(await original()))
 vi.mock('./workspace/db', async (original) => {
   const actual = await original<typeof Db>()
   return {
@@ -58,6 +62,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   failing.on = false
+  bridge.access = undefined
   blobs.length = 0
   localStorage.clear()
   globalThis.indexedDB = new IDBFactory()
@@ -67,19 +72,13 @@ afterEach(() => {
   failing.on = false
 })
 
-function readBlob(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
-    reader.onerror = () => reject(reader.error)
-    reader.readAsText(blob)
-  })
-}
-
-async function loadRefund() {
-  openBoardFile(refundRaw, 'refund-approval.board.json')
+/** The app, on the refund board that this browser kept from before. */
+async function renderRefund() {
+  await keepAsLast(refundRaw)
+  const view = render(<App />)
   await screen.findByTestId('inspector')
   await mapLoaded()
+  return view
 }
 
 function positionOf(stored: { layer?: unknown } | undefined, id: string): { x: number; y: number } {
@@ -93,17 +92,6 @@ const backToBoard = () => fireEvent.click(within(screen.getByRole('navigation', 
 /** Picks a row in an open picker or the command menu. */
 async function pick(name: RegExp | string) {
   fireEvent.click(await screen.findByRole('option', { name }))
-}
-
-async function runCommand(name: string) {
-  act(() => {
-    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
-  })
-  const menu = within(await screen.findByRole('dialog', { name: 'Command menu' }))
-  fireEvent.click(menu.getByRole('option', { name: new RegExp(name) }))
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Command menu' })).not.toBeInTheDocument())
-  // The menu runs a command once it has closed.
-  await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
 }
 
 async function selectPart(id: string) {
@@ -125,14 +113,18 @@ async function saved() {
   await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull(), { timeout: 3000 })
 }
 
-async function openFile(container: HTMLElement, text: string, name = 'board.json') {
-  const input = container.querySelector('input[type="file"]') as HTMLInputElement
-  fireEvent.change(input, { target: { files: [new File([text], name, { type: 'application/json' })] } })
-}
-
-async function exportText(): Promise<string> {
-  await runCommand('Download a copy')
-  return readBlob(blobs[blobs.length - 1]!)
+/** The page that the `anatomy` command opens on a project with the refund board, and the way the agent writes a new one. */
+async function renderProject() {
+  let time = 1000
+  const folder = createMemoryFolder('shop', new Map([[FILES.board, { text: refundRaw, lastModified: time }]]), { clock: () => ++time })
+  bridge.access = memoryFolderAccess(folder)
+  render(<App />)
+  await screen.findByTestId('inspector')
+  await mapLoaded()
+  return async (board: string) => {
+    await folder.write(FILES.board, board)
+    fireEvent.focus(window)
+  }
 }
 
 /** A copy of the refund board where Payout preview says something new and Spending limit is gone. */
@@ -150,8 +142,7 @@ function modifiedRefund(): string {
 
 describe('your notes', () => {
   it('adds, edits, and deletes a note on a part', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     await selectPart('manager-approval')
     addNote('Ask legal who signs off')
     const item = panel().getByText('Ask legal who signs off').closest('li')!
@@ -173,8 +164,7 @@ describe('your notes', () => {
   })
 
   it('adds a question to a connection, and counts it on the card', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const rel = refund.relationships.find((r) => r.id === 'approval-to-payout')!
     await openConnection(rel.label)
     addNote('What if the version is stale?', 'Question')
@@ -187,8 +177,7 @@ describe('your notes', () => {
   })
 
   it('keeps the composer to one row until it is used', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const box = panel().getByRole('textbox', { name: 'Add a note' })
     expect(panel().queryByRole('radiogroup', { name: 'Kind' })).not.toBeInTheDocument()
     fireEvent.focus(box)
@@ -197,8 +186,7 @@ describe('your notes', () => {
   })
 
   it('shows a note under its group even when the group was closed', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     expect(panel().queryByRole('button', { name: /^Notes/ })).not.toBeInTheDocument()
     addNote('First thought')
     fireEvent.click(panel().getByRole('button', { name: /^Notes/ }))
@@ -209,8 +197,7 @@ describe('your notes', () => {
   })
 
   it('keeps C working after a group was opened with the keyboard', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const toggle = panel().getByRole('button', { name: /^Start here/ })
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -220,8 +207,7 @@ describe('your notes', () => {
   })
 
   it('keeps focus in the field when Add is pressed from the keyboard', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const box = panel().getByRole('textbox', { name: 'Add a note' })
     fireEvent.focus(box)
     fireEvent.change(box, { target: { value: 'From the keyboard' } })
@@ -231,8 +217,7 @@ describe('your notes', () => {
   })
 
   it('shows a counter only near the limit', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const box = panel().getByRole('textbox', { name: 'Add a note' })
     fireEvent.change(box, { target: { value: 'a'.repeat(100) } })
     expect(panel().queryByText(/of 2000/)).not.toBeInTheDocument()
@@ -241,8 +226,7 @@ describe('your notes', () => {
   })
 
   it('adds with Ctrl+Enter', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     fireEvent.change(panel().getByRole('textbox', { name: 'Add a note' }), { target: { value: 'Whole board thought' } })
     fireEvent.keyDown(panel().getByRole('textbox', { name: 'Add a note' }), { key: 'Enter', ctrlKey: true })
     expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Whole board thought')).toBeInTheDocument()
@@ -251,14 +235,12 @@ describe('your notes', () => {
 
 describe('status key', () => {
   it('is not offered while there is nothing of yours to read', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     expect(panel().queryByRole('button', { name: 'Status key' })).not.toBeInTheDocument()
   })
 
   it('explains every status glyph, with its word and what it means, from the Yours list', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     addNote('Ask legal who signs off')
     press(await panel().findByRole('button', { name: 'Status key' }))
     const key = await screen.findByRole('dialog', { name: 'Status key' })
@@ -275,8 +257,7 @@ describe('status key', () => {
 
 describe('saving', () => {
   it('keeps notes and a moved card across a reload', async () => {
-    const first = render(<App />)
-    await loadRefund()
+    const first = await renderRefund()
     await selectPart('manager-approval')
     addNote('Survives a reload')
 
@@ -309,8 +290,7 @@ describe('saving', () => {
 
   it('says Not saved and offers a download when the write fails, and keeps the note', async () => {
     failing.on = true
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     await selectPart('manager-approval')
     addNote('Still here')
     const alert = await screen.findByRole('alert', {}, { timeout: 15_000 })
@@ -323,8 +303,7 @@ describe('saving', () => {
   })
 
   it('lists saved boards, and asks before deleting one', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     await saved()
     press(boardMenu())
     const open = within(await screen.findByRole('dialog', { name: 'Open' }))
@@ -333,71 +312,14 @@ describe('saving', () => {
     const dialog = await screen.findByRole('dialog', { name: `Delete ${refund.title}?` })
     expect(within(dialog).getByText(/notes from this browser/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete board' }))
-    expect(await screen.findByRole('button', { name: 'Open file' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Saved')).not.toBeInTheDocument())
-  })
-})
-
-describe('export and open', () => {
-  it('restores notes and positions from an export in a fresh browser', async () => {
-    const first = render(<App />)
-    await loadRefund()
-    await selectPart('manager-approval')
-    addNote('Travels with the file')
-    const card = first.container.querySelector('.react-flow__node[data-id="manager-approval"]') as HTMLElement
-    fireEvent.keyDown(card, { key: 'ArrowDown', shiftKey: true })
-    // A keyboard move joins the layer once the keys stop, a quarter of a second later.
-    await new Promise((resolve) => setTimeout(resolve, 350))
-    const text = await exportText()
-    expect(await screen.findByText('Downloaded')).toBeInTheDocument()
-    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled()
-    const file = JSON.parse(text) as { layer: { positions: Record<string, { y: number }> } }
-    first.unmount()
-
-    globalThis.indexedDB = new IDBFactory()
-    const second = render(<App />)
-    await openFile(second.container, text, 'export.json')
-    await screen.findByTestId('inspector')
-    expect(await panel().findByRole('heading', { name: refund.title })).toBeInTheDocument()
-    await selectPart('manager-approval')
-    expect(panel().getByText('Travels with the file')).toBeInTheDocument()
-    await saved()
-    const store = await openStore()
-    const raw = await store.loadBoard('refund-approval')
-    store.close()
-    expect(positionOf(raw, 'manager-approval').y).toBe(file.layer.positions['manager-approval']!.y)
-  })
-
-  it('asks which notes to keep when a file and this browser both have notes', async () => {
-    const first = render(<App />)
-    await loadRefund()
-    await selectPart('manager-approval')
-    addNote('In the file')
-    const text = await exportText()
-    addNote('Only in the browser')
-    await saved()
-
-    await openFile(first.container, text, 'export.json')
-    const dialog = await screen.findByRole('dialog', { name: /Notes and layout for/ })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Use file notes and layout' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(panel().getByText('In the file')).toBeInTheDocument()
-    expect(panel().queryByText('Only in the browser')).not.toBeInTheDocument()
-
-    addNote('Newer')
-    await saved()
-    await openFile(first.container, text, 'export.json')
-    const again = await screen.findByRole('dialog', { name: /Notes and layout for/ })
-    fireEvent.click(within(again).getByRole('button', { name: 'Use browser notes and layout' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(panel().getByText('Newer')).toBeInTheDocument()
   })
 })
 
 describe('a new version of a board you already have', () => {
   it('reviews what changed and flags notes, and never moves them by itself', async () => {
-    const first = render(<App />)
-    await loadRefund()
+    const write = await renderProject()
     await selectPart('payout-preview')
     addNote('Check the wording')
     backToBoard()
@@ -406,7 +328,7 @@ describe('a new version of a board you already have', () => {
     backToBoard()
     await saved()
 
-    await openFile(first.container, modifiedRefund(), 'refund.json')
+    await write(modifiedRefund())
     // A new revision does not switch tabs. A banner says what arrived and offers the review.
     expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/^Revision 2: /)
     const tab = await panel().findByRole('tab', { name: /Review/ })
@@ -441,12 +363,12 @@ describe('a new version of a board you already have', () => {
   })
 
   it('keeps a note whose part was removed until the user decides', async () => {
-    const first = render(<App />)
-    await loadRefund()
+    const write = await renderProject()
     await selectPart('spending-limit')
     addNote('Orphan')
     backToBoard()
-    await openFile(first.container, modifiedRefund(), 'refund.json')
+    await saved()
+    await write(modifiedRefund())
     fireEvent.click(await panel().findByRole('tab', { name: /Review/ }))
     fireEvent.click(await panel().findByRole('button', { name: 'Mark changes seen' }))
     const relinking = panel().getByRole('region', { name: 'Needs relinking' })

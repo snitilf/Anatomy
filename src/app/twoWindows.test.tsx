@@ -7,7 +7,7 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { serializeLayer, type Layer, type Mark } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { FILES, parkedFile, type Folder } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
+import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../test/memoryFolder'
 import { AppStoreContext, createAppStore } from './store'
 import { WorkspaceProvider } from './workspace'
 import { useWorkspace, type WorkspaceApi } from './workspaceContext'
@@ -60,7 +60,7 @@ function desk(files: Record<string, string> = { [FILES.board]: refundRaw }) {
       }
     const folder: Folder = {
       name: 'shop',
-      permission: disk.permission,
+      path: disk.path,
       stat: through(disk.stat),
       read: through(disk.read),
       write: through(disk.write, true),
@@ -83,8 +83,6 @@ function desk(files: Record<string, string> = { [FILES.board]: refundRaw }) {
         </WorkspaceProvider>
       </AppStoreContext.Provider>,
     )
-    await pass(50)
-    act(() => api.openFolder())
     for (let i = 0; i < 100 && !store.getState().layer; i++) await pass(50)
     if (!store.getState().layer) throw new Error('the window did not open the folder')
     const layer = () => store.getState().layer!

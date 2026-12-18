@@ -6,7 +6,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open } from './helpers.ts'
+import { openStandInFolder, writeStandInFile } from './helpers.ts'
 
 const BOARDS = ['e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'src/examples/claude-code-harness.board.json']
 
@@ -96,7 +96,7 @@ const places = (page: Page) =>
   )
 
 async function openRevision(page: Page, path: string, revision: number) {
-  await page.getByLabel('Board file').setInputFiles(path)
+  await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${revision}:`)
 }
 
@@ -115,7 +115,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 for (const file of BOARDS) {
   test(`a new revision of ${file.split('/').pop()} keeps every card still and marks what changed`, async ({ page }, testInfo) => {
-    await open(page, file)
+    await openStandInFolder(page, file)
     const before = await places(page)
     const { path, board, removed, line, summarized } = await revise(file, testInfo)
     await openRevision(page, path, board.revision + 1)
@@ -171,7 +171,7 @@ for (const file of BOARDS) {
 
 test('Tidy layout lays the board out again from the keyboard, and undo puts every card back', async ({ page }, testInfo) => {
   const file = BOARDS[2]!
-  await open(page, file)
+  await openStandInFolder(page, file)
   const { path, board } = await revise(file, testInfo, 3)
   await openRevision(page, path, board.revision + 1)
   const kept = await places(page)
@@ -205,7 +205,7 @@ test('Tidy layout lays the board out again from the keyboard, and undo puts ever
 
 test('a new part with no room in its group tidies the layout, says so, and Undo puts every card back', async ({ page }, testInfo) => {
   const file = 'src/examples/how-an-llm-works.board.json'
-  await open(page, file)
+  await openStandInFolder(page, file)
   const before = await places(page)
   const board = JSON.parse(await readFile(file, 'utf8')) as BoardFile
   const next = structuredClone(board)
@@ -215,7 +215,7 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'sampling-to-stop', from: 'sampling', to: 'stop-check', label: 'each token' })
   const path = testInfo.outputPath('no-room.board.json')
   await writeFile(path, JSON.stringify(next))
-  await page.getByLabel('Board file').setInputFiles(path)
+  await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
   const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Layout tidied to make room for new parts' })
   await expect(toast).toBeVisible()
   await expect(part(page, 'Stop check')).toBeVisible()
@@ -237,7 +237,7 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
 
 test('a circle on a card stays on it through a new revision and Tidy layout', async ({ page }, testInfo) => {
   const file = BOARDS[0]!
-  await open(page, file)
+  await openStandInFolder(page, file)
   const { path, board, removed } = await revise(file, testInfo)
   const target = (await page.evaluate(
     (skip) =>
@@ -275,9 +275,9 @@ test.describe('with reduced motion', () => {
 
   test('a revision shows its markers and ghost at rest, with nothing animating', async ({ page }, testInfo) => {
     const file = BOARDS[0]!
-    await open(page, file)
+    await openStandInFolder(page, file)
     const { path, board, removed } = await revise(file, testInfo)
-    await page.getByLabel('Board file').setInputFiles(path)
+    await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
     const added = part(page, 'Added in revision')
     await expect(added.getByText('New', { exact: true })).toBeVisible()
     const state = await page.evaluate(() => ({

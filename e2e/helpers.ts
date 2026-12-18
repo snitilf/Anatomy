@@ -28,20 +28,23 @@ export interface FolderFile {
   [key: string]: unknown
 }
 
-/** Opens the stand-in repository folder with `board.json` set to the given board file, the way Open folder does. */
-export async function openStandInFolder(page: Page, file: string): Promise<FolderFile> {
-  const text = await readFile(file, 'utf8')
+/** Loads the page on the stand-in folder with this text as its `board.json`, whatever it holds. */
+export async function standInFolder(page: Page, text: string, name = 'project') {
   await page.addInitScript(
-    ([key, body]) => {
+    ([key, folder, body]) => {
       if (localStorage.getItem(key) === null)
-        localStorage.setItem(key, JSON.stringify({ name: 'project', files: { 'board.json': { text: body, lastModified: 1 } }, remembered: false }))
+        localStorage.setItem(key, JSON.stringify({ name: folder, files: { 'board.json': { text: body, lastModified: 1 } }, remembered: false }))
     },
-    [FOLDER_KEY, text] as const,
+    [FOLDER_KEY, name, text] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
-  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await settleMap(page)
+}
+
+/** Loads the page on the stand-in folder with `board.json` set to the given board file, as the command opens a project. */
+export async function openStandInFolder(page: Page, file: string): Promise<FolderFile> {
+  const text = await readFile(file, 'utf8')
+  await standInFolder(page, text)
+  await restOnMap(page)
   return JSON.parse(text) as FolderFile
 }
 
@@ -88,9 +91,53 @@ export async function openedView(page: Page): Promise<'map' | 'overview'> {
   return opened
 }
 
-export async function open(page: Page, file: string) {
-  await page.goto('/')
-  await page.getByLabel('Board file').setInputFiles(file)
+/** Writes records into the database of the page at an address, then loads it again, as a later visit does. */
+async function visitAgain(page: Page, address: string, records: { store: 'boards' | 'meta'; key: string; value: unknown }[]) {
+  await page.goto(address)
+  // The page makes its database as it starts.
+  await page.waitForFunction(async () => (await indexedDB.databases()).some((db) => db.name === 'anatomy' && db.version === 1))
+  await page.evaluate(async (rows) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('anatomy')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const write = db.transaction(['boards', 'meta'], 'readwrite')
+      for (const { store, key, value } of rows) write.objectStore(store).put(value, key)
+      write.oncomplete = () => resolve()
+      write.onerror = () => reject(write.error)
+    })
+    db.close()
+  }, records)
+  // A query before the page's scripts run puts Playwright's event listeners on the window ahead of the app's, as on a page that a
+  // test has already used. The map hint goes on the first pointer press, and a click on its close button is otherwise read as intercepted.
+  await page.reload({ waitUntil: 'commit' })
+  await page.locator('html').waitFor({ state: 'attached' })
+}
+
+/**
+ * Loads the page with a board that this browser keeps and had open last, with whatever notes it keeps for it. An example is kept
+ * the same way, so this is the page without a project folder.
+ */
+export async function openKept(page: Page, text: string) {
+  const board = JSON.parse(text) as { id: string }
+  await visitAgain(page, '/', [
+    { store: 'boards', key: board.id, value: { board, savedAt: new Date().toISOString() } },
+    { store: 'meta', key: 'lastOpened', value: { mode: 'file', boardId: board.id } },
+  ])
+}
+
+/** Loads a page served with the bridge on a project folder that the browser remembers from its last visit. */
+export async function openRemembered(page: Page, path: string) {
+  await visitAgain(page, '/', [
+    { store: 'meta', key: 'folder', value: { bridgePath: path } },
+    { store: 'meta', key: 'lastOpened', value: { mode: 'folder' } },
+  ])
+}
+
+/** Waits for the board that is opening, goes to the Map tab if another view chose itself, and waits for the map to stand still. */
+async function restOnMap(page: Page) {
   // A board whose view the reader chose before opens on that view, decided at the map's first fit.
   const mapTab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })
   const overview = page.getByTestId('overview')
@@ -109,6 +156,11 @@ export async function open(page: Page, file: string) {
   // as the fonts load and the map is built again with its labels measured in them, so wait for the fonts and then for the
   // view to stand still.
   await settleMap(page)
+}
+
+export async function open(page: Page, file: string) {
+  await openKept(page, await readFile(file, 'utf8'))
+  await restOnMap(page)
 }
 
 /**
@@ -382,4 +434,10 @@ export async function settle(page: Page) {
       return idle && still
     })
     .toBe(true)
+}
+
+/** The reader fits the whole board, as during a walkthrough, whose steps never leave the map in the far view. */
+export async function fitBoard(page: Page) {
+  await page.getByRole('button', { name: 'Fit board' }).click()
+  await settleMap(page, 250, 3000)
 }

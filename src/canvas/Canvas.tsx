@@ -16,7 +16,6 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
 import { currentStep } from '../scenarios/step'
-import { walkthroughStartsOf } from '../scenarios/starts'
 import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
@@ -67,7 +66,7 @@ import {
   type MapArea,
 } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
-import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, WheelZoom } from './CameraControls'
+import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { forgetOpener, selectQuietly } from '../app/drawerFocus'
 import { bundleSelection } from '../app/state'
@@ -78,7 +77,7 @@ import { bundleGroups, linesOf } from './bundles'
 import { useRouteBox } from './useRouteBox'
 import { sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
-import { FarLayer, type FarGroup, type FarLit, type FarStart } from './FarLayer'
+import { FarLayer, type FarGroup, type FarLit } from './FarLayer'
 import { CardNode, GhostNode } from './CardNode'
 import { NO_MARKS, revisionMarkers } from './revisionMarkers'
 import styles from './Canvas.module.css'
@@ -488,7 +487,9 @@ export function Canvas() {
     // room only while it shows, so the room it leaves when it goes is free again at once.
     const floor = Math.max(controlsBottom(el), bottomFloor.current)
     bottomFloor.current = floor
-    const bottom = Math.max(floor, overlayBottom(el))
+    const overlay = overlayBottom(el)
+    const bottom = Math.max(floor, overlay)
+    const playing = overlay > 0
     // A notice covers the top of the map. A frame keeps clear of it, but a notice moves the view only to uncover a card, a
     // group name or a line label of the map (`refit`).
     const top = coveredTop(el)
@@ -503,9 +504,10 @@ export function Canvas() {
     const right = Math.max(covered, rightFloor.current)
     const zoom = right > 0 ? Math.round((flowRef.current?.getViewport().zoom ?? 1) * 50) / 50 : undefined
     const bottomOpen = bottomOpenNow(el, bottom)
-    const same = (s: MapArea) => s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right
+    const same = (s: MapArea) =>
+      s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.playing === playing
     setMapSize((s) =>
-      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom ? s : { width: r.width, height: r.height, top, bottom, right, bottomOpen, zoom },
+      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom ? s : { width: r.width, height: r.height, top, bottom, right, bottomOpen, zoom, playing },
     )
   }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
@@ -639,7 +641,16 @@ export function Canvas() {
       const r = el?.getBoundingClientRect()
       if (!el) return { width: 0, height: 0, top: 0 }
       const bottom = coveredBottom(el)
-      return { width: r?.width ?? 0, height: r?.height ?? 0, top: coveredTop(el), bottom, right: coveredRight(), bottomOpen: bottomOpenNow(el, bottom) }
+      const playing = overlayBottom(el) > 0
+      return {
+        width: r?.width ?? 0,
+        height: r?.height ?? 0,
+        top: coveredTop(el),
+        bottom,
+        right: coveredRight(),
+        bottomOpen: bottomOpenNow(el, bottom),
+        playing,
+      }
     }
     // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken, and the room
     // of a drawer that closed while its floor holds.
@@ -706,7 +717,7 @@ export function Canvas() {
     const move: CameraApi['move'] = (viewport, duration = 0, within) => moveIn(viewport, duration, within)
     /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
     const framing = (options: Frame) => {
-      const below = belowNow()
+      const below = options.fromNear ? FAR_ENTER : belowNow()
       const room = size()
       const free = { ...room, bottom: room.bottom ?? 0 }
       const limits =
@@ -746,7 +757,7 @@ export function Canvas() {
       void flow.setViewport(frameViewport(current(), area, { box, padding, maxZoom }), { duration: 0 })
       return true
     }
-    const refit: CameraApi['refit'] = (opening = false, { drawerGone = false, duration = 0 } = {}) => {
+    const refit: CameraApi['refit'] = (opening = false) => {
       const flow = flowRef.current
       const fitted = last.fitted
       // A fit of another board is not this one's: the new board makes its own first frame.
@@ -768,15 +779,13 @@ export function Canvas() {
           fitted.content = contentKey()
           return 'kept'
         }
-        frame(fitted.options, duration)
+        frame(fitted.options)
         return 'framed'
       }
       if (onlyNotice(size(), fitted.room) && fitted.content === contentKey()) return 'kept'
-      // The drawer that the reader closes never moves the camera. One that a starting walkthrough closed is not theirs:
-      // a view fitted beside it is fitted to the whole map, where the walkthrough plays.
-      const besideGone = drawerGone && (fitted.room.right ?? 0) > 0 && (size().right ?? 0) === 0
-      if (!opening && !besideGone && sameSize(size(), fitted.room)) return 'kept'
-      frame(fitted.options, duration)
+      // The drawer that the reader closes never moves the camera.
+      if (!opening && sameSize(size(), fitted.room)) return 'kept'
+      frame(fitted.options)
       return 'framed'
     }
     const now = (): Viewport => headingNow() ?? flowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
@@ -987,20 +996,9 @@ export function Canvas() {
     [far, board, geometryNow],
   )
   const farTiles = useMemo<Rect[]>(() => (far && rectsNow ? Object.values(rectsNow) : []), [far, rectsNow])
-  // The tiles where a walkthrough starts. A tile filled with the accent (the selected part, or one lit by a walkthrough step) draws its mark in the color on the accent.
   const selectedPart = selection?.type === 'component' ? selection.id : undefined
   // What the step lights: the parts it names and both ends of the connections it follows. The far layer and the card lighting agree on it.
   const stepParts = step?.lit
-  const farStarts = useMemo<FarStart[]>(
-    () =>
-      far && board && rectsNow
-        ? [...walkthroughStartsOf(board)].flatMap(([id, titles]) => {
-            const rect = rectsNow[id]
-            return rect ? [{ id, rect, titles, lit: id === selectedPart || stepParts?.has(id) === true }] : []
-          })
-        : [],
-    [far, board, rectsNow, selectedPart, stepParts],
-  )
   // The tiles whose name tag stays up in the far view: the selected part, and every part a walkthrough step lights.
   const farLit = useMemo<FarLit[]>(
     () =>
@@ -1133,8 +1131,6 @@ export function Canvas() {
   useEffect(() => {
     if (step && chosenTool !== 'select') uiApi.setTool('select')
   }, [step, chosenTool, uiApi])
-
-  const stepKey = step ? `${step.scenario.id}:${step.index}` : undefined
 
   /** Picks a card up: remembers the map for Escape, and the other cards in view for the guides. */
   const pickUp = useCallback(
@@ -1443,7 +1439,8 @@ export function Canvas() {
           <FlowHandle onFlow={setFlow} />
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />
           <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
-          <Camera stepKey={stepKey} top={mapSize.top ?? 0} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
+          <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
+          <Camera playing={step && walkthrough} room={mapSize} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
           <KeepInLimits limits={limits} opening={stillOpening} />
           <LabelMode crowded={crowded} onChange={setQuiet} />
           <DetailMode onChange={setDetail} />
@@ -1452,7 +1449,6 @@ export function Canvas() {
               groups={farGroups}
               bundles={bundles}
               tiles={farTiles}
-              starts={farStarts}
               lit={farLit}
               selected={selection?.type === 'bundle' ? selection.id : undefined}
               selectedEnds={selectedEnds}

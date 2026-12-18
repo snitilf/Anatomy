@@ -5,12 +5,11 @@ import { expect, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
-import { copyFile, FILES, versionOfText, type FileName, type DirectoryHandle, type FileVersion, type Folder } from '../workspace/folder'
+import { copyFile, FILES, versionOfText, type FileName, type FileVersion, type Folder } from '../workspace/folder'
 import { bridge } from './folderBridge'
-import { openBoardFile } from './openFile'
 import { otherBoard } from './otherBoard'
 import { PickAgain } from './PickAgain'
-import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
+import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from './memoryFolder'
 import { folderKey, windowSaves } from '../workspace/saveLog'
 import { AppStoreProvider } from '../app/AppStoreProvider'
 import { Shell } from '../app/Shell'
@@ -51,56 +50,6 @@ export function app(access: ReturnType<typeof memoryFolderAccess>) {
       </WorkspaceProvider>
     </AppStoreProvider>,
   )
-}
-
-/** A folder in memory as the browser hands it over, with these files and folders in it. */
-export function directory(name: string, files: Record<string, string> = {}, dirs: Record<string, DirectoryHandle> = {}): DirectoryHandle {
-  const texts = new Map(Object.entries(files))
-  const children = new Map(Object.entries(dirs))
-  const missing = () => new DOMException('Missing', 'NotFoundError')
-  return {
-    kind: 'directory',
-    name,
-    async getDirectoryHandle(child, options) {
-      let found = children.get(child)
-      if (!found) {
-        if (!options?.create) throw missing()
-        found = directory(child)
-        children.set(child, found)
-      }
-      return found
-    },
-    async getFileHandle(file, options) {
-      if (!texts.has(file)) {
-        if (!options?.create) throw missing()
-        // As in the browser, opening a new file for a write creates it empty.
-        texts.set(file, '')
-      }
-      return {
-        getFile: async () => {
-          const text = texts.get(file)
-          if (text === undefined) throw missing()
-          return new File([text], file, { lastModified: 1 })
-        },
-        createWritable: async () => {
-          let text = ''
-          return {
-            write: async (data: string) => void (text += data),
-            close: async () => void texts.set(file, text),
-            abort: async () => undefined,
-          }
-        },
-      }
-    },
-    async removeEntry(file) {
-      if (!texts.delete(file)) throw missing()
-    },
-    async *keys() {
-      yield* [...children.keys(), ...texts.keys()]
-    },
-    queryPermission: async () => 'granted',
-    requestPermission: async () => 'granted',
-  }
 }
 
 export const layerOf = (folder: ReturnType<typeof repo>) => JSON.parse(folder.files.get(FILES.layer)?.text ?? 'null') as { notes: { text: string }[] } | null
@@ -180,7 +129,6 @@ export async function page(folder = repo()) {
       </WorkspaceProvider>
     </AppStoreContext.Provider>,
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
   await opened()
   await saved()
   return { folder, access, ...store }
@@ -255,11 +203,10 @@ export const notSaved = () => {
   }
 }
 export const ways: [string, (o: Awaited<ReturnType<typeof unsaved>>) => void, () => Promise<unknown>][] = [
-  ['a board file', () => act(() => openBoardFile(otherBoard, 'other.board.json')), other],
   [
     'another folder',
     ({ access, second }) => {
-      access.pick = async () => second
+      access.next = second
       click('Pick again')
     },
     other,
@@ -267,5 +214,5 @@ export const ways: [string, (o: Awaited<ReturnType<typeof unsaved>>) => void, ()
   ['the same folder', () => click('Pick again'), opened],
   ['a board saved in this browser', () => click('Open saved'), other],
   ['an example', () => click('Open example'), other],
-  ['the start screen', () => click('Start screen'), () => screen.findByRole('button', { name: 'Open folder' })],
+  ['the start screen', () => click('Start screen'), () => screen.findByRole('heading', { name: 'Open a project folder to see its anatomy.' })],
 ]

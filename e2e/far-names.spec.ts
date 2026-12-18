@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { pixel } from './geometry.ts'
-import { chooseTheme, nextFrame, open, settleMap, showSidebar, viewport } from './helpers.ts'
+import { chooseTheme, nextFrame, open, settleMap, showSidebar, viewport, fitBoard } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
@@ -191,18 +191,14 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
       .getByRole('button', { name: /Fix a failing test/ })
       .first()
       .click()
-    const map = page.locator('[data-detail]')
-    let checked = 0
     for (let step = 1; step <= 6; step++) {
       await expect(page.getByText(new RegExp(`^Step ${step} of 6$`))).toBeVisible()
       await settleMap(page, 250, 3000)
-      if ((await map.getAttribute('data-detail')) === 'far') {
-        await expectClearNames(page, `step ${step}`)
-        checked++
-      }
+      await fitBoard(page)
+      await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
+      await expectClearNames(page, `step ${step}`)
       if (step < 6) await page.keyboard.press('ArrowRight')
     }
-    expect(checked).toBeGreaterThan(0)
   })
 
   test('keyboard: a name left off the map shows while it has focus, and Enter zooms into its group', async ({ page }) => {
@@ -294,6 +290,7 @@ async function openLitStep(page: Page, step = 2) {
     await page.keyboard.press('ArrowRight')
     await expect(page.getByText(new RegExp(`^Step ${at} of 4$`))).toBeVisible()
   }
+  await fitBoard(page)
   await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
 }
 
@@ -315,11 +312,12 @@ const crowdedTiles = (page: Page) =>
 
 test('far view: the tags of a lit step never cover each other, a group name, or the map edge', async ({ page }) => {
   await openLitStep(page)
-  // Steps 2 and 3 stay in the far view. Step 4 lights one tile, and the camera frames it up close, past the far view.
+  // Steps 2 and 3 light tiles spread over the board, which the reader fits again after the step framed them.
   for (const step of [2, 3]) {
     if (step > 2) {
       await page.keyboard.press('ArrowRight')
       await expect(page.getByText(new RegExp(`^Step ${step} of 4$`))).toBeVisible()
+      await fitBoard(page)
     }
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'far')
     const result = await settledTags(page)
@@ -342,6 +340,7 @@ test('far view: a pointer resting on a tile never changes which tags stay up', a
   await expect(page.getByText(/^Step 1 of 4$/)).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByText(/^Step 2 of 4$/)).toBeVisible()
+  await fitBoard(page)
   await settledTags(page)
   await page.mouse.move(20, 300)
   const after = await settledTags(page)

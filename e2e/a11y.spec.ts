@@ -38,7 +38,6 @@ async function openEveryState(page: Page, scheme: 'light' | 'dark', size: { widt
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
 }
@@ -102,7 +101,6 @@ async function openStates(page: Page) {
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await showSidebar(page)
   return page.getByRole('complementary', { name: 'Sidebar' })

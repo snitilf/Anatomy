@@ -97,7 +97,20 @@ The address has a launch ticket after `#`.
 The page takes it out of the address, and the server gives the folder for it once.
 The browser never sends the part after `#` to a server.
 
-The **Open folder** button uses the folder picker of your browser when there is one.
+The command is the only way to open a project.
+The page has no button for a folder or a file.
+
+## Work that this browser keeps
+
+Your notes on a project are in its `.anatomy` folder, also when an older Anatomy opened that folder another way.
+Run `anatomy` in the project folder, and they are there.
+
+The browser keeps your notes on the built-in examples, and on a single board file that an older Anatomy opened.
+The start page lists these boards under **Recent**.
+**Open** opens one, **Download** saves the board and your notes as one file, and **Delete** removes both.
+
+Anatomy does not open a downloaded file.
+To move its notes into a project, save its `board` as `.anatomy/board.json` and its `layer` as `.anatomy/layer.json`, in a project that has neither file.
 
 ## When the server stops
 

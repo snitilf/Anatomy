@@ -1,6 +1,5 @@
 import { toast } from 'sonner'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Action } from './state'
 import type { Board } from '../board/schema'
 import { parseBoard, type BoardProblem } from '../board/validate'
 import { makeExport, serializeExport } from '../layer/files'
@@ -11,7 +10,7 @@ import { connectionLines } from '../feedback/build'
 import { provideConnectionLines, readLayer, upgradeNotice } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
 import { detectFolderAccess, FILES, FileTooLargeError, type CopyFile, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
-import type { AskPath, BridgeEvents, OpenPath } from '../workspace/bridge'
+import type { BridgeEvents } from '../workspace/bridge'
 import type * as LayerFileModule from '../workspace/layerFile'
 import type * as SafetyCopiesModule from './safetyCopies'
 import { must } from '../util/must'
@@ -23,13 +22,11 @@ import { folderKey, windowSaves, type SaveLog } from '../workspace/saveLog'
 import { watchBoard, watchLayer } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
 import { downloadText } from './download'
-import { FolderPathDialog } from './FolderPathDialog'
-import { openFromText } from './openFile'
 import { useRecentFolders } from './recentFolders'
 import { startSource } from './startup'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { isExampleBoard } from './examples'
-import { unsavedWork, WorkspaceContext, type BoardOrigin, type FileChoice, type FolderStatus, type SaveState, type WorkspaceApi } from './workspaceContext'
+import { unsavedWork, WorkspaceContext, type BoardOrigin, type FolderStatus, type SaveState, type WorkspaceApi } from './workspaceContext'
 
 /** Where the layer is saved: in this browser, next to the board, or in the repository folder. */
 type Sink = { kind: 'browser' } | { kind: 'folder'; folder: Folder }
@@ -44,7 +41,7 @@ interface Job {
 
 /** The rules of the layer file. They load with the first folder, so they are no part of the first script. */
 type LayerFileCode = typeof LayerFileModule
-/** The offer of a safety copy. It loads with the first board of a folder of the bridge. */
+/** The offer of a safety copy. It loads with the first board of a folder. */
 type SafetyCopiesCode = typeof SafetyCopiesModule
 
 /** The store of this tab, or one that keeps nothing where the browser blocks it. */
@@ -71,18 +68,13 @@ interface Adrift {
   theirs: Layer
 }
 
-/** The repository folder of the page. A folder that is gone is not open: only its name and path are left to say so. */
-type OpenedFolder = { folder: Folder; state: 'open' | 'missing' | 'reopen' } | { state: 'gone'; name: string; path?: string; unreadable?: true }
+/** The project folder of the page. A folder that is gone is not open: only its name and path are left to say so. */
+type OpenedFolder = { folder: Folder; state: 'open' | 'missing' } | { state: 'gone'; name: string; path: string; unreadable?: true }
 
 const statusOf = (opened: OpenedFolder | undefined): FolderStatus | undefined => {
   if (!opened) return undefined
   if ('folder' in opened) return { name: plain(opened.folder.name), state: opened.state }
-  return {
-    name: plain(opened.name),
-    state: 'gone',
-    ...(opened.path === undefined ? {} : { path: opened.path }),
-    ...(opened.unreadable ? { unreadable: true } : {}),
-  }
+  return { name: plain(opened.name), state: 'gone', path: opened.path, ...(opened.unreadable ? { unreadable: true } : {}) }
 }
 
 const BROWSER: Sink = { kind: 'browser' }
@@ -106,12 +98,6 @@ function bridgeNews(): BridgeEvents & { listen: (to: BridgeEvents) => () => void
       }
     },
   }
-}
-
-/** A question about a folder path that is waiting for the user. */
-interface PathAsk {
-  open: OpenPath
-  resolve: (folder: Folder | undefined) => void
 }
 
 type Stored = { ok: true; board: Board; layer: Layer | undefined; warnings: BoardProblem[]; layerProblem: boolean; upgraded?: string } | { ok: false }
@@ -148,12 +134,11 @@ function asStorageError(error: unknown): StorageError {
 
 /**
  * Brings the agent files in a folder that was just opened up to date: missing ones are written and Anatomy's own are
- * refreshed. It runs only with write permission, never throws, and the open does not wait for it.
+ * refreshed. It never throws, and the open does not wait for it.
  */
 function refreshAgentFiles(folder: Folder, { writeKept }: LayerFileCode): void {
   void (async () => {
     try {
-      if ((await folder.permission(false)) !== 'granted') return
       await writeAgentFiles((file, text, options) => writeKept(folder, file, text, options))
     } catch {
       // The files are a convenience. A failure here must not touch the board that is open.
@@ -162,9 +147,9 @@ function refreshAgentFiles(folder: Folder, { writeKept }: LayerFileCode): void {
 }
 
 /**
- * Connects the app state to where the work lives: a repository folder (its `.anatomy` files), or this browser.
+ * Connects the app state to where the work lives: a project folder (its `.anatomy` files), or this browser for an example.
  * It restores what was open last time, saves every change after a short pause, watches the folder for new revisions,
- * and decides what happens when a file meets saved work. The reducer stays pure. Everything that waits lives here.
+ * and decides what happens when a board meets saved work. The reducer stays pure. Everything that waits lives here.
  */
 export function WorkspaceProvider({
   children,
@@ -186,8 +171,6 @@ export function WorkspaceProvider({
   const [queueStatus, setQueueStatus] = useState<SaveStatus>('idle')
   const [persisted, setPersisted] = useState<Persisted | undefined>()
   const [deleting, setDeleting] = useState<BoardSummary | undefined>()
-  /** With the `go` of the open that waits for it. */
-  const [choice, setChoice] = useState<(FileChoice & { go: () => void }) | undefined>()
   const [sink, setSink] = useState<Sink>(BROWSER)
   const [folder, setFolder] = useState<OpenedFolder | undefined>()
   const [origin, setOrigin] = useState<BoardOrigin | undefined>()
@@ -210,13 +193,10 @@ export function WorkspaceProvider({
   const sinkRef = useRef<Sink>(sink)
   /** Counts every change of what is open, so a slow read that finishes late is dropped. */
   const generation = useRef(0)
-  const [pathAsk, setPathAsk] = useState<PathAsk | undefined>()
-  /** Shows the dialog where the user types a folder path. */
-  const askPath = useCallback<AskPath>((open) => new Promise((resolve) => setPathAsk({ open, resolve })), [])
   const [stopped, setStopped] = useState(false)
   const [{ access, server }] = useState(() => {
     const server = bridgeNews()
-    return { server, access: folderAccess ?? detectFolderAccess(askPath, window, document, server) }
+    return { server, access: folderAccess ?? detectFolderAccess(document, server) }
   })
   const openFolderLater = useRef<(folder: Folder, options?: { onlyWhenSaved?: boolean }) => Promise<void>>(async () => {})
   const recent = useRecentFolders(access)
@@ -544,13 +524,13 @@ export function WorkspaceProvider({
       const stored = checkStored(raw)
       if (!stored.ok) {
         if (raw !== undefined || !options.quiet) {
-          notice(`The board "${id}" saved in this browser could not be read, so it was not opened. Open its file again to replace it.`)
+          notice(`The board "${id}" saved in this browser could not be read, so it was not opened. Download it under Recent to keep a copy.`)
         }
         return
       }
       if (stored.layerProblem) {
         notice(
-          `The notes saved in this browser for "${stored.board.title}" could not be read, so the board was not opened. Open its file again to replace them.`,
+          `The notes saved in this browser for "${stored.board.title}" could not be read, so the board was not opened. Download it under Recent to keep them.`,
         )
         return
       }
@@ -580,7 +560,7 @@ export function WorkspaceProvider({
       const { copies } = target
       const base = appStore.getState().layer
       if (!copies || !base) return
-      const where = target.key ?? target.path ?? target.name
+      const where = target.key ?? target.path
       const tab = tabStore()
       const current = () => gen === generation.current && sinkRef.current === sink && appStore.getState().board?.id === opened.id
       const empty = () => {
@@ -653,13 +633,13 @@ export function WorkspaceProvider({
       const sayGone = async (): Promise<boolean> => {
         if (!(await target.gone?.().catch(() => false))) return false
         if (gen !== generation.current) return true
-        const message = goneMessage(target.name, target.path)
+        const message = goneMessage(target.path)
         // A board that is open stays: the folder that was asked for is not there, and that is all there is to say.
         if (appStore.getState().board) notice(message)
         else {
           go()
           leaveFolder()
-          setFolder({ state: 'gone', name: target.name, ...(target.path === undefined ? {} : { path: target.path }) })
+          setFolder({ state: 'gone', name: target.name, path: target.path })
         }
         return true
       }
@@ -929,18 +909,11 @@ export function WorkspaceProvider({
       if (untouched()) {
         if (source.kind === 'file') await openStored(source.id, { quiet: true })
         else if (source.kind === 'folder') await openFolderNow(source.folder)
-        else if (source.kind === 'reopen') setFolder({ folder: source.folder, state: 'reopen' })
-        else if (source.kind === 'gone')
-          setFolder({
-            state: 'gone',
-            name: source.name,
-            ...(source.path === undefined ? {} : { path: source.path }),
-            ...(source.unreadable ? { unreadable: true } : {}),
-          })
+        else if (source.kind === 'gone') setFolder({ state: 'gone', name: source.name, path: source.path, ...(source.unreadable ? { unreadable: true } : {}) })
       }
       // It stands beside what the open said, which may be why nothing opened.
       // The title of a gone folder says it already, so a notice that says the same adds nothing.
-      const repeats = source.kind === 'gone' && source.notice === lostMessage(source.name, source.path, source.unreadable)
+      const repeats = source.kind === 'gone' && source.notice === lostMessage(source.path, source.unreadable)
       if (live && source.notice !== undefined && !repeats) alsoNotice(source.notice)
     })()
     return () => {
@@ -1001,24 +974,7 @@ export function WorkspaceProvider({
     if (onStart) void refreshRecent()
   }, [onStart, refreshRecent])
 
-  const openFolder = useCallback(() => {
-    if (!access) return
-    void access
-      .pick()
-      .then((picked) => (picked ? openFolderNow(picked) : undefined))
-      .catch(() => notice('Anatomy could not open that folder.'))
-  }, [access, notice, openFolderNow])
-
-  const reopenFolder = useCallback(() => {
-    const remembered = folder && 'folder' in folder ? folder.folder : undefined
-    if (!remembered) return
-    void remembered
-      .permission(true)
-      .then((permission) => (permission === 'granted' ? openFolderNow(remembered) : undefined))
-      .catch(() => notice(`Anatomy could not open ${plain(remembered.name)}.`))
-  }, [folder, notice, openFolderNow])
-
-  /** One click on a recent folder. The folder is asked for in the click itself, because a browser asks for permission only there. */
+  /** One click on a recent folder. */
   const openRecent = useCallback(
     (key: string) => {
       const opening = recent.open(key)
@@ -1029,12 +985,12 @@ export function WorkspaceProvider({
           if (opened === 'gone') {
             recent.markGone(key)
             // On the start screen the row says it. Over a board, only the notice does.
-            if (appStore.getState().board) notice(goneMessage(row.name, row.path))
+            if (appStore.getState().board) notice(goneMessage(row.path))
           } else if (opened === 'unreadable') {
             recent.markUnreadable(key)
-            if (appStore.getState().board) notice(unreadableMessage(row.name, row.path))
+            if (appStore.getState().board) notice(unreadableMessage(row.path))
           } else if (opened === 'stopped') notice(STOPPED_NOTICE)
-          else if (opened !== 'denied') return openFolderNow(opened.folder)
+          else return openFolderNow(opened.folder)
         })
         .catch(() => notice(`Anatomy could not open ${plain(row.name)}.`))
     },
@@ -1057,20 +1013,22 @@ export function WorkspaceProvider({
 
   const writeFolderFile = useCallback<WorkspaceApi['writeFolderFile']>(
     async (file, text, options = {}) => {
-      if (!folder || folder.state === 'gone' || folder.state === 'reopen' || !layerCode.current) return false
+      if (!folder || folder.state === 'gone' || !layerCode.current) return false
       return layerCode.current.writeKept(folder.folder, file, text, options)
     },
     [folder],
   )
 
+  /** Opens the text of a bare board, as an example is. Its notes are kept in this browser. */
   const openText = useCallback(
-    (fileName: string, text: string, from: Exclude<BoardOrigin, 'folder'> = 'file') => {
-      const action = openFromText(fileName, text)
-      if (action.type !== 'boardOpened') {
-        dispatch(action)
+    (fileName: string, text: string) => {
+      const parsed = parseBoard(text)
+      if (!parsed.ok) {
+        dispatch({ type: 'openFailed', fileName, errors: parsed.errors, ...(parsed.omitted === undefined ? {} : { omitted: parsed.omitted }) })
         return
       }
-      // A board that is opened from a file is kept in this browser. Some browsers allow the request only in the turn of a click, so it is made before anything waits.
+      const action = { type: 'boardOpened', board: parsed.board, warnings: parsed.warnings } as const
+      // The board is kept in this browser. Some browsers allow the request only in the turn of a click, so it is made before anything waits.
       if (!askedToKeep.current) {
         askedToKeep.current = true
         void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})
@@ -1081,93 +1039,82 @@ export function WorkspaceProvider({
       const { board: b, layer: l } = appStore.getState()
       const open = b?.id === id && l ? { board: b, layer: l } : undefined
       const store = storeRef.current
-      const take = (next: Action) => {
+      /** A board keeps the notes already here and shows what changed. */
+      const take = (existing: { board: Board; layer: Layer | undefined } | undefined) => {
         go()
         leaveTab()
-        setOrigin(from)
-        dispatch(next)
-      }
-      const decide = (existing: { board: Board; layer: Layer | undefined } | undefined) => {
-        // A bare board keeps the notes already here and shows what changed.
-        if (!action.layer) {
-          take({ ...action, layer: existing?.layer, previous: existing?.board })
-          return
-        }
-        if (existing?.layer && hasUserWork(existing.layer) && JSON.stringify(existing.layer) !== JSON.stringify(action.layer)) {
-          setChoice({ title: action.board.title, file: action, origin: from, existing: { board: existing.board, layer: existing.layer }, go })
-          return
-        }
-        take(existing ? { ...action, previous: existing.board } : action)
+        setOrigin(isExampleBoard(id) ? 'example' : 'file')
+        dispatch({ ...action, layer: existing?.layer, previous: existing?.board })
       }
       // The notes of a board from a folder stay in that folder. This browser may keep notes of its own for the board, maybe saved by
       // another tab since this one listed the boards.
       const fromFolder = open !== undefined && sinkRef.current.kind === 'folder' && store !== undefined
-      // The notes on the page stay when the file is the board that is open.
+      // The notes on the page stay when the board is the one that is open.
       if (open && !fromFolder) {
-        decide(open)
+        take(open)
         return
       }
-      const unread = `The notes this browser keeps for "${action.board.title}" could not be read, so the file was not opened.`
-      /** What this browser keeps for the board, or nothing when it could not be read, which is said: the file never replaces it. */
+      const unread = `The notes this browser keeps for "${action.board.title}" could not be read, so it was not opened. Download it under Recent to keep them.`
+      /** What this browser keeps for the board, or nothing when it or its notes could not be read, which is said: the board never replaces them. */
       const load = async (from: BoardStore) => {
         try {
-          return { raw: await from.loadBoard(id) }
+          const raw = await from.loadBoard(id)
+          const stored = checkStored(raw)
+          // Notes under a board that no longer reads are not checked, so they count as unread.
+          const unreadable = stored.ok ? stored.layerProblem : raw?.layer !== undefined
+          if (!unreadable) return { raw, stored }
+          if (gen === generation.current) notice(unread)
         } catch (error) {
           if (gen === generation.current) notice(`${unread} ${asStorageError(error).message}`)
         }
       }
       void (async () => {
-        let raw: Awaited<ReturnType<BoardStore['loadBoard']>>
+        let kept: Awaited<ReturnType<typeof load>>
         if (fromFolder) {
-          const got = await load(store)
-          if (!got || gen !== generation.current) return
-          raw = got.raw
-          const stored = checkStored(raw)
-          if (stored.ok && stored.layerProblem) {
-            notice(unread)
-            return
-          }
+          kept = await load(store)
+          if (!kept || gen !== generation.current) return
           // With no notes of its own here, the notes on the page come along, as they do for a board from this browser.
-          if (!stored.ok || !stored.layer || !hasUserWork(stored.layer)) {
+          if (!kept.stored.ok || !kept.stored.layer || !hasUserWork(kept.stored.layer)) {
             const { board: b, layer: l } = appStore.getState()
-            if (b?.id === id && l) decide({ board: b, layer: l })
+            if (b?.id === id && l) take({ board: b, layer: l })
             return
           }
         }
         do {
           if (!clear() && !(await free())) return
           if (store) {
-            const got = await load(store)
-            if (!got) return
-            raw = got.raw
+            kept = await load(store)
+            if (!kept) return
           }
           if (gen !== generation.current) return
         } while (!clear())
-        const stored = checkStored(raw)
-        if (raw !== undefined && !stored.ok) notice(`What this browser had saved for "${id}" could not be read, so the file opened without it.`)
-        if (stored.ok) decide({ board: stored.board, layer: stored.layer })
-        else take(action)
-        if (stored.ok && stored.upgraded) alsoNotice(stored.upgraded)
+        if (kept?.raw !== undefined && !kept.stored.ok) notice(`What this browser had saved for "${id}" could not be read, so it opened without it.`)
+        take(kept?.stored.ok ? kept.stored : undefined)
+        if (kept?.stored.ok && kept.stored.upgraded) alsoNotice(kept.stored.upgraded)
       })()
     },
     [alsoNotice, appStore, dispatch, leaveOpen, leaveTab, notice],
   )
 
-  const resolveChoice = useCallback(
-    (use: 'file' | 'browser' | undefined) => {
-      const pending = choice
-      setChoice(undefined)
-      if (!pending || use === undefined) return
-      const layer = use === 'file' ? pending.file.layer : pending.existing.layer
-      pending.go()
-      leaveTab()
-      setOrigin(pending.origin)
-      dispatch({ ...pending.file, layer, previous: pending.existing.board })
-    },
-    [choice, dispatch, leaveTab],
-  )
-
   const openSaved = useCallback((id: string) => void openStored(id), [openStored])
+
+  /** A board that this browser keeps, with its notes, as a file. Nothing is checked or changed, so what no longer reads gets out too. */
+  const downloadSaved = useCallback(
+    (id: string) => {
+      const download = async () => {
+        await queueRef.current?.flush()
+        const raw = await storeRef.current?.loadBoard(id)
+        if (!raw) throw new Error('not stored')
+        const now = new Date()
+        const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: now.toISOString() } as const
+        const layer = raw.layer ?? emptyLayer(id)
+        downloadText(`anatomy-${id}-${stamp(now)}.json`, serializeExport({ ...file, board: raw.board as Board, layer: layer as Layer }))
+        toast('Downloaded')
+      }
+      void download().catch(() => notice('The file could not be made. Try again.'))
+    },
+    [notice],
+  )
 
   const confirmDelete = useCallback(() => {
     const target = deleting
@@ -1290,28 +1237,24 @@ export function WorkspaceProvider({
     () => ({
       folder: statusOf(folder),
       origin: board ? origin : undefined,
-      canOpenFolder: access !== undefined,
       starting: phase === 'starting',
       unavailable,
       save,
       stopped,
       saved,
       deleting,
-      choice,
       leaving: leaving?.title,
       resolveLeaving,
       leave,
       recentFolders: recent.rows,
       openRecent,
       forgetRecent,
-      openFolder,
-      reopenFolder,
       writeFolderFile,
       openText,
       openSaved,
       askDelete: setDeleting,
       confirmDelete,
-      resolveChoice,
+      downloadSaved,
       exportNow,
       exportSvg,
       retrySave,
@@ -1320,42 +1263,28 @@ export function WorkspaceProvider({
       folder,
       board,
       origin,
-      access,
       phase,
       unavailable,
       save,
       stopped,
       saved,
       deleting,
-      choice,
       leaving,
       resolveLeaving,
       leave,
       recent.rows,
       openRecent,
       forgetRecent,
-      openFolder,
-      reopenFolder,
       writeFolderFile,
       openText,
       openSaved,
       confirmDelete,
-      resolveChoice,
+      downloadSaved,
       exportNow,
       exportSvg,
       retrySave,
     ],
   )
   // A question that is replaced or left behind (a second ask, or the page closing) ends as a cancel.
-  useEffect(() => () => pathAsk?.resolve(undefined), [pathAsk])
-  const answerPath = (picked: Folder | undefined) => {
-    pathAsk?.resolve(picked)
-    setPathAsk(undefined)
-  }
-  return (
-    <WorkspaceContext.Provider value={api}>
-      {children}
-      {pathAsk && <FolderPathDialog open={pathAsk.open} done={answerPath} />}
-    </WorkspaceContext.Provider>
-  )
+  return <WorkspaceContext.Provider value={api}>{children}</WorkspaceContext.Provider>
 }

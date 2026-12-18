@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
+import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, pickConnection } from './helpers.ts'
+import { open, pickConnection, standInFolder } from './helpers.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
 
@@ -90,8 +91,7 @@ test('a long note is held to six lines until Show more', async ({ page }) => {
 
 test('with many problems the error panel keeps its count and Dismiss in view while the list scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  await page.getByLabel('Board file').setInputFiles('e2e/fixtures/many-errors.board.json')
+  await standInFolder(page, await readFile('e2e/fixtures/many-errors.board.json', 'utf8'))
   const panel = page.getByRole('alert')
   await expect(panel.getByText(/^\d+ problems$/)).toBeVisible()
   await panel.evaluate((el) => (el.scrollTop = el.scrollHeight))

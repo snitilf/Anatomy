@@ -5,11 +5,11 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { parseBoard } from '../board/validate'
 import { layoutStamp } from '../layer/fingerprint'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
-import { browserFolder, copyFile, FILES, versionOfText, type FileName, type Folder, type SafetyCopy } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
+import { copyFile, FILES, versionOfText, type FileName, type Folder, type SafetyCopy } from '../workspace/folder'
+import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../test/memoryFolder'
 import { agentFiles, agentReadme, README_MARK } from './agentReadme'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
-import { openBoardFile } from '../test/openFile'
+import { openBoardText } from '../test/openText'
 import { boardMenu } from '../test/boardMenu'
 import { otherBoard } from '../test/otherBoard'
 import {
@@ -18,7 +18,6 @@ import {
   app,
   appWithPicker,
   asksToStay,
-  directory,
   gated,
   installDialogStubs,
   layerOf,
@@ -41,7 +40,6 @@ describe('folder mode with a file that is too large', () => {
       const folder = repo({ [FILES.board]: 'x'.repeat(1_200_000) })
       const read = vi.spyOn(folder, 'read')
       app(memoryFolderAccess(folder))
-      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
       expect(await screen.findByText('The file is 1,200,000 bytes. The limit is 1,000,000 bytes.')).toBeInTheDocument()
       await expect(read.mock.results[0]!.value).rejects.toMatchObject({ name: 'FileTooLargeError' })
       // The folder is still watched: the next board the agent writes opens.
@@ -57,7 +55,6 @@ describe('folder mode with a file that is too large', () => {
     const folder = repo({ [FILES.board]: refundRaw, [FILES.layer]: 'x'.repeat(17_000_000) })
     const read = vi.spyOn(folder, 'read')
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     expect(await screen.findByText('Anatomy cannot read layer.json, so it will not replace it. Your changes stay on this page.')).toBeInTheDocument()
     await addNote('Only in this page')
@@ -77,13 +74,12 @@ describe('folder mode with a file that is too large', () => {
     const second = repo({ [FILES.board]: otherBoard, [FILES.layer]: kept })
     const access = memoryFolderAccess(first)
     appWithPicker(access)
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     await addNote('Belongs to the first board')
     await waitFor(() => expect(layerOf(first)?.notes).toHaveLength(1), { timeout: 10_000 })
     stopsAtLayer(second)
 
-    access.pick = async () => second
+    access.next = second
     fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
     expect(await screen.findByText(/could not read layer\.json in shop/)).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 1500))
@@ -99,9 +95,8 @@ describe('folder mode with a file that is too large', () => {
       stopsAtLayer(second)
       const access = memoryFolderAccess(first)
       appWithPicker(access)
-      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
       await opened()
-      access.pick = async () => second
+      access.next = second
       fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
       expect(await screen.findByText(/could not read layer\.json in shop/)).toBeInTheDocument()
 
@@ -135,12 +130,11 @@ describe('folder mode with a file that is too large', () => {
     }
     const access = memoryFolderAccess(first)
     appWithPicker(access)
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     await addNote('Belongs to the first board')
     await waitFor(() => expect(layerOf(first)?.notes).toHaveLength(1), { timeout: 10_000 })
 
-    access.pick = async () => second
+    access.next = second
     fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
     expect(await within(await screen.findByTestId('inspector')).findByRole('heading', { name: 'Another board' }, { timeout: 5000 })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 1500))
@@ -151,7 +145,6 @@ describe('folder mode with a file that is too large', () => {
     const big = MARKED + 'x'.repeat(2_000_001)
     const folder = repo({ 'guide/ask.md': big })
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await screen.findByRole('heading', { name: 'shop has no board yet.' })
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
     const read = vi.spyOn(folder, 'read')
@@ -168,7 +161,6 @@ describe('folder mode with a file that is too large', () => {
 describe('agent files on open', () => {
   const openIt = async (folder: ReturnType<typeof repo>) => {
     const view = app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     expect(await opened()).toBeInTheDocument()
     return view
   }
@@ -210,53 +202,6 @@ describe('agent files on open', () => {
     expect(folder.files.get('guide/ask.md')?.text).toBe(big)
   })
 
-  it('writes after the click that grants permission', async () => {
-    const folder = repo()
-    folder.grant('prompt')
-    const db = await import('../workspace/db').then((m) => m.openStore())
-    await db.setLastOpened({ mode: 'folder' })
-    db.close()
-    const write = vi.spyOn(folder, 'write')
-    app(memoryFolderAccess(undefined, folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Reopen shop' }))
-    expect(await opened()).toBeInTheDocument()
-    await waitFor(() => expect(folder.files.get(FILES.readme)?.text).toBe(agentReadme()))
-    expect(write).toHaveBeenCalled()
-  })
-
-  it('does not touch the folder while permission is still needed', async () => {
-    const folder = repo()
-    folder.grant('prompt')
-    const db = await import('../workspace/db').then((m) => m.openStore())
-    await db.setLastOpened({ mode: 'folder' })
-    db.close()
-    const write = vi.spyOn(folder, 'write')
-    app(memoryFolderAccess(undefined, folder))
-    await screen.findByRole('button', { name: 'Reopen shop' })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(write).not.toHaveBeenCalled()
-    expect([...folder.files.keys()]).toEqual([FILES.board])
-  })
-
-  it('checks permission again before it writes, and writes nothing when it is no longer granted', async () => {
-    const folder = repo()
-    const write = vi.spyOn(folder, 'write')
-    const read = vi.spyOn(folder, 'read')
-    // The folder lets the open read the board, but the check inside the refresh finds that write permission is not granted.
-    const asked = vi.spyOn(folder, 'permission').mockResolvedValue('prompt')
-    app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
-    expect(await opened()).toBeInTheDocument()
-    await waitFor(() => expect(asked).toHaveBeenCalledWith(false))
-    // The refresh stops at the answer to that check, so what it would have written comes right after it.
-    await asked.mock.results[0]!.value
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(read.mock.calls.some(([name]) => name === FILES.script)).toBe(false)
-    // Opening a board with no saved layer saves its layer after a short pause. That is not an agent file, and it comes
-    // whenever the pause ends, so only the agent files are counted.
-    expect(helperWrites(write)).toEqual([])
-  })
-
   it('keeps a README whose first line the user deleted, on open and on Copy prompt', async () => {
     const plain = agentReadme().slice(README_MARK.length).replace(/^\n+/, '')
     expect(plain.startsWith('# Anatomy')).toBe(true)
@@ -269,7 +214,6 @@ describe('agent files on open', () => {
 
     const empty = repo({ [FILES.readme]: plain })
     app(memoryFolderAccess(empty))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await screen.findByRole('heading', { name: 'shop has no board yet.' })
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
     fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Copy prompt' }))
@@ -282,7 +226,6 @@ describe('agent files on open', () => {
     const folder = repo({})
     const write = vi.spyOn(folder, 'write')
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await screen.findByRole('heading', { name: 'shop has no board yet.' })
     // Copy prompt writes through the same code, so a refresh that ran would have written by the time it does.
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
@@ -301,7 +244,6 @@ describe('agent files on open', () => {
     const write = vi.spyOn(folder, 'write')
     const read = vi.spyOn(folder, 'read')
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     expect(await opened()).toBeInTheDocument()
     // The refresh has reached the last file it checks, so it had its chance to write.
     await waitFor(() => expect(read.mock.calls.some(([name]) => name === FILES.script)).toBe(true))
@@ -341,7 +283,6 @@ describe('folder mode', () => {
     const folder = repo()
     const access = memoryFolderAccess(folder)
     const first = app(access)
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     expect(await opened()).toBeInTheDocument()
     // The layer is written as soon as the board opens, because it keeps the board the reader has seen.
     await waitFor(() => expect(layerOf(folder)?.notes).toEqual([]))
@@ -358,24 +299,11 @@ describe('folder mode', () => {
     expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Kept in the repository')).toBeInTheDocument()
   })
 
-  it('asks for a click to reopen a remembered folder that needs permission again', async () => {
-    const folder = repo()
-    folder.grant('prompt')
-    const access = memoryFolderAccess(undefined, folder)
-    const db = await import('../workspace/db').then((m) => m.openStore())
-    await db.setLastOpened({ mode: 'folder' })
-    db.close()
-    app(access)
-    fireEvent.click(await screen.findByRole('button', { name: 'Reopen shop' }))
-    expect(await opened()).toBeInTheDocument()
-  })
-
   it('says when the folder has no board, and opens the board as soon as the agent writes it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const folder = repo({})
       app(memoryFolderAccess(folder))
-      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
       expect(await screen.findByRole('heading', { name: 'shop has no board yet.' })).toBeInTheDocument()
       const main = within(screen.getByRole('main'))
       expect(main.getByText(/The map opens here/)).toHaveTextContent('Copy the prompt for your agent. The map opens here when it writes the board.')
@@ -404,7 +332,6 @@ describe('folder mode', () => {
     const older = '<!-- Written by Anatomy, which replaces this file when the format changes. Delete this line to keep your own version. -->\n\nOld.\n'
     const folder = repo({ 'guide/ask.md': mine, 'guide/honesty.md': older })
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await screen.findByRole('heading', { name: 'shop has no board yet.' })
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
     fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Copy prompt' }))
@@ -419,7 +346,6 @@ describe('folder mode', () => {
     try {
       const folder = repo()
       app(memoryFolderAccess(folder))
-      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
       await opened()
       await addNote('Still mine')
       const next = JSON.parse(refundRaw) as { revision: number; components: { summary: string }[] }
@@ -466,7 +392,6 @@ describe('folder mode', () => {
     const text = JSON.stringify(later)
     const folder: Folder & { files: Map<string, MemoryFile> } = repo({ [FILES.board]: refundRaw, [FILES.layer]: text })
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Written by a later version')).toBeInTheDocument()
     const copy = copyFile(await versionOfText(text))
@@ -477,7 +402,6 @@ describe('folder mode', () => {
   it('keeps a layer file that is no layer as a copy and starts a new one', async () => {
     const folder: Folder & { files: Map<string, MemoryFile> } = repo({ [FILES.board]: refundRaw, [FILES.layer]: '{ not json' })
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     const copy = copyFile(await versionOfText('{ not json'))
     expect(folder.files.get(copy)?.text).toBe('{ not json')
@@ -494,7 +418,6 @@ describe('the watched file', () => {
     try {
       const folder = repo({})
       app(memoryFolderAccess(folder))
-      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
       await screen.findByRole('heading', { name: 'shop has no board yet.' })
       expect(within(screen.getByRole('main')).getByText(watchedLine('Watching shop/.anatomy/board.json'))).toBeInTheDocument()
       await folder.write(FILES.board, refundRaw)
@@ -506,10 +429,10 @@ describe('the watched file', () => {
     }
   })
 
-  it('says nothing about watching a board that came from a file', async () => {
-    app(memoryFolderAccess(repo()))
+  it('says nothing about watching a board that is in no folder', async () => {
+    appWithPicker(memoryFolderAccess(undefined))
     act(() => {
-      openBoardFile(refundRaw, 'refund-approval.board.json')
+      openBoardText(refundRaw, 'refund-approval.board.json')
     })
     expect(await opened()).toBeInTheDocument()
     expect(document.querySelector('[data-watching]')).toBeNull()
@@ -520,7 +443,6 @@ describe('How to make a board with a folder open', () => {
   it('teaches the folder loop: the short prompt, no downloads, and the map opening here', async () => {
     const folder = repo({})
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await screen.findByRole('heading', { name: 'shop has no board yet.' })
     fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'How to make a board' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'How to make a board', hidden: true }))
@@ -547,9 +469,9 @@ describe('the save line when browser storage fails at start', () => {
     vi.spyOn(globalThis.indexedDB, 'open').mockImplementation(() => {
       throw new Error('storage broke')
     })
-    app(memoryFolderAccess(repo()))
+    appWithPicker(memoryFolderAccess(undefined))
     act(() => {
-      openBoardFile(refundRaw, 'refund-approval.board.json')
+      openBoardText(refundRaw, 'refund-approval.board.json')
     })
     expect(await opened()).toBeInTheDocument()
     const alert = await screen.findByRole('alert')
@@ -560,12 +482,12 @@ describe('the save line when browser storage fails at start', () => {
   })
 
   it('offers Try again after a write fails that a second try can fix', async () => {
-    app(memoryFolderAccess(repo()))
+    appWithPicker(memoryFolderAccess(undefined))
     const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError')
     })
     act(() => {
-      openBoardFile(refundRaw, 'refund-approval.board.json')
+      openBoardText(refundRaw, 'refund-approval.board.json')
     })
     expect(await opened()).toBeInTheDocument()
     const alert = await screen.findByRole('alert')
@@ -580,7 +502,6 @@ describe('leaving with work that is not saved', () => {
   it('asks while a folder write has failed, and no longer once it is saved', async () => {
     const folder = repo()
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
     await waitFor(() => expect(asksToStay()).toBe(false))
@@ -602,7 +523,6 @@ describe('leaving with work that is not saved', () => {
   it('writes what waits at once when the page is asked to leave', async () => {
     const folder = repo()
     app(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     await waitFor(() => expect(document.querySelector('[data-save-state="saved"]')).not.toBeNull())
     const known = await versionOfText(folder.files.get(FILES.layer)!.text)
@@ -618,9 +538,9 @@ describe('leaving with work that is not saved', () => {
     vi.spyOn(globalThis.indexedDB, 'open').mockImplementation(() => {
       throw new Error('storage broke')
     })
-    app(memoryFolderAccess(repo()))
+    appWithPicker(memoryFolderAccess(undefined))
     act(() => {
-      openBoardFile(refundRaw, 'refund-approval.board.json')
+      openBoardText(refundRaw, 'refund-approval.board.json')
     })
     expect(await opened()).toBeInTheDocument()
     await screen.findByRole('alert')
@@ -661,7 +581,6 @@ describe('notes from a safety copy', () => {
   async function page(folder: ReturnType<typeof repo>) {
     const access = memoryFolderAccess(folder)
     const view = app(access)
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     return { access, view }
   }
@@ -792,7 +711,6 @@ describe('notes from a safety copy', () => {
     const folder = withCopies([here], { [here.id]: serializeLayer(copy) }, { [FILES.board]: JSON.stringify(now) })
     const access = memoryFolderAccess(folder)
     app(access)
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await within(await screen.findByTestId('inspector')).findByRole('heading', { name: now.title })
     const notice = await screen.findByRole('status', { name: 'Notice' })
     fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
@@ -855,30 +773,5 @@ describe('notes from a safety copy', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(folder.copies.list).not.toHaveBeenCalled()
     expect(screen.queryByText(C1)).toBeNull()
-  })
-
-  it('sends no request for a folder that the user picked in the browser', async () => {
-    const fetching = vi.spyOn(globalThis, 'fetch')
-    try {
-      const folder = browserFolder(directory('shop', {}, { '.anatomy': directory('.anatomy', { [FILES.board]: refundRaw }) }))
-      expect(folder.copies).toBeUndefined()
-      app(memoryFolderAccess(folder))
-      fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
-      await opened()
-      await addNote('Only in the folder')
-      await saved()
-      expect(fetching).not.toHaveBeenCalled()
-      expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
-    } finally {
-      fetching.mockRestore()
-    }
-  })
-
-  it('asks for nothing in a folder of the browser, which has no safety copies', async () => {
-    const folder = repo()
-    await page(folder)
-    await saved()
-    expect('copies' in folder).toBe(false)
-    expect(screen.queryByRole('status', { name: 'Notice' })).toBeNull()
   })
 })

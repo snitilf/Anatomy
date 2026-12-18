@@ -141,17 +141,13 @@ describe('the setup section of the agent instructions', () => {
     expect(claude).not.toMatch(/this repository/i)
   })
 
-  it('has README.md send the reader to the command, and to Open folder only without it', () => {
+  it('has README.md send the reader to the command, and to no other way to open a project', () => {
     const readme = docs['README.md']!
     const quick = readme.split(/^## Quick start\n/m)[1]!.split(/^## /m)[0]!
     expect(quick).toMatch(/^1\. Build and install the `anatomy` command:/m)
     expect(quick).toContain('npm install -g ./release/anatomy.tgz')
     expect(quick).toMatch(/^2\. Open a terminal in your project folder and run the command:\n\n {3}```sh\n {3}anatomy\n/m)
-    // Open folder is the way without the command, so every line that names it says so.
-    const openFolder = readme.split('\n').filter((line) => line.includes('**Open folder**'))
-    expect(openFolder.length).toBeGreaterThan(0)
-    for (const line of openFolder) expect(line).toMatch(/^Without the command, /)
-    expect(quick.indexOf('**Open folder**')).toBeGreaterThan(quick.indexOf('npm install -g ./release/anatomy.tgz'))
+    expect(readme).not.toMatch(/Open folder|folder picker/i)
   })
 
   it('does not send the user to the dev server, to a clone, or to port 5173', () => {
