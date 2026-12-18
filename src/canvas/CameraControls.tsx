@@ -495,17 +495,20 @@ export function LabelScale({ detail }: { detail: DetailLevel }) {
  */
 export function DetailMode({ onChange }: { onChange: (detail: DetailLevel) => void }) {
   const store = useStoreApi()
+  const camera = useCamera()
   useLayoutEffect(() => {
     let detail: DetailLevel = detailFor(store.getState().transform[2])
     onChange(detail)
     return store.subscribe((state, prev) => {
-      if (state.transform[2] === prev.transform[2]) return
+      if (state.transform === prev.transform) return
       const next = nextDetail(detail, state.transform[2])
-      if (next === detail) return
+      const going = camera.heading()
+      // A glide can dip into another level on its way. The map takes only a level that still holds where the camera is going.
+      if (next === detail || (going && nextDetail(next, going.zoom) !== next)) return
       detail = next
       onChange(detail)
     })
-  }, [store, onChange])
+  }, [store, camera, onChange])
   return null
 }
 
