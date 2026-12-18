@@ -1,6 +1,6 @@
 # 0011. One command starts one server
 
-Status: accepted. Extends 0008.
+Status: accepted. Extends 0008. Amended by 0016.
 
 ## Context
 
