@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { nextFrame, open, pickPart, settleMap, showSidebar, viewport, fitBoard } from './helpers.ts'
+import { fitBoard, nextFrame, open, openStandInFolder, pickPart, settleMap, showSidebar, viewport, writeStandInFile } from './helpers.ts'
 import { openStates } from './states.ts'
 import type { Locator, Page } from '@playwright/test'
 
@@ -69,7 +69,6 @@ test('the last view is remembered per board', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   await page.reload()
-  await page.getByLabel('Board file').setInputFiles(SHORTENER)
   await expect(page.getByTestId('overview')).toBeVisible()
 })
 
@@ -961,8 +960,9 @@ test('Back and Forward never carry the view of one board onto another', async ({
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   await tab(page, 'Map').click()
-  await page.getByLabel('Board file').setInputFiles('e2e/fixtures/refund-approval.board.json')
-  await expect(page.getByRole('heading', { name: /Refund approval/, level: 2 })).toBeVisible()
+  await page.getByRole('banner').locator('[data-board-menu]').click()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
+  await expect(page.getByRole('heading', { name: /how a board becomes a map/, level: 2 })).toBeVisible()
   await page.goBack()
   await expect(page.getByTestId('overview')).toHaveCount(0)
   await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')
@@ -993,9 +993,9 @@ test('the revision banner shows on the map, stays away from the Overview, and co
     next.components[0]!.summary = `Changed in revision ${revision}`
     const path = testInfo.outputPath(`revision-${revision}.board.json`)
     await writeFile(path, JSON.stringify(next))
-    await page.getByLabel('Board file').setInputFiles(path)
+    await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
   }
-  await open(page, SHORTENER)
+  await openStandInFolder(page, SHORTENER)
   await revise(2)
   const banner = page.getByRole('status', { name: 'Revision update' })
   await expect(banner).toContainText('Revision 2: 1 changed part.')

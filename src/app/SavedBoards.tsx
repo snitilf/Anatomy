@@ -5,10 +5,10 @@ import { recentMeta } from './recent'
 import { useWorkspace } from './workspaceContext'
 import styles from './SavedBoards.module.css'
 
-/** Boards saved in this space, each with Open and Delete.
+/** Boards saved in this browser, each with Open, Download, and Delete.
  * `lead` gives the rows the 20 px lead of an icon row, for the menu that sits among icon rows. */
 export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead?: boolean }) {
-  const { saved, openSaved, askDelete } = useWorkspace()
+  const { saved, openSaved, downloadSaved, askDelete } = useWorkspace()
   return (
     <ul className={clsx(styles.list, lead && styles.lead)}>
       {saved.map((board) => (
@@ -28,6 +28,17 @@ export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead
               }}
             >
               Open
+            </button>
+            <button
+              type="button"
+              className={clsx(buttons.button, buttons.quiet, buttons.small)}
+              aria-label={`Download ${board.title}`}
+              onClick={() => {
+                onChosen?.()
+                downloadSaved(board.id)
+              }}
+            >
+              Download
             </button>
             <button
               type="button"

@@ -14,7 +14,7 @@ The user reads it and sends questions back.
 
 If `.anatomy/README.md` exists, read it and skip to the next section.
 
-1. Tell the user to open their project in Anatomy (**Open folder**) and click **Copy prompt**.
+1. Tell the user to run `anatomy` in the project folder and click **Copy prompt**.
 2. Anatomy then writes these files into `.anatomy/`:
    - `README.md`: the rules you must keep.
      Read it first.

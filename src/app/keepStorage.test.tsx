@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import type { Board } from '../board/schema'
 import { FILES, withStore } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess } from '../workspace/memoryFolder'
+import { createMemoryFolder, memoryFolderAccess } from '../test/memoryFolder'
 import { AppStoreProvider } from './AppStoreProvider'
 import { EXAMPLES } from './examples'
 import { Shell } from './Shell'
@@ -73,7 +73,6 @@ describe('asking the browser to keep the store', () => {
   it('does not happen when a folder opens, because its work is in its files', async () => {
     const folder = createMemoryFolder('shop', new Map([[FILES.board, { text: refundRaw, lastModified: 1 }]]))
     page(memoryFolderAccess(folder))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await screen.findByRole('heading', { level: 2 })
     expect(persist).not.toHaveBeenCalled()
   })

@@ -6,6 +6,7 @@ import buttons from './buttons.module.css'
 import { ChunkBoundary } from './ChunkBoundary'
 import styles from './EmptyState.module.css'
 import { EXAMPLES, openExample, type Example } from './examples'
+import { bridgeToken } from '../workspace/bridge'
 import { lostMessage, GONE_HINT, UNREADABLE_HINT } from '../workspace/recent'
 import { RecentFolderList } from './RecentFolderList'
 import { SavedBoardList } from './SavedBoards'
@@ -19,10 +20,12 @@ const MapCounts = lazy(() => import('./ExamplePreview').then((m) => ({ default: 
 /** Whether the example has a walkthrough to play. The count is in the index of examples, so the button never appears late. */
 const hasWalkthrough = (example: Example) => example.walkthroughs > 0
 
-/** The first line, an optional second line, and the actions, which depend on the folder and the browser. */
+/**
+ * The first line, an optional second line, and the actions, which depend on the folder of the page. A project is opened by the
+ * `anatomy` command and never from here, so a page with no folder says how.
+ */
 function Lead() {
-  const { folder, canOpenFolder, openFolder, reopenFolder } = useWorkspace()
-  const openFile = useCommand('open.file')
+  const { folder } = useWorkspace()
   const copyPrompt = useCommand('copy.prompt')
   const howTo = useCommand('howto')
   const primary = clsx(buttons.button, buttons.primary, buttons.large)
@@ -48,50 +51,20 @@ function Lead() {
   if (folder?.state === 'gone') {
     return (
       <header className={styles.lead}>
-        <h1 className={styles.title}>{lostMessage(folder.name, folder.path, folder.unreadable)}</h1>
+        <h1 className={styles.title}>{lostMessage(folder.path, folder.unreadable)}</h1>
         <p className={styles.hint}>{folder.unreadable ? UNREADABLE_HINT : GONE_HINT}</p>
-        <div className={styles.actions}>
-          {canOpenFolder && (
-            <button type="button" className={primary} onClick={openFolder}>
-              Open folder
-            </button>
-          )}
-          <button type="button" className={canOpenFolder ? secondary : primary} onClick={openFile.run}>
-            Open file
-          </button>
-        </div>
       </header>
     )
   }
-  const fileButton = (main: boolean) => (
-    <button type="button" className={main ? primary : secondary} onClick={openFile.run}>
-      Open file
-    </button>
-  )
   return (
     <header className={styles.lead}>
       <h1 className={styles.title}>Open a project folder to see its anatomy.</h1>
-      {!canOpenFolder && <p className={styles.hint}>To open a folder here, run Anatomy on your computer.</p>}
+      <p className={styles.hint}>
+        {bridgeToken() === undefined ? 'Install Anatomy on your computer, then run ' : 'Run '}
+        <code className={styles.path}>anatomy</code> in the project folder.
+      </p>
       {/* A folder whose board could not be read is still watched, so a fixed board opens on its own. */}
       {folder?.state === 'open' && <WatchBadge className={styles.watching} />}
-      <div className={styles.actions}>
-        {canOpenFolder && folder?.state === 'reopen' && (
-          <>
-            <button type="button" className={primary} onClick={reopenFolder}>
-              Reopen {folder.name}
-            </button>
-            <button type="button" className={secondary} onClick={openFolder}>
-              Open another folder
-            </button>
-          </>
-        )}
-        {canOpenFolder && folder?.state !== 'reopen' && (
-          <button type="button" className={primary} onClick={openFolder}>
-            Open folder
-          </button>
-        )}
-        {fileButton(!canOpenFolder)}
-      </div>
     </header>
   )
 }
@@ -101,35 +74,27 @@ interface Step {
   body: ReactNode
 }
 
-/** What to do with your own agent. The prompt lives in the how-to dialog everywhere, and only a page that can open folders watches one. */
+/** What to do with your own agent. */
 function Steps() {
-  const { canOpenFolder } = useWorkspace()
-  const howTo = useCommand('howto')
-  const steps: readonly Step[] = canOpenFolder
-    ? [
-        { title: 'Open the project folder', body: 'If it already has a board, the map opens right away.' },
-        {
-          title: 'Copy the prompt',
-          body: (
-            <>
-              Click Copy prompt. It also adds the agent files to <code className={styles.path}>.anatomy/</code>.
-            </>
-          ),
-        },
-        {
-          title: 'Give it to your agent',
-          body: (
-            <>
-              It writes <code className={styles.path}>.anatomy/board.json</code>, and the map opens here.
-            </>
-          ),
-        },
-      ]
-    : [
-        { title: 'Copy the prompt', body: `Open Settings, then ${howTo.label}.` },
-        { title: 'Give it to your agent', body: 'Save the JSON it writes as a file.' },
-        { title: 'Open that file', body: 'The map opens here. Explore it, mark it up, and send questions back.' },
-      ]
+  const steps: readonly Step[] = [
+    { title: 'Run anatomy', body: 'In the project folder. If it already has a board, the map opens right away.' },
+    {
+      title: 'Copy the prompt',
+      body: (
+        <>
+          Click Copy prompt. It also adds the agent files to <code className={styles.path}>.anatomy/</code>.
+        </>
+      ),
+    },
+    {
+      title: 'Give it to your agent',
+      body: (
+        <>
+          It writes <code className={styles.path}>.anatomy/board.json</code>, and the map opens here.
+        </>
+      ),
+    },
+  ]
   return (
     <section className={clsx(styles.section, styles.steps)} aria-labelledby="steps-title">
       <h2 className={styles.sectionTitle} id="steps-title">
@@ -163,7 +128,7 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
     void openExample(example, (fileName, text) => {
       // Only the example that loaded, and was the last one asked for, plays: a failed load or a later click asks nothing.
       if (play) context().shell.playFirstWalkthroughOf(example.boardId)
-      openText(fileName, text, 'example')
+      openText(fileName, text)
     })
   }
   const card = (

@@ -25,7 +25,6 @@ async function openStates(page: Page) {
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('[data-detail]')).toBeAttached()
   const overview = page.getByTestId('overview')
   if (await overview.isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
@@ -410,7 +409,6 @@ test.describe('the other sidebar views read as Props rows', () => {
     own.marks = [{ id: 'mark-rect01', kind: 'rect', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT }]
     await seedFolder(page, text, own)
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('[data-detail]')).toBeAttached()
     if (await page.getByTestId('overview').isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   }

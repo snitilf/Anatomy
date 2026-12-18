@@ -2,7 +2,7 @@
 
 Tick every box before you tag a version.
 The automated checks cover almost everything.
-Some things need a person: the real folder picker, the folder bridge in a browser that CI does not run, the tab icon, the zip on a computer that did not build it, and the `anatomy` command in a real browser.
+Some things need a person: the `anatomy` command in a real browser, a browser that CI does not run, the tab icon, and the zip on a computer that did not build it.
 
 ## The zip
 
@@ -11,6 +11,8 @@ Some things need a person: the real folder picker, the folder bridge in a browse
 - [ ] In that folder, `node serve.mjs` prints an address.
   Open it in Chrome, and open each built-in example.
   The map shows, and the browser console has no error.
+- [ ] In a project folder, `node <that folder>/launch.mjs` opens the project.
+  Then `node <that folder>/launch.mjs stop` stops Anatomy.
 - [ ] `README-run.txt` says what you just did.
 
 ## The command in a browser
@@ -33,9 +35,11 @@ export PATH=/tmp/anatomy-prefix/bin:$PATH
 - [ ] Open a project that 0.2.0 wrote, with `board.json`, `layer.json`, and `layer.backup.json`, and a browser that used 0.2.0 on `127.0.0.1:4173`.
   The notes are the same, the saved boards are in the list, and the remembered folder reopens.
   No file in the folder changes until you change something, and `layer.backup.json` is not written again.
-- [ ] Run both move scripts, one for the bridge in Firefox and one for the picker in Chrome.
+- [ ] Run the move script for the bridge in Firefox.
   Every case says "kept".
-- [ ] `anatomy stop`, and then `rm -rf /tmp/anatomy-prefix`.
+- [ ] In a Chrome profile that opened a project with the folder picker of an earlier version, run `anatomy` in that project.
+  Every note, mark, and card place is there.
+- [ ] `anatomy stop` stops Anatomy.
 - [ ] `npm run dev` still opens the app on port 5173, and it writes no app data folder.
 
 ## The tab icon
@@ -44,11 +48,10 @@ The icon has one color for every tab bar, so a person must check where the brows
 
 - [ ] The tab icon reads in a normal and in a private window, in light and dark, in two browsers.
 
-## The folder: the real picker and the bridge
+## The folder: a real project
 
-The browser tests use a stand-in folder, so only a person can check the native picker.
-Steps 9 to 11 check the bridge in browsers that have no picker.
-Do this in Chrome, against the page that `serve.mjs` serves.
+The browser tests use a stand-in folder or a few browsers, so a person checks a real folder too.
+Do this in Chrome, with the command that you set up above.
 Then do steps 1 to 4 again in Edge if you have it.
 
 Set up a scratch folder first:
@@ -58,16 +61,14 @@ mkdir /tmp/anatomy-check
 cp e2e/fixtures/refund-approval.board.json /tmp/refund-board.json
 ```
 
-- [ ] 1. Click **Open folder**, and pick `/tmp/anatomy-check`.
-  Chrome asks for access to the folder.
-  Allow it.
+- [ ] 1. In `/tmp/anatomy-check`, run `anatomy`.
   The page says "anatomy-check has no board yet."
 - [ ] 2. Click **Copy prompt**.
   Look in `/tmp/anatomy-check/.anatomy`: it has `README.md`, `board.schema.json`, `anatomy.mjs`, and a `guide` folder, and nothing outside `.anatomy`.
 - [ ] 3. Copy `/tmp/refund-board.json` to `/tmp/anatomy-check/.anatomy/board.json`.
   The map opens within a few seconds, with no click.
 - [ ] 4. Reload the page.
-  The folder opens again, or the page shows **Reopen anatomy-check**, and one click opens it.
+  The folder opens again, with no click.
 - [ ] 5. Select a part, type a note under **Add a note**, click **Add**, wait a second, and look in `.anatomy`.
   `layer.json` is there and holds the note.
 - [ ] 6. Click **Send to agent**, then **Send**.
@@ -75,17 +76,14 @@ cp e2e/fixtures/refund-approval.board.json /tmp/refund-board.json
   The prompt is on the clipboard: paste it somewhere to check.
 - [ ] 7. Run `node .anatomy/anatomy.mjs validate .anatomy/board.json` in the folder.
   It reports a valid board.
-- [ ] 8. Click **Open folder** again and cancel the picker.
-  Nothing changes and there is no error.
-- [ ] 9. Open the page in a browser with no folder picker (Safari, Firefox, or Brave with default settings).
-  Click **Open folder**, paste the path of /tmp/anatomy-check, and do steps 2 to 7 again.
-- [ ] 10. Brave has no CI runner.
-  In Brave, check: Open folder by path, a note is saved to `.anatomy/layer.json`, a new revision of the board opens, Send to agent writes `.anatomy/feedback.json`.
-- [ ] 11. Stop the server, add a note, and start the server again.
+- [ ] 8. Run `anatomy --no-open`, open the address in Safari or Firefox, and do steps 4 to 6 again.
+- [ ] 9. Brave has no CI runner.
+  In Brave, check: a note is saved to `.anatomy/layer.json`, a new revision of the board opens, Send to agent writes `.anatomy/feedback.json`.
+- [ ] 10. Run `anatomy stop`, add a note, and run `anatomy` again.
   The open page says that Anatomy stopped, and says that it is back within a few seconds.
   The note is in `.anatomy/layer.json`, with no reload.
 
-Clean up with `rm -rf /tmp/anatomy-check /tmp/refund-board.json`.
+Clean up with `anatomy stop` and `rm -rf /tmp/anatomy-check /tmp/refund-board.json /tmp/anatomy-prefix`.
 
 ## Tag
 

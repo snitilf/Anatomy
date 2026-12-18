@@ -65,7 +65,6 @@ function makeContext(
       ...overrides.workspace,
     } as WorkspaceApi,
     shell: {
-      openFile: vi.fn(),
       toBoard: vi.fn(),
       closeWalkthrough: vi.fn(),
       playWalkthrough: vi.fn(),

@@ -29,7 +29,6 @@ async function openWithMarks(page: Page) {
   ]
   await seedFolder(page, text, own)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await expect(page.locator('.react-flow__node[data-id="part-ratelimit1"] svg rect')).toBeAttached()
 }

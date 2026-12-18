@@ -11,7 +11,7 @@ export const bridge = { access: undefined as FolderAccess | undefined, events: u
 export function withBridge(original: typeof FolderModule): typeof FolderModule {
   return {
     ...original,
-    detectFolderAccess: (_ask, _win, _doc, events) => {
+    detectFolderAccess: (_doc, events) => {
       bridge.events = events
       return bridge.access
     },

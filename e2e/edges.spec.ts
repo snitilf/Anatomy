@@ -89,7 +89,6 @@ test('a link in the sidebar puts its text on the panel content edge', async ({ p
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
   const showAll = sidebar.getByRole('button', { name: /Show all \d+/ })
   await expect(showAll).toBeVisible()
@@ -150,7 +149,7 @@ test('the Open menu rows keep one lead, with every row icon drawn at the size of
   // The popover scales in, so measure once it stands still.
   await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => undefined))
   await fontsReady(page)
-  // The rows that lead with an icon: Open folder, Open file, the examples, and Start screen.
+  // The rows that lead with an icon: the examples, and Start screen.
   const rows = menu.locator('button:has(> svg:first-child)')
   const count = await rows.count()
   expect(count, 'Open menu rows with an icon').toBeGreaterThan(3)

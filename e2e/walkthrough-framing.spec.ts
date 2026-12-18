@@ -337,7 +337,6 @@ async function openLongFolder(page: Page, name: string, board?: string) {
     [name, board ?? null] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   if (board) await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   else await expect(page.getByRole('heading', { name: `${name} has no board yet.` })).toBeVisible()
 }
@@ -446,7 +445,6 @@ test.describe('the watched folder', () => {
         localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
     })
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.getByRole('heading', { name: 'project has no board yet.' })).toBeVisible()
     await expect(page.getByRole('main').getByText('Watching project/.anatomy/board.json', { exact: true })).toBeVisible()
   })
@@ -481,8 +479,8 @@ test.describe('How to make a board', () => {
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(dialog).toBeVisible()
-    // With folder access, the last step ends where the start screen's steps end.
-    await expect(dialog.getByRole('listitem').last()).toContainText('Open the project folder')
+    // With no folder open, the last step ends on the command, as the start screen does.
+    await expect(dialog.getByRole('listitem').last()).toContainText('Run anatomy there to open the map.')
     expect(await gaps(dialog)).toEqual({ between: [16, 16, 16], label: 8, field: 12 })
   })
 
@@ -492,7 +490,6 @@ test.describe('How to make a board', () => {
         localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
     })
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
     await page.getByRole('main').getByRole('button', { name: 'How to make a board' }).click()
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(dialog).toBeVisible()

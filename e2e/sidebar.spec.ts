@@ -238,7 +238,6 @@ test.describe('the panel scroll across revisions', () => {
     const { board, text, layer } = await everyState()
     await seedFolder(page, text, layer)
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await settleMap(page)
     return board

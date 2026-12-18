@@ -4,7 +4,7 @@ import { refundBoard, urlShortenerBoard } from '../layer/testBoards'
 import { StorageError } from './db'
 import { copyFile, FileChangedError, FILES, parkedFile, versionOf, versionOfText, type FileName, type WriteOptions } from './folder'
 import { LayerSaveError, losesWork, openLayerFile, saveLayerFile, writeKept, type LayerFileState } from './layerFile'
-import { createMemoryFolder, type MemoryFile } from './memoryFolder'
+import { createMemoryFolder, type MemoryFile } from '../test/memoryFolder'
 import { folderKey, windowSaves } from './saveLog'
 
 const board = refundBoard()

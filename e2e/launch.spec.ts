@@ -9,7 +9,7 @@ import { expect, test } from './test.ts'
 
 // The command `anatomy` writes a launch ticket into the app data folder and opens the page with it. Here the test is the command.
 // The shared preview server takes no tickets, so this file starts one of its own, on the same build and a free port, with a
-// temporary app data folder. These tests run in a browser with a folder picker: a launched folder takes the bridge all the same.
+// temporary app data folder.
 const FIXTURE = 'e2e/fixtures/url-shortener.board.json'
 const USED = 'That link was used already, or is older than 5 minutes. Run anatomy again.'
 
@@ -99,7 +99,6 @@ test('a ticket opens the board of its folder, leaves the address, and a reload o
   await launch(page, await project('shop', 'The shop'))
   await shows(page, 'The shop')
   expect(page.url()).toBe(`${origin}/`)
-  expect(await page.evaluate(() => typeof window.showDirectoryPicker)).toBe('function')
   await page.reload()
   await shows(page, 'The shop')
   // The ticket is in the body of one request and in no address.
@@ -182,16 +181,17 @@ test('a ticket in a tab with notes that are not saved asks first, and the notes 
   await shows(page, 'The next project')
 })
 
-test('a board file that the user opens in a tab with a folder is still there after a reload, and the other tab keeps its folder', async ({ context, page }) => {
+test('an example that the user opens in a tab with a folder is still there after a reload, and the other tab keeps its folder', async ({ context, page }) => {
   await launch(page, await project('left', 'The project that is left'))
   await shows(page, 'The project that is left')
   const other = await context.newPage()
   await launch(other, await project('stays', 'The project that stays'))
   await shows(other, 'The project that stays')
-  await page.getByLabel('Board file').setInputFiles(FIXTURE)
-  await shows(page, 'URL shortener: create and open a short link')
+  await page.getByRole('banner').locator('[data-board-menu]').click()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
+  await shows(page, 'Anatomy: how a board becomes a map')
   await page.reload()
-  await shows(page, 'URL shortener: create and open a short link')
+  await shows(page, 'Anatomy: how a board becomes a map')
   await other.reload()
   await shows(other, 'The project that stays')
 })
@@ -282,4 +282,26 @@ test('notes of a folder behind a link are not written into the folder that the l
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect.poll(() => layerOf(first)).toContain('BRAVO while stopped')
   expect(await layerOf(second)).toBe('')
+})
+
+// `picked-folder.layer.json` is what Anatomy wrote into a folder that was opened with the folder picker of the browser, while
+// it had one: a note, a sticky note on the map, and the places of two cards. The command opens the same folder.
+test('a folder that the folder picker worked in keeps every note, mark, and card place under the command', async ({ page }) => {
+  const path = await project('picked')
+  await cp(FIXTURE, join(path, '.anatomy', 'board.json'))
+  const stored = await readFile('e2e/fixtures/picked-folder.layer.json', 'utf8')
+  await writeFile(join(path, '.anatomy', 'layer.json'), stored)
+  const kept = JSON.parse(stored) as { positions: Record<string, { x: number; y: number }>; notes: { text: string }[]; marks: { text: string }[] }
+
+  await launch(page, path)
+  await shows(page, 'URL shortener: create and open a short link')
+  const panel = page.getByRole('complementary')
+  for (const { text } of kept.notes) await expect(panel.getByText(text).first()).toBeVisible()
+  for (const { text } of kept.marks) await expect(page.locator('.react-flow').getByText(text)).toBeVisible()
+  expect(Object.keys(kept.positions)).not.toHaveLength(0)
+  for (const [id, { x, y }] of Object.entries(kept.positions)) {
+    await expect(page.locator(`.react-flow__node[data-id="${id}"]`)).toHaveCSS('transform', `matrix(1, 0, 0, 1, ${x}, ${y})`)
+  }
+  // Nothing of it was rewritten by opening.
+  expect(JSON.parse(await layerOf(path))).toMatchObject({ positions: kept.positions, notes: kept.notes, marks: kept.marks })
 })

@@ -1,6 +1,6 @@
 # 0012. A layer is never replaced unseen
 
-Status: accepted. Extends 0004.
+Status: accepted. Extends 0004. Amended by 0016.
 
 ## Context
 

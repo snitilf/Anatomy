@@ -56,7 +56,6 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
     [KEY, boardText] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
 
