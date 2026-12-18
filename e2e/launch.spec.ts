@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -285,23 +285,36 @@ test('notes of a folder behind a link are not written into the folder that the l
 })
 
 // `picked-folder.layer.json` is what Anatomy wrote into a folder that was opened with the folder picker of the browser, while
-// it had one: a note, a sticky note on the map, and the places of two cards. The command opens the same folder.
-test('a folder that the folder picker worked in keeps every note, mark, and card place under the command', async ({ page }) => {
+// it had one: a note, a sticky note on the map, and the places of two cards, in version 2 of the layer. The command opens the
+// same folder. The sticky note becomes a note with its words, and the file as it was is kept.
+test('a folder that the folder picker worked in keeps every note, the words of a sticky note, and card places under the command', async ({ page }) => {
   const path = await project('picked')
   await cp(FIXTURE, join(path, '.anatomy', 'board.json'))
   const stored = await readFile('e2e/fixtures/picked-folder.layer.json', 'utf8')
   await writeFile(join(path, '.anatomy', 'layer.json'), stored)
-  const kept = JSON.parse(stored) as { positions: Record<string, { x: number; y: number }>; notes: { text: string }[]; marks: { text: string }[] }
+  interface Words {
+    id: string
+    text: string
+  }
+  const old = JSON.parse(stored) as { positions: Record<string, { x: number; y: number }>; notes: Words[]; marks: Words[] }
 
   await launch(page, path)
   await shows(page, 'URL shortener: create and open a short link')
   const panel = page.getByRole('complementary')
-  for (const { text } of kept.notes) await expect(panel.getByText(text).first()).toBeVisible()
-  for (const { text } of kept.marks) await expect(page.locator('.react-flow').getByText(text)).toBeVisible()
-  expect(Object.keys(kept.positions)).not.toHaveLength(0)
-  for (const [id, { x, y }] of Object.entries(kept.positions)) {
+  for (const { text } of [...old.notes, ...old.marks]) await expect(panel.getByText(text).first()).toBeVisible()
+  expect(Object.keys(old.positions)).not.toHaveLength(0)
+  for (const [id, { x, y }] of Object.entries(old.positions)) {
     await expect(page.locator(`.react-flow__node[data-id="${id}"]`)).toHaveCSS('transform', `matrix(1, 0, 0, 1, ${x}, ${y})`)
   }
-  // Nothing of it was rewritten by opening.
-  expect(JSON.parse(await layerOf(path))).toMatchObject({ positions: kept.positions, notes: kept.notes, marks: kept.marks })
+  await expect
+    .poll(async () => JSON.parse(await layerOf(path)) as object)
+    .toMatchObject({
+      schemaVersion: 3,
+      positions: old.positions,
+      notes: [...old.notes, ...old.marks.map(({ id, text }) => ({ id, text }))],
+      marks: [],
+    })
+  const folder = join(path, '.anatomy', 'kept')
+  const copies = (await readdir(folder)).filter((name) => name.startsWith('copy.'))
+  expect(await Promise.all(copies.map((name) => readFile(join(folder, name), 'utf8')))).toEqual([stored])
 })
