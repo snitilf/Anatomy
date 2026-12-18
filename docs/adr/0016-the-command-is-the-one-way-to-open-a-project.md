@@ -16,10 +16,11 @@ The command works in every browser, and it is the way that the docs give first.
 - A folder has one implementation, which talks to the bridge of 0008.
 - The page opens a folder from a launch ticket (0011), or from a path that the browser remembers from an earlier ticket.
 - The hosted copy and every page without a bridge show the built-in examples.
-- Nothing that a browser holds is removed or rewritten by this change.
+- This change removes and rewrites no board and no note that a browser holds.
   Boards in the browser store stay, and the start page lists them, with a button that saves each one and its notes as a file.
-- The folder handles that the picker stored stay in the browser store, and the app no longer reads them.
-  They held no notes: the notes of a picked folder are in its `.anatomy/layer.json`, which the command reads.
+- The app no longer reads the folder handles that the picker stored.
+  A later open replaces the handle of the last folder, and can push an old one off the list of recent folders.
+  The handles held no notes: the notes of a picked folder are in its `.anatomy/layer.json`, which the command reads.
 
 ## Alternatives
 
