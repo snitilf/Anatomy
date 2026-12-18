@@ -1,7 +1,6 @@
 import type { Board, BoardPart } from '../board/schema'
 import { endsOf } from '../inspector/flowRows'
 import type { Layer } from '../layer/model'
-import { findLesson, type LessonEntry } from '../lessons/catalog'
 import { partStates, type ItemState } from '../status/state'
 import { must } from '../util/must.ts'
 
@@ -10,7 +9,6 @@ export interface PartRow {
   type: 'component' | 'proposal'
   label: string
   summary: string
-  lesson: boolean
   /** Assumptions, unknowns, and questions about the part. */
   open: number
   /** The user's notes on the part. */
@@ -56,7 +54,7 @@ export function ungroupedLabel(board: Pick<Board, 'groups'>): string {
 }
 
 /** Every part as one row of the list, grouped in the board's order. Parts with no group come last under `ungroupedLabel`. */
-export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<string>): PartGroup[] {
+export function partGroups(board: Board, layer: Layer): PartGroup[] {
   const flow = degrees(board, layer)
   const states = partStates(board, layer)
   const open = new Map<string, number>()
@@ -71,7 +69,6 @@ export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<stri
     type: 'component',
     label: c.label,
     summary: c.summary,
-    lesson: c.lesson !== undefined && lessons.has(c.lesson),
     open: open.get(c.id) ?? 0,
     notes: notes.get(c.id) ?? 0,
     ...(states.has(c.id) ? { state: must(states.get(c.id)).state } : {}),
@@ -93,7 +90,6 @@ export function partGroups(board: Board, layer: Layer, lessons: ReadonlySet<stri
     type: 'proposal',
     label: p.label,
     summary: p.summary,
-    lesson: false,
     open: 0,
     notes: 0,
     in: flow.get(p.id)?.in ?? 0,
@@ -113,16 +109,14 @@ export function showRowSource(row: Pick<PartRow, 'type' | 'source'>): boolean {
 }
 
 export interface RowSlots {
-  lesson: boolean
   open: number | undefined
   yours: { count: number; state: ItemState } | undefined
   source: boolean
 }
 
-/** Which of the three right-aligned slots and the undecided marker a part row shows. */
+/** Which of the two right-aligned slots and the undecided marker a part row shows. */
 export function rowSlots(row: PartRow): RowSlots {
   return {
-    lesson: row.lesson,
     open: row.open > 0 ? row.open : undefined,
     yours: row.notes > 0 && row.state ? { count: row.notes, state: row.state } : undefined,
     source: showRowSource(row),
@@ -132,22 +126,4 @@ export function rowSlots(row: PartRow): RowSlots {
 /** Show "Show more" on the goal only when at least one full line is hidden. */
 export function isGoalClamped(scrollHeight: number, clientHeight: number, lineHeight: number): boolean {
   return lineHeight > 0 && scrollHeight - clientHeight >= lineHeight - 1
-}
-
-export interface StartHereLesson {
-  part: BoardPart
-  lesson: LessonEntry
-}
-
-/** Parts on the board that carry a known built-in lesson. */
-export function startHereLessons(board: Board): StartHereLesson[] {
-  return board.components.flatMap((part) => {
-    const lesson = part.lesson ? findLesson(part.lesson) : undefined
-    return lesson ? [{ part, lesson }] : []
-  })
-}
-
-/** Total walkthroughs and lessons in Start here. */
-export function startHereCount(board: Board): number {
-  return board.scenarios.length + startHereLessons(board).length
 }

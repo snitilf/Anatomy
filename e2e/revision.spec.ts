@@ -16,7 +16,6 @@ interface Part {
   summary: string
   group?: string
   position?: unknown
-  lesson?: unknown
 }
 interface Line {
   id: string
@@ -67,7 +66,7 @@ async function revise(file: string, testInfo: TestInfo, extra = 0) {
   line.label = 'renamed'
   const summarized = next.components.find((c) => c !== anchor && c.id !== line.from && c.id !== line.to)!
   summarized.summary = `${summarized.summary} Now with a second step.`
-  const { position: _p, lesson: _l, ...base } = anchor
+  const { position: _p, ...base } = anchor
   next.components.push({ ...base, id: 'added-in-revision', label: 'Added in revision', summary: 'A part the next revision adds.' })
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'added-line', from: anchor.id, to: 'added-in-revision', label: 'hands over to' })
   for (let i = 0; i < extra; i++) {
@@ -211,7 +210,7 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
   const board = JSON.parse(await readFile(file, 'utf8')) as BoardFile
   const next = structuredClone(board)
   next.revision += 1
-  const { position: _p, lesson: _l, ...base } = next.components.find((c) => c.id === 'sampling')!
+  const { position: _p, ...base } = next.components.find((c) => c.id === 'sampling')!
   next.components.push({ ...base, id: 'stop-check', label: 'Stop check', summary: 'Decides when the answer is done.' })
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'sampling-to-stop', from: 'sampling', to: 'stop-check', label: 'each token' })
   const path = testInfo.outputPath('no-room.board.json')

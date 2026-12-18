@@ -9,7 +9,7 @@ import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
 import { WatchBadge } from '../app/WatchBadge'
-import { useUi, useUiApi } from '../app/ui'
+import { useUi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { useCommands } from '../commands/context'
@@ -19,8 +19,7 @@ import { StatusGlyph } from '../status/StatusGlyph'
 import { StatusKey } from '../status/StatusKey'
 import { STATE_WORD } from '../status/state'
 import { StartHere } from '../overview/StartHere'
-import { isGoalClamped, partGroups, rowSlots, startHereCount } from '../overview/model'
-import { LESSON_IDS } from '../lessons/catalog'
+import { isGoalClamped, partGroups, rowSlots } from '../overview/model'
 import { Group, Heading, Prop, Props, SubHead } from './bits'
 import { yoursRows } from './yoursRows'
 import { shortDate } from './names'
@@ -32,7 +31,6 @@ import type { Selection } from '../app/state'
 import styles from './view.module.css'
 
 const YOURS_SHOWN = 5
-const LESSON_SET: ReadonlySet<string> = new Set(LESSON_IDS)
 
 function Yours({ board, layer }: { board: Board; layer: Layer }) {
   const { choose } = usePanel()
@@ -83,19 +81,11 @@ function Yours({ board, layer }: { board: Board; layer: Layer }) {
 
 function StartHereSection({ board }: { board: Board }) {
   const { context } = useCommands()
-  const ui = useUiApi()
-  const count = startHereCount(board)
+  const count = board.scenarios.length
   if (count === 0) return null
   return (
     <Group name="start-here" title="Start here" count={count}>
-      <StartHere
-        board={board}
-        compact
-        limit={5}
-        listClassName={styles.bleed}
-        onPlay={(id) => context().shell.playWalkthrough(id)}
-        onOpenLesson={(lessonId, partId) => ui.openLesson(lessonId, partId)}
-      />
+      <StartHere board={board} compact limit={5} listClassName={styles.bleed} onPlay={(id) => context().shell.playWalkthrough(id)} />
     </Group>
   )
 }
@@ -135,7 +125,7 @@ function Goal({ text }: { text: string }) {
 /** Every part, under its group: a navigator. A click selects the part, and the map centers it. */
 function Outline({ board, layer }: { board: Board; layer: Layer }) {
   const { choose } = usePanel()
-  const groups = useMemo(() => partGroups(board, layer, LESSON_SET), [board, layer])
+  const groups = useMemo(() => partGroups(board, layer), [board, layer])
   const total = groups.reduce((n, g) => n + g.rows.length, 0)
   if (total === 0) return null
   return (

@@ -19,8 +19,6 @@ export interface RowActions {
   openOnMap(row: RowRef): void
   /** Starts a walkthrough on the map. */
   play(scenarioId: string): void
-  /** Opens a lesson dialog for a part. */
-  openLesson(lessonId: string, partId: string): void
   /** Shows the map with the sidebar on Review, at the group with this title when it has one. */
   openReview(groupTitle?: string): void
   /** Opens the sidebar, as the key `]` does on the Overview. */
@@ -71,7 +69,6 @@ export function useRowActions(): RowActions {
         leave(`walk:${scenarioId}`)
         context().shell.playWalkthrough(scenarioId)
       },
-      openLesson: (lessonId, partId) => ui.openLesson(lessonId, partId),
       openReview(groupTitle = '') {
         leave('needs:review')
         ui.setSidebarOpen(true)

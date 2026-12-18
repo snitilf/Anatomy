@@ -22,7 +22,7 @@ export async function chooseTheme(page: Page, theme: 'light' | 'dark') {
 
 export interface FolderFile {
   revision: number
-  components: { id: string; label: string; summary: string; position?: unknown; lesson?: unknown }[]
+  components: { id: string; label: string; summary: string; position?: unknown }[]
   relationships: { id: string; from: string; to: string; label: string }[]
   responses?: unknown
   [key: string]: unknown

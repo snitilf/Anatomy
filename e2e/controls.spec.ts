@@ -31,8 +31,6 @@ interface Probe {
   where: string
   /** The labelled section of a list the button sits in, such as the examples of the Open menu. */
   list: string
-  /** The lesson drafting-table workshop buttons. */
-  lessonDrafting: boolean
 }
 
 /**
@@ -66,7 +64,6 @@ const measure = (scope: Page | Locator): Promise<(Probe & { connected: boolean }
         // An example card is a button that holds a map preview. It is a card, not a control.
         card: el.querySelector('[data-testid^="example-preview-"]') !== null,
         onMap: el.closest('.react-flow__viewport') !== null,
-        lessonDrafting: el.closest('.ag-controls') !== null,
         list: el.closest('section[aria-labelledby]')?.getAttribute('aria-labelledby') ?? '',
         where: region?.getAttribute('data-testid') ?? region?.getAttribute('aria-label') ?? region?.tagName.toLowerCase() ?? '',
         connected: el.isConnected,
@@ -79,17 +76,8 @@ const measure = (scope: Page | Locator): Promise<(Probe & { connected: boolean }
  */
 const LATER: { until: string; reason: string; match: (p: Probe) => boolean }[] = []
 
-/**
- * Allowed exceptions:
- * The lesson dialog's drafting-table buttons keep their purposeful drafting-table style.
- */
-const ALLOWED_EXCEPTIONS: { reason: string; match: (p: Probe) => boolean }[] = [
-  { reason: 'the lesson dialog drafting-table buttons keep their purposeful drafting-table style', match: (p) => p.lessonDrafting },
-]
-
 const later = (p: Probe) => LATER.some((entry) => entry.match(p))
-const isException = (p: Probe) => ALLOWED_EXCEPTIONS.some((entry) => entry.match(p))
-const controls = (all: Probe[]) => all.filter((p) => !p.card && !p.onMap && !later(p) && !isException(p))
+const controls = (all: Probe[]) => all.filter((p) => !p.card && !p.onMap && !later(p))
 const label = (p: Probe) => `${p.where}: ${p.name} (${p.height} x ${p.width})`
 
 async function expectSizes(scope: Page | Locator) {
@@ -564,24 +552,6 @@ test.describe('with a fine pointer', () => {
     await input.fill('Go to')
     await expect(menu.getByRole('option', { name: /^Go to Map/ })).toBeVisible()
     await page.keyboard.press('Escape')
-  })
-
-  test('the lesson dialog: the Close button follows control sizes and drafting-table buttons are allowed exceptions', async ({ page }) => {
-    await page.goto('/')
-    await page.getByRole('button', { name: /^How the Claude Code harness works$/ }).click()
-    await expect(page.locator('[data-detail]')).toBeAttached()
-    const overview = page.getByTestId('overview')
-    if (await overview.isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
-    await pickPart(page, 'permission-check')
-    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('region', { name: 'Lesson' }).getByRole('button').click()
-    const dialog = page.getByRole('dialog', { name: 'Approval gate' })
-    await expect(dialog).toBeVisible()
-    await expectSizes(dialog)
-    const approveBtn = dialog.getByRole('button', { name: /Approve/i })
-    await expect(approveBtn).toBeVisible()
-    await dialog.getByRole('button', { name: 'Close' }).click()
-    await expect(dialog).toBeHidden()
   })
 })
 

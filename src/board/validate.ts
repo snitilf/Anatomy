@@ -1,7 +1,9 @@
 import type { z } from 'zod'
 import { BOARD_FORMAT, ITEM_KINDS, LIMITS, SCHEMA_VERSION, board as boardSchema, type Board } from './schema.ts'
+import { withoutRetiredFields } from './retiredFields.ts'
 import { keysOf, schemaAt } from './shape.ts'
 import { freeId, nearest, slugify } from './suggest.ts'
+import { must } from '../util/must.ts'
 
 /**
  * A short, stable name for each kind of problem, for scripts and for the `anatomy` command line tool.
@@ -34,7 +36,7 @@ export type ProblemCode =
   | 'unknown-target'
   | 'more-problems'
   // Warnings. The board opens, but something is likely wrong.
-  | 'unknown-lesson'
+  | 'retired-field'
   | 'changed-not-on-board'
   // Advice, from `advice.ts`. Only the command line tool reports these.
   | 'unconnected'
@@ -80,12 +82,7 @@ const MAX_REPORTED_ERRORS = 25
  * Never throws for bad input. A failed result lists every problem found,
  * so the caller can keep the current board and show the list.
  */
-export interface ParseOptions {
-  /** Lesson IDs this app can show. A board that names another lesson still opens, with a warning. */
-  knownLessons?: readonly string[]
-}
-
-export function parseBoard(fileText: string, options: ParseOptions = {}): ParseResult {
+export function parseBoard(fileText: string): ParseResult {
   // Some editors start a file with a byte order mark. JSON.parse rejects it.
   if (fileText.startsWith('\uFEFF')) fileText = fileText.slice(1)
 
@@ -101,13 +98,14 @@ export function parseBoard(fileText: string, options: ParseOptions = {}): ParseR
     const detail = error instanceof Error ? error.message : String(error)
     return fail('', 'not-json', `The file is not valid JSON: ${detail}`)
   }
-  return checkBoard(data, options)
+  return checkBoard(data)
 }
 
 /** The checks of `parseBoard` after the JSON is read: the header, the fields, then the references. */
-export function checkBoard(data: unknown, options: ParseOptions = {}): ParseResult {
-  const headerProblem = checkHeader(data)
+export function checkBoard(input: unknown): ParseResult {
+  const headerProblem = checkHeader(input)
   if (headerProblem) return { ok: false, errors: [headerProblem] }
+  const { data, parts } = withoutRetiredFields(input)
 
   const parsed = boardSchema.safeParse(data)
   if (!parsed.success) {
@@ -131,7 +129,7 @@ export function checkBoard(data: unknown, options: ParseOptions = {}): ParseResu
   const errors = checkReferences(parsed.data)
   if (errors.length > 0) return limit(errors.slice(0, MAX_REPORTED_ERRORS), errors.length)
 
-  return { ok: true, board: parsed.data, warnings: collectWarnings(parsed.data, options) }
+  return { ok: true, board: parsed.data, warnings: collectWarnings(parsed.data, parts) }
 }
 
 /** Gives a clear message for files that are not boards, or boards from another version. */
@@ -340,20 +338,13 @@ function checkReferences(
   return errors
 }
 
-function collectWarnings(board: Board, options: ParseOptions): BoardProblem[] {
-  const warnings: BoardProblem[] = []
-  if (options.knownLessons) {
-    const known = new Set(options.knownLessons)
-    board.components.forEach((c, i) => {
-      if (c.lesson !== undefined && !known.has(c.lesson)) {
-        warnings.push({
-          path: `components[${i}].lesson`,
-          code: 'unknown-lesson',
-          message: `Component "${c.id}" names the lesson "${c.lesson}", which this version of Anatomy does not have.`,
-        })
-      }
-    })
-  }
+function collectWarnings(board: Board, withLesson: readonly number[]): BoardProblem[] {
+  const warnings: BoardProblem[] = withLesson.map((i) => ({
+    path: `components[${i}].lesson`,
+    code: 'retired-field',
+    message: `Component "${must(board.components[i]).id}" has a "lesson" field, which is no longer used.`,
+    hint: 'Run fmt --fix to remove it.',
+  }))
   const targets = new Set([...board.components.map((c) => c.id), ...board.relationships.map((r) => r.id)])
   board.responses?.items.forEach((r, i) => {
     r.changed.forEach((changedId, j) => {

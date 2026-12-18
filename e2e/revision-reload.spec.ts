@@ -21,7 +21,7 @@ function revise(board: FolderFile) {
   const gone = next.relationships.pop()!
   for (const scenario of next.scenarios as { steps: { highlight: string[] }[] }[])
     for (const step of scenario.steps) step.highlight = step.highlight.filter((id) => id !== gone.id)
-  const { position: _p, lesson: _l, ...base } = anchor!
+  const { position: _p, ...base } = anchor!
   next.components.push({ ...base, id: 'rate-limiter', label: 'Rate limiter', summary: 'Slows down a visitor who asks too often.' })
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'limit-line', from: base.id, to: 'rate-limiter', label: 'checks with' })
   summarized!.summary = `${summarized!.summary} It now retries once.`

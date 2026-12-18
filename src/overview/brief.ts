@@ -8,10 +8,9 @@ import { shortDate } from '../inspector/names'
 import type { YoursRow as SidebarYoursRow } from '../inspector/yoursRows'
 import type { BoardDiff } from '../layer/diff'
 import type { Layer } from '../layer/model'
-import { findLesson } from '../lessons/catalog'
 import { hasChanges, reviewCounts } from '../notes/review'
 import { STATE_WORD, type ItemState } from '../status/state'
-import { partGroups, plural, startHereLessons, type PartGroup } from './model'
+import { partGroups, plural, type PartGroup } from './model'
 import type { OverviewTab } from './memory'
 import {
   changeCounts,
@@ -55,8 +54,6 @@ export interface PartItem extends RowRef {
   label: string
   summary: string
   groupKey: string
-  /** 1 when the part has a lesson. The signal shows the glyph and no number. */
-  lesson: number
   open: number
   yours: number
   yoursState?: ItemState
@@ -116,18 +113,16 @@ export interface YoursItem extends RowRef {
   reason?: string
 }
 
-/** A walkthrough or a lesson of Start here. */
+/** A walkthrough of Start here. */
 export interface StartEntry {
   key: string
-  kind: 'walk' | 'lesson'
-  /** The scenario id, or the lesson id. */
+  /** The scenario id. */
   id: string
   title: string
-  /** "5 steps", or "on <part>". */
+  /** "5 steps". */
   meta: string
   /** What it is about, in one sentence, for the tooltip. */
   says: string
-  partId?: string
 }
 
 /** One line of Needs you about the user's own items. */
@@ -153,7 +148,7 @@ export interface Needs {
   review: boolean
 }
 
-export type SignalKind = 'lesson' | 'open' | 'yours'
+export type SignalKind = 'open' | 'yours'
 
 export interface Counts {
   parts: number
@@ -204,7 +199,6 @@ export interface BriefInput {
   board: Board
   layer: Layer
   changes: BoardDiff | undefined
-  lessons: ReadonlySet<string>
   /** The rows of Yours, as the sidebar builds them. */
   yours: readonly SidebarYoursRow[]
   unsent: number
@@ -218,24 +212,13 @@ export function firstSentence(text: string): string {
 }
 
 export function startEntries(board: Board): StartEntry[] {
-  const walks = board.scenarios.map((s): StartEntry => ({
+  return board.scenarios.map((s): StartEntry => ({
     key: `walk:${s.id}`,
-    kind: 'walk',
     id: s.id,
     title: s.title,
     meta: plural(s.steps.length, 'step', 'steps'),
     says: firstSentence(s.summary ?? s.steps[0]?.caption ?? ''),
   }))
-  const lessons = startHereLessons(board).map(({ part, lesson }): StartEntry => ({
-    key: `lesson:${part.id}`,
-    kind: 'lesson',
-    id: lesson.id,
-    title: lesson.title,
-    meta: `on ${part.label}`,
-    says: firstSentence(findLesson(lesson.id)?.summary ?? ''),
-    partId: part.id,
-  }))
-  return [...walks, ...lessons]
 }
 
 export function needsOf(board: Board, layer: Layer, changes: BoardDiff | undefined): Needs {
@@ -278,7 +261,7 @@ export function briefBase(input: BriefInput): BriefBase {
   const reviewing = hasChanges(changes)
   const changedParts = new Set(reviewing ? [...changes.added.components, ...changes.changed.components] : [])
   const changedLinks = new Set(reviewing ? [...changes.added.relationships, ...changes.changed.relationships] : [])
-  const flat = partGroups(board, layer, input.lessons)
+  const flat = partGroups(board, layer)
   const hasGroups = flat.some((g) => g.key !== 'other' && g.key !== 'yours')
   const item = new Map<unknown, unknown>()
 
@@ -291,7 +274,6 @@ export function briefBase(input: BriefInput): BriefBase {
       label: r.label,
       summary: r.summary,
       groupKey,
-      lesson: r.lesson ? 1 : 0,
       open: r.open,
       yours: r.notes,
       ...(r.state ? { yoursState: r.state } : {}),
@@ -388,7 +370,6 @@ export function briefBase(input: BriefInput): BriefBase {
   const sum = (blocks: readonly { rows: readonly unknown[] }[]) => blocks.reduce((n, g) => n + g.rows.length, 0)
   const rows = flat.flatMap((g) => g.rows)
   const signals: SignalKind[] = []
-  if (rows.some((r) => r.lesson)) signals.push('lesson')
   if (rows.some((r) => r.open > 0)) signals.push('open')
   if (rows.some((r) => r.notes > 0)) signals.push('yours')
 

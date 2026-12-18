@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowRight, Check, ChevronDown, CircleHelp, GraduationCap, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, CircleHelp, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { GroupMarker } from '../app/GroupMarker'
 import { useAppStore } from '../app/store'
@@ -113,7 +113,6 @@ function ActionRow({
   onClick: () => void
   'data-start'?: string
   'data-need'?: string
-  'data-lesson-opener'?: string | undefined
 }) {
   return (
     <li className={styles.item}>
@@ -236,13 +235,11 @@ export function StartSection({ brief }: { brief: Brief }) {
             <ActionRow
               key={e.key}
               data-start={e.key}
-              // A lesson returns focus to the row that opened it when it closes.
-              data-lesson-opener={e.kind === 'walk' ? undefined : e.partId}
-              lead={e.kind === 'walk' ? <Play size={12} strokeWidth={1.5} fill="currentColor" /> : <GraduationCap size={14} strokeWidth={1.5} />}
+              lead={<Play size={12} strokeWidth={1.5} fill="currentColor" />}
               title={e.title}
               hint={[e.title, e.says].filter(Boolean).join('. ')}
               end={e.meta}
-              onClick={() => (e.kind === 'walk' ? actions.play(e.id) : e.partId && actions.openLesson(e.id, e.partId))}
+              onClick={() => actions.play(e.id)}
             />
           ))}
         </ul>
@@ -261,12 +258,7 @@ const renderPart = (r: PartItem, signals: unknown) => (
     <ClampText text={r.summary} className={styles.summary} />
     <span className={styles.signals}>
       {(signals as readonly SignalKind[]).map((kind) => (
-        <SignalCell
-          key={kind}
-          kind={kind}
-          count={kind === 'lesson' ? r.lesson : kind === 'open' ? r.open : r.yours}
-          {...(kind === 'yours' && r.yoursState ? { state: r.yoursState } : {})}
-        />
+        <SignalCell key={kind} kind={kind} count={kind === 'open' ? r.open : r.yours} {...(kind === 'yours' && r.yoursState ? { state: r.yoursState } : {})} />
       ))}
     </span>
     {r.flowText && <span className="sr-only">, {r.flowText}</span>}

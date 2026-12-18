@@ -3,7 +3,6 @@ import { LIMITS } from '../board/schema'
 import { inSchemaOrder } from '../board/shape'
 import { slugify } from '../board/suggest'
 import { parseBoard } from '../board/validate'
-import { LESSON_IDS } from '../lessons/ids'
 import { runAnatomy } from './anatomy'
 import { baseBoard, memoryIo } from './corpus'
 import { fixIds } from './fix'
@@ -695,7 +694,7 @@ describe('fmt --fix with other options', () => {
   it('writes a board that the app opens the same way', () => {
     const s = setup(missingIds)
     s.run('fmt', '--fix')
-    const parsed = parseBoard(s.map.get(BOARD)!, { knownLessons: LESSON_IDS })
+    const parsed = parseBoard(s.map.get(BOARD)!)
     expect(parsed.ok).toBe(true)
   })
 

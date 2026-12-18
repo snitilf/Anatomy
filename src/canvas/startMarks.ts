@@ -11,7 +11,7 @@ export type Corner = 'tr' | 'tl' | 'br' | 'bl'
 
 /**
  * The corners to try on a card, in order. The bottom right is the resize control, which covers the mark and its tooltip, so the
- * mark never takes it. On a card with a lesson the bottom left is the row of badges, and the mark leads that row (`CardNode`).
+ * mark never takes it.
  * The top left comes last: there the title moves in to keep clear of the mark, so it no longer starts at the edge of the text.
  */
 export const CARD_CORNERS: readonly Corner[] = ['tr', 'bl', 'tl']
@@ -20,7 +20,7 @@ const NO_TOP_RIGHT: readonly Corner[] = ['bl', 'tl']
 export const TILE_CORNERS: readonly Corner[] = ['br', 'bl']
 
 /**
- * The corners to try on a card. A card with a count of notes and no lesson carries the count in its top right corner at the full
+ * The corners to try on a card. A card with a count of notes carries the count in its top right corner at the full
  * level (`NOTE_BADGE_ROOM` in `layout/cards.ts`), so the mark takes the bottom left or the top left.
  */
 export function cardCorners(countAtTopRight: boolean): readonly Corner[] {

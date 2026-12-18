@@ -132,7 +132,7 @@ function mutate(name: string, change: (board: Json) => void, feedback?: string, 
 export const VALID_CASES: readonly CorpusCase[] = [
   mutate('base board', () => {}),
   { name: 'compact JSON with a byte order mark', text: `﻿${JSON.stringify(baseBoard())}` },
-  mutate('unknown lesson', (b) => (b.components[0].lesson = 'flux-capacitor')),
+  mutate('old lesson field', (b) => (b.components[0].lesson = 'approval-gate')),
   mutate('part with no connection', (b) =>
     b.components.push({ id: 'mailer', label: 'Mailer', summary: 'Sends receipts.', source: { kind: 'agent-proposal' } }),
   ),

@@ -205,8 +205,5 @@ The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for t
 
 Anatomy is released under the [MIT License](LICENSE).
 
-The approval-gate lesson uses the Anatomy kit by wheresryan22 (MIT).
-Its license and source commit are in `src/lessons/kit/`.
-
 The production dependencies use the MIT, ISC, BSD-3-Clause, and 0BSD licenses.
 The Inter font is under the SIL Open Font License 1.1.

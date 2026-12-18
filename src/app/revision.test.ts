@@ -32,7 +32,7 @@ function revise(board: Board) {
   next.relationships = next.relationships.filter((r) => r.from !== removed.id && r.to !== removed.id)
   const changed = next.relationships[0]
   if (changed) changed.label = `${changed.label} again`
-  const { position: _p, lesson: _l, ...base } = anchor
+  const { position: _p, ...base } = anchor
   next.components.push({ ...base, id: ADDED, label: 'Added in revision', summary: 'A part the next revision adds.' })
   const line = next.relationships[0] ?? board.relationships[0]
   next.relationships.push({
@@ -236,7 +236,7 @@ function addTo(board: Board, from: string, count: number): Board {
   const next = clone(board)
   next.revision += 1
   const anchor = next.components.find((c) => c.id === from)!
-  const { position: _p, lesson: _l, ...base } = anchor
+  const { position: _p, ...base } = anchor
   for (let i = 0; i < count; i++) {
     next.components.push({ ...base, id: `extra-${i}`, label: `Extra part ${i}`, summary: 'A part the next revision adds.' })
     next.relationships.push({

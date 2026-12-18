@@ -1,6 +1,6 @@
 # 0003. Versioned formats, with the schema as the single source
 
-Status: accepted
+Status: accepted. Amended by 0015.
 
 ## Context
 

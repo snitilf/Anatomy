@@ -4,12 +4,10 @@ import { allBoards, claudeCodeBoard, urlShortenerBoard } from '../layer/testBoar
 import { isGoalClamped, partGroups, rowSlots, showRowSource, type PartRow, ungroupedLabel } from './model'
 import { changeCounts, changeLine, filterGroups, questionGroups, responseLine } from './pageModel'
 
-const none: ReadonlySet<string> = new Set()
-
 describe('partGroups', () => {
   it('lists every part once, on every board, in the order of the board groups', () => {
     for (const board of allBoards()) {
-      const groups = partGroups(board, emptyLayer(board.id), none)
+      const groups = partGroups(board, emptyLayer(board.id))
       expect(
         groups
           .flatMap((g) => g.rows)
@@ -23,7 +21,7 @@ describe('partGroups', () => {
 
   it('counts connections in and out, and the open items on each part', () => {
     const board = urlShortenerBoard()
-    const rows = partGroups(board, emptyLayer(board.id), none).flatMap((g) => g.rows)
+    const rows = partGroups(board, emptyLayer(board.id)).flatMap((g) => g.rows)
     for (const r of rows) {
       expect(r.in).toBe(board.relationships.filter((x) => x.to === r.id).length)
       expect(r.out).toBe(board.relationships.filter((x) => x.from === r.id).length)
@@ -37,7 +35,7 @@ describe('partGroups', () => {
       ...emptyLayer(board.id),
       proposals: [{ id: 'part-abc123', label: 'Rate limiter', summary: '', x: 0, y: 0, width: 100, height: 60, createdAt: '2026-11-01T00:00:00.000Z' }],
     }
-    const groups = partGroups(board, layer, none)
+    const groups = partGroups(board, layer)
     expect(groups.at(-1)).toMatchObject({ key: 'yours', yours: true })
     expect(groups.at(-1)!.rows[0]).toMatchObject({ type: 'proposal', label: 'Rate limiter' })
   })
@@ -46,7 +44,7 @@ describe('partGroups', () => {
 describe('filterGroups', () => {
   it('keeps the rows that match the words, and drops a group with none', () => {
     const board = urlShortenerBoard()
-    const groups = partGroups(board, emptyLayer(board.id), none)
+    const groups = partGroups(board, emptyLayer(board.id))
     const found = filterGroups(groups, { query: 'cache', mode: 'all' })
     expect(found.flatMap((g) => g.rows).length).toBeGreaterThan(0)
     expect(found.length).toBeLessThan(groups.length)
@@ -55,7 +53,7 @@ describe('filterGroups', () => {
 
   it('narrows to undecided parts', () => {
     const board = urlShortenerBoard()
-    const groups = partGroups(board, emptyLayer(board.id), none)
+    const groups = partGroups(board, emptyLayer(board.id))
     for (const r of filterGroups(groups, { query: '', mode: 'undecided' }).flatMap((g) => g.rows)) expect(r.source).toBe('agent-proposal')
   })
 })
@@ -136,7 +134,6 @@ describe('rowSlots and showRowSource', () => {
     type: 'component',
     label: 'Worker',
     summary: 'Runs jobs',
-    lesson: false,
     open: 0,
     notes: 0,
     in: 1,
@@ -145,9 +142,8 @@ describe('rowSlots and showRowSource', () => {
   }
 
   it('reports only the slots that have something to show', () => {
-    expect(rowSlots(base)).toEqual({ lesson: false, open: undefined, yours: undefined, source: false })
-    expect(rowSlots({ ...base, lesson: true, open: 2, notes: 3, state: 'unsent', source: 'agent-proposal' })).toEqual({
-      lesson: true,
+    expect(rowSlots(base)).toEqual({ open: undefined, yours: undefined, source: false })
+    expect(rowSlots({ ...base, open: 2, notes: 3, state: 'unsent', source: 'agent-proposal' })).toEqual({
       open: 2,
       yours: { count: 3, state: 'unsent' },
       source: true,
@@ -184,8 +180,8 @@ describe('ungroupedLabel', () => {
     const board = urlShortenerBoard()
     const loose = { ...board.components[0]!, id: 'loose', group: undefined }
     const withGroups = { ...board, components: [...board.components, loose] }
-    expect(partGroups(withGroups, emptyLayer(board.id), none).at(-1)?.label).toBe(ungroupedLabel(withGroups))
+    expect(partGroups(withGroups, emptyLayer(board.id)).at(-1)?.label).toBe(ungroupedLabel(withGroups))
     const bare = { ...board, groups: [], components: [loose] }
-    expect(partGroups(bare, emptyLayer(board.id), none).at(-1)?.label).toBe('All parts')
+    expect(partGroups(bare, emptyLayer(board.id)).at(-1)?.label).toBe('All parts')
   })
 })

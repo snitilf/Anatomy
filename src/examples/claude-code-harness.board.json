@@ -219,8 +219,7 @@
             "note": "What each mode runs without asking."
           }
         ]
-      },
-      "lesson": "approval-gate"
+      }
     },
     {
       "id": "tools",

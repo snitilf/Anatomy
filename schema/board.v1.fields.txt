@@ -31,7 +31,6 @@ components*: list 1 to 60 of
   position:
     x*: number from -100000 to 100000
     y*: number from -100000 to 100000
-  lesson: id
 relationships: list max 200 of
   id*: id
   from*: id

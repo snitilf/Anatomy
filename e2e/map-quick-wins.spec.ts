@@ -40,11 +40,11 @@ async function moveACard(page: Page) {
 async function revise(page: Page, testInfo: TestInfo, file: string) {
   const board = JSON.parse(await readFile(file, 'utf8')) as {
     revision: number
-    components: { id: string; label: string; summary: string; position?: unknown; lesson?: unknown }[]
+    components: { id: string; label: string; summary: string; position?: unknown }[]
     relationships: { id: string }[]
   }
   board.revision += 1
-  const { position: _p, lesson: _l, ...base } = board.components[0]!
+  const { position: _p, ...base } = board.components[0]!
   board.components.push({ ...base, id: 'added-in-revision', label: 'Added in revision', summary: 'A part the next revision adds.' })
   board.relationships.push({
     ...structuredClone(board.relationships[0]!),

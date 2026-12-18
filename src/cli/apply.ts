@@ -5,7 +5,6 @@ import { inSchemaOrder, keysOf, schemaAt } from '../board/shape.ts'
 import { freeId, nearest } from '../board/suggest.ts'
 import { parseBoard, type BoardProblem } from '../board/validate.ts'
 import { idsOn, makeId, slugFor } from './ids.ts'
-import { LESSON_IDS } from '../lessons/ids.ts'
 import { must } from '../util/must.ts'
 
 // `anatomy apply`: a short list of edits that addresses list items by ID, applied to a copy of the board, checked
@@ -757,7 +756,7 @@ export function applyPatch(input: ApplyInput): ApplyResult {
     opErrors.push({ op: undefined, path: '', code: 'no-change', message: 'The patch changes nothing on the board.', hint: 'It may have been applied before.' })
 
   const text = `${JSON.stringify(inSchemaOrder(doc), null, 2)}\n`
-  const parsed = parseBoard(text, { knownLessons: LESSON_IDS })
+  const parsed = parseBoard(text)
   if (parsed.ok && opErrors.length === 0) {
     const notes = [...cascaded].map(([path, because]) => ({ path, because }))
     const lines = diff.map((line) => {

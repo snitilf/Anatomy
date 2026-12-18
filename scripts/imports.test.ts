@@ -28,7 +28,6 @@ type Folder =
   | 'inspector'
   | 'layer'
   | 'layout'
-  | 'lessons'
   | 'notes'
   | 'overview'
   | 'scenarios'
@@ -118,11 +117,6 @@ const MODULES: Record<Folder, Module> = {
     pure: true,
     folders: ['board', 'util'],
     packages: [],
-    exceptions: ['anatomy.ts', 'apply.ts', 'readCommands.ts'].map((name) => ({
-      file: `src/cli/${name}`,
-      imports: ['src/lessons/ids.ts'],
-      reason: 'The lesson catalog owns the list of lesson IDs, a file free of React, so the tool and the app warn about the same lessons.',
-    })),
   },
   workspace: {
     owns: 'Where work is kept: the one IndexedDB database, the project folder behind a small interface, the save queue, and the board watcher.',
@@ -160,12 +154,6 @@ const MODULES: Record<Folder, Module> = {
     folders: [],
     packages: ['react'],
   },
-  lessons: {
-    owns: 'Built-in lesson catalog and lesson components.',
-    pure: false,
-    folders: ['app', 'theme', 'util'],
-    packages: ['clsx', 'lucide-react', 'react'],
-  },
   status: {
     owns: 'Where an item the user made stands in the round trip to the agent, and the glyph and the key that show it.',
     pure: false,
@@ -186,7 +174,6 @@ const MODULES: Record<Folder, Module> = {
       'inspector',
       'layer',
       'layout',
-      'lessons',
       'overview',
       'scenarios',
       'status',
@@ -225,13 +212,13 @@ const MODULES: Record<Folder, Module> = {
   inspector: {
     owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the Review tab.",
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'layer', 'lessons', 'notes', 'overview', 'status', 'text', 'util'],
+    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'layer', 'notes', 'overview', 'status', 'text', 'util'],
     packages: ['@base-ui/react', 'clsx', 'cmdk', 'lucide-react', 'react', 'sonner', 'zustand'],
   },
   overview: {
     owns: 'The Overview page.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'inspector', 'layer', 'lessons', 'notes', 'status', 'util'],
+    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'inspector', 'layer', 'notes', 'status', 'util'],
     packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'zustand'],
   },
   scenarios: {

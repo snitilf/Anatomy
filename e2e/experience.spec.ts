@@ -100,14 +100,9 @@ test('a part picked by name in the command menu takes focus to its sidebar headi
     .click()
   const heading = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: 'Permission check' })
   await expect(heading).toBeFocused()
-  // The part's lesson is a few presses away, not a walk through the whole page.
-  let presses = 0
-  while (presses < 15) {
-    await page.keyboard.press('Tab')
-    presses++
-    if (await page.evaluate(() => /^Approval gate/.test(document.activeElement?.textContent?.trim() ?? ''))) break
-  }
-  expect(presses).toBeLessThan(15)
+  // The next press is inside the panel, not a walk through the whole page.
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).locator('[data-scroll] :focus')).toHaveCount(1)
 })
 
 test('the map hint can be closed with its button', async ({ page }) => {

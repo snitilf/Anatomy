@@ -13,7 +13,7 @@ const BOARD_TITLE = 'URL shortener: create and open a short link'
 
 interface Board {
   revision: number
-  components: { id: string; label: string; position?: unknown; lesson?: unknown }[]
+  components: { id: string; label: string; position?: unknown }[]
   relationships: { id: string; from: string; to: string; label: string }[]
 }
 
@@ -65,7 +65,7 @@ test('opens a new revision that the agent writes to board.json', async ({ page }
   next.revision += 1
   // One new part and one new connection, so the update has something to say.
   const anchor = next.components[0]!
-  const { position: _position, lesson: _lesson, ...base } = anchor
+  const { position: _position, ...base } = anchor
   next.components.push({ ...base, id: 'added-in-revision', label: 'Added in revision' })
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'added-line', from: anchor.id, to: 'added-in-revision', label: 'hands over to' })
   await writeFile(board, JSON.stringify(next))
