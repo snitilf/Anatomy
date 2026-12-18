@@ -1,13 +1,14 @@
 import type { ReactFlowInstance, Viewport } from '@xyflow/react'
 import type { Rect } from '../layout/geometry'
 import type { Mark, Proposal } from '../layer/model'
-import { FAR_ENTER } from './far'
+import { FAR_ENTER, FAR_EXIT } from './far'
 import {
   boardFitZoom,
   clampViewport,
   CORNER_ROOM,
   FIT_ROOM,
   frameViewport,
+  FIT_MAX_ZOOM,
   LEAST_ROOM,
   uncoveredArea,
   type Frame,
@@ -74,6 +75,35 @@ export function contentBounds(
   return union(boxes)
 }
 
+/** The smallest zoom of a walkthrough step: cards still show their names there, whatever view the map was in before. */
+const STEP_MIN_ZOOM = FAR_EXIT
+/** The room a step keeps at least between its parts and the edges of the free area. */
+const STEP_ROOM = 8
+
+/**
+ * How a walkthrough step frames its parts: all of them when they fit the free area at `STEP_MIN_ZOOM`, at most 100
+ * percent. Otherwise, at that zoom so the most surroundings show, the most of them that fit, and on a tie the ones the
+ * step names first, where its caption starts. A part taller or wider than the area is framed alone.
+ */
+export function stepFrame(parts: readonly Rect[], map: MapArea): Frame | undefined {
+  const area = uncoveredArea(map)
+  const fits = (box: Rect) => box.width * STEP_MIN_ZOOM <= area.width - STEP_ROOM * 2 && box.height * STEP_MIN_ZOOM <= area.height - STEP_ROOM * 2
+  let best: { box: Rect; count: number } | undefined
+  for (const first of parts) {
+    let box = first
+    let count = 1
+    for (const part of parts) {
+      const wider = part === first ? undefined : union([box, part])
+      if (wider && fits(wider)) {
+        box = wider
+        count++
+      }
+    }
+    if (!best || count > best.count) best = { box, count }
+  }
+  return best && { box: best.box, padding: 0.25, minZoom: STEP_MIN_ZOOM, maxZoom: best.count < parts.length ? STEP_MIN_ZOOM : FIT_MAX_ZOOM }
+}
+
 /**
  * The box a fit frames. When the cards alone fit in the far view, the lines of the far view count too, because they route
  * around the outside of the cards. A board whose cards fit the near view is drawn there, with its own lines, so the far-view
@@ -129,6 +159,10 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
   // The zoom bar and any bottom overlays take the bottom strip, so the fit leaves room for them.
   const fitZoom = map.width > 0 && map.height > 0 ? boardFitZoom(box, map, below) : 1
   const minZoom = Math.max(0.02, Math.min(fitZoom, 1))
+  // Panning stops a margin past the content. A walkthrough needs as much as a whole map there, to center a part at the edge.
+  const reach = map.playing ? 1 / Math.max(minZoom, STEP_MIN_ZOOM) : 0
+  const side = Math.max(PAN_MARGIN, map.width * reach)
+  const end = Math.max(PAN_MARGIN, map.height * reach)
   return {
     minZoom,
     maxZoom: MAX_ZOOM,
@@ -138,8 +172,8 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
     // board units as the drawer is wide at the zoom of the view. React Flow and `clampViewport` read the same extent,
     // so a part panned clear of the drawer stays where it is.
     extent: [
-      [box.x - PAN_MARGIN, box.y - PAN_MARGIN],
-      [box.x + box.width + PAN_MARGIN + (map.right ?? 0) / Math.max(minZoom, map.zoom ?? minZoom), box.y + box.height + PAN_MARGIN],
+      [box.x - side, box.y - end],
+      [box.x + box.width + side + (map.right ?? 0) / Math.max(minZoom, map.zoom ?? minZoom), box.y + box.height + end],
     ],
   }
 }

@@ -425,3 +425,9 @@ export async function settle(page: Page) {
     })
     .toBe(true)
 }
+
+/** The reader fits the whole board, as during a walkthrough, whose steps never leave the map in the far view. */
+export async function fitBoard(page: Page) {
+  await page.getByRole('button', { name: 'Fit board' }).click()
+  await settleMap(page, 250, 3000)
+}
