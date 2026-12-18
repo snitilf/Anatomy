@@ -91,7 +91,7 @@ export function questionGroups(board: Board, layer: Layer): QuestionGroup[] {
     const r = board.relationships.find((x) => x.id === id)
     if (!r) return undefined
     const now = endsOf(layer, r)
-    const name = (end: string) => partName(board, end, layer.proposals) ?? end
+    const name = (end: string) => partName(board, end) ?? end
     return { label: `${name(now.from)} to ${name(now.to)}`, selection: { type: 'relationship', id } }
   }
   return QUESTION_ORDER.map((kind) => ({
@@ -106,7 +106,7 @@ export function questionGroups(board: Board, layer: Layer): QuestionGroup[] {
 }
 
 /** What a row stands for on the board: the part or connection the sidebar shows when the row is selected. */
-export type RowSelection = { type: 'component' | 'proposal' | 'relationship' | 'link'; id: string }
+export type RowSelection = { type: 'component' | 'relationship'; id: string }
 
 export interface ConnectionRow {
   id: string
@@ -117,7 +117,6 @@ export interface ConnectionRow {
   ends: readonly [string, string]
   label: string
   kind: string
-  mine: boolean
   /** The agent proposed it and the user has not decided. */
   undecided: boolean
   selection: RowSelection
@@ -131,40 +130,25 @@ export interface Between {
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** Every connection of the board, then the links the user drew, one row each, with its ends as they are now. */
+/** Every connection of the board, one row each, with its ends as they are now. */
 export function connectionRows(board: Board, layer: Layer): ConnectionRow[] {
-  const name = (id: string) => partName(board, id, layer.proposals) ?? id
-  const clusters = clusterOf(board, layer.proposals)
+  const name = (id: string) => partName(board, id) ?? id
+  const clusters = clusterOf(board)
   const end = (id: string) => clusters.get(id) ?? id
-  return [
-    ...board.relationships.map((r): ConnectionRow => {
-      const now = endsOf(layer, r)
-      return {
-        id: r.id,
-        key: `conn:${r.id}`,
-        from: name(now.from),
-        to: name(now.to),
-        ends: [end(now.from), end(now.to)],
-        label: r.label,
-        kind: sentence(KIND_WORDS[r.kind]),
-        mine: false,
-        undecided: r.source.kind === 'agent-proposal',
-        selection: { type: 'relationship', id: r.id },
-      }
-    }),
-    ...layer.links.map((l): ConnectionRow => ({
-      id: l.id,
-      key: `conn:${l.id}`,
-      from: name(l.from),
-      to: name(l.to),
-      ends: [end(l.from), end(l.to)],
-      label: l.label || 'Link',
-      kind: 'Your link',
-      mine: true,
-      undecided: false,
-      selection: { type: 'link', id: l.id },
-    })),
-  ]
+  return board.relationships.map((r): ConnectionRow => {
+    const now = endsOf(layer, r)
+    return {
+      id: r.id,
+      key: `conn:${r.id}`,
+      from: name(now.from),
+      to: name(now.to),
+      ends: [end(now.from), end(now.to)],
+      label: r.label,
+      kind: sentence(KIND_WORDS[r.kind]),
+      undecided: r.source.kind === 'agent-proposal',
+      selection: { type: 'relationship', id: r.id },
+    }
+  })
 }
 
 export function filterConnections(rows: readonly ConnectionRow[], filter: PartFilter, between?: Between): ConnectionRow[] {

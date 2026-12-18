@@ -110,7 +110,7 @@ const feedbackFile = (extra: Json = {}) =>
     items: [
       { id: 'note-a1b2c3d4e5f6', type: 'question', text: 'What happens when the payment call times out?' },
       { id: 'edit-0p9o8i7u6y5t', type: 'reconnect' },
-      { id: 'part-9z8y7x6w5v4u', type: 'new-part', label: 'Fraud check' },
+      { id: 'mark-9z8y7x6w5v4u', type: 'drawing', note: 'Fraud check' },
     ],
     withdrawn: ['note-old000000001'],
     ...extra,
@@ -119,7 +119,7 @@ const feedbackFile = (extra: Json = {}) =>
 const answers = (items: Json[], respondsTo = 'feedback-k2m9x0q4z7ab') => ({ respondsTo, items })
 const answer = (feedbackId: string, status = 'answered', changed: string[] = []) => ({ feedbackId, status, text: 'Done.', changed })
 const allAnswered = () =>
-  answers([answer('note-a1b2c3d4e5f6'), answer('edit-0p9o8i7u6y5t', 'adopted', ['api-to-payment']), answer('part-9z8y7x6w5v4u', 'declined')])
+  answers([answer('note-a1b2c3d4e5f6'), answer('edit-0p9o8i7u6y5t', 'adopted', ['api-to-payment']), answer('mark-9z8y7x6w5v4u', 'declined')])
 
 /** A case made from the base board. `change` breaks it in place. */
 function mutate(name: string, change: (board: Json) => void, feedback?: string, previous?: string): CorpusCase {

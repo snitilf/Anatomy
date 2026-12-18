@@ -116,8 +116,7 @@ describe('feedback', () => {
   it('describes every item type and shows the snapshot only when the target changed', () => {
     const result = run(['feedback'], { [BOARD]: exampleBoard, [FEEDBACK]: exampleFeedback })
     const out = result.stdout
-    for (const type of ['question', 'note', 'link', 'reconnect', 'new-part', 'drawing', 'shape', 'arrow', 'sticky'])
-      expect(out, type).toMatch(new RegExp(`  ${type}  `))
+    for (const type of ['question', 'note', 'reconnect', 'drawing', 'shape']) expect(out, type).toMatch(new RegExp(`  ${type}  `))
     expect(out).toContain('possibly-outdated')
     expect(out).toContain('needs-relinking')
     // The question has no status, so its snapshot is left out.
@@ -125,6 +124,16 @@ describe('feedback', () => {
     // The note with a status shows what it said.
     expect(out).toContain('sends-data-to')
     expect(out.trimEnd().split('\n').length).toBeLessThan(20)
+  })
+
+  it('shows the words of an item that an earlier version of Anatomy wrote', () => {
+    const items = [
+      { id: 'mark-old000000001', type: 'sticky', text: 'Check this one.' },
+      { id: 'link-old000000001', type: 'link', label: 'saves positions' },
+      { id: 'mark-old000000002', type: 'arrow', note: 'The long way.' },
+    ]
+    const out = run(['feedback'], { [FEEDBACK]: feedbackOf({ items }) }).stdout
+    for (const words of ['"Check this one."', '"saves positions"', '"The long way."']) expect(out).toContain(words)
   })
 
   it('prints every item of an arbitrary feedback file, even with fields missing or of the wrong type', () => {
@@ -135,7 +144,7 @@ describe('feedback', () => {
       { type: 'note' },
       'text',
       null,
-      { id: 'd', type: 'arrow', from: [] },
+      { id: 'd', type: 'drawing', encloses: {}, touches: [7] },
     ]
     const result = run(['feedback'], { [FEEDBACK]: feedbackOf({ items }) })
     expect(result.code).toBe(0)
@@ -468,7 +477,7 @@ describe('feedback and what is already settled', () => {
   })
 
   it('says so when every item is answered, and prints no footer', () => {
-    const result = run(['feedback'], { [BOARD]: board(answered('note-a1b2c3d4e5f6', 'edit-0p9o8i7u6y5t', 'part-9z8y7x6w5v4u')), [FEEDBACK]: feedbackOf() })
+    const result = run(['feedback'], { [BOARD]: board(answered('note-a1b2c3d4e5f6', 'edit-0p9o8i7u6y5t', 'mark-9z8y7x6w5v4u')), [FEEDBACK]: feedbackOf() })
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('feedback-k2m9x0q4z7ab  board shop  base rev 3 (board now rev 4)  no open items, 3 already answered, 1 withdrawn not shown\n')
   })
@@ -482,15 +491,10 @@ describe('feedback and what is already settled', () => {
 })
 
 describe('feedback line length', () => {
-  it('caps the links of a new part and keeps the goal of a board snapshot', () => {
-    const links = Array.from({ length: 500 }, (_, i) => ({
-      id: `link-${i}`,
-      direction: 'to',
-      part: { type: 'component', id: 'api', label: 'API' },
-      label: 'x',
-    }))
+  it('caps the parts a drawing goes around and keeps the goal of a board snapshot', () => {
+    const encloses = Array.from({ length: 500 }, (_, i) => ({ type: 'component', id: `part-${i}`, label: 'API' }))
     const items = [
-      { id: 'part-1', type: 'new-part', label: 'Big', summary: 's', links, near: [] },
+      { id: 'mark-1', type: 'drawing', encloses, touches: [] },
       {
         id: 'n-1',
         type: 'note',

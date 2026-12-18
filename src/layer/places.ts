@@ -1,11 +1,11 @@
 import type { Board } from '../board/schema'
 import { groupAreas, placeCards, placeKept } from '../layout/cards'
-import { contains, overlaps, type Point, type Rect } from '../layout/geometry'
+import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { pushApart } from '../layout/push'
-import type { Layer, Mark, MarkEnd, Proposal } from './model'
+import type { Layer, Mark } from './model'
 
 /**
- * The layer with every card held where it is drawn now. The first mark or proposed part calls it, since those are stored in
+ * The layer with every card held where it is drawn now. The first mark calls it, since marks are stored in
  * board coordinates: from then on a change to the layout never slides a card out from under them. A layer that already
  * holds its cards is returned as it is.
  */
@@ -21,7 +21,7 @@ export interface PlacedRevision {
 
 /**
  * A new revision of the board opens over this layer, which belongs to `previous`. Every card keeps the place it had, the
- * cards the revision added go beside a neighbor, clear of the user's sticky notes, text, and proposed parts, and the parts
+ * cards the revision added go beside a neighbor, and the parts
  * it removed keep their places for their ghosts until the revision is marked seen. A part the revision moved to
  * another group leaves its place, and the user's move of it, and is placed like a new part, beside its new group; its marks
  * go with it. When a new or regrouped part finds no free spot in or beside its group, its group's area would reach over
@@ -33,8 +33,7 @@ export function placeRevision(layer: Layer, previous: Board, board: Board): Plac
   const regrouped = new Set(board.components.filter((c) => groupWas.has(c.id) && groupWas.get(c.id) !== c.group).map((c) => c.id))
   const held = Object.fromEntries(Object.entries(was).filter(([id]) => !regrouped.has(id)))
   const positions = Object.fromEntries(Object.entries(layer.positions).filter(([id]) => !regrouped.has(id)))
-  const avoid = [...layer.marks.flatMap((m) => (m.kind === 'sticky' || m.kind === 'text' ? [boxOf(m) as Rect] : [])), ...layer.proposals]
-  const now = placeKept(board, { positions, sizes: layer.sizes, placed: held, avoid })
+  const now = placeKept(board, { positions, sizes: layer.sizes, placed: held })
   const kept = new Set(board.components.map((c) => c.id))
   const removed = Object.fromEntries(Object.entries(was).filter(([id]) => !kept.has(id)))
   const still: Layer = {
@@ -42,7 +41,6 @@ export function placeRevision(layer: Layer, previous: Board, board: Board): Plac
     positions: regrouped.size > 0 ? positions : layer.positions,
     placed: { ...now.rects, ...removed },
     marks: layer.marks.map((m) => follow(m, was, now.rects)),
-    proposals: layer.proposals.map((p) => followProposal(p, was, now.rects)),
   }
   if (now.crowded.length === 0) return { layer: still }
   const tidied = tidyLayout(still, board)
@@ -66,9 +64,8 @@ export function dropRemovedPlaces(layer: Layer, board: Board): Layer {
   return { ...layer, placed: Object.fromEntries(Object.entries(placed).filter(([id]) => ids.has(id))) }
 }
 
-/** The box a mark covers. An arrow has none: its ends are placed one by one. */
-function boxOf(mark: Mark): Rect | undefined {
-  if (mark.kind === 'arrow') return undefined
+/** The box a mark covers. */
+function boxOf(mark: Mark): Rect {
   if (mark.kind !== 'stroke') return { x: mark.x, y: mark.y, width: mark.width, height: mark.height }
   const xs = mark.points.map((p) => p.x)
   const ys = mark.points.map((p) => p.y)
@@ -98,34 +95,17 @@ function shiftUnder(box: Rect, before: Readonly<Record<string, Rect>>, after: Re
   return { x: b.x - a.x, y: b.y - a.y }
 }
 
-function shiftEnd(end: MarkEnd, before: Readonly<Record<string, Rect>>, after: Readonly<Record<string, Rect>>): MarkEnd {
-  if (end.type !== 'point') return end
-  const id = Object.keys(before).find((k) => after[k] && contains(before[k] as Rect, end))
-  if (!id) return end
-  return { type: 'point', x: end.x + (after[id] as Rect).x - (before[id] as Rect).x, y: end.y + (after[id] as Rect).y - (before[id] as Rect).y }
-}
-
 /** A mark over a card goes with that card. A mark that covers no card stays where it is. */
 function follow(mark: Mark, before: Readonly<Record<string, Rect>>, after: Readonly<Record<string, Rect>>): Mark {
-  if (mark.kind === 'arrow') {
-    const from = shiftEnd(mark.from, before, after)
-    const to = shiftEnd(mark.to, before, after)
-    return from === mark.from && to === mark.to ? mark : { ...mark, from, to }
-  }
-  const shift = shiftUnder(boxOf(mark) as Rect, before, after)
+  const shift = shiftUnder(boxOf(mark), before, after)
   if (!shift || (shift.x === 0 && shift.y === 0)) return mark
   if (mark.kind === 'stroke') return { ...mark, points: mark.points.map((p) => ({ x: p.x + shift.x, y: p.y + shift.y })) }
   return { ...mark, x: mark.x + shift.x, y: mark.y + shift.y }
 }
 
-function followProposal(p: Proposal, before: Readonly<Record<string, Rect>>, after: Readonly<Record<string, Rect>>): Proposal {
-  const shift = shiftUnder(p, before, after)
-  return !shift || (shift.x === 0 && shift.y === 0) ? p : { ...p, x: p.x + shift.x, y: p.y + shift.y }
-}
-
 /**
  * Lays the board out again, as if it opened for the first time: the cards the user moved go back into the layout, and a
- * card the user resized keeps its size while the cards it covers step aside. A mark or proposed part over a card goes with
+ * card the user resized keeps its size while the cards it covers step aside. A mark over a card goes with
  * that card. The new places are held, and the places of removed parts go with them, so their ghosts leave the map.
  * Returns the layer itself when the board is laid out that way already.
  */
@@ -154,6 +134,5 @@ export function tidyLayout(layer: Layer, board: Board): Layer {
     positions: {},
     placed: after,
     marks: layer.marks.map((m) => follow(m, before, after)),
-    proposals: layer.proposals.map((p) => followProposal(p, before, after)),
   }
 }

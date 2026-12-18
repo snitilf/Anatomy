@@ -4,7 +4,7 @@ import refundText from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { parseBoard } from '../board/validate'
 import type { Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
-import { MAX_FOLDER_IDS, MAX_RECENT_FOLDERS, openStore, StorageError, type BoardStore } from './db'
+import { DB_NAME, MAX_FOLDER_IDS, MAX_RECENT_FOLDERS, openStore, StorageError, type BoardStore } from './db'
 
 function exampleBoard(): Board {
   const result = parseBoard(refundText)
@@ -38,6 +38,31 @@ describe('board store', () => {
     expect(loaded?.board).toEqual(board)
     expect(loaded?.layer).toEqual(layerFor(board.id))
     expect(await store.loadBoard('missing')).toBeUndefined()
+  })
+
+  it('keeps a layer of an older version aside before it writes over it, until the board is deleted', async () => {
+    const factory = new IDBFactory()
+    const store = await open(factory)
+    const board = exampleBoard()
+    const old: Layer = Object.assign(layerFor(board.id), { schemaVersion: 2 })
+    const aside = () =>
+      new Promise<unknown>((resolve) => {
+        factory.open(DB_NAME).onsuccess = (event) => {
+          const db = (event.target as IDBOpenDBRequest).result
+          const got = db.transaction('meta').objectStore('meta').get(`layerBefore:${board.id}`)
+          got.onsuccess = () => {
+            db.close()
+            resolve(got.result)
+          }
+        }
+      })
+    await store.saveBoard(board)
+    await store.saveLayer(old)
+    await store.saveLayer(layerFor(board.id))
+    await store.saveLayer({ ...layerFor(board.id), positions: {} })
+    expect(await aside()).toEqual(old)
+    await store.deleteBoard(board.id)
+    expect(await aside()).toBeUndefined()
   })
 
   it('loads a board with no layer', async () => {

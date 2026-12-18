@@ -56,13 +56,12 @@ for (const { part, state, text } of NOTE_STATES) {
   })
 }
 
-test('a note whose part was removed, and a broken link, show the relink glyph in the sidebar and on the Overview', async ({ page }) => {
+test('a note whose part was removed shows the relink glyph in the sidebar and on the Overview', async ({ page }) => {
   await openStates(page)
   const sidebar = page.getByRole('complementary')
   const showAll = sidebar.getByRole('button', { name: /^Show all/ })
   if (await showAll.count()) await showAll.click()
   await expect(glyphOf(sidebar.getByRole('button', { name: new RegExp(RELINK_TEXT) }))).toHaveAttribute('data-state', 'relinking')
-  await expect(glyphOf(sidebar.getByRole('button', { name: /Broken link/ }))).toHaveAttribute('data-state', 'relinking')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   const needs = page.getByTestId('overview').getByRole('region', { name: 'Needs you' }).or(page.getByTestId('overview').locator('[data-section="needs"]'))
   await expect(needs.locator('svg[data-state="relinking"]')).toHaveCount(1)
@@ -78,12 +77,10 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   const part = board.components[0]!.id
   const own: Record<string, unknown> = {
     format: 'anatomy-layer',
-    schemaVersion: 2,
+    schemaVersion: 3,
     boardId: board.id,
     positions: {},
     sizes: {},
-    links: [],
-    proposals: [],
     reconnects: [],
     archive: [],
     answers: [],
@@ -100,7 +97,7 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
     },
   ]
   own.marks = [
-    { id: 'mark-rect0001', kind: 'rect', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT },
+    { id: 'mark-oval0001', kind: 'ellipse', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT },
     {
       id: 'mark-pen00001',
       kind: 'stroke',

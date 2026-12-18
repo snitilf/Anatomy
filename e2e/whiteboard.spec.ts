@@ -3,15 +3,14 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 import { cards, dragLine, settleMap } from './helpers.ts'
-import { CARD_SIZE } from '../src/layout/cards.ts'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
 const KEY = 'anatomy:test-folder'
 
 interface StoredLayer {
-  marks: { kind: string; text?: string; from?: { type: string }; to?: { type: string } }[]
-  proposals: { id: string; label: string }[]
-  links: { from: string; to: string }[]
+  schemaVersion: number
+  marks: { kind: string; note?: string }[]
+  notes: { text: string }[]
   reconnects: unknown[]
 }
 
@@ -72,7 +71,7 @@ const onConnection = (page: Page, away: string) =>
     return { x: at.x * m.a + m.e, y: at.y * m.d + m.f, id: path.closest<SVGElement>('.react-flow__edge')?.dataset.id ?? '' }
   }, away)
 
-test('the whiteboard: draw, write, propose, re-point, undo, and everything comes back after a reload', async ({ page }) => {
+test('the whiteboard: draw, circle, re-point, undo, and everything comes back after a reload', async ({ page }) => {
   // Wide enough that the refund board opens fitted whole, with every card in the open.
   await page.setViewportSize({ width: 1440, height: 900 })
   await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
@@ -108,8 +107,8 @@ test('the whiteboard: draw, write, propose, re-point, undo, and everything comes
   await page.keyboard.press('ControlOrMeta+z')
   await expect(page.locator('[data-mark]')).toHaveCount(1)
 
-  // A rectangle around two cards. The tool goes back to Select after one use.
-  await toolbar.getByRole('button', { name: 'Rectangle' }).click()
+  // A circle around two cards. The tool goes back to Select after one use.
+  await toolbar.getByRole('button', { name: 'Circle' }).click()
   const shown = (await cards(page)).filter((x) => x.x > map.x && x.x + x.width < map.x + map.width - 20)
   const [a, b, c] = shown
   if (!a || !b || !c) throw new Error('the board needs three cards in view')
@@ -120,42 +119,7 @@ test('the whiteboard: draw, write, propose, re-point, undo, and everything comes
   await expect(toolbar.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('complementary').getByText('Around')).toBeVisible()
 
-  // An arrow from a card to a connection.
-  await page.keyboard.press('a')
   const line = await onConnection(page, c.id)
-  await dragLine(page, { x: c.x + c.width / 2, y: c.y + c.height / 2 }, line)
-  await expect(page.locator('[data-mark]')).toHaveCount(3)
-  await expect(page.getByRole('complementary').getByText(/^From/)).toBeVisible()
-
-  // The arrow follows nothing while its card is in hand, and is back when the drag is cancelled.
-  const grab = { x: c.x + c.width / 2, y: c.y + c.height / 2 }
-  await page.mouse.move(grab.x, grab.y)
-  await page.mouse.down()
-  await page.mouse.move(grab.x + 40, grab.y + 30, { steps: 4 })
-  await expect(page.locator('[data-mark]')).toHaveCount(2)
-  await page.keyboard.press('Escape')
-  await expect(page.locator('[data-mark]')).toHaveCount(3)
-  await page.mouse.up()
-  await expect(page.locator('[data-mark]')).toHaveCount(3)
-
-  // A sticky note with words on it.
-  await page.keyboard.press('s')
-  await page.mouse.click(map.x + map.width - 160, map.y + 120)
-  await page.keyboard.type('Who owns the clock?')
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.react-flow__node-mark-sticky')).toHaveText('Who owns the clock?')
-
-  // A new part, then a link from it to a part.
-  await page.keyboard.press('n')
-  await page.mouse.click(map.x + map.width - 200, map.y + map.height - 120)
-  await page.keyboard.type('Rate limiter')
-  await page.keyboard.press('Escape')
-  const proposal = page.locator('.react-flow__node-proposal')
-  await expect(proposal).toContainText('Rate limiter')
-  await proposal.hover()
-  const handle = await boxOf(page, '.react-flow__node-proposal .react-flow__handle-left')
-  await dragLine(page, { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, { x: a.x + a.width / 2, y: a.y + a.height / 2 }, 16)
-  await expect(page.locator('.react-flow__edge-manual-link')).toHaveCount(1)
 
   // Re-point a connection end onto another part, then undo it.
   await page.locator(`[data-label][data-edge="${line.id}"]`).click()
@@ -181,24 +145,15 @@ test('the whiteboard: draw, write, propose, re-point, undo, and everything comes
             .map((m) => m.kind)
             .sort()
             .join(','),
-          layer.proposals.length,
-          layer.links.length,
           layer.reconnects.length,
         ]
       )
     })
-    .toEqual(['arrow,rect,sticky,stroke', 1, 1, 1])
-  const layer = await storedLayer(page)
-  const arrow = layer?.marks.find((m) => m.kind === 'arrow')
-  expect(arrow?.from?.type).toBe('part')
-  expect(arrow?.to?.type).toBe('relationship')
+    .toEqual(['ellipse,stroke', 1])
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
   await page.reload()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await expect(page.locator('[data-mark]')).toHaveCount(3)
-  await expect(page.locator('.react-flow__node-mark-sticky')).toHaveText('Who owns the clock?')
-  await expect(page.locator('.react-flow__node-proposal')).toContainText('Rate limiter')
-  await expect(page.locator('.react-flow__edge-manual-link')).toHaveCount(1)
+  await expect(page.locator('[data-mark]')).toHaveCount(2)
   // The moved connection is drawn where the user put it, over its dimmed original.
   await expect(page.locator(`[data-label][data-edge="${line.id}"][data-edited]`)).toHaveCount(1)
   await expect(page.locator(`.react-flow__edge[data-id="${line.id}"] path[class*="ghost"]`)).toHaveCount(1)
@@ -261,7 +216,7 @@ for (const size of [
     await openFolder(page, 'e2e/fixtures/url-shortener.board.json')
     const map = await boxOf(page, '.react-flow')
     const note = page.getByRole('complementary').getByRole('textbox', { name: 'Note', exact: true })
-    await page.keyboard.press('r')
+    await page.keyboard.press('o')
     await dragLine(page, { x: map.x + 60, y: map.y + map.height - 200 }, { x: map.x + 220, y: map.y + map.height - 100 })
     await expect(page.locator('[data-mark]')).toHaveAttribute('data-selected', 'true')
     // Wide: shut it. Mid: the drawer stays shut for a mark just drawn.
@@ -278,7 +233,7 @@ for (const size of [
 test('Escape and V return to Select, Space pans with any tool, and the tool bar is gone while a walkthrough plays', async ({ page }) => {
   await openFolder(page, 'src/examples/anatomy.board.json')
   const toolbar = page.getByRole('toolbar', { name: 'Whiteboard tools' })
-  await page.keyboard.press('r')
+  await page.keyboard.press('o')
   await expect(page.locator('[data-draw-surface]')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-draw-surface]')).toHaveCount(0)
@@ -330,171 +285,50 @@ test.describe('coarse pointer', () => {
   })
 })
 
-test('a proposal uses its label as name and summary as description', async ({ page }) => {
+test('a layer of an earlier version opens with its drawings in place and the rest as notes, and says so once', async ({ page }) => {
   const board = await readFile('e2e/fixtures/refund-approval.board.json', 'utf8')
-  const boardId = (JSON.parse(board) as { id: string }).id
+  const createdAt = '2026-11-13T00:00:00.000Z'
   const layer = {
     format: 'anatomy-layer',
     schemaVersion: 2,
-    boardId,
+    boardId: (JSON.parse(board) as { id: string }).id,
     positions: {},
     sizes: {},
     notes: [],
     links: [],
-    marks: [],
-    proposals: [
-      {
-        id: 'part-aaaaaa',
-        label: 'Rate limiter',
-        summary: 'Limits incoming requests',
-        x: 0,
-        y: 0,
-        width: 240,
-        height: 140,
-        createdAt: '2026-11-13T00:00:00.000Z',
-      },
+    marks: [
+      { id: 'mark-rect000001', kind: 'rect', x: 40, y: 40, width: 200, height: 120, note: 'These two', createdAt },
+      { id: 'mark-stick00001', kind: 'sticky', x: 4000, y: 4000, width: 160, height: 120, text: 'Add a part here', createdAt },
     ],
+    proposals: [{ id: 'part-rate000001', label: 'Rate limiter', summary: 'Limits requests', x: 0, y: -400, width: 240, height: 140, createdAt }],
     reconnects: [],
     archive: [],
   }
   await page.addInitScript(
     ([key, text, layerText]) => {
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          name: 'repo',
-          files: { 'board.json': { text, lastModified: 1 }, 'layer.json': { text: layerText, lastModified: 1 } },
-          remembered: false,
-        }),
-      )
+      if (localStorage.getItem(key) === null)
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            name: 'repo',
+            files: { 'board.json': { text, lastModified: 1 }, 'layer.json': { text: layerText, lastModified: 1 } },
+            remembered: false,
+          }),
+        )
     },
     [KEY, board, JSON.stringify(layer)] as const,
   )
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
-  const proposal = page.locator('.react-flow__node-proposal')
-  await expect(proposal).toHaveAttribute('aria-label', 'Rate limiter')
-  await expect(proposal).toHaveAttribute('aria-description', 'Limits incoming requests')
-  await expect(proposal.locator('h3')).toHaveCount(0)
-})
+  const said = page.getByText(/Anatomy now draws with a pen and a circle\./)
+  await expect(said).toContainText('2 of the things you added are now notes. 1 shape is now a pen drawing. The old file is kept as')
+  await expect.poll(async () => (await storedLayer(page))?.schemaVersion).toBe(3)
+  const stored = await storedLayer(page)
+  expect(stored?.marks).toEqual([expect.objectContaining({ kind: 'stroke', note: 'These two' })])
+  expect(stored?.notes.map((n) => n.text).sort()).toEqual(['Add a part here', 'Part I added: Rate limiter. Limits requests'])
 
-test.describe('the editor of a new part', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  const startPart = async (page: Page) => {
-    await openFolder(page, 'e2e/fixtures/refund-approval.board.json')
-    const map = await boxOf(page, '.react-flow')
-    await page.keyboard.press('n')
-    await page.mouse.click(map.x + map.width - 200, map.y + map.height - 120)
-    await expect(page.getByRole('textbox', { name: 'Part name' })).toBeFocused()
-  }
-
-  test('the two fields are named for what to type', async ({ page }) => {
-    await startPart(page)
-    await expect(page.getByRole('textbox', { name: 'Part name' })).toHaveAttribute('placeholder', 'Part name')
-    await expect(page.getByRole('textbox', { name: 'What it does' })).toHaveAttribute('placeholder', 'What it does')
-  })
-
-  test('Enter in the name adds the part', async ({ page }) => {
-    await startPart(page)
-    await page.keyboard.type('Cache')
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('textbox', { name: 'Part name' })).toHaveCount(0)
-    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(1)
-    await expect(page.locator('.react-flow__node-proposal')).toContainText('Cache')
-  })
-
-  test('Tab moves to what it does, and Enter there adds the part with both', async ({ page }) => {
-    await startPart(page)
-    await page.keyboard.type('Cache')
-    await page.keyboard.press('Tab')
-    await expect(page.getByRole('textbox', { name: 'What it does' })).toBeFocused()
-    await page.keyboard.type('Keeps the last board in memory')
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('textbox', { name: 'What it does' })).toHaveCount(0)
-    const proposal = page.locator('.react-flow__node-proposal')
-    await expect(proposal).toContainText('Cache')
-    await expect(proposal).toContainText('Keeps the last board in memory')
-  })
-
-  test('Shift and Enter in what it does starts a new line and keeps the editor open', async ({ page }) => {
-    await startPart(page)
-    await page.keyboard.type('Cache')
-    await page.keyboard.press('Tab')
-    await page.keyboard.type('First')
-    await page.keyboard.press('Shift+Enter')
-    await page.keyboard.type('Second')
-    const field = page.getByRole('textbox', { name: 'What it does' })
-    await expect(field).toBeFocused()
-    await expect(field).toHaveValue('First\nSecond')
-    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
-  })
-
-  test('Tab out of what it does adds the part', async ({ page }) => {
-    await startPart(page)
-    await page.keyboard.type('Cache')
-    await page.keyboard.press('Tab')
-    await page.keyboard.type('Keeps boards')
-    await page.keyboard.press('Tab')
-    await expect(page.getByRole('textbox', { name: 'What it does' })).toHaveCount(0)
-    await expect(page.locator('.react-flow__node-proposal')).toContainText('Keeps boards')
-  })
-
-  test('Enter with nothing typed adds nothing', async ({ page }) => {
-    await startPart(page)
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('textbox', { name: 'Part name' })).toHaveCount(0)
-    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
-  })
-
-  test('a click outside adds the part with what was typed', async ({ page }) => {
-    await startPart(page)
-    await page.keyboard.type('Cache')
-    const map = await boxOf(page, '.react-flow')
-    await page.mouse.click(map.x + 60, map.y + 60)
-    await expect(page.locator('.react-flow__node-proposal')).toContainText('Cache')
-  })
-
-  test('Enter and Escape that an input method is composing do not add the part', async ({ page }) => {
-    await startPart(page)
-    await page.keyboard.type('Cache')
-    const name = page.getByRole('textbox', { name: 'Part name' })
-    await name.evaluate((el) => {
-      for (const key of ['Enter', 'Escape']) el.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true }))
-    })
-    await expect(name).toBeFocused()
-    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
-    await page.keyboard.press('Enter')
-    await expect(page.locator('.react-flow__node-proposal')).toContainText('Cache')
-  })
-
-  test('a click in the empty margin of the card keeps the editor open', async ({ page }) => {
-    await startPart(page)
-    await page.keyboard.type('Cache')
-    const card = await boxOf(page, '[data-kind="part"]')
-    await page.mouse.click(card.x + card.width / 2, card.y + card.height - 6)
-    await expect(page.getByRole('textbox', { name: 'Part name' })).toBeFocused()
-    await expect(page.locator('.react-flow__node-proposal')).toHaveCount(0)
-  })
-
-  test('at the smallest zoom the editor is still the size of a card in the interface', async ({ page }) => {
-    await openFolder(page, 'e2e/fixtures/sixteen-parts.board.json')
-    const zoom = () =>
-      page.evaluate(() =>
-        Number.parseFloat(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')?.[1] ?? 'NaN'),
-      )
-    const out = page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Zoom out' })
-    while (await out.isEnabled()) {
-      await out.click()
-      await settleMap(page)
-    }
-    expect(await zoom()).toBeLessThan(0.9)
-    const map = await boxOf(page, '.react-flow')
-    await page.keyboard.press('n')
-    await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2)
-    const editor = page.getByRole('textbox', { name: 'Part name' })
-    await expect(editor).toBeFocused()
-    const width = await editor.evaluate((el) => (el.closest('[data-kind="part"]') as HTMLElement).getBoundingClientRect().width)
-    expect(Math.abs(width - CARD_SIZE.width)).toBeLessThan(1)
-  })
+  await page.reload()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+  await expect(page.locator('[data-mark]')).toHaveCount(1)
+  await expect(said).toHaveCount(0)
 })

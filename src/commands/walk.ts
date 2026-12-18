@@ -21,34 +21,26 @@ export interface Step {
   trail: Trail
 }
 
-type Parts = Pick<Layer, 'reconnects' | 'links' | 'proposals'> | undefined
+type Parts = Pick<Layer, 'reconnects'> | undefined
 
 /** The parts a part is joined to on one side, in the order its sidebar lists them, each once. A part never leads to itself. */
 export function neighbors(board: Board, layer: Parts, id: string, side: Side): string[] {
   const out: string[] = []
   for (const row of flowRows(board, layer, id)[side]) {
     if (row.part === undefined || row.part === id || out.includes(row.part)) continue
-    if (isPart(board, layer, row.part)) out.push(row.part)
+    if (isPart(board, row.part)) out.push(row.part)
   }
   return out
 }
 
-function isPart(board: Board, layer: Parts, id: string): boolean {
-  return board.components.some((c) => c.id === id) || (layer?.proposals ?? []).some((p) => p.id === id)
-}
+const isPart = (board: Board, id: string) => board.components.some((c) => c.id === id)
 
-function partSelection(board: Board, id: string): Selection {
-  return { type: board.components.some((c) => c.id === id) ? 'component' : 'proposal', id }
-}
+const partSelection = (id: string): Selection => ({ type: 'component', id })
 
-/** The part a selected connection or link runs to or from. Its ends are where the user left them. */
-function endOf(board: Board, layer: Parts, selection: Selection, side: 'from' | 'to'): string | undefined {
-  if (selection.type === 'relationship') {
-    const r = board.relationships.find((x) => x.id === selection.id)
-    return r ? endsOf(layer, r)[side] : undefined
-  }
-  if (selection.type === 'link') return layer?.links.find((l) => l.id === selection.id)?.[side]
-  return undefined
+/** The part a selected connection runs to or from. Its ends are where the user left them. */
+function endOf(board: Board, layer: Parts, id: string, side: 'from' | 'to'): string | undefined {
+  const r = board.relationships.find((x) => x.id === id)
+  return r ? endsOf(layer, r)[side] : undefined
 }
 
 /**
@@ -56,20 +48,20 @@ function endOf(board: Board, layer: Parts, selection: Selection, side: 'from' | 
  * From a part, `target` and `source` follow its first line out or in, unless the last step came the other way,
  * and then they go back where it came from. `next` and `previous` visit the other parts that share the source
  * (or, going the other way, the target) the walk came from, and wrap.
- * From a connection or a link, `target` and `source` select the part at its end.
+ * From a connection, `target` and `source` select the part at its end.
  */
 export function walkStep(board: Board, layer: Parts, selection: Selection | undefined, trail: Trail | undefined, move: Walk): Step | undefined {
   if (!selection || selection.type === 'board' || selection.type === 'mark' || selection.type === 'bundle') return undefined
-  if (selection.type === 'relationship' || selection.type === 'link') {
+  if (selection.type === 'relationship') {
     if (move === 'next' || move === 'previous') return undefined
-    const here = endOf(board, layer, selection, move === 'target' ? 'to' : 'from')
-    const other = endOf(board, layer, selection, move === 'target' ? 'from' : 'to')
-    return here && other && isPart(board, layer, here)
-      ? { selection: partSelection(board, here), trail: { at: here, from: other, via: move === 'target' ? 'out' : 'in' } }
+    const here = endOf(board, layer, selection.id, move === 'target' ? 'to' : 'from')
+    const other = endOf(board, layer, selection.id, move === 'target' ? 'from' : 'to')
+    return here && other && isPart(board, here)
+      ? { selection: partSelection(here), trail: { at: here, from: other, via: move === 'target' ? 'out' : 'in' } }
       : undefined
   }
   const at = selection.id
-  if (!isPart(board, layer, at)) return undefined
+  if (!isPart(board, at)) return undefined
   const mine = trail?.at === at ? trail : undefined
   if (move === 'target' || move === 'source') {
     const side: Side = move === 'target' ? 'out' : 'in'
@@ -77,7 +69,7 @@ export function walkStep(board: Board, layer: Parts, selection: Selection | unde
     // After a step the other way, this one goes back.
     const back = mine && mine.via !== side && list.includes(mine.from) ? mine.from : undefined
     const to = back ?? list[0]
-    return to ? { selection: partSelection(board, to), trail: { at: to, from: at, via: side } } : undefined
+    return to ? { selection: partSelection(to), trail: { at: to, from: at, via: side } } : undefined
   }
   // Sideways: the row of parts that share a neighbor with this one.
   const origin = mine ? { part: mine.from, via: mine.via } : firstOrigin(board, layer, at)
@@ -86,7 +78,7 @@ export function walkStep(board: Board, layer: Parts, selection: Selection | unde
   const index = row.indexOf(at)
   if (index < 0 || row.length < 2) return undefined
   const to = row[(index + (move === 'next' ? 1 : row.length - 1)) % row.length]
-  return to ? { selection: partSelection(board, to), trail: { at: to, from: origin.part, via: origin.via } } : undefined
+  return to ? { selection: partSelection(to), trail: { at: to, from: origin.part, via: origin.via } } : undefined
 }
 
 /** With no step behind it, a part's row is the parts that share its first source, else the ones that share its first target. */

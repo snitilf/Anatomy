@@ -2,7 +2,7 @@ import { hueOf } from '../board/hue'
 import type { Board } from '../board/schema'
 import { groupAreas } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
-import type { Link, Reconnect } from '../layer/model'
+import type { Reconnect } from '../layer/model'
 import { groupBand, groupNameRect } from './bands'
 import {
   LABEL_GROWTH,
@@ -38,9 +38,10 @@ import {
  * `buildGraph.ts`, which turns it into what React Flow draws and loads with the map.
  */
 
-/** Edge IDs of the user's links start with this. A board ID cannot contain a colon, so they never clash. */
-export const MANUAL_PREFIX = 'manual:'
-/** The line of a connection whose ends the user moved, as the user wants it. Its original stays, dimmed, under its own ID. */
+/**
+ * The line of a connection whose ends the user moved, as the user wants it. Its original stays, dimmed, under its own
+ * ID. A board ID cannot contain a colon, so the two never clash.
+ */
 export const EDITED_PREFIX = 'edit:'
 
 export interface GroupBox {
@@ -112,8 +113,6 @@ function frameOf(rects: readonly Rect[]): Rect {
   return { x, y, width: Math.max(...rects.map((r) => r.x + r.width)) - x, height: Math.max(...rects.map((r) => r.y + r.height)) - y }
 }
 
-/** The edge ID of a link the user drew. */
-export const manualId = (id: string) => `${MANUAL_PREFIX}${id}`
 export const editedId = (id: string) => `${EDITED_PREFIX}${id}`
 
 /** The side of a card that a point on its edge lies on. */
@@ -128,18 +127,12 @@ function sideAt(card: Rect | undefined, p: Point | undefined): Side | undefined 
 /**
  * Routes every line, then places every label so it keeps off all of them.
  *
- * Pass the `previous` geometry of the same board and links to keep the picture steady: a connection whose two cards
+ * Pass the `previous` geometry of the same board to keep the picture steady: a connection whose two cards
  * did not move keeps its line, and its label keeps its place, as long as they are still clear of the moved cards and
  * every other label. Only the connections of moved cards, and those that a moved card now covers, are solved again.
  */
-export function computeGeometry(
-  board: Board,
-  rects: Readonly<Record<string, Rect>>,
-  links: readonly Link[] = [],
-  previous?: Geometry,
-  reconnects: readonly Reconnect[] = [],
-): Geometry {
-  const steps = geometrySteps(board, rects, links, previous, reconnects)
+export function computeGeometry(board: Board, rects: Readonly<Record<string, Rect>>, previous?: Geometry, reconnects: readonly Reconnect[] = []): Geometry {
+  const steps = geometrySteps(board, rects, previous, reconnects)
   for (;;) {
     const step = steps.next()
     if (step.done) return step.value
@@ -153,11 +146,9 @@ export function computeGeometry(
 export function* geometrySteps(
   board: Board,
   rects: Readonly<Record<string, Rect>>,
-  links: readonly Link[] = [],
   previous?: Geometry,
   reconnects: readonly Reconnect[] = [],
 ): Generator<void, Geometry, void> {
-  // The board's parts and the user's proposed parts. Both are cards the lines keep out of.
   const boxOf = new Map<string, Rect>(Object.entries(rects))
   const boxes = [...boxOf.values()]
   const groups = groupBounds(board, rects)
@@ -173,7 +164,6 @@ export function* geometrySteps(
     return out
   }
   const obstacles = new Obstacles(boxes, groups)
-  const drawn = links.filter((l) => boxOf.has(l.from) && boxOf.has(l.to))
   const editOf = new Map(reconnects.map((e) => [e.relationshipId, e]))
   const ends: EdgeEnds[] = []
   const texts = new Map<string, string>()
@@ -191,9 +181,6 @@ export function* geometrySteps(
       texts.set(r.id, '')
     } else texts.set(r.id, text)
   }
-  for (const l of drawn) ends.push({ id: manualId(l.id), from: l.from, to: l.to })
-  // The chip adds a few characters, so the width is measured with them.
-  for (const l of drawn) texts.set(manualId(l.id), l.label === '' ? 'Your link' : `You ${l.label}`)
 
   // The cards that moved since the lines were last solved.
   const movedBoxes: Rect[] = []

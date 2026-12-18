@@ -263,14 +263,12 @@ async function openAnswered(page: Page, items: Record<string, unknown[]>, replie
   const board = JSON.parse(text) as FolderFile
   const layer = {
     format: 'anatomy-layer',
-    schemaVersion: 2,
+    schemaVersion: 3,
     boardId: board.id,
     positions: {},
     sizes: {},
     notes: [],
-    links: [],
     marks: [],
-    proposals: [],
     reconnects: [],
     archive: [],
     ...items,
@@ -330,7 +328,7 @@ async function panOff(page: Page, selectors: string[]) {
   expect(await wholeInView(page, selectors), 'the item never left the view').toBe(false)
 }
 
-test('J frames every kind of item with a place on the map: a connection, a link, a drawing, a new part, a moved connection', async ({ page }) => {
+test('J frames every kind of item with a place on the map: a connection, a drawing, a moved connection', async ({ page }) => {
   const items = {
     notes: [
       {
@@ -343,22 +341,18 @@ test('J frames every kind of item with a place on the map: a connection, a link,
         updatedAt: AT,
       },
     ],
-    links: [{ id: 'link-step00001', from: 'web-form', to: 'link-cache', label: 'Shares the cache', createdAt: AT }],
-    marks: [{ id: 'mark-step00001', kind: 'rect', x: 0, y: -240, width: 240, height: 120, note: 'Group these two', createdAt: AT }],
-    proposals: [{ id: 'part-step00001', label: 'Rate limiter', summary: '', x: -480, y: 0, width: 200, height: 90, createdAt: AT }],
+    marks: [{ id: 'mark-step00001', kind: 'ellipse', x: 0, y: -240, width: 240, height: 120, note: 'Group these two', createdAt: AT }],
     reconnects: [{ id: 'edit-step00001', relationshipId: 'r-visitor-to-domain', to: 'redirect-handler', createdAt: AT }],
   }
   await openAnswered(
     page,
     items,
-    ['note-step00001', 'link-step00001', 'mark-step00001', 'part-step00001', 'edit-step00001'].map((id) => ({ id, text: 'Noted.' })),
+    ['note-step00001', 'mark-step00001', 'edit-step00001'].map((id) => ({ id, text: 'Noted.' })),
   )
 
   const steps = [
     { row: /^Is this lookup cached\?/, show: [node('redirect-handler'), node('link-store')] },
-    { row: /^Shares the cache/, show: [node('web-form'), node('link-cache')] },
     { row: /^Group these two/, show: ['[data-mark="mark-step00001"]'] },
-    { row: /^Rate limiter/, show: [node('part-step00001')] },
     { row: /^GET short code/, show: [node('visitor-browser'), node('redirect-handler')] },
   ]
   let before: (typeof steps)[number] | undefined

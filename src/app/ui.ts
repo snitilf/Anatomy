@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import { useStore, type StoreApi } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import type { Note } from '../layer/model'
-import type { Editing, Tool } from '../whiteboard/tools'
+import type { Tool } from '../whiteboard/tools'
 import { lastInputWasKeyboard } from './inputMode'
 import { onMid, useMid } from './useMid'
 import { viewFromHash, type View } from './view'
@@ -31,8 +31,6 @@ export interface UiState {
   /** The keyboard shortcut sheet. */
   shortcutsOpen: boolean
   lineKeyOpen: boolean
-  /** Set when a command asks the part view for its link picker. Counts up so the same request twice still opens it. */
-  linkPicker: number
   /** Set when a command asks for the note composer. */
   composer: number
   /** The kind a reply starts as: a follow-up to a question is a question. */
@@ -41,8 +39,6 @@ export interface UiState {
   tool: Tool
   /** Space is held: the map pans from anywhere, whatever the tool. */
   spaceHand: boolean
-  /** Text being typed on the map. */
-  editing?: Editing | undefined
 }
 
 export const SIDEBAR = { width: 320, min: 280, max: 520 } as const
@@ -109,12 +105,10 @@ export interface UiApi {
   setHowToOpen(open: boolean): void
   setShortcutsOpen(open: boolean): void
   setLineKeyOpen(open: boolean): void
-  askLinkPicker(): void
   /** Opens the note composer. A reply sets the kind it starts as, unless the user has words in it already. */
   askComposer(draft?: { kind: Note['kind'] }): void
   setTool(tool: Tool): void
   setSpaceHand(held: boolean): void
-  setEditing(editing: Editing | undefined): void
 }
 
 export function createUi(): UiApi {
@@ -131,7 +125,6 @@ export function createUi(): UiApi {
     howToOpen: false,
     shortcutsOpen: false,
     lineKeyOpen: false,
-    linkPicker: 0,
     composer: 0,
     tool: 'select',
     spaceHand: false,
@@ -171,11 +164,9 @@ export function createUi(): UiApi {
     setHowToOpen: (howToOpen) => store.setState({ howToOpen }),
     setShortcutsOpen: (shortcutsOpen) => store.setState({ shortcutsOpen }),
     setLineKeyOpen: (lineKeyOpen) => store.setState({ lineKeyOpen }),
-    askLinkPicker: () => store.setState((s) => ({ linkPicker: s.linkPicker + 1 })),
     askComposer: (draft) => store.setState((s) => ({ composer: s.composer + 1, composerDraft: draft })),
     setTool: (tool) => store.setState({ tool }),
     setSpaceHand: (spaceHand) => store.setState({ spaceHand }),
-    setEditing: (editing) => store.setState({ editing }),
   }
 }
 

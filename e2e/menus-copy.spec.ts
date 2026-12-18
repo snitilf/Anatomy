@@ -220,7 +220,7 @@ async function openWithItems(page: Page) {
   own.sent = undefined
   own.answers = []
   own.notes = [{ id: 'note-first0001', kind: 'note', text: 'A note to send', target: { type: 'board' }, targetFingerprint: 'x', createdAt: AT, updatedAt: AT }]
-  own.marks = [{ id: 'mark-skip00001', kind: 'rect', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
+  own.marks = [{ id: 'mark-skip00001', kind: 'ellipse', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
   await seedFolder(page, text, own)
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()

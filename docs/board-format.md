@@ -138,7 +138,7 @@ Anatomy treats each answer in one of three ways:
 - `declined` and `answered`: the item stays with the answer next to it until the user dismisses it.
 
 To adopt a moved connection, change `from` or `to` of the same relationship and keep its ID.
-To adopt a link or a new part, add the relationship or component and list its new ID in `changed`.
+To adopt a note that asks for a part or a connection, add it and list its new ID in `changed`.
 Anatomy sends an item with no answer again with the next feedback of the user.
 
 ### The feedback file

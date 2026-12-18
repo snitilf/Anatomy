@@ -36,8 +36,7 @@ export function ConnectionView({ board, relationship: r }: { board: Board; relat
   const dispatch = useAppDispatch()
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const items = board.items.filter((i) => i.about === r.id)
-  const proposals = layer?.proposals ?? []
-  const name = (id: string) => partName(board, id, proposals)
+  const name = (id: string) => partName(board, id)
   const ends = endsOf(layer, r)
   const unknown = r.kind === 'unknown'
 
@@ -57,7 +56,7 @@ export function ConnectionView({ board, relationship: r }: { board: Board; relat
               title={`${label}: ${shown}`}
               className={clsx(buttons.button, buttons.quiet, buttons.small, styles.pickerValue)}
               trigger={<PickerValue>{shown}</PickerValue>}
-              items={partItems(board, proposals, other)}
+              items={partItems(board, other)}
               onPick={(part) => move(which, part)}
             />
             <GoToPart id={ends[which]} name={name(ends[which])} />

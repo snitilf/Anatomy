@@ -86,7 +86,6 @@ function positionOf(stored: { layer?: unknown } | undefined, id: string): { x: n
   const positions = (stored as { layer: { positions: Record<string, { x: number; y: number }> } }).layer.positions
   return positions[id]!
 }
-const flow = () => within(screen.getByTestId('inspector')).getByRole('region', { name: 'Connections' })
 const panel = () => within(screen.getByTestId('inspector'))
 /** The button after the selection trail in the top bar, which clears the selection. */
 const backToBoard = () => fireEvent.click(within(screen.getByRole('navigation', { name: 'Selection' })).getByRole('button', { name: 'Back to board' }))
@@ -94,15 +93,6 @@ const backToBoard = () => fireEvent.click(within(screen.getByRole('navigation', 
 /** Picks a row in an open picker or the command menu. */
 async function pick(name: RegExp | string) {
   fireEvent.click(await screen.findByRole('option', { name }))
-}
-
-/** Links the selected part to another one through the flow block's picker. */
-async function addLink(to: string, label = '') {
-  press(panel().getByRole('button', { name: 'Add link' }))
-  await pick(new RegExp(`^${to}`))
-  const field = await panel().findByRole('textbox', { name: 'Label' })
-  fireEvent.change(field, { target: { value: label } })
-  fireEvent.submit(field.closest('form')!)
 }
 
 async function runCommand(name: string) {
@@ -259,35 +249,6 @@ describe('your notes', () => {
   })
 })
 
-describe('your links', () => {
-  it('draws a link from the keyboard path, shows it in the flow, and lists it in the line key', async () => {
-    render(<App />)
-    await loadRefund()
-    await selectPart('payout-preview')
-    await addLink('Payout ledger', 'I would check this')
-    expect(await panel().findByRole('heading', { name: 'I would check this' })).toBeInTheDocument()
-    expect(panel().getByRole('textbox', { name: 'Label' })).toHaveValue('I would check this')
-
-    await selectPart('payout-preview')
-    const row = within(flow()).getByRole('button', { name: 'I would check this' }).closest('li')!
-    expect(row).toHaveAttribute('data-yours', 'link')
-    // Told apart by shape, not only by color: the link glyph, where a connection of the agent's has an arrow.
-    expect(row.querySelector('.lucide-link-2')).not.toBeNull()
-    expect(row.querySelector('.lucide-arrow-right')).toBeNull()
-    expect(within(row).getByRole('button', { name: 'Payout ledger' })).toBeInTheDocument()
-    fireEvent.click(within(row).getByRole('button', { name: 'I would check this' }))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Line key' }))
-    const key = await screen.findByRole('dialog', { name: 'Line key' })
-    expect(within(key).getByText('Your link')).toBeInTheDocument()
-    expect(within(key).getByText('Walkthrough step')).toBeInTheDocument()
-
-    fireEvent.click(panel().getByRole('button', { name: 'Delete' }))
-    expect(panel().getByRole('heading', { name: refund.title })).toBeInTheDocument()
-    expect(await screen.findByText('Link deleted')).toBeInTheDocument()
-  })
-})
-
 describe('status key', () => {
   it('is not offered while there is nothing of yours to read', async () => {
     render(<App />)
@@ -313,15 +274,11 @@ describe('status key', () => {
 })
 
 describe('saving', () => {
-  it('keeps notes, a moved card, and a link across a reload', async () => {
+  it('keeps notes and a moved card across a reload', async () => {
     const first = render(<App />)
     await loadRefund()
     await selectPart('manager-approval')
     addNote('Survives a reload')
-    await addLink('Payout ledger')
-    // Adding a link shows the link. The card must be selected again for the arrow keys to move it.
-    backToBoard()
-    await selectPart('manager-approval')
 
     const card = first.container.querySelector('.react-flow__node[data-id="manager-approval"]') as HTMLElement
     fireEvent.keyDown(card, { key: 'ArrowRight', shiftKey: true })
@@ -343,8 +300,6 @@ describe('saving', () => {
     expect(await panel().findByRole('heading', { name: refund.title })).toBeInTheDocument()
     await selectPart('manager-approval')
     expect(panel().getByText('Survives a reload')).toBeInTheDocument()
-    const mine = within(flow()).getByRole('button', { name: 'Link' }).closest('li')!
-    expect(within(mine).getByRole('button', { name: 'Payout ledger' })).toBeInTheDocument()
     await saved()
     const again = await openStore()
     const reloaded = await again.loadBoard('refund-approval')
@@ -384,14 +339,11 @@ describe('saving', () => {
 })
 
 describe('export and open', () => {
-  it('restores notes, positions, and links from an export in a fresh browser', async () => {
+  it('restores notes and positions from an export in a fresh browser', async () => {
     const first = render(<App />)
     await loadRefund()
     await selectPart('manager-approval')
     addNote('Travels with the file')
-    await addLink('Payout ledger')
-    backToBoard()
-    await selectPart('manager-approval')
     const card = first.container.querySelector('.react-flow__node[data-id="manager-approval"]') as HTMLElement
     fireEvent.keyDown(card, { key: 'ArrowDown', shiftKey: true })
     // A keyboard move joins the layer once the keys stop, a quarter of a second later.
@@ -409,8 +361,6 @@ describe('export and open', () => {
     expect(await panel().findByRole('heading', { name: refund.title })).toBeInTheDocument()
     await selectPart('manager-approval')
     expect(panel().getByText('Travels with the file')).toBeInTheDocument()
-    const mine = within(flow()).getByRole('button', { name: 'Link' }).closest('li')!
-    expect(within(mine).getByRole('button', { name: 'Payout ledger' })).toBeInTheDocument()
     await saved()
     const store = await openStore()
     const raw = await store.loadBoard('refund-approval')

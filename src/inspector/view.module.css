@@ -717,10 +717,6 @@ ul.bleed {
   font-weight: var(--weight-medium);
 }
 
-.outlineGroup[data-yours] .outlineLabel {
-  color: var(--yours-text);
-}
-
 .outlineCount {
   margin-left: auto;
   color: var(--fg-3);

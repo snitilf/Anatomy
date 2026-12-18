@@ -24,7 +24,7 @@ function setup(board: Board) {
   const geometry = computeGeometry(board, positions)
   const cache = new GraphCache()
   const noCounts = new Map<string, number>()
-  const build = (pos: Record<string, Rect>, geo = geometry, held?: string) => assembleGraph(board, pos, geo, undefined, undefined, [], noCounts, cache, held)
+  const build = (pos: Record<string, Rect>, geo = geometry, held?: string) => assembleGraph(board, pos, geo, undefined, undefined, noCounts, cache, held)
   return { positions, geometry, build }
 }
 
@@ -129,7 +129,7 @@ describe('a walkthrough', () => {
     const geometry = computeGeometry(board, positions)
     const highlight = new Set([a!.id])
     const build = (selection: Parameters<typeof assembleGraph>[3], held?: string) =>
-      assembleGraph(board, positions, geometry, selection, highlight, [], new Map(), new GraphCache(), held)
+      assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache(), held)
     const dimmed = (graph: ReturnType<typeof build>, id: string) => (graph.nodes.find((n) => n.id === id)!.data as { dimmed: boolean }).dimmed
     const plain = build(undefined)
     expect(dimmed(plain, a!.id)).toBe(false)
@@ -146,7 +146,7 @@ describe('softening the lines while a part is selected', () => {
   const geometry = computeGeometry(board, positions)
   const part = board.components.find((c) => board.relationships.some((r) => r.from === c.id || r.to === c.id))!
   const build = (selection: Parameters<typeof assembleGraph>[3], held?: string, highlight?: ReadonlySet<string>) =>
-    assembleGraph(board, positions, geometry, selection, highlight, [], new Map(), new GraphCache(), held)
+    assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache(), held)
   const faded = (graph: ReturnType<typeof build>) => new Map(graph.edges.map((e) => [e.id, (e.data as { faded: boolean }).faded]))
 
   it('keeps the lines of the selected part strong and softens the rest', () => {
@@ -166,8 +166,7 @@ describe('the spotlight on a selection', () => {
   const board = refundBoard()
   const positions = placeCards(board, { positions: {}, sizes: {} })
   const geometry = computeGeometry(board, positions)
-  const build = (selection: Parameters<typeof assembleGraph>[3]) =>
-    assembleGraph(board, positions, geometry, selection, undefined, [], new Map(), new GraphCache())
+  const build = (selection: Parameters<typeof assembleGraph>[3]) => assembleGraph(board, positions, geometry, selection, undefined, new Map(), new GraphCache())
   const fadedCards = (graph: ReturnType<typeof build>) => graph.nodes.filter((n) => n.type === 'card' && (n.data as { faded: boolean }).faded).map((n) => n.id)
 
   it('keeps a selected part and its neighbors, and steps every other card back', () => {
@@ -241,7 +240,7 @@ describe('where a walkthrough starts', () => {
     const board = refundBoard()
     const rects = placeCards(board, { positions: {}, sizes: {} })
     const corner = (notes: number) => {
-      const { nodes } = buildGraph(board, rects, undefined, undefined, [], new Map([['refund-request', notes]]))
+      const { nodes } = buildGraph(board, rects, undefined, undefined, new Map([['refund-request', notes]]))
       return (nodes.find((n) => n.id === 'refund-request')!.data as { startCorner: string }).startCorner
     }
     expect(corner(0)).toBe('tr')
@@ -262,29 +261,25 @@ describe('where a walkthrough starts', () => {
   it('ends the description with how many connections a card has and which way they run, the way the map draws them', () => {
     const board = refundBoard()
     const rects = placeCards(board, { positions: {}, sizes: {} })
-    const [a, b, c] = board.components.map((x) => x.id) as [string, string, string]
-    const link = { id: 'link:one', from: a, to: b, label: '', createdAt: '2026-01-01T00:00:00.000Z' }
+    const c = board.components[2]!.id
     const rel = board.relationships[0]!
     const reconnect = { id: 'edit:one', relationshipId: rel.id, to: c, createdAt: '2026-01-01T00:00:00.000Z' }
-    const proposal = { id: 'part:mine', label: 'Mine', summary: 'My own part.', x: 0, y: 0, width: 200, height: 80, createdAt: '2026-01-01T00:00:00.000Z' }
-    const user = { proposals: [proposal], reconnects: [reconnect], marks: [] }
     const { nodes } = assembleGraph(
       board,
-      { ...rects, [proposal.id]: { x: 0, y: 0, width: 200, height: 80 } },
-      computeGeometry(board, rects, [link]),
+      rects,
+      computeGeometry(board, rects, undefined, [reconnect]),
       undefined,
       undefined,
-      [link, { ...link, id: 'link:two', to: proposal.id }],
       new Map(),
       new GraphCache(),
       undefined,
       undefined,
-      user,
+      [reconnect],
     )
     const description = (id: string) =>
       (nodes.find((n) => n.id === id)?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
-    const ends = [...board.relationships.map((r) => (r.id === rel.id ? { from: r.from, to: c } : r)), link, { ...link, to: proposal.id }]
-    for (const id of [...board.components.map((x) => x.id), proposal.id]) {
+    const ends = board.relationships.map((r) => (r.id === rel.id ? { from: r.from, to: c } : r))
+    for (const id of board.components.map((x) => x.id)) {
       const out = ends.filter((r) => r.from === id).length
       const into = ends.filter((r) => r.to === id).length
       const all = out + into
@@ -294,17 +289,6 @@ describe('where a walkthrough starts', () => {
       else if (out === 0 || into === 0) expect(words.endsWith(` ${all} ${noun} ${out === 0 ? 'in' : 'out'}.`)).toBe(true)
       else expect(words.endsWith(` ${all} ${noun}: ${out} out, ${into} in.`)).toBe(true)
     }
-    expect(description(proposal.id)).toMatch(/1 connection in\.$/)
-  })
-
-  it('leaves a link whose other end is not on the map out of the count', () => {
-    const board = refundBoard()
-    const rects = placeCards(board, { positions: {}, sizes: {} })
-    // The other end was removed after the link was drawn, so the map drops the line and the count follows.
-    const link = { id: 'link:gone', from: 'refund-request', to: 'part:gone', label: '', createdAt: '2026-01-01T00:00:00.000Z' }
-    const { nodes } = buildGraph(board, rects, undefined, undefined, [link])
-    const description = (nodes.find((n) => n.id === 'refund-request')?.domAttributes as { 'aria-description'?: string } | undefined)?.['aria-description'] ?? ''
-    expect(description.endsWith(' 1 connection out.')).toBe(true)
   })
 })
 
@@ -355,7 +339,7 @@ describe.each([
     const next = { ...positions, [id]: { ...positions[id]!, ...to } }
     // What the map shows during the drag, and then the build that follows the drop.
     const cheap = moveCard(board, solved, next, id)
-    return { solved, next, cheap, after: computeGeometry(board, next, [], cheap) }
+    return { solved, next, cheap, after: computeGeometry(board, next, cheap) }
   }
 
   it('leaves every unrelated connection exactly where it was when the card lands in free space', () => {
@@ -384,7 +368,7 @@ describe.each([
     const victim = [...solved.edges.values()].find((s) => !mine.has(s.id) && s.from !== id && s.to !== id)!
     const to = { x: victim.labelX - CARD_SIZE.width / 2, y: victim.labelY - CARD_SIZE.height / 2 + 20 }
     const next = { ...positions, [id]: { ...positions[id]!, ...to } }
-    const after = computeGeometry(board, next, [], moveCard(board, solved, next, id))
+    const after = computeGeometry(board, next, moveCard(board, solved, next, id))
     const label = after.edges.get(victim.id)!
     // The label that sat under the landed card gets a new place. The pill is not drawn where the old one was.
     expect(label).not.toBe(victim)
@@ -400,7 +384,7 @@ describe.each([
 
   it('draws the same picture as a first build when nothing moved', () => {
     const { positions, solved } = start()
-    const again = computeGeometry(board, positions, [], solved)
+    const again = computeGeometry(board, positions, solved)
     for (const [edgeId, shape] of solved.edges) expect(again.edges.get(edgeId)).toBe(shape)
   })
 
@@ -409,7 +393,7 @@ describe.each([
     const away = { ...positions, [id]: { ...positions[id]!, x: positions[id]!.x + 30, y: positions[id]!.y + 30 } }
     const cheap = moveCard(board, solved, away, id)
     const back = moveCard(board, cheap, positions, id)
-    const after = computeGeometry(board, positions, [], back)
+    const after = computeGeometry(board, positions, back)
     for (const edgeId of mine) expect(after.edges.get(edgeId)!.cheap).toBeUndefined()
   })
 
@@ -417,9 +401,9 @@ describe.each([
     const { positions, solved } = start()
     const away = { ...positions, [id]: { ...positions[id]!, x: positions[id]!.x + 40, y: positions[id]!.y + 30 } }
     const cheap = moveCard(board, solved, away, id)
-    const build = (geometry: typeof cheap) => assembleGraph(board, away, geometry, undefined, undefined, [], new Map(), new GraphCache(), id).edges
+    const build = (geometry: typeof cheap) => assembleGraph(board, away, geometry, undefined, undefined, new Map(), new GraphCache(), id).edges
     for (const edge of build(cheap)) expect((edge.data as { moving: boolean }).moving).toBe(mine.has(edge.id))
-    for (const edge of build(computeGeometry(board, away, [], cheap))) expect((edge.data as { moving: boolean }).moving).toBe(false)
+    for (const edge of build(computeGeometry(board, away, cheap))) expect((edge.data as { moving: boolean }).moving).toBe(false)
   })
 })
 
@@ -430,8 +414,8 @@ describe('card sizes', () => {
     const rects = placeCards(board, { positions: {}, sizes: {} })
     const before = computeGeometry(board, rects)
     const big = { ...rects, [grouped.id]: { ...rects[grouped.id]!, width: 480, height: 320 } }
-    const after = computeGeometry(board, big, [], before)
-    const node = assembleGraph(board, big, after, undefined, undefined, [], new Map(), new GraphCache()).nodes.find((n) => n.id === grouped.id)!
+    const after = computeGeometry(board, big, before)
+    const node = assembleGraph(board, big, after, undefined, undefined, new Map(), new GraphCache()).nodes.find((n) => n.id === grouped.id)!
     expect(node).toMatchObject({ width: 480, height: 320, measured: { width: 480, height: 320 } })
     const group = after.groups.find((g) => g.id === grouped.group)!
     expect(group.x + group.width).toBeGreaterThanOrEqual(big[grouped.id]!.x + 480)
@@ -444,54 +428,27 @@ describe('card sizes', () => {
 describe('the user layer on the map', () => {
   const board = refundBoard()
   const iso = '2026-01-01T00:00:00.000Z'
-  const rects: Record<string, Rect> = { ...placeCards(board, { positions: {}, sizes: {} }), 'part-abcdef': { x: -600, y: -400, width: 240, height: 112 } }
-  const proposal = { id: 'part-abcdef', label: 'Cache', summary: '', x: -600, y: -400, width: 240, height: 112, createdAt: iso }
+  const rects = placeCards(board, { positions: {}, sizes: {} })
   const rel = board.relationships[0]!
   const third = board.components.find((c) => c.id !== rel.from && c.id !== rel.to)!.id
-  const link = { id: 'link-abcdef', from: 'part-abcdef', to: rel.from, label: '', createdAt: iso }
   const reconnect = { id: 'edit-abcdef', relationshipId: rel.id, to: third, createdAt: iso }
-  const sticky = { id: 'mark-abcdef', createdAt: iso, kind: 'sticky' as const, x: 10, y: 20, width: 176, height: 128, text: 'Hi' }
-
-  it('routes links to proposed parts, and keeps lines out of them', () => {
-    const geometry = computeGeometry(board, rects, [link])
-    const shape = geometry.edges.get('manual:link-abcdef')
-    expect(shape).toBeDefined()
-    const inside = (p: Point, r: Rect) => p.x > r.x + 1 && p.x < r.x + r.width - 1 && p.y > r.y + 1 && p.y < r.y + r.height - 1
-    for (const s of geometry.edges.values()) expect(s.points.some((p) => inside(p, rects['part-abcdef']!))).toBe(false)
-  })
 
   it('draws a moved connection where the user put it, with its original dimmed under it and its label on the new line', () => {
-    const geometry = computeGeometry(board, rects, [], undefined, [reconnect])
+    const geometry = computeGeometry(board, rects, undefined, [reconnect])
     const moved = geometry.edges.get(`edit:${rel.id}`)
     expect(moved).toMatchObject({ from: rel.from, to: third })
     expect(moved!.labelWidth).toBeGreaterThan(0)
     expect(geometry.edges.get(rel.id)!.labelWidth).toBe(0)
-    const { edges } = assembleGraph(board, rects, geometry, undefined, undefined, [], new Map(), new GraphCache(), undefined, undefined, {
-      proposals: [proposal],
-      reconnects: [reconnect],
-      marks: [],
-    })
+    const { edges } = assembleGraph(board, rects, geometry, undefined, undefined, new Map(), new GraphCache(), undefined, undefined, [reconnect])
     const edge = edges.find((e) => e.id === rel.id)!
     expect(edge).toMatchObject({ source: rel.from, target: third, data: { edited: true, ghost: geometry.edges.get(rel.id)!.path, path: moved!.path } })
   })
 
   it('a later build keeps its lines, and drops the moved line once the edit is gone', () => {
-    const edited = computeGeometry(board, rects, [], undefined, [reconnect])
-    const back = computeGeometry(board, rects, [], edited, [])
+    const edited = computeGeometry(board, rects, undefined, [reconnect])
+    const back = computeGeometry(board, rects, edited, [])
     expect(back.edges.has(`edit:${rel.id}`)).toBe(false)
     expect(back.edges.get(rel.id)!.labelWidth).toBeGreaterThan(0)
-  })
-
-  it('adds proposed parts, text, and sticky notes as nodes, and draws a note in motion where it is', () => {
-    const geometry = computeGeometry(board, rects)
-    const { nodes } = assembleGraph(board, rects, geometry, { type: 'mark', id: sticky.id }, undefined, [], new Map(), new GraphCache(), undefined, undefined, {
-      proposals: [proposal],
-      reconnects: [],
-      marks: [sticky],
-      moving: { id: sticky.id, x: 50, y: 60 },
-    })
-    expect(nodes.find((n) => n.id === 'part-abcdef')).toMatchObject({ type: 'proposal', position: { x: -600, y: -400 } })
-    expect(nodes.find((n) => n.id === 'mark:mark-abcdef')).toMatchObject({ type: 'mark-sticky', position: { x: 50, y: 60 }, selected: true })
   })
 })
 
@@ -513,7 +470,7 @@ describe('a kept line after another card moves', () => {
     // D moves above B: A's order of anchors on its right side changes.
     const next = { ...positions, [d!.id]: at(600, -300) }
     const fresh = computeGeometry(board, next)
-    const kept = computeGeometry(board, next, [], before)
+    const kept = computeGeometry(board, next, before)
     for (const [edgeId, shape] of fresh.edges) {
       const other = kept.edges.get(edgeId)!
       expect(other.points[0], edgeId).toEqual(shape.points[0])
@@ -532,7 +489,7 @@ describe('a hidden label after room frees up', () => {
     // The same build, but this label had been held back: its line is kept, and the room it needs is free.
     const held = new Map(before.edges)
     held.set(shown.id, { ...shown, labelHidden: true, labelWidth: 0, labelLines: 1 })
-    const next = computeGeometry(board, positions, [], { ...before, edges: held })
+    const next = computeGeometry(board, positions, { ...before, edges: held })
     expect(next.edges.get(shown.id)!.path).toBe(shown.path)
     expect(next.edges.get(shown.id)!.labelHidden).toBeUndefined()
     expect(next.edges.get(shown.id)!.labelWidth).toBeGreaterThan(0)
@@ -549,7 +506,7 @@ describe('a hidden label after room frees up', () => {
     }
     const before = computeGeometry(board, positions)
     expect(before.edges.get('agent-writes-file')!.labelHidden).toBe(true)
-    const next = computeGeometry(board, positions, [], before)
+    const next = computeGeometry(board, positions, before)
     expect(next.edges.get('agent-writes-file')).toBe(before.edges.get('agent-writes-file'))
     expect(next.edges.get('agent-writes-file')!.labelHidden).toBe(true)
   })
@@ -598,14 +555,10 @@ describe('the ink of a lit line', () => {
     two.to = a.id
     return { board, a, b, c, one, two }
   }
-  const draw = (
-    board: Board,
-    selection: Parameters<typeof assembleGraph>[3],
-    options: { highlight?: ReadonlySet<string>; links?: Parameters<typeof assembleGraph>[5] } = {},
-  ) => {
+  const draw = (board: Board, selection: Parameters<typeof assembleGraph>[3], highlight?: ReadonlySet<string>) => {
     const positions = placeCards(board, { positions: {}, sizes: {} })
-    const geometry = computeGeometry(board, positions, options.links ?? [])
-    const { edges } = assembleGraph(board, positions, geometry, selection, options.highlight, options.links ?? [], new Map(), new GraphCache())
+    const geometry = computeGeometry(board, positions)
+    const { edges } = assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache())
     return new Map(edges.map((e) => [e.id, e]))
   }
   const litOf = (edge: { data?: unknown } | undefined) => (edge!.data as EdgeData).lit
@@ -633,26 +586,14 @@ describe('the ink of a lit line', () => {
     expect(markerOf(edge)).toBe('var(--fg)')
   })
 
-  it('keeps the color of the user on a line the user reconnected to a new part, lit or not', () => {
+  it('keeps the color of the user on a line the user reconnected, lit or not', () => {
     const { board, a, one } = litBoard()
-    const rects: Record<string, Rect> = { ...placeCards(board, { positions: {}, sizes: {} }), 'part-abcdef': { x: -600, y: -400, width: 240, height: 112 } }
-    const proposal = { id: 'part-abcdef', label: 'Cache', summary: '', x: -600, y: -400, width: 240, height: 112, createdAt: iso }
-    const reconnect = { id: 'edit-abcdef', relationshipId: one.id, to: proposal.id, createdAt: iso }
-    const geometry = computeGeometry(board, rects, [], undefined, [reconnect])
-    const user = { proposals: [proposal], reconnects: [reconnect], marks: [] }
-    const { edges } = assembleGraph(
-      board,
-      rects,
-      geometry,
-      { type: 'component', id: a.id },
-      undefined,
-      [],
-      new Map(),
-      new GraphCache(),
-      undefined,
-      undefined,
-      user,
-    )
+    const rects = placeCards(board, { positions: {}, sizes: {} })
+    const elsewhere = board.components.find((c) => c.id !== one.from && c.id !== one.to)!.id
+    const reconnect = { id: 'edit-abcdef', relationshipId: one.id, to: elsewhere, createdAt: iso }
+    const geometry = computeGeometry(board, rects, undefined, [reconnect])
+    const selection = { type: 'component' as const, id: a.id }
+    const { edges } = assembleGraph(board, rects, geometry, selection, undefined, new Map(), new GraphCache(), undefined, undefined, [reconnect])
     expect(litOf(edges.find((e) => e.id === one.id))).toBe('var(--yours-ink)')
   })
 
@@ -664,7 +605,7 @@ describe('the ink of a lit line', () => {
 
   it('takes the path color on a step of a walkthrough, even with a part selected', () => {
     const { board, a, one, two } = litBoard()
-    const edges = draw(board, { type: 'component', id: a.id }, { highlight: new Set([one.id]) })
+    const edges = draw(board, { type: 'component', id: a.id }, new Set([one.id]))
     expect(litOf(edges.get(one.id))).toBe('var(--line-strong)')
     expect(markerOf(edges.get(one.id))).toBe('var(--line-strong)')
     // A line off the step still reads as the line of the selected part.
@@ -674,13 +615,6 @@ describe('the ink of a lit line', () => {
   it('leaves a line at rest in the ink of every line', () => {
     const { board, one } = litBoard()
     expect(markerOf(draw(board, undefined).get(one.id))).toBe('var(--line)')
-  })
-
-  it('keeps the arrowhead of a lit link of the user in the color of the user', () => {
-    const { board, a, b } = litBoard()
-    const link = { id: 'link-abcdef', from: a.id, to: b.id, label: '', createdAt: iso }
-    const edge = draw(board, { type: 'component', id: a.id }, { links: [link] }).get('manual:link-abcdef')
-    expect(markerOf(edge)).toBe('var(--yours-ink)')
   })
 
   it('gives a part in the fifth of seven groups the first hue', () => {

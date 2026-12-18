@@ -151,7 +151,7 @@ async function openWithItems(page: Page) {
   own.sent = undefined
   own.answers = []
   own.notes = [{ id: 'note-first0001', kind: 'note', text: 'A note to send', target: { type: 'board' }, targetFingerprint: 'x', createdAt: AT, updatedAt: AT }]
-  own.marks = [{ id: 'mark-skip00001', kind: 'rect', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
+  own.marks = [{ id: 'mark-skip00001', kind: 'ellipse', x: 4200, y: 4200, width: 120, height: 80, createdAt: AT }]
   await seedFolder(page, text, own)
   await page.goto('/')
   await page.getByRole('button', { name: 'Open folder' }).click()
@@ -498,17 +498,6 @@ test.describe('with a fine pointer', () => {
     const { rest, held } = await press(page, previous)
     expect(held.transform).toBe(rest.transform)
     expect(held.background).toBe(rest.background)
-  })
-
-  test('the link picker: its trigger and rows follow the control sizes', async ({ page }) => {
-    await open(page, REFUND)
-    await pickPart(page, 'refund-request')
-    await page.keyboard.press('l')
-    const picker = page.getByRole('dialog', { name: 'Add link' })
-    await expect(picker).toBeVisible()
-    await settled(picker)
-    await expectSizes(picker)
-    await page.keyboard.press('Escape')
   })
 
   test('the StatusKey: its trigger is a small quiet control (24 high) and opens the glyph key popover', async ({ page }) => {

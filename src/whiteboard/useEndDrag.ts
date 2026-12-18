@@ -10,22 +10,13 @@ const SLOP = 3
 /**
  * Drags one end of a line to a new place. While the pointer is down, a straight ghost runs from the end that stays to the
  * pointer, and the part under the pointer is outlined; both are set on the DOM, never through React state.
- * `tip` may move the ghost's end, such as onto the connection an arrow end would attach to.
  * Escape cancels. Letting go calls `onDrop` once.
  */
-export function useEndDrag({
-  ghost,
-  onDrop,
-  tip,
-}: {
-  ghost: RefObject<SVGLineElement | null>
-  onDrop: (ref: EndRef, drop: Drop) => void
-  tip?: (ref: EndRef, at: Point, part: string | undefined) => Point
-}) {
+export function useEndDrag({ ghost, onDrop }: { ghost: RefObject<SVGLineElement | null>; onDrop: (ref: EndRef, drop: Drop) => void }) {
   const flow = useReactFlow()
-  const latest = useRef({ onDrop, tip })
+  const latest = useRef(onDrop)
   useLayoutEffect(() => {
-    latest.current = { onDrop, tip }
+    latest.current = onDrop
   })
   return useCallback(
     (event: PointerEvent<SVGElement>, ref: EndRef, fixed: Point) => {
@@ -52,12 +43,11 @@ export function useEndDrag({
         const node = partNodeUnder(e.clientX, e.clientY)
         mark(node)
         drop = { at, part: node?.dataset.id }
-        const end = latest.current.tip?.(ref, at, drop.part) ?? at
         if (line) {
           line.setAttribute('x1', String(fixed.x))
           line.setAttribute('y1', String(fixed.y))
-          line.setAttribute('x2', String(end.x))
-          line.setAttribute('y2', String(end.y))
+          line.setAttribute('x2', String(at.x))
+          line.setAttribute('y2', String(at.y))
           line.style.visibility = 'visible'
         }
       }
@@ -69,7 +59,7 @@ export function useEndDrag({
         if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId)
         mark(undefined)
         if (line) line.style.visibility = 'hidden'
-        if (commit && started && drop) latest.current.onDrop(ref, drop)
+        if (commit && started && drop) latest.current(ref, drop)
       }
       const up = () => stop(true)
       const cancel = () => stop(false)

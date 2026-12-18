@@ -1,4 +1,4 @@
-import { Circle, CircleHelp, Link2, MessageSquare, MoveUpRight, Pen, Spline, Square, SquarePlus, StickyNote, Type } from 'lucide-react'
+import { Circle, CircleHelp, MessageSquare, Pen, Spline } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import type { Mark } from '../layer/model'
 import { itemIcon } from './itemGlyph'
@@ -6,7 +6,7 @@ import { MARK_ICONS } from './markIcons'
 
 describe('the icon of an item in Yours and Review', () => {
   it('shows the tool that made a mark', () => {
-    const expected: Record<Mark['kind'], unknown> = { stroke: Pen, rect: Square, ellipse: Circle, arrow: MoveUpRight, text: Type, sticky: StickyNote }
+    const expected: Record<Mark['kind'], unknown> = { stroke: Pen, ellipse: Circle }
     for (const kind of Object.keys(expected) as Mark['kind'][]) {
       expect(itemIcon({ type: 'mark', item: { kind } })).toBe(expected[kind])
       expect(MARK_ICONS[kind]).toBe(expected[kind])
@@ -18,9 +18,7 @@ describe('the icon of an item in Yours and Review', () => {
     expect(itemIcon({ type: 'note', item: { kind: 'question' } })).toBe(CircleHelp)
   })
 
-  it('keeps the glyph of a link, a new part and a moved end', () => {
-    expect(itemIcon({ type: 'link', item: {} })).toBe(Link2)
-    expect(itemIcon({ type: 'proposal', item: {} })).toBe(SquarePlus)
+  it('keeps the glyph of a moved end', () => {
     expect(itemIcon({ type: 'reconnect', item: {} })).toBe(Spline)
   })
 })

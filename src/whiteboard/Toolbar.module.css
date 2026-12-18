@@ -28,38 +28,6 @@
   composes: divider from '../app/float.module.css';
 }
 
-/* The Shape button and its chevron: one control with two parts. */
-.split {
-  display: flex;
-  align-items: center;
-  border-radius: var(--radius-sm);
-}
-
-.split[data-active] {
-  background: var(--accent-tint);
-}
-
-.split .button[aria-pressed='true'] {
-  background: transparent;
-}
-
-.more {
-  composes: control from '../app/float.module.css';
-  width: 16px;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  color: var(--fg-3);
-}
-
-.more::after {
-  inset-inline: 0;
-}
-
-.menuKey {
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--fg-3);
-}
-
 /* A narrow map: the bar sits above the zoom bar, so neither covers the other. */
 @container map (max-width: 860px) {
   .bar {
@@ -74,27 +42,17 @@
 
 /* A touch screen gets 44px tools that own their edges. The selectors are doubled to outrank the shared control. */
 @media (pointer: coarse) {
-  .bar .button,
-  .bar .more {
+  .bar .button {
     width: 44px;
     height: 44px;
   }
 
-  .bar .button::after,
-  .bar .more::after {
+  .bar .button::after {
     inset: 0;
   }
 
   :global([data-drawer-open]) .bar {
     bottom: 70px;
-  }
-
-  /* In a small window the tools are wider than what an open drawer leaves, so they take two rows. */
-  @container map (max-width: 699px) {
-    :global([data-drawer-open]) .bar {
-      flex-wrap: wrap;
-      max-width: calc(100% - var(--cover-right) - 24px);
-    }
   }
 
   /* The zoom bar is 52px high and 44px buttons make it wide, so the tool bar goes above it on any map up to 1180px. */

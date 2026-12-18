@@ -10,8 +10,7 @@ export function stepBackRules(keep: string): string {
   // A line already stepped back by a selection stays where the spotlight put it.
   return `[data-hover-scope] g[data-ends]:not(${keep}):not([data-faded]) { opacity: var(--fade-line); }
 [data-hover-scope] [data-label][data-ends]:not(${keep}):not(:hover):not([data-selected]) { color: color-mix(in srgb, var(--fg-2) var(--faded-label), transparent); }
-[data-hover-scope] [data-label][data-ends][data-edited]:not(${keep}):not(:hover):not([data-selected]),
-[data-hover-scope] [data-label][data-ends][data-mine]:not(${keep}):not(:hover):not([data-selected]) { color: color-mix(in srgb, var(--yours-text) var(--faded-label), transparent); }`
+[data-hover-scope] [data-label][data-ends][data-edited]:not(${keep}):not(:hover):not([data-selected]) { color: color-mix(in srgb, var(--yours-text) var(--faded-label), transparent); }`
 }
 
 /** What a row in the sidebar points at on the map: parts by id, and lines by their edge id. */
@@ -26,7 +25,7 @@ export interface Spot {
 const EDITED = 'edit:'
 
 /** The edge ids a row may mean. */
-const edgeIds = (edges: readonly string[]) => edges.flatMap((id) => (id.startsWith(EDITED) || id.startsWith('manual:') ? [id] : [id, `${EDITED}${id}`]))
+const edgeIds = (edges: readonly string[]) => edges.flatMap((id) => (id.startsWith(EDITED) ? [id] : [id, `${EDITED}${id}`]))
 
 /** One selector for every edge of a row, with `scope` before each and `after` behind each. */
 const each = (ids: readonly string[], scope: string, tag: string, after = '') =>
@@ -56,7 +55,7 @@ function edgeRules(edges: readonly string[]): string {
 ${each(ids, '[data-hover-scope]', 'g')} { opacity: 1; }
 ${each(ids, '[data-hover-scope]', 'g', ' .react-flow__edge-path')} { stroke: var(--lit, var(--fg)) !important; stroke-width: 1.75px !important; }
 ${each(ids, far, 'g')} { opacity: 1 !important; }
-${each(ids, far, 'g', ' .react-flow__edge-path')} { stroke-dasharray: var(--far-dash, none) !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
+${each(ids, far, 'g', ' .react-flow__edge-path')} { stroke-dasharray: none !important; stroke-width: calc(2px * var(--label-scale, 1)) !important; }
 ${each(ids, '[data-hover-scope]', '[data-label]')} { color: var(--fg); }
 ${each(ids, quiet, '[data-label]')} { visibility: visible !important; opacity: 1 !important; }`
 }

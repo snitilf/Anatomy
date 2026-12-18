@@ -21,25 +21,14 @@ const item = {
     createdAt: T0,
     updatedAt,
   }),
-  link: (text: string, n = 1): Layer['links'][number] => ({ id: `link-item${n}aa`, from: 'one', to: 'two', label: text, createdAt: T0 }),
   mark: (text: string, n = 1): Layer['marks'][number] => ({
     id: `mark-item${n}aa`,
-    kind: 'sticky',
+    kind: 'ellipse',
     x: 0,
     y: 0,
     width: 10,
     height: 10,
-    text,
-    createdAt: T0,
-  }),
-  proposal: (text: string, n = 1): Layer['proposals'][number] => ({
-    id: `part-item${n}aa`,
-    label: text,
-    summary: '',
-    x: 0,
-    y: 0,
-    width: 10,
-    height: 10,
+    note: text,
     createdAt: T0,
   }),
   /** A reconnect holds no text, so the text is the name of the part it now starts at. */
@@ -50,7 +39,7 @@ const item = {
     createdAt: T0,
   }),
 }
-const LISTS = { note: 'notes', link: 'links', mark: 'marks', proposal: 'proposals', reconnect: 'reconnects' } as const
+const LISTS = { note: 'notes', mark: 'marks', reconnect: 'reconnects' } as const
 const TYPES = Object.keys(LISTS) as UserItemType[]
 
 /** A user item as the layer keeps it, with the text in the field that carries it. */
@@ -492,16 +481,14 @@ describe('limits', () => {
     expect(mergeLayers(undefined, mine, layer({ notes: many(1, 't') }))).toEqual({ ok: false, reason: 'limit' })
   })
 
-  it.each(['links', 'marks', 'proposals', 'reconnects', 'archive', 'answers', 'kept', 'positions', 'sizes'] as const)('refuses too many %s', (field) => {
+  it.each(['marks', 'reconnects', 'archive', 'answers', 'kept', 'positions', 'sizes'] as const)('refuses too many %s', (field) => {
     const limit = field === 'kept' ? LAYER_LIMITS.answers : LAYER_LIMITS[field]
     const side = (prefix: string, count: number): Layer => {
       const numbers = Array.from({ length: count }, (_, i) => i)
       const id = (kind: string, i: number) => `${kind}-${prefix}${String(i).padStart(6, '0')}`
       const l = layer()
       for (const i of numbers) {
-        if (field === 'links') l.links.push({ ...item.link('a'), id: id('link', i) })
         if (field === 'marks') l.marks.push({ ...item.mark('a'), id: id('mark', i) })
-        if (field === 'proposals') l.proposals.push({ ...item.proposal('a'), id: id('part', i) })
         if (field === 'reconnects') l.reconnects.push({ ...item.reconnect('a'), id: id('edit', i), relationshipId: id('line', i) })
         if (field === 'archive') l.archive.push({ type: 'note', item: { ...item.note('a'), id: id('note', i) }, response: response(), archivedAt: T0 })
         if (field === 'answers') l.answers.push({ id: id('note', i), response: response() })
@@ -527,9 +514,7 @@ describe('every field of the layer', () => {
     sizes: { sizes: { one: { width: 1, height: 2 } } },
     placed: { placed: { one: { x: 1, y: 2, width: 3, height: 4 } } },
     notes: { notes: [item.note('a')] },
-    links: { links: [item.link('a')] },
     marks: { marks: [item.mark('a')] },
-    proposals: { proposals: [item.proposal('a')] },
     reconnects: { reconnects: [item.reconnect('a')] },
     archive: { archive: [entry(make('note', 'a', 2))] },
     answers: { answers: [{ id: 'note-item1aa', response: response() }] },
@@ -726,8 +711,8 @@ function disjoint(seed: number) {
 
 /** A layer with its lists in a fixed order, as text. */
 function sorted(l: Layer): unknown {
-  const lists = [l.notes, l.links, l.marks, l.proposals, l.reconnects, l.archive, l.answers, l.kept]
-  const { notes: _n, links: _l, marks: _m, proposals: _p, reconnects: _r, archive: _a, answers: _s, kept: _k, ...rest } = l
+  const lists = [l.notes, l.marks, l.reconnects, l.archive, l.answers, l.kept]
+  const { notes: _n, marks: _m, reconnects: _r, archive: _a, answers: _s, kept: _k, ...rest } = l
   return [rest, lists.map((list) => list.map((x) => JSON.stringify(x)).toSorted())]
 }
 

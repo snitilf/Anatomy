@@ -26,10 +26,9 @@ describe('readLayer', () => {
       frozen[moved] = { x: -900, y: -900 }
       const r = readLayer(overlayV1(board.id, frozen), board)
       if (!r.ok) throw new Error('expected ok')
-      expect(r.layer).toMatchObject({ format: 'anatomy-layer', schemaVersion: 2, positions: { [moved]: { x: -900, y: -900 } } })
+      expect(r.layer).toMatchObject({ format: 'anatomy-layer', schemaVersion: 3, positions: { [moved]: { x: -900, y: -900 } } })
       expect(Object.keys(r.layer.positions)).toEqual([moved])
-      expect(r.layer.links.map((l) => l.id)).toEqual(['link-aaaaaa'])
-      expect(r.layer.notes.map((n) => n.id)).toEqual(['note-aaaaaa'])
+      expect(r.layer.notes.map((n) => n.id)).toEqual(['note-aaaaaa', 'link-aaaaaa'])
       expect(layerSchema.safeParse(r.layer).success).toBe(true)
     }
   })
@@ -39,7 +38,7 @@ describe('readLayer', () => {
     expect(r.ok && r.layer.positions).toEqual({ a: { x: 0, y: 0 } })
   })
 
-  it('reads version 2 as it is, and reports problems with paths', () => {
+  it('reads the current version as it is, and reports problems with paths', () => {
     const board = refundBoard()
     const layer = emptyLayer(board.id)
     expect(readLayer(layer, board)).toEqual({ ok: true, layer })
@@ -52,7 +51,7 @@ describe('readLayer', () => {
   it('rejects a __proto__ key, out-of-range numbers, unknown keys inside a known field, and too many items, without polluting', () => {
     const layer = emptyLayer('x')
     const direct = JSON.parse(
-      '{"format":"anatomy-layer","schemaVersion":2,"boardId":"x","positions":{"__proto__":{"x":1,"y":2}},"sizes":{},"notes":[],"links":[],"marks":[],"proposals":[],"reconnects":[],"archive":[]}',
+      '{"format":"anatomy-layer","schemaVersion":3,"boardId":"x","positions":{"__proto__":{"x":1,"y":2}},"sizes":{},"notes":[],"marks":[],"reconnects":[],"archive":[]}',
     )
     expect(readLayer(direct).ok).toBe(false)
     expect(({} as Record<string, unknown>).x).toBeUndefined()

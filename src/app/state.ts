@@ -5,24 +5,18 @@ import { bundleGroups } from '../canvas/bundles'
 import { bundleKey } from '../canvas/bundleWords'
 import { diffBoards } from '../layer/diff'
 import {
-  addLink,
   addMark,
   addNote,
-  addProposal,
   archiveItems,
   confirmNote,
-  deleteLink,
   deleteMark,
   deleteNote,
-  deleteProposal,
   deleteReconnect,
   dropArchived,
-  editLink,
   editNote,
   findItem,
   keepAnswer,
   moveCards,
-  moveProposals,
   receiveAnswers,
   reconnect,
   recordSent,
@@ -30,7 +24,6 @@ import {
   resizeCard,
   restoreArchived,
   updateMark,
-  updateProposal,
 } from '../layer/edits'
 import { revisionSummary, summaryTotal, type RevisionSummary } from '../layer/revisionSummary'
 import { layoutStamp } from '../layer/fingerprint'
@@ -38,17 +31,14 @@ import { KEPT_DIR } from '../workspace/folder'
 import type { mergeLayers } from '../layer/merge'
 import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
 import { share } from '../layer/share'
-import { emptyLayer, type Layer, type Mark, type Note, type Proposal, type Response, type Sent, type Target } from '../layer/model'
+import { emptyLayer, type Layer, type Mark, type Note, type Response, type Sent, type Target } from '../layer/model'
 import { carryOver, emptyHistory, mapSteps, remember, stepBack, stepForward, type History } from './history'
 
 /**
  * What is selected. A bundle is the set of connections between two blocks of the far view. It is keyed by its two ends
  * (`id` is the key of the pair), never by an index, so it holds across layouts and reimports.
  */
-export type Selection =
-  | { type: 'board' }
-  | { type: 'component' | 'relationship' | 'link' | 'mark' | 'proposal'; id: string }
-  | { type: 'bundle'; id: string; a: string; b: string }
+export type Selection = { type: 'board' } | { type: 'component' | 'relationship' | 'mark'; id: string } | { type: 'bundle'; id: string; a: string; b: string }
 
 /** The selection of the bundle between two ends, as `bundleGroups` names them. */
 export const bundleSelection = (a: string, b: string): Selection => ({ type: 'bundle', id: bundleKey(a, b), a, b })
@@ -116,19 +106,12 @@ export type LayerAction =
   | { type: 'noteDeleted'; id: string }
   | { type: 'noteConfirmed'; id: string; now: Date }
   | { type: 'noteRelinked'; id: string; target: Target; now: Date }
-  | { type: 'linkAdded'; from: string; to: string; label: string; id: string; now: Date }
-  | { type: 'linkEdited'; id: string; change: { from?: string; to?: string; label?: string } }
-  | { type: 'linkDeleted'; id: string }
-  /** One drop or one run of arrow keys. Several cards move together when a drop pushes others aside. Proposed parts move too. */
+  /** One drop or one run of arrow keys. Several cards move together when a drop pushes others aside. */
   | { type: 'cardsMoved'; positions: Readonly<Record<string, Point>> }
-  /** One resize. `positions` holds the cards it pushed aside, so the whole change is one step of undo. */
   | { type: 'cardResized'; id: string; size: Size; positions?: Readonly<Record<string, Point>> }
   | { type: 'markAdded'; mark: Mark }
   | { type: 'markChanged'; id: string; mark: Mark }
   | { type: 'markDeleted'; id: string }
-  | { type: 'proposalAdded'; proposal: Proposal }
-  | { type: 'proposalChanged'; id: string; change: Partial<Omit<Proposal, 'id' | 'createdAt'>> }
-  | { type: 'proposalDeleted'; id: string }
   | { type: 'reconnected'; relationshipId: string; end: 'from' | 'to'; part: string; id: string; now: Date }
   | { type: 'reconnectDeleted'; id: string }
   | { type: 'itemsArchived'; answers: readonly { id: string; response: Response }[]; now: Date }
@@ -203,24 +186,15 @@ const EDITS: { [T in LayerAction['type']]: Edit<T> } = {
   noteDeleted: (l, _b, a) => deleteNote(l, a.id),
   noteConfirmed: (l, b, a) => confirmNote(l, b, a.id, a.now),
   noteRelinked: (l, b, a) => relinkNote(l, b, a.id, a.target, a.now),
-  linkAdded: (l, b, a) => addLink(l, b, { from: a.from, to: a.to, label: a.label }, a.now, a.id).layer,
-  linkEdited: (l, b, a) => editLink(l, b, a.id, a.change).layer,
-  linkDeleted: (l, _b, a) => deleteLink(l, a.id),
-  cardsMoved: (l, b, a) => moveProposals(moveCards(l, onBoard(b, a.positions)), a.positions),
+  cardsMoved: (l, b, a) => moveCards(l, onBoard(b, a.positions)),
   cardResized: (l, b, a) => {
-    const part = b.components.some((c) => c.id === a.id)
-    if (!part && !l.proposals.some((p) => p.id === a.id)) return l
-    const sized = part ? resizeCard(l, a.id, a.size) : updateProposal(l, a.id, { width: a.size.width, height: a.size.height })
-    const pushed = a.positions ?? {}
-    return moveProposals(moveCards(sized, onBoard(b, pushed)), pushed)
+    if (!b.components.some((c) => c.id === a.id)) return l
+    return moveCards(resizeCard(l, a.id, a.size), onBoard(b, a.positions ?? {}))
   },
   // A mark is stored in board coordinates, so the first one holds the cards where they are drawn.
   markAdded: (l, b, a) => addMark(holdPlaces(l, b), a.mark),
   markChanged: (l, _b, a) => updateMark(l, a.id, () => a.mark),
   markDeleted: (l, _b, a) => deleteMark(l, a.id),
-  proposalAdded: (l, b, a) => addProposal(holdPlaces(l, b), a.proposal),
-  proposalChanged: (l, _b, a) => updateProposal(l, a.id, a.change),
-  proposalDeleted: (l, _b, a) => deleteProposal(l, a.id),
   reconnected: (l, b, a) => reconnect(l, b, { relationshipId: a.relationshipId, end: a.end, part: a.part }, a.now, a.id).layer,
   reconnectDeleted: (l, _b, a) => deleteReconnect(l, a.id),
   itemsArchived: (l, _b, a) => archiveItems(l, a.answers, a.now),
@@ -246,13 +220,11 @@ function selectionExists(board: Board, layer: Layer | undefined, selection: Sele
     case 'component':
       return board.components.some((c) => c.id === selection.id)
     case 'bundle':
-      return bundleGroups(board, layer?.links ?? [], layer?.reconnects ?? [], layer?.proposals ?? []).some((p) => p.a === selection.a && p.b === selection.b)
+      return bundleGroups(board, layer?.reconnects ?? []).some((p) => p.a === selection.a && p.b === selection.b)
     case 'relationship':
       return board.relationships.some((r) => r.id === selection.id)
-    case 'link':
     case 'mark':
-    case 'proposal':
-      return layer !== undefined && findItem(layer, selection.id)?.type === selection.type
+      return layer !== undefined && findItem(layer, selection.id)?.type === 'mark'
   }
 }
 
@@ -268,12 +240,8 @@ function withValidSelection(state: AppState): AppState {
  * A selection whose item went away is dropped.
  */
 function afterStep(state: AppState, from: Layer, to: Layer): AppState {
-  const before = new Set([...from.links, ...from.marks, ...from.proposals].map((x) => x.id))
-  const back = [
-    ...to.links.filter((x) => !before.has(x.id)).map((x) => ({ type: 'link' as const, id: x.id })),
-    ...to.marks.filter((x) => !before.has(x.id)).map((x) => ({ type: 'mark' as const, id: x.id })),
-    ...to.proposals.filter((x) => !before.has(x.id)).map((x) => ({ type: 'proposal' as const, id: x.id })),
-  ]
+  const before = new Set(from.marks.map((x) => x.id))
+  const back = to.marks.filter((x) => !before.has(x.id)).map((x) => ({ type: 'mark' as const, id: x.id }))
   const only = back.length === 1 ? back[0] : undefined
   return withValidSelection(only ? { ...state, selection: only } : state)
 }

@@ -1,11 +1,11 @@
 /// <reference lib="dom" />
 /**
- * Map quick wins (18.6a): where a toast sits, how a link looks while it is dragged, and what a card with a note keeps.
+ * Map quick wins (18.6a): where a toast sits, and what a card with a note keeps.
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { grabbable, linkPair, nextFrame, open, pickPart, viewport } from './helpers.ts'
+import { grabbable, open, pickPart, viewport } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -228,37 +228,6 @@ test.describe('a toast with a button', () => {
         ),
       )
       .toEqual(moved)
-  })
-})
-
-test.describe('a link being dragged', () => {
-  test('is drawn in the dash and dot of the user, like the link it becomes', async ({ page }) => {
-    await open(page, SHORTENER)
-    const pair = await linkPair(page)
-    await page.mouse.move(pair.from.x, pair.from.y)
-    await page.mouse.down()
-    for (let i = 1; i <= 10; i++) {
-      await page.mouse.move(pair.from.x + ((pair.to.x - pair.from.x) * i) / 10, pair.from.y + ((pair.to.y - pair.from.y) * i) / 10)
-      await nextFrame(page)
-    }
-    const drawn = page.locator('.react-flow__connection-path')
-    await expect(drawn).toHaveCount(1)
-    const look = (selector: string) =>
-      page.evaluate((s) => {
-        const style = getComputedStyle(document.querySelector(s)!)
-        return { dash: style.strokeDasharray, width: style.strokeWidth, stroke: style.stroke, cap: style.strokeLinecap }
-      }, selector)
-    const dragging = await look('.react-flow__connection-path')
-    // The user's pattern, `7 3 1.5 3`, and not a solid line.
-    expect(dragging.dash.replaceAll('px', '').replaceAll(',', '').split(/\s+/)).toEqual(['7', '3', '1.5', '3'])
-    await page.mouse.up()
-    await expect(page.locator('.react-flow__edge[data-id^="manual:"]')).toHaveCount(1)
-    await expect(drawn).toHaveCount(0)
-    // The new link is selected, which draws it in the accent. Once it is not, it rests in the pattern of the line that was dragged.
-    await page.keyboard.press('Escape')
-    await expect(page.locator('.react-flow__edge[data-id^="manual:"] [data-active]')).toHaveCount(0)
-    // It already looks as the link it becomes: same pattern, width, color, and ends.
-    expect(await look('.react-flow__edge[data-id^="manual:"] .react-flow__edge-path')).toEqual(dragging)
   })
 })
 

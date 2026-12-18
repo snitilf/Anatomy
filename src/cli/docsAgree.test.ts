@@ -361,18 +361,7 @@ describe('the numbers of a limit in the prose', () => {
 })
 
 // The type of each item of a feedback file. The type check below fails when the union has a type that this list leaves out.
-const FEEDBACK_TYPES = [
-  'note',
-  'question',
-  'link',
-  'reconnect',
-  'new-part',
-  'drawing',
-  'shape',
-  'arrow',
-  'text',
-  'sticky',
-] as const satisfies readonly FeedbackItem['type'][]
+const FEEDBACK_TYPES = ['note', 'question', 'reconnect', 'drawing', 'shape'] as const satisfies readonly FeedbackItem['type'][]
 const everyFeedbackType: [Exclude<FeedbackItem['type'], (typeof FEEDBACK_TYPES)[number]>] extends [never] ? true : false = true
 
 describe('the feedback file in the authoring guide', () => {

@@ -74,14 +74,14 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   // A question about the board.
   await addNote(page, 'Question', 'Where are the short codes kept?')
 
-  // A rectangle around two cards.
+  // A circle around two cards.
   const map = (await page.locator('.react-flow').boundingBox())!
   const shown = (await cards(page)).filter(
     (c) => c.x > map.x + 10 && c.x + c.width < map.x + map.width - 20 && c.y > map.y + 10 && c.y + c.height < map.y + map.height - 120,
   )
   const [a, b] = shown
   if (!a || !b) throw new Error('the board needs two cards in view')
-  await page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button', { name: 'Rectangle' }).click()
+  await page.getByRole('toolbar', { name: 'Whiteboard tools' }).getByRole('button', { name: 'Circle' }).click()
   await dragLine(
     page,
     { x: Math.min(a.x, b.x) - 16, y: Math.min(a.y, b.y) - 16 },
@@ -114,7 +114,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(sendButton(page)).toHaveAccessibleName('Send to agent, 3 new')
   await page.keyboard.press('ControlOrMeta+Enter')
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
-  await expect(popover.getByRole('listitem')).toHaveText([/Questions\s*1/, /Moved connections\s*1/, /Drawings and shapes\s*1/])
+  await expect(popover.getByRole('listitem')).toHaveText([/Questions\s*1/, /Moved connections\s*1/, /Drawings\s*1/])
   await popover.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(popover.getByText('Sent 3 items')).toBeVisible()
   await expect(popover.getByText('Prompt copied. Paste it to your agent.')).toBeVisible()
@@ -152,7 +152,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   expect(second.items.map((i) => i.id).sort()).toEqual([...first.items.map((i) => i.id), second.items.find((i) => i.type === 'note')!.id].sort())
   await page.keyboard.press('Escape')
 
-  // The agent writes revision 2: it moves the connection, answers the question, and declines the rectangle.
+  // The agent writes revision 2: it moves the connection, answers the question, and declines the circle.
   const shape = first.items.find((i) => i.type === 'shape')!
   const question = first.items.find((i) => i.type === 'question')!
   const next = JSON.parse(boardText) as { revision: number; relationships: { id: string; to: string }[]; responses?: unknown }
@@ -195,7 +195,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(answers.getByText('The call goes there now.')).toBeVisible()
   await expect(answers.getByText('On the board in revision 2.')).toBeVisible()
 
-  // Dismiss the declined rectangle: it leaves the map and waits in the archive.
+  // Dismiss the declined circle: it leaves the map and waits in the archive.
   const declined = answers.getByRole('listitem').filter({ hasText: 'They are separate on purpose.' })
   await declined.getByRole('button', { name: 'Dismiss' }).click()
   await expect(page.locator('[data-mark]')).toHaveCount(0)

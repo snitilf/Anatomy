@@ -8,14 +8,11 @@ import { startsLabel } from '../scenarios/starts'
 import { nameLines, titleLines } from './far'
 import { Tip } from '../app/Tip'
 import { useTipClamp } from './useTipClamp'
-import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData, type Side } from './buildGraph'
-import { SIDE_POSITION } from './sidePosition'
+import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData } from './buildGraph'
 import styles from './CardNode.module.css'
 
 /** How far a press may move and still be a click on the start mark. Further, it was a drag of the card. */
 const PRESS_SLOP = 3
-
-const SIDES = Object.keys(SIDE_POSITION) as Side[]
 
 export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Node<CardData>>) {
   const mine = data.noteCount
@@ -58,14 +55,10 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
       </button>
     </Tip>
   )
-  // The dots sit beside the card, not inside it: the card clips its own paint.
   return (
     <>
       <Handle id={EDGE_IN_HANDLE} type="target" position={Position.Top} isConnectable={false} className={styles.handle} />
       <Handle id={EDGE_OUT_HANDLE} type="source" position={Position.Top} isConnectable={false} className={styles.handle} />
-      {SIDES.map((side) => (
-        <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={SIDE_POSITION[side]} className={styles.drawHandle} />
-      ))}
       <div
         className={styles.card}
         data-card=""

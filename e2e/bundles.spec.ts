@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
-import { readFile, writeFile } from 'node:fs/promises'
-import { open, pickPart, settleMap, viewport, zoomOrZero } from './helpers.ts'
+import { readFile } from 'node:fs/promises'
+import { open, settleMap, viewport, zoomOrZero } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const FORTY = 'e2e/fixtures/forty-parts.board.json'
@@ -231,53 +231,6 @@ test.describe('bundles in the far view', () => {
     await page.keyboard.press('Shift+0')
     await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
-  })
-
-  test('a bundle made of links is cleared when undo takes its last link away', async ({ page }, testInfo) => {
-    const board = JSON.parse(await readFile(SIXTY, 'utf8')) as {
-      components: { id: string; label: string; group?: string }[]
-      relationships: { from: string; to: string }[]
-    }
-    const [x, y] = board.components.filter((c) => c.group === undefined)
-    if (!x || !y) throw new Error('the fixture has no two parts without a group')
-    // Two parts with no connection, so the only thing between them is what the test draws.
-    board.relationships = board.relationships.filter((r) => ![x.id, y.id].includes(r.from) && ![x.id, y.id].includes(r.to))
-    const file = testInfo.outputPath('linked.board.json')
-    await writeFile(file, JSON.stringify(board))
-    await open(page, file)
-    const link = async (from: typeof x, to: typeof x, label: string) => {
-      await pickPart(page, from.id)
-      await page.keyboard.press('l')
-      await page
-        .getByRole('combobox', { name: /Search parts/ })
-        .or(page.getByPlaceholder('Search parts'))
-        .fill(to.label)
-      await page.keyboard.press('Enter')
-      await page.getByLabel('Label', { exact: true }).fill(label)
-      await page.keyboard.press('Enter')
-      await expect(page.getByTestId('inspector').getByRole('heading', { level: 2 })).toHaveText(label)
-    }
-    await link(x, y, 'first link')
-    await link(y, x, 'second link')
-    await page.locator('.react-flow__pane').click({ position: { x: 4, y: 300 } })
-    await page.keyboard.press('Shift+1')
-    await expect(farOn(page)).toHaveCount(1)
-    const [a, b] = [x.id, y.id].sort()
-    const unit = page.locator(`[data-unit="${a}|${b}"]`)
-    await expect(unit).toBeAttached()
-    await page.mouse.click((await onLine(unit)).x, (await onLine(unit)).y)
-    await expect(unit).toHaveAttribute('data-on', 'true')
-    const panel = page.getByTestId('inspector')
-    await expect(panel.locator('[data-row^="conn:"]')).toHaveCount(2)
-    await page.keyboard.press('ControlOrMeta+z')
-    await expect(panel.locator('[data-row^="conn:"]')).toHaveCount(1)
-    await page.keyboard.press('ControlOrMeta+z')
-    await expect(page.locator('[data-unit][data-on]')).toHaveCount(0)
-    await expect(unit).toHaveCount(0)
-    // Redo brings the link back, selected as a link. The bundle is not selected again.
-    await page.keyboard.press('ControlOrMeta+Shift+z')
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText('first link')
-    await expect(page.locator('[data-unit][data-on]')).toHaveCount(0)
   })
 
   test('a focused bundle shows its tag and Enter selects it', async ({ page }) => {

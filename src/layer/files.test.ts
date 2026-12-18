@@ -66,7 +66,7 @@ describe('export files', () => {
     const { board, text } = versionOne()
     const r = parseOpenedFile(text)
     if (!r.ok || r.kind !== 'export') throw new Error('expected export')
-    expect(r.layer.schemaVersion).toBe(2)
+    expect(r.layer.schemaVersion).toBe(3)
     expect(r.layer.positions).toEqual({ [board.components[0]!.id]: { x: 12.5, y: -40 } })
     expect(r.layer.notes.map((n) => n.text)).toEqual(['Why?'])
   })

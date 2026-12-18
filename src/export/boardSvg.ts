@@ -1,6 +1,6 @@
 import type { Board } from '../board/schema'
-import { MANUAL_PREFIX, editedId } from '../canvas/mapGeometry'
-import { KIND_STYLE, MANUAL_STYLE } from '../canvas/kinds'
+import { editedId } from '../canvas/mapGeometry'
+import { KIND_STYLE } from '../canvas/kinds'
 import { contentBounds } from '../canvas/camera'
 import { measuringByTable, textWidth } from '../canvas/textMeasure'
 import { solveMap } from '../feedback/build'
@@ -9,7 +9,6 @@ import type { Point, Rect } from '../layout/geometry'
 import { MARK_WORDS } from '../layer/markWords'
 import type { Layer, Mark } from '../layer/model'
 import { GROUP_HUES } from '../board/hue'
-import { arrowEnds } from '../whiteboard/geometry'
 import { cachedStrokePath } from '../whiteboard/stroke'
 
 /** The resolved colors of one theme, as plain color values. The file has no style sheet to look them up in. */
@@ -27,7 +26,6 @@ export interface Palette {
   line: string
   yoursInk: string
   yoursText: string
-  sticky: string
 }
 
 const MARGIN = 32
@@ -123,13 +121,6 @@ function head(points: readonly Point[], fill: string): string {
   return el('path', { d: `M${corners.map((p) => `${num(p.x)},${num(p.y)}`).join('L')}Z`, fill })
 }
 
-/** The open head of a mark's arrow: two short strokes back from the tip. */
-function chevron(a: Point, b: Point): string {
-  const angle = Math.atan2(b.y - a.y, b.x - a.x)
-  const arm = (turn: number) => `${num(b.x - Math.cos(angle + turn) * 10)},${num(b.y - Math.sin(angle + turn) * 10)}`
-  return `M${arm(0.5)}L${num(b.x)},${num(b.y)}L${arm(-0.5)}`
-}
-
 /**
  * The map as a standalone SVG picture: every part with its words, every group, every line with its label, and everything the
  * user added. Positions and lines come from the same layout and routing the map uses. The file has no style sheet, link,
@@ -163,7 +154,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
 
   const lines: string[] = []
   const labels: string[] = []
-  const names = new Map([...board.components.map((c) => [c.id, c.label] as const), ...layer.proposals.map((q) => [q.id, q.label] as const)])
+  const names = new Map(board.components.map((c) => [c.id, c.label] as const))
   const drawLine = (
     shape: NonNullable<ReturnType<typeof geometry.edges.get>>,
     how: { dash: string; width: number },
@@ -171,7 +162,7 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     text: string,
     ends: string,
   ) => {
-    const round = how.dash.startsWith('1.5') || how.dash === MANUAL_STYLE.dash
+    const round = how.dash.startsWith('1.5')
     lines.push(
       el(
         'g',
@@ -230,11 +221,6 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     const ends = `${names.get(moved ? (layer.reconnects.find((e) => e.relationshipId === r.id)?.from ?? r.from) : r.from) ?? r.from} to ${names.get(moved ? (layer.reconnects.find((e) => e.relationshipId === r.id)?.to ?? r.to) : r.to) ?? r.to}`
     if (shape) drawLine(shape, KIND_STYLE[r.kind], moved ? p.yoursInk : p.line, r.kind === 'unknown' ? `? ${r.label}` : r.label, ends)
   }
-  for (const l of layer.links) {
-    const shape = geometry.edges.get(`${MANUAL_PREFIX}${l.id}`)
-    if (shape) drawLine(shape, MANUAL_STYLE, p.yoursInk, l.label === '' ? 'Your link' : l.label, `${names.get(l.from) ?? l.from} to ${names.get(l.to) ?? l.to}`)
-  }
-
   const card = (label: string, summary: string, size: { width: number; height: number }, at: Point, edge: Attrs, lead: Attrs) => {
     const inner = size.width - CARD_TEXT.padX * 2
     const title = wrap(label, inner, CARD_TEXT.titleChar, CARD_TEXT.titleLines)
@@ -262,52 +248,17 @@ function draw(board: Board, layer: Layer, p: Palette): string {
     const r = rects[c.id]
     if (r) card(c.label, c.summary, r, r, { stroke: p.cardEdge, 'stroke-width': 1 }, c.source.kind === 'agent-proposal' ? { 'stroke-dasharray': '4 3' } : {})
   }
-  for (const q of layer.proposals) {
-    const r = rects[q.id]
-    if (r) card(q.label, q.summary, r, r, { stroke: p.yoursInk, 'stroke-width': 1.5 }, { 'stroke-dasharray': MANUAL_STYLE.dash })
-  }
-
   const ink = { fill: 'none', stroke: p.yoursInk, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
   const mark = (m: Mark): string => {
-    const g = (inner: string) => el('g', { class: 'mark', 'data-kind': m.kind }, el('title', {}, MARK_WORDS[m.kind]) + inner)
-    switch (m.kind) {
-      case 'stroke':
-        return g(el('path', { d: cachedStrokePath(m), fill: p.yoursInk }))
-      case 'rect':
-        return g(el('rect', { x: m.x, y: m.y, width: m.width, height: m.height, rx: 6, ...ink }))
-      case 'ellipse':
-        return g(el('ellipse', { cx: m.x + m.width / 2, cy: m.y + m.height / 2, rx: m.width / 2, ry: m.height / 2, ...ink }))
-      case 'arrow': {
-        const ends = arrowEnds(m, scene)
-        return ends ? g(el('path', { d: `M${num(ends.a.x)},${num(ends.a.y)}L${num(ends.b.x)},${num(ends.b.y)}${chevron(ends.a, ends.b)}`, ...ink })) : ''
-      }
-      case 'text':
-        return g(
-          words(wrap(m.text, m.width - 8, CHAR(15, true), Math.max(1, Math.floor((m.height - 4) / 22))), {
-            x: m.x + 4,
-            top: m.y + 2,
-            lineHeight: 22,
-            size: 15,
-            weight: 500,
-            fill: p.yoursText,
-          }),
-        )
-      case 'sticky':
-        return g(
-          el('rect', { x: m.x, y: m.y, width: m.width, height: m.height, rx: 6, fill: p.sticky }) +
-            words(wrap(m.text, m.width - 24, CHAR(13, false), Math.max(1, Math.floor((m.height - 24) / 20))), {
-              x: m.x + 12,
-              top: m.y + 12,
-              lineHeight: 20,
-              size: 13,
-              fill: p.text,
-            }),
-        )
-    }
+    const shape =
+      m.kind === 'stroke'
+        ? el('path', { d: cachedStrokePath(m), fill: p.yoursInk })
+        : el('ellipse', { cx: m.x + m.width / 2, cy: m.y + m.height / 2, rx: m.width / 2, ry: m.height / 2, ...ink })
+    return el('g', { class: 'mark', 'data-kind': m.kind }, el('title', {}, MARK_WORDS[m.kind]) + shape)
   }
   const marks = layer.marks.map(mark)
 
-  const frame = contentBounds(Object.values(rects), geometry.groups, layer.marks, [], routes) ?? { x: 0, y: 0, width: 0, height: 0 }
+  const frame = contentBounds(Object.values(rects), geometry.groups, layer.marks, routes) ?? { x: 0, y: 0, width: 0, height: 0 }
   const x0 = Math.floor(frame.x - MARGIN)
   const y0 = Math.floor(frame.y - MARGIN)
   const width = Math.ceil(frame.x + frame.width + MARGIN) - x0

@@ -198,7 +198,7 @@ Answer the items in a `responses` block:
 - Answer every item by its `id`, with the status `adopted`, `declined`, or `answered`.
 - For each adopted item, list in `changed` the IDs that you added or changed.
 - To adopt a `reconnect`, change `from` or `to` of the same relationship and keep its ID. List that ID in `changed`.
-- To adopt a `link` or a `new-part`, add the relationship or component, and list the new IDs in `changed`.
+- A note may ask for a change, such as "add a part here". To adopt it, make the change, and list the new IDs in `changed`.
 - Do not answer the items in `withdrawn`.
 
 An item comes again when the user changed it, or when no answer to it arrived.
@@ -280,18 +280,15 @@ This is an example of `.anatomy/feedback.json`:
 ```
 
 Every mark is described by what it means on the board, never in pixels.
-A part is `{ "type": "component" }` for one of yours, or `{ "type": "new-part" }` for one the user proposed.
+The user draws with a pen or a circle to point at things, and says the rest in the `note`.
+A part is `{ "type": "component" }`, and a connection is `{ "type": "relationship" }`.
 `missing` means the user pointed at something that is no longer on the board.
 
 | `type` | What the user did | Fields |
 | --- | --- | --- |
 | `note`, `question` | Wrote a note or asked a question about the board, a part, or a connection. | `text`, `about`, `snapshot` (the target as the user saw it), and `status` when the target changed or left after they wrote it. |
-| `link` | Drew a connection you do not have. | `from`, `to`, `label`. |
 | `reconnect` | Moved one or both ends of one of your connections. | `connection`, `was` and `now` ends. |
-| `new-part` | Proposed a part. | `label`, `summary`, its `links`, and the parts it sits `near`. |
-| `drawing`, `shape` | Drew around or across parts and connections. | `note`, what it `encloses`, what it `touches`. |
-| `arrow` | Drew an arrow. | `note`, `from`, `to`. On a connection, `at` says where along it, from 0 at its start to 1 at its end. |
-| `text`, `sticky` | Wrote text on the map. | `text`, `note`, the parts it is `on`. |
+| `drawing`, `shape` | Drew with the pen, or drew a circle. A circle is a `shape` with `shape` set to `ellipse`. | `note`, what it `encloses`, what it `touches`. |
 
 `withdrawn` lists items the user deleted after an earlier send.
 

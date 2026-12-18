@@ -237,6 +237,6 @@ const wordsOf = (item: unknown): string[] => {
   return [text, label, note].filter((words): words is string => typeof words === 'string' && words !== '')
 }
 
-/** Every words of the user in a layer: notes, sticky texts, labels of links, and what the archive holds. */
+/** Every words of the user in a layer: notes, what is said about marks, and what the archive holds. */
 export const textsOf = (layer: Layer | undefined): Set<string> =>
-  new Set([...(layer?.notes ?? []), ...(layer?.marks ?? []), ...(layer?.links ?? []), ...(layer?.archive ?? []).map((entry) => entry.item)].flatMap(wordsOf))
+  new Set([...(layer?.notes ?? []), ...(layer?.marks ?? []), ...(layer?.archive ?? []).map((entry) => entry.item)].flatMap(wordsOf))

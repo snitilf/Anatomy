@@ -14,7 +14,7 @@ test('with a part selected the menu opens with its actions, under its name', asy
   const first = menu(page).locator('[cmdk-group]').first()
   await expect(first.locator('[cmdk-group-heading]')).toHaveText('Policy check')
   const names = await first.getByRole('option').allTextContents()
-  const order = [/^Add note/, /^Add link/, /^Zoom to/, /^Show on Overview/, /^Copy name/]
+  const order = [/^Add note/, /^Zoom to/, /^Show on Overview/, /^Copy name/]
   order.forEach((pattern, i) => expect(names[i]).toMatch(pattern))
   await expect(first.getByRole('option', { name: /^Go to target/ })).toBeVisible()
   // The first row is the one Enter runs.
@@ -31,7 +31,7 @@ test('with nothing selected the menu has no group named for a selection', async 
   await expect(menu(page).locator('[data-selection]')).toHaveCount(0)
 })
 
-test('a line has no Add link, and its name heads the group', async ({ page }) => {
+test('a selected line heads its group with its name', async ({ page }) => {
   await open(page, REFUND)
   await pickConnection(page, 'proposes a payout')
   await expect(page.getByRole('navigation', { name: 'Selection' }).locator('[aria-current="location"]')).toHaveText('proposes a payout')
@@ -39,7 +39,6 @@ test('a line has no Add link, and its name heads the group', async ({ page }) =>
   const first = menu(page).locator('[cmdk-group]').first()
   await expect(first.locator('[cmdk-group-heading]')).toHaveText('proposes a payout')
   await expect(first.getByRole('option', { name: /^Add note/ })).toBeVisible()
-  await expect(first.getByRole('option', { name: /^Add link/ })).toHaveCount(0)
 })
 
 test('Add note from the menu puts the cursor in the note field of the part', async ({ page }) => {

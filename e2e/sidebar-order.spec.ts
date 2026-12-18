@@ -105,12 +105,12 @@ test.describe('sidebar header and Review switch', () => {
     })
   }
 
-  test('every-state fixture shows the Segmented switch and Review 6 works', async ({ page }) => {
+  test('every-state fixture shows the Segmented switch and Review 5 works', async ({ page }) => {
     await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     const tablist = sidebar.getByRole('tablist', { name: 'Sidebar' })
     await expect(tablist).toBeVisible()
-    const reviewTab = tablist.getByRole('tab', { name: 'Review 6' })
+    const reviewTab = tablist.getByRole('tab', { name: 'Review 5' })
     await expect(reviewTab).toBeVisible()
     await expect(reviewTab).toBeEnabled()
     await reviewTab.click()
@@ -372,7 +372,7 @@ test.describe('two left edges across sidebar views', () => {
   test('Review on every-state uses at most two distinct text left edges', async ({ page }) => {
     await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('tab', { name: 'Review 6' }).click()
+    await sidebar.getByRole('tab', { name: 'Review 5' }).click()
     await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
     expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(2)
   })
@@ -405,9 +405,7 @@ test.describe('the other sidebar views read as Props rows', () => {
     const own = layer as unknown as Record<string, unknown>
     own.notes = []
     own.answers = []
-    own.proposals = [{ id: 'part-audit01', label: 'Audit log', summary: 'Records every created link.', x: 100, y: 900, width: 220, height: 90, createdAt: AT }]
-    own.links = [{ id: 'link-skip01', from: 'web-form', to: 'link-store', label: 'Skips the endpoint', createdAt: AT }]
-    own.marks = [{ id: 'mark-rect01', kind: 'rect', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT }]
+    own.marks = [{ id: 'mark-oval01', kind: 'ellipse', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT }]
     await seedFolder(page, text, own)
     await page.goto('/')
     await page.getByRole('button', { name: 'Open folder' }).click()
@@ -423,7 +421,7 @@ test.describe('the other sidebar views read as Props rows', () => {
   test('a mark states what it surrounds in a row, and a long list is cut with a button for the rest', async ({ page }) => {
     await openSeeded(page)
     await sidebar(page)
-      .getByRole('button', { name: /Rectangle/ })
+      .getByRole('button', { name: /Circle/ })
       .first()
       .click()
     const around = row(page, 'Around')
@@ -438,27 +436,14 @@ test.describe('the other sidebar views read as Props rows', () => {
     await expect(more).toBeVisible()
   })
 
-  test('a proposal has a New part eyebrow and no lead sentence', async ({ page }) => {
+  test('a connection keeps a way to the part at each end', async ({ page }) => {
     await openSeeded(page)
-    await sidebar(page)
-      .getByRole('button', { name: /Audit log/ })
-      .first()
-      .click()
-    await expect(sidebar(page).getByText('New part', { exact: true })).toBeVisible()
-    await expect(row(page, 'Name')).toBeVisible()
-  })
-
-  test('a link and a connection keep a way to the part at each end', async ({ page }) => {
-    await openSeeded(page)
-    await sidebar(page)
-      .getByRole('button', { name: /Skips the endpoint/ })
-      .first()
-      .click()
+    await pickConnection(page, 'GET short code')
     await expect(row(page, 'From')).toBeVisible()
     await row(page, 'To')
       .getByRole('button', { name: /^Go to / })
       .click()
-    await expect(sidebar(page).getByRole('heading', { level: 2 })).not.toHaveText('Skips the endpoint')
+    await expect(sidebar(page).getByRole('heading', { level: 2 })).not.toHaveText('GET short code')
     await expect(page.locator('.react-flow__node.selected')).toHaveCount(1)
   })
 

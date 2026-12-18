@@ -228,7 +228,7 @@ describe('opening the layer file', () => {
   it.each([
     ['is not JSON', '{ not json'],
     ['is no layer', '{"format":"something-else"}'],
-    ['is of a later schema version', JSON.stringify({ ...layerOf('one'), schemaVersion: 3 })],
+    ['is of a later schema version', JSON.stringify({ ...layerOf('one'), schemaVersion: 4 })],
   ])('keeps a file that %s as a copy, and the first save replaces exactly that file', async (_, found) => {
     const folder = repo({ [FILES.layer]: found })
     const { layer, state, notices } = await openLayerFile(folder, board)
@@ -1148,13 +1148,10 @@ describe('a save that meets more than one change', () => {
     expect(notesIn(folder, FILES.layer).toSorted()).toEqual(['theirs', 'two'])
   })
 
-  const part = { id: 'part-aaaaaa', label: 'New', summary: '', x: 0, y: 0, width: 10, height: 10, createdAt: T0 }
   const response = { respondsTo: 'feedback-aaaaaa', status: 'adopted' as const, text: 'Done.', changed: [] }
   it.each<Partial<Layer>>([
     { notes: [note('one')] },
-    { links: [{ id: 'link-aaaaaa', from: 'one', to: 'two', label: 'x', createdAt: T0 }] },
-    { marks: [{ id: 'mark-aaaaaa', kind: 'sticky', x: 0, y: 0, width: 10, height: 10, text: 'x', createdAt: T0 }] },
-    { proposals: [part] },
+    { marks: [{ id: 'mark-aaaaaa', kind: 'ellipse', x: 0, y: 0, width: 10, height: 10, createdAt: T0 }] },
     { reconnects: [{ id: 'edit-aaaaaa', relationshipId: 'line', from: 'one', createdAt: T0 }] },
     { archive: [{ type: 'note', item: note('one'), response, archivedAt: T0 }] },
     { answers: [{ id: 'note-oneaaaa', response }] },
@@ -1548,5 +1545,54 @@ describe('losesWork', () => {
 
   it('is false for a reviewed state where the page had none', () => {
     expect(losesWork(unreviewed, at1)).toBe(false)
+  })
+})
+
+describe('a file of an older version', () => {
+  const sticky = { id: 'mark-stick1', createdAt: T0, kind: 'sticky', x: 5000, y: 5000, width: 160, height: 120, text: 'Check this.' }
+  const old = JSON.stringify({ ...emptyLayer(board.id), schemaVersion: 2, links: [], marks: [sticky], proposals: [] })
+  const told = async () => `Anatomy now draws with a pen and a circle. 1 of the things you added is now a note. The old file is kept as ${await copyOf(old)}.`
+
+  it('is kept as a copy before anything is written, and the page says once what became of it', async () => {
+    const folder = repo({ [FILES.layer]: old })
+    const p = await page(folder)
+    expect(copies(folder)).toEqual([old])
+    expect(text(folder, FILES.layer)).toBe(old)
+    expect(words(p.layer())).toEqual(['Check this.'])
+    expect(p.notices).toEqual([await told()])
+    await p.save()
+    expect(said()).toEqual([])
+    expect((await openLayerFile(folder, board)).notices).toEqual([])
+  })
+
+  it('is not written over while no copy of it can be made', async () => {
+    const folder = repo({ [FILES.layer]: old })
+    const broken = breakWrites(folder, (name) => name.startsWith('kept/'))
+    const p = await page(folder)
+    await expect(p.save()).rejects.toBeInstanceOf(LayerSaveError)
+    expect(text(folder, FILES.layer)).toBe(old)
+    broken.mockRestore()
+    await p.save()
+    expect(copies(folder)).toEqual([old])
+    expect(said()).toEqual([await told()])
+    expect(notesIn(folder, FILES.layer)).toEqual(['Check this.'])
+  })
+
+  it('is kept when an earlier version writes it while the page is open', async () => {
+    const folder = repo({ [FILES.layer]: serializeLayer(layerOf('one')) })
+    const p = await page(folder)
+    put(folder, FILES.layer, old)
+    p.add('two')
+    await p.save()
+    expect(copies(folder)).toContain(old)
+    expect(notesIn(folder, FILES.layer)).toContain('Check this.')
+    expect(said()).toContain(await told())
+  })
+
+  it('is kept when it waited for its board in a parked file', async () => {
+    const folder = repo({ [parkedFile(board.id)]: old })
+    const p = await page(folder)
+    expect(copies(folder)).toContain(old)
+    expect(p.notices).toEqual([await told()])
   })
 })

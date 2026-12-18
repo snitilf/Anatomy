@@ -272,12 +272,12 @@ describe('routeConnection', () => {
     expect(routeStats.searches).toBe(FULL_SEARCHES)
     expect(routeStats.expansions).toBe(FULL_EXPANSIONS)
     resetRouteStats()
-    computeGeometry(board, moved, [], full)
+    computeGeometry(board, moved, full)
     expect(routeStats.searches).toBeLessThanOrEqual(MOVED_WORK.searches)
     expect(routeStats.expansions).toBeLessThanOrEqual(MOVED_WORK.expansions)
     // Then the time, against a fixed path search in the same process, so a busy machine slows both alike.
     expect(relativeCost(() => computeGeometry(board, rects), FULL_LIMIT)).toBeLessThan(FULL_LIMIT)
-    expect(relativeCost(() => computeGeometry(board, moved, [], full), MOVED_LIMIT)).toBeLessThan(MOVED_LIMIT)
+    expect(relativeCost(() => computeGeometry(board, moved, full), MOVED_LIMIT)).toBeLessThan(MOVED_LIMIT)
     // The ratio holds on a busy machine, but the time to measure it does not: a loaded run can take a second window, so
     // the case gets more than the default time.
   }, 120_000)

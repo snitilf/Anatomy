@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
-import { addLink, addNote } from '../layer/edits'
+import { addNote } from '../layer/edits'
 import { emptyLayer, layerSchema, type Layer, type Response } from '../layer/model'
 import { anatomyBoard } from '../layer/testBoards'
 import { pendingAnswers, reviewCounts, reviewGroups, stepAnswer } from './review'
@@ -128,23 +128,6 @@ describe('one item, one place', () => {
     expect(counts.decisions).toBe(1)
     const groups = reviewGroups(next, layer)
     expect(groups.needsRelinking).toEqual([])
-  })
-
-  it('counts an answered link whose part left the board once, as an answer, and not as needing relinking', () => {
-    const board = anatomyBoard()
-    const [a, b] = board.components
-    const added = addLink(emptyLayer(board.id), board, { from: a!.id, to: b!.id, label: 'Feeds' }, t0, 'link-feeds0')
-    if (!added.ok) throw new Error('the test link was not added')
-    const layer = { ...added.layer, answers: [{ id: 'link-feeds0', response: response() }] }
-    const next = {
-      ...board,
-      components: board.components.filter((c) => c.id !== a!.id),
-      relationships: board.relationships.filter((r) => r.from !== a!.id && r.to !== a!.id),
-    }
-    const counts = reviewCounts(next, layer, undefined)
-    expect(counts.answers).toBe(1)
-    expect(counts.relinking).toBe(0)
-    expect(reviewGroups(next, layer).brokenLinks).toEqual([])
   })
 
   it('lists an outdated note under Possibly outdated again once its answer is kept', () => {

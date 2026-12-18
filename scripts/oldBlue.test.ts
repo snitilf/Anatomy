@@ -40,7 +40,6 @@ const COLOR_FILES = new Set(['src/styles/tokens.css'])
 const LINE_FILES = [
   'src/canvas/RelationshipEdge.module.css',
   'src/canvas/RelationshipEdge.tsx',
-  'src/canvas/ManualEdge.tsx',
   'src/canvas/GroupNode.module.css',
   'src/canvas/buildGraph.ts',
   'src/canvas/mapGeometry.ts',
@@ -48,11 +47,10 @@ const LINE_FILES = [
   'src/board/hue.ts',
 ]
 
-// The gradients that stay: masks that fade a clipped note, the flat fill of the overview rows, and the veil of the far view.
+// The gradients that stay: the flat fill of the overview rows, and the veil of the far view.
 // Each one is a mask or a flat fill, never a wash of color.
 const GRADIENT_OK: Record<string, (declaration: Declaration) => boolean> = {
   'src/canvas/FarLayer.module.css': ({ value }) => value.includes('linear-gradient(var(--bg) var(--edge), transparent var(--edge))'),
-  'src/whiteboard/nodes.module.css': ({ property }) => property.endsWith('mask-image'),
   'src/overview/Overview.module.css': ({ value }) => value.includes('linear-gradient(var(--hover), var(--hover)), var(--bg)'),
 }
 
@@ -93,11 +91,6 @@ const TINTED_EDGE_OK: Array<{ name: string; ok: (declaration: Declaration) => bo
     name: 'the edge of a card on the path of a walkthrough, near and far',
     ok: ({ path, selector, value }) =>
       path === 'src/canvas/CardNode.module.css' && selector.endsWith('.card[data-highlighted]') && value === 'var(--line-strong)',
-  },
-  {
-    // A present use that the rule does not name: a sky ring on a card, which the user drags to draw a link.
-    name: 'the handle that draws a link',
-    ok: ({ path, selector, value }) => path === 'src/canvas/CardNode.module.css' && selector === '.drawHandle' && value === '1.5px solid var(--yours-ink)',
   },
 ]
 
@@ -144,30 +137,22 @@ const CORAL_FILES: Record<string, string> = {
   'src/status/state.ts': 'an answer, which waits for the user',
 }
 
-// Sky is the user's own work only: their notes, marks, drawings and parts. Each file that reads it is listed with its use.
+// Sky is the user's own work only: their notes, drawings and moved ends. Each file that reads it is listed with its use.
 const SKY = /(?<![\w-])--yours(?![\w])/
 const SKY_FILES: Record<string, string> = {
-  'src/app/GroupMarker.module.css': "the marker of the user's new parts",
   'src/app/rows.module.css': "the mark of a row that is the user's",
-  'src/canvas/CardNode.module.css': "a card with the user's notes, and the handles that draw a link",
-  'src/canvas/FarLayer.module.css': "the user's links and marks in the far view",
-  'src/canvas/Legend.module.css': "the user's marks in the legend",
-  'src/canvas/Legend.tsx': "the user's line in the legend",
-  'src/canvas/ManualEdge.tsx': 'a line that the user drew',
-  'src/canvas/RelationshipEdge.module.css': 'the label of a link that the user drew',
+  'src/canvas/CardNode.module.css': "a card with the user's notes",
+  'src/canvas/RelationshipEdge.module.css': 'the label of a connection that the user moved',
   'src/canvas/RelationshipEdge.tsx': 'a line that the user moved',
   'src/canvas/buildGraph.ts': 'the ink of a line that the user moved',
-  'src/canvas/emphasis.ts': 'the faded label of a link that the user drew',
-  'src/canvas/kinds.ts': "the style of the user's lines",
+  'src/canvas/emphasis.ts': 'the faded label of a connection that the user moved',
   'src/export/saveSvg.ts': "the user's marks in the exported picture",
-  'src/inspector/Flow.module.css': "the glyph of the user's link, or of an end the user moved, in a flow",
+  'src/inspector/Flow.module.css': 'the glyph of an end the user moved, in a flow',
   'src/inspector/notes.module.css': "the user's notes",
   'src/inspector/view.module.css': "the user's group and items in the sidebar",
   'src/overview/Detail.module.css': "the user's items in a detail",
   'src/overview/Overview.module.css': "the user's rows in the Overview",
   'src/status/state.ts': 'an item the user has not sent',
-  'src/whiteboard/Editor.module.css': 'the words and the sticky note that the user is writing',
-  'src/whiteboard/nodes.module.css': "the user's shapes and notes on the map",
   'src/whiteboard/whiteboard.module.css': "the user's drawings",
 }
 

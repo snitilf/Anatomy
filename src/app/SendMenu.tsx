@@ -67,9 +67,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     useShallow((s) => ({
       board: s.board,
       notes: s.layer?.notes,
-      links: s.layer?.links,
       marks: s.layer?.marks,
-      proposals: s.layer?.proposals,
       reconnects: s.layer?.reconnects,
       archive: s.layer?.archive,
       answers: s.layer?.answers,

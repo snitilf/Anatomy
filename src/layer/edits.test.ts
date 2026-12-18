@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addLink,
   addMark,
   addNote,
-  addProposal,
   archiveItems,
   confirmNote,
-  deleteLink,
   deleteNote,
-  deleteProposal,
   dropArchived,
-  editLink,
   editNote,
   findItem,
   keepAnswer,
@@ -24,14 +19,12 @@ import {
   simplifyStroke,
   updateMark,
 } from './edits'
-import { emptyLayer, LAYER_LIMITS, layerSchema, type Layer, type Mark, type Proposal } from './model'
+import { emptyLayer, LAYER_LIMITS, layerSchema, type Layer, type Mark } from './model'
 import { anatomyBoard, clone, refundBoard } from './testBoards'
 
 const t0 = new Date('2026-01-01T00:00:00.000Z')
 const t1 = new Date('2026-02-01T00:00:00.000Z')
 const iso = t0.toISOString()
-
-const part = (id: string, x = 0): Proposal => ({ id, label: 'Cache', summary: 'Keeps answers.', x, y: 0, width: 260, height: 150, createdAt: iso })
 
 function valid(layer: Layer) {
   expect(layerSchema.safeParse(layer).success).toBe(true)
@@ -76,37 +69,6 @@ describe('notes', () => {
     const l = addNote(empty, board, { kind: 'note', text: 'x', target }, t0, 'note-abcdef')
     expect(editNote(l, 'note-abcdef', '  ', t1)).toBe(l)
     expect(editNote(l, 'note-nothere', 'y', t1)).toBe(l)
-  })
-})
-
-describe('links', () => {
-  const board = anatomyBoard()
-  const [a, b] = board.components
-  const empty = emptyLayer(board.id)
-
-  it('adds, edits and deletes, also to a proposed part', () => {
-    const r = addLink(empty, board, { from: a!.id, to: b!.id, label: 'feeds' }, t0, 'link-abcdef')
-    if (!r.ok) throw new Error('expected ok')
-    const e = editLink(r.layer, board, 'link-abcdef', { label: 'renamed' })
-    expect(e.ok && e.layer.links[0]!.label).toBe('renamed')
-    expect(deleteLink(r.layer, 'link-abcdef').links).toEqual([])
-
-    const withPart = addProposal(empty, part('part-aaaaaa'))
-    const toPart = addLink(withPart, board, { from: a!.id, to: 'part-aaaaaa', label: '' }, t0, 'link-bbbbbb')
-    expect(toPart.ok).toBe(true)
-  })
-
-  it('rejects same ends, unknown ids, long labels', () => {
-    for (const input of [
-      { from: a!.id, to: a!.id, label: '' },
-      { from: a!.id, to: 'ghost', label: '' },
-      { from: a!.id, to: b!.id, label: 'x'.repeat(61) },
-    ]) {
-      const r = addLink(empty, board, input, t0, 'link-abcdef')
-      expect(r.ok).toBe(false)
-      expect(r.layer).toBe(empty)
-    }
-    expect(editLink(empty, board, 'link-nothere', {}).ok).toBe(false)
   })
 })
 
@@ -158,8 +120,8 @@ describe('marks', () => {
   it('rejects invalid marks and keeps the ID and kind on update', () => {
     const empty = emptyLayer('x')
     expect(addMark(empty, stroke([]))).toBe(empty)
-    expect(addMark(empty, { id: 'mark-aaaaaa', createdAt: iso, kind: 'text', x: 0, y: 0, width: 10, height: 10, text: '  ' })).toBe(empty)
-    const box: Mark = { id: 'mark-bbbbbb', createdAt: iso, kind: 'rect', x: 0, y: 0, width: 100, height: 60 }
+    expect(addMark(empty, { id: 'mark-aaaaaa', createdAt: iso, kind: 'ellipse', x: 0, y: 0, width: -5, height: 10 })).toBe(empty)
+    const box: Mark = { id: 'mark-bbbbbb', createdAt: iso, kind: 'ellipse', x: 0, y: 0, width: 100, height: 60 }
     const l = addMark(empty, box)
     const moved = updateMark(l, box.id, (m) => ({ ...m, x: 40, note: 'These two' }) as Mark)
     expect(moved.marks[0]).toMatchObject({ x: 40, note: 'These two' })
@@ -168,7 +130,7 @@ describe('marks', () => {
   })
 })
 
-describe('proposals and reconnects', () => {
+describe('reconnects', () => {
   const board = refundBoard()
   const rel = board.relationships[0]!
   const other = board.components.find((c) => c.id !== rel.from && c.id !== rel.to)!
@@ -183,21 +145,6 @@ describe('proposals and reconnects', () => {
     expect(reconnect(empty, board, { relationshipId: rel.id, end: 'to', part: rel.from }, t0, 'edit-aaaaaa').ok).toBe(false)
     expect(reconnect(empty, board, { relationshipId: 'ghost', end: 'to', part: other.id }, t0, 'edit-aaaaaa').ok).toBe(false)
     valid(r1.layer)
-  })
-
-  it('deleting a proposed part takes its links and moved ends with it, and leaves arrows at its spot', () => {
-    let l = addProposal(emptyLayer(board.id), part('part-aaaaaa', 1000))
-    const linked = addLink(l, board, { from: other.id, to: 'part-aaaaaa', label: '' }, t0, 'link-aaaaaa')
-    if (!linked.ok) throw new Error('expected ok')
-    const moved = reconnect(linked.layer, board, { relationshipId: rel.id, end: 'to', part: 'part-aaaaaa' }, t0, 'edit-aaaaaa')
-    if (!moved.ok) throw new Error('expected ok')
-    l = addMark(moved.layer, { id: 'mark-aaaaaa', createdAt: iso, kind: 'arrow', from: { type: 'point', x: 0, y: 0 }, to: { type: 'part', id: 'part-aaaaaa' } })
-    const gone = deleteProposal(l, 'part-aaaaaa')
-    expect(gone.proposals).toEqual([])
-    expect(gone.links).toEqual([])
-    expect(gone.reconnects).toEqual([])
-    expect(gone.marks[0]).toMatchObject({ to: { type: 'point', x: 1130, y: 75 } })
-    valid(gone)
   })
 })
 
@@ -370,8 +317,8 @@ describe('keeping an answer', () => {
     const at = t0.toISOString()
     const response = { respondsTo: 'feedback-aaaaaa', status: 'answered' as const, text: 'Yes.', changed: [] }
     const id = (n: number) => `note-${String(n).padStart(6, '0')}`
-    const mark = (n: number): Mark => ({ id: `mark-${String(n).padStart(6, '0')}`, kind: 'rect', x: 0, y: 0, width: 10, height: 10, createdAt: at })
-    // More items than the layer keeps answers for: every note and drawing answered and kept, and one link left to answer.
+    const mark = (n: number): Mark => ({ id: `mark-${String(n).padStart(6, '0')}`, kind: 'ellipse', x: 0, y: 0, width: 10, height: 10, createdAt: at })
+    // More items than the layer keeps answers for: every note and drawing answered and kept, and one moved connection end left to answer.
     const notes = Array.from({ length: LAYER_LIMITS.notes }, (_, n) => ({
       id: id(n),
       kind: 'question' as const,
@@ -382,13 +329,13 @@ describe('keeping an answer', () => {
       updatedAt: at,
     }))
     const marks = Array.from({ length: LAYER_LIMITS.answers - LAYER_LIMITS.notes }, (_, n) => mark(n))
-    const link = { id: 'link-aaaaaa', from: board.components[0]!.id, to: board.components[1]!.id, label: '', createdAt: at }
+    const moved = { id: 'edit-aaaaaa', relationshipId: board.relationships[0]!.id, to: board.components[2]!.id, createdAt: at }
     const answered = [...notes.map((n) => n.id), ...marks.map((m) => m.id)]
-    const layer: Layer = { ...emptyLayer(board.id), notes, marks, links: [link], answers: answered.map((x) => ({ id: x, response })), kept: answered }
+    const layer: Layer = { ...emptyLayer(board.id), notes, marks, reconnects: [moved], answers: answered.map((x) => ({ id: x, response })), kept: answered }
     expect(layer.kept).toHaveLength(LAYER_LIMITS.answers)
     valid(layer)
 
-    const next = receiveAnswers(layer, answering(link.id, 'answered', 'Yes.'), t1)
+    const next = receiveAnswers(layer, answering(moved.id, 'answered', 'Yes.'), t1)
     // The oldest answer made room for the new one, and its kept mark went with it.
     expect(next.answers).toHaveLength(LAYER_LIMITS.answers)
     expect(next.kept).not.toContain(id(0))
@@ -402,6 +349,6 @@ describe('newId', () => {
     const ids = new Set(Array.from({ length: 200 }, () => newId('note')))
     expect(ids.size).toBe(200)
     for (const id of ids) expect(id).toMatch(/^note-[a-z0-9]{12}$/)
-    expect(newId('part')).toMatch(/^part-[a-z0-9]{12}$/)
+    expect(newId('mark')).toMatch(/^mark-[a-z0-9]{12}$/)
   })
 })

@@ -235,7 +235,7 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
   await expect(part(page, 'Stop check')).toBeVisible()
 })
 
-test('a sticky note on a card stays on it through a new revision and Tidy layout', async ({ page }, testInfo) => {
+test('a circle on a card stays on it through a new revision and Tidy layout', async ({ page }, testInfo) => {
   const file = BOARDS[0]!
   await open(page, file)
   const { path, board, removed } = await revise(file, testInfo)
@@ -247,25 +247,24 @@ test('a sticky note on a card stays on it through a new revision and Tidy layout
         .find(({ box }) => box.left > 40 && box.top > 120 && box.right < 1000),
     removed.id,
   ))!
-  await page.keyboard.press('s')
-  await page.mouse.click(target.box.left + 20, target.box.top + 12)
-  await page.keyboard.type('Who owns this?')
+  await page.keyboard.press('o')
+  await page.mouse.move(target.box.left + 10, target.box.top + 8)
+  await page.mouse.down()
+  await page.mouse.move(target.box.right - 10, target.box.bottom - 8, { steps: 4 })
+  await page.mouse.up()
   await page.keyboard.press('Escape')
-  const sticky = page.locator('.react-flow__node-mark-sticky')
-  await expect(sticky).toHaveText('Who owns this?')
+  await expect(page.locator('[data-mark]')).toHaveCount(1)
+  // The circle's corner from the card's, in board units, so a change of zoom leaves it the same.
   const offset = () =>
     page.evaluate((id) => {
-      const at = (el: Element | null) => {
-        const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec((el as HTMLElement | null)?.style.transform ?? '')
-        return { x: Number(m?.[1]), y: Number(m?.[2]) }
-      }
-      const s = at(document.querySelector('.react-flow__node-mark-sticky'))
-      const c = at(document.querySelector(`.react-flow__node-card[data-id="${id}"]`))
-      return { x: s.x - c.x, y: s.y - c.y }
+      const zoom = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform).a
+      const m = document.querySelector('[data-mark]')!.getBoundingClientRect()
+      const c = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect()
+      return { x: Math.round((m.left - c.left) / zoom), y: Math.round((m.top - c.top) / zoom) }
     }, target.id)
   const on = await offset()
   await openRevision(page, path, board.revision + 1)
-  expect(await offset()).toEqual(on)
+  await expect.poll(offset).toEqual(on)
   await command(page, 'Tidy layout')
   await expect(page.getByText('Layout tidied')).toBeVisible()
   await expect.poll(offset).toEqual(on)

@@ -3,7 +3,7 @@ import { LIMITS, type Board } from '../board/schema'
 import { formatPath, parseBoard, type BoardProblem } from '../board/validate'
 import type { Layer } from './model'
 import { diffBoards } from './diff'
-import { readLayer } from './upgrade'
+import { readLayer, upgradeNotice } from './upgrade'
 
 export type OpenedFile =
   | { ok: true; kind: 'board'; board: Board; warnings: BoardProblem[] }
@@ -121,5 +121,7 @@ function open(text: string, options: OpenOptions): OpenedFile {
     )
   }
 
-  return { ok: true, kind: 'export', board: boardResult.board, layer: layerResult.layer, warnings: boardResult.warnings }
+  const upgraded = layerResult.upgraded && upgradeNotice(layerResult.upgraded, 'The file you opened is not changed.')
+  const warnings = upgraded ? [...boardResult.warnings, { path: '', message: upgraded }] : boardResult.warnings
+  return { ok: true, kind: 'export', board: boardResult.board, layer: layerResult.layer, warnings }
 }

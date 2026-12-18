@@ -12,7 +12,7 @@ export { MAX_COPIES }
 /** The most bytes of a copy whose work is read. A larger one stays, because it may hold anything. */
 export const MAX_READ_BYTES = 8_000_000
 
-/** Every field of a layer of this format. A copy with any other field stays, since its value is not read. */
+/** Every field of a layer of this format and of version 2. A copy with any other field stays, since its value is not read. */
 export const LAYER_KEYS = [
   'format',
   'schemaVersion',
@@ -32,6 +32,8 @@ export const LAYER_KEYS = [
   'reviewed',
   'laidOut',
 ] as const
+/** A copy of version 2 is read too, or the copies an earlier version of Anatomy made would fill the folder for good. */
+const READ_VERSIONS: readonly unknown[] = [2, LAYER_VERSION]
 /** The fields that are lists: each entry is one value. */
 const LISTS = ['notes', 'links', 'marks', 'proposals', 'reconnects', 'archive', 'answers', 'kept'] as const
 /** The fields that hold a value for each card: each card is one value. */
@@ -68,7 +70,7 @@ export function workIn(text: string): Set<string> | undefined {
   } catch {
     return undefined
   }
-  if (!isRecord(layer) || own(layer, 'format') !== LAYER_FORMAT || own(layer, 'schemaVersion') !== LAYER_VERSION) return undefined
+  if (!isRecord(layer) || own(layer, 'format') !== LAYER_FORMAT || !READ_VERSIONS.includes(own(layer, 'schemaVersion'))) return undefined
   const boardId = own(layer, 'boardId')
   if (typeof boardId !== 'string' || !Object.keys(layer).every((key) => (LAYER_KEYS as readonly string[]).includes(key))) return undefined
   const board = JSON.stringify(boardId)

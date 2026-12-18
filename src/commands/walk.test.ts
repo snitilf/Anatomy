@@ -79,14 +79,6 @@ describe('walkStep', () => {
     expect(walkStep(board, layer, at('a'), undefined, 'target')?.selection).toEqual(at('lone'))
   })
 
-  it('follows a link the user drew, to a new part too', () => {
-    const board = diamond()
-    const layer = clone(emptyLayer(board.id))
-    layer.links.push({ id: 'link-aaaaaa', from: 'd', to: 'a', label: '', createdAt: '2026-01-01T00:00:00.000Z' } as never)
-    expect(walkStep(board, layer, at('d'), undefined, 'target')?.selection).toEqual(at('a'))
-    expect(walkStep(board, layer, { type: 'link', id: 'link-aaaaaa' }, undefined, 'source')?.selection).toEqual(at('d'))
-  })
-
   it('does nothing for the board, a drawing, or a part that is gone', () => {
     const board = diamond()
     expect(walkStep(board, undefined, { type: 'board' }, undefined, 'target')).toBeUndefined()

@@ -28,17 +28,6 @@ describe('partGroups', () => {
       expect(r.open).toBe(board.items.filter((i) => i.about === r.id).length)
     }
   })
-
-  it('puts the parts the user proposed last, under their own group', () => {
-    const board = urlShortenerBoard()
-    const layer = {
-      ...emptyLayer(board.id),
-      proposals: [{ id: 'part-abc123', label: 'Rate limiter', summary: '', x: 0, y: 0, width: 100, height: 60, createdAt: '2026-11-01T00:00:00.000Z' }],
-    }
-    const groups = partGroups(board, layer)
-    expect(groups.at(-1)).toMatchObject({ key: 'yours', yours: true })
-    expect(groups.at(-1)!.rows[0]).toMatchObject({ type: 'proposal', label: 'Rate limiter' })
-  })
 })
 
 describe('filterGroups', () => {
@@ -131,7 +120,6 @@ describe('questionGroups', () => {
 describe('rowSlots and showRowSource', () => {
   const base: PartRow = {
     id: 'p1',
-    type: 'component',
     label: 'Worker',
     summary: 'Runs jobs',
     open: 0,
@@ -150,12 +138,11 @@ describe('rowSlots and showRowSource', () => {
     })
   })
 
-  it('shows the source icon only for an undecided component', () => {
-    expect(showRowSource({ type: 'component', source: 'agent-proposal' })).toBe(true)
-    expect(showRowSource({ type: 'component', source: 'agent-explanation' })).toBe(false)
-    expect(showRowSource({ type: 'component', source: 'documented-intent' })).toBe(false)
-    expect(showRowSource({ type: 'component', source: 'user-stated' })).toBe(false)
-    expect(showRowSource({ type: 'proposal', source: 'agent-proposal' })).toBe(false)
+  it('shows the source icon only for an undecided part', () => {
+    expect(showRowSource({ source: 'agent-proposal' })).toBe(true)
+    expect(showRowSource({ source: 'agent-explanation' })).toBe(false)
+    expect(showRowSource({ source: 'documented-intent' })).toBe(false)
+    expect(showRowSource({ source: 'user-stated' })).toBe(false)
   })
 })
 

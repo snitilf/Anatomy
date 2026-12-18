@@ -96,8 +96,6 @@
   --wash-4: 8%;
   --wash-4-2: 15.36%;
   --mark-edge-share: 80%;
-  /* How much of the color of the user a sticky note takes from the card color. */
-  --sticky-mix: 22%;
 
   /* Text. The first three tiers pass 4.5 to 1 on every surface they sit on, with the fill or the tint of that surface on it. The name of a thing is --fg. */
   --fg: #292929;
@@ -193,7 +191,6 @@
   --wash-4: 8%;
   --wash-4-2: 15.36%;
   --mark-edge-share: 78%;
-  --sticky-mix: 18%;
 
   --fg: #ededed;
   --fg-2: #b4b4b4;

@@ -22,7 +22,7 @@ import { Composer } from './notes'
 import { Review, ReviewFooter } from './Review'
 import { useSpotlightReset } from './spotlight'
 import styles from './Sidebar.module.css'
-import { LinkView, MarkView, ProposalView } from './YoursViews'
+import { MarkView } from './YoursViews'
 
 const selectionKey = (s: Selection | undefined) => (s && s.type !== 'board' ? `${s.type}:${s.id}` : 'board')
 
@@ -39,11 +39,11 @@ function composerTarget(board: Board | undefined, layer: Layer | undefined, s: S
   if (s?.type === 'bundle') return undefined
   if (s?.type === 'component' && board.components.some((c) => c.id === s.id)) return { type: 'component', id: s.id }
   if (s?.type === 'relationship' && board.relationships.some((r) => r.id === s.id)) return { type: 'relationship', id: s.id }
-  if (s && layer && (s.type === 'link' || s.type === 'mark' || s.type === 'proposal') && findItem(layer, s.id)) return undefined
+  if (s && layer && s.type === 'mark' && findItem(layer, s.id)) return undefined
   return { type: 'board' }
 }
 
-const KIND_WORD = { board: 'Board', component: 'Part', relationship: 'Connection', link: 'Link', mark: 'Mark', proposal: 'New part', bundle: 'Bundle' } as const
+const KIND_WORD = { board: 'Board', component: 'Part', relationship: 'Connection', mark: 'Mark', bundle: 'Bundle' } as const
 
 /** The view for the selection: the overview, a part, a connection, or something the user made. */
 function Details() {
@@ -58,11 +58,9 @@ function Details() {
   } else if (s?.type === 'relationship') {
     const r = board.relationships.find((x) => x.id === s.id)
     if (r) return <ConnectionView board={board} relationship={r} />
-  } else if (s && layer && (s.type === 'link' || s.type === 'mark' || s.type === 'proposal')) {
+  } else if (s && layer && s.type === 'mark') {
     const found = findItem(layer, s.id)
-    if (found?.type === 'link') return <LinkView key={s.id} board={board} link={found.item} />
     if (found?.type === 'mark') return <MarkView key={s.id} board={board} mark={found.item} />
-    if (found?.type === 'proposal') return <ProposalView key={s.id} board={board} proposal={found.item} />
   }
   return <BoardView board={board} />
 }

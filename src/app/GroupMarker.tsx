@@ -31,46 +31,37 @@ function useGroupRects(): GroupRects {
   )
 }
 
-/** The plus of the user's own parts, centered, on whole pixels. */
-function Plus({ x, y, arm }: { x: number; y: number; arm: number }) {
-  return <path className={styles.plus} d={`M${x - arm} ${y}H${x + arm}M${x} ${y - arm}V${y + arm}`} />
-}
-
 interface TileProps {
-  form: MarkerTarget['form']
   size: TileName
   /** The parts of the group, as the map draws them. A tile draws its own cards from them. */
   parts: GroupRects['ungrouped'] | undefined
 }
 
 /** The frame of a tile and its cards. The frame is a line at half a pixel, so it is sharp at 1x and at 2x. */
-function Tile({ form, size, parts }: TileProps) {
+function Tile({ size, parts }: TileProps) {
   const { w, h } = TILE_SIZES[size]
   const cards = useMemo(() => (parts ? tileRects(parts, TILE_SIZES[size]).rects : []), [parts, size])
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} focusable="false">
       <rect className={styles.ground} x={0.5} y={0.5} width={w - 1} height={h - 1} rx={size === 'head' ? 5 : 4} />
-      {form === 'yours' ? (
-        <Plus x={w / 2} y={h / 2} arm={3} />
-      ) : (
-        cards.map((c, i) => <rect key={i} className={styles.card} x={c.x} y={c.y} width={c.w} height={c.h} rx={Math.min(1, c.h / 2)} />)
-      )}
+      {cards.map((c, i) => (
+        <rect key={i} className={styles.card} x={c.x} y={c.y} width={c.w} height={c.h} rx={Math.min(1, c.h / 2)} />
+      ))}
     </svg>
   )
 }
 
-/** The tile of a group or of the ungrouped parts reads the cards of the map. The user's parts have no map, so they read nothing. */
+/** The tile of a group or of the ungrouped parts reads the cards of the map. */
 function Placed({ target, size }: { target: MarkerTarget; size: TileName }) {
   const rects = useGroupRects()
-  const parts = target.form === 'group' ? rects.byGroup.get(target.id) : target.form === 'ungrouped' ? rects.ungrouped : undefined
-  return <Tile form={target.form} size={size} parts={parts} />
+  const parts = target.form === 'group' ? rects.byGroup.get(target.id) : rects.ungrouped
+  return <Tile size={size} parts={parts} />
 }
 
 /**
  * The mark beside the name of a group: the group in small, its parts at their places on the map, in the tint and the edge of the
  * group area. The name stands beside it, so a screen reader skips the mark.
- * Parts with no group have a broken line and no tint. The parts the user added have a plus in the color of the user and the dash of the
- * user's own cards.
+ * Parts with no group have a broken line and no tint.
  */
 function GroupMarkerView({ target, size = 'list', className }: GroupMarkerProps) {
   return (
@@ -82,7 +73,7 @@ function GroupMarkerView({ target, size = 'list', className }: GroupMarkerProps)
       data-hue={target.form === 'group' ? target.hue : undefined}
       aria-hidden="true"
     >
-      {target.form === 'yours' ? <Tile form="yours" size={size} parts={undefined} /> : <Placed target={target} size={size} />}
+      <Placed target={target} size={size} />
     </span>
   )
 }

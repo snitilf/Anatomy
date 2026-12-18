@@ -107,9 +107,8 @@ export function SubHead({ children, count }: { children: ReactNode; count?: numb
 export function PartLink({ id, name }: { id: string; name: string | undefined }) {
   const { choose } = usePanel()
   if (name === undefined) return <span className={styles.gone}>{id}</span>
-  const type = id.startsWith('part-') ? 'proposal' : 'component'
   return (
-    <button type="button" className={styles.partLink} onClick={() => choose({ type, id })}>
+    <button type="button" className={styles.partLink} onClick={() => choose({ type: 'component', id })}>
       {name}
     </button>
   )
@@ -119,14 +118,13 @@ export function PartLink({ id, name }: { id: string; name: string | undefined })
 export function GoToPart({ id, name }: { id: string; name: string | undefined }) {
   const { choose } = usePanel()
   if (name === undefined) return null
-  const type = id.startsWith('part-') ? 'proposal' : 'component'
   return (
     <button
       type="button"
       className={clsx(buttons.button, buttons.quiet, buttons.small, buttons.icon, styles.goTo)}
       aria-label={`Go to ${name}`}
       title={`Go to ${name}`}
-      onClick={() => choose({ type, id })}
+      onClick={() => choose({ type: 'component', id })}
     >
       <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
     </button>

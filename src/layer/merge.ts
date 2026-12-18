@@ -180,9 +180,7 @@ function overLimit(layer: Layer): boolean {
   const size = (record: object) => Object.keys(record).length
   return (
     layer.notes.length > LAYER_LIMITS.notes ||
-    layer.links.length > LAYER_LIMITS.links ||
     layer.marks.length > LAYER_LIMITS.marks ||
-    layer.proposals.length > LAYER_LIMITS.proposals ||
     layer.reconnects.length > LAYER_LIMITS.reconnects ||
     layer.archive.length > LAYER_LIMITS.archive ||
     layer.answers.length > LAYER_LIMITS.answers ||
@@ -199,9 +197,7 @@ type EveryField = { [K in keyof Required<Layer>]: Layer[K] }
 export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer): MergeResult {
   if (mine.boardId !== theirs.boardId) return { ok: false, reason: 'board' }
   const notes = mergeList(base?.notes ?? [], mine.notes, theirs.notes, byId)
-  const links = mergeList(base?.links ?? [], mine.links, theirs.links, byId)
   const marks = mergeList(base?.marks ?? [], mine.marks, theirs.marks, byId)
-  const proposals = mergeList(base?.proposals ?? [], mine.proposals, theirs.proposals, byId)
   const reconnects = mergeList(base?.reconnects ?? [], mine.reconnects, theirs.reconnects, byConnection)
   const archive = mergeList(base?.archive ?? [], mine.archive, theirs.archive, archiveKind)
   const answers = mergeList(base?.answers ?? [], mine.answers, theirs.answers, byId)
@@ -222,9 +218,7 @@ export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer)
     sizes: sizes.record,
     placed: where.value.placed,
     notes: notes.list,
-    links: links.list,
     marks: marks.list,
-    proposals: proposals.list,
     reconnects: reconnects.list,
     archive: archive.list,
     answers: answers.list,
@@ -238,16 +232,14 @@ export function mergeLayers(base: Layer | undefined, mine: Layer, theirs: Layer)
   const layer: Layer = {
     ...fields,
     notes: onMap(fields.notes),
-    links: onMap(fields.links),
     marks: onMap(fields.marks),
-    proposals: onMap(fields.proposals),
     reconnects: onMap(fields.reconnects),
     archive: fields.archive.filter((e) => !fromArchive.has(e.item.id)),
   }
   for (const key of ['placed', 'sent', 'reviewed', 'laidOut'] as const) if (layer[key] === undefined) delete layer[key]
 
   if (overLimit(layer)) return { ok: false, reason: 'limit' }
-  const lists = [notes, links, marks, proposals, reconnects, archive, answers]
+  const lists = [notes, marks, reconnects, archive, answers]
   const others = [positions, sizes, where, sent, reviewed]
   return {
     ok: true,

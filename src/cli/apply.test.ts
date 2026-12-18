@@ -21,7 +21,7 @@ const FEEDBACK = JSON.stringify({
   items: [
     { id: 'note-a1b2c3d4e5f6', type: 'question', text: 'What happens when the payment call times out?' },
     { id: 'edit-0p9o8i7u6y5t', type: 'reconnect' },
-    { id: 'part-9z8y7x6w5v4u', type: 'new-part', label: 'Fraud check' },
+    { id: 'mark-9z8y7x6w5v4u', type: 'drawing', note: 'Fraud check' },
   ],
   withdrawn: ['note-old000000001'],
 })
@@ -315,7 +315,7 @@ describe('feedback', () => {
     { op: 'add', path: '/items', value: { id: 'q-retry', kind: 'question', text: 'How often should it retry?' }, for: 'edit-0p9o8i7u6y5t' },
     { op: 'respond', for: 'note-a1b2c3d4e5f6', status: 'answered', text: 'It retries twice.' },
     { op: 'respond', for: 'edit-0p9o8i7u6y5t', status: 'adopted', text: 'The API now hands charges to the queue.' },
-    { op: 'respond', for: 'part-9z8y7x6w5v4u', status: 'declined', text: 'Not needed.' },
+    { op: 'respond', for: 'mark-9z8y7x6w5v4u', status: 'declined', text: 'Not needed.' },
   ]
 
   it('builds responses and changed, and reads respondsTo from feedback.json', () => {
@@ -326,7 +326,7 @@ describe('feedback', () => {
       items: [
         { feedbackId: 'note-a1b2c3d4e5f6', status: 'answered', text: 'It retries twice.', changed: ['payment'] },
         { feedbackId: 'edit-0p9o8i7u6y5t', status: 'adopted', text: 'The API now hands charges to the queue.', changed: ['api-to-queue'] },
-        { feedbackId: 'part-9z8y7x6w5v4u', status: 'declined', text: 'Not needed.', changed: [] },
+        { feedbackId: 'mark-9z8y7x6w5v4u', status: 'declined', text: 'Not needed.', changed: [] },
       ],
     })
     expect(r.stdout).toContain('+ responses/note-a1b2c3d4e5f6')
@@ -343,7 +343,7 @@ describe('feedback', () => {
     const r = apply(patch.slice(0, 5), [], files)
     expect(r.code).toBe(0)
     expect(r.stdout).toContain('1 warning')
-    expect(r.stdout).toContain('responses.items: Feedback item "part-9z8y7x6w5v4u" has no answer.')
+    expect(r.stdout).toContain('responses.items: Feedback item "mark-9z8y7x6w5v4u" has no answer.')
   })
 
   it('refuses an edit "for" an item that nothing answers', () => {
@@ -387,7 +387,7 @@ describe('feedback', () => {
     expect(second.code).toBe(0)
     const board = JSON.parse(first.files.get(BOARD)!) as ReturnType<typeof baseBoard>
     expect(board.revision).toBe(5)
-    expect(board.responses.items.map((x: { feedbackId: string }) => x.feedbackId)).toEqual(['note-a1b2c3d4e5f6', 'edit-0p9o8i7u6y5t', 'part-9z8y7x6w5v4u'])
+    expect(board.responses.items.map((x: { feedbackId: string }) => x.feedbackId)).toEqual(['note-a1b2c3d4e5f6', 'edit-0p9o8i7u6y5t', 'mark-9z8y7x6w5v4u'])
     expect(board.responses.items[0].changed).toEqual(['payment'])
   })
 

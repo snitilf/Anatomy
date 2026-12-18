@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import { mergeLayers } from '../layer/merge'
 import { emptyLayer, serializeLayer, userItemsOf, type Layer } from '../layer/model'
-import { readLayer } from '../layer/upgrade'
+import { readLayer, upgradeNotice, type Upgrade } from '../layer/upgrade'
 import { StorageError } from './db'
 import {
   copyFile,
@@ -19,8 +19,9 @@ import { folderKey, windowSaves, type Place, type SaveLog } from './saveLog'
 
 /**
  * The rules of `layer.json`. A save names the version it replaces, so a file that somebody else wrote is seen before it is
- * replaced. Then both versions become one, and what one layer cannot hold is kept as a copy first. The layer of another board
- * is parked until its board returns. A file that cannot be read is never replaced.
+ * replaced. Then both versions become one, and what one layer cannot hold is kept as a copy first. So is a file of an older
+ * version, before the first save of its upgrade. The layer of another board is parked until its board returns. A file that
+ * cannot be read is never replaced.
  */
 
 /** The layer of another board, found in `layer.json`. */
@@ -70,6 +71,7 @@ const SAY = {
   newer: (copy: CopyFile) => `Some saved work is from a newer version of Anatomy. It was kept as ${copy}.`,
   conflict: (copy: CopyFile) => `Another window changed the same notes. Its version was kept as ${copy}.`,
   outside: (copy: CopyFile) => `Another program changed ${FILES.layer}. Your notes from before are kept as ${copy}.`,
+  upgraded: (upgrade: Upgrade) => (copy: CopyFile) => upgradeNotice(upgrade, `The old file is kept as ${copy}.`),
   parked: 'The notes of the board that was here before are kept. They come back when that board does.',
   blocked: (file: FileName) => `Anatomy cannot read ${file}, so it will not replace it. Your changes stay on this page.`,
   hidden: (file: FileName) => `Anatomy cannot read ${file}, so the notes in it are not shown.`,
@@ -99,7 +101,7 @@ class UnreadableError extends Error {
 /** What a layer file holds. A file with no text is a missing one with a version. */
 type Found = (
   | { kind: 'missing'; version: FileVersion | null }
-  | { kind: 'layer'; text: string; version: FileVersion; layer: Layer; newer: boolean }
+  | { kind: 'layer'; text: string; version: FileVersion; layer: Layer; newer: boolean; upgraded?: Upgrade }
   | ({ kind: 'other' } & Foreign)
   | { kind: 'bad'; text: string; version: FileVersion }
 ) & { line?: string }
@@ -109,10 +111,12 @@ const inFolder = (error: unknown): StorageError =>
 
 const isStopped = (error: unknown): boolean => error instanceof StorageError && error.kind === 'stopped'
 
-function parse(text: string, board?: Board): { layer: Layer; newer: boolean } | undefined {
+function parse(text: string, board?: Board): { layer: Layer; newer: boolean; upgraded?: Upgrade } | undefined {
   try {
     const result = readLayer(JSON.parse(text), board)
-    return result.ok ? { layer: result.layer, newer: result.dropped !== undefined } : undefined
+    if (!result.ok) return undefined
+    const { layer, dropped, upgraded } = result
+    return { layer, newer: dropped !== undefined, ...(upgraded ? { upgraded } : {}) }
   } catch {
     return undefined
   }
@@ -139,11 +143,10 @@ async function look(folder: Folder, file: FileName, board: Board): Promise<Found
   const line = found?.line === undefined ? {} : { line: found.line }
   if (!found?.text) return { kind: 'missing', version: found?.version ?? null, ...line }
   const { text, version } = found
-  const { layer, newer = false } = parse(text, board) ?? {}
-  if (!layer) return { kind: 'bad', text, version, ...line }
-  return layer.boardId === board.id
-    ? { kind: 'layer', text, version, layer, newer, ...line }
-    : { kind: 'other', boardId: layer.boardId, text, version, ...line }
+  const read = parse(text, board)
+  if (!read) return { kind: 'bad', text, version, ...line }
+  const { layer } = read
+  return layer.boardId === board.id ? { kind: 'layer', text, version, ...read, ...line } : { kind: 'other', boardId: layer.boardId, text, version, ...line }
 }
 
 /** Writes over one version of a file. An answer that was lost counts: then the file holds this very text. */
@@ -207,9 +210,7 @@ function settled(base: Layer, mine: Layer, tried: readonly { layer: Layer }[]): 
   return {
     ...base,
     notes: settledList((l) => l.notes),
-    links: settledList((l) => l.links),
     marks: settledList((l) => l.marks),
-    proposals: settledList((l) => l.proposals),
     reconnects: settledList((l) => l.reconnects),
     archive: settledList((l) => l.archive),
     answers: settledList((l) => l.answers),
@@ -367,11 +368,28 @@ export async function openLayerFile(
     }
   }
 
+  if (found.kind === 'layer' && found.upgraded) {
+    // The first save writes the upgrade, so the next open has nothing left to tell.
+    unsaved = true
+    try {
+      const said = SAY.upgraded(found.upgraded)(await keep(folder, found.text))
+      if (said) notices.push(said)
+    } catch (error) {
+      if (isStopped(error)) throw error
+      // The first save finds the file again, and keeps it before it writes.
+      state.version = null
+    }
+  }
+
   if (own) {
     const merged = mergeLayers(undefined, layer, own.layer)
     try {
       if (!(found.kind === 'layer' && own.text === found.text)) {
         if (!merged.ok || !merged.keepsTheirs || own.newer) notices.push(SAY[own.newer ? 'newer' : 'conflict'](await keep(folder, own.text)))
+        if (own.upgraded) {
+          const said = SAY.upgraded(own.upgraded)(await keep(folder, own.text))
+          if (said) notices.push(said)
+        }
         if (merged.ok) layer = merged.layer
         unsaved = true
       }
@@ -424,13 +442,14 @@ export async function saveLayerFile(
   }
 
   /** Keeps a copy of a version, and says so unless the last save did. */
-  const keepFound = async (text: string, notice: (copy: CopyFile) => string) => {
+  const keepFound = async (text: string, notice: (copy: CopyFile) => string | undefined) => {
     try {
       const copy = await keep(folder, text)
       const id = await versionOfText(text)
       if (state.told?.includes(id)) return
       state.told = [...(state.told ?? []), id]
-      say(notice(copy))
+      const said = notice(copy)
+      if (said) say(said)
     } catch (error) {
       throw failed(error)
     }
@@ -452,6 +471,7 @@ export async function saveLayerFile(
     if (result.ok && !explained && losesWork(mine, result.layer)) await keepFound(serializeLayer(mine), SAY.outside)
     if (found.newer) await keepFound(found.text, SAY.newer)
     else if (!result.ok || !result.keepsTheirs) await keepFound(found.text, SAY.conflict)
+    if (found.upgraded) await keepFound(found.text, SAY.upgraded(found.upgraded))
     if (result.ok) mine = result.layer
     return result.ok
   }

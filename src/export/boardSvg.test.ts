@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { emptyLayer, type Layer } from '../layer/model'
 import { allBoards, clone, refundBoard, urlShortenerBoard } from '../layer/testBoards'
-import { MANUAL_STYLE } from '../canvas/kinds'
 import { strokePath } from '../whiteboard/stroke'
 import { boardToSvg, type Palette } from './boardSvg'
 
@@ -18,22 +17,14 @@ const PALETTE: Palette = {
   line: 'rgba(26, 27, 35, 0.6)',
   yoursInk: '#9c6400',
   yoursText: '#6d4500',
-  sticky: '#f3e3c3',
 }
 
 const AT = '2026-11-14T00:00:00.000Z'
 
-/** A layer with one of everything the user can add: a part, a link, a moved connection end, and every kind of mark. */
+/** A layer with a moved connection end, a pen drawing, and a circle. */
 function busyLayer(board: Board): Layer {
-  const [a, b, c] = board.components
+  const c = board.components[2]
   const layer = emptyLayer(board.id)
-  layer.proposals = [
-    { id: 'part-rate1234', label: 'Rate limiter', summary: 'Caps how many links one visitor can make.', x: 1400, y: 0, width: 240, height: 112, createdAt: AT },
-  ]
-  layer.links = [
-    { id: 'link-mine00001', from: a!.id, to: b!.id, label: 'warms', createdAt: AT },
-    { id: 'link-mine00002', from: c!.id, to: 'part-rate1234', label: '', createdAt: AT },
-  ]
   layer.marks = [
     {
       id: 'mark-stroke001',
@@ -45,11 +36,7 @@ function busyLayer(board: Board): Layer {
         { x: 90, y: -90 },
       ],
     },
-    { id: 'mark-rect00001', kind: 'rect', createdAt: AT, x: -60, y: -140, width: 120, height: 60 },
     { id: 'mark-ellipse01', kind: 'ellipse', createdAt: AT, x: 200, y: -140, width: 100, height: 60 },
-    { id: 'mark-arrow0001', kind: 'arrow', createdAt: AT, from: { type: 'part', id: a!.id }, to: { type: 'point', x: -300, y: -200 } },
-    { id: 'mark-text00001', kind: 'text', createdAt: AT, x: -400, y: -300, width: 200, height: 40, text: 'Look at this part' },
-    { id: 'mark-sticky001', kind: 'sticky', createdAt: AT, x: 400, y: -300, width: 200, height: 120, text: 'Why two caches?' },
   ]
   layer.reconnects = [{ id: 'edit-move00001', relationshipId: board.relationships[0]!.id, to: c!.id, createdAt: AT }]
   return layer
@@ -107,27 +94,16 @@ describe('boardToSvg', () => {
     expect(part.textContent).toContain(first.label)
   })
 
-  it('draws every user line, part, and mark, and the moved end of a connection', () => {
+  it('draws every mark, and the moved end of a connection once, in the ink of the user', () => {
     const board = urlShortenerBoard()
     const layer = busyLayer(board)
     const doc = parse(boardToSvg(board, layer, PALETTE))
     expect(doc.querySelector('parsererror')).toBeNull()
-    expect(count(doc, '.part')).toBe(board.components.length + 1)
-    expect(doc.querySelector('.part[aria-label="Rate limiter"]')).not.toBeNull()
-    expect(count(doc, '.line')).toBe(board.relationships.length + 2)
+    expect(count(doc, '.part')).toBe(board.components.length)
+    expect(count(doc, '.line')).toBe(board.relationships.length)
     expect(count(doc, '.mark')).toBe(layer.marks.length)
-    for (const kind of ['stroke', 'rect', 'ellipse', 'arrow', 'text', 'sticky']) expect(count(doc, `.mark[data-kind="${kind}"]`), kind).toBe(1)
-    const text = doc.documentElement.textContent ?? ''
-    expect(text).toContain('Look at this part')
-    expect(text).toContain('Why two caches?')
-    // A user link reads as the map reads it: its own words, set apart by its dash and ink and not by a prefix.
-    expect(text).toContain('warms')
-    expect(text).not.toContain('You warms')
-    expect(text).toContain('Your link')
-    const mine = [...doc.querySelectorAll('.line[data-ink="yours"] path')].filter((p) => p.getAttribute('stroke-dasharray') === MANUAL_STYLE.dash)
-    expect(mine.length).toBeGreaterThanOrEqual(2)
-    // The moved connection is drawn once, in the user's ink.
-    expect(count(doc, `.line[data-ink="yours"]`)).toBe(3)
+    for (const kind of ['stroke', 'ellipse']) expect(count(doc, `.mark[data-kind="${kind}"]`), kind).toBe(1)
+    expect(count(doc, `.line[data-ink="yours"]`)).toBe(1)
   })
 
   it('has no reference to anything outside the file, no script, and no picture', () => {
@@ -155,11 +131,7 @@ describe('boardToSvg', () => {
     board.components[1]!.summary = nasty
     board.groups[0]!.label = nasty
     board.relationships[0]!.label = nasty
-    const layer = busyLayer(board)
-    layer.marks = layer.marks.map((m) => (m.kind === 'text' || m.kind === 'sticky' ? { ...m, text: nasty } : m))
-    layer.links[0]!.label = nasty
-    layer.proposals[0]!.label = nasty
-    const svg = boardToSvg(board, layer, PALETTE)
+    const svg = boardToSvg(board, busyLayer(board), PALETTE)
     expect(svg).not.toContain('<script')
     expect(svg).not.toContain('<img')
     expect(svg).not.toMatch(/[^\P{Cc}\t\n\r]/u)
@@ -229,17 +201,13 @@ describe('boardToSvg', () => {
   })
 
   it('wraps a long unbroken word in linear time', () => {
-    const board = urlShortenerBoard()
+    const board = clone(urlShortenerBoard())
     const layer = busyLayer(board)
-    const long = 'a'.repeat(2000)
-    layer.marks = layer.marks.map((m) => (m.kind === 'text' || m.kind === 'sticky' ? { ...m, text: long } : m))
-    layer.proposals[0]!.summary = long
-    const board2 = clone(board)
-    board2.components[0]!.summary = long.slice(0, 600)
+    board.components[0]!.summary = 'a'.repeat(600)
     const start = performance.now()
-    for (let i = 0; i < 5; i++) boardToSvg(board2, layer, PALETTE)
+    for (let i = 0; i < 5; i++) boardToSvg(board, layer, PALETTE)
     expect(performance.now() - start).toBeLessThan(2500)
-    const doc = parse(boardToSvg(board2, layer, PALETTE))
+    const doc = parse(boardToSvg(board, layer, PALETTE))
     expect(doc.querySelector('parsererror')).toBeNull()
   })
 
@@ -305,7 +273,7 @@ describe('boardToSvg', () => {
     const board = urlShortenerBoard()
     const layer = busyLayer(board)
     const doc = parse(boardToSvg(board, layer, PALETTE))
-    expect(count(doc, '.line[data-ink="yours"]')).toBe(3)
+    expect(count(doc, '.line[data-ink="yours"]')).toBe(1)
     const ghost = doc.querySelector('.ghost')!
     expect(ghost.getAttribute('opacity')).toBe('0.6')
     expect(ghost.getAttribute('stroke')).toBe(PALETTE.line)
@@ -316,7 +284,7 @@ describe('boardToSvg', () => {
     const board = urlShortenerBoard()
     const doc = parse(boardToSvg(board, busyLayer(board), PALETTE))
     for (const g of doc.querySelectorAll('.part, .mark')) expect(g.querySelector(':scope > title')?.textContent, g.getAttribute('class') ?? '').toBeTruthy()
-    expect(doc.querySelector('.mark[data-kind="rect"] > title')?.textContent).toBe('Rectangle')
+    expect(doc.querySelector('.mark[data-kind="ellipse"] > title')?.textContent).toBe('Circle')
   })
 
   it('never gives the picture an infinite or empty frame', () => {
@@ -335,7 +303,10 @@ describe('boardToSvg', () => {
     const [x, y, w, h] = doc.documentElement.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]
     expect(doc.documentElement.getAttribute('width')).toBe(String(w))
     expect(doc.documentElement.getAttribute('height')).toBe(String(h))
-    for (const rect of doc.querySelectorAll('.part > rect, .group > rect, .mark > rect')) {
+    const circle = doc.querySelector('.mark > ellipse')!
+    const at = (name: string) => Number(circle.getAttribute(name))
+    expect(inside({ x: at('cx') - at('rx'), y: at('cy') - at('ry'), width: at('rx') * 2, height: at('ry') * 2 }, { x, y, width: w, height: h })).toBe(true)
+    for (const rect of doc.querySelectorAll('.part > rect, .group > rect')) {
       const rx = Number(rect.getAttribute('x'))
       const ry = Number(rect.getAttribute('y'))
       expect(rx).toBeGreaterThanOrEqual(x)

@@ -94,7 +94,6 @@ export async function everyState(file = SHORTENER) {
     createdAt: AT,
     updatedAt: AT,
   })
-  const links = [{ id: 'link-state01', from: 'web-form', to: 'removed-part', label: 'Broken link', createdAt: AT }]
   const response = (status: Status) => ({ respondsTo: 'feedback-state01', status, text: `The agent ${status} it.`, changed: [] as string[] })
   const answers = [
     { id: id(2), response: response('answered') },
@@ -109,14 +108,12 @@ export async function everyState(file = SHORTENER) {
   }
   const layer = {
     format: 'anatomy-layer',
-    schemaVersion: 2,
+    schemaVersion: 3,
     boardId: board.id,
     positions: {},
     sizes: {},
     notes,
-    links,
     marks: [],
-    proposals: [],
     reconnects: [],
     archive: [],
     answers,
