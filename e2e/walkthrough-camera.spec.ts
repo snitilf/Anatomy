@@ -85,6 +85,48 @@ for (const [name, file] of BOARDS) {
   })
 }
 
+/** With motion on, a focused card that is off screen could cut the glide short, as the map pans to it. */
+test.describe('with motion', () => {
+  test.use({ reducedMotion: 'no-preference' })
+  const FILE = 'src/examples/how-an-llm-works.board.json'
+  const walk = raw(FILE).scenarios[0]!
+
+  /** Zoomed in and panned until no card of the first step is on screen. */
+  async function leave(page: Page) {
+    await wander(page, 'in')
+    await page.mouse.wheel(1500, 1000)
+    await expect(page.locator(`.react-flow__node-card[data-id="${focusOf(raw(FILE), walk.steps[0]!.highlight)[0]}"]`)).not.toBeInViewport()
+    await rested(page)
+  }
+
+  test('a restart from the command menu ends on the first view', async ({ page }) => {
+    await open(page, FILE)
+    const bar = await play(page, walk.title)
+    const first = await rested(page)
+    await page.keyboard.press('ArrowRight')
+    await rested(page)
+    await leave(page)
+    await play(page, walk.title)
+    await expect(bar.getByText(`Step 1 of ${walk.steps.length}`)).toBeVisible()
+    expect(await rested(page)).toEqual(first)
+  })
+
+  test('a step taken from the map, after the reader left, ends where it ends from Next', async ({ page }) => {
+    await open(page, FILE)
+    const bar = await play(page, walk.title)
+    await rested(page)
+    await bar.getByRole('button', { name: 'Next' }).click()
+    const second = await rested(page)
+    await page.keyboard.press('ArrowLeft')
+    await rested(page)
+    await leave(page)
+    await page.locator('[data-map-focus]').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText(`Step 2 of ${walk.steps.length}`)).toBeVisible()
+    expect(await rested(page)).toEqual(second)
+  })
+})
+
 /**
  * The zoom, and where the parts of a step sit against the free part of the map: below the notices, above the bottom
  * controls with the toast slot and above the walkthrough bar. `off` is how far the middle of the parts that show whole

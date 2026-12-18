@@ -11,6 +11,8 @@ const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const LLM = 'src/examples/how-an-llm-works.board.json'
 const SIXTY_WALK = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
 const WORST = 'e2e/fixtures/worst-text.board.json'
+/** Under this zoom cards are tiles with no words of their own, so no step goes below it. */
+const STEP_SMALLEST = 0.49
 
 /** Records every value the map's camera state attribute takes from here on, and when it took it. */
 async function watchCamera(page: Page) {
@@ -84,53 +86,6 @@ const inside = (page: Page, ids: readonly string[]) =>
     )
   }, ids)
 
-/**
- * Which of these parts would show whole in the free area at another viewport, such as the one the camera left: the same
- * check as `inside`, with each card placed by where it is on the board and the zoom and pan of that viewport.
- */
-const insideAt = (page: Page, ids: readonly string[], transform: string) =>
-  page.evaluate(
-    ([ids, transform]: readonly [readonly string[], string]) => {
-      const el = document.querySelector<HTMLElement>('.react-flow')!
-      const map = el.getBoundingClientRect()
-      const [, tx, ty, zoom] = /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([-\d.e]+)\)/.exec(transform)!.map(Number) as [number, number, number, number]
-      const shown = (r: DOMRect) => r.width > 0 && r.height > 0
-      let top = map.top
-      for (const n of document.querySelectorAll('[data-notices] > *')) {
-        const r = n.getBoundingClientRect()
-        if (shown(r) && r.bottom > map.top) top = Math.max(top, r.bottom + 8)
-      }
-      let bottom = map.bottom - 48
-      for (const n of el.querySelectorAll('[role="toolbar"]')) {
-        if (n.closest('.react-flow__viewport')) continue
-        const r = n.getBoundingClientRect()
-        if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
-      }
-      bottom -= 46
-      for (const n of el.querySelectorAll('[role="note"], [data-testid="hidden-detail"]')) {
-        if (n.closest('.react-flow__viewport')) continue
-        const r = n.getBoundingClientRect()
-        if (shown(r) && r.top < map.bottom) bottom = Math.min(bottom, r.top - 8)
-      }
-      const bar = document.querySelector<HTMLElement>('[data-covers-map]')
-      const host = bar?.offsetParent as HTMLElement | null | undefined
-      if (bar && host) bottom = Math.min(bottom, host.getBoundingClientRect().top + host.clientTop + bar.offsetTop - 16)
-      return Object.fromEntries(
-        ids.map((id) => {
-          const node = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)
-          const at = /translate\(([-\d.e]+)px, ([-\d.e]+)px\)/.exec(node?.style.transform ?? '')
-          if (!node || !at) return [id, false]
-          const left = map.left + Number(at[1]) * zoom + tx
-          const up = map.top + Number(at[2]) * zoom + ty
-          const right = left + node.offsetWidth * zoom
-          const down = up + node.offsetHeight * zoom
-          return [id, left >= map.left && right <= map.right && up >= top && down <= bottom]
-        }),
-      )
-    },
-    [ids, transform] as const,
-  )
-
 /** Zooms the map in around its middle with the wheel, the way a reader does, and waits for the view to stand still. */
 async function zoomIn(page: Page, times: number) {
   const map = (await page.locator('.react-flow').boundingBox())!
@@ -159,17 +114,28 @@ const litTiles = (page: Page) =>
       })),
   )
 
-/** Where each group name of the far view sits on the board, by group label. */
-const groupNames = (page: Page) =>
-  page.evaluate(() =>
-    Object.fromEntries(
-      [...document.querySelectorAll<HTMLElement>('[data-far-label]')].map((b) => [b.title, `${b.parentElement!.style.left} ${b.parentElement!.style.top}`]),
-    ),
-  )
-
 const allInside = async (page: Page, board: RawBoard, highlight: readonly string[], where: string) => {
   const found = await inside(page, focusOf(board, highlight))
   for (const [id, ok] of Object.entries(found)) expect(ok, `${id} in view ${where}`).toBe(true)
+}
+
+/** A step's parts all show, unless they cannot at the smallest zoom of a step: then it keeps that zoom and shows some. */
+const framed = async (page: Page, board: RawBoard, highlight: readonly string[], where: string) => {
+  const found = Object.values(await inside(page, focusOf(board, highlight)))
+  if ((await zoomNow(page)) > STEP_SMALLEST + 1e-3) return await allInside(page, board, highlight, where)
+  expect(found.filter(Boolean).length, `parts in view ${where}`).toBeGreaterThan(0)
+}
+
+/** The reader wheels out around the middle of the map until it is in the far view. */
+async function zoomOutToFar(page: Page) {
+  const map = (await page.locator('.react-flow').boundingBox())!
+  await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2)
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 120)
+      return page.locator('[data-far]').count()
+    })
+    .toBe(1)
 }
 
 interface DrawSample {
@@ -239,16 +205,14 @@ test.describe('with motion', () => {
     ['large language model', LLM, 'prompt-to-first-token', undefined],
     ['claude code harness at 1440', CLAUDE, 'fix-a-failing-test', { width: 1440, height: 900 }],
     ['claude code harness at 1024', CLAUDE, 'fix-a-failing-test', { width: 1024, height: 768 }],
-    // In the far view, but every tile is wide enough to carry its own name, so nothing needs a closer look.
     ['agent loop hub at 1024', HUB, 'fix-a-failing-test', { width: 1024, height: 768 }],
   ] as const) {
-    test(`a step moves the camera only when the bar or an edge hides its parts: ${name}`, async ({ page }) => {
+    test(`every step brings its parts into view, in one glide per move: ${name}`, async ({ page }) => {
       if (size) await page.setViewportSize(size)
       const board = raw(file)
       const scenario = board.scenarios.find((s) => s.id === scenarioId)!
       await open(page, file)
       await watchCamera(page)
-      let still = 0
       let moves = 0
       let before = await viewport(page)
       const bar = await play(page, scenario.title)
@@ -259,25 +223,10 @@ test.describe('with motion', () => {
         }
         await expect(bar.getByText(`Step ${index + 1} of ${scenario.steps.length}`)).toBeVisible()
         await settled(page)
-        const ids = focusOf(board, step.highlight)
-        const now = await viewport(page)
-        if (now === before) {
-          still++
-        } else {
-          moves++
-          // It moved, so at the view it left some part of the step was outside the free area the bar leaves.
-          const was = await insideAt(page, ids, before)
-          expect(
-            Object.values(was).some((ok) => !ok),
-            `step ${index + 1} of ${name} moved with every part in view`,
-          ).toBe(true)
-        }
-        await allInside(page, board, step.highlight, `at step ${index + 1} of ${name}`)
+        if ((await viewport(page)) !== before) moves++
+        await framed(page, board, step.highlight, `at step ${index + 1} of ${name}`)
       }
-      // Every glide was one glide per move: no step glided twice or queued a second move.
       expect((await cameraStates(page)).filter((s) => s === 'gliding').length).toBe(moves)
-      // Most steps of a fitted board find their parts already clear of the bar.
-      expect(still, `steps that left the camera still on ${name}`).toBeGreaterThan(0)
     })
   }
 
@@ -337,11 +286,10 @@ test.describe('with motion', () => {
     expect(second).toBe('gliding')
     await expect(bar.getByText('Step 3 of 4')).toBeVisible()
     await settled(page)
-    // One glide served both presses: the second retargeted it, or found its targets in the frame it was already
-    // heading for. Either way the camera never finished one move and then ran another.
+    // One glide served both presses: the camera never finished one move and then ran another.
     const states = await cameraStates(page)
     expect(states.slice(seen)).toEqual(['gliding', 'settled'])
-    await allInside(page, board, scenario.steps[2]!.highlight, 'after the retarget')
+    await framed(page, board, scenario.steps[2]!.highlight, 'after the retarget')
   })
 
   test('a reader who takes over mid-glide stops it, and the next step is judged where the camera is', async ({ page }, info) => {
@@ -413,30 +361,22 @@ test.describe('with motion', () => {
     expect(await viewport(page)).toBe(before)
   })
 
-  for (const [name, file, size, glides] of [
-    // The whole board already shows above the bar: the step that names nothing leaves it there. The sidebar is docked at
-    // 1100 px, so the map is as narrow as it was beside the sidebar at 1024 px, and the board fits by its width.
-    ['large language model', LLM, { width: 1100, height: 768 }, ['settled']],
-    ['refund approval', REFUND, { width: 1100, height: 768 }, ['settled']],
-    // The bottom of the board lies where the bar comes: the step fits the whole board above it, in one glide. At mid width the
-    // map has the whole window, so the fit is bound by height and the board reaches the bar, as it does at 1440.
-    ['refund approval', REFUND, { width: 1024, height: 768 }, ['settled', 'gliding', 'settled']],
-    ['refund approval', REFUND, { width: 1440, height: 900 }, ['settled', 'gliding', 'settled']],
-  ] as const) {
-    test(`a first step that names nothing moves only when the bar hides part of the board: ${name} at ${size.width}x${size.height}`, async ({ page }, info) => {
-      if (size.width === 1100) await page.addInitScript(() => window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 440 })))
+  for (const size of [
+    { width: 1100, height: 768 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`a first step that names nothing shows the whole board above the bar: ${size.width}x${size.height}`, async ({ page }, info) => {
       await page.setViewportSize(size)
-      const board = JSON.parse(readFileSync(file, 'utf8')) as RawBoard & { scenarios: { steps: { caption: string; highlight: string[] }[] }[] }
+      const board = JSON.parse(readFileSync(REFUND, 'utf8')) as RawBoard & { scenarios: { steps: { caption: string; highlight: string[] }[] }[] }
       const [walk, ...rest] = board.scenarios
       const whole = { ...walk!, steps: [{ caption: 'The whole board, end to end.', highlight: [] }, ...walk!.steps] }
       const copy = info.outputPath('whole-first.board.json')
       writeFileSync(copy, JSON.stringify({ ...board, scenarios: [whole, ...rest] }))
       await open(page, copy)
-      await watchCamera(page)
       const bar = await play(page, whole.title)
       await expect(bar.getByText(`Step 1 of ${whole.steps.length}`)).toBeVisible()
       await settled(page)
-      expect(await cameraStates(page)).toEqual(glides)
       await allInside(
         page,
         board,
@@ -524,23 +464,17 @@ test.describe('with motion', () => {
     expect(await label.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
   })
 
-  test("in the far view a followed line still draws, and rests in the far view's solid ink", async ({ page }) => {
-    // The hub board at 1024 opens in the far view, and its steps never move the camera. The window is short, as above.
+  test("a followed line rests in the far view's solid ink when the reader zooms out", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, HUB)
-    await expect(page.locator('[data-far]')).toHaveCount(1)
     const bar = await play(page, 'Fix a failing test')
-    await settled(page)
-    await watchDraw(page, 'loop-to-context')
     await page.keyboard.press('ArrowRight')
     await expect(bar.getByText('Step 2 of 6')).toBeVisible()
+    await settled(page)
     const path = page.locator('.react-flow__edge[data-id="loop-to-context"] path.react-flow__edge-path')
     await expect(path).toHaveAttribute('data-drawn', 'done')
-    const [first] = await drawSamples(page)
-    expect(first, 'the draw ran').toBeDefined()
-    // The far view's solid line does not cover the draw: the pattern that hides the rest of the line shows.
-    expect(first!.dash).not.toBe('none')
-    expect(await path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('none')
+    await zoomOutToFar(page)
+    await expect.poll(() => path.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('none')
   })
 
   test('a line whose kind changes in a new revision keeps the new dash after the step', async ({ page }) => {
@@ -652,44 +586,23 @@ test.describe('with motion', () => {
     })
   }
 
-  for (const [name, width, height, namedBranch, docked] of [
-    ['wide tiles name themselves', 1024, 576, true, undefined],
-    // 1100 px with the sidebar docked at its widest leaves a map of 562 px, about what a 900 px window gave when the sidebar sat beside it.
-    ['narrow tiles are framed until they read', 1100, 700, false, 520],
-  ] as const) {
-    test(`a lit tile never carries both its own name and a tag above it: ${name}`, async ({ page }) => {
-      if (docked) await page.addInitScript((w) => window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: w })), docked)
-      await page.setViewportSize({ width, height })
-      // The worst-text board: every card is wide, so just above the far view's small end its lit tiles name
-      // themselves, and just below that size they are too narrow to. Both windows open in the far view.
-      const board = raw(WORST)
-      const scenario = board.scenarios[0]!
-      await open(page, WORST)
-      await expect(page.locator('[data-far]')).toHaveCount(1)
-      const namesBefore = await groupNames(page)
-      await watchCamera(page)
-      await play(page, scenario.title)
-      await settled(page)
-      const lit = await litTiles(page)
-      for (const tile of lit) {
-        // A tile never says its name twice.
+  test('a lit tile never carries both its own name and a tag above it', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 576 })
+    // The worst-text board: every card is wide, so just inside the far view its lit tiles name themselves, and further
+    // out they are too narrow to.
+    await open(page, WORST)
+    await play(page, raw(WORST).scenarios[0]!.title)
+    await settled(page)
+    await zoomOutToFar(page)
+    for (let out = 0; out < 3; out++) {
+      for (const tile of await litTiles(page)) {
         expect(tile.named && tile.tag, `${tile.id} carries both its name and a tag`).toBe(false)
         expect(tile.named || tile.tag, `${tile.id} says its name some way`).toBe(true)
       }
-      if (namedBranch) {
-        expect(lit.length).toBeGreaterThan(0)
-        // Every lit tile reads already, so the camera stays where it is.
-        expect(await cameraStates(page)).toEqual(['settled'])
-        for (const tile of lit) expect(tile.named, `${tile.id} is wide enough to name itself`).toBe(true)
-        // With no tag up, the group names have nothing new to keep clear of: they stay where they were.
-        expect(await groupNames(page)).toEqual(namesBefore)
-      } else {
-        // Too narrow to name themselves, so the step framed its parts, and each one now reads on its own.
-        expect(await cameraStates(page)).toEqual(['settled', 'gliding', 'settled'])
-        for (const tile of lit) expect(tile.named, `${tile.id} names itself once framed`).toBe(true)
-      }
-    })
-  }
+      await page.mouse.wheel(0, 120)
+      await nextFrame(page)
+    }
+  })
 
   test('a lit tile that names itself still shows its full name on hover, like every other tile', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
@@ -697,6 +610,7 @@ test.describe('with motion', () => {
     await open(page, WORST)
     await play(page, board.scenarios[0]!.title)
     await settled(page)
+    await zoomOutToFar(page)
     const named = (await litTiles(page)).find((t) => t.named && !t.tag)
     expect(named, 'a lit tile that names itself').toBeDefined()
     const node = page.locator(`.react-flow__node[data-id="${named!.id}"]`)
@@ -705,61 +619,40 @@ test.describe('with motion', () => {
     await expect(node.locator('[data-name-tag]')).toBeVisible()
   })
 
-  test('a step zooms in when its parts are too small to carry their names: sixty parts at 1440', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
+  test('a step leaves the far view, and one whose parts cannot all fit keeps the smallest zoom: sixty parts', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 480 })
     const board = raw(SIXTY_WALK)
     const scenario = board.scenarios[0]!
     await open(page, SIXTY_WALK)
     // The whole board opens in the far view, where its tiles are too small to name themselves.
     await expect(page.locator('[data-far]')).toHaveCount(1)
     const bar = await play(page, scenario.title)
-    await settled(page)
-    for (let index = 1; index < scenario.steps.length; index++) {
-      await page.keyboard.press('ArrowRight')
-      await expect(bar.getByText(`Step ${index + 1} of ${scenario.steps.length}`)).toBeVisible()
-      await settled(page)
-      if (index !== 1 && index !== 3) continue
-      // Framing the step leaves the far view, so the camera moved there: every part it names reads as a card.
-      await expect(page.locator('[data-far]'), `far view at step ${index + 1}`).toHaveCount(0)
-      await allInside(page, board, scenario.steps[index]!.highlight, `at step ${index + 1}`)
-    }
-  })
-
-  test('a step brings parts too small to read much closer, even when they stay in the far view', async ({ page }) => {
-    // Sixty parts at 1024: step 2 lights all fifteen Frontend tiles, whose own frame is still in the far view.
-    await page.setViewportSize({ width: 1024, height: 768 })
-    const board = raw(SIXTY_WALK)
-    const scenario = board.scenarios[0]!
-    await open(page, SIXTY_WALK)
-    const whole = await zoomNow(page)
-    const bar = await play(page, scenario.title)
-    await settled(page)
     await page.keyboard.press('ArrowRight')
     await expect(bar.getByText('Step 2 of 4')).toBeVisible()
     await settled(page)
-    // Framing them more than doubles their size on screen, so the step moves, though they stay tiles.
-    expect(await zoomNow(page)).toBeGreaterThan(whole * 2)
-    await allInside(page, board, scenario.steps[1]!.highlight, 'at step 2')
+    await expect(page.locator('[data-far]')).toHaveCount(0)
+    // Fifteen parts: more than fit where names read, so the step shows as many as it can at that zoom.
+    expect(await zoomNow(page)).toBeCloseTo(STEP_SMALLEST, 3)
+    const ids = focusOf(board, scenario.steps[1]!.highlight)
+    const whole = Object.values(await inside(page, ids)).filter(Boolean).length
+    expect(whole).toBeGreaterThan(1)
+    expect(whole).toBeLessThan(ids.length)
   })
 
   test('a lit tile of a sixty-part board keeps its tag in the far view', async ({ page }) => {
     const board = raw(SIXTY_WALK)
-    const scenario = board.scenarios[0]!
     await open(page, SIXTY_WALK)
-    const bar = await play(page, scenario.title)
-    // Step 3 lights two parts at opposite ends of the board, so its frame stays in the far view.
+    const bar = await play(page, board.scenarios[0]!.title)
+    // Step 3 lights two parts at opposite ends of the board.
     for (let i = 0; i < 2; i++) {
       await page.keyboard.press('ArrowRight')
       await expect(bar.getByText(`Step ${i + 2} of 4`)).toBeVisible()
     }
     await settled(page)
-    await expect(page.locator('[data-far]')).toHaveCount(1)
-    const lit = await litTiles(page)
-    expect(lit.length).toBeGreaterThan(0)
-    for (const tile of lit) {
-      expect(tile.named, `${tile.id} is too small to name itself`).toBe(false)
-      expect(tile.tag, `${tile.id} carries the tag`).toBe(true)
-    }
+    await zoomOutToFar(page)
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 120)
+    await expect.poll(async () => (await litTiles(page)).filter((t) => !t.named && t.tag).length).toBeGreaterThan(0)
+    for (const tile of await litTiles(page)) expect(tile.named !== tile.tag, `${tile.id} says its name once`).toBe(true)
   })
 
   for (const height of [520, 576]) {
@@ -844,6 +737,7 @@ test.describe('a tile in the far view', () => {
 
     const bar = await play(page, 'Fix a failing test')
     await settled(page)
+    await zoomOutToFar(page)
     const lit = tile(page, 'highlighted').first()
     await expect(lit).toBeVisible()
     await expect(lit).toHaveCSS('background-color', coral)
@@ -860,6 +754,7 @@ test.describe('a tile in the far view', () => {
     // Play again with the tile still selected: where the step lights it, the path wins.
     await play(page, 'Fix a failing test')
     await settled(page)
+    await zoomOutToFar(page)
     const both = page.locator(`.react-flow__node-card[data-id="${id}"] [data-card][data-highlighted][data-selected]`)
     await expect(both).toHaveCount(1)
     await expect(both).toHaveCSS('background-color', coral)
