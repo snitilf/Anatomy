@@ -7,7 +7,6 @@ import { spotlight } from './emphasis'
 import { farLabelScale, nameLines } from './far'
 import { YOURS_DASH, YOURS_FAR_DASH } from './kinds'
 import { farNames, isMixed, placeCounts, tagRect, type FarName } from './farLabels'
-import { farMark } from './startMarks'
 import { declutterTags } from './tagDeclutter'
 import { clampTip, TIP_SETTLE } from './useTipClamp'
 import styles from './FarLayer.module.css'
@@ -25,14 +24,6 @@ export interface FarLit {
   label: string
   /** Lit by a walkthrough step and not selected. Such a tile shows no tag while it is wide enough to carry its own name. */
   step: boolean
-}
-
-/** A tile where a walkthrough starts, with the walkthroughs by title, and whether the tile is filled with the accent. */
-export interface FarStart {
-  id: string
-  rect: Rect
-  titles: readonly string[]
-  lit: boolean
 }
 
 /** How far a press may travel and still count as a click, in screen pixels. Past it, the map was being dragged. */
@@ -57,7 +48,6 @@ export const FarLayer = memo(function FarLayer({
   groups,
   bundles,
   tiles,
-  starts,
   lit,
   selected,
   selectedEnds,
@@ -69,8 +59,6 @@ export const FarLayer = memo(function FarLayer({
   bundles: readonly Bundle[]
   /** Every card, which a count keeps off. */
   tiles: readonly Rect[]
-  /** The tiles where a walkthrough starts. Each draws a small mark inside it, clear of the names of the groups. */
-  starts: readonly FarStart[]
   /** The tiles whose name tag stays up. The names of the groups keep clear of the tags that show. */
   lit: readonly FarLit[]
   /** The key of the selected bundle. */
@@ -97,18 +85,9 @@ export const FarLayer = memo(function FarLayer({
     const tags = lit.flatMap((t, i) => (tagged[i] === '1' ? [tagRect(t.rect, t.label, scale)] : []))
     return farNames(groups, [...tiles, ...tags], frame, scale, bundles)
   }, [groups, tiles, lit, tagged, bundles, scale])
-  // The names on the map, which the counts and the marks keep clear of. A name left off the map takes no room.
+  // The names on the map, which the counts keep clear of. A name left off the map takes no room.
   const shownNames = useMemo(() => [...names.values()].filter((n) => !n.hidden).map((n) => n.rect), [names])
   const placed = useMemo(() => placeCounts(bundles, [...tiles, ...shownNames], scale), [bundles, tiles, scale, shownNames])
-  // The marks of the start tiles: inside the tile, clear of the names. A tile too low for one is left without.
-  const marks = useMemo(
-    () =>
-      starts.flatMap((t) => {
-        const mark = farMark(t.rect, scale, shownNames)
-        return mark ? [{ ...t, box: mark.box }] : []
-      }),
-    [starts, shownNames, scale],
-  )
   // Heads that would pile into a ladder at a block's edge are dropped. This follows the quantized scale, so it runs on a
   // threshold crossing and never per frame.
   const heads = useMemo(() => visibleArrows(bundles, scale), [bundles, scale])
@@ -274,21 +253,6 @@ export const FarLayer = memo(function FarLayer({
             </div>
           )
         })}
-        {marks.map((m) => (
-          <span
-            key={m.id}
-            className={styles.start}
-            data-flow-start=""
-            data-for={m.id}
-            data-lit={m.lit || undefined}
-            aria-hidden="true"
-            style={{ left: m.box.x, top: m.box.y, width: m.box.width, height: m.box.height, borderWidth: scale }}
-          >
-            <svg viewBox="0 0 16 16" width="100%" height="100%">
-              <path d="M6.3 4.9 L11.2 8 L6.3 11.1 Z" />
-            </svg>
-          </span>
-        ))}
         {bundles.map((b) => {
           const at = placed.get(b.id)
           const mine = b.mine || undefined

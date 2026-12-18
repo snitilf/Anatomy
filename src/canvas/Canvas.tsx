@@ -19,7 +19,6 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { buildSteps } from './slices'
 import { sameRects, solve } from './solve'
 import { currentStep } from '../scenarios/step'
-import { walkthroughStartsOf } from '../scenarios/starts'
 import { toast } from 'sonner'
 import { deletedToast } from '../notes/undoToast'
 import { useShallow } from 'zustand/react/shallow'
@@ -87,7 +86,7 @@ import { bundleGroups, linesOf } from './bundles'
 import { useRouteBox } from './useRouteBox'
 import { sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
-import { FarLayer, type FarGroup, type FarLit, type FarStart } from './FarLayer'
+import { FarLayer, type FarGroup, type FarLit } from './FarLayer'
 import { CardNode, GhostNode } from './CardNode'
 import { NO_MARKS, revisionMarkers } from './revisionMarkers'
 import styles from './Canvas.module.css'
@@ -1079,20 +1078,9 @@ export function Canvas() {
     [far, board, geometryNow],
   )
   const farTiles = useMemo<Rect[]>(() => (far && rectsNow ? Object.values(rectsNow) : []), [far, rectsNow])
-  // The tiles where a walkthrough starts. A tile filled with the accent (the selected part, or one lit by a walkthrough step) draws its mark in the color on the accent.
   const selectedPart = selection?.type === 'component' ? selection.id : undefined
   // What the step lights: the parts it names and both ends of the connections it follows. The far layer and the card lighting agree on it.
   const stepParts = step?.lit
-  const farStarts = useMemo<FarStart[]>(
-    () =>
-      far && board && rectsNow
-        ? [...walkthroughStartsOf(board)].flatMap(([id, titles]) => {
-            const rect = rectsNow[id]
-            return rect ? [{ id, rect, titles, lit: id === selectedPart || stepParts?.has(id) === true }] : []
-          })
-        : [],
-    [far, board, rectsNow, selectedPart, stepParts],
-  )
   // The tiles whose name tag stays up in the far view: the selected part or proposed part, and every part a walkthrough step lights.
   const selectedProposal = selection?.type === 'proposal' ? selection.id : undefined
   const farLit = useMemo<FarLit[]>(
@@ -1771,7 +1759,6 @@ export function Canvas() {
               groups={farGroups}
               bundles={bundles}
               tiles={farTiles}
-              starts={farStarts}
               lit={farLit}
               selected={selection?.type === 'bundle' ? selection.id : undefined}
               selectedEnds={selectedEnds}
