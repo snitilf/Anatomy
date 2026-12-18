@@ -161,7 +161,8 @@
 .partValue {
   min-width: 0;
   max-width: 100%;
-  margin-left: calc(var(--space-2) * -1);
+  /* The button's own padding and transparent border, so its text starts where the other values start. */
+  margin-left: calc((var(--space-2) + 1px) * -1);
   color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
