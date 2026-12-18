@@ -413,7 +413,7 @@ describe('folder mode', () => {
 const watchedLine = (text: string) => (_: string, el: Element | null) => el?.hasAttribute('data-watching') === true && el.textContent === text
 
 describe('the watched file', () => {
-  it('says which file it watches while the folder has no board, and in the sidebar once the board opens', async () => {
+  it('says which file it watches while the folder has no board, and names only the folder by the title once the board opens', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const folder = repo({})
@@ -423,7 +423,8 @@ describe('the watched file', () => {
       await folder.write(FILES.board, refundRaw)
       await act(() => vi.advanceTimersByTimeAsync(4100))
       expect(await opened()).toBeInTheDocument()
-      expect(panel().getByText(watchedLine('Watching shop/.anatomy/board.json'))).toBeInTheDocument()
+      expect(panel().queryByText(/^Watching /)).toBeNull()
+      expect(boardMenu()).toHaveAttribute('aria-description', 'From shop')
     } finally {
       vi.useRealTimers()
     }

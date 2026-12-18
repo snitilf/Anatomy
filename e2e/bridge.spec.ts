@@ -288,7 +288,7 @@ test.describe('notes from a safety copy', () => {
     // The command opens the second checkout with a launch ticket in a new tab, as `anatomy` in its folder does.
     const tab = await context.newPage()
     await tab.goto(`${origin}/#open=${await ticketStore(home).issue(second)}`)
-    await expect(tab.getByRole('complementary')).toContainText(`Watching ${basename(second)}/.anatomy/board.json`)
+    await expect(tab.locator('[data-board-menu]')).toHaveAttribute('aria-description', `From ${basename(second)}`)
     await expect(notice(tab)).toHaveText(new RegExp(`Notes for this board exist in another folder: ${escape(await realpath(main))}\\.`))
     await notice(tab).getByRole('button', { name: 'Copy them here' }).click()
     await expect.poll(() => diskText(join(second, '.anatomy', 'layer.json'))).toContain('FOXTROT in the main checkout')

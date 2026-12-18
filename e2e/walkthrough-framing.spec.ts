@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { focusOf, open, openStandInFolder, play, raw, type RawBoard, showSidebar } from './helpers.ts'
+import { focusOf, open, openStandInFolder, play, raw, type RawBoard } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -326,19 +326,14 @@ test.describe('the first example', () => {
   })
 })
 
-/** Opens a stand-in folder with this name, with a board in it or none. */
-async function openLongFolder(page: Page, name: string, board?: string) {
-  await page.addInitScript(
-    ([folder, text]) => {
-      const files = text === null ? {} : { 'board.json': { text, lastModified: 1 } }
-      if (localStorage.getItem('anatomy:test-folder') === null)
-        localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: folder, files, remembered: false }))
-    },
-    [name, board ?? null] as const,
-  )
+/** Opens a stand-in folder with this name and no board in it. */
+async function openEmptyFolder(page: Page, name: string) {
+  await page.addInitScript((folder) => {
+    if (localStorage.getItem('anatomy:test-folder') === null)
+      localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: folder, files: {}, remembered: false }))
+  }, name)
   await page.goto('/')
-  if (board) await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  else await expect(page.getByRole('heading', { name: `${name} has no board yet.` })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `${name} has no board yet.` })).toBeVisible()
 }
 
 /** The watched line is one 16 px line: the folder name gives way, and the file shows whole at its end. */
@@ -384,12 +379,12 @@ async function expectOneLine(line: Locator, folder: string) {
 }
 
 test.describe('the watched folder', () => {
-  test('a board from a folder says quietly which file is watched', async ({ page }) => {
+  test('a folder with no board yet says quietly which file is watched', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await openStandInFolder(page, REFUND)
-    const line = page.getByRole('complementary', { name: 'Sidebar' }).getByText('Watching project/.anatomy/board.json', { exact: true })
+    await openEmptyFolder(page, 'project')
+    const line = page.getByRole('main').getByText('Watching project/.anatomy/board.json', { exact: true })
     await expect(line).toBeVisible()
-    // Quiet: the size of the meta line above it and the third ink, never the accent. Tokens resolve the way the line's color does.
+    // Quiet: the small size and the third ink, never the accent. Tokens resolve the way the line's color does.
     const look = await line.evaluate((el) => {
       const resolve = (token: string) => {
         const probe = document.createElement('span')
@@ -407,27 +402,25 @@ test.describe('the watched folder', () => {
     expect(look.color).not.toBe(look.accent)
   })
 
+  test('beside an open board the sidebar says nothing about watching', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openStandInFolder(page, REFUND)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await expect(sidebar.getByRole('region', { name: 'Parts' })).toBeVisible()
+    await expect(page.getByText(/^Watching /)).toHaveCount(0)
+  })
+
   const LONG = 'quarterly-planning-and-forecasting-service-for-the-northwind-group'
 
   for (const size of [
     { width: 1440, height: 900 },
     { width: 1024, height: 768 },
-  ]) {
-    test(`at ${size.width} wide a long folder name keeps the line to one line, cut in the name, never the file`, async ({ page }) => {
-      await page.setViewportSize(size)
-      await openLongFolder(page, LONG, readFileSync(REFUND, 'utf8'))
-      await showSidebar(page)
-      await expectOneLine(page.locator('[data-watching]').first(), LONG)
-    })
-  }
-
-  for (const size of [
-    { width: 640, height: 480 },
     { width: 720, height: 450 },
+    { width: 640, height: 480 },
   ]) {
-    test(`at ${size.width} wide a folder with a long name and no board keeps the line to one line`, async ({ page }) => {
+    test(`at ${size.width} wide a folder with a long name and no board keeps the line to one line, cut in the name, never the file`, async ({ page }) => {
       await page.setViewportSize(size)
-      await openLongFolder(page, LONG)
+      await openEmptyFolder(page, LONG)
       await expectOneLine(page.getByRole('main').locator('[data-watching]'), LONG)
     })
   }
@@ -437,16 +430,6 @@ test.describe('the watched folder', () => {
     await openStandInFolder(page, REFUND)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview').locator('p').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
-  })
-
-  test('a folder with no board yet says it watches for the file', async ({ page }) => {
-    await page.addInitScript(() => {
-      if (localStorage.getItem('anatomy:test-folder') === null)
-        localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
-    })
-    await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'project has no board yet.' })).toBeVisible()
-    await expect(page.getByRole('main').getByText('Watching project/.anatomy/board.json', { exact: true })).toBeVisible()
   })
 
   test('a board opened as a file says nothing about watching', async ({ page }) => {
