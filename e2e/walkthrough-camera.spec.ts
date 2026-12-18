@@ -3,6 +3,7 @@
  * where the reader left the map, and closing gives focus back without a ring for a pointer.
  */
 import type { Page } from '@playwright/test'
+import { writeFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
 import { focusOf, nextFrame, open, play, raw, showSidebar, viewport } from './helpers.ts'
 
@@ -98,6 +99,30 @@ test.describe('with motion', () => {
     await expect(page.locator(`.react-flow__node-card[data-id="${focusOf(raw(FILE), walk.steps[0]!.highlight)[0]}"]`)).not.toBeInViewport()
     await rested(page)
   }
+
+  // The camera pulls back on its way to parts far off. A change of level there renders the whole map in mid glide.
+  test('a glide between close views keeps the level of detail it starts and ends at', async ({ page }, info) => {
+    const forty = raw('e2e/fixtures/forty-parts.board.json')
+    const steps = ['r-0', 'r-20', 'r-38', 'r-0'].map((id, i) => ({ caption: `Step ${i + 1}.`, highlight: [id] }))
+    const file = info.outputPath('forty-parts-walk.board.json')
+    writeFileSync(file, JSON.stringify({ ...forty, scenarios: [{ id: 'across', title: 'Across the board', steps }] }))
+    await open(page, file)
+    const bar = await play(page, 'Across the board')
+    await rested(page)
+    const level = page.locator('[data-detail]')
+    await expect(level).toHaveAttribute('data-detail', 'title')
+    await level.evaluate((el) => {
+      const seen: string[] = []
+      ;(window as unknown as { __levels: string[] }).__levels = seen
+      new MutationObserver(() => seen.push(el.getAttribute('data-detail') ?? '')).observe(el, { attributes: true, attributeFilter: ['data-detail'] })
+    })
+    for (let step = 2; step <= steps.length; step++) {
+      await page.keyboard.press('ArrowRight')
+      await expect(bar.getByText(`Step ${step} of ${steps.length}`)).toBeVisible()
+      await rested(page)
+    }
+    expect(await page.evaluate(() => (window as unknown as { __levels: string[] }).__levels)).toEqual([])
+  })
 
   test('a restart from the command menu ends on the first view', async ({ page }) => {
     await open(page, FILE)
