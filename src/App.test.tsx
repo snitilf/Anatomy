@@ -62,9 +62,7 @@ describe('App', () => {
     await screen.findByTestId('inspector')
     const panel = within(screen.getByTestId('inspector'))
     expect(panel.getByRole('heading', { name: 'How the Claude Code harness works' })).toBeInTheDocument()
-    // The facts are label and value rows, and the board is a navigator: its parts by group, then its scope.
-    expect(panel.getByText('Revision')).toBeInTheDocument()
-    expect(panel.getByText('Not sent yet')).toBeInTheDocument()
+    // The board is a navigator: its parts by group, then its scope.
     expect(panel.getByRole('region', { name: 'Parts' })).toBeInTheDocument()
     expect(panel.getByText('Covers')).toBeInTheDocument()
     expect(panel.queryByText('Open items')).not.toBeInTheDocument()

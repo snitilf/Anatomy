@@ -11,8 +11,11 @@ import {
   freeWidth,
   LEGIBLE_ZOOM,
   MAX_ZOOM,
+  partsOffScreen,
+  revealFrame,
   SELECT_ROOM,
   PAN_MARGIN,
+  stepFrame,
   stepZoom,
   uncoveredMiddle,
   shiftBesideDrawer,
@@ -353,6 +356,49 @@ describe('one free area for both cameras', () => {
     const map = { width: 1000, height: 800, top: 0, bottom: 20 }
     const card = { x: 400, y: 900, width: 200, height: 100 }
     expect(viewportFor({ x: 0, y: 0, zoom: 1 }, map, card)!.y + card.y + card.height).toBe(800 - SELECT_ROOM)
+  })
+})
+
+describe('the parts of a step that are off the screen', () => {
+  const map = { width: 1000, height: 600, top: 40, bottom: 100, right: 200 }
+  const at = { x: 0, y: 0, zoom: 1 }
+  const card = (x: number, y: number) => ({ x, y, width: 100, height: 60 })
+
+  it.each([
+    ['left of the map', card(-60, 200)],
+    ['right of the open drawer', card(760, 200)],
+    ['under a notice', card(100, 0)],
+    ['under the map', card(100, 580)],
+  ])('counts a part whose middle is %s', (_, part) => {
+    expect(partsOffScreen([part], at, map)).toEqual([part])
+  })
+
+  it('leaves out a part that is half cut off or better', () => {
+    expect(partsOffScreen([card(-50, 200), card(750, 10)], at, map)).toEqual([])
+  })
+
+  it('counts a part under an overlay, and not one beside it', () => {
+    const bar = { left: 200, top: 480, right: 600, bottom: 560 }
+    const under = card(300, 490)
+    const beside = card(650, 490)
+    expect(partsOffScreen([under, beside], at, map, [bar])).toEqual([under])
+  })
+
+  it('reads the zoom and the pan', () => {
+    const part = card(1000, 200)
+    expect(partsOffScreen([part], at, map)).toEqual([part])
+    expect(partsOffScreen([part], { x: 0, y: 0, zoom: 0.5 }, map)).toEqual([])
+    expect(partsOffScreen([part], { x: -500, y: 0, zoom: 1 }, map)).toEqual([])
+  })
+
+  it('brings back the step as it was framed when that shows all of it', () => {
+    const parts = [card(0, 0), card(300, 0)]
+    expect(revealFrame(parts, [parts[1]!], map)).toEqual(stepFrame(parts, map))
+  })
+
+  it('goes to the missing parts at the smallest zoom of a step when the whole step cannot fit', () => {
+    const parts = [card(0, 0), card(9000, 0)]
+    expect(revealFrame(parts, [parts[1]!], map)).toMatchObject({ box: parts[1], minZoom: FAR_EXIT, maxZoom: FAR_EXIT })
   })
 })
 

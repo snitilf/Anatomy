@@ -40,6 +40,16 @@
   overflow-wrap: anywhere;
 }
 
+/* How many parts of the step are off the screen. It sits on the bar's top edge and takes no one's place, so nothing
+ * moves when it comes or goes: its upper half is in the room the camera keeps above the bar. */
+.bar .more {
+  position: absolute;
+  top: 0;
+  right: var(--space-3);
+  translate: 0 -50%;
+  color: var(--fg-2);
+}
+
 .controls {
   display: flex;
   align-items: center;

@@ -78,8 +78,6 @@ export interface WorkspaceApi {
   /** Saves a board that this browser keeps, with its notes, as a file. */
   downloadSaved: (id: string) => void
   exportNow: () => void
-  /** Saves the map as an SVG picture. */
-  exportSvg: () => void
   /** Writes the failed save again. True when a write ran and was confirmed. */
   retrySave: () => Promise<boolean>
 }
@@ -108,7 +106,6 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   confirmDelete: nothing,
   downloadSaved: nothing,
   exportNow: nothing,
-  exportSvg: nothing,
   retrySave: async () => false,
 })
 

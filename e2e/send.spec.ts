@@ -172,9 +172,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   )
 
   // The poll picks it up, and the agent's line now has the new end.
-  await expect(page.getByRole('complementary').getByText('Revision', { exact: true }).locator('xpath=following-sibling::dd')).toHaveText('2', {
-    timeout: 15_000,
-  })
+  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText('Revision 2:', { timeout: 15_000 })
   await expect(page.locator(`[data-label][data-edge="${line.id}"]`)).toHaveAttribute('data-ends', `${line.ends[0]} ${other.id}`)
 
   // Nothing in the panel moved when the review became available.

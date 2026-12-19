@@ -324,3 +324,27 @@ test.describe('the panel scroll across revisions', () => {
     expect(afterSave, 'after Save').toBeGreaterThan(0)
   })
 })
+
+test.describe('the drawer as it slides in', () => {
+  // 1211 pixels wide at 125% browser zoom.
+  test.use({ viewport: { width: 969, height: 640 } })
+
+  test('a click on its button scrolls nothing sideways, so no text is cut off', async ({ page }) => {
+    await open(page, 'e2e/fixtures/refund-approval.board.json')
+    await page.evaluate(() => {
+      document.addEventListener(
+        'scroll',
+        (e) => {
+          const el = e.target
+          if (el instanceof HTMLElement && el.scrollLeft !== 0) document.body.dataset.sideways = String(el.scrollLeft)
+        },
+        true,
+      )
+    })
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await expect(sidebar.getByRole('heading', { level: 2 })).toBeFocused()
+    await expect.poll(async () => Math.round((await sidebar.boundingBox())!.x + (await sidebar.boundingBox())!.width)).toBe(969)
+    await expect(page.locator('body')).not.toHaveAttribute('data-sideways')
+  })
+})

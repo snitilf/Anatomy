@@ -38,7 +38,8 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
-  overflow: hidden;
+  /* Clip, not hidden: a hidden box still scrolls when focus goes to the drawer while it slides in from past the edge. */
+  overflow: clip;
   background: var(--bg);
 }
 

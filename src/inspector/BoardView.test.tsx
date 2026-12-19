@@ -86,22 +86,21 @@ describe('the board view as a navigator', () => {
     expect(store.store.getState().selection).toEqual({ type: 'component', id: first.id })
   })
 
-  it('shows the title, the facts and the outline on the map', () => {
+  it('shows the title and the outline on the map, and no facts about the board file or the last send', () => {
     const board = refundBoard()
     mount(board)
     expect(screen.getByRole('heading', { name: board.title })).toBeInTheDocument()
-    expect(screen.getByText('Revision')).toBeInTheDocument()
-    expect(screen.getByText('Not sent yet')).toBeInTheDocument()
     expect(outline()).not.toBeNull()
+    expect(screen.queryByRole('term')).toBeNull()
+    expect(screen.queryByText(/^(Revision|Last sent|Not sent yet|Watching )/)).toBeNull()
   })
 
-  it('hides the drawn title, the facts and the outline on the Overview, which shows them itself', () => {
+  it('hides the drawn title and the outline on the Overview, which shows them itself', () => {
     const board = refundBoard()
     mount(board)
     act(() => ui.setViewState('overview'))
     // The title stays for screen readers and for focus, but it is not drawn.
     expect(screen.getByRole('heading', { name: board.title }).closest('.sr-only')).not.toBeNull()
-    expect(screen.queryByText('Revision')).toBeNull()
     expect(outline()).toBeNull()
   })
 

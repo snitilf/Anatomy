@@ -325,7 +325,7 @@
       "id": "canvas",
       "label": "Map",
       "summary": "Draws each part as a card and each connection as a line that routes around the cards. You can pan, zoom, drag, resize, and draw on it.",
-      "explanation": "Cards flow from left to right along the connections. A card you move keeps its place, and a drop pushes the cards it covers aside. You can reach every card with the keyboard, and a screen reader hears its summary and how many connections it has.\n\nHow a line is drawn says what it carries. Solid lines call, trigger, or send data. Dashed lines store or read data. Dotted lines depend on something or are not known. The **Line key** button next to the zoom bar lists them.\n\nThe map shows less as you zoom out: full cards at 75% and up, titles only down to 45%, and below that the far view. There the groups are named blocks, and the lines bundle into one line for each pair of groups.\n\nA pen and a circle draw on top of the map, to point at things for your agent. The tool bar is not shown while a walkthrough plays. **Save as SVG** in the command menu saves the map as a picture file.\n\nA walkthrough plays on the map, one step at a time. Each step lights its parts and lines and dims the rest. When a step names parts that are off screen, the camera glides to them and keeps them clear of notices and controls. When they are on screen, the camera stays still. Press **Esc** to stop, and the camera glides back to the whole board.",
+      "explanation": "Cards flow from left to right along the connections. A card you move keeps its place, and a drop pushes the cards it covers aside. You can reach every card with the keyboard, and a screen reader hears its summary and how many connections it has.\n\nHow a line is drawn says what it carries. Solid lines call, trigger, or send data. Dashed lines store or read data. Dotted lines depend on something or are not known. The **Line key** button next to the zoom bar lists them.\n\nThe map shows less as you zoom out: full cards at 75% and up, titles only down to 45%, and below that the far view. There the groups are named blocks, and the lines bundle into one line for each pair of groups.\n\nA pen and a circle draw on top of the map, to point at things for your agent. The tool bar is not shown while a walkthrough plays.\n\nA walkthrough plays on the map, one step at a time. Each step lights its parts and lines and dims the rest. When a step names parts that are off screen, the camera glides to them and keeps them clear of notices and controls. When they are on screen, the camera stays still. Press **Esc** to stop, and the camera glides back to the whole board.",
       "group": "reading",
       "inputs": [
         "Cards and lines",
@@ -362,10 +362,6 @@
           {
             "label": "The whiteboard tools",
             "path": "src/whiteboard/tools.ts"
-          },
-          {
-            "label": "The SVG picture",
-            "path": "src/export/boardSvg.ts"
           },
           {
             "label": "The walkthrough bar",

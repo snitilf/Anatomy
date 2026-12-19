@@ -39,6 +39,8 @@ export interface UiState {
   tool: Tool
   /** Space is held: the map pans from anywhere, whatever the tool. */
   spaceHand: boolean
+  /** How many parts of the walkthrough step are off the screen, and how to bring them into view. The map sets it. */
+  offScreen?: { count: number; show(): void } | undefined
 }
 
 export const SIDEBAR = { width: 320, min: 280, max: 520 } as const
@@ -109,6 +111,7 @@ export interface UiApi {
   askComposer(draft?: { kind: Note['kind'] }): void
   setTool(tool: Tool): void
   setSpaceHand(held: boolean): void
+  setOffScreen(offScreen: UiState['offScreen']): void
 }
 
 export function createUi(): UiApi {
@@ -167,6 +170,7 @@ export function createUi(): UiApi {
     askComposer: (draft) => store.setState((s) => ({ composer: s.composer + 1, composerDraft: draft })),
     setTool: (tool) => store.setState({ tool }),
     setSpaceHand: (spaceHand) => store.setState({ spaceHand }),
+    setOffScreen: (offScreen) => store.setState({ offScreen }),
   }
 }
 

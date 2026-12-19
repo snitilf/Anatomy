@@ -12,7 +12,6 @@ import {
   Circle,
   Copy,
   Download,
-  FileImage,
   Hand,
   Home,
   Inbox,
@@ -321,15 +320,6 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['export', 'save'],
     visible: hasBoard,
     run: (c) => c.workspace.exportNow(),
-  },
-  {
-    id: 'download.svg',
-    group: 'Board',
-    label: 'Save as SVG',
-    icon: FileImage,
-    keywords: ['export', 'image', 'picture', 'vector', 'download'],
-    visible: hasBoard,
-    run: (c) => c.workspace.exportSvg(),
   },
   {
     id: 'start',

@@ -93,14 +93,6 @@
   line-clamp: unset;
 }
 
-.head .props {
-  margin-top: var(--space-2);
-}
-
-.watching {
-  margin-top: var(--space-1);
-}
-
 .source {
   display: inline-flex;
   align-items: center;
