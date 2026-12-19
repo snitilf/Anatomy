@@ -562,13 +562,6 @@ ul.bleed {
   box-shadow: var(--ring);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-}
-
 .notice {
   display: flex;
   align-items: flex-start;
@@ -628,13 +621,6 @@ ul.bleed {
 /* An answer inside a group needs no indent. */
 .flush {
   --indent: 0px;
-}
-
-/* A one-line field in a row's value column. */
-.inline {
-  display: block;
-  flex: 1;
-  min-width: 0;
 }
 
 /* A route may take two lines before a name is cut, where the panel has the room. */

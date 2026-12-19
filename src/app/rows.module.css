@@ -93,15 +93,8 @@
   margin-left: 0;
 }
 
-/* The trailing slot, held empty on a row whose list shows arrows elsewhere (`go`), so the row's own figure ends
- * on the same edge as theirs. */
-.end {
-  flex: none;
-  width: 12px;
-}
-
 /* A row whose text may wrap (`wrap`): the text keeps a one-line row's air above and below it, a figure shares the
- * first line's baseline, and the glyph, the arrow, and an empty trailing slot sit on that first line, not on the
+ * first line's baseline, and the glyph and the arrow sit on that first line, not on the
  * middle of the block. */
 .wrap {
   align-items: first baseline;
@@ -114,11 +107,8 @@
   line-height: var(--leading-sm);
 }
 
-.wrap > :is(.icon, .go, .end) {
-  align-self: flex-start;
-}
-
 .wrap > :is(.icon, .go) {
+  align-self: flex-start;
   margin-top: calc((var(--leading-md) - var(--glyph)) / 2);
 }
 
