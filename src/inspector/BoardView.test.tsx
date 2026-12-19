@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore, type AppStoreApi } from '../app/store'
 import { useUiApi, type UiApi } from '../app/ui'
 import { partGroups } from '../overview/model'
-import { LESSON_IDS } from '../lessons/catalog'
 import { allBoards, refundBoard } from '../layer/testBoards'
 import { Shellless } from '../test/Shellless'
 import { BoardView } from './BoardView'
@@ -49,7 +48,7 @@ describe('the board view as a navigator', () => {
     const board = refundBoard()
     const store = mount(board)
     const layer = store.store.getState().layer!
-    const expected = partGroups(board, layer, new Set(LESSON_IDS))
+    const expected = partGroups(board, layer)
     const groups = [...outline()!.querySelectorAll<HTMLElement>('[class*="outlineGroup"]')]
     expect(groups).toHaveLength(expected.length)
     groups.forEach((el, i) => {
@@ -87,39 +86,21 @@ describe('the board view as a navigator', () => {
     expect(store.store.getState().selection).toEqual({ type: 'component', id: first.id })
   })
 
-  it('puts the parts the user added under New parts, with no hue', () => {
-    const board = refundBoard()
-    const store = mount(board)
-    act(() => {
-      store.dispatch({
-        type: 'proposalAdded',
-        proposal: { id: 'part-abcdef', label: 'My idea', summary: '', x: 0, y: 0, width: 200, height: 96, createdAt: '2026-11-27T00:00:00.000Z' },
-      })
-    })
-    const mine = outline()!.querySelector<HTMLElement>('[data-yours]')!
-    expect(within(mine).getByText('New parts')).toBeInTheDocument()
-    expect(within(mine).getByRole('button', { name: /My idea/ })).toBeInTheDocument()
-    const marker = mine.querySelector<HTMLElement>('[data-group-marker]')!
-    expect(marker.dataset.form).toBe('yours')
-    expect(marker.dataset.hue).toBeUndefined()
-  })
-
-  it('shows the title, the facts and the outline on the map', () => {
+  it('shows the title and the outline on the map, and no facts about the board file or the last send', () => {
     const board = refundBoard()
     mount(board)
     expect(screen.getByRole('heading', { name: board.title })).toBeInTheDocument()
-    expect(screen.getByText('Revision')).toBeInTheDocument()
-    expect(screen.getByText('Not sent yet')).toBeInTheDocument()
     expect(outline()).not.toBeNull()
+    expect(screen.queryByRole('term')).toBeNull()
+    expect(screen.queryByText(/^(Revision|Last sent|Not sent yet|Watching )/)).toBeNull()
   })
 
-  it('hides the drawn title, the facts and the outline on the Overview, which shows them itself', () => {
+  it('hides the drawn title and the outline on the Overview, which shows them itself', () => {
     const board = refundBoard()
     mount(board)
     act(() => ui.setViewState('overview'))
     // The title stays for screen readers and for focus, but it is not drawn.
     expect(screen.getByRole('heading', { name: board.title }).closest('.sr-only')).not.toBeNull()
-    expect(screen.queryByText('Revision')).toBeNull()
     expect(outline()).toBeNull()
   })
 
@@ -180,7 +161,7 @@ describe('the board view as a navigator', () => {
 
   describe('Yours and the marks that Send leaves out', () => {
     const now = new Date('2026-11-28T10:00:00.000Z')
-    const loose = (id: string): Mark => ({ id, createdAt: now.toISOString(), kind: 'rect', x: -9000, y: -9000, width: 20, height: 20 })
+    const loose = (id: string): Mark => ({ id, createdAt: now.toISOString(), kind: 'ellipse', x: -9000, y: -9000, width: 20, height: 20 })
     const addNote = (store: AppStoreApi, id: string, text: string) =>
       act(() => store.dispatch({ type: 'noteAdded', kind: 'note', text, target: { type: 'board' }, id, now }))
     const yoursRows = () => [...document.querySelectorAll<HTMLElement>('section[aria-label="Yours"] li')]
@@ -209,18 +190,14 @@ describe('the board view as a navigator', () => {
         act(() =>
           store.dispatch({
             type: 'markAdded',
-            mark: { id: 'mark-blank01', createdAt: now.toISOString(), kind: 'sticky', x: -9000, y: -9000, width: 100, height: 100, text: '' },
-          }),
-        )
-        act(() =>
-          store.dispatch({
-            type: 'markAdded',
             mark: {
               id: 'mark-free001',
               createdAt: now.toISOString(),
-              kind: 'arrow',
-              from: { type: 'point', x: -9000, y: -9000 },
-              to: { type: 'point', x: -8000, y: -9000 },
+              kind: 'stroke',
+              points: [
+                { x: -8000, y: -9000 },
+                { x: -7900, y: -9000 },
+              ],
             },
           }),
         )

@@ -24,13 +24,11 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import * as fsPromises from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createBridge, folderKey, LAYER_KEYS as BRIDGE_LAYER_KEYS, workIn as bridgeWorkIn } from './release/bridge.mjs'
+import { createBridge, folderKey } from './release/bridge.mjs'
 import { copyStore, type CopyStore } from './release/copies.mjs'
 import { bridgeFolderAccess } from '../src/workspace/bridge'
 import { emptyLayer } from '../src/layer/model'
-import type { CopyFile } from '../src/workspace/folder'
-import { LAYER_KEYS, MAX_COPIES, workIn as appWorkIn } from '../src/workspace/kept'
-import { createMemoryFolder } from '../src/workspace/memoryFolder'
+import type { Folder } from '../src/workspace/folder'
 
 // Lets a test make one step of a write fail, to prove what is left on disk.
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -1804,7 +1802,7 @@ describe('rule: the kept folder', () => {
     expect(copies).not.toContain(basename(copyName(texts[1]!)))
   })
 
-  it('reads the time of a copy to the millisecond, as the browser does, and orders two copies of one millisecond by name', async () => {
+  it('reads the time of a copy to the millisecond, and orders two copies of one millisecond by name', async () => {
     const dir = project()
     const root = await open(dir)
     mkdirSync(keptOf(dir))
@@ -1961,105 +1959,6 @@ describe('rule: the kept folder', () => {
       expect(json(reply)).toEqual({ error: 'bad-name' })
       expect(existsSync(join(dir, '.anatomy', name)), name).toBe(true)
     }
-  })
-})
-
-describe('rule: the bridge makes room in the kept folder by the rule of the app', () => {
-  const keptOf = (dir: string) => join(dir, '.anatomy', 'kept')
-  // A small random source with a seed, so a failure can be run again.
-  const randomOf = (seed: number) => () => {
-    seed = (seed + 0x6d2b79f5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-
-  it('reads the same fields of a layer as the app', () => {
-    expect(BRIDGE_LAYER_KEYS).toEqual(LAYER_KEYS)
-  })
-
-  it('reads the same values of a layer as the app', () => {
-    const layer = (fields: Record<string, unknown>) => JSON.stringify({ ...emptyLayer('shop'), ...fields })
-    const texts = [
-      layer({
-        notes: [{ text: 'words', id: 'note-1', target: { type: 'board' } }],
-        archive: [{ type: 'note', item: { id: 'note-2', text: 'old' }, archivedAt: 'a' }],
-        positions: { payout: { y: 2, x: 1 } },
-        sizes: { payout: { width: 3, height: 4 } },
-        placed: { payout: { x: 1, y: 2, width: 3, height: 4 } },
-        answers: [{ id: 'note-1', response: { text: 'Yes.', status: 'answered' } }],
-        kept: ['note-1'],
-        sent: { at: 'a' },
-        reviewed: { revision: 3, id: 'shop' },
-        laidOut: 'one',
-      }),
-      JSON.stringify({ ...JSON.parse(layer({ notes: [{ id: 'note-1' }] })), boardId: 'other' }),
-      JSON.stringify({ ...JSON.parse(layer({})), format: undefined }),
-      JSON.stringify({ ...JSON.parse(layer({})), schemaVersion: 1 }),
-      JSON.stringify({ ...JSON.parse(layer({})), boardId: 7 }),
-      layer({ pins: [] }),
-      layer({ notes: {} }),
-      layer({ positions: [] }),
-      'not json',
-      'null',
-    ]
-    const sorted = (work: Set<string> | undefined) => work && [...work].toSorted()
-    for (const text of texts) expect(sorted(bridgeWorkIn(text)), text).toEqual(sorted(appWorkIn(text)))
-  })
-
-  it('removes the same copies as a folder of the app, on random folders of real layers', async () => {
-    const outcomes: string[] = []
-    for (let seed = 1; seed <= 12; seed++) {
-      const random = randomOf(seed)
-      const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!
-      // A few values make copies that newer ones repeat, and many values make copies that each hold their own.
-      const pool = pick([2, 4, 1_000_000])
-      const value = () => Math.floor(random() * pool)
-      const layerText = (i: number) => {
-        const text = pick([
-          () => 'not json',
-          () => JSON.stringify({ ...emptyLayer('shop'), notess: [] }),
-          () => JSON.stringify({ ...emptyLayer(pick(['shop', 'shop', 'other'])), notes: [{ id: 'note-1', text: `words ${value()}` }] }),
-          () =>
-            JSON.stringify({
-              ...emptyLayer('shop'),
-              notes: [{ id: `note-${value()}`, text: 'words' }],
-              archive: random() < 0.3 ? [{ type: 'note', item: { id: 'note-1', text: 'words 0' } }] : [],
-              positions: { payout: { x: value(), y: 2 } },
-              sizes: random() < 0.5 ? { payout: { width: 300, height: 100 + value() } } : {},
-              kept: random() < 0.5 ? ['note-1'] : [],
-              ...(random() < 0.5 ? { reviewed: { revision: value() } } : {}),
-            }),
-        ])()
-        // Spaces make each text, and so each name, its own.
-        return `${text}${' '.repeat(i)}`
-      }
-      const count = MAX_COPIES - 2 + Math.floor(random() * 4)
-      const copies = Array.from({ length: count }, (_, i) => ({ text: layerText(i), ms: 1_000_000_000 + Math.floor(random() * 40), extra: random() }))
-      const dir = project()
-      const root = await open(dir)
-      mkdirSync(keptOf(dir))
-      const app = createMemoryFolder('shop', new Map(), { clock: () => 2_000_000_000_000 })
-      for (const { text, ms, extra } of copies) {
-        const file = join(dir, '.anatomy', copyName(text))
-        writeFileSync(file, text)
-        // The disk keeps a time finer than a millisecond, and the browser sees whole milliseconds.
-        utimesSync(file, (ms + extra) / 1000, (ms + extra) / 1000)
-        app.files.set(copyName(text), { text, lastModified: ms })
-      }
-      const next = JSON.stringify({ ...emptyLayer('shop'), notes: [{ id: 'note-new', text: 'new' }] })
-      const bridged = (await put(root, copyName(next), next)).status === 204
-      const kept = await app.write(copyName(next) as CopyFile, next).then(
-        () => true,
-        () => false,
-      )
-      const names = (list: string[]) => list.filter((name) => name.startsWith('copy.')).toSorted()
-      const left = names(listing(keptOf(dir)))
-      expect({ seed, saved: bridged, left }).toEqual({ seed, saved: kept, left: names([...app.files.keys()].map((name) => name.slice('kept/'.length))) })
-      outcomes.push(!kept ? 'refused' : left.length === copies.length + 1 ? 'none' : 'some')
-    }
-    // The folders are of every kind: some keep all copies, some lose a few, and some refuse one more.
-    expect(new Set(outcomes)).toEqual(new Set(['refused', 'none', 'some']))
   })
 })
 
@@ -2640,17 +2539,8 @@ describe('a page whose server restarted', () => {
     const heard: string[] = []
     const first = await run(0)
     const here = ((input: string, init?: RequestInit) => fetch(`http://127.0.0.1:${first.port}${input}`, init)) as typeof fetch
-    const access = bridgeFolderAccess(
-      first.token,
-      async (open) => {
-        const folder = await open(dir)
-        return typeof folder === 'string' ? undefined : folder
-      },
-      here,
-      { stopped: () => heard.push('stopped'), back: () => heard.push('back') },
-      () => '/',
-    )
-    const folder = (await access.pick())!
+    const access = bridgeFolderAccess(first.token, here, { stopped: () => heard.push('stopped'), back: () => heard.push('back') }, () => '/')
+    const folder = (await access.open(dir)) as Folder
     await folder.write('layer.json', '{"run":"A"}')
     expect(onDisk()).toBe('{"run":"A"}')
 
@@ -2676,15 +2566,7 @@ describe('two pages on one folder, through the client of the app', () => {
     const dir = project()
     const page = async () => {
       const here = ((input: string, init?: RequestInit) => fetch(`http://127.0.0.1:${port}${input}`, init)) as typeof fetch
-      const access = bridgeFolderAccess(
-        bridge.token,
-        async (open) => {
-          const folder = await open(dir)
-          return typeof folder === 'string' ? undefined : folder
-        },
-        here,
-      )
-      return (await access.pick())!
+      return (await bridgeFolderAccess(bridge.token, here).open(dir)) as Folder
     }
     const [one, two] = [await page(), await page()]
     await one.write('layer.json', 'start', { ifVersion: null })
@@ -2785,15 +2667,7 @@ describe('rule: a line names the run of layer.json versions that this server wro
     const dir = project()
     const here = ((input: string, init?: RequestInit) => fetch(`http://127.0.0.1:${port}${input}`, init)) as typeof fetch
     const page = async () => {
-      const access = bridgeFolderAccess(
-        bridge.token,
-        async (open) => {
-          const folder = await open(dir)
-          return typeof folder === 'string' ? undefined : folder
-        },
-        here,
-      )
-      return (await access.pick())!
+      return (await bridgeFolderAccess(bridge.token, here).open(dir)) as Folder
     }
     const [one, two] = [await page(), await page()]
     const lineOf = (answer: object | undefined) => (answer as { line?: string } | undefined)?.line

@@ -1,19 +1,5 @@
 import { clsx } from 'clsx'
-import {
-  Boxes,
-  CircleDashed,
-  CircleHelp,
-  GraduationCap,
-  Link2,
-  ListTree,
-  MessageSquare,
-  Play,
-  SearchX,
-  Spline,
-  SquarePlus,
-  Lightbulb,
-  type LucideIcon,
-} from 'lucide-react'
+import { Boxes, CircleDashed, CircleHelp, ListTree, Play, SearchX, Spline, SquarePlus, Lightbulb, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useCutTitle } from '../app/useCutTitle'
 import { StatusGlyph } from '../status/StatusGlyph'
@@ -44,16 +30,13 @@ export function ListIcon({ name }: { name: ListIconName }) {
   )
 }
 
-/** The kinds of row that have a glyph of their own: the open items and what the user makes. */
-export type RowKind = 'question' | 'unknown' | 'assumption' | 'note' | 'link' | 'part'
+/** The kinds of row that have a glyph of their own: the open items. */
+type RowKind = 'question' | 'unknown' | 'assumption'
 
 const KIND_ICON: Record<RowKind, LucideIcon> = {
   question: CircleHelp,
   unknown: SearchX,
   assumption: Lightbulb,
-  note: MessageSquare,
-  link: Link2,
-  part: SquarePlus,
 }
 
 /** The kind glyph of a row, 14px with a 1.5px stroke. Pass `icon` to use the glyph a row already carries. */
@@ -65,33 +48,28 @@ export function KindGlyph({ kind, icon, className }: { kind?: RowKind; icon?: Lu
 /* ----- Signals ----- */
 
 function signalWords(kind: SignalKind, count: number): string {
-  if (kind === 'lesson') return 'Has a lesson'
   if (kind === 'open') return count === 1 ? 'open item' : 'open items'
   return count === 1 ? 'note of yours' : 'notes of yours'
 }
 
 /**
  * One signal of a part row, in a fixed 40px column: a 16px icon box, a 4px gap, and the number. A zero shows nothing, not even a
- * glyph. The lesson signal shows the glyph and a number only when it is more than 1. The Yours glyph is the state of the notes.
+ * glyph. The Yours glyph is the state of the notes.
  */
 export function SignalCell({ kind, count, state }: { kind: SignalKind; count: number; state?: ItemState | undefined }) {
   const shown = count > 0
-  const number = kind === 'lesson' ? count > 1 : shown
-  const words = shown ? (kind === 'lesson' ? signalWords(kind, count) : `${count} ${signalWords(kind, count)}`) : undefined
+  const words = shown ? `${count} ${signalWords(kind, count)}` : undefined
   return (
     <span className={styles.signal} data-signal={kind} data-yours={kind === 'yours' || undefined} title={words}>
       {shown && (
         <>
           <span className={styles.glyph} data-glyph="">
-            {kind === 'lesson' && <GraduationCap size={14} strokeWidth={1.5} aria-hidden="true" />}
             {kind === 'open' && <CircleHelp size={14} strokeWidth={1.5} aria-hidden="true" />}
             {kind === 'yours' && <StatusGlyph state={state ?? 'unsent'} withWord />}
           </span>
-          {number && (
-            <span className={styles.num} data-num="">
-              {count}
-            </span>
-          )}
+          <span className={styles.num} data-num="">
+            {count}
+          </span>
           <span className="sr-only">{words}</span>
         </>
       )}
@@ -100,34 +78,21 @@ export function SignalCell({ kind, count, state }: { kind: SignalKind; count: nu
 }
 
 /**
- * The box every row starts with. It holds one glyph, by priority: changed in this revision (a coral dot) over yours over planned
+ * The box every row starts with. It holds one glyph, by priority: changed in this revision (a coral dot) over planned
  * (a dashed circle) over the row's own kind glyph, or nothing. The words are for a screen reader.
  */
-export function LeadBox({
-  changed = false,
-  yours = false,
-  planned = false,
-  glyph,
-}: {
-  changed?: boolean
-  yours?: boolean
-  planned?: boolean
-  glyph?: ReactNode
-}) {
+export function LeadBox({ changed = false, planned = false, glyph }: { changed?: boolean; planned?: boolean; glyph?: ReactNode }) {
   let inner: ReactNode = glyph
   let words: string | undefined
   if (changed) {
     inner = <span className={styles.dot} aria-hidden="true" />
     words = 'Changed in this revision'
-  } else if (yours) {
-    inner = <SquarePlus className={styles.yoursMark} size={14} strokeWidth={1.5} aria-hidden="true" />
-    words = 'Yours'
   } else if (planned) {
     inner = <CircleDashed className={styles.planned} size={14} strokeWidth={1.5} aria-hidden="true" />
     words = 'Undecided'
   }
   return (
-    <span className={styles.lead} data-lead="" data-state={changed ? 'changed' : yours ? 'yours' : planned ? 'planned' : undefined}>
+    <span className={styles.lead} data-lead="" data-state={changed ? 'changed' : planned ? 'planned' : undefined}>
       {inner}
       {words && <span className="sr-only">{words}</span>}
     </span>

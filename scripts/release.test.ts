@@ -125,18 +125,17 @@ describe('the run instructions in the zip', () => {
     expect(instructions).toContain('http://127.0.0.1:4173')
   })
 
-  it('say how a folder opens, without naming a browser', () => {
-    expect(instructions).toMatch(/folder picker/)
-    expect(instructions).toMatch(/paste the path/)
+  it('say how a project opens, without naming a browser', () => {
+    expect(instructions).toMatch(/terminal in your project folder/)
+    expect(instructions).toContain('launch.mjs')
     expect(instructions).not.toMatch(/Chrome|Edge|Safari|Firefox|Brave/)
   })
 })
 
 describe('the release checklist', () => {
-  it('has the folder picker check as boxes to tick', () => {
+  it('has the check of a real project folder as boxes to tick', () => {
     const checklist = text('docs/release-checklist.md')
-    expect(checklist).toMatch(/folder picker/i)
-    expect(checklist.match(/^- \[ \] /gm)?.length ?? 0).toBeGreaterThanOrEqual(6)
+    expect(checklist.split(/^## The folder: a real project\n/m)[1]?.match(/^- \[ \] /gm)?.length ?? 0).toBeGreaterThanOrEqual(6)
   })
 })
 

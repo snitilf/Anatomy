@@ -18,7 +18,7 @@ export function ExampleList({ onChosen }: { onChosen?: () => void }) {
             className={clsx(rows.row, styles.item)}
             onClick={() => {
               onChosen?.()
-              void openExample(example, (fileName, text) => openText(fileName, text, 'example'))
+              void openExample(example, (fileName, text) => openText(fileName, text))
             }}
           >
             <BookOpen className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />

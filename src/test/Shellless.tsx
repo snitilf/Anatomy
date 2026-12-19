@@ -7,7 +7,6 @@ import type { ShellActions } from '../commands/types'
 
 const nothing = () => {}
 const SHELL: ShellActions = {
-  openFile: nothing,
   toBoard: nothing,
   closeWalkthrough: nothing,
   playWalkthrough: nothing,

@@ -30,7 +30,7 @@
 /*
  * A label sits on a cutout that shows the map under it, so the line breaks around the words. No border, no pill.
  * The cutout is the map color, and each group area under the label is painted again on it (see LabelBackdrop),
- * so it matches on both sides of a group edge, in a group inside a group, and in either theme.
+ * so it matches on both sides of a group edge, and in a group inside a group.
  */
 .pill {
   position: absolute;
@@ -170,30 +170,6 @@
   opacity: 0;
   transition: none;
   pointer-events: none;
-}
-
-/* The label on a link the user drew is in the user's color. */
-.pill.mine {
-  color: var(--yours-text);
-}
-
-.pill.mine[data-selected] {
-  color: var(--yours-text);
-}
-
-/* Where a connection ran before the user moved its end: the agent's line, dimmed, under the user's. */
-.ghost {
-  fill: none;
-  opacity: 0.6;
-  pointer-events: none;
-}
-
-.pill[data-edited] {
-  color: var(--yours-text);
-}
-
-.pill[data-edited][data-selected] {
-  color: var(--yours-text);
 }
 
 /*

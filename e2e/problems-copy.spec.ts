@@ -6,10 +6,10 @@
  */
 import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
+import { standInFolder, writeStandInFile } from './helpers.ts'
 import { expect, test } from './test.ts'
 import type { LooseJson } from '../src/util/json.ts'
 
-const FOLDER_KEY = 'anatomy:test-folder'
 const COPY = 'Copy problems for your agent'
 
 /** A board with one problem of each kind: a missing field, a connection to a part that is not there, and a note about one. */
@@ -21,22 +21,9 @@ async function brokenBoard() {
   return board
 }
 
-const openAsFile = async (page: Page, board: unknown) => {
-  await page.goto('/')
-  await page.getByLabel('Board file').setInputFiles({ name: 'shop.board.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(board)) })
-}
+const openAsFolder = (page: Page, board: unknown, name = 'shop') => standInFolder(page, JSON.stringify(board), name)
 
-const openAsFolder = async (page: Page, board: unknown, name = 'shop') => {
-  await page.addInitScript(
-    ([key, folder, text]) => {
-      if (localStorage.getItem(key) === null)
-        localStorage.setItem(key, JSON.stringify({ name: folder, files: { 'board.json': { text, lastModified: 1 } }, remembered: false }))
-    },
-    [FOLDER_KEY, name, JSON.stringify(board)] as const,
-  )
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
-}
+const HEADLINE = 'Anatomy did not open .anatomy/board.json in the watched folder "shop".'
 
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
 
@@ -73,7 +60,7 @@ test.describe('copy the problems', () => {
 
   test('a board with a shape problem and two dangling references lists all three, and the button copies them with their paths', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await openAsFile(page, await brokenBoard())
+    await openAsFolder(page, await brokenBoard())
     const panel = page.getByRole('alert')
     await expect(panel.getByText('3 problems')).toBeVisible()
     await expect(panel.locator('code')).toHaveText(['goal', 'relationships[0].to', 'items[0].about'])
@@ -82,31 +69,19 @@ test.describe('copy the problems', () => {
     await expect(page.getByText('Problems copied')).toBeVisible()
     const text = await clipboard(page)
     const lines = text.split('\n')
-    expect(lines[0]).toBe('Anatomy did not open shop.board.json. It has 3 problems:')
+    expect(lines[0]).toBe(`${HEADLINE} It has 3 problems:`)
     expect(lines[2]).toMatch(/^1\. goal: /)
     expect(lines[3]).toMatch(
       /^2\. relationships\[0\]\.to: Relationship "r-form-to-create" points to "creat-endpoint", which is not a component on this board\. Did you mean "create-endpoint"\?$/,
     )
     expect(lines[4]).toMatch(/^3\. items\[0\]\.about: .*"ghost-part"/)
-    expect(text).toContain('Fix them in the file, then open it again.')
-    expect(text).not.toContain('watched folder')
-  })
-
-  test('for a board in the open folder the text names the folder and says the board reopens on save', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await openAsFolder(page, await brokenBoard())
-    const panel = page.getByRole('alert')
-    await expect(panel.getByText('3 problems')).toBeVisible()
-    await panel.getByRole('button', { name: COPY }).click()
-    const text = await clipboard(page)
-    expect(text.split('\n')[0]).toBe('Anatomy did not open .anatomy/board.json in the watched folder "shop". It has 3 problems:')
     expect(text).toContain('Fix them in that file and save it. Anatomy opens the board again by itself.')
   })
 
   test('the button is reached with the keyboard and works with Enter, and the end state is the same with reduced motion', async ({ page, context }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await openAsFile(page, await brokenBoard())
+    await openAsFolder(page, await brokenBoard())
     const panel = page.getByRole('alert')
     await expect(panel.getByText('3 problems')).toBeVisible()
     const copy = panel.getByRole('button', { name: COPY })
@@ -114,7 +89,7 @@ test.describe('copy the problems', () => {
     await expect(copy).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByText('Problems copied')).toBeVisible()
-    expect((await clipboard(page)).split('\n')[0]).toBe('Anatomy did not open shop.board.json. It has 3 problems:')
+    expect((await clipboard(page)).split('\n')[0]).toBe(`${HEADLINE} It has 3 problems:`)
     // The panel stays, so the user can paste, then dismiss it.
     await expect(panel).toBeVisible()
     await page.keyboard.press('Shift+Tab')
@@ -123,30 +98,27 @@ test.describe('copy the problems', () => {
 
   test('a file that is not JSON has the button too, and its text is the one problem', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.goto('/')
-    await page.getByLabel('Board file').setInputFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{ "format": ') })
+    await standInFolder(page, '{ "format": ', 'shop')
     const panel = page.getByRole('alert')
     await panel.getByRole('button', { name: COPY }).click()
     const text = await clipboard(page)
-    expect(text.split('\n')[0]).toBe('Anatomy did not open notes.json. It has 1 problem:')
+    expect(text.split('\n')[0]).toBe(`${HEADLINE} It has 1 problem:`)
     expect(text).toContain('1. The file is not valid JSON')
   })
 
   test('the count is the total when the list is capped, and the copied text says it', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.goto('/')
-    await page.getByLabel('Board file').setInputFiles('e2e/fixtures/many-errors.board.json')
+    await standInFolder(page, await readFile('e2e/fixtures/many-errors.board.json', 'utf8'), 'shop')
     const panel = page.getByRole('alert')
     const left = Number((await panel.getByText(/^\d+ more problems are not shown\.$/).textContent())!.split(' ')[0])
     expect(left).toBeGreaterThan(0)
     await expect(panel.getByText(`${25 + left} problems`, { exact: true })).toBeVisible()
     await panel.getByRole('button', { name: COPY }).click()
-    expect((await clipboard(page)).split('\n')[0]).toBe(`Anatomy did not open many-errors.board.json. It has ${25 + left} problems. Here are the first 25:`)
+    expect((await clipboard(page)).split('\n')[0]).toBe(`${HEADLINE} It has ${25 + left} problems. Here are the first 25:`)
   })
 
   test('a board that does open shows no such button', async ({ page }) => {
-    await page.goto('/')
-    await page.getByLabel('Board file').setInputFiles('e2e/fixtures/url-shortener.board.json')
+    await standInFolder(page, await readFile('e2e/fixtures/url-shortener.board.json', 'utf8'), 'shop')
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await expect(page.getByRole('button', { name: COPY })).toHaveCount(0)
   })
@@ -168,15 +140,20 @@ for (const size of [
     await expect(panel.getByText('3 problems')).toBeVisible()
     await expectApart(panel, partsOf(panel), `${size.name} with long names`)
 
-    // One problem.
-    await page.getByRole('button', { name: 'Dismiss' }).click()
-    await page.getByLabel('Board file').setInputFiles({ name: 'x'.repeat(90) + '.json', mimeType: 'application/json', buffer: Buffer.from('[]') })
+    // One problem. A reload reads the folder as it is now.
+    await writeStandInFile(page, 'board.json', '[]')
+    await page.reload()
     await expect(panel.getByText('1 problem')).toBeVisible()
     await expectApart(panel, partsOf(panel), `${size.name} with one problem`)
 
     // Many problems: the list scrolls under the head, and the button stays in view.
-    await page.getByRole('button', { name: 'Dismiss' }).click()
-    await page.getByLabel('Board file').setInputFiles('e2e/fixtures/many-errors.board.json')
+    // The long name has had its turn: this headline is as short as that of an ordinary folder.
+    await writeStandInFile(page, 'board.json', await readFile('e2e/fixtures/many-errors.board.json', 'utf8'))
+    await page.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem('anatomy:test-folder')!) as { name: string }
+      localStorage.setItem('anatomy:test-folder', JSON.stringify({ ...stored, name: 'shop' }))
+    })
+    await page.reload()
     await expect(panel.getByText(/^\d+ problems$/)).toBeVisible()
     await expectApart(panel, partsOf(panel), `${size.name} with many problems`)
     await panel.evaluate((el) => (el.scrollTop = el.scrollHeight))

@@ -31,7 +31,6 @@ async function expectBorderlessLinks(root: Locator, where: string) {
 }
 
 test('the sidebar Start here rows put icons on the panel edge, text one lead in, and figures on the right edge', async ({ page }) => {
-  // The example board has both a walkthrough and a lesson, so the list holds both row kinds.
   for (const size of WIDTHS) {
     await page.setViewportSize(size)
     await open(page, EXAMPLE)
@@ -44,19 +43,18 @@ test('the sidebar Start here rows put icons on the panel edge, text one lead in,
     const start = sidebar.getByRole('region', { name: 'Start here' })
     await expect(start).toBeVisible()
     expectEdge(await textLeft(start.getByRole('heading').locator('span').first()), content.left, `${size.name}: Start here heading`)
-    const rows = start.locator('[data-row^="walk:"], [data-row^="lesson:"]')
+    const rows = start.locator('[data-row^="walk:"]')
     const count = await rows.count()
     expect(count, `${size.name}: Start here rows`).toBeGreaterThan(0)
     for (let i = 0; i < count; i++) {
       const row = rows.nth(i)
-      const kind = (await row.getAttribute('data-row'))!.startsWith('walk') ? 'walk' : 'lesson'
       const icon = await box(row.locator('svg').first())
-      expectEdge((icon.left + icon.right) / 2, content.left + 6, `${size.name}: ${kind} row icon center`)
-      expectEdge(await textLeft(row.locator('span').first()), content.left + 20, `${size.name}: ${kind} row text`)
-      const meta = kind === 'walk' ? row.getByText(/\d+ steps?/) : row.getByText(/^on /)
+      expectEdge((icon.left + icon.right) / 2, content.left + 6, `${size.name}: row icon center`)
+      expectEdge(await textLeft(row.locator('span').first()), content.left + 20, `${size.name}: row text`)
+      const meta = row.getByText(/\d+ steps?/)
       // A sidebar row has no arrow and no empty slot after its figure, so the figure ends on the edge the part counts end on.
-      expectEdge(await textRight(meta), content.right, `${size.name}: ${kind} row figure`)
-      await expect(row.locator('svg'), `${size.name}: ${kind} row has only its glyph`).toHaveCount(1)
+      expectEdge(await textRight(meta), content.right, `${size.name}: row figure`)
+      await expect(row.locator('svg'), `${size.name}: row has only its glyph`).toHaveCount(1)
     }
     // The example has groups, so the Parts list has a group count to line up with.
     const groupCount = sidebar.getByRole('region', { name: 'Parts' }).locator('[class*="outlineCount"]').first()
@@ -91,7 +89,6 @@ test('a link in the sidebar puts its text on the panel content edge', async ({ p
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
   const showAll = sidebar.getByRole('button', { name: /Show all \d+/ })
   await expect(showAll).toBeVisible()
@@ -152,7 +149,7 @@ test('the Open menu rows keep one lead, with every row icon drawn at the size of
   // The popover scales in, so measure once it stands still.
   await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => undefined))
   await fontsReady(page)
-  // The rows that lead with an icon: Open folder, Open file, the examples, and Start screen.
+  // The rows that lead with an icon: the examples, and Start screen.
   const rows = menu.locator('button:has(> svg:first-child)')
   const count = await rows.count()
   expect(count, 'Open menu rows with an icon').toBeGreaterThan(3)
@@ -186,7 +183,7 @@ function startRows(page: Page) {
     .locator('[aria-label="Sidebar"]')
     .first()
     .evaluate((root) =>
-      [...root.querySelectorAll<HTMLElement>('[data-row^="walk:"], [data-row^="lesson:"]')].map((row) => {
+      [...root.querySelectorAll<HTMLElement>('[data-row^="walk:"]')].map((row) => {
         const title = row.querySelector<HTMLElement>('span')!
         const range = document.createRange()
         range.selectNodeContents(title)

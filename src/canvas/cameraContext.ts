@@ -9,7 +9,7 @@ import type { Frame, Limits, Size } from './framing'
 export interface Camera {
   limits(): Limits
   /** The size of the map, and how much of its top and bottom overlays cover. */
-  size(): Size & { top: number; bottom?: number; right?: number }
+  size(): Size & { top: number; bottom?: number; right?: number; playing?: boolean }
   /**
    * Returns where the camera goes, after the limits. `within` is a box that counts as content already, for a move that
    * follows a drop before the map has drawn the new layout: the pan limits then reach past it.
@@ -33,10 +33,9 @@ export interface Camera {
    * Keeps a fitted view fitted: while the view is still the last whole-board frame and nothing else has moved the camera
    * since, frames the whole board again when the map has a new size, or always while the board is still `opening`.
    * Returns `framed` when it framed the board again, `kept` when the view was fitted already, and nothing when the view
-   * is not fitted. With `drawerGone`, a view that was fitted beside the sidebar drawer is also framed again once the drawer
-   * is closed, gliding for `duration`: a walkthrough that starts closes the drawer, and plays in the whole map.
+   * is not fitted.
    */
-  refit(opening?: boolean, options?: { drawerGone?: boolean; duration?: number }): 'framed' | 'kept' | undefined
+  refit(opening?: boolean): 'framed' | 'kept' | undefined
   /** Frames the whole board once the map has drawn its next layout, such as after Tidy layout. */
   fitAfterLayout(): void
   /** Steps the zoom in or out, resets it to 100%, or fits the whole board. It glides when `animate` and motion is allowed. */
@@ -44,8 +43,8 @@ export interface Camera {
   /** Where a card is on the map now. */
   rectOf(id: string): Rect | undefined
   /**
-   * The box around something selected on the map: a part, both ends of a connection as drawn (a moved end where the user
-   * moved it) or of a link or bundle, a new part, or a drawing. Nothing for the board.
+   * The box around something selected on the map: a part, both ends of a connection or of a bundle, or a drawing. Nothing
+   * for the board.
    */
   boxOf(selection: Selection): Rect | undefined
   /** Every card and every drawn line, as the map shows them now. */

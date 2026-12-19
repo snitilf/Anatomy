@@ -1,9 +1,7 @@
 import { createContext, useContext } from 'react'
-import type { Board } from '../board/schema'
 import { hasUserWork, type Layer } from '../layer/model'
 import type { BoardSummary, StorageError } from '../workspace/db'
 import { FileChangedError, FILES, type FileName, type GuideFile } from '../workspace/folder'
-import type { Action } from './state'
 
 /** What the toolbar says about saving. It says "saved" only after the write was confirmed. */
 export type SaveState =
@@ -14,33 +12,21 @@ export type SaveState =
   | { kind: 'saved'; where: 'folder' | 'browser' }
   | { kind: 'error'; error: StorageError; startFailed?: true | undefined }
 
-/** A file that carries its own notes, opened while this browser already has notes for the board. */
-export interface FileChoice {
-  title: string
-  file: Extract<Action, { type: 'boardOpened' }>
-  origin: Exclude<BoardOrigin, 'folder'>
-  existing: { board: Board; layer: Layer }
-}
-
 /**
- * The repository folder. `open`: the app reads the board from it and saves the layer into it.
- * `missing`: it is open, but has no `.anatomy/board.json` yet. `reopen`: it was open last time and needs a click to allow access again.
+ * The project folder. `open`: the app reads the board from it and saves the layer into it.
+ * `missing`: it is open, but has no `.anatomy/board.json` yet.
  * `gone`: it was open last time, and is not where it was. Nothing is open.
  */
-export interface FolderStatus {
-  name: string
-  state: 'open' | 'missing' | 'reopen' | 'gone'
-  /** For a folder that is gone and was reached through the bridge. */
-  path?: string
-  /** For a folder that is `gone` and is there but may not be read. */
-  unreadable?: boolean
-}
+export type FolderStatus =
+  | { name: string; state: 'open' | 'missing' }
+  /** `unreadable` is for a folder that is there but may not be read. */
+  | { name: string; state: 'gone'; path: string; unreadable?: boolean }
 
 /** One folder of the recent folders. A row that is `gone` has no folder to open. */
 export interface RecentRow {
   key: string
   name: string
-  path?: string
+  path: string
   /** When it was opened last, in milliseconds. Absent when that is not known. */
   openedAt?: number
   gone: boolean
@@ -54,8 +40,6 @@ export type BoardOrigin = 'folder' | 'file' | 'example'
 export interface WorkspaceApi {
   folder: FolderStatus | undefined
   origin: BoardOrigin | undefined
-  /** True when this browser can open a repository folder. */
-  canOpenFolder: boolean
   /** True while the first connection to browser storage is still being made. */
   starting: boolean
   /** Set when browser storage cannot be used at all. The app still works in memory. */
@@ -65,18 +49,15 @@ export interface WorkspaceApi {
   stopped: boolean
   saved: readonly BoardSummary[]
   deleting: BoardSummary | undefined
-  choice: FileChoice | undefined
   /** The title of the board that something else is about to replace while its changes are not saved. */
   leaving: string | undefined
   /** Answers that question. True goes on without the changes. */
   resolveLeaving: (go: boolean) => void
   /** Saves what is open and then runs `then`. At once when nothing waits, and not at all when the user stays. */
   leave: (then: () => void) => void
-  openFolder: () => void
-  reopenFolder: () => void
   /** The folders opened before, newest first. */
   recentFolders: readonly RecentRow[]
-  /** Opens a recent folder. Call it in the click: a folder that needs permission asks for it first. */
+  /** Opens a recent folder. */
   openRecent: (key: string) => void
   /** Takes a recent folder out of the list. */
   forgetRecent: (key: string) => void
@@ -89,14 +70,14 @@ export interface WorkspaceApi {
     text: string,
     options?: { onlyIfMissing?: boolean; keep?: (existing: string) => boolean },
   ) => Promise<boolean>
-  openText: (fileName: string, text: string, origin?: Exclude<BoardOrigin, 'folder'>) => void
+  /** Opens the text of a bare board, as an example is. */
+  openText: (fileName: string, text: string) => void
   openSaved: (id: string) => void
   askDelete: (board: BoardSummary | undefined) => void
   confirmDelete: () => void
-  resolveChoice: (use: 'file' | 'browser' | undefined) => void
+  /** Saves a board that this browser keeps, with its notes, as a file. */
+  downloadSaved: (id: string) => void
   exportNow: () => void
-  /** Saves the map as an SVG picture. */
-  exportSvg: () => void
   /** Writes the failed save again. True when a write ran and was confirmed. */
   retrySave: () => Promise<boolean>
 }
@@ -106,19 +87,15 @@ const nothing = () => {}
 export const WorkspaceContext = createContext<WorkspaceApi>({
   folder: undefined,
   origin: undefined,
-  canOpenFolder: false,
   starting: false,
   unavailable: undefined,
   save: { kind: 'none' },
   stopped: false,
   saved: [],
   deleting: undefined,
-  choice: undefined,
   leaving: undefined,
   resolveLeaving: nothing,
   leave: (then) => then(),
-  openFolder: nothing,
-  reopenFolder: nothing,
   recentFolders: [],
   openRecent: nothing,
   forgetRecent: nothing,
@@ -127,9 +104,8 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   openSaved: nothing,
   askDelete: nothing,
   confirmDelete: nothing,
-  resolveChoice: nothing,
+  downloadSaved: nothing,
   exportNow: nothing,
-  exportSvg: nothing,
   retrySave: async () => false,
 })
 

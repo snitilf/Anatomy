@@ -6,7 +6,7 @@ import { useWorkspace } from './workspaceContext'
 
 /** The questions the app can ask before it changes or leaves work. */
 export function Dialogs() {
-  const { deleting, choice, leaving, askDelete, confirmDelete, resolveChoice, resolveLeaving, exportNow } = useWorkspace()
+  const { deleting, leaving, askDelete, confirmDelete, resolveLeaving, exportNow } = useWorkspace()
   return (
     <>
       {deleting && (
@@ -18,22 +18,6 @@ export function Dialogs() {
             </button>
             <button type="button" className={clsx(buttons.button, styles.danger)} onClick={confirmDelete}>
               Delete board
-            </button>
-          </div>
-        </Modal>
-      )}
-      {choice && (
-        <Modal title={`Notes and layout for ${choice.title}`} onCancel={() => resolveChoice(undefined)}>
-          <p className={styles.text}>The file and this browser have different notes and layout. Which should the board use?</p>
-          <div className={styles.actions}>
-            <button type="button" className={buttons.button} onClick={() => resolveChoice(undefined)}>
-              Cancel
-            </button>
-            <button type="button" className={buttons.button} onClick={() => resolveChoice('browser')}>
-              Use browser notes and layout
-            </button>
-            <button type="button" className={clsx(buttons.button, buttons.primary)} onClick={() => resolveChoice('file')}>
-              Use file notes and layout
             </button>
           </div>
         </Modal>

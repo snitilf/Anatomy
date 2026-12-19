@@ -22,10 +22,6 @@
   --lift-ink: var(--fg);
 }
 
-.unit[data-mine] {
-  --lift-ink: var(--yours-ink);
-}
-
 .unit[data-on] {
   --lift-ink: var(--accent);
 }
@@ -39,13 +35,6 @@
   stroke-linecap: butt;
   vector-effect: non-scaling-stroke;
   transition: opacity 120ms var(--ease-out);
-}
-
-/* A bundle of only the user's links: their color and their dash and dot, held at its size on screen. */
-.bundle[data-mine] {
-  stroke: var(--yours-ink);
-  stroke-dasharray: var(--far-dash);
-  stroke-linecap: round;
 }
 
 /* The pointer's room: a stroke 12px wide on screen, whatever the zoom, which draws nothing. */
@@ -120,10 +109,6 @@
   fill: var(--line);
 }
 
-.arrow[data-mine] svg {
-  fill: var(--yours-ink);
-}
-
 /* The count sits on a cutout in the color of the map, like the label of a line. It is the bundle's button. */
 .count {
   appearance: none;
@@ -143,26 +128,6 @@
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(var(--label-scale, 1));
   transition: opacity 120ms var(--ease-out);
-}
-
-/* The user's mark on a count: one dash and dot in their color, the same length as on the map, under the number. Beside it, it read as a minus sign. */
-.count:has(.yoursTick) {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  padding-bottom: 3px;
-}
-
-.yoursTick {
-  display: block;
-  margin-top: 1px;
-  overflow: visible;
-}
-
-.yoursTick line {
-  stroke: var(--yours-ink);
-  stroke-width: 1.25;
-  stroke-linecap: round;
 }
 
 .unit:hover .count,
@@ -316,33 +281,4 @@
 /* The selected bundle is a pixel wider than its own width. */
 .unit[data-on] .bundle {
   stroke-width: calc((var(--w, 1.25) * 1px + 1px) * var(--label-scale, 1));
-}
-
-/*
- * The mark of a tile where a walkthrough starts: a small outlined circle with a play shape, in the ink of the other icons, inside the tile.
- * Its size and border are set on the board by the layer, from the label scale, so it holds its size on screen. A tile filled with the accent
- * takes the color that is on the accent. Under forced colors it takes the text color of the system.
- */
-.start {
-  position: absolute;
-  box-sizing: border-box;
-  border-style: solid;
-  border-radius: 50%;
-  color: var(--fg-3);
-}
-
-.start[data-lit] {
-  color: var(--on-accent);
-}
-
-.start svg {
-  display: block;
-  fill: currentColor;
-}
-
-@media (forced-colors: active) {
-  .start,
-  .start[data-lit] {
-    color: CanvasText;
-  }
 }

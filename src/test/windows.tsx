@@ -10,7 +10,7 @@ import { useWorkspace, type WorkspaceApi } from '../app/workspaceContext'
 import type { Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { FILES, versionOfText, type FileVersion, type Folder } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
+import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from './memoryFolder'
 import { createSaveLog, type Announcement, type SaveLog } from '../workspace/saveLog'
 
 /*
@@ -115,7 +115,7 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
       }
     const folder: Folder = {
       name: 'shop',
-      permission: disk.permission,
+      path: disk.path,
       stat: through(disk.stat),
       read: async (file) => {
         const read = await through(disk.read)(file)
@@ -150,8 +150,6 @@ export function desk(files: Record<string, string> = { [FILES.board]: refundRaw 
         </WorkspaceProvider>
       </AppStoreContext.Provider>,
     )
-    await pass(50)
-    act(() => api.openFolder())
     for (let i = 0; i < 100 && !store.getState().layer; i++) await pass(50)
     if (!store.getState().layer) throw new Error('the window did not open the folder')
     const layer = () => store.getState().layer!
@@ -237,6 +235,6 @@ const wordsOf = (item: unknown): string[] => {
   return [text, label, note].filter((words): words is string => typeof words === 'string' && words !== '')
 }
 
-/** Every words of the user in a layer: notes, sticky texts, labels of links, and what the archive holds. */
+/** Every words of the user in a layer: notes, what is said about marks, and what the archive holds. */
 export const textsOf = (layer: Layer | undefined): Set<string> =>
-  new Set([...(layer?.notes ?? []), ...(layer?.marks ?? []), ...(layer?.links ?? []), ...(layer?.archive ?? []).map((entry) => entry.item)].flatMap(wordsOf))
+  new Set([...(layer?.notes ?? []), ...(layer?.marks ?? []), ...(layer?.archive ?? []).map((entry) => entry.item)].flatMap(wordsOf))

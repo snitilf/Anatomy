@@ -80,13 +80,6 @@ describe('card sizes', () => {
     expect(summaryLinesFor({ label }, size, 1)).toBe(summaryLinesFor({ label }, size))
   })
 
-  it('keeps the footer row for a lesson, where the count joins the lesson mark', () => {
-    const size = { width: 240, height: 112 }
-    const card = { label: 'Policy check', lesson: 'approval-gate' }
-    expect(summaryLinesFor(card, size)).toBeLessThan(summaryLinesFor({ label: 'Policy check' }, size))
-    expect(summaryLinesFor(card, size, 3)).toBe(summaryLinesFor(card, size))
-  })
-
   it('clamps a size to the limits and snaps it to the grid', () => {
     expect(clampSize({ width: 100, height: 50 })).toEqual(CARD_MIN)
     expect(clampSize({ width: 900, height: 900 })).toEqual(CARD_MAX)

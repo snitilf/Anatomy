@@ -2,8 +2,8 @@ import type { Board } from '../board/schema'
 
 const MONTH_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 
-export function partName(board: Board, id: string, proposals: readonly { id: string; label: string }[] = []): string | undefined {
-  return board.components.find((c) => c.id === id)?.label ?? proposals.find((p) => p.id === id)?.label
+export function partName(board: Board, id: string): string | undefined {
+  return board.components.find((c) => c.id === id)?.label
 }
 
 /** A short date such as "Nov 13". */

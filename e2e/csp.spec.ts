@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs'
-import { chooseTheme, open } from './helpers.ts'
+import { open } from './helpers.ts'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
 
@@ -94,155 +94,72 @@ test('the violation recorder sees a violation', async ({ page, violations }) => 
   violations.take()
 })
 
-/** Records every write to `data-theme` of the root element, with the time of it, from before the page's own scripts run. */
-const watchTheme = (page: Page) =>
-  page.addInitScript(() => {
-    const w = window as unknown as { __themeWrites: { value: string | null; at: number }[] }
-    w.__themeWrites = []
-    // The root element does not exist yet when this runs, so watch the whole document.
-    new MutationObserver((batch) => {
-      // Only the root element counts: another element may carry a `data-theme` of its own.
-      const records = batch.filter((record) => record.target === document.documentElement)
-      records.forEach((record, i) => {
-        const next = records[i + 1]
-        const value = next ? next.oldValue : (record.target as HTMLElement).getAttribute('data-theme')
-        w.__themeWrites.push({ value, at: performance.now() })
-      })
-    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-theme'], attributeOldValue: true })
+test('the page has no inline script', async ({ page }) => {
+  await page.goto('/')
+  expect(await page.evaluate(() => [...document.scripts].filter((s) => !s.src).length)).toBe(0)
+})
+
+test('toasts, hover, and bundle highlights still render', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // A toast: Tidy layout on a board that is laid out already says so in one.
+  await open(page, SHORTENER)
+  await page.keyboard.press('ControlOrMeta+k')
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  await menu.getByRole('combobox').fill('Tidy layout')
+  await page.keyboard.press('Enter')
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'The layout is already tidy' })
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveAttribute('data-mounted', 'true')
+  await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  // The injected sheet of the toast library is applied: the toast is a positioned, rounded box.
+  const look = await toast.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return { position: s.position, radius: Number.parseFloat(s.borderTopLeftRadius) }
   })
+  expect(look.position).toBe('absolute')
+  expect(look.radius).toBeGreaterThan(0)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/toast.png` })
 
-/** The theme was written before the first paint, the first write was the right one, and no other value was ever written. */
-async function expectThemeBeforePaint(page: Page, expected: 'light' | 'dark') {
-  await expect(page.locator('html')).toHaveAttribute('data-theme', expected)
-  await page.waitForFunction(() => performance.getEntriesByName('first-paint').length > 0)
-  const { writes, paint } = await page.evaluate(() => ({
-    writes: (window as unknown as { __themeWrites: { value: string | null; at: number }[] }).__themeWrites,
-    paint: performance.getEntriesByName('first-paint')[0]!.startTime,
-  }))
-  expect(writes.length).toBeGreaterThan(0)
-  expect(writes[0]!.value).toBe(expected)
-  expect(writes[0]!.at).toBeLessThan(paint)
-  expect(writes.filter((w) => w.value !== expected)).toEqual([])
-}
+  // The hover of a card: the style rule of the canvas steps the other lines back and lifts its own.
+  await open(page, SHORTENER)
+  const card = page.locator('.react-flow__node-card').first()
+  await card.hover()
+  const rules = await page
+    .locator('[data-hover-scope] > style')
+    .first()
+    .evaluate((el) => el.textContent ?? '')
+  expect(rules).toContain('[data-ends~=')
+  // The step back is a short transition, so wait until the other lines have moved.
+  await expect
+    .poll(async () => new Set(await page.locator('[data-hover-scope] [data-ends]').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity))).size)
+    .toBeGreaterThan(1)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/hover.png` })
+})
 
-for (const scheme of ['light', 'dark'] as const) {
-  test(`the ${scheme} theme is set before the first paint, by a file that is loaded in the head`, async ({ page }) => {
-    await chooseTheme(page, scheme)
-    await watchTheme(page)
-    await page.goto('/')
-    const head = await page.evaluate(() =>
-      [...document.head.querySelectorAll('script')].map((s) => ({
-        src: s.getAttribute('src'),
-        inline: !s.src,
-        async: s.async,
-        defer: s.defer,
-        module: s.type === 'module',
-      })),
-    )
-    expect(head.filter((s) => s.inline)).toEqual([])
-    const theme = head.find((s) => !s.module)
-    expect(theme?.src).toBeTruthy()
-    expect(theme).toMatchObject({ async: false, defer: false })
-    await expectThemeBeforePaint(page, scheme)
+test('a bundle highlight renders', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, SIXTY)
+  const unit = page.locator('[data-unit]:has(button[aria-label$="Show them."])').first()
+  const at = await unit.locator('path[data-hit]').evaluate((path: SVGPathElement) => {
+    const m = path.getScreenCTM()!
+    const owner = path.closest('[data-unit]')!
+    const total = path.getTotalLength()
+    for (const t of [0.25, 0.75, 0.4, 0.6, 0.1, 0.9, 0.5]) {
+      const p = path.getPointAtLength(total * t)
+      const x = p.x * m.a + m.e
+      const y = p.y * m.d + m.f
+      if (owner.contains(document.elementFromPoint(x, y))) return { x, y }
+    }
+    return undefined
   })
-}
-
-for (const [system, stored] of [
-  ['light', 'dark'],
-  ['dark', 'light'],
-] as const) {
-  test(`a stored ${stored} theme wins over the ${system} system theme, before the first paint`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: system })
-    await page.addInitScript((value) => localStorage.setItem('anatomy:theme', value), stored)
-    await watchTheme(page)
-    await page.goto('/')
-    await expectThemeBeforePaint(page, stored)
-  })
-}
-
-for (const system of ['light', 'dark'] as const) {
-  test(`with no theme chosen, dark is set before the first paint, whatever the ${system} system theme is`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: system })
-    await watchTheme(page)
-    await page.goto('/')
-    expect(await page.evaluate(() => localStorage.getItem('anatomy:theme'))).toBeNull()
-    await expectThemeBeforePaint(page, 'dark')
-  })
-
-  test(`a stored system choice follows the ${system} system theme, before the first paint`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: system })
-    await page.addInitScript(() => localStorage.setItem('anatomy:theme', 'system'))
-    await watchTheme(page)
-    await page.goto('/')
-    await expectThemeBeforePaint(page, system)
-  })
-}
-
-for (const scheme of ['light', 'dark'] as const) {
-  test(`toasts, hover, and bundle highlights still render in the ${scheme} theme`, async ({ page }) => {
-    await chooseTheme(page, scheme)
-    await page.setViewportSize({ width: 1440, height: 900 })
-    // A toast: Tidy layout on a board that is laid out already says so in one.
-    await open(page, SHORTENER)
-    await page.keyboard.press('ControlOrMeta+k')
-    const menu = page.getByRole('dialog', { name: 'Command menu' })
-    await menu.getByRole('combobox').fill('Tidy layout')
-    await page.keyboard.press('Enter')
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'The layout is already tidy' })
-    await expect(toast).toBeVisible()
-    await expect(toast).toHaveAttribute('data-mounted', 'true')
-    await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
-    // The injected sheet of the toast library is applied: the toast is a positioned, rounded box.
-    const look = await toast.evaluate((el) => {
-      const s = getComputedStyle(el)
-      return { position: s.position, radius: Number.parseFloat(s.borderTopLeftRadius) }
-    })
-    expect(look.position).toBe('absolute')
-    expect(look.radius).toBeGreaterThan(0)
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${scheme}-toast.png` })
-
-    // The hover of a card: the style rule of the canvas steps the other lines back and lifts its own.
-    await open(page, SHORTENER)
-    const card = page.locator('.react-flow__node-card').first()
-    await card.hover()
-    const rules = await page
-      .locator('[data-hover-scope] > style')
-      .first()
-      .evaluate((el) => el.textContent ?? '')
-    expect(rules).toContain('[data-ends~=')
-    // The step back is a short transition, so wait until the other lines have moved.
-    await expect
-      .poll(async () => new Set(await page.locator('[data-hover-scope] [data-ends]').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity))).size)
-      .toBeGreaterThan(1)
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${scheme}-hover.png` })
-  })
-
-  test(`a bundle highlight renders in the ${scheme} theme`, async ({ page }) => {
-    await chooseTheme(page, scheme)
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, SIXTY)
-    const unit = page.locator('[data-unit]:has(button[aria-label$="Show them."])').first()
-    const at = await unit.locator('path[data-hit]').evaluate((path: SVGPathElement) => {
-      const m = path.getScreenCTM()!
-      const owner = path.closest('[data-unit]')!
-      const total = path.getTotalLength()
-      for (const t of [0.25, 0.75, 0.4, 0.6, 0.1, 0.9, 0.5]) {
-        const p = path.getPointAtLength(total * t)
-        const x = p.x * m.a + m.e
-        const y = p.y * m.d + m.f
-        if (owner.contains(document.elementFromPoint(x, y))) return { x, y }
-      }
-      return undefined
-    })
-    expect(at).toBeDefined()
-    const before = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
-    await page.mouse.move(at!.x, at!.y)
-    await expect(page.locator('[data-bundle-tip][data-show]')).toBeVisible()
-    const after = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
-    expect(after).toBeGreaterThan(before)
-    await page.mouse.click(at!.x, at!.y)
-    // The selected bundle is lifted by the style rule of the canvas.
-    await expect(page.locator('[data-hover-scope] > style').nth(1)).toBeAttached()
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${scheme}-bundle.png` })
-  })
-}
+  expect(at).toBeDefined()
+  const before = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+  await page.mouse.move(at!.x, at!.y)
+  await expect(page.locator('[data-bundle-tip][data-show]')).toBeVisible()
+  const after = await unit.locator('path[data-bundle]').evaluate((p) => Number.parseFloat(getComputedStyle(p).strokeWidth))
+  expect(after).toBeGreaterThan(before)
+  await page.mouse.click(at!.x, at!.y)
+  // The selected bundle is lifted by the style rule of the canvas.
+  await expect(page.locator('[data-hover-scope] > style').nth(1)).toBeAttached()
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/bundle.png` })
+})

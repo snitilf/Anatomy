@@ -23,12 +23,10 @@ type Folder =
   | 'cli'
   | 'commands'
   | 'examples'
-  | 'export'
   | 'feedback'
   | 'inspector'
   | 'layer'
   | 'layout'
-  | 'lessons'
   | 'notes'
   | 'overview'
   | 'scenarios'
@@ -36,7 +34,6 @@ type Folder =
   | 'styles'
   | 'test'
   | 'text'
-  | 'theme'
   | 'util'
   | 'whiteboard'
   | 'workspace'
@@ -65,7 +62,7 @@ const MODULES: Record<Folder, Module> = {
   '.': {
     owns: 'The entry: `main.tsx` starts the app, `App.tsx` picks the folder access, and `index.css` loads the tokens.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'styles', 'theme', 'util', 'workspace'],
+    folders: ['app', 'board', 'canvas', 'styles', 'util', 'workspace'],
     packages: ['@fontsource-variable/inter', 'react', 'react-dom'],
   },
   board: {
@@ -118,11 +115,6 @@ const MODULES: Record<Folder, Module> = {
     pure: true,
     folders: ['board', 'util'],
     packages: [],
-    exceptions: ['anatomy.ts', 'apply.ts', 'readCommands.ts'].map((name) => ({
-      file: `src/cli/${name}`,
-      imports: ['src/lessons/ids.ts'],
-      reason: 'The lesson catalog owns the list of lesson IDs, a file free of React, so the tool and the app warn about the same lessons.',
-    })),
   },
   workspace: {
     owns: 'Where work is kept: the one IndexedDB database, the project folder behind a small interface, the save queue, and the board watcher.',
@@ -143,7 +135,7 @@ const MODULES: Record<Folder, Module> = {
     packages: [],
   },
   styles: {
-    owns: 'Design tokens: colors for both themes, type scale, spacing, radii, and control sizes.',
+    owns: 'Design tokens: colors, type scale, spacing, radii, and control sizes.',
     pure: true,
     folders: [],
     packages: [],
@@ -153,18 +145,6 @@ const MODULES: Record<Folder, Module> = {
     pure: false,
     folders: [],
     packages: ['react'],
-  },
-  theme: {
-    owns: 'Theme choice (system, light, dark), stored in `localStorage` and applied as `data-theme` on `<html>`. The script that sets the theme before the first paint is `public/theme.js`, because the Content Security Policy blocks inline scripts.',
-    pure: false,
-    folders: [],
-    packages: ['react'],
-  },
-  lessons: {
-    owns: 'Built-in lesson catalog and lesson components.',
-    pure: false,
-    folders: ['app', 'theme', 'util'],
-    packages: ['clsx', 'lucide-react', 'react'],
   },
   status: {
     owns: 'Where an item the user made stands in the round trip to the agent, and the glyph and the key that show it.',
@@ -181,16 +161,13 @@ const MODULES: Record<Folder, Module> = {
       'cli',
       'commands',
       'examples',
-      'export',
       'feedback',
       'inspector',
       'layer',
       'layout',
-      'lessons',
       'overview',
       'scenarios',
       'status',
-      'theme',
       'util',
       'whiteboard',
       'workspace',
@@ -198,16 +175,10 @@ const MODULES: Record<Folder, Module> = {
     packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'sonner', 'virtual:anatomy-cli', 'zustand'],
     files: ['docs/authoring-guide.md', 'schema/board.v1.schema.json'],
   },
-  export: {
-    owns: 'The SVG picture of the map.',
-    pure: false,
-    folders: ['app', 'board', 'canvas', 'feedback', 'layer', 'layout', 'whiteboard'],
-    packages: [],
-  },
   commands: {
     owns: 'The one list of commands, their keys, the command menu, and the single key listener.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'inspector', 'layer', 'notes', 'overview', 'theme', 'whiteboard'],
+    folders: ['app', 'board', 'canvas', 'inspector', 'layer', 'notes', 'overview', 'whiteboard'],
     packages: ['cmdk', 'lucide-react', 'react', 'sonner'],
   },
   canvas: {
@@ -217,21 +188,21 @@ const MODULES: Record<Folder, Module> = {
     packages: ['@base-ui/react', '@xyflow/react', 'clsx', 'lucide-react', 'react', 'sonner', 'zustand'],
   },
   whiteboard: {
-    owns: 'The tool bar, the draw surface, the ink layer, text and sticky notes, proposed parts, and the handles that move line ends.',
+    owns: 'The tool bar, the draw surface, and the ink layer.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'layer', 'layout', 'status'],
-    packages: ['@base-ui/react', '@xyflow/react', 'lucide-react', 'perfect-freehand', 'react'],
+    folders: ['app', 'commands', 'layer', 'layout'],
+    packages: ['@xyflow/react', 'perfect-freehand', 'react'],
   },
   inspector: {
     owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the Review tab.",
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'layer', 'lessons', 'notes', 'overview', 'status', 'text', 'util'],
+    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'layer', 'notes', 'overview', 'status', 'text', 'util'],
     packages: ['@base-ui/react', 'clsx', 'cmdk', 'lucide-react', 'react', 'sonner', 'zustand'],
   },
   overview: {
     owns: 'The Overview page.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'inspector', 'layer', 'lessons', 'notes', 'status', 'util'],
+    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'inspector', 'layer', 'notes', 'status', 'util'],
     packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'zustand'],
   },
   scenarios: {

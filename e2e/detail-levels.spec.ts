@@ -216,7 +216,7 @@ test.describe('a title-only card with badges', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page, HUB)
     const inspector = page.getByRole('complementary', { name: 'Sidebar' })
-    // A two-line title with a note, and a two-line title with a note and a lesson.
+    // Two cards with a two-line title and a note.
     for (const id of ['your-files', 'permission-check']) {
       await pickPart(page, id)
       await inspector.getByRole('textbox', { name: 'Add a note' }).fill(`A note on ${id}`)

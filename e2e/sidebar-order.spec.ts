@@ -25,7 +25,6 @@ async function openStates(page: Page) {
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('[data-detail]')).toBeAttached()
   const overview = page.getByTestId('overview')
   if (await overview.isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
@@ -56,7 +55,7 @@ async function textLeftEdges(sidebar: Locator): Promise<number[]> {
       // A boxed button (with a visible border or fill) aligns by its box, not its inner padding.
       const btn = el.closest('button')
       let boxLeft: number | undefined
-      if (btn && !btn.hasAttribute('data-lesson-opener')) {
+      if (btn) {
         const bs = getComputedStyle(btn)
         const hasBox =
           (bs.borderLeftWidth !== '0px' && bs.borderLeftColor !== 'rgba(0, 0, 0, 0)') ||
@@ -105,12 +104,12 @@ test.describe('sidebar header and Review switch', () => {
     })
   }
 
-  test('every-state fixture shows the Segmented switch and Review 6 works', async ({ page }) => {
+  test('every-state fixture shows the Segmented switch and Review 5 works', async ({ page }) => {
     await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     const tablist = sidebar.getByRole('tablist', { name: 'Sidebar' })
     await expect(tablist).toBeVisible()
-    const reviewTab = tablist.getByRole('tab', { name: 'Review 6' })
+    const reviewTab = tablist.getByRole('tab', { name: 'Review 5' })
     await expect(reviewTab).toBeVisible()
     await expect(reviewTab).toBeEnabled()
     await reviewTab.click()
@@ -130,14 +129,12 @@ test.describe('sidebar header and Review switch', () => {
     await expect(back).toHaveCount(0)
   })
 
-  test('the sidebar board view has Start here section with walkthroughs and lessons on Claude Code example', async ({ page }) => {
+  test('the sidebar board view has Start here section with the walkthroughs of the Claude Code example', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     const startHere = sidebar.getByRole('region', { name: 'Start here' })
     await expect(startHere).toBeVisible()
-    const lessonRow = startHere.locator('[data-lesson-opener="permission-check"]')
-    await expect(lessonRow).toBeVisible()
-    await expect(lessonRow).toContainText('on Permission check')
+    await expect(startHere.locator('[data-row^="walk:"]')).toHaveCount(4)
   })
 })
 
@@ -181,25 +178,25 @@ test.describe('the board view as a navigator', () => {
 })
 
 test.describe('part reading order and above-the-fold visibility', () => {
-  test('part sections appear in order: Lesson, Explanation, Connections, Open items, Cited, Notes', async ({ page }) => {
+  test('part sections appear in order: Explanation, Connections, Open items, Cited, Notes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await pickPart(page, 'permission-check')
-    // Add a note so Notes is present alongside the other five sections.
+    // Add a note so Notes is present alongside the other four sections.
     await sidebar.getByRole('textbox', { name: 'Add a note' }).fill('Check this gate')
     await sidebar.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(sidebar.getByRole('region', { name: 'Notes' })).toBeVisible()
 
     const names = await sidebar.locator('[data-scroll] section[aria-label]').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
-    expect(names).toEqual(['Lesson', 'Explanation', 'Connections', 'Open items', 'Cited, not checked', 'Notes'])
+    expect(names).toEqual(['Explanation', 'Connections', 'Open items', 'Cited, not checked', 'Notes'])
   })
 
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
   ] as const) {
-    test(`Permission check shows lesson row and first 3 lines of explanation without scrolling at ${width}x${height}`, async ({ page }) => {
+    test(`Permission check shows the first 3 lines of explanation without scrolling at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await openExample(page, EXAMPLES[0])
       const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
@@ -210,12 +207,6 @@ test.describe('part reading order and above-the-fold visibility', () => {
       const scrollBox = (await scroller.boundingBox())!
       const composerBox = (await sidebar.locator('form').boundingBox())!
       const visibleBottom = Math.min(scrollBox.y + scrollBox.height, composerBox.y)
-
-      // The lesson button is fully inside the visible scroll area.
-      const lessonBtn = sidebar.getByRole('region', { name: 'Lesson' }).getByRole('button')
-      const lessonBox = (await lessonBtn.boundingBox())!
-      expect(lessonBox.y).toBeGreaterThanOrEqual(scrollBox.y)
-      expect(lessonBox.y + lessonBox.height).toBeLessThanOrEqual(visibleBottom)
 
       // At least 3 lines of explanation fit inside the visible scroll area without scrolling.
       const firstPara = sidebar.getByRole('region', { name: 'Explanation' }).locator('p').first()
@@ -340,7 +331,7 @@ test.describe('two left edges across sidebar views', () => {
     // name of a group and for the names of its parts). The marker is a tiny map, wider than the square it replaced, so the names moved in.
     expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(4)
 
-    // Part view (with lesson, explanation, connections, open items, notes)
+    // Part view (with explanation, connections, open items, notes)
     await pickPart(page, 'permission-check')
     await sidebar.getByRole('textbox', { name: 'Add a note' }).fill('Alignment check')
     await sidebar.getByRole('button', { name: 'Add', exact: true }).click()
@@ -380,7 +371,7 @@ test.describe('two left edges across sidebar views', () => {
   test('Review on every-state uses at most two distinct text left edges', async ({ page }) => {
     await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('tab', { name: 'Review 6' }).click()
+    await sidebar.getByRole('tab', { name: 'Review 5' }).click()
     await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
     expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(2)
   })
@@ -413,12 +404,9 @@ test.describe('the other sidebar views read as Props rows', () => {
     const own = layer as unknown as Record<string, unknown>
     own.notes = []
     own.answers = []
-    own.proposals = [{ id: 'part-audit01', label: 'Audit log', summary: 'Records every created link.', x: 100, y: 900, width: 220, height: 90, createdAt: AT }]
-    own.links = [{ id: 'link-skip01', from: 'web-form', to: 'link-store', label: 'Skips the endpoint', createdAt: AT }]
-    own.marks = [{ id: 'mark-rect01', kind: 'rect', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT }]
+    own.marks = [{ id: 'mark-oval01', kind: 'ellipse', x: -4000, y: -4000, width: 12000, height: 12000, createdAt: AT }]
     await seedFolder(page, text, own)
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('[data-detail]')).toBeAttached()
     if (await page.getByTestId('overview').isVisible()) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   }
@@ -431,7 +419,7 @@ test.describe('the other sidebar views read as Props rows', () => {
   test('a mark states what it surrounds in a row, and a long list is cut with a button for the rest', async ({ page }) => {
     await openSeeded(page)
     await sidebar(page)
-      .getByRole('button', { name: /Rectangle/ })
+      .getByRole('button', { name: /Circle/ })
       .first()
       .click()
     const around = row(page, 'Around')
@@ -446,27 +434,14 @@ test.describe('the other sidebar views read as Props rows', () => {
     await expect(more).toBeVisible()
   })
 
-  test('a proposal has a New part eyebrow and no lead sentence', async ({ page }) => {
+  test('a connection keeps a way to the part at each end', async ({ page }) => {
     await openSeeded(page)
-    await sidebar(page)
-      .getByRole('button', { name: /Audit log/ })
-      .first()
-      .click()
-    await expect(sidebar(page).getByText('New part', { exact: true })).toBeVisible()
-    await expect(row(page, 'Name')).toBeVisible()
-  })
-
-  test('a link and a connection keep a way to the part at each end', async ({ page }) => {
-    await openSeeded(page)
-    await sidebar(page)
-      .getByRole('button', { name: /Skips the endpoint/ })
-      .first()
-      .click()
+    await pickConnection(page, 'GET short code')
     await expect(row(page, 'From')).toBeVisible()
     await row(page, 'To')
       .getByRole('button', { name: /^Go to / })
       .click()
-    await expect(sidebar(page).getByRole('heading', { level: 2 })).not.toHaveText('Skips the endpoint')
+    await expect(sidebar(page).getByRole('heading', { level: 2 })).not.toHaveText('GET short code')
     await expect(page.locator('.react-flow__node.selected')).toHaveCount(1)
   })
 

@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { nextFrame, open, pickPart, settleMap, showSidebar, viewport } from './helpers.ts'
+import { fitBoard, nextFrame, open, openStandInFolder, settleMap, showSidebar, viewport, writeStandInFile } from './helpers.ts'
 import { openStates } from './states.ts'
 import type { Locator, Page } from '@playwright/test'
 
@@ -38,7 +38,7 @@ test('G then O and G then M switch the view', async ({ page }) => {
   await page.keyboard.press('g')
   await page.keyboard.press('o')
   await expect(page.getByTestId('overview')).toBeVisible()
-  // O alone is not the Ellipse tool on this page, and the map did not change tool.
+  // O alone is not the circle tool on this page, and the map did not change tool.
   await page.keyboard.press('g')
   await page.keyboard.press('m')
   await expect(page.getByTestId('overview')).toHaveCount(0)
@@ -69,7 +69,6 @@ test('the last view is remembered per board', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   await page.reload()
-  await page.getByLabel('Board file').setInputFiles(SHORTENER)
   await expect(page.getByTestId('overview')).toBeVisible()
 })
 
@@ -829,34 +828,26 @@ test('Cmd or Ctrl with Enter adds after a click on either choice, and the arrow 
   await expect(page.getByRole('radio', { name: 'Note' })).toBeChecked()
 })
 
-test('the Parts count is the number of rows, with the new parts the user proposed', async ({ page }) => {
+test('the Parts count is the number of rows, and a row opens and shuts in step with the sidebar', async ({ page }) => {
   await open(page, SHORTENER)
-  await page.keyboard.press('n')
-  const map = (await page.locator('.react-flow').boundingBox())!
-  await page.mouse.click(map.x + map.width - 200, map.y + map.height - 120)
-  await page.keyboard.type('Rate limiter')
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.react-flow__node-proposal')).toContainText('Rate limiter')
   await tab(page, 'Overview').click()
   await showSidebar(page)
   const overview = page.getByTestId('overview')
-  await expect(overview.locator('[data-row^="part:"]')).toHaveCount(9)
-  await expect(overview.locator('[data-section="parts"] h2')).toContainText('9')
-  expect(await railCount(page, 'parts')).toBe(9)
+  await expect(overview.locator('[data-row^="part:"]')).toHaveCount(8)
+  await expect(overview.locator('[data-section="parts"] h2')).toContainText('8')
+  expect(await railCount(page, 'parts')).toBe(8)
   await overview.getByRole('searchbox', { name: 'Filter' }).fill('cache')
   await expect(overview.locator('[data-row^="part:"]')).toHaveCount(1)
-  // The new part is in a group of its own, with the plus of the user, and a click opens it and selects it in the sidebar.
-  await overview.getByRole('searchbox', { name: 'Filter' }).fill('')
-  const mine = overview.locator('[data-row^="part:"][data-yours]')
-  await expect(mine).toHaveCount(1)
-  // It was the selection on the map, so it comes open. A click closes it, and the next one opens it and selects it in the sidebar.
-  const heading = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Rate limiter', level: 2 })
-  await expect(mine).toHaveAttribute('aria-expanded', 'true')
+  // A click opens the row and selects it in the sidebar, the next one shuts it, and the one after opens it again.
+  const row = overview.locator('[data-row^="part:"]')
+  const heading = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { name: 'Cache (not decided)', level: 2 })
+  await row.click()
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
   await expect(heading).toBeVisible()
-  await mine.click()
-  await expect(mine).toHaveAttribute('aria-expanded', 'false')
-  await mine.click()
-  await expect(mine).toHaveAttribute('aria-expanded', 'true')
+  await row.click()
+  await expect(row).toHaveAttribute('aria-expanded', 'false')
+  await row.click()
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
   await expect(heading).toBeVisible()
 })
 
@@ -871,25 +862,6 @@ for (const file of [SHORTENER, ...EXAMPLES.map((e) => e.file)]) {
     await expect(overview.locator('[data-section="connections"] [data-row^="conn:"]')).toHaveCount(total)
   })
 }
-
-test('a link the user drew shows in Connections with the mark of the user', async ({ page }) => {
-  await open(page, SHORTENER)
-  await pickPart(page, 'web-form')
-  await page.keyboard.press('l')
-  await page.getByPlaceholder('Search parts').fill('Link store')
-  await page.keyboard.press('Enter')
-  await page.getByLabel('Label', { exact: true }).fill('my link')
-  await page.keyboard.press('Enter')
-  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2 })).toHaveText('my link')
-  await tab(page, 'Overview').click()
-  const overview = page.getByTestId('overview')
-  await showAll(page, 'connections')
-  const mine = overview.locator('[data-row^="conn:"][data-yours]')
-  await expect(mine).toHaveCount(1)
-  await expect(mine).toContainText('my link')
-  // The mark is a glyph and a word for a screen reader, not a color.
-  await expect(mine.locator('[data-lead][data-state="yours"]')).toContainText('Yours')
-})
 
 test('undo does nothing on the Overview, and the sidebar leaves the scope to the Scope section', async ({ page }) => {
   await open(page, SHORTENER)
@@ -921,10 +893,10 @@ test('undo does nothing on the Overview, and the sidebar leaves the scope to the
   await expect(page.getByTestId('overview').getByRole('heading', { name: 'Scope', level: 2 })).toHaveCount(1)
 })
 
-test('after G the next key is taken: G then R keeps Select, G G O still goes to the Overview, and G then M on the map does nothing', async ({ page }) => {
+test('after G the next key is taken: G then P keeps Select, G G O still goes to the Overview, and G then M on the map does nothing', async ({ page }) => {
   await open(page, SHORTENER)
   await page.keyboard.press('g')
-  await page.keyboard.press('r')
+  await page.keyboard.press('p')
   await expect(page.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('g')
   await page.keyboard.press('m')
@@ -961,8 +933,9 @@ test('Back and Forward never carry the view of one board onto another', async ({
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   await tab(page, 'Map').click()
-  await page.getByLabel('Board file').setInputFiles('e2e/fixtures/refund-approval.board.json')
-  await expect(page.getByRole('heading', { name: /Refund approval/, level: 2 })).toBeVisible()
+  await page.getByRole('banner').locator('[data-board-menu]').click()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
+  await expect(page.getByRole('heading', { name: /how a board becomes a map/, level: 2 })).toBeVisible()
   await page.goBack()
   await expect(page.getByTestId('overview')).toHaveCount(0)
   await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')
@@ -993,9 +966,9 @@ test('the revision banner shows on the map, stays away from the Overview, and co
     next.components[0]!.summary = `Changed in revision ${revision}`
     const path = testInfo.outputPath(`revision-${revision}.board.json`)
     await writeFile(path, JSON.stringify(next))
-    await page.getByLabel('Board file').setInputFiles(path)
+    await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
   }
-  await open(page, SHORTENER)
+  await openStandInFolder(page, SHORTENER)
   await revise(2)
   const banner = page.getByRole('status', { name: 'Revision update' })
   await expect(banner).toContainText('Revision 2: 1 changed part.')
@@ -1025,6 +998,7 @@ test('a walkthrough step in the far view names the tiles it highlights', async (
     .getByRole('button', { name: /^A tour/ })
     .click()
   await expect(page.getByRole('region', { name: 'Walkthrough: A tour' })).toBeVisible()
+  await fitBoard(page)
   await expect(page.locator('[data-far]')).toBeVisible()
   const tip = page.locator(`.react-flow__node[data-id="${ids[0]}"] [class*="tip"]`)
   await expect(tip).toBeVisible()
@@ -1233,19 +1207,16 @@ test.describe('the Overview page layout', () => {
         return {
           id: row.getAttribute('data-row')!,
           name: left('[data-name]'),
-          lesson: left('[data-signal="lesson"]'),
           open: left('[data-signal="open"]'),
           yours: left('[data-signal="yours"]'),
         }
       }),
     )
-    for (const key of ['name', 'lesson', 'open'] as const) {
+    for (const key of ['name', 'open'] as const) {
       const xs = m.map((r) => r[key]).filter((x): x is number => x !== undefined)
       expect(xs.length, `rows have the ${key} column`).toBeGreaterThan(0)
       expect(new Set(xs.map(Math.round)).size, `the ${key} column is one column`).toBe(1)
     }
-    // The lesson signal has its glyph and its words, on a part that has a lesson.
-    await expect(rowOf(page, 'part:permission-check').locator('[data-signal="lesson"]')).toHaveAttribute('title', 'Has a lesson')
     for (const id of ['your-files', 'context-window']) {
       const lines = await rowOf(page, `part:${id}`)
         .locator('[data-name]')

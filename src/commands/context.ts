@@ -2,7 +2,6 @@ import { createContext, useContext } from 'react'
 import { useAppStore } from '../app/store'
 import { useUi } from '../app/ui'
 import { useWorkspace } from '../app/workspaceContext'
-import { useThemeMode } from '../theme/theme'
 import { formatKeys } from './keys'
 import { commandById, isEnabled, isVisible } from './list'
 import type { Command, CommandContext } from './types'
@@ -37,8 +36,6 @@ export function useCommand(id: string): CommandView {
   const command = commandById(id)
   const { context, run } = useCommands()
   const workspace = useWorkspace()
-  // The theme lives outside both stores, so a change of it has to render the buttons that show it.
-  useThemeMode()
   const state = useAppStore((s) => {
     const ctx = { ...context(), state: s, workspace }
     return `${isVisible(command, ctx) ? 1 : 0}${isEnabled(command, ctx) ? 1 : 0}${command.checked?.(ctx) ? 1 : 0}`

@@ -29,6 +29,8 @@ export interface MapArea extends Size {
   bottom?: number
   /** The room at the right that the sidebar drawer covers while it is open. */
   right?: number
+  /** A walkthrough plays on the map, so any part of the board may be brought to the middle of the free area. */
+  playing?: boolean
   /** The room at the bottom with the drawer closed, while the open drawer takes more: it lifts the tool bar above the zoom bar. */
   bottomOpen?: number | undefined
   /** The zoom the view is at, which sets how far the pan extent reaches into that room. The lowest zoom when it is left out. */
@@ -121,6 +123,10 @@ export interface Frame {
   floorZoom?: number
   /** A frame of the whole board in the near view: a notice or the drawer takes its room before its lines and labels (`boardFitZoom`). */
   holdNear?: boolean
+  /** Never frame below this zoom. Unlike `floorZoom`, the box stays in the middle, so a box too big for it is cut on both sides. */
+  minZoom?: number
+  /** Frame as a map in the near view does, so the result does not depend on the zoom the reader was at. */
+  fromNear?: boolean
 }
 
 /**
@@ -129,7 +135,7 @@ export interface Frame {
  * larger than `maxZoom`.
  */
 export function frameViewport(limits: Limits, map: Size & { top: number; bottom?: number; right?: number }, options: Frame = {}): Viewport {
-  const { box = limits.bounds, padding = 0, maxZoom = FIT_MAX_ZOOM, floorZoom } = options
+  const { box = limits.bounds, padding = 0, maxZoom = FIT_MAX_ZOOM, minZoom = 0, floorZoom } = options
   const area = uncoveredArea(map)
   const inflated = {
     x: box.x - box.width * padding,
@@ -137,7 +143,7 @@ export function frameViewport(limits: Limits, map: Size & { top: number; bottom?
     width: box.width * (1 + padding * 2),
     height: box.height * (1 + padding * 2),
   }
-  let zoom = Math.min(maxZoom, options.holdNear ? boardFitZoom(inflated, map) : fitZoomFor(inflated, area))
+  let zoom = Math.max(minZoom, Math.min(maxZoom, options.holdNear ? boardFitZoom(inflated, map) : fitZoomFor(inflated, area)))
   zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, zoom))
   if (floorZoom !== undefined && zoom < floorZoom) {
     zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, floorZoom))

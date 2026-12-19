@@ -20,5 +20,10 @@ A new record replaces it, and the old one gets the status `superseded`.
 | [0012](0012-a-layer-is-never-replaced-unseen.md) | A layer is never replaced unseen. |
 | [0013](0013-safety-copies-outside-the-project.md) | Safety copies outside the project are copies only. |
 | [0014](0014-neutral-surfaces-and-one-value-per-job.md) | Neutral surfaces, and one value for each job of a color. |
+| [0015](0015-lessons-are-removed.md) | Lessons are removed, and a board that names one still opens. |
+| [0016](0016-the-command-is-the-one-way-to-open-a-project.md) | The anatomy command is the one way to open a project. |
+| [0017](0017-a-pen-a-circle-and-notes.md) | The user draws with a pen and a circle, and notes say the rest. |
+| [0018](0018-a-note-on-a-step-and-drafts.md) | A note can be on a walkthrough step, and a half-written note is a draft. |
+| [0019](0019-there-is-one-theme-and-it-is-dark.md) | There is one theme, and it is dark. |
 
 The shape of a record: Status, Context, Decision, Alternatives, Consequences.

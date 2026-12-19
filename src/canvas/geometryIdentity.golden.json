@@ -21,7 +21,7 @@
         "overview-opens-canvas": "6d4909257233"
       },
       "groups": "395c9b251046",
-      "ends": "c361d6939744",
+      "ends": "2096c88eebd0",
       "solved": "07c1e20c7007",
       "noRoom": "75174e2a32c6"
     },
@@ -46,7 +46,7 @@
         "validator-to-review": "01a4ade6eec2"
       },
       "groups": "4ffffde1b771",
-      "ends": "c361d6939744",
+      "ends": "2096c88eebd0",
       "solved": "33c7aeccc2a3",
       "noRoom": "ff0e410eb0c3"
     },
@@ -303,35 +303,35 @@
   "e2e/fixtures/refund-approval.board.json": {
     "solved": {
       "edges": {
-        "request-to-policy-check": "cd252f49fc41",
+        "request-to-policy-check": "f8b1213c2788",
         "limit-to-policy-check": "15ab8c1e4e2b",
         "policy-check-to-preview": "0f5acd5db452",
-        "preview-to-approval": "428584beb713",
-        "approval-to-payout": "e4b9956cc279",
-        "approval-to-ledger": "512700081c52",
+        "preview-to-approval": "7466b2bf7992",
+        "approval-to-payout": "387371d762e6",
+        "approval-to-ledger": "2243772df7b6",
         "payout-to-ledger": "d8e7e1a420a1",
         "payout-reads-ledger": "d58b28ff1e66"
       },
       "groups": "e6a6fb627610",
       "ends": "755f603eb2ca",
-      "solved": "9211955ea607",
-      "noRoom": "d7db98e3b2c3"
+      "solved": "1e8f82bc98d4",
+      "noRoom": "6975453a9cec"
     },
     "movedOnce": {
       "edges": {
         "limit-to-policy-check": "15ab8c1e4e2b",
         "policy-check-to-preview": "0f5acd5db452",
-        "preview-to-approval": "428584beb713",
-        "approval-to-payout": "e4b9956cc279",
-        "approval-to-ledger": "512700081c52",
+        "preview-to-approval": "7466b2bf7992",
+        "approval-to-payout": "387371d762e6",
+        "approval-to-ledger": "2243772df7b6",
         "payout-to-ledger": "d8e7e1a420a1",
         "payout-reads-ledger": "d58b28ff1e66",
-        "request-to-policy-check": "b66f4f0f401f"
+        "request-to-policy-check": "6679b7c97304"
       },
       "groups": "b0cccb16e05d",
       "ends": "755f603eb2ca",
-      "solved": "3cb359ca27d6",
-      "noRoom": "d7db98e3b2c3"
+      "solved": "263873d7ca5b",
+      "noRoom": "6975453a9cec"
     },
     "checked": "266b056ce243"
   },

@@ -4,12 +4,10 @@ import { allBoards, claudeCodeBoard, urlShortenerBoard } from '../layer/testBoar
 import { isGoalClamped, partGroups, rowSlots, showRowSource, type PartRow, ungroupedLabel } from './model'
 import { changeCounts, changeLine, filterGroups, questionGroups, responseLine } from './pageModel'
 
-const none: ReadonlySet<string> = new Set()
-
 describe('partGroups', () => {
   it('lists every part once, on every board, in the order of the board groups', () => {
     for (const board of allBoards()) {
-      const groups = partGroups(board, emptyLayer(board.id), none)
+      const groups = partGroups(board, emptyLayer(board.id))
       expect(
         groups
           .flatMap((g) => g.rows)
@@ -23,30 +21,19 @@ describe('partGroups', () => {
 
   it('counts connections in and out, and the open items on each part', () => {
     const board = urlShortenerBoard()
-    const rows = partGroups(board, emptyLayer(board.id), none).flatMap((g) => g.rows)
+    const rows = partGroups(board, emptyLayer(board.id)).flatMap((g) => g.rows)
     for (const r of rows) {
       expect(r.in).toBe(board.relationships.filter((x) => x.to === r.id).length)
       expect(r.out).toBe(board.relationships.filter((x) => x.from === r.id).length)
       expect(r.open).toBe(board.items.filter((i) => i.about === r.id).length)
     }
   })
-
-  it('puts the parts the user proposed last, under their own group', () => {
-    const board = urlShortenerBoard()
-    const layer = {
-      ...emptyLayer(board.id),
-      proposals: [{ id: 'part-abc123', label: 'Rate limiter', summary: '', x: 0, y: 0, width: 100, height: 60, createdAt: '2026-11-01T00:00:00.000Z' }],
-    }
-    const groups = partGroups(board, layer, none)
-    expect(groups.at(-1)).toMatchObject({ key: 'yours', yours: true })
-    expect(groups.at(-1)!.rows[0]).toMatchObject({ type: 'proposal', label: 'Rate limiter' })
-  })
 })
 
 describe('filterGroups', () => {
   it('keeps the rows that match the words, and drops a group with none', () => {
     const board = urlShortenerBoard()
-    const groups = partGroups(board, emptyLayer(board.id), none)
+    const groups = partGroups(board, emptyLayer(board.id))
     const found = filterGroups(groups, { query: 'cache', mode: 'all' })
     expect(found.flatMap((g) => g.rows).length).toBeGreaterThan(0)
     expect(found.length).toBeLessThan(groups.length)
@@ -55,7 +42,7 @@ describe('filterGroups', () => {
 
   it('narrows to undecided parts', () => {
     const board = urlShortenerBoard()
-    const groups = partGroups(board, emptyLayer(board.id), none)
+    const groups = partGroups(board, emptyLayer(board.id))
     for (const r of filterGroups(groups, { query: '', mode: 'undecided' }).flatMap((g) => g.rows)) expect(r.source).toBe('agent-proposal')
   })
 })
@@ -86,7 +73,7 @@ describe('the Needs you lines', () => {
 describe('questionGroups', () => {
   it('lists every open item once on every board, by kind, each with the part it is about', () => {
     for (const board of allBoards()) {
-      const groups = questionGroups(board, emptyLayer(board.id))
+      const groups = questionGroups(board)
       const rows = groups.flatMap((g) => g.rows)
       expect(rows.map((r) => r.id).sort()).toEqual(board.items.map((i) => i.id).sort())
       for (const g of groups) expect(g.rows.map((r) => r.id)).toEqual(board.items.filter((i) => i.kind === g.kind).map((i) => i.id))
@@ -98,12 +85,11 @@ describe('questionGroups', () => {
     }
   })
 
-  it('names a part by its label and a connection by its two ends, with the ends the user moved', () => {
+  it('names a part by its label and a connection by its two ends', () => {
     const board = claudeCodeBoard()
     const part = board.items.find((i) => i.about && board.components.some((c) => c.id === i.about))!
     const line = board.items.find((i) => i.about && board.relationships.some((r) => r.id === i.about))!
-    const layer = emptyLayer(board.id)
-    const rows = () => questionGroups(board, layer).flatMap((g) => g.rows)
+    const rows = () => questionGroups(board).flatMap((g) => g.rows)
     expect(rows().find((r) => r.id === part.id)?.about).toEqual({
       label: board.components.find((c) => c.id === part.about)!.label,
       selection: { type: 'component', id: part.about },
@@ -114,29 +100,24 @@ describe('questionGroups', () => {
       label: `${label(relationship.from)} to ${label(relationship.to)}`,
       selection: { type: 'relationship', id: relationship.id },
     })
-    const other = board.components.find((c) => c.id !== relationship.from && c.id !== relationship.to)!
-    layer.reconnects.push({ id: 'edit-moved', relationshipId: relationship.id, from: other.id, createdAt: '2026-01-01T00:00:00.000Z' })
-    expect(rows().find((r) => r.id === line.id)?.about?.label).toBe(`${other.label} to ${label(relationship.to)}`)
   })
 
   it('leaves a board-wide item with no part, and a board with no items with no groups', () => {
     const board = claudeCodeBoard()
     expect(
-      questionGroups(board, emptyLayer(board.id))
+      questionGroups(board)
         .flatMap((g) => g.rows)
         .some((r) => r.about === undefined),
     ).toBe(true)
-    expect(questionGroups({ ...board, items: [] }, emptyLayer(board.id))).toEqual([])
+    expect(questionGroups({ ...board, items: [] })).toEqual([])
   })
 })
 
 describe('rowSlots and showRowSource', () => {
   const base: PartRow = {
     id: 'p1',
-    type: 'component',
     label: 'Worker',
     summary: 'Runs jobs',
-    lesson: false,
     open: 0,
     notes: 0,
     in: 1,
@@ -145,21 +126,19 @@ describe('rowSlots and showRowSource', () => {
   }
 
   it('reports only the slots that have something to show', () => {
-    expect(rowSlots(base)).toEqual({ lesson: false, open: undefined, yours: undefined, source: false })
-    expect(rowSlots({ ...base, lesson: true, open: 2, notes: 3, state: 'unsent', source: 'agent-proposal' })).toEqual({
-      lesson: true,
+    expect(rowSlots(base)).toEqual({ open: undefined, yours: undefined, source: false })
+    expect(rowSlots({ ...base, open: 2, notes: 3, state: 'unsent', source: 'agent-proposal' })).toEqual({
       open: 2,
       yours: { count: 3, state: 'unsent' },
       source: true,
     })
   })
 
-  it('shows the source icon only for an undecided component', () => {
-    expect(showRowSource({ type: 'component', source: 'agent-proposal' })).toBe(true)
-    expect(showRowSource({ type: 'component', source: 'agent-explanation' })).toBe(false)
-    expect(showRowSource({ type: 'component', source: 'documented-intent' })).toBe(false)
-    expect(showRowSource({ type: 'component', source: 'user-stated' })).toBe(false)
-    expect(showRowSource({ type: 'proposal', source: 'agent-proposal' })).toBe(false)
+  it('shows the source icon only for an undecided part', () => {
+    expect(showRowSource({ source: 'agent-proposal' })).toBe(true)
+    expect(showRowSource({ source: 'agent-explanation' })).toBe(false)
+    expect(showRowSource({ source: 'documented-intent' })).toBe(false)
+    expect(showRowSource({ source: 'user-stated' })).toBe(false)
   })
 })
 
@@ -184,8 +163,8 @@ describe('ungroupedLabel', () => {
     const board = urlShortenerBoard()
     const loose = { ...board.components[0]!, id: 'loose', group: undefined }
     const withGroups = { ...board, components: [...board.components, loose] }
-    expect(partGroups(withGroups, emptyLayer(board.id), none).at(-1)?.label).toBe(ungroupedLabel(withGroups))
+    expect(partGroups(withGroups, emptyLayer(board.id)).at(-1)?.label).toBe(ungroupedLabel(withGroups))
     const bare = { ...board, groups: [], components: [loose] }
-    expect(partGroups(bare, emptyLayer(board.id), none).at(-1)?.label).toBe('All parts')
+    expect(partGroups(bare, emptyLayer(board.id)).at(-1)?.label).toBe('All parts')
   })
 })

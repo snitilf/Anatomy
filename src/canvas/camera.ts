@@ -1,13 +1,15 @@
 import type { ReactFlowInstance, Viewport } from '@xyflow/react'
 import type { Rect } from '../layout/geometry'
-import type { Mark, Proposal } from '../layer/model'
-import { FAR_ENTER } from './far'
+import type { Mark } from '../layer/model'
+import { markBounds } from '../whiteboard/geometry'
+import { FAR_ENTER, FAR_EXIT } from './far'
 import {
   boardFitZoom,
   clampViewport,
   CORNER_ROOM,
   FIT_ROOM,
   frameViewport,
+  FIT_MAX_ZOOM,
   LEAST_ROOM,
   uncoveredArea,
   type Frame,
@@ -41,37 +43,67 @@ export function union(rects: readonly Rect[]): Rect | undefined {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
 
-/** The box around one mark, in board coordinates. An arrow counts only by its free ends. */
-function markBox(mark: Mark): Rect | undefined {
-  switch (mark.kind) {
-    case 'stroke': {
-      const xs = mark.points.map((p) => p.x)
-      const ys = mark.points.map((p) => p.y)
-      return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
-    }
-    case 'arrow': {
-      const ends = [mark.from, mark.to].flatMap((e) => (e.type === 'point' ? [{ x: e.x, y: e.y, width: 0, height: 0 }] : []))
-      return union(ends)
-    }
-    default:
-      return { x: mark.x, y: mark.y, width: mark.width, height: mark.height }
-  }
-}
-
-/** Everything on the map, as one box: cards, group areas, marks, proposed parts, and the routes of the far-view lines when given. */
+/** Everything on the map, as one box: cards, group areas, drawings, and the routes of the far-view lines when given. */
 export function contentBounds(
   cards: readonly Rect[],
   groups: readonly Rect[] = [],
   marks: readonly Mark[] = [],
-  proposals: readonly Proposal[] = [],
   routes: readonly Rect[] = [],
 ): Rect | undefined {
-  const boxes: Rect[] = [...cards, ...groups, ...routes, ...proposals.map((p) => ({ x: p.x, y: p.y, width: p.width, height: p.height }))]
-  for (const m of marks) {
-    const box = markBox(m)
-    if (box) boxes.push(box)
+  return union([...cards, ...groups, ...routes, ...marks.map(markBounds)])
+}
+
+/** The smallest zoom of a walkthrough step: cards still show their names there, whatever view the map was in before. */
+const STEP_MIN_ZOOM = FAR_EXIT
+/** The room a step keeps at least between its parts and the edges of the free area. */
+const STEP_ROOM = 8
+
+/**
+ * How a walkthrough step frames its parts: all of them when they fit the free area at `STEP_MIN_ZOOM`, at most 100
+ * percent. Otherwise, at that zoom so the most surroundings show, the most of them that fit, and on a tie the ones the
+ * step names first, where its caption starts. A part taller or wider than the area is framed alone.
+ */
+export function stepFrame(parts: readonly Rect[], map: MapArea): Frame | undefined {
+  const area = uncoveredArea(map)
+  const fits = (box: Rect) => box.width * STEP_MIN_ZOOM <= area.width - STEP_ROOM * 2 && box.height * STEP_MIN_ZOOM <= area.height - STEP_ROOM * 2
+  let best: { box: Rect; count: number } | undefined
+  for (const first of parts) {
+    let box = first
+    let count = 1
+    for (const part of parts) {
+      const wider = part === first ? undefined : union([box, part])
+      if (wider && fits(wider)) {
+        box = wider
+        count++
+      }
+    }
+    if (!best || count > best.count) best = { box, count }
   }
-  return union(boxes)
+  return best && { box: best.box, padding: 0.25, minZoom: STEP_MIN_ZOOM, maxZoom: best.count < parts.length ? STEP_MIN_ZOOM : FIT_MAX_ZOOM }
+}
+
+/**
+ * The parts whose middle does not show: off the map, under a notice or the open drawer, or under one of the `overlays`,
+ * boxes in the pixels of the map such as the walkthrough bar's. A part that is half cut off still counts as shown.
+ */
+export function partsOffScreen(parts: readonly Rect[], viewport: Viewport, map: MapArea, overlays: readonly Edges[] = []): Rect[] {
+  return parts.filter((part) => {
+    const x = (part.x + part.width / 2) * viewport.zoom + viewport.x
+    const y = (part.y + part.height / 2) * viewport.zoom + viewport.y
+    const shows = x >= 0 && x <= freeWidth(map) && y >= (map.top ?? 0) && y <= map.height
+    return !shows || overlays.some((c) => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom)
+  })
+}
+
+/**
+ * How the parts of a step that are off the screen come into view: the step's own view when that shows all of its parts,
+ * else the missing ones, at the smallest zoom a step uses, where the step itself was framed.
+ */
+export function revealFrame(parts: readonly Rect[], off: readonly Rect[], map: MapArea): Frame | undefined {
+  const whole = stepFrame(parts, map)
+  if (whole?.maxZoom === FIT_MAX_ZOOM) return whole
+  const missing = stepFrame(off, map)
+  return missing && { ...missing, maxZoom: STEP_MIN_ZOOM }
 }
 
 /**
@@ -129,6 +161,10 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
   // The zoom bar and any bottom overlays take the bottom strip, so the fit leaves room for them.
   const fitZoom = map.width > 0 && map.height > 0 ? boardFitZoom(box, map, below) : 1
   const minZoom = Math.max(0.02, Math.min(fitZoom, 1))
+  // Panning stops a margin past the content. A walkthrough needs as much as a whole map there, to center a part at the edge.
+  const reach = map.playing ? 1 / Math.max(minZoom, STEP_MIN_ZOOM) : 0
+  const side = Math.max(PAN_MARGIN, map.width * reach)
+  const end = Math.max(PAN_MARGIN, map.height * reach)
   return {
     minZoom,
     maxZoom: MAX_ZOOM,
@@ -138,8 +174,8 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
     // board units as the drawer is wide at the zoom of the view. React Flow and `clampViewport` read the same extent,
     // so a part panned clear of the drawer stays where it is.
     extent: [
-      [box.x - PAN_MARGIN, box.y - PAN_MARGIN],
-      [box.x + box.width + PAN_MARGIN + (map.right ?? 0) / Math.max(minZoom, map.zoom ?? minZoom), box.y + box.height + PAN_MARGIN],
+      [box.x - side, box.y - end],
+      [box.x + box.width + side + (map.right ?? 0) / Math.max(minZoom, map.zoom ?? minZoom), box.y + box.height + end],
     ],
   }
 }

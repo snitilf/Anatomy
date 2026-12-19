@@ -4,8 +4,8 @@
 //   npm run shots
 //
 // It builds the app, serves the build on the loopback interface, and opens the built-in Claude Code harness example in Chrome.
-// For light and dark, at 1440x900 and 1024x768, it writes one picture per screen into `shots/` (ignored by git), named
-// `<theme>-<width>x<height>-<screen>.png`. Pass `--out <folder>` to write somewhere else.
+// At 1440x900 and 1024x768, it writes one picture per screen into `shots/` (ignored by git), named
+// `<width>x<height>-<screen>.png`. Pass `--out <folder>` to write somewhere else.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -17,8 +17,7 @@ const SIZES = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
 ] as const
-const SCHEMES = ['light', 'dark'] as const
-const EXAMPLE = /Claude Code harness/
+const EXAMPLE = /^How the Claude Code harness works$/
 const WALKTHROUGH = 'Fix a failing test'
 /** The key that the first-run hint on the map sets once it has been seen. */
 const HINT_KEY = 'anatomy:map-hint-seen'
@@ -72,26 +71,21 @@ async function main() {
     server = await preview({ root, logLevel: 'warn', build: { outDir: dist }, preview: { host: '127.0.0.1', port: 0, strictPort: false } })
     const address = server.httpServer.address()
     const port = typeof address === 'object' && address ? address.port : 0
-    for (const colorScheme of SCHEMES) {
-      for (const { width, height } of SIZES) {
-        const context = await browser.newContext({
-          baseURL: `http://127.0.0.1:${port}`,
-          viewport: { width, height },
-          deviceScaleFactor: 1,
-          colorScheme,
-          reducedMotion: 'reduce',
-        })
-        await context.addInitScript((key) => window.localStorage.setItem(key, '1'), HINT_KEY)
-        // Nothing stored means dark, so each picture chooses its theme.
-        await context.addInitScript((theme) => window.localStorage.setItem('anatomy:theme', theme), colorScheme)
-        const page = await context.newPage()
-        await visit(page, async (screen) => {
-          await settle(page, width, height)
-          await page.screenshot({ path: join(outDir, `${colorScheme}-${width}x${height}-${screen}.png`) })
-          count++
-        })
-        await context.close()
-      }
+    for (const { width, height } of SIZES) {
+      const context = await browser.newContext({
+        baseURL: `http://127.0.0.1:${port}`,
+        viewport: { width, height },
+        deviceScaleFactor: 1,
+        reducedMotion: 'reduce',
+      })
+      await context.addInitScript((key) => window.localStorage.setItem(key, '1'), HINT_KEY)
+      const page = await context.newPage()
+      await visit(page, async (screen) => {
+        await settle(page, width, height)
+        await page.screenshot({ path: join(outDir, `${width}x${height}-${screen}.png`) })
+        count++
+      })
+      await context.close()
     }
     console.log(`${count} pictures in ${outDir}`)
   } finally {

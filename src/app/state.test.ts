@@ -26,19 +26,15 @@ describe('reducer', () => {
     expect(reducer(state, { type: 'cardsMoved', positions: { ghost: { x: 5, y: 6 } } })).toBe(state)
   })
 
-  it('moves and resizes a proposed part like a card, together with the cards it pushed, as one step', () => {
-    const id = refundBoard().components[0]!.id
-    const proposal = { id: 'part-abcdef', label: 'Cache', summary: '', x: 0, y: 0, width: 260, height: 112, createdAt: now.toISOString() }
-    let state = run(opened(), { type: 'proposalAdded', proposal })
-    state = run(state, { type: 'cardsMoved', positions: { 'part-abcdef': { x: 40, y: 80 }, [id]: { x: 400, y: 0 } } })
-    expect(state.layer!.proposals[0]).toMatchObject({ x: 40, y: 80 })
-    expect(state.layer!.positions[id]).toEqual({ x: 400, y: 0 })
-    state = run(state, { type: 'cardResized', id: 'part-abcdef', size: { width: 300, height: 160 }, positions: { [id]: { x: 500, y: 0 } } })
-    expect(state.layer!.proposals[0]).toMatchObject({ x: 40, y: 80, width: 300, height: 160 })
-    expect(state.layer!.positions[id]).toEqual({ x: 500, y: 0 })
+  it('resizes a card together with the cards it pushed, as one step', () => {
+    const [a, b] = refundBoard().components.map((c) => c.id)
+    let state = run(opened(), { type: 'cardsMoved', positions: { [b!]: { x: 400, y: 0 } } })
+    state = run(state, { type: 'cardResized', id: a!, size: { width: 300, height: 160 }, positions: { [b!]: { x: 500, y: 0 } } })
+    expect(state.layer!.sizes[a!]).toEqual({ width: 300, height: 160 })
+    expect(state.layer!.positions[b!]).toEqual({ x: 500, y: 0 })
     state = run(state, { type: 'undo' })
-    expect(state.layer!.proposals[0]).toMatchObject({ width: 260, height: 112 })
-    expect(state.layer!.positions[id]).toEqual({ x: 400, y: 0 })
+    expect(state.layer!.sizes).toEqual({})
+    expect(state.layer!.positions[b!]).toEqual({ x: 400, y: 0 })
   })
 
   it('keeps the layer and computes changes when the same board is opened again', () => {
@@ -193,7 +189,7 @@ describe('reducer', () => {
 describe('reducer: undo and redo', () => {
   const id = refundBoard().components[0]!.id
   const move = (x: number): Action => ({ type: 'cardsMoved', positions: { [id]: { x, y: 0 } } })
-  const box: Mark = { id: 'mark-aaaaaa', createdAt: now.toISOString(), kind: 'rect', x: 0, y: 0, width: 50, height: 50 }
+  const box: Mark = { id: 'mark-aaaaaa', createdAt: now.toISOString(), kind: 'ellipse', x: 0, y: 0, width: 50, height: 50 }
 
   it('undoes and redoes one drop at a time', () => {
     const start = opened()
@@ -228,21 +224,13 @@ describe('reducer: undo and redo', () => {
 
   it('undoes every kind of layer change', () => {
     const board = refundBoard()
-    const [a, b] = board.components
-    const rel = board.relationships[0]!
-    const other = board.components.find((c) => c.id !== rel.from && c.id !== rel.to)!
-    const proposal = { id: 'part-aaaaaa', label: 'Cache', summary: '', x: 0, y: 0, width: 260, height: 150, createdAt: now.toISOString() }
+    const [a] = board.components
     const actions: Action[] = [
       { type: 'noteAdded', kind: 'note', text: 'Hi', target: { type: 'board' }, id: 'note-aaaaaa', now },
       { type: 'noteEdited', id: 'note-aaaaaa', text: 'Hello', now },
-      { type: 'linkAdded', from: a!.id, to: b!.id, label: '', id: 'link-aaaaaa', now },
-      { type: 'linkEdited', id: 'link-aaaaaa', change: { label: 'calls' } },
       { type: 'cardResized', id: a!.id, size: { width: 300, height: 200 } },
       { type: 'markAdded', mark: box },
       { type: 'markChanged', id: box.id, mark: { ...box, x: 40 } },
-      { type: 'proposalAdded', proposal },
-      { type: 'proposalChanged', id: proposal.id, change: { label: 'Queue' } },
-      { type: 'reconnected', relationshipId: rel.id, end: 'to', part: other.id, id: 'edit-aaaaaa', now },
       {
         type: 'itemsArchived',
         answers: [{ id: 'note-aaaaaa', response: { respondsTo: 'feedback-aaaaaa', status: 'answered', text: 'Yes.', changed: [] } }],
@@ -250,8 +238,6 @@ describe('reducer: undo and redo', () => {
       },
       { type: 'archiveRestored', id: 'note-aaaaaa' },
       { type: 'markDeleted', id: box.id },
-      { type: 'proposalDeleted', id: proposal.id },
-      { type: 'linkDeleted', id: 'link-aaaaaa' },
       { type: 'noteDeleted', id: 'note-aaaaaa' },
     ]
     let state = opened()
@@ -268,19 +254,14 @@ describe('reducer: undo and redo', () => {
     }
   })
 
-  it('selects an item that undo brings back, and drops a selection whose item went away', () => {
-    const [a, b] = refundBoard().components
-    let state = run(
-      opened(),
-      { type: 'linkAdded', from: a!.id, to: b!.id, label: '', id: 'link-aaaaaa', now },
-      { type: 'select', selection: { type: 'link', id: 'link-aaaaaa' } },
-    )
+  it('selects a mark that undo brings back, and drops a selection whose mark went away', () => {
+    let state = run(opened(), { type: 'markAdded', mark: box }, { type: 'select', selection: { type: 'mark', id: box.id } })
     state = reducer(state, { type: 'undo' })
     expect(state.selection).toBeUndefined()
     state = reducer(state, { type: 'redo' })
-    expect(state.selection).toEqual({ type: 'link', id: 'link-aaaaaa' })
-    state = run(state, { type: 'select', selection: { type: 'board' } }, { type: 'linkDeleted', id: 'link-aaaaaa' }, { type: 'undo' })
-    expect(state.selection).toEqual({ type: 'link', id: 'link-aaaaaa' })
+    expect(state.selection).toEqual({ type: 'mark', id: box.id })
+    state = run(state, { type: 'select', selection: { type: 'board' } }, { type: 'markDeleted', id: box.id }, { type: 'undo' })
+    expect(state.selection).toEqual({ type: 'mark', id: box.id })
   })
 
   it('treats a new revision and a send to the agent as barriers', () => {
@@ -366,26 +347,6 @@ describe('reducer: scenarios', () => {
       const without = { ...clone(board), revision: board.revision + 1, relationships: board.relationships.filter((r) => !pair.connectionIds.includes(r.id)) }
       let state = run(opened(), { type: 'select', selection: bundleSelection(pair.a, pair.b) })
       state = reducer(state, { type: 'boardOpened', board: without, warnings: [] })
-      expect(state.selection).toBeUndefined()
-    })
-
-    it('is cleared when the last link between its ends is deleted, and kept while one is left', () => {
-      const board = { ...clone(refundBoard()), relationships: [] }
-      const [a, b] = [
-        board.components.find((c) => c.group !== undefined)!,
-        board.components.find((c) => c.group !== undefined && c.group !== board.components[0]?.group)!,
-      ]
-      let state = reducer(initialState, { type: 'boardOpened', board, warnings: [] })
-      state = run(
-        state,
-        { type: 'linkAdded', from: a.id, to: b.id, label: 'one', id: 'link-aaaaaa', now },
-        { type: 'linkAdded', from: b.id, to: a.id, label: 'two', id: 'link-bbbbbb', now },
-      )
-      const pair = bundleGroups(board, state.layer!.links)[0]!
-      expect(pair.count).toBe(2)
-      state = run(state, { type: 'select', selection: bundleSelection(pair.a, pair.b) }, { type: 'linkDeleted', id: 'link-aaaaaa' })
-      expect(state.selection).toEqual(bundleSelection(pair.a, pair.b))
-      state = run(state, { type: 'linkDeleted', id: 'link-bbbbbb' })
       expect(state.selection).toBeUndefined()
     })
   })
@@ -570,7 +531,10 @@ describe('reducer: a layer that a save merged', () => {
   })
 
   it('leaves everything that did not change as the same object, so nothing else is drawn again', () => {
-    const state = run(start(), move(10), { type: 'linkAdded', from: card!.id, to: refundBoard().components[1]!.id, label: 'l', id: 'link-aaaaaa', now })
+    const state = run(start(), move(10), {
+      type: 'markAdded',
+      mark: { id: 'mark-bbbbbb', createdAt: now.toISOString(), kind: 'ellipse', x: 0, y: 0, width: 50, height: 50 },
+    })
     // What comes from a file is another object in every place, with its keys in another order.
     const read = clone({ ...state.layer! })
     const theirs = changed(
@@ -598,7 +562,7 @@ describe('reducer: a layer that a save merged', () => {
   })
 
   it('drops a selection that the other window deleted', () => {
-    const box: Mark = { id: 'mark-aaaaaa', createdAt: now.toISOString(), kind: 'rect', x: 0, y: 0, width: 50, height: 50 }
+    const box: Mark = { id: 'mark-aaaaaa', createdAt: now.toISOString(), kind: 'ellipse', x: 0, y: 0, width: 50, height: 50 }
     const state = run(start(), { type: 'markAdded', mark: box }, { type: 'select', selection: { type: 'mark', id: box.id } })
     const merged = reducer(state, { type: 'layerMerged', merge, base: state.layer, theirs: { ...state.layer!, marks: [] } })
     expect(merged).not.toHaveProperty('selection')
@@ -635,63 +599,5 @@ describe('reducer: notices', () => {
     expect(said(reducer(state, { type: 'dismissWarnings', message: 'one' }))).toEqual(['two'])
     expect(reducer(state, { type: 'dismissWarnings', message: 'three' })).toBe(state)
     expect(said(reducer(state, { type: 'dismissWarnings' }))).toEqual([])
-  })
-})
-
-describe('words typed in a note and not saved', () => {
-  const typed = (text: string, start: string) => ({ type: 'noteTyped', id: 'note-aaaaaa', typed: { text, now, start, since: undefined } }) as const
-  const texts = (state: AppState) => state.layer!.notes.map((n) => n.text)
-
-  it('go into the note when a revision takes away the part that the note is on, and with it the open field', () => {
-    const board = refundBoard()
-    const part = board.components[0]!.id
-    const state = run(
-      opened(),
-      { type: 'select', selection: { type: 'component', id: part } },
-      { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'component', id: part }, id: 'note-aaaaaa', now },
-      typed('typed words', 'first words'),
-    )
-    const next = clone(board)
-    next.revision = 2
-    next.components = next.components.slice(1)
-    next.relationships = next.relationships.filter((r) => r.from !== part && r.to !== part)
-    const after = reducer(state, { type: 'boardOpened', board: next, warnings: [], previous: board, now })
-    expect(after.selection).toBeUndefined()
-    expect(texts(after)).toEqual(['typed words'])
-  })
-
-  it('stay in the open field of a note on the board when a revision comes in', () => {
-    const state = run(
-      opened(),
-      { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: 'note-aaaaaa', now },
-      typed('typed words', 'first words'),
-    )
-    const next = clone(refundBoard())
-    next.revision = 2
-    const after = reducer(state, { type: 'boardOpened', board: next, warnings: [], previous: refundBoard(), now })
-    expect(texts(after)).toEqual(['first words'])
-    expect(after.typed?.['note-aaaaaa']?.text).toBe('typed words')
-  })
-
-  it('stay in the folder they were typed in when the board opens with the notes of another folder', () => {
-    const state = run(opened(), { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: 'note-aaaaaa', now })
-    const theirs = { ...state.layer!, notes: state.layer!.notes.map((n) => ({ ...n, text: 'other folder' })) }
-    const after = run(state, typed('typed words', 'first words'), { type: 'boardOpened', board: refundBoard(), layer: theirs, warnings: [], now })
-    expect(texts(after)).toEqual(['other folder'])
-    expect(after.typed).toBeUndefined()
-    expect(texts(reducer(after, { type: 'typedSaved' }))).toEqual(['other folder'])
-  })
-
-  it('are saved once, and a later change to the note stays', () => {
-    const state = run(
-      opened(),
-      { type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'board' }, id: 'note-aaaaaa', now },
-      typed('typed words', 'first words'),
-      { type: 'typedSaved' },
-    )
-    expect(texts(state)).toEqual(['typed words'])
-    expect(state.typed).toBeUndefined()
-    const later = run(state, { type: 'noteEdited', id: 'note-aaaaaa', text: 'later words', now }, { type: 'typedSaved' })
-    expect(texts(later)).toEqual(['later words'])
   })
 })

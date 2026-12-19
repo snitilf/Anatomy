@@ -1,3 +1,4 @@
+import { focusParts } from '../board/focusParts'
 import type { Board, BoardWalkthrough } from '../board/schema'
 import type { AppState } from '../app/state'
 
@@ -35,18 +36,4 @@ export function currentStep(state: { board: Board | undefined; walkthrough: AppS
     focusParts: framed,
     lit,
   }
-}
-
-export function focusParts(board: Board, highlight: readonly string[]): string[] {
-  const parts = new Set<string>()
-  const components = new Set(board.components.map((c) => c.id))
-  for (const id of highlight) {
-    if (components.has(id)) parts.add(id)
-    const r = board.relationships.find((x) => x.id === id)
-    if (r) {
-      parts.add(r.from)
-      parts.add(r.to)
-    }
-  }
-  return [...parts]
 }

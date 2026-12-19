@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { focusOf, open, openStandInFolder, play, raw, type RawBoard, showSidebar } from './helpers.ts'
+import { drawerRested, focusOf, open, openStandInFolder, play, raw, type RawBoard } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -19,6 +19,8 @@ const SIZES = [
   { width: 640, height: 480 },
 ] as const
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
+/** Under this zoom cards are tiles with no words of their own, so no step goes below it. */
+const STEP_SMALLEST = 0.49
 
 const settled = (page: Page) => expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
 
@@ -49,7 +51,14 @@ const against = (page: Page, ids: readonly string[]) =>
 async function expectClear(page: Page, board: RawBoard, highlight: readonly string[], where: string) {
   // A step that names nothing is about the whole board, so every part of it must clear the bar.
   const ids = highlight.length === 0 ? board.components.map((c) => c.id) : focusOf(board, highlight)
-  for (const part of await against(page, ids)) {
+  let parts = await against(page, ids)
+  // A step whose parts cannot all fit where names read stays at its smallest zoom, and the bar never covers the ones it frames.
+  const zoom = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform).a)
+  if (highlight.length > 0 && zoom <= STEP_SMALLEST + 1e-3) {
+    parts = parts.filter((part) => part.missing || (part.inside && part.under <= 0.5))
+    expect(parts.length, `parts framed ${where}`).toBeGreaterThan(0)
+  }
+  for (const part of parts) {
     expect(part.missing, `${part.id} is on the map ${where}`).toBe(false)
     // The bar never covers a part the step is about, not by a pixel.
     expect(part.under, `${part.id} is clear of the walkthrough bar ${where}`).toBeLessThanOrEqual(0.5)
@@ -103,6 +112,21 @@ test.describe('with motion', () => {
 test.describe('the bar', () => {
   test.use({ reducedMotion: 'reduce' })
 
+  test('grows with a long caption before it scrolls', async ({ page }, info) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    // The longest caption the format takes.
+    const caption = 'The agent reads the file and then writes it back. '.repeat(20).slice(0, 600)
+    const walk = { id: 'long', title: 'A long caption', steps: [{ caption, highlight: ['refund-request'] }] }
+    const file = info.outputPath('long-caption.board.json')
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(REFUND, 'utf8')), scenarios: [walk] }))
+    await open(page, file)
+    const bar = await play(page, walk.title)
+    await settled(page)
+    const text = await bar.getByText(caption.trim()).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }))
+    expect(text.client).toBeGreaterThan(80)
+    expect(text.scroll).toBeLessThanOrEqual(text.client)
+  })
+
   for (const size of [
     { width: 1440, height: 900 },
     { width: 1024, height: 768 },
@@ -143,6 +167,97 @@ test.describe('the bar', () => {
       await expect(bar.getByText('2 / 5', { exact: true })).toBeVisible()
     })
   }
+})
+
+test.describe('parts of a step that are off the screen', () => {
+  test.use({ viewport: { width: 1211, height: 800 }, reducedMotion: 'reduce' })
+
+  const FAR_APART = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
+  const ENDS = ['c-1', 'c-60']
+  const shows = async (page: Page) => (await against(page, ENDS)).map((p) => p.inside && p.under <= 0.5)
+
+  test('the bar counts them, and a click or Enter brings them into view', async ({ page }) => {
+    const { title } = raw(FAR_APART).scenarios[0]!
+    await open(page, FAR_APART)
+    const bar = await play(page, title)
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 2 of 4')).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 3 of 4')).toBeVisible()
+    const hint = bar.getByRole('button', { name: /more parts?$/ })
+    await expect(hint).toHaveText('1 more part')
+    await settled(page)
+    const [first] = await shows(page)
+
+    // The other end comes into view, and the hint then counts the one that left.
+    await hint.click()
+    await expect.poll(() => shows(page)).toEqual([!first, first])
+    await expect(hint).toHaveText('1 more part')
+    await hint.focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => shows(page)).toEqual([first, !first])
+    await expect(hint).toBeFocused()
+
+    // Panning both away counts both.
+    const map = (await page.locator('.react-flow').boundingBox())!
+    await page.mouse.move(map.x + 80, map.y + 80)
+    await page.mouse.wheel(-4000, 4000)
+    await expect(hint).toHaveText('2 more parts')
+    await hint.click()
+    await expect(hint).toHaveText('1 more part')
+  })
+
+  test('the hint goes once every part shows, moves nothing in the bar, and gives its focus to Next', async ({ page }) => {
+    const { title } = raw(FAR_APART).scenarios[0]!
+    await open(page, FAR_APART)
+    const bar = await play(page, title)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    const hint = bar.getByRole('button', { name: /more parts?$/ })
+    await expect(hint).toBeVisible()
+    await settled(page)
+    const controls = [bar, bar.getByText(title), bar.getByRole('button', { name: 'Next', exact: true })]
+    const places = () => Promise.all(controls.map((c) => c.boundingBox()))
+    const before = await places()
+
+    await hint.focus()
+    await page.keyboard.press('Shift+Digit1')
+    await expect(hint).toBeHidden()
+    await expect(bar.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
+    expect(await places()).toEqual(before)
+
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 4 of 4')).toBeVisible()
+    await settled(page)
+    await expect(hint).toBeHidden()
+  })
+
+  test('a closed drawer covers nothing, so the hint stops counting what was under it', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 800 })
+    const { title } = raw(FAR_APART).scenarios[0]!
+    await open(page, FAR_APART)
+    const bar = await play(page, title)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 3 of 4')).toBeVisible()
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await drawerRested(page)
+    await settled(page)
+
+    // Drag the map until the first part is under the drawer, well clear of the bar.
+    const map = (await page.locator('.react-flow').boundingBox())!
+    const drawer = (await page.locator('aside[data-drawer]').boundingBox())!
+    const card = (await page.locator('.react-flow__node-card[data-id="c-1"]').boundingBox())!
+    await page.mouse.move(map.x + 80, map.y + 80)
+    await page.mouse.wheel(card.x - (drawer.x + 20), card.y - (map.y + map.height / 3))
+    const hint = bar.getByRole('button', { name: /more parts?$/ })
+    await expect(hint).toHaveText('2 more parts')
+
+    await page.getByRole('button', { name: 'Hide sidebar' }).click()
+    await drawerRested(page)
+    expect(await shows(page)).toEqual([true, false])
+    await expect(hint).toHaveText('1 more part')
+  })
 })
 
 test.describe('the next walkthrough', () => {
@@ -235,10 +350,6 @@ test.describe('the first example', () => {
       await expect(bar.getByRole('button', { name: 'Next' })).toBeFocused()
       await settled(page)
       await expectClear(page, board, walk.steps[0]!.highlight, 'at step 1 from the start screen')
-      if (size.width === 1440) {
-        // The step's parts already show in the whole board above the bar, so the first frame is the whole board.
-        await expectClear(page, board, [], 'at step 1 from the start screen, the whole board')
-      }
     })
   }
 
@@ -306,20 +417,14 @@ test.describe('the first example', () => {
   })
 })
 
-/** Opens a stand-in folder with this name, with a board in it or none. */
-async function openLongFolder(page: Page, name: string, board?: string) {
-  await page.addInitScript(
-    ([folder, text]) => {
-      const files = text === null ? {} : { 'board.json': { text, lastModified: 1 } }
-      if (localStorage.getItem('anatomy:test-folder') === null)
-        localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: folder, files, remembered: false }))
-    },
-    [name, board ?? null] as const,
-  )
+/** Opens a stand-in folder with this name and no board in it. */
+async function openEmptyFolder(page: Page, name: string) {
+  await page.addInitScript((folder) => {
+    if (localStorage.getItem('anatomy:test-folder') === null)
+      localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: folder, files: {}, remembered: false }))
+  }, name)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
-  if (board) await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  else await expect(page.getByRole('heading', { name: `${name} has no board yet.` })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `${name} has no board yet.` })).toBeVisible()
 }
 
 /** The watched line is one 16 px line: the folder name gives way, and the file shows whole at its end. */
@@ -365,12 +470,12 @@ async function expectOneLine(line: Locator, folder: string) {
 }
 
 test.describe('the watched folder', () => {
-  test('a board from a folder says quietly which file is watched', async ({ page }) => {
+  test('a folder with no board yet says quietly which file is watched', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await openStandInFolder(page, REFUND)
-    const line = page.getByRole('complementary', { name: 'Sidebar' }).getByText('Watching project/.anatomy/board.json', { exact: true })
+    await openEmptyFolder(page, 'project')
+    const line = page.getByRole('main').getByText('Watching project/.anatomy/board.json', { exact: true })
     await expect(line).toBeVisible()
-    // Quiet: the size of the meta line above it and the third ink, never the accent. Tokens resolve the way the line's color does.
+    // Quiet: the small size and the third ink, never the accent. Tokens resolve the way the line's color does.
     const look = await line.evaluate((el) => {
       const resolve = (token: string) => {
         const probe = document.createElement('span')
@@ -388,27 +493,25 @@ test.describe('the watched folder', () => {
     expect(look.color).not.toBe(look.accent)
   })
 
+  test('beside an open board the sidebar says nothing about watching', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openStandInFolder(page, REFUND)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await expect(sidebar.getByRole('region', { name: 'Parts' })).toBeVisible()
+    await expect(page.getByText(/^Watching /)).toHaveCount(0)
+  })
+
   const LONG = 'quarterly-planning-and-forecasting-service-for-the-northwind-group'
 
   for (const size of [
     { width: 1440, height: 900 },
     { width: 1024, height: 768 },
-  ]) {
-    test(`at ${size.width} wide a long folder name keeps the line to one line, cut in the name, never the file`, async ({ page }) => {
-      await page.setViewportSize(size)
-      await openLongFolder(page, LONG, readFileSync(REFUND, 'utf8'))
-      await showSidebar(page)
-      await expectOneLine(page.locator('[data-watching]').first(), LONG)
-    })
-  }
-
-  for (const size of [
-    { width: 640, height: 480 },
     { width: 720, height: 450 },
+    { width: 640, height: 480 },
   ]) {
-    test(`at ${size.width} wide a folder with a long name and no board keeps the line to one line`, async ({ page }) => {
+    test(`at ${size.width} wide a folder with a long name and no board keeps the line to one line, cut in the name, never the file`, async ({ page }) => {
       await page.setViewportSize(size)
-      await openLongFolder(page, LONG)
+      await openEmptyFolder(page, LONG)
       await expectOneLine(page.getByRole('main').locator('[data-watching]'), LONG)
     })
   }
@@ -418,17 +521,6 @@ test.describe('the watched folder', () => {
     await openStandInFolder(page, REFUND)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByTestId('overview').locator('p').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
-  })
-
-  test('a folder with no board yet says it watches for the file', async ({ page }) => {
-    await page.addInitScript(() => {
-      if (localStorage.getItem('anatomy:test-folder') === null)
-        localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
-    })
-    await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
-    await expect(page.getByRole('heading', { name: 'project has no board yet.' })).toBeVisible()
-    await expect(page.getByRole('main').getByText('Watching project/.anatomy/board.json', { exact: true })).toBeVisible()
   })
 
   test('a board opened as a file says nothing about watching', async ({ page }) => {
@@ -461,8 +553,8 @@ test.describe('How to make a board', () => {
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(dialog).toBeVisible()
-    // With folder access, the last step ends where the start screen's steps end.
-    await expect(dialog.getByRole('listitem').last()).toContainText('Open the project folder')
+    // With no folder open, the last step ends on the command, as the start screen does.
+    await expect(dialog.getByRole('listitem').last()).toContainText('Run anatomy there to open the map.')
     expect(await gaps(dialog)).toEqual({ between: [16, 16, 16], label: 8, field: 12 })
   })
 
@@ -472,7 +564,6 @@ test.describe('How to make a board', () => {
         localStorage.setItem('anatomy:test-folder', JSON.stringify({ name: 'project', files: {}, remembered: false }))
     })
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
     await page.getByRole('main').getByRole('button', { name: 'How to make a board' }).click()
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(dialog).toBeVisible()

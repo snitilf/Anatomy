@@ -4,10 +4,9 @@ import fortyText from '../../e2e/fixtures/forty-parts.board.json?raw'
 import sixtyText from '../../e2e/fixtures/sixty-parts.board.json?raw'
 import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
-import { placeCards } from '../layout/cards'
 import { resetRouteStats, routeStats } from '../canvas/routing'
-import { addLink, addMark, addNote, addProposal, editNote, moveCards } from '../layer/edits'
-import { emptyLayer, type Layer, type Mark } from '../layer/model'
+import { addMark, addNote, editNote, moveCards } from '../layer/edits'
+import { emptyLayer, type Layer } from '../layer/model'
 import { allBoards } from '../layer/testBoards'
 import { buildFeedback, describeMarkFor, mapSceneOf, previewFeedback, solveMap } from './build'
 import { markedLayer } from './testLayers'
@@ -45,26 +44,6 @@ function notesOnly(board: Board): Layer {
   return layer
 }
 
-/** The notes, and the marks that read cards and connection IDs but no drawn line. */
-function withoutOutlines(board: Board): Layer {
-  const first = board.components[0]
-  if (!first) throw new Error('empty board')
-  let layer = notesOnly(board)
-  const marks: Mark[] = [
-    { id: 'mark-stky01', createdAt: iso, kind: 'sticky', x: 0, y: 0, width: 400, height: 400, text: 'Here' },
-    { id: 'mark-text01', createdAt: iso, kind: 'text', x: 0, y: 0, width: 80, height: 24, text: 'Here' },
-    {
-      id: 'mark-arrw01',
-      createdAt: iso,
-      kind: 'arrow',
-      from: { type: 'part', id: first.id },
-      to: { type: 'relationship', id: board.relationships[0]?.id ?? 'none', t: 0.3 },
-    },
-  ]
-  for (const m of marks) layer = addMark(layer, m)
-  return layer
-}
-
 describe('the map is solved when a mark asks for a line, and once', () => {
   it('does not solve, and does no search, for a layer with no marks, or with notes on a part and on every connection', () => {
     boards().forEach((board, index) => {
@@ -79,41 +58,15 @@ describe('the map is solved when a mark asks for a line, and once', () => {
     })
   })
 
-  it('does not solve for marks that read only the cards, once the cards are placed', () => {
-    boards().forEach((board, index) => {
-      const layer = withoutOutlines(board)
-      // The open map has placed its cards already, and placing them is kept for the same board.
-      placeCards(board, layer)
-      resetRouteStats()
-      const solved = countSolves(() => {
-        previewFeedback(board, layer)
-        buildFeedback(board, layer, options)
-      })
-      expect([index, solved, routeStats.searches]).toEqual([index, 0, 0])
-    })
-  })
-
   it('says the same with the map solved or not, on every board: every connection a note names is one the map draws', () => {
     for (const board of boards()) {
-      for (const layer of [notesOnly(board), withoutOutlines(board), markedLayer(board)]) {
+      for (const layer of [notesOnly(board), markedLayer(board)]) {
         const lazy = buildFeedback(board, layer, options)
         expect(buildFeedback(board, layer, { ...options, scene: solveMap(board, layer).scene })).toEqual(lazy)
       }
       const drawn = mapSceneOf(board, emptyLayer(board.id)).lines
       for (const r of board.relationships) expect(drawn.get(r.id)?.length).toBeGreaterThan(0)
     }
-  })
-
-  it('does not solve for a new part with a link', () => {
-    const board = load(fortyText)
-    const [a] = board.components
-    if (!a) throw new Error('board too small')
-    const proposal = { id: 'part-aaaaaa', label: 'New', summary: '', x: 0, y: 0, width: 200, height: 100, createdAt: iso }
-    const linked = addLink(addProposal(emptyLayer(board.id), proposal), board, { from: a.id, to: 'part-aaaaaa', label: 'calls' }, at, 'link-aaaaaa')
-    if (!linked.ok) throw new Error('link')
-    resetRouteStats()
-    expect(countSolves(() => previewFeedback(board, linked.layer))).toBe(0)
-    expect(routeStats.searches).toBe(0)
   })
 
   it('solves once for several callers that pass no scene, and again after an edit or a new revision', () => {
@@ -179,7 +132,7 @@ describe('what the held map is built from', () => {
     const edits: Layer[] = [
       editNote(layer, note.id, 'Changed wording.', at),
       moveCards(layer, { [a.id]: { x: 1, y: 1 } }),
-      addMark(layer, { id: 'mark-more01', createdAt: iso, kind: 'rect', x: 0, y: 0, width: 5, height: 5 }),
+      addMark(layer, { id: 'mark-more01', createdAt: iso, kind: 'ellipse', x: 0, y: 0, width: 5, height: 5 }),
     ]
     for (const next of edits) expect(next).not.toBe(layer)
     // The layer the edits started from is as it was.

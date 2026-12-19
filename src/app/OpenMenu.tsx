@@ -1,9 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
-import { clsx } from 'clsx'
-import { FileUp, FolderOpen } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
 import { useCommand } from '../commands/context'
-import { Kbd } from './Kbd'
 import { ExampleList } from './ExamplesMenu'
 import styles from './OpenMenu.module.css'
 import rows from './rows.module.css'
@@ -15,14 +12,12 @@ import { useWorkspace } from './workspaceContext'
 const focusOnKeyboard = (openType: string) => openType === 'keyboard'
 
 /**
- * Every way to open a board: a repository folder, a file, a board saved in this browser, or an example.
+ * What this page can open: a project folder opened before, a board saved in this browser, or an example.
  * It is a popover and not a menu because saved boards carry two buttons each, which a menu's single list cannot hold.
  * The top bar's folder crumb is its trigger.
  */
 export function OpenMenu({ trigger }: { trigger: ReactElement }) {
   const { saved, recentFolders } = useWorkspace()
-  const folder = useCommand('open.folder')
-  const file = useCommand('open.file')
   const start = useCommand('start')
   const StartIcon = start.command.icon
   const [open, setOpen] = useState(false)
@@ -33,31 +28,6 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
       <Popover.Portal>
         <Popover.Positioner className={styles.positioner} side="bottom" align="start" sideOffset={4} collisionPadding={12}>
           <Popover.Popup className={styles.panel} aria-label="Open" data-dismissible initialFocus={focusOnKeyboard}>
-            {folder.visible && (
-              <button
-                type="button"
-                className={rows.row}
-                onClick={() => {
-                  close()
-                  folder.run()
-                }}
-              >
-                <FolderOpen className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-                {folder.label}
-                {folder.shortcut && <Kbd className={clsx(rows.meta, styles.keys)}>{folder.shortcut}</Kbd>}
-              </button>
-            )}
-            <button
-              type="button"
-              className={rows.row}
-              onClick={() => {
-                close()
-                file.run()
-              }}
-            >
-              <FileUp className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-              {file.label}
-            </button>
             {recentFolders.length > 0 && (
               <section className={styles.section} aria-labelledby="open-recent-folders">
                 <h2 className={styles.heading} id="open-recent-folders">

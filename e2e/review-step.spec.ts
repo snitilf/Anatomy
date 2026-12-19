@@ -263,22 +263,18 @@ async function openAnswered(page: Page, items: Record<string, unknown[]>, replie
   const board = JSON.parse(text) as FolderFile
   const layer = {
     format: 'anatomy-layer',
-    schemaVersion: 2,
+    schemaVersion: 3,
     boardId: board.id,
     positions: {},
     sizes: {},
     notes: [],
-    links: [],
     marks: [],
-    proposals: [],
-    reconnects: [],
     archive: [],
     ...items,
     answers: replies.map((r) => ({ id: r.id, response: { respondsTo: 'feedback-step00001', status: 'answered', text: r.text, changed: [] } })),
   }
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   // A crowded window opens on the Overview. The steps are on the map.
   if ((await openedView(page)) === 'overview') await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
@@ -330,7 +326,7 @@ async function panOff(page: Page, selectors: string[]) {
   expect(await wholeInView(page, selectors), 'the item never left the view').toBe(false)
 }
 
-test('J frames every kind of item with a place on the map: a connection, a link, a drawing, a new part, a moved connection', async ({ page }) => {
+test('J frames every kind of item with a place on the map: a connection, a drawing, a part', async ({ page }) => {
   const items = {
     notes: [
       {
@@ -342,24 +338,28 @@ test('J frames every kind of item with a place on the map: a connection, a link,
         createdAt: AT,
         updatedAt: AT,
       },
+      {
+        id: 'note-step00002',
+        kind: 'question',
+        text: 'Does the browser keep the redirect?',
+        target: { type: 'component', id: 'visitor-browser' },
+        targetFingerprint: 'x',
+        createdAt: AT,
+        updatedAt: AT,
+      },
     ],
-    links: [{ id: 'link-step00001', from: 'web-form', to: 'link-cache', label: 'Shares the cache', createdAt: AT }],
-    marks: [{ id: 'mark-step00001', kind: 'rect', x: 0, y: -240, width: 240, height: 120, note: 'Group these two', createdAt: AT }],
-    proposals: [{ id: 'part-step00001', label: 'Rate limiter', summary: '', x: -480, y: 0, width: 200, height: 90, createdAt: AT }],
-    reconnects: [{ id: 'edit-step00001', relationshipId: 'r-visitor-to-domain', to: 'redirect-handler', createdAt: AT }],
+    marks: [{ id: 'mark-step00001', kind: 'ellipse', x: 0, y: -240, width: 240, height: 120, note: 'Group these two', createdAt: AT }],
   }
   await openAnswered(
     page,
     items,
-    ['note-step00001', 'link-step00001', 'mark-step00001', 'part-step00001', 'edit-step00001'].map((id) => ({ id, text: 'Noted.' })),
+    ['note-step00001', 'mark-step00001', 'note-step00002'].map((id) => ({ id, text: 'Noted.' })),
   )
 
   const steps = [
     { row: /^Is this lookup cached\?/, show: [node('redirect-handler'), node('link-store')] },
-    { row: /^Shares the cache/, show: [node('web-form'), node('link-cache')] },
+    { row: /^Does the browser keep the redirect\?/, show: [node('visitor-browser')] },
     { row: /^Group these two/, show: ['[data-mark="mark-step00001"]'] },
-    { row: /^Rate limiter/, show: [node('part-step00001')] },
-    { row: /^GET short code/, show: [node('visitor-browser'), node('redirect-handler')] },
   ]
   let before: (typeof steps)[number] | undefined
   for (const step of steps) {

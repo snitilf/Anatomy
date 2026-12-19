@@ -1,13 +1,15 @@
 import type { Board } from '../board/schema'
-import { computeGeometry, editedId, type Geometry } from '../canvas/mapGeometry'
+import { computeGeometry, type Geometry } from '../canvas/mapGeometry'
 import { placeCards } from '../layout/cards'
-import { center, contains, inflate, overlaps, type Point, type Rect } from '../layout/geometry'
+import { center, contains, inflate, pointAlong, type Point, type Rect } from '../layout/geometry'
 import { fingerprintValue } from '../layer/fingerprint'
-import { userItemsOf, type UserItem, type Layer, type Mark, type MarkEnd, type Note, type Sent } from '../layer/model'
+import { userItemsOf, type UserItem, type Layer, type Mark, type Note, type Sent, type StepTarget } from '../layer/model'
 import { noteStatus } from '../layer/status'
+import { currentTargetOf, findStep } from '../layer/steps'
+import { focusParts } from '../board/focusParts'
 import type { Scene as MapScene } from '../whiteboard/geometry'
-import { lineWithin, nearestOnLine, pointAlong } from '../whiteboard/nearLine'
-import type { ConnectionRef, Feedback, FeedbackItem, MissingRef, PartRef, Pointed, Ref, SkipReason, Snapshot } from './types'
+import { lineWithin } from '../whiteboard/nearLine'
+import type { ConnectionRef, Feedback, FeedbackItem, MissingRef, PartRef, Ref, SkipReason, Snapshot, StepRef } from './types'
 
 export interface FeedbackDraft {
   feedback: Feedback
@@ -29,7 +31,7 @@ const SAMPLE = 6
 interface Scene {
   /** Every part with its rectangle. Needs the cards placed, never the lines solved. */
   readonly parts: { ref: PartRef; rect: Rect }[]
-  /** Each connection as it is drawn: routed around the cards, and along the user's line when they moved an end. Solves the lines the first time it is read. */
+  /** Each connection as it is drawn: routed around the cards. Solves the lines the first time it is read. */
   readonly connections: { ref: ConnectionRef; line: readonly Point[] }[]
   /** Needs the board and the layer only. */
   part: (id: string) => PartRef | MissingRef
@@ -37,23 +39,24 @@ interface Scene {
   connection: (id: string) => ConnectionRef | undefined
 }
 
-/** The cards as the map places them: the board's parts, and the user's new parts where the user put them. */
-function cardRects(board: Board, layer: Layer): Record<string, Rect> {
-  const rects: Record<string, Rect> = placeCards(board, layer)
-  for (const p of layer.proposals) rects[p.id] = { x: p.x, y: p.y, width: p.width, height: p.height }
-  return rects
-}
-
-/** The map as a fresh build draws it, for callers that have no map open, such as tests: the cards, the solved lines, and the scene that arrows attach to. */
-export function solveMap(board: Board, layer: Layer): { scene: MapScene; geometry: Geometry } {
-  const rects = cardRects(board, layer)
-  const geometry = computeGeometry(board, rects, layer.links, undefined, layer.reconnects)
+/** The line of each connection by the connection's ID. */
+function linesIn(board: Board, geometry: Geometry): Map<string, readonly Point[]> {
   const lines = new Map<string, readonly Point[]>()
   for (const r of board.relationships) {
-    const shape = geometry.edges.get(editedId(r.id)) ?? geometry.edges.get(r.id)
+    const shape = geometry.edges.get(r.id)
     if (shape) lines.set(r.id, shape.points)
   }
-  return { scene: { rects, lines }, geometry }
+  return lines
+}
+
+/** The lines the map would draw for these cards. */
+export const connectionLines = (board: Board, rects: Readonly<Record<string, Rect>>) => linesIn(board, computeGeometry(board, rects))
+
+/** The map as a fresh build draws it, for callers that have no map open, such as tests: the cards, the solved lines, and the scene that marks are read against. */
+export function solveMap(board: Board, layer: Layer): { scene: MapScene; geometry: Geometry } {
+  const rects = placeCards(board, layer)
+  const geometry = computeGeometry(board, rects)
+  return { scene: { rects, lines: linesIn(board, geometry) }, geometry }
 }
 
 /**
@@ -79,12 +82,11 @@ export function mapSceneOf(board: Board, layer: Layer): MapScene {
 function sceneOf(board: Board, layer: Layer, map?: MapScene): Scene {
   let rects = map?.rects
   let lines = map?.lines
-  const rectsOf = () => (rects ??= cardRects(board, layer))
+  const rectsOf = () => (rects ??= placeCards(board, layer))
   const linesOf = () => (lines ??= mapSceneOf(board, layer).lines)
 
   const componentRef = (c: Board['components'][number]): PartRef => ({ type: 'component', id: c.id, label: c.label })
   const relationshipRef = (r: Board['relationships'][number]): ConnectionRef => ({ type: 'relationship', id: r.id, label: r.label, from: r.from, to: r.to })
-  const proposals = new Map(layer.proposals.map((p): [string, PartRef] => [p.id, { type: 'new-part', id: p.id, label: p.label }]))
   const components = new Map(board.components.map((c): [string, PartRef] => [c.id, componentRef(c)]))
   // A map that was passed can lack a card. The cards the map places always have a rectangle.
   const placed = (id: string) => (map ? map.rects[id] !== undefined : true)
@@ -100,11 +102,6 @@ function sceneOf(board: Board, layer: Layer, map?: MapScene): Scene {
           const rect = all[c.id]
           const ref = components.get(c.id)
           if (rect && ref) found.push({ ref, rect })
-        }
-        for (const p of layer.proposals) {
-          const rect = all[p.id] ?? { x: p.x, y: p.y, width: p.width, height: p.height }
-          const ref = proposals.get(p.id)
-          if (ref) found.push({ ref, rect })
         }
         parts = found
       }
@@ -122,7 +119,7 @@ function sceneOf(board: Board, layer: Layer, map?: MapScene): Scene {
       }
       return connections
     },
-    part: (id) => proposals.get(id) ?? (placed(id) ? components.get(id) : undefined) ?? { type: 'missing', id },
+    part: (id) => (placed(id) ? components.get(id) : undefined) ?? { type: 'missing', id },
     connection: (id) => {
       const r = board.relationships.find((x) => x.id === id)
       // The router draws a line for every connection between two different parts of the board.
@@ -134,7 +131,6 @@ function sceneOf(board: Board, layer: Layer, map?: MapScene): Scene {
 }
 
 const nearLine = (line: readonly Point[], p: Point) => lineWithin(line, p, REACH)
-const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** Points along a path, no more than SAMPLE apart, so a long straight run still meets the parts it crosses. */
 function sampled(path: readonly Point[], closed: boolean): Point[] {
@@ -161,7 +157,7 @@ function insidePolygon(p: Point, polygon: readonly Point[]): boolean {
 }
 
 /** The outline of a mark as a path, and whether it closes on itself. */
-function outlineOf(mark: Extract<Mark, { kind: 'stroke' | 'rect' | 'ellipse' }>): { path: Point[]; closed: boolean } {
+function outlineOf(mark: Mark): { path: Point[]; closed: boolean } {
   if (mark.kind === 'stroke') {
     const first = mark.points[0] as Point
     const last = mark.points[mark.points.length - 1] as Point
@@ -173,16 +169,6 @@ function outlineOf(mark: Extract<Mark, { kind: 'stroke' | 'rect' | 'ellipse' }>)
     return { path: mark.points, closed }
   }
   const { x, y, width, height } = mark
-  if (mark.kind === 'rect')
-    return {
-      path: [
-        { x, y },
-        { x: x + width, y },
-        { x: x + width, y: y + height },
-        { x, y: y + height },
-      ],
-      closed: true,
-    }
   const path: Point[] = []
   for (let i = 0; i < 48; i++) {
     const t = (i / 48) * Math.PI * 2
@@ -216,31 +202,11 @@ function resolveOutline(scene: Scene, path: readonly Point[], closed: boolean): 
   return { encloses, touches }
 }
 
-/**
- * The part or connection an arrow end lies on. A part wins over a connection that runs under it.
- * On a connection, `at` says where along the drawn line: 0 at its start, 1 at its end.
- */
-function resolveEnd(scene: Scene, end: MarkEnd, board: Board): Pointed {
-  if (end.type === 'part') return scene.part(end.id)
-  if (end.type === 'relationship') {
-    const found = scene.connection(end.id)
-    if (found) return { ...found, at: round2(end.t ?? 0.5) }
-    return board.relationships.some((r) => r.id === end.id) ? { type: 'point' } : { type: 'missing', id: end.id }
-  }
-  const part = scene.parts.find(({ rect }) => contains(inflate(rect, REACH), end))
-  if (part) return part.ref
-  let best: { ref: ConnectionRef; t: number; distance: number } | undefined
-  for (const { ref, line } of scene.connections) {
-    const on = nearestOnLine(line, end)
-    if (on && on.distance <= REACH && (!best || on.distance < best.distance)) best = { ref, t: on.t, distance: on.distance }
-  }
-  return best ? { ...best.ref, at: round2(best.t) } : { type: 'point' }
-}
-
 /** What the note's target said in this revision. */
 function snapshotOf(board: Board, note: Note): Snapshot | undefined {
   const target = note.target
   if (target.type === 'board') return { type: 'board', title: board.title, goal: board.goal }
+  if (target.type === 'step') return findStep(board, target) === undefined ? undefined : { type: 'step', caption: target.caption }
   if (target.type === 'component') {
     const c = board.components.find((x) => x.id === target.id)
     return c ? { type: 'component', label: c.label, summary: c.summary } : undefined
@@ -253,35 +219,29 @@ function snapshotOf(board: Board, note: Note): Snapshot | undefined {
 
 const withNote = (note: string | undefined) => (note === undefined ? {} : { note })
 
-function describeMark(scene: Scene, board: Board, mark: Mark): FeedbackItem | SkipReason {
-  switch (mark.kind) {
-    case 'stroke':
-    case 'rect':
-    case 'ellipse': {
-      const { path, closed } = outlineOf(mark)
-      const found = resolveOutline(scene, path, closed)
-      if (mark.note === undefined && found.encloses.length + found.touches.length === 0) return 'touches-nothing'
-      return mark.kind === 'stroke'
-        ? { id: mark.id, type: 'drawing', ...withNote(mark.note), ...found }
-        : { id: mark.id, type: 'shape', shape: mark.kind, ...withNote(mark.note), ...found }
-    }
-    case 'arrow': {
-      const from = resolveEnd(scene, mark.from, board)
-      const to = resolveEnd(scene, mark.to, board)
-      if (mark.note === undefined && from.type === 'point' && to.type === 'point') return 'points-at-nothing'
-      return { id: mark.id, type: 'arrow', ...withNote(mark.note), from, to }
-    }
-    case 'text':
-    case 'sticky': {
-      if (mark.text === '' && mark.note === undefined) return 'no-text'
-      const area = inflate(mark, REACH * 2)
-      const on: Ref[] = scene.parts.filter(({ rect }) => overlaps(area, rect)).map((p) => p.ref)
-      return { id: mark.id, type: mark.kind, text: mark.text, ...withNote(mark.note), on }
-    }
-  }
+type DrawnItem = Extract<FeedbackItem, { type: 'drawing' | 'shape' }>
+
+function describeMark(scene: Scene, mark: Mark): DrawnItem | SkipReason {
+  const { path, closed } = outlineOf(mark)
+  const found = resolveOutline(scene, path, closed)
+  if (mark.note === undefined && found.encloses.length + found.touches.length === 0) return 'touches-nothing'
+  return mark.kind === 'stroke'
+    ? { id: mark.id, type: 'drawing', ...withNote(mark.note), ...found }
+    : { id: mark.id, type: 'shape', shape: mark.kind, ...withNote(mark.note), ...found }
 }
 
-function describe(scene: Scene, board: Board, layer: Layer, entry: UserItem): FeedbackItem | SkipReason {
+/** The step a note is on, as this revision holds it. A step that is gone is named as it was written about. */
+function stepRef(board: Board, target: StepTarget): StepRef {
+  const step = currentTargetOf(board, target) ?? target
+  const parts = focusParts(board, step.highlight).map((id): StepRef['parts'][number] => {
+    const c = board.components.find((x) => x.id === id)
+    return c ? { type: 'component', id, label: c.label } : { type: 'missing', id }
+  })
+  const walkthrough = board.scenarios.find((s) => s.id === step.id)?.title ?? step.id
+  return { type: 'step', id: step.id, walkthrough, step: step.step + 1, caption: step.caption, parts }
+}
+
+function describe(scene: Scene, board: Board, entry: UserItem): FeedbackItem | SkipReason {
   switch (entry.type) {
     case 'note': {
       const n = entry.item
@@ -290,44 +250,16 @@ function describe(scene: Scene, board: Board, layer: Layer, entry: UserItem): Fe
       const about =
         target.type === 'board'
           ? { type: 'board' as const }
-          : target.type === 'component'
-            ? scene.part(target.id)
-            : (scene.connection(target.id) ?? ({ type: 'missing', id: target.id } as const))
+          : target.type === 'step'
+            ? stepRef(board, target)
+            : target.type === 'component'
+              ? scene.part(target.id)
+              : (scene.connection(target.id) ?? ({ type: 'missing', id: target.id } as const))
       const snapshot = snapshotOf(board, n)
       return { id: n.id, type: n.kind, text: n.text, about, ...(snapshot ? { snapshot } : {}), ...(status === 'current' ? {} : { status }) }
     }
-    case 'link': {
-      const l = entry.item
-      return { id: l.id, type: 'link', from: scene.part(l.from), to: scene.part(l.to), label: l.label }
-    }
-    case 'reconnect': {
-      const r = entry.item
-      const original = board.relationships.find((x) => x.id === r.relationshipId)
-      if (!original) return 'connection-gone'
-      return {
-        id: r.id,
-        type: 'reconnect',
-        connection: { id: original.id, label: original.label, kind: original.kind },
-        was: { from: scene.part(original.from), to: scene.part(original.to) },
-        now: { from: scene.part(r.from ?? original.from), to: scene.part(r.to ?? original.to) },
-      }
-    }
-    case 'proposal': {
-      const p = entry.item
-      const links = layer.links
-        .filter((l) => l.from === p.id || l.to === p.id)
-        .map((l) => ({
-          id: l.id,
-          direction: l.from === p.id ? ('to' as const) : ('from' as const),
-          part: scene.part(l.from === p.id ? l.to : l.from),
-          label: l.label,
-        }))
-      const area = inflate(p, 60)
-      const near = scene.parts.filter(({ ref, rect }) => ref.id !== p.id && overlaps(area, rect)).map((x) => x.ref)
-      return { id: p.id, type: 'new-part', label: p.label, summary: p.summary, links, near }
-    }
     case 'mark':
-      return describeMark(scene, board, entry.item)
+      return describeMark(scene, entry.item)
   }
 }
 
@@ -356,7 +288,7 @@ export function buildFeedback(board: Board, layer: Layer, options: { id: string;
       record.push({ id, fingerprint })
       continue
     }
-    const item = describe(scene, board, layer, entry)
+    const item = describe(scene, board, entry)
     if (typeof item === 'string') {
       // Something sent before can lose its meaning when the board changes under it. It is not new, so it is not listed.
       if (changed) skipped.push({ id, reason: item })
@@ -394,8 +326,8 @@ export function previewFeedback(board: Board, layer: Layer, scene?: MapScene): F
 }
 
 /** What the agent will be told about one mark, or the reason the mark says nothing it could use. */
-export function describeMarkFor(board: Board, layer: Layer, mark: Mark, scene?: MapScene): FeedbackItem | SkipReason {
-  return describeMark(sceneOf(board, layer, scene), board, mark)
+export function describeMarkFor(board: Board, layer: Layer, mark: Mark, scene?: MapScene): DrawnItem | SkipReason {
+  return describeMark(sceneOf(board, layer, scene), mark)
 }
 
 /** The feedback file as it is written to `.anatomy/feedback.json`. */

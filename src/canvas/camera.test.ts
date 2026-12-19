@@ -11,8 +11,11 @@ import {
   freeWidth,
   LEGIBLE_ZOOM,
   MAX_ZOOM,
+  partsOffScreen,
+  revealFrame,
   SELECT_ROOM,
   PAN_MARGIN,
+  stepFrame,
   stepZoom,
   uncoveredMiddle,
   shiftBesideDrawer,
@@ -45,7 +48,7 @@ describe('zoom limits', () => {
     ])
   })
 
-  it('counts cards, group areas, marks, and proposed parts in the content', () => {
+  it('counts cards, group areas, and marks in the content', () => {
     const bounds = contentBounds(
       [{ x: 0, y: 0, width: 100, height: 100 }],
       [{ x: -20, y: -40, width: 140, height: 160 }],
@@ -60,9 +63,8 @@ describe('zoom limits', () => {
           ],
         },
       ],
-      [{ id: 'part-aaaaaa', label: 'New', summary: '', x: -300, y: 0, width: 200, height: 100, createdAt: '2026-11-14T00:00:00Z' }],
     )
-    expect(bounds).toEqual({ x: -300, y: -40, width: 820, height: 440 })
+    expect(bounds).toEqual({ x: -20, y: -40, width: 540, height: 440 })
   })
 })
 
@@ -71,7 +73,7 @@ describe('far-view routes in the fit', () => {
   const route = { x: 780, y: -40, width: 500, height: 700 }
 
   it('counts the routes of the far view in the content', () => {
-    expect(contentBounds(cards, [], [], [], [route])).toEqual({ x: 0, y: -40, width: 1280, height: 700 })
+    expect(contentBounds(cards, [], [], [route])).toEqual({ x: 0, y: -40, width: 1280, height: 700 })
   })
 
   it('adds the routes to the box when the fit lands in the far view', () => {
@@ -181,7 +183,7 @@ describe('opening a board with many parts', () => {
 
   it('frames the box it is given, not a far mark in the limits', () => {
     const parts = { x: 0, y: 0, width: 2000, height: 1000 }
-    const far = contentBounds([parts], [], [{ kind: 'sticky', x: -9000, y: 0, width: 100, height: 100 } as never])
+    const far = contentBounds([parts], [], [{ kind: 'ellipse', x: -9000, y: 0, width: 100, height: 100 } as never])
     const view = frameViewport(zoomLimits(far, map), { ...map, top: 0 }, { readable: true, box: parts })
     // The parts, not the empty space toward the far mark, are in the middle of the view.
     const middle = (map.width / 2 - view.x) / view.zoom
@@ -354,6 +356,49 @@ describe('one free area for both cameras', () => {
     const map = { width: 1000, height: 800, top: 0, bottom: 20 }
     const card = { x: 400, y: 900, width: 200, height: 100 }
     expect(viewportFor({ x: 0, y: 0, zoom: 1 }, map, card)!.y + card.y + card.height).toBe(800 - SELECT_ROOM)
+  })
+})
+
+describe('the parts of a step that are off the screen', () => {
+  const map = { width: 1000, height: 600, top: 40, bottom: 100, right: 200 }
+  const at = { x: 0, y: 0, zoom: 1 }
+  const card = (x: number, y: number) => ({ x, y, width: 100, height: 60 })
+
+  it.each([
+    ['left of the map', card(-60, 200)],
+    ['right of the open drawer', card(760, 200)],
+    ['under a notice', card(100, 0)],
+    ['under the map', card(100, 580)],
+  ])('counts a part whose middle is %s', (_, part) => {
+    expect(partsOffScreen([part], at, map)).toEqual([part])
+  })
+
+  it('leaves out a part that is half cut off or better', () => {
+    expect(partsOffScreen([card(-50, 200), card(750, 10)], at, map)).toEqual([])
+  })
+
+  it('counts a part under an overlay, and not one beside it', () => {
+    const bar = { left: 200, top: 480, right: 600, bottom: 560 }
+    const under = card(300, 490)
+    const beside = card(650, 490)
+    expect(partsOffScreen([under, beside], at, map, [bar])).toEqual([under])
+  })
+
+  it('reads the zoom and the pan', () => {
+    const part = card(1000, 200)
+    expect(partsOffScreen([part], at, map)).toEqual([part])
+    expect(partsOffScreen([part], { x: 0, y: 0, zoom: 0.5 }, map)).toEqual([])
+    expect(partsOffScreen([part], { x: -500, y: 0, zoom: 1 }, map)).toEqual([])
+  })
+
+  it('brings back the step as it was framed when that shows all of it', () => {
+    const parts = [card(0, 0), card(300, 0)]
+    expect(revealFrame(parts, [parts[1]!], map)).toEqual(stepFrame(parts, map))
+  })
+
+  it('goes to the missing parts at the smallest zoom of a step when the whole step cannot fit', () => {
+    const parts = [card(0, 0), card(9000, 0)]
+    expect(revealFrame(parts, [parts[1]!], map)).toMatchObject({ box: parts[1], minZoom: FAR_EXIT, maxZoom: FAR_EXIT })
   })
 })
 

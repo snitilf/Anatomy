@@ -1,18 +1,20 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { IDBFactory } from 'fake-indexeddb'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { SOURCE_LABEL } from './app/labels'
 import type { SourceKind } from './board/schema'
-import shortenerRaw from '../e2e/fixtures/url-shortener.board.json?raw'
 import refundRaw from '../e2e/fixtures/refund-approval.board.json?raw'
 import { openConnection, openPart } from './test/openOnMap'
-import { openBoardFile } from './test/openFile'
+import { keepAsLast } from './test/keptBoard'
 import { press } from './test/press'
 import { mapLoaded } from './test/mapLoaded'
 import { boardMenu } from './test/boardMenu'
 
-async function loadRefund() {
-  openBoardFile(refundRaw, 'refund-approval.board.json')
+/** The app, on the refund board that this browser kept from before. */
+async function renderRefund() {
+  await keepAsLast(refundRaw)
+  render(<App />)
   await screen.findByTestId('inspector')
   await mapLoaded()
 }
@@ -28,8 +30,13 @@ const key = (k: string, mods: { meta?: boolean; shift?: boolean } = {}, target: 
     fireEvent.keyDown(target, { key: k, metaKey: mods.meta ?? false, shiftKey: mods.shift ?? false })
   })
 
+// Each test starts with a browser that keeps nothing.
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+})
+
 describe('App', () => {
-  it('shows the open actions and the examples when no board is open', () => {
+  it('says how to open a project and shows the examples when no board is open', () => {
     render(<App />)
     const banner = within(document.querySelector('header')!)
     expect(banner.getByText('Anatomy')).toBeInTheDocument()
@@ -40,10 +47,9 @@ describe('App', () => {
     expect(mark.nextElementSibling).toBe(banner.getByText('Anatomy'))
     const main = within(screen.getByRole('main'))
     expect(main.getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
-    // jsdom has no folder picker and no bridge, so the start screen says so and leads with a file.
-    expect(main.getByText('To open a folder here, run Anatomy on your computer.')).toBeInTheDocument()
-    expect(main.getByRole('button', { name: 'Open file' })).toBeInTheDocument()
-    expect(main.queryByRole('button', { name: 'Open folder' })).not.toBeInTheDocument()
+    // jsdom has no bridge, as the public demo has none, so the start screen says to install the command.
+    expect(main.getByText(/in the project folder\.$/)).toHaveTextContent('Install Anatomy on your computer, then run anatomy in the project folder.')
+    expect(main.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
     // Examples are plain rows, each one action.
     expect(main.getByRole('button', { name: /^How the Claude Code harness works$/ })).toBeInTheDocument()
     expect(main.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
@@ -56,9 +62,7 @@ describe('App', () => {
     await screen.findByTestId('inspector')
     const panel = within(screen.getByTestId('inspector'))
     expect(panel.getByRole('heading', { name: 'How the Claude Code harness works' })).toBeInTheDocument()
-    // The facts are label and value rows, and the board is a navigator: its parts by group, then its scope.
-    expect(panel.getByText('Revision')).toBeInTheDocument()
-    expect(panel.getByText('Not sent yet')).toBeInTheDocument()
+    // The board is a navigator: its parts by group, then its scope.
     expect(panel.getByRole('region', { name: 'Parts' })).toBeInTheDocument()
     expect(panel.getByText('Covers')).toBeInTheDocument()
     expect(panel.queryByText('Open items')).not.toBeInTheDocument()
@@ -90,16 +94,14 @@ describe('App', () => {
   })
 
   it('draws the line key button as a key, not a question mark', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const button = screen.getByRole('button', { name: 'Line key' })
     expect(button.querySelector('.lucide-key-round')).not.toBeNull()
     expect(button.querySelector('.lucide-circle-help, .lucide-circle-question-mark')).toBeNull()
   })
 
   it('shows a part with its explanation and source label', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const part = refund.components.find((c) => c.explanation && c.source.kind !== 'agent-explanation')!
     await openPart(part.label)
     // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
@@ -111,8 +113,7 @@ describe('App', () => {
   })
 
   it('shows the source of a part even when it is the agent explanation', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const part = refund.components.find((c) => c.source.kind === 'agent-explanation')!
     await openPart(part.label)
     // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
@@ -124,8 +125,7 @@ describe('App', () => {
   })
 
   it.each(['agent-explanation', 'agent-proposal'] as const)('shows the Source row of a connection whose source is %s', async (kind) => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const rel = refund.relationships.find((r) => r.source.kind === kind)!
     const panel = screen.getByTestId('inspector')
     await openConnection(rel.label)
@@ -134,8 +134,7 @@ describe('App', () => {
   })
 
   it('shows a connection in plain words', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const rel = refund.relationships.find((r) => r.kind === 'sends-data-to')!
     const panel = screen.getByTestId('inspector')
     await openConnection(rel.label)
@@ -144,8 +143,7 @@ describe('App', () => {
   })
 
   it('returns to the overview when Escape is pressed', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const first = refund.components[0]!
     await openPart(first.label)
     // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
@@ -155,33 +153,8 @@ describe('App', () => {
     expect(within(panel).getByRole('heading', { name: refund.title })).toBeInTheDocument()
   })
 
-  it('shows the problems for a bad file and keeps the open board', async () => {
-    const { container } = render(<App />)
-    await loadRefund()
-    const input = container.querySelector('input[type="file"]') as HTMLInputElement
-    const bad = new File(['{ "format": "anatomy-board" '], 'broken.json', { type: 'application/json' })
-    fireEvent.change(input, { target: { files: [bad] } })
-    await waitFor(() => expect(screen.getByText('was not opened')).toBeInTheDocument())
-    expect(screen.getByText('broken.json')).toBeInTheDocument()
-    expect(within(screen.getByTestId('inspector')).getByRole('heading', { name: refund.title })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-    expect(screen.queryByText('was not opened')).not.toBeInTheDocument()
-  })
-
-  it('opens a board written outside the app by another agent', async () => {
-    const { container } = render(<App />)
-    const input = container.querySelector('input[type="file"]') as HTMLInputElement
-    const file = new File([shortenerRaw], 'url-shortener.board.json', { type: 'application/json' })
-    fireEvent.change(input, { target: { files: [file] } })
-    const title = (JSON.parse(shortenerRaw) as { title: string }).title
-    await waitFor(() => expect(within(screen.getByTestId('inspector')).getByRole('heading', { name: title })).toBeInTheDocument())
-    expect(screen.queryByText('was not opened')).not.toBeInTheDocument()
-    expect(boardMenu()).toHaveAttribute('aria-description', 'From Local file')
-  })
-
-  it('opens every way to open a board from the folder crumb, and Escape closes it', async () => {
-    render(<App />)
-    await loadRefund()
+  it('opens what the page can open from the folder crumb, and Escape closes it', async () => {
+    await renderRefund()
     const header = within(screen.getByRole('banner'))
     // Export, Open, and the help icon left the top bar.
     expect(header.queryByRole('button', { name: /Export/ })).not.toBeInTheDocument()
@@ -190,9 +163,9 @@ describe('App', () => {
     press(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const panel = within(await screen.findByRole('dialog', { name: 'Open' }))
-    expect(panel.getByRole('button', { name: 'Open file' })).toBeInTheDocument()
+    expect(panel.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
     expect(panel.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
-    fireEvent.keyDown(panel.getByRole('button', { name: 'Open file' }), { key: 'Escape' })
+    fireEvent.keyDown(panel.getByRole('button', { name: /^Anatomy itself$/ }), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     expect(trigger).toHaveFocus()
     // Escape in the popover must not clear what the sidebar shows.
@@ -200,8 +173,7 @@ describe('App', () => {
   })
 
   it('opens another example from the Open popover', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     press(boardMenu())
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Open' })).getByRole('button', { name: /^Anatomy itself$/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
@@ -235,8 +207,7 @@ describe('App', () => {
   })
 
   it('opens the shortcut sheet with ? and Cmd+/, but not while a text field has the focus', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const field = document.createElement('input')
     field.type = 'text'
     document.body.append(field)
@@ -263,8 +234,7 @@ describe('App', () => {
 
 describe('the command menu', () => {
   it('opens with Cmd+K, finds commands and parts, and runs one', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     key('k', { meta: true })
     const menu = within(await screen.findByRole('dialog', { name: 'Command menu' }))
     // Parts show only once something is typed.
@@ -282,24 +252,11 @@ describe('the command menu', () => {
     fireEvent.change(menu.getByRole('combobox'), { target: { value: 'zzzz' } })
     expect(await menu.findByText('Nothing matches "zzzz".')).toBeInTheDocument()
   })
-
-  it('switches the theme and marks the one in use', async () => {
-    render(<App />)
-    key('k', { meta: true })
-    const menu = within(await screen.findByRole('dialog', { name: 'Command menu' }))
-    fireEvent.click(menu.getByRole('option', { name: /Theme: Dark/ }))
-    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
-    key('k', { meta: true })
-    const again = within(await screen.findByRole('dialog', { name: 'Command menu' }))
-    expect(again.getByRole('option', { name: /Theme: Dark/ })).toHaveTextContent('in use')
-    fireEvent.click(again.getByRole('option', { name: /Theme: System/ }))
-  })
 })
 
 describe('the sidebar', () => {
   it('hides and shows with ] and the top bar button', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     key(']')
     expect(screen.queryByTestId('inspector')).not.toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Show sidebar' }))
@@ -308,8 +265,7 @@ describe('the sidebar', () => {
   })
 
   it('resizes from its edge with the keyboard and keeps the width', async () => {
-    render(<App />)
-    await loadRefund()
+    await renderRefund()
     const edge = screen.getByRole('separator', { name: 'Sidebar width' })
     expect(edge).toHaveAttribute('aria-valuenow', '320')
     fireEvent.keyDown(edge, { key: 'ArrowLeft' })

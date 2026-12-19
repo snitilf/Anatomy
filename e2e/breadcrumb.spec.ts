@@ -23,7 +23,7 @@ test('the trail follows the selection: group, part, and the way back', async ({ 
   await expect(page.getByTestId('inspector').getByRole('button', { name: 'Board' })).toBeVisible()
 })
 
-test('a connection has no group segment, and a link is named by its label', async ({ page }) => {
+test('a connection has no group segment', async ({ page }) => {
   await open(page, REFUND)
   await pickConnection(page, 'proposes a payout')
   await expect(here(page)).toHaveText('proposes a payout')

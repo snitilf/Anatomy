@@ -181,7 +181,6 @@ export interface OpenRowProps<R extends OpenRowRef> {
   className: string | undefined
   /** The class of the list item around the row and its panel. */
   itemClassName: string | undefined
-  yours?: boolean | undefined
   /** Set when the row is folded away until find in page asks for it: the fold it opens, as `more:<key>`. */
   fold?: string | undefined
   /** Anything else the render reads, such as the signal columns. Kept equal by identity. */
@@ -193,7 +192,7 @@ export interface OpenRowProps<R extends OpenRowRef> {
 /** The element a page scrolls in. */
 const scrollerOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-overview-page]')
 
-function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className, itemClassName, yours, fold, extra, render }: OpenRowProps<R>) {
+function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className, itemClassName, fold, extra, render }: OpenRowProps<R>) {
   const ref = useRef<HTMLLIElement>(null)
   useFolded(ref, fold !== undefined)
   const was = useRef(picked)
@@ -238,7 +237,7 @@ function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className,
       onClickCapture={() => hold(false)}
       onKeyDownCapture={() => hold(true)}
     >
-      <div className={clsx(SELECTABLE, className)} data-yours={yours || undefined} {...keys.rowProps(row, picked)}>
+      <div className={clsx(SELECTABLE, className)} {...keys.rowProps(row, picked)}>
         {render(row, extra)}
       </div>
       {picked && base && <Detail row={row} keys={keys} base={base} />}

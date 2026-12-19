@@ -35,26 +35,10 @@
       "status": "needs-relinking"
     },
     {
-      "id": "link-e5f6a1b2c3d4",
-      "type": "link",
-      "from": { "type": "component", "id": "canvas", "label": "Map" },
-      "to": { "type": "component", "id": "layer-file", "label": "Layer file" },
-      "label": "saves positions"
-    },
-    {
       "id": "edit-f6a1b2c3d4e5",
-      "type": "reconnect",
-      "connection": { "id": "agent-reads-feedback", "label": "reads", "kind": "reads-from" },
-      "was": { "from": { "type": "component", "id": "agent", "label": "Your agent" }, "to": { "type": "component", "id": "feedback-file", "label": "Feedback file" } },
-      "now": { "from": { "type": "component", "id": "agent", "label": "Your agent" }, "to": { "type": "component", "id": "layer-file", "label": "Layer file" } }
-    },
-    {
-      "id": "part-0a1b2c3d4e5f",
-      "type": "new-part",
-      "label": "Fraud check",
-      "summary": "Looks at every board before it opens.",
-      "links": [{ "id": "link-1a2b3c4d5e6f", "direction": "to", "part": { "type": "component", "id": "validator", "label": "Validator" }, "label": "asks" }],
-      "near": [{ "type": "component", "id": "workspace", "label": "Workspace" }]
+      "type": "note",
+      "text": "Move the end of this connection from Feedback file to Layer file.",
+      "about": { "type": "relationship", "id": "agent-reads-feedback", "label": "reads", "from": "agent", "to": "feedback-file" }
     },
     {
       "id": "mark-1b2c3d4e5f6a",
@@ -72,19 +56,6 @@
       "shape": "ellipse",
       "encloses": [{ "type": "component", "id": "canvas", "label": "Map" }],
       "touches": []
-    },
-    {
-      "id": "mark-3d4e5f6a1b2c",
-      "type": "arrow",
-      "note": "Why does this go the long way?",
-      "from": { "type": "component", "id": "inspector", "label": "Sidebar" },
-      "to": { "type": "relationship", "id": "state-to-canvas", "label": "cards and lines", "from": "app-state", "to": "canvas", "at": 0.5 }
-    },
-    {
-      "id": "mark-4e5f6a1b2c3d",
-      "type": "sticky",
-      "text": "Check this one first.",
-      "on": [{ "type": "component", "id": "app-state", "label": "App state" }]
     }
   ],
   "withdrawn": ["note-old000000001", "mark-old000000002"]

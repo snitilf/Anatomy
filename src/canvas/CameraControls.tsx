@@ -6,14 +6,14 @@ import { useUi, useUiApi } from '../app/ui'
 import { onSmall } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
-import { backInLimits, boxInView, freeWidth, shiftBesideDrawer, viewportFor, zoomAround } from './camera'
+import { backInLimits, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor, zoomAround } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
-import { uncoveredArea, type Limits } from './framing'
-import { detailFor, FAR_ENTER, FAR_EXIT, labelScale, labelStep, nameLines, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
+import { uncoveredArea, type Limits, type MapArea } from './framing'
+import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
 
-/** How long the camera glides to a walkthrough step whose targets are out of view. */
+/** How long the camera glides to a walkthrough step. */
 const STEP_MS = 300
 /** How long past its duration a step's glide may run before the map says it settled anyway: a backstop only. */
 const BACKSTOP_MS = 250
@@ -34,18 +34,6 @@ function box(rects: readonly Rect[]): Rect | undefined {
 
 /** Whether two viewports are the same view, under a pixel apart. */
 const same = (a: Viewport, b: Viewport) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.zoom - b.zoom) <= 1e-3
-
-/** Whether, at this viewport, some of these parts are tiles in the far view too small to carry their own names. */
-const specks = (view: Viewport, rects: readonly Rect[]) => view.zoom < FAR_EXIT && rects.some((r) => nameLines(view.zoom, r.width, r.height) === 0)
-
-/** Whether every one of these parts reads at this viewport: out of the far view, or a tile that carries its own name. */
-const legible = (view: Viewport, rects: readonly Rect[]) => view.zoom >= FAR_EXIT || rects.every((r) => nameLines(view.zoom, r.width, r.height) > 0)
-
-/** How much closer a frame must bring parts too small to read before a step moves for them: a quarter, so the move shows. */
-const CLOSER = 1.25
-
-/** Whether framing these parts helps a reader who cannot read them now: it makes them legible, or brings them much closer. */
-const helps = (now: Viewport, framed: Viewport, rects: readonly Rect[]) => legible(framed, rects) || framed.zoom >= now.zoom * CLOSER
 
 /**
  * The viewport that pans a selected connection clear of the sidebar drawer, or undefined when its label (or its line, when
@@ -157,9 +145,10 @@ export function KeepSelectionInView({
 
 /**
  * Frames the map in the room that notices and the controls at the bottom leave free. The first frame shows the whole
- * board. A walkthrough step glides to the parts it is about only when they lie outside the view, and leaves the
- * camera where it is when they are on screen already; a step that names no parts is the whole board. A resize of
- * the map fits a view the reader has not moved again, and otherwise keeps the middle of the view, once nothing is held.
+ * board. Every start and every step of a walkthrough glides to the middle of that room with the step's parts, from the
+ * parts and the room alone, so a restart shows the same view; a step that names no parts is the whole board. A step's
+ * view follows the room while the reader leaves it alone. A resize of the map fits a view the reader has not moved
+ * again, and otherwise keeps the middle of the view, once nothing is held.
  * Once the first frame is placed, the map carries `data-opened="map"` or `data-opened="overview"`, the view the board opened on, and it keeps that
  * for good. A board opened on a view the reader chose before has it as soon as the map exists, since its first frame
  * waits for a map that is in front.
@@ -167,14 +156,16 @@ export function KeepSelectionInView({
  * test waits on that state and never on a clock.
  */
 export function Camera({
-  stepKey,
-  top,
+  playing,
+  room,
   focus,
   dragging,
   rectOf,
 }: {
-  stepKey: string | undefined
-  top: number
+  /** The walkthrough that shows a step: a new object at every start and step. */
+  playing: object | undefined
+  /** The room the overlays take at each side of the map. */
+  room: { top?: number; bottom?: number; right?: number }
   focus: readonly string[]
   dragging: boolean
   rectOf: (id: string) => Rect | undefined
@@ -186,19 +177,22 @@ export function Camera({
   const map = useStore((s) => s.domNode)
   const width = useStore((s) => s.width)
   const height = useStore((s) => s.height)
-  const latest = useRef({ stepKey, focus })
-  const shown = useRef<string | undefined>(undefined)
+  const drawer = useUi((u) => u.drawer)
+  const latest = useRef({ playing, focus })
+  const shown = useRef<object | undefined>(undefined)
+  /** Where the step that shows was framed. A view still there is the step's to move again, any other is the reader's. */
+  const stepView = useRef<Viewport | undefined>(undefined)
   const framed = useRef<{ width: number; height: number } | undefined>(undefined)
   const started = useRef(false)
   const busy = useRef(dragging)
   const waiting = useRef(false)
   // Whether a step's glide is in flight. Where it is going is the camera's heading, which a step that lands mid-glide is
-  // judged against, so a second glide replaces the first instead of queueing behind it.
+  // compared with, so a second glide replaces the first instead of queueing behind it.
   const gliding = useRef(false)
   const settleTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
-    latest.current = { stepKey, focus }
+    latest.current = { playing, focus }
   })
 
   // A board with a view on record opens on it and nothing can change that, but a map behind the Overview is never given a
@@ -237,34 +231,35 @@ export function Camera({
 
   const fit = useCallback(
     (animate: boolean, step: boolean) => {
-      const { stepKey: key, focus: parts } = latest.current
+      const { playing: walking, focus: parts } = latest.current
       const duration = animate && !prefersStillness() ? STEP_MS : 0
       // Only a step frames its parts. The first frame fits the whole board, even when a walkthrough already plays.
-      const rects = step && key !== undefined ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
-      const focusBox = box(rects)
-      const framing = focusBox ? { box: focusBox, padding: 0.25, maxZoom: 1 } : { readable: true }
-      // A step whose targets are in view and readable moves nothing, not even when a glide to another step is still in
-      // flight: that glide is already on its way to a frame that shows them. In view is not enough in the far view: a
-      // part too small there to carry its own name is a speck, so the step frames its parts when that makes each of
-      // them carry its name, leaves the far view, or brings them a quarter closer or more. The parts of a step are always fully in frame, at the zoom that
-      // fits them and at most 100 percent. A step that names no parts is the whole board: it moves only when part of the
-      // board is out of view, and fitting the whole board in the far view is deliberate: it is the overview.
+      const rects = step && walking ? parts.map(rectOf).filter((r): r is Rect => r !== undefined) : []
+      // A step that names no parts is the whole board: the overview, in the far view if need be.
+      const framing = stepFrame(rects, camera.size()) ?? { readable: true, fromNear: step }
+      // A frame the camera is at already, or already heading for, is no move at all.
       const going = camera.heading()
-      const now = going ?? flow.getViewport()
-      const still = () => {
+      const next = camera.preview(framing)
+      if (step && same(going ?? flow.getViewport(), next)) {
+        stepView.current = next
         // The glide in flight ends when it lands. Without one, the camera is at rest already.
         if (!going) settle(false)
+        return
       }
-      if (step && focusBox && boxInView(now, camera.size(), focusBox) && !(specks(now, rects) && helps(now, camera.preview(framing), rects))) return still()
-      if (step && !focusBox && boxInView(now, camera.size(), camera.limits().bounds)) return still()
-      // A frame the camera is at already, or already heading for, is no move at all.
-      if (step && same(now, camera.preview(framing))) return still()
-      camera.frame(framing, duration)
+      stepView.current = camera.frame(framing, duration)
       settle(duration > 0, duration)
       framed.current = map ? map.getBoundingClientRect() : undefined
     },
     [camera, map, rectOf, flow, settle],
   )
+
+  /** Frames the step again in the room as it is now, unless the reader has moved the view. Returns whether it did. */
+  const reframe = useCallback(() => {
+    const view = stepView.current
+    if (!latest.current.playing || !view || !same(camera.heading() ?? flow.getViewport(), view)) return false
+    fit(true, true)
+    return true
+  }, [fit, camera, flow])
 
   // The first frame waits for the map to have a size.
   useEffect(() => {
@@ -272,11 +267,11 @@ export function Camera({
     started.current = true
     fit(false, false)
     // A walkthrough that started with the board, before the map had a size, is framed now, at once: the opening has no glide.
-    shown.current = latest.current.stepKey
-    if (shown.current !== undefined) fit(false, true)
+    shown.current = latest.current.playing
+    if (shown.current) fit(false, true)
     // In a very small window, a board opened for the first time whose whole is in the far view opens on the Overview, which
     // lists everything grouped. A view the reader has chosen before wins, and the Map tab still shows the far view.
-    const overview = onSmall() && boardId !== undefined && stepKey === undefined && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
+    const overview = onSmall() && boardId !== undefined && !shown.current && !hasRememberedView(boardId) && flow.getViewport().zoom < FAR_ENTER
     if (overview) {
       ui.setViewState('overview')
       writeHash('overview', false, boardId)
@@ -288,32 +283,17 @@ export function Camera({
 
   useEffect(() => {
     // Until the first frame, a step waits for it: the first frame frames the step that plays then.
-    if (!started.current || shown.current === stepKey) return
-    const before = shown.current
-    shown.current = stepKey
+    if (!started.current || shown.current === playing) return
+    shown.current = playing
     // A walkthrough that ends frames the whole board.
-    if (before === undefined && stepKey === undefined) return
-    // A walkthrough that starts at mid width closes the drawer. A view still fitted beside it is fitted to the whole map, in
-    // the same glide as the first step, so the walkthrough does not play left of the middle beside a drawer that has gone.
-    const duration = prefersStillness() ? 0 : STEP_MS
-    if (before === undefined && camera.refit(false, { drawerGone: true, duration }) === 'framed') settle(duration > 0, duration)
     fit(true, true)
-  }, [stepKey, fit, camera, settle])
+  }, [playing, fit])
 
-  // A notice that comes, or grows, while a step shows can cover its parts. A view that showed them, or the whole board for a
-  // step that names none, before the notice is framed again the way the step is, and moves nothing when they still clear
-  // it. A view the reader moved, or a card in hand, is left alone.
-  const covered = useRef(top)
+  // A notice that comes or goes, a drawer, or a bar that changes height moves the middle of the free room.
   useEffect(() => {
-    const before = covered.current
-    covered.current = top
-    if (!started.current || stepKey === undefined || top <= before || busy.current) return
-    const rects = latest.current.focus.map(rectOf).filter((r): r is Rect => r !== undefined)
-    const targets = box(rects) ?? camera.limits().bounds
-    const room = { ...camera.size(), top: before }
-    if (!boxInView(camera.heading() ?? flow.getViewport(), room, targets)) return
-    fit(true, true)
-  }, [top, stepKey, fit, camera, flow, rectOf])
+    if (!busy.current) reframe()
+    else waiting.current = true
+  }, [room.top, room.bottom, room.right, drawer, reframe])
 
   // A new size of the map, such as the sidebar opening, closing, or changing width, keeps what is in the middle of the
   // view where it was. The zoom stays unless the new limits ask for another one. A view still fitted is fitted again.
@@ -322,12 +302,12 @@ export function Camera({
     const now = map.getBoundingClientRect()
     const before = framed.current
     framed.current = now
-    if (!before || sameSize(before, now)) return
+    if (reframe() || !before || sameSize(before, now)) return
     // A view the reader has not moved since it was fitted is fitted again, or already was.
     if (camera.refit()) return
     const view = flow.getViewport()
     camera.move({ x: view.x + (now.width - before.width) / 2, y: view.y + (now.height - before.height) / 2, zoom: view.zoom })
-  }, [camera, flow, map])
+  }, [camera, flow, map, reframe])
 
   useEffect(() => {
     if (!started.current) return
@@ -346,6 +326,31 @@ export function Camera({
     keepMiddle()
   }, [dragging, keepMiddle])
 
+  return null
+}
+
+/**
+ * A step taken with focus on the map or on nothing moves focus to the card it is about. Anything else, the walkthrough
+ * bar's buttons included, keeps its focus. The map does not pan to that card: the camera is taking the view there, and a
+ * pan would cut its glide short.
+ */
+export function StepFocus({ scenario, index, card }: { scenario: string | undefined; index: number | undefined; card: string | undefined }) {
+  const store = useStoreApi()
+  const stepped = useRef<{ scenario: string; index: number }>(undefined)
+  useEffect(() => {
+    const was = stepped.current
+    stepped.current = scenario === undefined || index === undefined ? undefined : { scenario, index }
+    if (!card || !was || was.scenario !== scenario || was.index === index) return
+    const at = document.activeElement
+    if (at && at !== document.body && !at.closest('.react-flow')) return
+    store.setState({ autoPanOnNodeFocus: false })
+    store
+      .getState()
+      .domNode?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(card)}"]`)
+      ?.focus({ preventScroll: true })
+    store.setState({ autoPanOnNodeFocus: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the step is the only trigger
+  }, [scenario, index])
   return null
 }
 
@@ -490,17 +495,20 @@ export function LabelScale({ detail }: { detail: DetailLevel }) {
  */
 export function DetailMode({ onChange }: { onChange: (detail: DetailLevel) => void }) {
   const store = useStoreApi()
+  const camera = useCamera()
   useLayoutEffect(() => {
     let detail: DetailLevel = detailFor(store.getState().transform[2])
     onChange(detail)
     return store.subscribe((state, prev) => {
-      if (state.transform[2] === prev.transform[2]) return
+      if (state.transform === prev.transform) return
       const next = nextDetail(detail, state.transform[2])
-      if (next === detail) return
+      const going = camera.heading()
+      // A glide can dip into another level on its way. The map takes only a level that still holds where the camera is going.
+      if (next === detail || (going && nextDetail(next, going.zoom) !== next)) return
       detail = next
       onChange(detail)
     })
-  }, [store, onChange])
+  }, [store, camera, onChange])
   return null
 }
 
@@ -512,5 +520,52 @@ export function LabelMode({ crowded, onChange }: { crowded: boolean; onChange: (
   const near = useStore((s) => s.transform[2] >= LABELS_ZOOM)
   const quiet = !near && crowded
   useLayoutEffect(() => onChange(quiet), [quiet, onChange])
+  return null
+}
+
+/**
+ * Counts the parts of a walkthrough step that are off the screen, for the hint in the walkthrough bar, and says how to
+ * bring them into view. It writes to the screen state only when the count changes, so a pan or a zoom draws nothing.
+ * A glide counts from where it is going.
+ */
+export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: MapArea }) {
+  const camera = useCamera()
+  const ui = useUiApi()
+  const store = useStoreApi()
+  const drawer = useUi((u) => u.drawer)
+
+  useEffect(() => {
+    const map = store.getState().domNode
+    if (!map || parts.length === 0 || room.width === 0) return
+    // What covers the map now. `room` keeps the room of a closed drawer for the zoom limits, so it only says when to look again.
+    const area = camera.size()
+    const origin = map.getBoundingClientRect()
+    const overlays = [...document.querySelectorAll('[data-covers-map]')].map((el) => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }
+    })
+    const off = () => {
+      const [x, y, zoom] = store.getState().transform
+      return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, area, overlays)
+    }
+    const show = () => {
+      const framing = revealFrame(parts, off(), camera.size())
+      if (framing) camera.frame(framing, prefersStillness() ? 0 : STEP_MS)
+    }
+    let said: number | undefined
+    const say = () => {
+      const count = off().length
+      if (count === said) return
+      said = count
+      ui.setOffScreen(count ? { count, show } : undefined)
+    }
+    say()
+    const stop = store.subscribe(say)
+    return () => {
+      stop()
+      ui.setOffScreen(undefined)
+    }
+  }, [parts, room, drawer, camera, ui, store])
+
   return null
 }

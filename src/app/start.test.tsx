@@ -7,13 +7,11 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import shopRaw from '../../e2e/fixtures/url-shortener.board.json?raw'
 import type { Board } from '../board/schema'
 import { folderAccess, takeTicket } from '../workspace/access'
-import { makeExport, serializeExport } from '../layer/files'
-import { emptyLayer } from '../layer/model'
 import type { BridgeAccess } from '../workspace/bridge'
 import type * as db from '../workspace/db'
 import { openStore, type BoardStore } from '../workspace/db'
 import { FILES, withStore, type Folder, type FolderAccess } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess } from '../workspace/memoryFolder'
+import { createMemoryFolder, memoryFolderAccess } from '../test/memoryFolder'
 import { AppStoreProvider } from './AppStoreProvider'
 import { useAppDispatch, useAppStore } from './store'
 import { WorkspaceProvider } from './workspace'
@@ -141,19 +139,6 @@ describe('the board the page opens at start', () => {
     expect(screen.getByRole('heading')).toHaveTextContent(shop.title)
   })
 
-  it('is not opened over a folder with no board that the user opened while the page started', async () => {
-    await save(refund)
-    const { go, asked } = holdLastOpened()
-    start(memoryFolderAccess(createMemoryFolder('empty')))
-    await waitFor(() => expect(asked).toHaveBeenCalled())
-    act(() => api.current!.openFolder())
-    await waitFor(() => expect(api.current!.folder).toEqual({ name: 'empty', state: 'missing' }))
-    go()
-    await settle()
-    expect(screen.getByRole('heading')).toHaveTextContent('No board')
-    expect(api.current!.folder).toEqual({ name: 'empty', state: 'missing' })
-  })
-
   it('is not asked for, and no folder either, once the page is gone', async () => {
     await withStore((store) => store.setLastOpened({ mode: 'folder' }))
     const access = memoryFolderAccess(undefined, folderOf(refundRaw))
@@ -274,9 +259,9 @@ function slowFolder(raw: string) {
 describe('what the user opened while the page still looks for its own', () => {
   const TICKET = '0123456789abcdef0123456789abcdef'
   /** A bridge whose ticket and whose folders the test answers. */
-  function bridge(answers: Partial<Pick<BridgeAccess, 'claim' | 'open'>>, picked?: Folder): BridgeAccess {
+  function bridge(answers: Partial<Pick<BridgeAccess, 'claim' | 'open'>>): BridgeAccess {
     return {
-      ...memoryFolderAccess(picked),
+      ...memoryFolderAccess(undefined),
       claim: async () => '/code/launched',
       open: async () => folderOf(refundRaw),
       ping: async () => {},
@@ -293,52 +278,40 @@ describe('what the user opened while the page still looks for its own', () => {
   /** Each one gives the access, `asked` (called once the page waits), and `go` (the answer that comes late). */
   const SOURCES: Record<
     string,
-    (
-      picked?: Folder,
-    ) => { access: FolderAccess; asked: () => unknown; go: () => void } | Promise<{ access: FolderAccess; asked: () => unknown; go: () => void }>
+    () => { access: FolderAccess; asked: () => unknown; go: () => void } | Promise<{ access: FolderAccess; asked: () => unknown; go: () => void }>
   > = {
-    'the board that was open last': async (picked) => {
+    'the board that was open last': async () => {
       await save(refund)
       const { go, asked } = holdLastOpened()
-      return { access: memoryFolderAccess(picked), asked: () => expect(asked).toHaveBeenCalled(), go }
+      return { access: memoryFolderAccess(undefined), asked: () => expect(asked).toHaveBeenCalled(), go }
     },
-    'the folder that was open last': async (picked) => {
+    'the folder that was open last': async () => {
       await withStore((store) => store.setLastOpened({ mode: 'folder' }))
       const { promise, give } = held<Folder>()
       const recall = vi.fn(() => promise)
-      return { access: { ...memoryFolderAccess(picked), recall }, asked: () => expect(recall).toHaveBeenCalled(), go: () => give(folderOf(refundRaw)) }
+      return { access: { ...memoryFolderAccess(undefined), recall }, asked: () => expect(recall).toHaveBeenCalled(), go: () => give(folderOf(refundRaw)) }
     },
-    'the folder that was open last, which the browser must ask for': async (picked) => {
-      await withStore((store) => store.setLastOpened({ mode: 'folder' }))
-      const { promise, give } = held<Folder>()
-      const recall = vi.fn(() => promise)
-      return {
-        access: { ...memoryFolderAccess(picked), recall },
-        asked: () => expect(recall).toHaveBeenCalled(),
-        go: () => give(createMemoryFolder('old', undefined, { permission: 'prompt' })),
-      }
-    },
-    'a ticket that waits': (picked) => {
+    'a ticket that waits': () => {
       arrive()
       const { promise, give } = held<string>()
       const claim = vi.fn(() => promise)
-      return { access: folderAccess(bridge({ claim }, picked), undefined), asked: () => expect(claim).toHaveBeenCalled(), go: () => give('/code/launched') }
+      return { access: folderAccess(bridge({ claim })), asked: () => expect(claim).toHaveBeenCalled(), go: () => give('/code/launched') }
     },
-    'the folder of a ticket': (picked) => {
+    'the folder of a ticket': () => {
       arrive()
       const { promise, give } = held<Folder>()
       const open = vi.fn(() => promise)
-      return { access: folderAccess(bridge({ open }, picked), undefined), asked: () => expect(open).toHaveBeenCalled(), go: () => give(folderOf(refundRaw)) }
+      return { access: folderAccess(bridge({ open })), asked: () => expect(open).toHaveBeenCalled(), go: () => give(folderOf(refundRaw)) }
     },
-    'the folder of the tab': (picked) => {
+    'the folder of the tab': () => {
       inTab('/code/old')
       const { promise, give } = held<Folder>()
       const open = vi.fn(() => promise)
-      return { access: folderAccess(bridge({ open }, picked), undefined), asked: () => expect(open).toHaveBeenCalled(), go: () => give(folderOf(refundRaw)) }
+      return { access: folderAccess(bridge({ open })), asked: () => expect(open).toHaveBeenCalled(), go: () => give(folderOf(refundRaw)) }
     },
-    'a launched folder that is read': (picked) => {
+    'a launched folder that is read': () => {
       const { folder, asked, go } = slowFolder(refundRaw)
-      return { access: { ...memoryFolderAccess(picked), launched: async () => ({ folder }) }, asked: () => expect(asked).toHaveBeenCalled(), go }
+      return { access: { ...memoryFolderAccess(undefined), launched: async () => ({ folder }) }, asked: () => expect(asked).toHaveBeenCalled(), go }
     },
   }
 
@@ -357,29 +330,16 @@ describe('what the user opened while the page still looks for its own', () => {
     expect(tab()).toBeNull()
   })
 
-  it.each(Object.entries(SOURCES))('stays: %s does not replace a folder that is still opening', async (_name, make) => {
-    const mine = slowFolder(shopRaw)
-    const { access, asked, go } = await make(mine.folder)
-    start(access)
-    await waitFor(asked)
-    act(() => api.current!.openFolder())
-    await waitFor(() => expect(mine.asked).toHaveBeenCalled())
-    await act(async () => go())
-    await settle()
-    expect(screen.getByRole('heading')).toHaveTextContent('No board')
-    mine.go()
-    await shows(shop.title)
-    expect(api.current!.folder).toEqual({ name: 'project', state: 'open' })
-  })
-
   it('stays with its notes that could not be saved, when a ticket opens late', async () => {
-    const mine = folderOf(shopRaw)
-    const { access, asked, go } = await SOURCES['a ticket that waits']!(mine)
+    const { access, asked, go } = await SOURCES['a ticket that waits']!()
     start(access)
     await waitFor(asked)
-    act(() => api.current!.openFolder())
+    act(() => api.current!.openText('shop.json', shopRaw))
     await shows(shop.title)
-    vi.spyOn(mine, 'write').mockRejectedValue(new Error('disk full'))
+    await settle()
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('disk full', 'QuotaExceededError')
+    })
     act(() => send.current!({ type: 'noteAdded', kind: 'note', text: 'mine', target: { type: 'board' }, id: 'note-aaaaaa', now: new Date() }))
     await waitFor(() => expect(api.current!.save.kind).toBe('error'))
     await act(async () => go())
@@ -424,9 +384,9 @@ describe('a board that is in no folder', () => {
     }
   }
 
-  it.each(['file', 'example'] as const)('that is opened from a text (%s) takes the tab out of its folder, and only the tab', async (from) => {
+  it('that is opened from a text takes the tab out of its folder, and only the tab', async () => {
     const { left } = await inFolder()
-    act(() => api.current!.openText('shop.json', shopRaw, from))
+    act(() => api.current!.openText('shop.json', shopRaw))
     await shows(shop.title)
     left()
   })
@@ -435,34 +395,6 @@ describe('a board that is in no folder', () => {
     const { left } = await inFolder()
     act(() => api.current!.openSaved('stored'))
     await shows('The stored board')
-    left()
-  })
-
-  it('that brings other notes takes the tab out of its folder when the user picked them', async () => {
-    const { left, leave } = await inFolder()
-    const layer = {
-      ...emptyLayer('stored'),
-      notes: [
-        {
-          id: 'note-aaaaaa',
-          kind: 'note' as const,
-          text: 'mine',
-          target: { type: 'board' as const },
-          targetFingerprint: '0'.repeat(8),
-          createdAt: '2026-12-01T00:00:00.000Z',
-          updatedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ],
-    }
-    const stored = { ...refund, id: 'stored', title: 'The stored board' }
-    await withStore((store) => store.saveLayer(layer))
-    const theirs = { ...layer, notes: [{ ...layer.notes[0]!, text: 'theirs' }] }
-    act(() => api.current!.openText('stored.json', serializeExport(makeExport(stored, theirs, new Date()))))
-    await waitFor(() => expect(api.current!.choice).toBeDefined())
-    expect(leave).not.toHaveBeenCalled()
-    act(() => api.current!.resolveChoice('file'))
-    await shows('The stored board')
-    expect(screen.getByTestId('notes')).toHaveTextContent('theirs')
     left()
   })
 

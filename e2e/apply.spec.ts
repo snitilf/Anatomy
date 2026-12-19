@@ -56,7 +56,6 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
     [KEY, boardText] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
 
@@ -101,7 +100,7 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
     [KEY, first.written['board.json']!] as const,
   )
 
-  await expect(panel.getByText('Revision', { exact: true }).locator('xpath=following-sibling::dd')).toHaveText(String(board.revision + 1), { timeout: 15_000 })
+  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${board.revision + 1}:`, { timeout: 15_000 })
   await page.getByRole('tab', { name: /^Review/ }).click()
   const answers = panel.getByRole('region', { name: 'Answers' })
   await expect(answers.getByText('It is on disk too now.')).toBeVisible()

@@ -12,7 +12,7 @@ import { Shellless } from '../test/Shellless'
 import { Canvas } from './Canvas'
 
 const board = refundBoard()
-const [mine, theirs, third] = board.components.map((c) => c.id) as [string, string, string]
+const [mine, theirs] = board.components.map((c) => c.id) as [string, string]
 const at = '2026-01-01T00:00:00.000Z'
 const now = new Date(at)
 const FAR = { x: 4000, y: 4000 }
@@ -81,17 +81,15 @@ type Open = ReturnType<typeof open>
 const aNote = (l: Layer): Partial<Layer> => ({
   notes: [...l.notes, { id: 'note-theirs', kind: 'note', text: 'theirs', target: { type: 'board' }, targetFingerprint: 'x', createdAt: at, updatedAt: at }],
 })
-const aLink = (l: Layer): Partial<Layer> => ({ links: [...l.links, { id: 'link-theirs', from: theirs, to: third, label: 'theirs', createdAt: at }] })
-const aPart = (l: Layer): Partial<Layer> => ({
-  proposals: [...l.proposals, { id: 'part-theirs', label: 'theirs', summary: '', x: 9000, y: 9000, width: 200, height: 100, createdAt: at }],
+const aMark = (l: Layer): Partial<Layer> => ({
+  marks: [...l.marks, { id: 'mark-theirs', kind: 'ellipse', x: 9000, y: 9000, width: 200, height: 100, createdAt: at }],
 })
 const aMove = (l: Layer): Partial<Layer> => ({ positions: { ...l.positions, [theirs]: FAR } })
 const EVERY: [string, (l: Layer) => Partial<Layer>][] = [
   ['a note', aNote],
-  ['a connection', aLink],
-  ['a part', aPart],
+  ['a circle', aMark],
   ['another place for another card', aMove],
-  ['everything at once', (l) => ({ ...aNote(l), ...aLink(l), ...aPart(l), ...aMove(l) })],
+  ['everything at once', (l) => ({ ...aNote(l), ...aMark(l), ...aMove(l) })],
 ]
 
 /** A card in hand, 60 px to the right and 40 px down from where it was. */
@@ -154,27 +152,6 @@ describe('a card in hand while another window writes', () => {
   })
 })
 
-describe('a part of the user in hand while another window deletes it', () => {
-  it('goes, and the next card can be moved', () => {
-    const t = open()
-    const part = { id: 'part-aaaaaa', label: 'mine', summary: '', x: 600, y: 900, width: 200, height: 100, createdAt: at }
-    act(() => t.dispatch({ type: 'proposalAdded', proposal: part }))
-    t.press(part.id)
-    t.move(110, 104)
-    t.move(170, 144)
-    t.comesIn(() => ({ proposals: [] }))
-    expect(t.node(part.id)).toBeNull()
-    t.move(180, 150)
-    t.release(180, 150)
-    expect(t.moves()).toEqual([])
-    // Nothing is in hand, so the map does not take Escape for itself.
-    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true)
-    const { home } = dragging(t)
-    t.release(170, 144)
-    expect(t.layer().positions[mine]).toEqual({ x: home.x + 60, y: home.y + 40 })
-  })
-})
-
 describe('a card that the arrow keys moved, and that is not saved yet, while another window writes', () => {
   it.each(EVERY)('stays there and is saved when %s comes in', (_, change) => {
     vi.useFakeTimers()
@@ -205,7 +182,7 @@ describe('a drawing while another window writes', () => {
     surface.hasPointerCapture = () => true
     surface.releasePointerCapture = () => {}
     for (let x = 0; x <= 40; x += 10) fireEvent[x === 0 ? 'pointerDown' : 'pointerMove'](surface, at(x))
-    t.comesIn((l) => ({ ...aNote(l), ...aLink(l), ...aPart(l), ...aMove(l) }))
+    t.comesIn((l) => ({ ...aNote(l), ...aMove(l) }))
     expect(t.container.querySelector('[data-draw-surface]')).toBe(surface)
     for (let x = 50; x <= 90; x += 10) fireEvent.pointerMove(surface, at(x))
     fireEvent.pointerUp(surface, at(90))
@@ -226,8 +203,7 @@ describe('what another window writes', () => {
     const transform = () => t.container.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform
     const before = { transform: transform(), focus: document.activeElement, selection: t.store.getState().selection }
     t.comesIn(aNote)
-    t.comesIn(aLink)
-    t.comesIn(aPart)
+    t.comesIn(aMark)
     t.comesIn(aMove)
     expect({ transform: transform(), focus: document.activeElement, selection: t.store.getState().selection }).toEqual(before)
     expect(t.node(mine)).toBe(card)

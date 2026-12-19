@@ -168,11 +168,10 @@ describe('the saves of the windows', () => {
     expect(windowSaves.explains(KEY, place, v(1), v(2))).toBe(true)
   })
 
-  it('take the name of a folder from the server, else its path, else its name', () => {
-    expect(folderKey({ name: 'shop', path: '/a/shop', key: 'k1' })).toBe('k1')
-    expect(folderKey({ name: 'shop', path: '/a/shop' })).toBe('/a/shop')
-    expect(folderKey({ name: 'shop' })).toBe('shop')
-    expect(folderKey({ name: 'x'.repeat(1000) })).toHaveLength(512)
+  it('take the name of a folder from the server, else its path', () => {
+    expect(folderKey({ path: '/a/shop', key: 'k1' })).toBe('k1')
+    expect(folderKey({ path: '/a/shop' })).toBe('/a/shop')
+    expect(folderKey({ path: '/'.repeat(1000) })).toHaveLength(512)
   })
 
   it('tell the other windows over a channel of the browser, and take what they tell', async () => {

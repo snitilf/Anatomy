@@ -59,7 +59,6 @@ export interface WatchOptions extends Timing {
   onBoard: (board: Board, warnings: BoardProblem[]) => void
   /** A file that was read and not opened. Called once for each change of the file. */
   onProblem?: (problem: WatchProblem) => void
-  knownLessons?: readonly string[]
 }
 
 /**
@@ -130,7 +129,7 @@ export function watchBoard(folder: Folder, options: WatchOptions): () => void {
     }
     if (!file || stopped()) return
     state = { seen: file.stamp }
-    const parsed = parseBoard(file.text, options.knownLessons ? { knownLessons: options.knownLessons } : {})
+    const parsed = parseBoard(file.text)
     if (!parsed.ok) options.onProblem?.({ kind: 'invalid', errors: parsed.errors })
     else if (parsed.board.revision > options.revision()) options.onBoard(parsed.board, parsed.warnings)
     else options.onProblem?.({ kind: 'not-rising', board: parsed.board })
@@ -170,8 +169,8 @@ async function layerIn({ text, version }: { text: string; version: FileVersion }
   if (text.includes('\ufffd') && (await versionOfText(text)) !== version) return undefined
   try {
     const found = readLayer(JSON.parse(text), board)
-    // A layer of a later version, or of another board, is for the rules of the save too.
-    return found.ok && found.dropped === undefined && found.layer.boardId === board.id ? found.layer : undefined
+    // A layer of a later or an older version, or of another board, is for the rules of the save too, which keep a copy first.
+    return found.ok && found.dropped === undefined && found.upgraded === undefined && found.layer.boardId === board.id ? found.layer : undefined
   } catch {
     return undefined
   }

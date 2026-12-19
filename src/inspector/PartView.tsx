@@ -1,39 +1,14 @@
 import { clsx } from 'clsx'
-import { GraduationCap } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
 import type { Board, BoardPart } from '../board/schema'
 import { frameGroup } from '../canvas/groupFrame'
 import { useCommands } from '../commands/context'
-import { findLesson } from '../lessons/catalog'
-import { useUiApi } from '../app/ui'
 import { Cited, Explanation, Heading, OpenItems, SourceLine } from './bits'
 import { ConnectionsBlock } from './ConnectionsBlock'
 import { usePlainInputsOutputs } from './hooks'
 import { NotesSection } from './notes'
 import { RevisionChange } from './RevisionChange'
 import styles from './view.module.css'
-
-/** One raised row for the part's interactive lesson, directly under the summary. The whole row is the button. */
-function Lesson({ id, part }: { id: string; part: string }) {
-  const ui = useUiApi()
-  const lesson = findLesson(id)
-  if (!lesson) return null
-  return (
-    <section className={styles.lessonSection} aria-label="Lesson">
-      <h3 className="sr-only">Lesson</h3>
-      <button type="button" className={styles.lessonCard} data-lesson-opener={part} onClick={() => ui.openLesson(lesson.id, part)}>
-        <GraduationCap className={styles.lessonIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
-        <span className={styles.rowMain}>
-          <span className={styles.rowTitle}>{lesson.title}</span>
-          <span className={styles.rowMeta}>{lesson.summary}</span>
-        </span>
-        <span className={clsx(buttons.button, buttons.small, styles.lessonAction)} aria-hidden="true">
-          Open lesson
-        </span>
-      </button>
-    </section>
-  )
-}
 
 /** What a part takes in and gives out that no connection names, as prose. */
 function Takes({ plain }: { plain: ReturnType<typeof usePlainInputsOutputs> }) {
@@ -89,7 +64,6 @@ export function PartView({ board, component }: { board: Board; component: BoardP
         <SourceLine source={component.source} className={styles.partSource} />
       </div>
       <RevisionChange target={{ type: 'component', id: component.id }} />
-      {component.lesson !== undefined && <Lesson id={component.lesson} part={component.id} />}
       {(component.explanation || hasPlain) && <Explanation source={component.explanation ?? ''} extra={<Takes plain={plain} />} />}
       <ConnectionsBlock partId={component.id} />
       <OpenItems items={items} />

@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { focusInstead } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
-import { useKeepTheirs, useTypedWords, useWhenLost } from '../app/otherWindow'
+import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { Segmented, type SegmentedOption } from '../app/Segmented'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { Tip } from '../app/Tip'
@@ -14,14 +14,16 @@ import type { Board } from '../board/schema'
 import { prefersStillness } from '../canvas/cameraContext'
 import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
-import { LAYER_LIMITS, type Note, type NoteStatus, type Response, type Target } from '../layer/model'
+import { LAYER_LIMITS, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
 import { noteStatus } from '../layer/status'
-import { sameTarget, targetName } from '../notes/targets'
+import { isDraft, isNewDraft, useEditing, useFieldDraft } from '../app/drafts'
+import { noteWhere, sameTarget, targetName } from '../notes/targets'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
+import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
 import { noteState } from '../status/state'
-import { answerFor, targetItems } from './answers'
+import { answerFor, pickedTarget, targetItems } from './answers'
 import { formatKeys } from '../commands/keys'
 import { Group, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
@@ -30,6 +32,7 @@ import { partName, shortDate } from './names'
 import styles from './notes.module.css'
 import { usePanel } from './panelContext'
 import { Picker } from './Picker'
+import { useGoToStep } from './walkthroughStep'
 
 /**
  * The agent's answer to one of the user's items. The agent wrote it, so it is neutral: never the color of the user's own work.
@@ -91,12 +94,6 @@ export function ItemAnswer({ board, id, bare = false }: { board: Board; id: stri
   )
 }
 
-function decode(value: string): Target {
-  if (value === 'board') return { type: 'board' }
-  const [type, id = ''] = value.split(':') as ['component' | 'relationship', string | undefined]
-  return { type, id }
-}
-
 /**
  * Where the note stands against the open revision: a neutral history line, or a danger line when its target left.
  * Edit is gone while the note's field is open (`editing`), as the note's own tools are.
@@ -125,13 +122,14 @@ export function StatusLine({
   const previous = useAppStore((s) => s.previousBoard)
   const was = previous ?? board
   if (status === 'possibly-outdated') {
-    const fields = previous ? changedFields(previous, board, note.target) : []
+    const fields = changedFields(was, board, note.target)
     return (
       <div className={styles.state}>
         <p className={styles.stateLine}>
           <StatusGlyph state="outdated" withWord />
           <span>
             {targetName(board, note.target)} changed after you wrote this{fields.length > 0 ? `: ${fields.join(', ')}` : ''}.
+            {note.target.type === 'step' && fields.includes('caption') && ` It said: “${note.target.caption}”`}
           </span>
         </p>
         <div className={styles.stateActions}>
@@ -165,9 +163,10 @@ export function StatusLine({
           label="Attach to"
           trigger="Attach to"
           placeholder="Search parts and connections"
-          items={targetItems(board)}
+          items={targetItems(board, { steps: note.target.type === 'step' })}
           onPick={(value) => {
-            dispatch({ type: 'noteRelinked', id: note.id, target: decode(value), now: new Date() })
+            const target = pickedTarget(board, value)
+            if (target) dispatch({ type: 'noteRelinked', id: note.id, target, now: new Date() })
             onSettled?.()
           }}
         />
@@ -216,26 +215,45 @@ function NoteText({ text }: { text: string }) {
   )
 }
 
-/** The note's words in a field, with Save and Cancel. Cmd or Ctrl with Enter saves, and Escape cancels. */
-export function NoteEditor({ note, onClose }: { note: Note; onClose: () => void }) {
+/**
+ * The note's words in a field, with Save and Cancel. Cmd or Ctrl with Enter saves, and Escape cancels. Words that are not
+ * saved are kept as a draft, which brings the field back. `focus` is for a field that the user asked for.
+ */
+export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () => void; focus: boolean }) {
   const dispatch = useAppDispatch()
-  const [start] = useState(note.text)
-  const [draft, setDraft] = useState(start)
+  const store = useAppStoreApi()
+  const field = useFieldDraft((d) => d.edit?.item === 'note' && d.edit.id === note.id)
+  const [start] = useState(() => field.draft?.edit?.start ?? note.text)
+  // Whether the note was changed by someone else while the draft waited.
+  const [stale] = useState(() => field.draft !== undefined && note.text !== start)
+  const draft = field.draft?.text ?? start
   const kind = note.kind === 'note' ? 'note' : 'question'
   const text = draft.trim()
   const keepTheirs = useKeepTheirs()
-  useTypedWords(note.id, start, text)
   useWhenLost(note.id, () => {
-    if (text !== start.trim()) dispatch({ type: 'noteAdded', id: note.id, kind: note.kind, target: note.target, text, now: new Date() })
+    if (!isDraft(draft, start)) return
+    dispatch({ type: 'noteAdded', id: note.id, kind: note.kind, target: note.target, text, now: new Date() })
+    // A note that was refused, its part gone or the list full, leaves the words as a draft.
+    if (store.getState().layer?.notes.some((n) => n.id === note.id)) field.drop(draft)
   })
+
+  function change(value: string) {
+    field.write(draft, { kind: note.kind, target: note.target, text: value, edit: { item: 'note', id: note.id, start } })
+  }
+
+  function close() {
+    field.drop(draft)
+    onClose()
+  }
 
   function save() {
     if (text.length === 0) return
-    if (text !== start.trim() && text !== note.text) {
-      keepTheirs(start, note.text)
+    if (isDraft(draft, start) && text !== note.text) {
+      if (stale) dispatch({ type: 'presentKept' })
+      else keepTheirs(start, note.text)
       dispatch({ type: 'noteEdited', id: note.id, text, now: new Date() })
     }
-    onClose()
+    close()
   }
 
   return (
@@ -247,15 +265,15 @@ export function NoteEditor({ note, onClose }: { note: Note; onClose: () => void 
         value={draft}
         maxLength={LAYER_LIMITS.noteText}
         rows={3}
-        autoFocus
-        onChange={(event) => setDraft(event.target.value)}
+        autoFocus={focus}
+        onChange={(event) => change(event.target.value)}
         onKeyDown={(event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault()
             save()
           } else if (event.key === 'Escape') {
             event.stopPropagation()
-            onClose()
+            close()
           }
         }}
       />
@@ -263,7 +281,7 @@ export function NoteEditor({ note, onClose }: { note: Note; onClose: () => void 
         <button type="button" className={clsx(buttons.button, buttons.small)} disabled={text.length === 0} onClick={save}>
           Save
         </button>
-        <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={onClose}>
+        <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} onClick={close}>
           Cancel
         </button>
       </div>
@@ -279,7 +297,8 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   const { choose, scrollRef, recentNoteId } = usePanel()
   const itemRef = useRef<HTMLLIElement>(null)
   const handOn = useHandFocusOn(itemRef)
-  const [editing, setEditing] = useState(false)
+  const { editing, asked, setEditing } = useEditing(note.id)
+  const goToStep = useGoToStep()
   const status = noteStatus(board, note)
   const Icon = note.kind === 'note' ? NOTE_ICON : CircleHelp
   const kind = note.kind === 'note' ? 'Note' : 'Question'
@@ -323,6 +342,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
           {editing ? (
             <NoteEditor
               note={note}
+              focus={asked}
               onClose={() => {
                 const after = handOn()
                 setEditing(false)
@@ -334,14 +354,22 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
             <NoteText text={note.text} />
           )}
           <div className={styles.meta}>
-            {showTarget && note.target.type !== 'board' && (
-              <>
-                <button type="button" className={styles.on} onClick={() => choose(note.target)}>
-                  {targetName(board, note.target)}
-                </button>
-                <span aria-hidden="true">·</span>
-              </>
-            )}
+            {/* A note on a step says where it is everywhere, on a line of its own, and leads back to it. One whose step is gone says so below. */}
+            {note.target.type === 'step'
+              ? status !== 'needs-relinking' && (
+                  <button type="button" className={clsx(styles.on, styles.onStep)} onClick={() => goToStep(note.target as StepTarget, choose)}>
+                    {noteWhere(board, note.target)}
+                  </button>
+                )
+              : showTarget &&
+                note.target.type !== 'board' && (
+                  <>
+                    <button type="button" className={styles.on} onClick={() => choose(selectionOfTarget(note.target))}>
+                      {targetName(board, note.target)}
+                    </button>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
             <span>{shortDate(note.updatedAt)}</span>
             {(state === 'unsent' || state === 'sent') && (
               <>
@@ -404,24 +432,40 @@ const KINDS: readonly SegmentedOption<Note['kind']>[] = [
 
 /**
  * The pinned field to write a note or a question about what the panel shows. One row at rest. When it has focus or words,
- * it grows, with the kind and the Add button under it. C focuses it from anywhere. Cmd or Ctrl with Enter adds.
+ * it grows, with the kind and the Add button under it. C focuses it from anywhere. Cmd or Ctrl with Enter adds. Words not
+ * added are a draft of their target, so they are here when the user comes back to it.
  */
-export function Composer({ target }: { target: Target }) {
+export function Composer({ target, onFocusChange }: { target: Target; onFocusChange?: (focused: boolean) => void }) {
   const dispatch = useAppDispatch()
+  const store = useAppStoreApi()
   const ui = useUiApi()
   const { noteAdded } = usePanel()
   const form = useRef<HTMLFormElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
-  const [kind, setKind] = useState<Note['kind']>('note')
-  const [text, setText] = useState('')
+  const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
+  const held = useFieldDraft((d) => board !== undefined && layer !== undefined && isNewDraft(d, layer) && sameTarget(board, d.target, target))
+  // The kind chosen before any words.
+  const [chosen, setChosen] = useState<Note['kind']>('note')
+  const kind = held.draft?.kind ?? chosen
+  const text = held.draft?.text ?? ''
   const [focused, setFocused] = useState(false)
+
+  function change(next: { kind: Note['kind']; text: string }) {
+    setChosen(next.kind)
+    held.write(text, { ...next, target })
+  }
+
   const asked = useUi((u) => u.composer)
-  const draft = useUi((u) => u.composerDraft)
+  const reply = useUi((u) => u.composerDraft)
   // A reply arrives with the kind of the item it follows up on. Words the user already has in the field stay as they are.
   const [applied, setApplied] = useState(asked)
   if (applied !== asked) {
     setApplied(asked)
-    if (draft && !text.trim()) setKind(draft.kind)
+    if (reply?.key) held.take(reply.key)
+    else if (reply?.kind && !text.trim()) {
+      setChosen(reply.kind)
+      held.clear()
+    }
   }
   const focusedAsked = useRef(asked)
   useEffect(() => {
@@ -429,18 +473,29 @@ export function Composer({ target }: { target: Target }) {
     focusedAsked.current = asked
     field.current?.focus()
   }, [asked])
+  // A field that goes from the page is not written in any more, and no blur says so.
+  const leave = useRef(onFocusChange)
+  useEffect(() => {
+    leave.current = onFocusChange
+  })
+  useEffect(() => () => leave.current?.(false), [])
   const empty = text.trim().length === 0
   const active = focused || !empty
+  const on = target.type === 'step' ? ` on step ${target.step + 1}` : ''
+  const label = `Add a ${kind}${on}`
 
   /** From the keyboard the field stays in use, for the next note. After a press on Add it closes. */
   function submit(keyboard: boolean) {
     if (empty) return
     const id = newId('note')
     dispatch({ type: 'noteAdded', kind, text: text.trim(), target, id, now: new Date() })
+    // A note that was refused, over the limit, leaves the words in the field.
+    if (!store.getState().layer?.notes.some((n) => n.id === id)) return
     // The new note shows in its group, even if the user had closed it.
-    ui.setGroup('notes', true)
+    ui.setGroup(target.type === 'step' ? 'step-notes' : 'notes', true)
     noteAdded?.(id)
-    setText('')
+    setChosen(kind)
+    held.drop(text)
     if (keyboard) {
       field.current?.focus()
     } else {
@@ -458,9 +513,14 @@ export function Composer({ target }: { target: Target }) {
         onSubmit={(event) => {
           event.preventDefault()
         }}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setFocused(true)
+          onFocusChange?.(true)
+        }}
         onBlur={(event) => {
-          if (!form.current?.contains(event.relatedTarget)) setFocused(false)
+          if (form.current?.contains(event.relatedTarget)) return
+          setFocused(false)
+          onFocusChange?.(false)
         }}
       >
         <div className={styles.composeBox}>
@@ -468,13 +528,13 @@ export function Composer({ target }: { target: Target }) {
             ref={field}
             className={styles.compose}
             name="note-text"
-            aria-label={kind === 'note' ? 'Add a note' : 'Add a question'}
-            placeholder={kind === 'note' ? 'Add a note' : 'Add a question'}
+            aria-label={label}
+            placeholder={label}
             value={text}
             maxLength={LAYER_LIMITS.noteText}
             rows={active ? 3 : 1}
             data-composer=""
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => change({ kind, text: event.target.value })}
             onKeyDown={(event) => {
               if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                 event.preventDefault()
@@ -495,7 +555,7 @@ export function Composer({ target }: { target: Target }) {
           <div className={styles.composerFoot}>
             {/* A click on a choice, even the one that is on, hands the focus back to the field, so Cmd or Ctrl with Enter adds. A key press keeps it. */}
             <div className={styles.kind} onClick={(event) => event.detail > 0 && field.current?.focus()}>
-              <Segmented kind="choice" size="sm" label="Kind" value={kind} options={KINDS} onChange={setKind} />
+              <Segmented kind="choice" size="sm" label="Kind" value={kind} options={KINDS} onChange={(value) => change({ kind: value, text })} />
             </div>
             {text.length >= LAYER_LIMITS.noteText - 200 && (
               <span className={styles.counter} role="status">
@@ -525,15 +585,19 @@ export function Composer({ target }: { target: Target }) {
   )
 }
 
-/** The notes on one target. The composer is pinned under the panel. */
+/** The notes on one target. The composer is pinned under the panel. A walkthrough step has its own group. */
 export function NotesSection({ target }: { target: Target }) {
   const { board, notes } = useAppStore(useShallow((s) => ({ board: s.board, notes: s.layer?.notes })))
   if (!board || !notes) return null
-  const mine = notes.filter((n) => sameTarget(n.target, target))
+  const mine = notes.filter((n) => sameTarget(board, n.target, target))
   // The note field at the bottom of the panel is the way to add one, so an empty list takes no room.
   if (mine.length === 0) return null
   return (
-    <Group name="notes" title="Notes" count={mine.length}>
+    <Group
+      name={target.type === 'step' ? 'step-notes' : 'notes'}
+      title={target.type === 'step' ? `Notes on step ${target.step + 1}` : 'Notes'}
+      count={mine.length}
+    >
       <ul className={styles.list}>
         {mine.map((note) => (
           <NoteBlock key={note.id} note={note} board={board} />

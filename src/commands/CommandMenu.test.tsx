@@ -1,8 +1,9 @@
+import { IDBFactory } from 'fake-indexeddb'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
-import { openBoardFile } from '../test/openFile'
+import { keepAsLast } from '../test/keptBoard'
 import { mapLoaded } from '../test/mapLoaded'
 import { stubMatchMedia } from '../test/matchMedia'
 import { MID } from '../app/useMid'
@@ -14,14 +15,24 @@ function atMidWidth() {
   window.matchMedia = stubMatchMedia((query) => query === MID).matchMedia
 }
 
+// Each test starts with a browser that keeps nothing.
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+})
+
 afterEach(() => {
   window.matchMedia = realMatchMedia
 })
 
-async function openMenu() {
-  openBoardFile(refundRaw, 'refund-approval.board.json')
+/** The app, on the refund board that this browser kept from before. */
+async function renderRefund() {
+  await keepAsLast(refundRaw)
+  render(<App />)
   await screen.findByTestId('inspector')
   await mapLoaded()
+}
+
+async function openMenu() {
   act(() => {
     fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
   })
@@ -30,30 +41,27 @@ async function openMenu() {
 
 describe('the command menu', () => {
   it('lists the drawing tools and their keys on a wide screen', async () => {
-    render(<App />)
+    await renderRefund()
     const menu = await openMenu()
     expect(menu.getByText('Tools')).toBeInTheDocument()
     expect(menu.getByRole('option', { name: /^Pen/ })).toBeInTheDocument()
-    expect(menu.getByRole('option', { name: /^Sticky note/ })).toBeInTheDocument()
+    expect(menu.getByRole('option', { name: /^Circle/ })).toBeInTheDocument()
     expect(document.querySelectorAll('[cmdk-item] kbd').length).toBeGreaterThan(0)
   })
 
   it('lists the same tools and keys below the wide layout, where the sidebar is a drawer', async () => {
     atMidWidth()
-    render(<App />)
+    await renderRefund()
     const menu = await openMenu()
     expect(menu.getByText('Tools')).toBeInTheDocument()
     expect(menu.getByRole('option', { name: /^Pen/ })).toBeInTheDocument()
-    expect(menu.getByRole('option', { name: /^Sticky note/ })).toBeInTheDocument()
+    expect(menu.getByRole('option', { name: /^Circle/ })).toBeInTheDocument()
     expect(document.querySelectorAll('[cmdk-item] kbd').length).toBeGreaterThan(0)
   })
 
   it('starts a drawing tool from its key below the wide layout', async () => {
     atMidWidth()
-    render(<App />)
-    openBoardFile(refundRaw, 'refund-approval.board.json')
-    await screen.findByTestId('inspector')
-    await mapLoaded()
+    await renderRefund()
     act(() => {
       fireEvent.keyDown(document.body, { key: 'p' })
     })

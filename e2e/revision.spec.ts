@@ -6,7 +6,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open } from './helpers.ts'
+import { openStandInFolder, writeStandInFile } from './helpers.ts'
 
 const BOARDS = ['e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'src/examples/claude-code-harness.board.json']
 
@@ -16,7 +16,6 @@ interface Part {
   summary: string
   group?: string
   position?: unknown
-  lesson?: unknown
 }
 interface Line {
   id: string
@@ -67,7 +66,7 @@ async function revise(file: string, testInfo: TestInfo, extra = 0) {
   line.label = 'renamed'
   const summarized = next.components.find((c) => c !== anchor && c.id !== line.from && c.id !== line.to)!
   summarized.summary = `${summarized.summary} Now with a second step.`
-  const { position: _p, lesson: _l, ...base } = anchor
+  const { position: _p, ...base } = anchor
   next.components.push({ ...base, id: 'added-in-revision', label: 'Added in revision', summary: 'A part the next revision adds.' })
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'added-line', from: anchor.id, to: 'added-in-revision', label: 'hands over to' })
   for (let i = 0; i < extra; i++) {
@@ -97,7 +96,7 @@ const places = (page: Page) =>
   )
 
 async function openRevision(page: Page, path: string, revision: number) {
-  await page.getByLabel('Board file').setInputFiles(path)
+  await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${revision}:`)
 }
 
@@ -116,7 +115,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 for (const file of BOARDS) {
   test(`a new revision of ${file.split('/').pop()} keeps every card still and marks what changed`, async ({ page }, testInfo) => {
-    await open(page, file)
+    await openStandInFolder(page, file)
     const before = await places(page)
     const { path, board, removed, line, summarized } = await revise(file, testInfo)
     await openRevision(page, path, board.revision + 1)
@@ -172,7 +171,7 @@ for (const file of BOARDS) {
 
 test('Tidy layout lays the board out again from the keyboard, and undo puts every card back', async ({ page }, testInfo) => {
   const file = BOARDS[2]!
-  await open(page, file)
+  await openStandInFolder(page, file)
   const { path, board } = await revise(file, testInfo, 3)
   await openRevision(page, path, board.revision + 1)
   const kept = await places(page)
@@ -206,17 +205,17 @@ test('Tidy layout lays the board out again from the keyboard, and undo puts ever
 
 test('a new part with no room in its group tidies the layout, says so, and Undo puts every card back', async ({ page }, testInfo) => {
   const file = 'src/examples/how-an-llm-works.board.json'
-  await open(page, file)
+  await openStandInFolder(page, file)
   const before = await places(page)
   const board = JSON.parse(await readFile(file, 'utf8')) as BoardFile
   const next = structuredClone(board)
   next.revision += 1
-  const { position: _p, lesson: _l, ...base } = next.components.find((c) => c.id === 'sampling')!
+  const { position: _p, ...base } = next.components.find((c) => c.id === 'sampling')!
   next.components.push({ ...base, id: 'stop-check', label: 'Stop check', summary: 'Decides when the answer is done.' })
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'sampling-to-stop', from: 'sampling', to: 'stop-check', label: 'each token' })
   const path = testInfo.outputPath('no-room.board.json')
   await writeFile(path, JSON.stringify(next))
-  await page.getByLabel('Board file').setInputFiles(path)
+  await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
   const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Layout tidied to make room for new parts' })
   await expect(toast).toBeVisible()
   await expect(part(page, 'Stop check')).toBeVisible()
@@ -236,9 +235,9 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
   await expect(part(page, 'Stop check')).toBeVisible()
 })
 
-test('a sticky note on a card stays on it through a new revision and Tidy layout', async ({ page }, testInfo) => {
+test('a circle on a card stays on it through a new revision and Tidy layout', async ({ page }, testInfo) => {
   const file = BOARDS[0]!
-  await open(page, file)
+  await openStandInFolder(page, file)
   const { path, board, removed } = await revise(file, testInfo)
   const target = (await page.evaluate(
     (skip) =>
@@ -248,25 +247,24 @@ test('a sticky note on a card stays on it through a new revision and Tidy layout
         .find(({ box }) => box.left > 40 && box.top > 120 && box.right < 1000),
     removed.id,
   ))!
-  await page.keyboard.press('s')
-  await page.mouse.click(target.box.left + 20, target.box.top + 12)
-  await page.keyboard.type('Who owns this?')
+  await page.keyboard.press('o')
+  await page.mouse.move(target.box.left + 10, target.box.top + 8)
+  await page.mouse.down()
+  await page.mouse.move(target.box.right - 10, target.box.bottom - 8, { steps: 4 })
+  await page.mouse.up()
   await page.keyboard.press('Escape')
-  const sticky = page.locator('.react-flow__node-mark-sticky')
-  await expect(sticky).toHaveText('Who owns this?')
+  await expect(page.locator('[data-mark]')).toHaveCount(1)
+  // The circle's corner from the card's, in board units, so a change of zoom leaves it the same.
   const offset = () =>
     page.evaluate((id) => {
-      const at = (el: Element | null) => {
-        const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec((el as HTMLElement | null)?.style.transform ?? '')
-        return { x: Number(m?.[1]), y: Number(m?.[2]) }
-      }
-      const s = at(document.querySelector('.react-flow__node-mark-sticky'))
-      const c = at(document.querySelector(`.react-flow__node-card[data-id="${id}"]`))
-      return { x: s.x - c.x, y: s.y - c.y }
+      const zoom = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform).a
+      const m = document.querySelector('[data-mark]')!.getBoundingClientRect()
+      const c = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect()
+      return { x: Math.round((m.left - c.left) / zoom), y: Math.round((m.top - c.top) / zoom) }
     }, target.id)
   const on = await offset()
   await openRevision(page, path, board.revision + 1)
-  expect(await offset()).toEqual(on)
+  await expect.poll(offset).toEqual(on)
   await command(page, 'Tidy layout')
   await expect(page.getByText('Layout tidied')).toBeVisible()
   await expect.poll(offset).toEqual(on)
@@ -277,9 +275,9 @@ test.describe('with reduced motion', () => {
 
   test('a revision shows its markers and ghost at rest, with nothing animating', async ({ page }, testInfo) => {
     const file = BOARDS[0]!
-    await open(page, file)
+    await openStandInFolder(page, file)
     const { path, board, removed } = await revise(file, testInfo)
-    await page.getByLabel('Board file').setInputFiles(path)
+    await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
     const added = part(page, 'Added in revision')
     await expect(added.getByText('New', { exact: true })).toBeVisible()
     const state = await page.evaluate(() => ({

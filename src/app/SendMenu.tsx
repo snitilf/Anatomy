@@ -67,10 +67,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     useShallow((s) => ({
       board: s.board,
       notes: s.layer?.notes,
-      links: s.layer?.links,
       marks: s.layer?.marks,
-      proposals: s.layer?.proposals,
-      reconnects: s.layer?.reconnects,
       archive: s.layer?.archive,
       answers: s.layer?.answers,
       sent: s.layer?.sent,
@@ -166,8 +163,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   }
 
   const rows = draft ? summarize(draft.feedback) : []
-  // The line counts marks only: a moved connection that left the board was never shown.
-  const skipped = (draft?.skipped ?? []).filter((s) => layer.marks.some((m) => m.id === s.id))
+  const skipped = draft?.skipped ?? []
   const again = draft?.again.length ?? 0
   const lastSent = layer.sent?.at
   const firstSkipped = skipped[0]?.id

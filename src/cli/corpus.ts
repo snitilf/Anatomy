@@ -109,8 +109,8 @@ const feedbackFile = (extra: Json = {}) =>
     createdAt: '2026-11-14T10:02:00.000Z',
     items: [
       { id: 'note-a1b2c3d4e5f6', type: 'question', text: 'What happens when the payment call times out?' },
-      { id: 'edit-0p9o8i7u6y5t', type: 'reconnect' },
-      { id: 'part-9z8y7x6w5v4u', type: 'new-part', label: 'Fraud check' },
+      { id: 'edit-0p9o8i7u6y5t', type: 'note', text: 'Use Ledger.' },
+      { id: 'mark-9z8y7x6w5v4u', type: 'drawing', note: 'Fraud check' },
     ],
     withdrawn: ['note-old000000001'],
     ...extra,
@@ -119,7 +119,7 @@ const feedbackFile = (extra: Json = {}) =>
 const answers = (items: Json[], respondsTo = 'feedback-k2m9x0q4z7ab') => ({ respondsTo, items })
 const answer = (feedbackId: string, status = 'answered', changed: string[] = []) => ({ feedbackId, status, text: 'Done.', changed })
 const allAnswered = () =>
-  answers([answer('note-a1b2c3d4e5f6'), answer('edit-0p9o8i7u6y5t', 'adopted', ['api-to-payment']), answer('part-9z8y7x6w5v4u', 'declined')])
+  answers([answer('note-a1b2c3d4e5f6'), answer('edit-0p9o8i7u6y5t', 'adopted', ['api-to-payment']), answer('mark-9z8y7x6w5v4u', 'declined')])
 
 /** A case made from the base board. `change` breaks it in place. */
 function mutate(name: string, change: (board: Json) => void, feedback?: string, previous?: string): CorpusCase {
@@ -132,7 +132,7 @@ function mutate(name: string, change: (board: Json) => void, feedback?: string, 
 export const VALID_CASES: readonly CorpusCase[] = [
   mutate('base board', () => {}),
   { name: 'compact JSON with a byte order mark', text: `﻿${JSON.stringify(baseBoard())}` },
-  mutate('unknown lesson', (b) => (b.components[0].lesson = 'flux-capacitor')),
+  mutate('old lesson field', (b) => (b.components[0].lesson = 'approval-gate')),
   mutate('part with no connection', (b) =>
     b.components.push({ id: 'mailer', label: 'Mailer', summary: 'Sends receipts.', source: { kind: 'agent-proposal' } }),
   ),

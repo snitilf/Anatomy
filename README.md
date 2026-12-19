@@ -29,10 +29,9 @@ What you get:
 - Walkthroughs that play a flow step by step.
 - Honest sources: each claim says if you said it, the agent read it in the code, a plan states it, or the agent only proposes it.
 - An Overview page: the goal, what waits for you, where to start, and every part, connection, and open question.
-- A whiteboard on top of the map: pen, shapes, arrows, text, sticky notes, and parts you propose.
+- A pen and a circle to point at things on the map, and notes and questions on any part.
 - Your notes stay apart from what the agent wrote, and a banner says what each new revision changed.
-- Undo for your last 100 steps, **Save as SVG**, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
-- Dark and light themes, dark by default.
+- Undo for your last 100 steps, a command menu on <kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>, and full keyboard control.
 
 Anatomy is for desktop browsers.
 A board file is data and never code: Anatomy never runs a script, opens a URL, or renders HTML from it.
@@ -95,8 +94,7 @@ To give your agent the steps as a skill, copy the [`skills/anatomy`](skills/anat
 With no agent at hand, open one of the built-in examples on the start screen.
 
 To try Anatomy with no install, open the [hosted copy](https://snitilf.github.io/Anatomy/).
-It is the same app without the local server, so a browser with no folder picker can open only a single board file.
-Without the command, run `npm run dev` in the clone, open http://127.0.0.1:5173, and click **Open folder**.
+It is the same app without the local server, so it shows the built-in examples and cannot open your project.
 
 ## The anatomy tool
 
@@ -127,7 +125,7 @@ In this repository, run it from the source with `npm run anatomy -- <command>`.
 - No network: no request leaves `127.0.0.1`.
   The built app ships a Content Security Policy with `connect-src 'none'`.
   Only the local server with the folder bridge lets the page call that same server, and nothing else.
-- State: your marks go to `.anatomy/layer.json` when a folder is open, and to IndexedDB when not.
+- State: your marks on a project go to its `.anatomy/layer.json`, and your marks on an example stay in the browser.
 
 ## Documentation
 
@@ -153,7 +151,7 @@ In this repository, run it from the source with `npm run anatomy -- <command>`.
 | `npm run tokens` | Prints the size of the agent README, each guide topic, each example board, and each output of the `anatomy` tool. |
 | `npm run agent-files -- <folder>` | Writes the agent files into `<folder>/.anatomy/`, the way **Copy prompt** does. |
 | `npm run eval` | Prints the evaluation tasks in `eval/` and scores a board file against them. |
-| `npm run shots` | Writes pictures of the main screens, in light and dark, into the ignored `shots/` folder. |
+| `npm run shots` | Writes pictures of the main screens into the ignored `shots/` folder. |
 
 The dev server and the preview server (`npm run preview`) listen on the loopback interface only.
 
@@ -205,9 +203,6 @@ The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for t
 ## License
 
 Anatomy is released under the [MIT License](LICENSE).
-
-The approval-gate lesson uses the Anatomy kit by wheresryan22 (MIT).
-Its license and source commit are in `src/lessons/kit/`.
 
 The production dependencies use the MIT, ISC, BSD-3-Clause, and 0BSD licenses.
 The Inter font is under the SIL Open Font License 1.1.

@@ -8,8 +8,8 @@ import { mergeLayers } from '../layer/merge'
 import { emptyLayer, serializeLayer, type Layer } from '../layer/model'
 import { StorageError } from '../workspace/db'
 import { FILES, parkedFile } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess } from '../workspace/memoryFolder'
-import { openBoardFile } from '../test/openFile'
+import { createMemoryFolder, memoryFolderAccess } from '../test/memoryFolder'
+import { openBoardText } from '../test/openText'
 import { AppStoreProvider } from './AppStoreProvider'
 import { Shell } from './Shell'
 import { AppStoreContext, createAppStore } from './store'
@@ -118,7 +118,7 @@ describe('a layer file that somebody else writes', () => {
       try {
         const { folder, access } = await deleted()
         vi.useRealTimers()
-        access.pick = async () => second()
+        access.next = second()
         fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
         await panel().findByRole('heading', { name: 'Another board' })
         expect(mine(folder)).toEqual(['Kept in the page'])
@@ -303,7 +303,7 @@ describe('a layer file that somebody else writes', () => {
     await waitFor(() => expect(write.mock.calls.filter(([name]) => name === FILES.layer)).toHaveLength(2))
     await addNote('late')
     act(() => {
-      openBoardFile(otherBoard, 'other.board.json')
+      openBoardText(otherBoard, 'other.board.json')
     })
     await leaveAnyway()
     await panel().findByRole('heading', { name: 'Another board' })
@@ -331,7 +331,7 @@ describe('a layer file that somebody else writes', () => {
     // The save that waits has the words of the other window, and the page that leaves has other ones.
     act(() => dispatch({ type: 'noteEdited', id: 'note-aaaaaa', text: 'v2', now: new Date() }))
     act(() => {
-      openBoardFile(otherBoard, 'other.board.json')
+      openBoardText(otherBoard, 'other.board.json')
     })
     await leaveAnyway()
     await panel().findByRole('heading', { name: 'Another board' })
@@ -374,7 +374,7 @@ describe('a layer file that somebody else writes', () => {
     await tryAgain()
     await waitFor(() => expect(write.mock.calls.some(([name]) => name.startsWith('kept/'))).toBe(true))
     act(() => {
-      openBoardFile(otherBoard, 'other.board.json')
+      openBoardText(otherBoard, 'other.board.json')
     })
     await leaveAnyway()
     await panel().findByRole('heading', { name: 'Another board' })
@@ -470,12 +470,12 @@ describe('a layer file that somebody else writes', () => {
   it('is not named over a board that opened while the save waited, and the warnings of that board stay', async () => {
     const { folder, release } = await hanging()
     const next = JSON.parse(otherBoard) as { components: { lesson?: string }[] }
-    next.components[0]!.lesson = 'no-such-lesson'
+    next.components[0]!.lesson = 'approval-gate'
     act(() => {
-      openBoardFile(JSON.stringify(next), 'other.board.json')
+      openBoardText(JSON.stringify(next), 'other.board.json')
     })
     await leaveAnyway()
-    const warning = () => screen.queryByText(/names the lesson "no-such-lesson"/)
+    const warning = () => screen.queryByText(/has a "lesson" field, which is no longer used/)
     await waitFor(() => expect(warning()).not.toBeNull())
     expect(await notice()).toBeNull()
     release()
@@ -531,11 +531,11 @@ describe('a layer file that somebody else writes', () => {
 
   it('shows every notice of an open, next to the warnings of the board', async () => {
     const board = JSON.parse(refundRaw) as { components: { lesson?: string }[] }
-    board.components[0]!.lesson = 'no-such-lesson'
+    board.components[0]!.lesson = 'approval-gate'
     const parked = serializeLayer({ ...NOTHING, notes: [noteOf('parked', 'note-aaaaaa')] })
     const live = JSON.stringify({ ...NOTHING, notes: [noteOf('live', 'note-aaaaaa')], somethingNew: 1 })
     await page(repo({ [FILES.board]: JSON.stringify(board), [FILES.layer]: live, [parkedFile(NOTHING.boardId)]: parked }))
-    expect(screen.getByText(/names the lesson "no-such-lesson"/)).toBeInTheDocument()
+    expect(screen.getByText(/has a "lesson" field, which is no longer used/)).toBeInTheDocument()
     expect(screen.getByText(/Some saved work is from a newer version of Anatomy/)).toBeInTheDocument()
     expect(screen.getByText(/Another window changed the same notes/)).toBeInTheDocument()
   })
@@ -550,7 +550,6 @@ describe('a layer file that somebody else writes', () => {
         </WorkspaceProvider>
       </AppStoreProvider>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Open folder' }))
     await opened()
     const stopped = () => screen.queryByText('Anatomy stopped. Start it again and keep this page open.')
     await waitFor(async () => expect(await notice()).not.toBeNull())
@@ -645,7 +644,7 @@ describe('a layer file that somebody else writes', () => {
         await look()
         await waitFor(() => expect(document.querySelector('[data-save-state="unsaved"]')).not.toBeNull())
         vi.useRealTimers()
-        access.pick = async () => createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
+        access.next = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
         fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
         await panel().findByRole('heading', { name: 'Another board' })
         const parked = JSON.parse(folder.files.get(parkedFile(NOTHING.boardId))?.text ?? '{"notes":[]}') as Layer
@@ -734,7 +733,7 @@ describe('a layer file that somebody else writes', () => {
         if (name === FILES.layer) await gate.promise
         return working(name)
       })
-      access.pick = async () => second
+      access.next = second
       fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
       await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
       await addNote('late')
@@ -757,7 +756,7 @@ describe('a layer file that somebody else writes', () => {
         if (name === FILES.layer) await writing.promise
         return write(name, text, options)
       })
-      access.pick = async () => second
+      access.next = second
       fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
       await waitFor(() => expect(read).toHaveBeenCalledWith(FILES.layer))
       await addNote('late')
@@ -782,7 +781,7 @@ describe('a layer file that somebody else writes', () => {
         }
         return found
       })
-      access.pick = async () => second
+      access.next = second
       fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
       await heading()
       expect(mine(folder)).toEqual(['last'])
@@ -796,7 +795,7 @@ describe('a layer file that somebody else writes', () => {
         await gate.promise
         return undefined
       })
-      access.pick = async () => second
+      access.next = second
       fireEvent.click(screen.getByRole('button', { name: 'Pick again' }))
       await waitFor(() => expect(read).toHaveBeenCalled())
       await addNote('late')
@@ -861,8 +860,8 @@ describe('a layer file that somebody else writes', () => {
           </WorkspaceProvider>
         </AppStoreContext.Provider>,
       )
-      await waitFor(() => expect(document.querySelector('input[type="file"]')).not.toBeNull())
-      act(() => openBoardFile(otherBoard, 'board.json'))
+      await screen.findByRole('heading', { name: 'Open a project folder to see its anatomy.' })
+      act(() => openBoardText(otherBoard, 'board.json'))
       await screen.findByTestId('inspector')
       await saved()
       return { store }

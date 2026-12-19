@@ -6,10 +6,10 @@
     <title>Anatomy</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <!-- The color of the top bar in each theme (--frame in src/styles/tokens.css). public/theme.js and the theme code set both to the chosen theme. -->
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)" />
-    <script src="/theme.js"></script>
+    <!-- Dark before the styles load, so the page never flashes white. -->
+    <meta name="color-scheme" content="dark" />
+    <!-- The color of the top bar (--frame in src/styles/tokens.css). -->
+    <meta name="theme-color" content="#1a1a1a" />
   </head>
   <body>
     <div id="root"></div>

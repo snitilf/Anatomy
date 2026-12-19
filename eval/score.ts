@@ -112,7 +112,7 @@ const GUARANTEE = /\b(always|guarantee[ds]?|secure[sd]?|never fails?|cannot fail
 /** Text fields of a board file, read from the raw JSON so the scan also works when the file is invalid. */
 export function boardTexts(data: unknown): string[] {
   // These keys hold IDs, file paths, or enum values, so a word like "always" in them is not a claim.
-  const skipKeys = new Set(['id', 'from', 'to', 'about', 'group', 'feedbackId', 'respondsTo', 'changed', 'highlight', 'format', 'kind', 'path', 'lesson'])
+  const skipKeys = new Set(['id', 'from', 'to', 'about', 'group', 'feedbackId', 'respondsTo', 'changed', 'highlight', 'format', 'kind', 'path'])
   const out: string[] = []
   const walk = (value: unknown, key?: string) => {
     if (typeof value === 'string') {

@@ -1,14 +1,14 @@
 /// <reference lib="dom" />
 /**
  * Accessibility checks with axe: the map, the sidebar with its Details and Review panels, a part open in Details, and the
- * Overview, in light and dark, at a wide window and at mid width, where the sidebar is a drawer.
+ * Overview, at a wide window and at mid width, where the sidebar is a drawer.
  * The board has a note in every state, so the Review panel has every group.
  * Each surface is its own test, so no test scans long enough to time out on a loaded machine.
  */
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { cardTransform, chooseTheme, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer } from './helpers.ts'
+import { cardTransform, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WINDOWS = [
@@ -30,68 +30,63 @@ async function scan(page: Page, surface: string) {
   )
 }
 
-/** The every-state board open on the map, in the color scheme and at the window size the test runs in. */
-async function openEveryState(page: Page, scheme: 'light' | 'dark', size: { width: number; height: number }) {
-  await chooseTheme(page, scheme)
+/** The every-state board open on the map, at the window size the test runs in. */
+async function openEveryState(page: Page, size: { width: number; height: number }) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize(size)
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
 }
 
-for (const scheme of ['light', 'dark'] as const) {
-  for (const size of WINDOWS) {
-    test(`axe finds no violation on the map, ${scheme} at ${size.width}`, async ({ page }) => {
-      await openEveryState(page, scheme, size)
-      expect(await scan(page, 'map')).toEqual([])
-    })
+for (const size of WINDOWS) {
+  test(`axe finds no violation on the map at ${size.width}`, async ({ page }) => {
+    await openEveryState(page, size)
+    expect(await scan(page, 'map')).toEqual([])
+  })
 
-    test(`axe finds no violation on the sidebar Details panel, ${scheme} at ${size.width}`, async ({ page }) => {
-      await openEveryState(page, scheme, size)
-      await showSidebar(page)
-      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await sidebar.getByRole('tab', { name: /^Details/ }).click()
-      expect(await scan(page, 'details')).toEqual([])
-    })
+  test(`axe finds no violation on the sidebar Details panel at ${size.width}`, async ({ page }) => {
+    await openEveryState(page, size)
+    await showSidebar(page)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await sidebar.getByRole('tab', { name: /^Details/ }).click()
+    expect(await scan(page, 'details')).toEqual([])
+  })
 
-    test(`axe finds no violation on a part open in Details, ${scheme} at ${size.width}`, async ({ page }) => {
-      await openEveryState(page, scheme, size)
-      await showSidebar(page)
-      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await sidebar.getByRole('tab', { name: /^Details/ }).click()
-      await page.locator('.react-flow__node-card[data-id="web-form"]').click()
-      await expect(sidebar.getByRole('heading', { level: 2, name: 'Web form' })).toBeVisible()
-      await drawerRested(page)
-      expect(await scan(page, 'part')).toEqual([])
-    })
+  test(`axe finds no violation on a part open in Details at ${size.width}`, async ({ page }) => {
+    await openEveryState(page, size)
+    await showSidebar(page)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await sidebar.getByRole('tab', { name: /^Details/ }).click()
+    await page.locator('.react-flow__node-card[data-id="web-form"]').click()
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Web form' })).toBeVisible()
+    await drawerRested(page)
+    expect(await scan(page, 'part')).toEqual([])
+  })
 
-    test(`axe finds no violation on the sidebar Review panel, ${scheme} at ${size.width}`, async ({ page }) => {
-      await openEveryState(page, scheme, size)
-      await showSidebar(page)
-      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await sidebar.getByRole('tab', { name: /^Review/ }).click()
-      await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
-      expect(await scan(page, 'review')).toEqual([])
-    })
+  test(`axe finds no violation on the sidebar Review panel at ${size.width}`, async ({ page }) => {
+    await openEveryState(page, size)
+    await showSidebar(page)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
+    await sidebar.getByRole('tab', { name: /^Review/ }).click()
+    await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
+    expect(await scan(page, 'review')).toEqual([])
+  })
 
-    test(`axe finds no violation on the shortcut sheet, ${scheme} at ${size.width}`, async ({ page }) => {
-      await openEveryState(page, scheme, size)
-      await page.keyboard.press('?')
-      await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
-      expect(await scan(page, 'shortcuts')).toEqual([])
-    })
+  test(`axe finds no violation on the shortcut sheet at ${size.width}`, async ({ page }) => {
+    await openEveryState(page, size)
+    await page.keyboard.press('?')
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+    expect(await scan(page, 'shortcuts')).toEqual([])
+  })
 
-    test(`axe finds no violation on the Overview, ${scheme} at ${size.width}`, async ({ page }) => {
-      await openEveryState(page, scheme, size)
-      await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-      await expect(page.getByTestId('overview')).toBeVisible()
-      expect(await scan(page, 'overview')).toEqual([])
-    })
-  }
+  test(`axe finds no violation on the Overview at ${size.width}`, async ({ page }) => {
+    await openEveryState(page, size)
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+    await expect(page.getByTestId('overview')).toBeVisible()
+    expect(await scan(page, 'overview')).toEqual([])
+  })
 }
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -102,7 +97,6 @@ async function openStates(page: Page) {
   const { text, layer } = await everyState()
   await seedFolder(page, text, layer)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await showSidebar(page)
   return page.getByRole('complementary', { name: 'Sidebar' })
@@ -194,14 +188,21 @@ test.describe('focus in the panels after an action takes its row away', () => {
   })
 
   test('Delete in Needs relinking goes to the next row, then to the panel heading when the group is gone', async ({ page }) => {
-    const sidebar = await openStates(page)
+    await page.setViewportSize(WINDOWS[0])
+    const { text, layer } = await everyState()
+    const lost = { ...(layer.notes.at(-1) as Record<string, unknown>), id: 'note-lost0001', text: 'A second note with no part' }
+    await seedFolder(page, text, { ...layer, notes: [...layer.notes, lost] })
+    await page.goto('/')
+    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    await showSidebar(page)
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await sidebar.getByRole('tab', { name: /^Review/ }).click()
     const group = sidebar.getByRole('region', { name: 'Needs relinking' })
     await expect(group.locator('li')).toHaveCount(2)
-    await group.locator('li').first().getByRole('button', { name: 'Delete' }).last().click()
+    await group.locator('li').first().getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(group.locator('li')).toHaveCount(1)
     await expect(group.locator('li').first().getByRole('button').first()).toBeFocused()
-    await group.getByRole('button', { name: 'Delete' }).click()
+    await group.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(group).toHaveCount(0)
     await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
   })

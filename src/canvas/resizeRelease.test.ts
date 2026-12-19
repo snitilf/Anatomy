@@ -38,8 +38,8 @@ describe.each([...allBoards(), sixty()].map((b) => [b.title, b] as const))('rele
 
   it.each(ids)('builds the same map in steps as in one go: %s', (id) => {
     const { after, hidden } = release(board, id)
-    const whole = computeGeometry(board, after, [], hidden)
-    const steps = geometrySteps(board, after, [], hidden)
+    const whole = computeGeometry(board, after, hidden)
+    const steps = geometrySteps(board, after, hidden)
     let count = 0
     let step = steps.next()
     while (!step.done) {
@@ -52,7 +52,7 @@ describe.each([...allBoards(), sixty()].map((b) => [b.title, b] as const))('rele
 
   it.each(ids)('keeps what was not touched and keeps every line out of the cards: %s', (id) => {
     const { after, solved, hidden, changed } = release(board, id)
-    const built = computeGeometry(board, after, [], hidden)
+    const built = computeGeometry(board, after, hidden)
     const fresh = computeGeometry(board, after)
     const cards = Object.values(after)
     expect([...built.edges.keys()].sort()).toEqual([...fresh.edges.keys()].sort())

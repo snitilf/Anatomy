@@ -1,17 +1,18 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { ariaShortcut } from '../commands/keys'
 import { COMMANDS } from '../commands/list'
 import { mapLoaded } from '../test/mapLoaded'
-import { openBoardFile } from '../test/openFile'
+import { keepAsLast } from '../test/keptBoard'
 import { press } from '../test/press'
 import { BAR_COMMANDS } from './barCommands'
 
 async function loadRefund() {
+  await keepAsLast(refundRaw)
   render(<App />)
-  openBoardFile(refundRaw, 'refund-approval.board.json')
   await screen.findByTestId('inspector')
   await mapLoaded()
   return within(screen.getByRole('banner'))
@@ -22,6 +23,7 @@ const place = (name: 'Map' | 'Overview') => within(screen.getByRole('navigation'
 describe('the top bar', () => {
   // The place of a board is kept per browser, so each test starts on the Map.
   beforeEach(() => {
+    globalThis.indexedDB = new IDBFactory()
     localStorage.clear()
     window.history.replaceState(null, '', '/')
   })
@@ -72,7 +74,7 @@ describe('the top bar', () => {
   })
 
   it('has no action that the command menu lacks: each control is a command, listed, with a label', () => {
-    const ids = Object.values(BAR_COMMANDS).flat()
+    const ids = Object.values(BAR_COMMANDS)
     for (const id of ids) {
       const command = COMMANDS.find((c) => c.id === id)
       expect(command, `${id} is a command`).toBeDefined()

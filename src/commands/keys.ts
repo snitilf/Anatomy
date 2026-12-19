@@ -142,7 +142,7 @@ export function capsOf(printed: string): string[] {
 }
 
 /**
- * Single keys the whiteboard tools take: Select, Hand, Pen, Rectangle, Ellipse, Arrow, Text, Sticky note, and New part.
+ * Single keys the whiteboard tools take: Select, Hand, Pen, and Circle.
  * No other command may use them.
  */
-export const TOOL_KEYS: readonly Keys[] = ['V', 'H', 'P', 'R', 'O', 'A', 'T', 'S', 'N']
+export const TOOL_KEYS: readonly Keys[] = ['V', 'H', 'P', 'O']

@@ -49,7 +49,7 @@ export function SelectionTrail() {
   // Only the words of the trail are read, so a drawing or the Overview's selection never renders the bar.
   const trail = useAppStore(
     useShallow((s) => {
-      const t = s.board && s.walkthrough === undefined ? trailOf(s.board, s.layer, s.selection) : undefined
+      const t = s.board && s.walkthrough === undefined ? trailOf(s.board, s.selection) : undefined
       return { groupId: t?.group?.id, groupLabel: t?.group?.label, label: t?.last.label, kind: t?.last.kind }
     }),
   )

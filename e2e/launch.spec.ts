@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -9,7 +9,7 @@ import { expect, test } from './test.ts'
 
 // The command `anatomy` writes a launch ticket into the app data folder and opens the page with it. Here the test is the command.
 // The shared preview server takes no tickets, so this file starts one of its own, on the same build and a free port, with a
-// temporary app data folder. These tests run in a browser with a folder picker: a launched folder takes the bridge all the same.
+// temporary app data folder.
 const FIXTURE = 'e2e/fixtures/url-shortener.board.json'
 const USED = 'That link was used already, or is older than 5 minutes. Run anatomy again.'
 
@@ -99,7 +99,6 @@ test('a ticket opens the board of its folder, leaves the address, and a reload o
   await launch(page, await project('shop', 'The shop'))
   await shows(page, 'The shop')
   expect(page.url()).toBe(`${origin}/`)
-  expect(await page.evaluate(() => typeof window.showDirectoryPicker)).toBe('function')
   await page.reload()
   await shows(page, 'The shop')
   // The ticket is in the body of one request and in no address.
@@ -182,16 +181,17 @@ test('a ticket in a tab with notes that are not saved asks first, and the notes 
   await shows(page, 'The next project')
 })
 
-test('a board file that the user opens in a tab with a folder is still there after a reload, and the other tab keeps its folder', async ({ context, page }) => {
+test('an example that the user opens in a tab with a folder is still there after a reload, and the other tab keeps its folder', async ({ context, page }) => {
   await launch(page, await project('left', 'The project that is left'))
   await shows(page, 'The project that is left')
   const other = await context.newPage()
   await launch(other, await project('stays', 'The project that stays'))
   await shows(other, 'The project that stays')
-  await page.getByLabel('Board file').setInputFiles(FIXTURE)
-  await shows(page, 'URL shortener: create and open a short link')
+  await page.getByRole('banner').locator('[data-board-menu]').click()
+  await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
+  await shows(page, 'Anatomy: how a board becomes a map')
   await page.reload()
-  await shows(page, 'URL shortener: create and open a short link')
+  await shows(page, 'Anatomy: how a board becomes a map')
   await other.reload()
   await shows(other, 'The project that stays')
 })
@@ -200,7 +200,7 @@ test('a ticket that is no ticket leaves the address and is ignored', async ({ pa
   const asked: string[] = []
   page.on('request', (request) => asked.push(new URL(request.url()).pathname))
   await page.goto(`${origin}/#open=/etc/passwd`)
-  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
+  await expect(page.getByText('Anatomy is running.')).toBeVisible()
   expect(page.url()).toBe(`${origin}/`)
   expect(asked).not.toContain('/__anatomy/bridge/ticket')
   await expect(notice(page)).toHaveCount(0)
@@ -282,4 +282,133 @@ test('notes of a folder behind a link are not written into the folder that the l
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect.poll(() => layerOf(first)).toContain('BRAVO while stopped')
   expect(await layerOf(second)).toBe('')
+})
+
+// `picked-folder.layer.json` is what Anatomy wrote into a folder that was opened with the folder picker of the browser, while
+// it had one: a note, a sticky note on the map, and the places of two cards, in version 2 of the layer. The command opens the
+// same folder. The sticky note becomes a note with its words, and the file as it was is kept.
+test('a folder that the folder picker worked in keeps every note, the words of a sticky note, and card places under the command', async ({ page }) => {
+  const path = await project('picked')
+  await cp(FIXTURE, join(path, '.anatomy', 'board.json'))
+  const stored = await readFile('e2e/fixtures/picked-folder.layer.json', 'utf8')
+  await writeFile(join(path, '.anatomy', 'layer.json'), stored)
+  interface Words {
+    id: string
+    text: string
+  }
+  const old = JSON.parse(stored) as { positions: Record<string, { x: number; y: number }>; notes: Words[]; marks: Words[] }
+
+  await launch(page, path)
+  await shows(page, 'URL shortener: create and open a short link')
+  const panel = page.getByRole('complementary')
+  for (const { text } of [...old.notes, ...old.marks]) await expect(panel.getByText(text).first()).toBeVisible()
+  expect(Object.keys(old.positions)).not.toHaveLength(0)
+  for (const [id, { x, y }] of Object.entries(old.positions)) {
+    await expect(page.locator(`.react-flow__node[data-id="${id}"]`)).toHaveCSS('transform', `matrix(1, 0, 0, 1, ${x}, ${y})`)
+  }
+  await expect
+    .poll(async () => JSON.parse(await layerOf(path)) as object)
+    .toMatchObject({
+      schemaVersion: 3,
+      positions: old.positions,
+      notes: [...old.notes, ...old.marks.map(({ id, text }) => ({ id, text }))],
+      marks: [],
+    })
+  const folder = join(path, '.anatomy', 'kept')
+  const copies = (await readdir(folder)).filter((name) => name.startsWith('copy.'))
+  expect(await Promise.all(copies.map((name) => readFile(join(folder, name), 'utf8')))).toEqual([stored])
+})
+
+// `localhost` is the same server at another address, and a browser keeps the work of each address apart.
+const localhost = () => origin.replace('127.0.0.1', 'localhost')
+
+/** Puts a board and its layer into the store of the address `localhost`, as a page there saved them. A picture runs no script of the app. */
+async function keptAtLocalhost(page: Page, file: string, work: object) {
+  const board = JSON.parse(await readFile(file, 'utf8')) as { id: string }
+  const empty = { positions: {}, sizes: {}, notes: [], marks: [], archive: [], answers: [], kept: [] }
+  const layer = { format: 'anatomy-layer', schemaVersion: 3, boardId: board.id, ...empty, ...work }
+  await page.goto(`${localhost()}/favicon.svg`)
+  await page.evaluate(
+    ([board, layer]) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('anatomy', 1)
+        request.onupgradeneeded = () => {
+          for (const store of ['boards', 'layers', 'meta']) request.result.createObjectStore(store)
+        }
+        request.onsuccess = () => {
+          const tx = request.result.transaction(['boards', 'layers', 'meta'], 'readwrite')
+          tx.objectStore('boards').put({ board, savedAt: '2026-12-01T10:00:00.000Z' }, board.id)
+          tx.objectStore('layers').put(layer, board.id)
+          tx.objectStore('meta').put({ mode: 'file', boardId: board.id }, 'lastOpened')
+          tx.oncomplete = () => {
+            request.result.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    [board, layer] as const,
+  )
+}
+
+const EXAMPLE = 'src/examples/anatomy.board.json'
+const EXAMPLE_TITLE = 'Anatomy: how a board becomes a map'
+const NOTE = {
+  id: 'note-atlocalhost1',
+  kind: 'note',
+  text: 'Kept at localhost',
+  target: { type: 'board' },
+  targetFingerprint: '10b42b6a16666d',
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+}
+const AT_LOCALHOST = 'The address localhost keeps its own work.'
+
+test('the address localhost leads to 127.0.0.1, and its ticket still opens the project', async ({ page }) => {
+  await page.goto(`${localhost()}/#open=${await issue(await project('local', 'The project from localhost'))}`)
+  await shows(page, 'The project from localhost')
+  expect(page.url()).toBe(`${origin}/`)
+  await page.goto(`${localhost()}/`)
+  await expect(page).toHaveURL(`${origin}/`)
+  await shows(page, 'The project from localhost')
+})
+
+test('an example that was only looked at does not hold the page at localhost', async ({ page }) => {
+  await keptAtLocalhost(page, EXAMPLE, {})
+  await page.goto(`${localhost()}/`)
+  await expect(page).toHaveURL(`${origin}/`)
+})
+
+test('work that the browser keeps at localhost holds the page there, which says so and leads on', async ({ page }) => {
+  await keptAtLocalhost(page, EXAMPLE, { notes: [NOTE] })
+  const ticket = await issue(await project('held', 'The held project'))
+  await page.goto(`${localhost()}/#open=${ticket}`)
+  await expect(page.getByRole('heading', { level: 1, name: AT_LOCALHOST })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Download ${EXAMPLE_TITLE}` })).toBeVisible()
+  expect(new URL(page.url()).origin).toBe(localhost())
+  // The ticket was not spent here, so the way on still opens the project.
+  await page.getByRole('link', { name: 'Go to 127.0.0.1' }).click()
+  await shows(page, 'The held project')
+  expect(page.url()).toBe(`${origin}/`)
+  // The work is where it was, and once the user removes it the address leads on.
+  await page.goto(`${localhost()}/`)
+  await page.getByRole('button', { name: `Open ${EXAMPLE_TITLE}` }).click()
+  await expect(page.getByRole('region', { name: 'Notes' }).getByText(NOTE.text)).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: `Delete ${EXAMPLE_TITLE}` }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('button', { name: `Delete ${EXAMPLE_TITLE}` })).toHaveCount(0)
+  await page.reload()
+  await expect(page).toHaveURL(`${origin}/`)
+})
+
+test('the plain address in a browser that does not know the project says how to get back to it', async ({ context, page }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto(`${origin}/`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Anatomy is running.' })).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('To open your project here, run this again in its folder.')
+  await page.getByRole('button', { name: 'Copy command' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('anatomy')
+  // Nothing of a project is told without a ticket.
+  await expect(page.getByRole('heading', { name: 'Recent folders' })).toHaveCount(0)
 })

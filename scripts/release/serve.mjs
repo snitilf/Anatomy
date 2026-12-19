@@ -13,8 +13,9 @@ import { createBridge, isOwnHost } from './bridge.mjs'
 const HOST = '127.0.0.1'
 const DEFAULT_PORT = 4173
 const STOP_PATH = '/__anatomy/stop'
-/** The exit code that tells a launcher that the port is in use. */
+/** The exit codes that tell a launcher that the port is in use, or that the system does not let the server open it. */
 const PORT_IN_USE = 3
+const PORT_BLOCKED = 4
 /** The longest time that a server which stops waits for the requests that run. */
 const STOP_LIMIT_MS = 3000
 const here = dirname(fileURLToPath(import.meta.url))
@@ -202,7 +203,8 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 }
 
 server.once('error', (error) => {
-  if (error.code !== 'EADDRINUSE') fail(error.message)
+  // A sandbox refuses with EPERM, and a port that the system keeps for itself with EACCES.
+  if (error.code !== 'EADDRINUSE') fail(error.message, ['EPERM', 'EACCES'].includes(error.code) ? PORT_BLOCKED : 1)
   fail(`Port ${port} is in use. Try another one, for example: node serve.mjs ${port === 65535 ? 4200 : port + 1}`, PORT_IN_USE)
 })
 

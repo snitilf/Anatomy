@@ -32,7 +32,7 @@ function revise(board: Board) {
   next.relationships = next.relationships.filter((r) => r.from !== removed.id && r.to !== removed.id)
   const changed = next.relationships[0]
   if (changed) changed.label = `${changed.label} again`
-  const { position: _p, lesson: _l, ...base } = anchor
+  const { position: _p, ...base } = anchor
   next.components.push({ ...base, id: ADDED, label: 'Added in revision', summary: 'A part the next revision adds.' })
   const line = next.relationships[0] ?? board.relationships[0]
   next.relationships.push({
@@ -170,7 +170,7 @@ describe('Tidy layout', () => {
 })
 
 const AT = '2026-11-27T00:00:00.000Z'
-const sticky = (id: string, r: Rect): Mark => ({ id, kind: 'sticky', createdAt: AT, x: r.x + 24, y: r.y + 16, width: 160, height: 96, text: 'Who owns this?' })
+const circle = (id: string, r: Rect): Mark => ({ id, kind: 'ellipse', createdAt: AT, x: r.x + 24, y: r.y + 16, width: 160, height: 96 })
 const stroke = (id: string, r: Rect): Mark => ({
   id,
   kind: 'stroke',
@@ -181,11 +181,11 @@ const stroke = (id: string, r: Rect): Mark => ({
     { x: r.x + r.width - 10, y: r.y + r.height / 2 },
   ],
 })
-const away: Mark = { id: 'mark-faraway01', kind: 'text', createdAt: AT, x: -9000, y: -9000, width: 200, height: 40, text: 'Far from every card' }
+const away: Mark = { id: 'mark-faraway01', kind: 'ellipse', createdAt: AT, x: -9000, y: -9000, width: 200, height: 40 }
 
 /** Where a mark sits against a card: the offset of its first point or its corner from the card's corner. */
 function offset(mark: Mark, card: Rect) {
-  const at = mark.kind === 'stroke' ? mark.points[0]! : mark.kind === 'arrow' ? { x: 0, y: 0 } : { x: mark.x, y: mark.y }
+  const at = mark.kind === 'stroke' ? mark.points[0]! : { x: mark.x, y: mark.y }
   return { x: at.x - card.x, y: at.y - card.y }
 }
 
@@ -195,7 +195,7 @@ describe('marks stay over the card they covered', () => {
       let state = open(board)
       const rects = rectsOf(state)
       const [a, b] = board.components.filter((c) => c.id !== revise(board).removed)
-      state = reducer(state, { type: 'markAdded', mark: sticky('mark-stickya1', rects[a!.id]!) })
+      state = reducer(state, { type: 'markAdded', mark: circle('mark-circlea1', rects[a!.id]!) })
       // The first mark keeps the places of the cards it was drawn on.
       expect(state.layer!.placed).toBeDefined()
       expect(rectsOf(state)).toEqual(rects)
@@ -204,7 +204,7 @@ describe('marks stay over the card they covered', () => {
       const marks = () => Object.fromEntries(state.layer!.marks.map((m) => [m.id, m]))
       const expectAligned = () => {
         const now = rectsOf(state)
-        expect(offset(marks()['mark-stickya1']!, now[a!.id]!)).toEqual(offset(sticky('x', rects[a!.id]!), rects[a!.id]!))
+        expect(offset(marks()['mark-circlea1']!, now[a!.id]!)).toEqual(offset(circle('x', rects[a!.id]!), rects[a!.id]!))
         expect(offset(marks()['mark-strokeb1']!, now[b!.id]!)).toEqual(offset(stroke('x', rects[b!.id]!), rects[b!.id]!))
       }
       state = open(revise(board).next, state)
@@ -236,7 +236,7 @@ function addTo(board: Board, from: string, count: number): Board {
   const next = clone(board)
   next.revision += 1
   const anchor = next.components.find((c) => c.id === from)!
-  const { position: _p, lesson: _l, ...base } = anchor
+  const { position: _p, ...base } = anchor
   for (let i = 0; i < count; i++) {
     next.components.push({ ...base, id: `extra-${i}`, label: `Extra part ${i}`, summary: 'A part the next revision adds.' })
     next.relationships.push({
@@ -285,31 +285,6 @@ describe('a revision never spreads a group over another group', () => {
   }
 })
 
-describe('where a new part goes', () => {
-  for (const { name, board } of boards) {
-    it(`keeps clear of a sticky note, a text mark, and a proposed part on its best spot, on ${name}`, () => {
-      const { next, after } = checkRevision(board)
-      const best = after[ADDED]!
-      for (const kind of ['sticky', 'text', 'proposal'] as const) {
-        let state = open(board)
-        const box = { x: best.x, y: best.y, width: 200, height: 96 }
-        if (kind === 'proposal')
-          state = reducer(state, { type: 'proposalAdded', proposal: { id: 'part-onthespot', label: 'My idea', summary: '', ...box, createdAt: AT } })
-        else
-          state = reducer(state, {
-            type: 'markAdded',
-            mark:
-              kind === 'sticky'
-                ? { id: 'mark-onthespot', kind, createdAt: AT, ...box, text: 'Here' }
-                : { id: 'mark-onthespot', kind, createdAt: AT, ...box, text: 'Here' },
-          })
-        state = open(next, state)
-        expect(overlaps(rectsOf(state)[ADDED]!, box), `${kind} on ${name}`).toBe(false)
-      }
-    })
-  }
-})
-
 /**
  * Where the new part goes along the flow today, it never goes above its source. On the other boards the source sits in a
  * full row with a card right beside it and another group below, so the only free spot near it is above, and taking one along
@@ -332,7 +307,7 @@ describe('along the flow', () => {
   }
 })
 
-/** Every card the user moved a little, so each has a position of its own, and a sticky note on every card. */
+/** Every card the user moved a little, so each has a position of its own, and a circle on every card. */
 function workedOn(board: Board): AppState {
   let state = open(board)
   const rects = rectsOf(state)
@@ -344,16 +319,16 @@ function workedOn(board: Board): AppState {
     const r = rects[c.id]!
     state = reducer(state, {
       type: 'markAdded',
-      mark: { id: `mark-onacard${String(i).padStart(3, '0')}`, kind: 'sticky', createdAt: AT, x: r.x + 28, y: r.y + 24, width: 120, height: 64, text: c.label },
+      mark: { id: `mark-onacard${String(i).padStart(3, '0')}`, kind: 'ellipse', createdAt: AT, x: r.x + 28, y: r.y + 24, width: 120, height: 64 },
     })
   })
   return state
 }
 
-const stickiesOff = (state: AppState, board: Board) => {
+const circlesOff = (state: AppState, board: Board) => {
   const rects = rectsOf(state)
   return state.layer!.marks.flatMap((m, i) => {
-    if (m.kind !== 'sticky') return []
+    if (m.kind !== 'ellipse') return []
     const r = rects[board.components[i]!.id]
     return r && m.x - r.x === 20 && m.y - r.y === 16 ? [] : [board.components[i]!.id]
   })
@@ -376,7 +351,7 @@ describe('a new part with no room', () => {
         for (const count of [1, 2, 3]) {
           const second = open(addTo(board, c.id, count), first)
           const rects = rectsOf(second)
-          const found = [...spills(second.board!, rects), ...overlapping(rects), ...stickiesOff(second, second.board!).map((id) => `sticky off ${id}`)]
+          const found = [...spills(second.board!, rects), ...overlapping(rects), ...circlesOff(second, second.board!).map((id) => `circle off ${id}`)]
           if (found.length > 0) failures.push(`${count} beside ${c.id}: ${found.join(', ')}`)
         }
       }

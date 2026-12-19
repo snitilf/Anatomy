@@ -1,5 +1,4 @@
 import type { RefObject } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { useCommands } from '../commands/context'
@@ -15,9 +14,9 @@ export function useGroup(name: string, defaultOpen: boolean): readonly [boolean,
 
 /** The plain inputs and outputs a part lists that no connection names. They read as prose, in the explanation. */
 export function usePlainInputsOutputs(partId: string): Record<Side, string[]> {
-  const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
+  const board = useAppStore((s) => s.board)
   if (!board) return { in: [], out: [] }
-  const rows = flowRows(board, layer, partId)
+  const rows = flowRows(board, partId)
   const plain = (side: Side) => rows[side].filter((row) => row.part === undefined).map((row) => row.what)
   return { in: plain('in'), out: plain('out') }
 }

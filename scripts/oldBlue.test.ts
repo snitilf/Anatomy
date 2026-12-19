@@ -32,16 +32,14 @@ const STATE = /var\(--(attention|warning|success|danger)/
 // A line or a group area reads group tokens only, so Amber and Sage as a group hue can never be read as a state. Coral is left out: it is the word of a Changed tab on a line.
 const GROUP_CLASH = /var\(--(warning|success|danger)/
 
-// The files whose whole job is color: the tokens themselves, and the lesson kit, which carries its own small palette because
-// it also renders outside the app.
-const COLOR_FILES = new Set(['src/styles/tokens.css', 'src/lessons/kit/iso.css'])
+// The one file whose whole job is color.
+const COLOR_FILES = new Set(['src/styles/tokens.css'])
 
 // The files that draw lines and group areas. They read group tokens only, so Amber and Sage as a group hue can never look
 // like warning and done. A file lands here when the task that creates it lands.
 const LINE_FILES = [
   'src/canvas/RelationshipEdge.module.css',
   'src/canvas/RelationshipEdge.tsx',
-  'src/canvas/ManualEdge.tsx',
   'src/canvas/GroupNode.module.css',
   'src/canvas/buildGraph.ts',
   'src/canvas/mapGeometry.ts',
@@ -49,11 +47,10 @@ const LINE_FILES = [
   'src/board/hue.ts',
 ]
 
-// The gradients that stay: masks that fade a clipped note, the flat fill of the overview rows, and the veil of the far view.
+// The gradients that stay: the flat fill of the overview rows, and the veil of the far view.
 // Each one is a mask or a flat fill, never a wash of color.
 const GRADIENT_OK: Record<string, (declaration: Declaration) => boolean> = {
   'src/canvas/FarLayer.module.css': ({ value }) => value.includes('linear-gradient(var(--bg) var(--edge), transparent var(--edge))'),
-  'src/whiteboard/nodes.module.css': ({ property }) => property.endsWith('mask-image'),
   'src/overview/Overview.module.css': ({ value }) => value.includes('linear-gradient(var(--hover), var(--hover)), var(--bg)'),
 }
 
@@ -94,11 +91,6 @@ const TINTED_EDGE_OK: Array<{ name: string; ok: (declaration: Declaration) => bo
     name: 'the edge of a card on the path of a walkthrough, near and far',
     ok: ({ path, selector, value }) =>
       path === 'src/canvas/CardNode.module.css' && selector.endsWith('.card[data-highlighted]') && value === 'var(--line-strong)',
-  },
-  {
-    // A present use that the rule does not name: a sky ring on a card, which the user drags to draw a link.
-    name: 'the handle that draws a link',
-    ok: ({ path, selector, value }) => path === 'src/canvas/CardNode.module.css' && selector === '.drawHandle' && value === '1.5px solid var(--yours-ink)',
   },
 ]
 
@@ -145,30 +137,16 @@ const CORAL_FILES: Record<string, string> = {
   'src/status/state.ts': 'an answer, which waits for the user',
 }
 
-// Sky is the user's own work only: their notes, marks, drawings and parts. Each file that reads it is listed with its use.
+// Sky is the user's own work only: their notes and drawings. Each file that reads it is listed with its use.
 const SKY = /(?<![\w-])--yours(?![\w])/
 const SKY_FILES: Record<string, string> = {
-  'src/app/GroupMarker.module.css': "the marker of the user's new parts",
   'src/app/rows.module.css': "the mark of a row that is the user's",
-  'src/canvas/CardNode.module.css': "a card with the user's notes, and the handles that draw a link",
-  'src/canvas/FarLayer.module.css': "the user's links and marks in the far view",
-  'src/canvas/Legend.module.css': "the user's marks in the legend",
-  'src/canvas/Legend.tsx': "the user's line in the legend",
-  'src/canvas/ManualEdge.tsx': 'a line that the user drew',
-  'src/canvas/RelationshipEdge.module.css': 'the label of a link that the user drew',
-  'src/canvas/RelationshipEdge.tsx': 'a line that the user moved',
-  'src/canvas/buildGraph.ts': 'the ink of a line that the user moved',
-  'src/canvas/emphasis.ts': 'the faded label of a link that the user drew',
-  'src/canvas/kinds.ts': "the style of the user's lines",
-  'src/export/saveSvg.ts': "the user's marks in the exported picture",
-  'src/inspector/Flow.module.css': "the glyph of the user's link, or of an end the user moved, in a flow",
+  'src/canvas/CardNode.module.css': "a card with the user's notes",
   'src/inspector/notes.module.css': "the user's notes",
   'src/inspector/view.module.css': "the user's group and items in the sidebar",
   'src/overview/Detail.module.css': "the user's items in a detail",
   'src/overview/Overview.module.css': "the user's rows in the Overview",
   'src/status/state.ts': 'an item the user has not sent',
-  'src/whiteboard/Editor.module.css': 'the words and the sticky note that the user is writing',
-  'src/whiteboard/nodes.module.css': "the user's shapes and notes on the map",
   'src/whiteboard/whiteboard.module.css': "the user's drawings",
 }
 
@@ -223,7 +201,7 @@ describe('the palette of the redesign', () => {
     expect(offenders).toEqual([])
   })
 
-  it('holds every color in the tokens, outside the lesson kit', () => {
+  it('holds every color in the tokens', () => {
     const offenders: string[] = []
     for (const path of filesUnder(['src'])) {
       if (!/\.(css|ts|tsx)$/.test(path) || /\.test\.(ts|tsx)$/.test(path) || COLOR_FILES.has(path)) continue
@@ -235,9 +213,9 @@ describe('the palette of the redesign', () => {
     expect(offenders).toEqual([])
   })
 
-  it('keeps the rules of the palette in every style sheet outside the lessons', () => {
+  it('keeps the rules of the palette in every style sheet', () => {
     const offenders: string[] = []
-    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css') && !path.startsWith('src/lessons/'))
+    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css'))
     for (const path of sheets) {
       for (const declaration of parse(path, readFileSync(join(root, path), 'utf8'))) {
         const broken = ruleBreak(declaration)
@@ -252,7 +230,7 @@ describe('the palette of the redesign', () => {
   })
 
   it.each(TINTED_EDGE_OK.map(({ name, ok }) => [name, ok] as const))('still draws %s, so its entry in the list of tinted edges stays', (_, ok) => {
-    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css') && !path.startsWith('src/lessons/'))
+    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css'))
     expect(sheets.some((path) => parse(path, readFileSync(join(root, path), 'utf8')).some(ok))).toBe(true)
   })
 

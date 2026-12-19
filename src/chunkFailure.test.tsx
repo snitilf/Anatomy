@@ -1,8 +1,9 @@
+import { IDBFactory } from 'fake-indexeddb'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../e2e/fixtures/refund-approval.board.json?raw'
 import App from './App'
-import { openBoardFile } from './test/openFile'
+import { keepAsLast } from './test/keptBoard'
 import { press } from './test/press'
 
 // A script that cannot load, as when the local server has stopped.
@@ -22,11 +23,16 @@ vi.mock('./overview/OverviewPage', () => {
   throw new Error('Failed to fetch dynamically imported module')
 })
 
+// Each test starts with a browser that keeps nothing.
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+})
+
 describe('a script that fails to load', () => {
   it('leaves the rest of the app working when the map cannot load', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await keepAsLast(refundRaw)
     render(<App />)
-    openBoardFile(refundRaw, 'refund-approval.board.json')
     expect(await screen.findByTestId('inspector')).toBeInTheDocument()
     expect(await screen.findByText('The map could not load.')).toBeInTheDocument()
     expect(within(screen.getByTestId('inspector')).getByRole('heading', { name: (JSON.parse(refundRaw) as { title: string }).title })).toBeInTheDocument()
@@ -65,8 +71,8 @@ describe('a script that fails to load', () => {
 
   it('says so in place of the Overview page when it cannot load, and the map is one tab away', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await keepAsLast(refundRaw)
     render(<App />)
-    openBoardFile(refundRaw, 'refund-approval.board.json')
     press(within(await screen.findByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     expect(await screen.findByText('The page could not load.')).toBeInTheDocument()
     press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Map' }))
