@@ -63,13 +63,18 @@ function named(x: Rec): string {
   return `${id === undefined ? '?' : shown(id, NAME)}${label === undefined ? '' : ` ${shown(label, NAME, true)}`}`
 }
 
-/** What an item points at: `component payment "Payment"`, `board`, `missing old-part`, or `empty space`. */
+/** What an item points at: `component payment "Payment"`, `board`, `missing old-part`, or a step of a walkthrough. */
 function where(x: unknown): string {
   const r = rec(x)
   const type = str(r?.type)
   if (r === undefined || type === undefined) return '?'
   if (type === 'board') return 'board'
   if (type === 'missing') return `missing ${shown(str(r.id) ?? '?', NAME)}`
+  if (type === 'step') {
+    const parts = list(r.parts, '')?.trim()
+    const step = typeof r.step === 'number' ? String(r.step) : '?'
+    return `${shown(str(r.id) ?? '?', NAME)} ${quoted(r.walkthrough) ?? '?'}, step ${step}${parts === undefined ? '' : ` (${parts})`} ${quoted(r.caption) ?? ''}`.trim()
+  }
   return `${shown(type, 20)} ${named(r)}`
 }
 
@@ -85,6 +90,7 @@ function was(x: unknown): string | undefined {
   const s = rec(x)
   if (s === undefined) return undefined
   const text = (k: string) => (str(s[k]) === undefined ? '' : shown(must(str(s[k])), TEXT, true))
+  if (s.type === 'step') return `was ${text('caption')}`
   const parts =
     s.type === 'board'
       ? [text('title'), text('goal')]
