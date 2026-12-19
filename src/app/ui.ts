@@ -33,8 +33,8 @@ export interface UiState {
   lineKeyOpen: boolean
   /** Set when a command asks for the note composer. */
   composer: number
-  /** The kind a reply starts as: a follow-up to a question is a question. */
-  composerDraft?: { kind: Note['kind'] } | undefined
+  /** The kind a reply starts as, as a follow-up to a question is a question, or the draft the field takes. */
+  composerDraft?: { kind?: Note['kind']; key?: string } | undefined
   /** The whiteboard tool in use. */
   tool: Tool
   /** Space is held: the map pans from anywhere, whatever the tool. */
@@ -108,7 +108,7 @@ export interface UiApi {
   setShortcutsOpen(open: boolean): void
   setLineKeyOpen(open: boolean): void
   /** Opens the note composer. A reply sets the kind it starts as, unless the user has words in it already. */
-  askComposer(draft?: { kind: Note['kind'] }): void
+  askComposer(draft?: { kind?: Note['kind']; key?: string }): void
   setTool(tool: Tool): void
   setSpaceHand(held: boolean): void
   setOffScreen(offScreen: UiState['offScreen']): void

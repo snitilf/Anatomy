@@ -15,7 +15,7 @@ import type { MissingRef, Ref } from '../feedback/types'
 import { LAYER_LIMITS, type UserItem, type Mark } from '../layer/model'
 import { StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
-import { dropDraft, isDraft, writeDraft, useDrafts } from '../app/drafts'
+import { useFieldDraft } from '../app/drafts'
 import { MARK_WORDS } from '../layer/markWords'
 import { MARK_ICONS } from './markIcons'
 import { deletedMessage } from '../notes/deletedName'
@@ -51,8 +51,8 @@ function NoteField({
   }, [asked])
   // Words that are not saved yet are kept as a draft, so they are here after the panel or the page goes and comes back.
   const dispatch = useAppDispatch()
-  const { scope, drafts } = useDrafts()
-  const stored = drafts.find((d) => d.edit?.item === 'mark' && d.edit.id === id)
+  const kept = useFieldDraft((d) => d.edit?.item === 'mark' && d.edit.id === id)
+  const stored = kept.draft
   const [draft, setDraft] = useState(() => stored?.text ?? value)
   /** What the draft was made from. */
   const [shown, setShown] = useState(() => stored?.edit?.start ?? value)
@@ -64,21 +64,18 @@ function NoteField({
     setShown(value)
     setDraft(value)
   }
-  const key = `edit-${id}`
   const keepTheirs = useKeepTheirs()
   useWhenLost(id, () => {
     if (text === shown.trim()) return
     onLost(text)
-    dropDraft(scope, key)
+    kept.drop(draft)
   })
   const change = (next: string) => {
     setDraft(next)
-    const edit = { item: 'mark' as const, id, start: shown }
-    if (isDraft(next, shown)) writeDraft(scope, { key, at: stored?.at ?? Date.now(), kind: 'note', target: { type: 'board' }, text: next, edit })
-    else dropDraft(scope, key)
+    kept.write(draft, { kind: 'note', target: { type: 'board' }, text: next, edit: { item: 'mark', id, start: shown } })
   }
   const save = () => {
-    dropDraft(scope, key)
+    kept.drop(draft)
     if (text === value) return
     if (text === shown.trim()) {
       setShown(value)

@@ -193,6 +193,24 @@ describe('a new note that is not added', () => {
     expect(words()).toEqual(['about this step'])
   })
 
+  it('stays in the field when another window changes or takes what is stored', () => {
+    sidebar()
+    type('Add a note', 'half a thought')
+    const key = Object.keys(window.localStorage).find((k) => k.startsWith(scope))!
+    const theirs = window.localStorage.getItem(key)!.replace('half a thought', 'their words')
+    for (const value of [theirs, null]) {
+      const at = Object.keys(window.localStorage).find((k) => window.localStorage.getItem(k)?.includes('half a thought'))!
+      act(() => {
+        if (value === null) window.localStorage.removeItem(at)
+        else window.localStorage.setItem(at, value)
+        window.dispatchEvent(new StorageEvent('storage', { key: at }))
+      })
+      expect(screen.getByRole('textbox', { name: 'Add a note' })).toHaveValue('half a thought')
+      expect(words()).toContain('half a thought')
+    }
+    expect(words()).toContain('their words')
+  })
+
   it('is kept apart for each folder', () => {
     const t = sidebar()
     type('Add a note', 'for the browser')

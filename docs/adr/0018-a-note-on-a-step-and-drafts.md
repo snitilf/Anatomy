@@ -19,6 +19,8 @@ Words that were typed and not added were lost when another part was shown, the w
   A draft is not a note: it is not sent, not counted, and not written into `layer.json`.
 - Each draft is one entry in the browser's storage, kept by folder and board.
   The write is immediate, so it survives a reload, and two windows do not replace each other's lists.
+- A field keeps the words typed in it.
+  When another window changes or removes what is stored, those words stay in the field and become a draft of their own.
 - Review lists the drafts.
   No dialog asks about them, and an emptied field leaves none.
 

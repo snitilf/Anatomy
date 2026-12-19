@@ -63,7 +63,7 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
       if (note) {
         ui.setGroup(target.type === 'step' ? 'step-notes' : 'notes', true)
         showNote?.(note.id)
-      } else if (!mark) ui.askComposer()
+      } else if (!mark) ui.askComposer({ key: draft.key })
     })
   }
 

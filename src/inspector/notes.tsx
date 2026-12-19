@@ -16,7 +16,7 @@ import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
 import { LAYER_LIMITS, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
 import { noteStatus } from '../layer/status'
-import { dropDraft, isDraft, writeDraft, isNewDraft, useDrafts, useEditing } from '../app/drafts'
+import { isDraft, isNewDraft, useEditing, useFieldDraft } from '../app/drafts'
 import { noteWhere, sameTarget, targetName } from '../notes/targets'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
@@ -221,32 +221,26 @@ function NoteText({ text }: { text: string }) {
  */
 export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () => void; focus: boolean }) {
   const dispatch = useAppDispatch()
-  const { scope, drafts } = useDrafts()
-  const stored = drafts.find((d) => d.edit?.item === 'note' && d.edit.id === note.id)
-  const [start] = useState(() => stored?.edit?.start ?? note.text)
+  const field = useFieldDraft((d) => d.edit?.item === 'note' && d.edit.id === note.id)
+  const [start] = useState(() => field.draft?.edit?.start ?? note.text)
   // Whether the note was changed by someone else while the draft waited.
-  const [stale] = useState(() => stored !== undefined && note.text !== start)
-  const [typed, setTyped] = useState(() => stored?.text ?? note.text)
-  const draft = stored?.text ?? typed
+  const [stale] = useState(() => field.draft !== undefined && note.text !== start)
+  const draft = field.draft?.text ?? start
   const kind = note.kind === 'note' ? 'note' : 'question'
   const text = draft.trim()
-  const key = `edit-${note.id}`
   const keepTheirs = useKeepTheirs()
   useWhenLost(note.id, () => {
     if (!isDraft(draft, start)) return
     dispatch({ type: 'noteAdded', id: note.id, kind: note.kind, target: note.target, text, now: new Date() })
-    dropDraft(scope, key)
+    field.drop(draft)
   })
 
   function change(value: string) {
-    setTyped(value)
-    const edit = { item: 'note' as const, id: note.id, start }
-    if (isDraft(value, start)) writeDraft(scope, { key, at: stored?.at ?? Date.now(), kind: note.kind, target: note.target, text: value, edit })
-    else dropDraft(scope, key)
+    field.write(draft, { kind: note.kind, target: note.target, text: value, edit: { item: 'note', id: note.id, start } })
   }
 
   function close() {
-    dropDraft(scope, key)
+    field.drop(draft)
     onClose()
   }
 
@@ -446,24 +440,17 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
   const { noteAdded } = usePanel()
   const form = useRef<HTMLFormElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
-  const { scope, drafts } = useDrafts()
   const { board, layer } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer })))
-  const stored = board && layer ? drafts.find((d) => isNewDraft(d, layer) && sameTarget(board, d.target, target)) : undefined
-  // What no draft holds: the kind chosen before any words, and blank ones.
-  const [local, setLocal] = useState<{ kind: Note['kind']; text: string }>({ kind: 'note', text: '' })
-  const kind = stored?.kind ?? local.kind
-  const text = stored?.text ?? local.text
+  const held = useFieldDraft((d) => board !== undefined && layer !== undefined && isNewDraft(d, layer) && sameTarget(board, d.target, target))
+  // The kind chosen before any words.
+  const [chosen, setChosen] = useState<Note['kind']>('note')
+  const kind = held.draft?.kind ?? chosen
+  const text = held.draft?.text ?? ''
   const [focused, setFocused] = useState(false)
 
   function change(next: { kind: Note['kind']; text: string }) {
-    const words = isDraft(next.text)
-    setLocal({ kind: next.kind, text: words ? '' : next.text })
-    // A draft of a change to a note that is gone moves to a key of its own, so the note's field cannot replace it.
-    if (stored && (!words || stored.edit)) dropDraft(scope, stored.key)
-    if (words) {
-      const key = stored && !stored.edit ? stored.key : newId('note')
-      writeDraft(scope, { key, at: stored?.at ?? Date.now(), kind: next.kind, target, text: next.text })
-    }
+    setChosen(next.kind)
+    held.write(text, { ...next, target })
   }
 
   const asked = useUi((u) => u.composer)
@@ -472,7 +459,11 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
   const [applied, setApplied] = useState(asked)
   if (applied !== asked) {
     setApplied(asked)
-    if (reply && !text.trim()) setLocal({ kind: reply.kind, text })
+    if (reply?.key) held.take(reply.key)
+    else if (reply?.kind && !text.trim()) {
+      setChosen(reply.kind)
+      held.clear()
+    }
   }
   const focusedAsked = useRef(asked)
   useEffect(() => {
@@ -501,8 +492,8 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
     // The new note shows in its group, even if the user had closed it.
     ui.setGroup(target.type === 'step' ? 'step-notes' : 'notes', true)
     noteAdded?.(id)
-    if (stored) dropDraft(scope, stored.key)
-    setLocal({ kind, text: '' })
+    setChosen(kind)
+    held.drop(text)
     if (keyboard) {
       field.current?.focus()
     } else {
