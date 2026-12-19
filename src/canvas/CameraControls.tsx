@@ -532,10 +532,13 @@ export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: M
   const camera = useCamera()
   const ui = useUiApi()
   const store = useStoreApi()
+  const drawer = useUi((u) => u.drawer)
 
   useEffect(() => {
     const map = store.getState().domNode
     if (!map || parts.length === 0 || room.width === 0) return
+    // What covers the map now. `room` keeps the room of a closed drawer for the zoom limits, so it only says when to look again.
+    const area = camera.size()
     const origin = map.getBoundingClientRect()
     const overlays = [...document.querySelectorAll('[data-covers-map]')].map((el) => {
       const r = el.getBoundingClientRect()
@@ -543,7 +546,7 @@ export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: M
     })
     const off = () => {
       const [x, y, zoom] = store.getState().transform
-      return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, room, overlays)
+      return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, area, overlays)
     }
     const show = () => {
       const framing = revealFrame(parts, off(), camera.size())
@@ -562,7 +565,7 @@ export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: M
       stop()
       ui.setOffScreen(undefined)
     }
-  }, [parts, room, camera, ui, store])
+  }, [parts, room, drawer, camera, ui, store])
 
   return null
 }

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { focusOf, open, openStandInFolder, play, raw, type RawBoard } from './helpers.ts'
+import { drawerRested, focusOf, open, openStandInFolder, play, raw, type RawBoard } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -230,6 +230,33 @@ test.describe('parts of a step that are off the screen', () => {
     await expect(bar.getByText('Step 4 of 4')).toBeVisible()
     await settled(page)
     await expect(hint).toBeHidden()
+  })
+
+  test('a closed drawer covers nothing, so the hint stops counting what was under it', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 800 })
+    const { title } = raw(FAR_APART).scenarios[0]!
+    await open(page, FAR_APART)
+    const bar = await play(page, title)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 3 of 4')).toBeVisible()
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await drawerRested(page)
+    await settled(page)
+
+    // Drag the map until the first part is under the drawer, well clear of the bar.
+    const map = (await page.locator('.react-flow').boundingBox())!
+    const drawer = (await page.locator('aside[data-drawer]').boundingBox())!
+    const card = (await page.locator('.react-flow__node-card[data-id="c-1"]').boundingBox())!
+    await page.mouse.move(map.x + 80, map.y + 80)
+    await page.mouse.wheel(card.x - (drawer.x + 20), card.y - (map.y + map.height / 3))
+    const hint = bar.getByRole('button', { name: /more parts?$/ })
+    await expect(hint).toHaveText('2 more parts')
+
+    await page.getByRole('button', { name: 'Hide sidebar' }).click()
+    await drawerRested(page)
+    expect(await shows(page)).toEqual([true, false])
+    await expect(hint).toHaveText('1 more part')
   })
 })
 
