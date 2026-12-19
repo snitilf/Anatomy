@@ -17,7 +17,7 @@ export const KIND_STYLE: Record<RelationshipKind, KindStyle> = {
   unknown: { dash: '1.5 4', width: 1.5 },
 }
 
-/** The ink of every agent line. Lines sit back from the cards: one share of the text color, never a hue. The share is a token, one for each theme. */
+/** The ink of every agent line. Lines sit back from the cards: one share of the text color, never a hue. The share is a token. */
 export const LINE_INK = 'var(--line)'
 
 /** A selected or hovered connection is drawn in the accent at this width. */

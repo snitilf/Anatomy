@@ -23,14 +23,6 @@
   box-shadow: var(--shadow-float);
 }
 
-.label {
-  padding: 6px 8px 4px;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
-}
-
 .item {
   display: flex;
   align-items: center;
@@ -61,15 +53,4 @@
   flex: none;
   color: var(--fg-3);
   font-size: var(--text-sm);
-}
-
-.check {
-  display: inline-flex;
-  color: var(--fg-2);
-}
-
-.separator {
-  height: 1px;
-  margin: var(--space-1) calc(var(--space-1) * -1);
-  background: var(--border);
 }

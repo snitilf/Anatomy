@@ -3,14 +3,13 @@
 //   node scripts/app-icons.ts
 //
 // The mark sits on a light tile with rounded corners, so it reads in a Dock and in a window title bar.
-// The color of the tile is the ground of the map in the light theme (`--bg` in src/styles/tokens.css).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 
 const root = resolve(import.meta.dirname, '..')
 const SIZES = [192, 512] as const
-/** `--bg` of the light theme. */
+/** The near-white of the tile. It is the icon's own color, not a token of the app. */
 const GROUND = '#fafafa'
 /** The share of the tile that holds the mark. */
 const MARK = 0.62

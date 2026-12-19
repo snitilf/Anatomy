@@ -75,8 +75,8 @@ async function settingsRowGap(page: Page): Promise<number> {
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
   await settled(menu)
-  const first = await box(menu.getByRole('menuitemradio').nth(0))
-  const second = await box(menu.getByRole('menuitemradio').nth(1))
+  const first = await box(menu.getByRole('menuitem').nth(0))
+  const second = await box(menu.getByRole('menuitem').nth(1))
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   return second.top - first.bottom

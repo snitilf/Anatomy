@@ -57,7 +57,7 @@
  "e2e/small-window.spec.ts": 4.1,
  "e2e/status.spec.ts": 3.96,
  "e2e/tab-tips.spec.ts": 3.25,
- "e2e/theme.spec.ts": 3.45,
+ "e2e/dark.spec.ts": 3.45,
  "e2e/two-windows.spec.ts": 8.0,
  "e2e/top-bar.spec.ts": 12.0,
  "e2e/view-switch.spec.ts": 4.18,

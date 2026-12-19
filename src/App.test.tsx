@@ -252,18 +252,6 @@ describe('the command menu', () => {
     fireEvent.change(menu.getByRole('combobox'), { target: { value: 'zzzz' } })
     expect(await menu.findByText('Nothing matches "zzzz".')).toBeInTheDocument()
   })
-
-  it('switches the theme and marks the one in use', async () => {
-    render(<App />)
-    key('k', { meta: true })
-    const menu = within(await screen.findByRole('dialog', { name: 'Command menu' }))
-    fireEvent.click(menu.getByRole('option', { name: /Theme: Dark/ }))
-    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
-    key('k', { meta: true })
-    const again = within(await screen.findByRole('dialog', { name: 'Command menu' }))
-    expect(again.getByRole('option', { name: /Theme: Dark/ })).toHaveTextContent('in use')
-    fireEvent.click(again.getByRole('option', { name: /Theme: System/ }))
-  })
 })
 
 describe('the sidebar', () => {

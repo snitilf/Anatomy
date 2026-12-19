@@ -22,8 +22,6 @@ import {
   Map as MapIcon,
   Maximize,
   Minus,
-  Monitor,
-  Moon,
   MousePointer2,
   PanelRight,
   Pen,
@@ -36,7 +34,6 @@ import {
   Send,
   Spline,
   StickyNote,
-  Sun,
   Trash2,
   Undo2,
   X,
@@ -48,7 +45,6 @@ import { trailOf } from '../app/crumbs'
 import { frameBundle } from '../canvas/bundleFrame'
 import { showView } from '../app/viewActions'
 import { revealRow, showOverviewTab, showPair } from '../overview/memory'
-import { setThemeMode, getThemeMode, type ThemeMode } from '../theme/theme'
 import { draftScope, readDrafts } from '../app/drafts'
 import { hasChanges, pendingAnswers, reviewCounts, stepAnswer } from '../notes/review'
 import { laidOutApart, tidyLayout } from '../layer/places'
@@ -163,16 +159,6 @@ const walk = (move: Walk, id: string, label: string, icon: Command['icon'], key:
     rememberStep(step)
     c.dispatch({ type: 'select', selection: step.selection })
   },
-})
-
-const theme = (mode: ThemeMode, label: string, icon: Command['icon']): Command => ({
-  id: `theme.${mode}`,
-  group: 'Theme',
-  label: `Theme: ${label}`,
-  icon,
-  keywords: ['appearance', 'mode'],
-  checked: () => getThemeMode() === mode,
-  run: () => setThemeMode(mode),
 })
 
 const tool = (id: Tool, label: string, icon: Command['icon'], key: string, keywords: readonly string[] = []): Command => ({
@@ -695,9 +681,6 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => c.uiApi.setLineKeyOpen(true),
   },
   ...TOOLS,
-  theme('dark', 'Dark', Moon),
-  theme('light', 'Light', Sun),
-  theme('system', 'System', Monitor),
   {
     id: 'shortcuts',
     group: 'Help',

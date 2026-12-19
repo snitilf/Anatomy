@@ -4,7 +4,6 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import './index.css'
-import { initTheme } from './theme/theme'
 import App from './App.tsx'
 import { preloadExamples } from './app/examples'
 import { whenIdle } from './app/idle'
@@ -17,8 +16,6 @@ import { followTickets, takeTicket } from './workspace/access'
 function start(): void {
   takeTicket()
   followTickets()
-
-  initTheme()
 
   const render = () =>
     createRoot(must(document.getElementById('root'))).render(

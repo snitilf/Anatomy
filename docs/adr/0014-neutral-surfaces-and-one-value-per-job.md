@@ -1,6 +1,6 @@
 # 0014. Neutral surfaces, and one value for each job of a color
 
-Status: accepted. Supersedes 0009, amends 0007.
+Status: accepted. Supersedes 0009, amends 0007. Amended by 0019.
 
 ## Context
 

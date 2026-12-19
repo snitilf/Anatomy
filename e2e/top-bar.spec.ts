@@ -209,7 +209,6 @@ test('the keys agree with the bar: G O and G M move the lit place, ] moves the s
     ['sidebar', /Show or hide sidebar/],
     ['shortcuts', /Keyboard shortcuts/],
     ['Send', /Send to agent/],
-    ['theme', /Theme: /],
   ] as const) {
     await menu.getByRole('combobox').fill(typed)
     await expect(menu.getByRole('option', { name: option }).first()).toBeVisible()
@@ -234,7 +233,7 @@ for (const how of ['pointer', 'keyboard'] as const) {
     }
     await expect(page.getByRole('menu')).toHaveCount(0)
     release()
-    await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /^Keyboard shortcuts/ })).toBeVisible()
     await expect(settings).toHaveAttribute('aria-expanded', 'true')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
