@@ -358,15 +358,12 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
             <NoteText text={note.text} />
           )}
           <div className={styles.meta}>
-            {/* A note on a step says where it is everywhere, and leads back to it. One whose step is gone says so below. */}
+            {/* A note on a step says where it is everywhere, on a line of its own, and leads back to it. One whose step is gone says so below. */}
             {note.target.type === 'step'
               ? status !== 'needs-relinking' && (
-                  <>
-                    <button type="button" className={styles.on} onClick={() => goToStep(note.target as StepTarget, choose)}>
-                      {noteWhere(board, note.target)}
-                    </button>
-                    <span aria-hidden="true">·</span>
-                  </>
+                  <button type="button" className={clsx(styles.on, styles.onStep)} onClick={() => goToStep(note.target as StepTarget, choose)}>
+                    {noteWhere(board, note.target)}
+                  </button>
                 )
               : showTarget &&
                 note.target.type !== 'board' && (
