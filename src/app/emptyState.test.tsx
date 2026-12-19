@@ -265,3 +265,34 @@ describe('How to make a board matches the start screen', () => {
     expect(steps[2]).toContain('Install Anatomy on your computer, then run anatomy there to open the map.')
   })
 })
+
+describe('the start screen of a page of the local server', () => {
+  const serve = () => {
+    const meta = document.createElement('meta')
+    meta.name = 'anatomy-bridge'
+    meta.content = 'a'.repeat(64)
+    document.head.append(meta)
+  }
+  afterEach(() => {
+    document.querySelector('meta[name="anatomy-bridge"]')?.remove()
+  })
+
+  it('says that Anatomy is running, and copies the command that opens a project here', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    serve()
+    render(<App />)
+    const main = within(screen.getByRole('main'))
+    expect(main.getByRole('heading', { level: 1, name: 'Anatomy is running.' })).toBeInTheDocument()
+    expect(main.getByText('To open your project here, run this again in its folder.')).toBeInTheDocument()
+    fireEvent.click(main.getByRole('button', { name: 'Copy command' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('anatomy'))
+  })
+
+  it('does not say so on the hosted copy', () => {
+    render(<App />)
+    const main = screen.getByRole('main')
+    expect(main.textContent).not.toMatch(/is running/i)
+    expect(within(main).queryByRole('button', { name: 'Copy command' })).not.toBeInTheDocument()
+  })
+})

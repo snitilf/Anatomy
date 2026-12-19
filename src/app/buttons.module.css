@@ -28,6 +28,8 @@
   line-height: var(--leading-md);
   font-weight: var(--weight-medium);
   white-space: nowrap;
+  /* A link that acts as a button, such as the way to another address. */
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color var(--dur-hover) var(--ease-out),

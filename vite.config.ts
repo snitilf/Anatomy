@@ -10,6 +10,7 @@ const domTests: string[] = [
   'scripts/lib/violations.test.ts',
   'src/app/drawerFocus.test.ts',
   'src/app/idle.test.ts',
+  'src/app/localhost.test.ts',
   'src/app/ui.test.ts',
   'src/canvas/bundleFrame.test.ts',
   'src/canvas/camera.test.ts',

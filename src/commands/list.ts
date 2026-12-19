@@ -344,7 +344,8 @@ export const COMMANDS: readonly Command[] = [
         // Wait for EmptyState to mount and any menu or popover to finish closing before moving focus.
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            document.querySelector<HTMLButtonElement>('main[data-empty] button')?.focus()
+            // The first thing to open, below the lead of the start screen.
+            document.querySelector<HTMLButtonElement>('main[data-empty] section button')?.focus()
           })
         })
       }),

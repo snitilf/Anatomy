@@ -572,7 +572,7 @@ test.describe('with a coarse pointer', () => {
 
   test('the start screen: every hit area is at least 44 px', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Anatomy is running.' })).toBeVisible()
     await expectHitAreas(page)
   })
 

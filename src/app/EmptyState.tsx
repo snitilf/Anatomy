@@ -1,11 +1,14 @@
 import { clsx } from 'clsx'
-import { Play } from 'lucide-react'
+import { Copy, Play } from 'lucide-react'
 import { lazy, Suspense, useId, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import { useCommand, useCommands } from '../commands/context'
 import buttons from './buttons.module.css'
 import { ChunkBoundary } from './ChunkBoundary'
+import { copyText } from './clipboard'
 import styles from './EmptyState.module.css'
 import { EXAMPLES, openExample, type Example } from './examples'
+import { wayFromLocalhost } from './localhost'
 import { bridgeToken } from '../workspace/bridge'
 import { lostMessage, GONE_HINT, UNREADABLE_HINT } from '../workspace/recent'
 import { RecentFolderList } from './RecentFolderList'
@@ -20,12 +23,27 @@ const MapCounts = lazy(() => import('./ExamplePreview').then((m) => ({ default: 
 /** Whether the example has a walkthrough to play. The count is in the index of examples, so the button never appears late. */
 const hasWalkthrough = (example: Example) => example.walkthroughs > 0
 
+/** The command of a project, with a button that copies it. */
+function Command() {
+  const copy = () => void copyText('anatomy').then((ok) => (ok ? toast('Command copied') : toast.error('Could not copy the command')))
+  return (
+    <div className={styles.command}>
+      <code className={styles.path}>anatomy</code>
+      <button type="button" className={clsx(buttons.button, buttons.small, buttons.quiet)} aria-label="Copy command" onClick={copy}>
+        <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
+        Copy
+      </button>
+    </div>
+  )
+}
+
 /**
  * The first line, an optional second line, and the actions, which depend on the folder of the page. A project is opened by the
  * `anatomy` command and never from here, so a page with no folder says how.
  */
 function Lead() {
-  const { folder } = useWorkspace()
+  const { folder, stopped } = useWorkspace()
+  const onward = wayFromLocalhost()
   const copyPrompt = useCommand('copy.prompt')
   const howTo = useCommand('howto')
   const primary = clsx(buttons.button, buttons.primary, buttons.large)
@@ -53,6 +71,29 @@ function Lead() {
       <header className={styles.lead}>
         <h1 className={styles.title}>{lostMessage(folder.path, folder.unreadable)}</h1>
         <p className={styles.hint}>{folder.unreadable ? UNREADABLE_HINT : GONE_HINT}</p>
+      </header>
+    )
+  }
+  if (!folder && onward !== undefined) {
+    return (
+      <header className={styles.lead}>
+        <h1 className={styles.title}>The address localhost keeps its own work.</h1>
+        <p className={styles.hint}>Open or download it under Recent. Your projects open at 127.0.0.1.</p>
+        <div className={styles.actions}>
+          <a className={primary} href={onward}>
+            Go to 127.0.0.1
+          </a>
+        </div>
+      </header>
+    )
+  }
+  // The server of a page with a bridge is the one that the command started.
+  if (!folder && !stopped && bridgeToken() !== undefined) {
+    return (
+      <header className={styles.lead}>
+        <h1 className={styles.title}>Anatomy is running.</h1>
+        <p className={styles.hint}>To open your project here, run this again in its folder.</p>
+        <Command />
       </header>
     )
   }

@@ -74,14 +74,18 @@ If the page says that the link was used already or is too old, run `anatomy` aga
 
 Over ssh, forward the port on your own computer first: `ssh -L 4173:127.0.0.1:4173 <this host>`.
 
-If the command cannot start the server, for example in a sandbox, it prints `Anatomy could not start here. Run anatomy in your own terminal.`
+If the system does not let the command open the port, for example in the sandbox of an agent, it prints `Port 4173 was blocked by the system, so Anatomy could not start. Run anatomy in your own terminal, or allow local ports in your sandbox.`
+If the command cannot start the server for another reason, it prints `Anatomy could not start here. Run anatomy in your own terminal.`
 
 ## One server
 
 One server runs for all your projects, at `http://127.0.0.1:4173`.
 The command starts it when none runs, and uses it when one runs.
-Always use this address, and not `localhost`: your browser keeps the work of each address apart.
-For the same reason the port never changes by itself.
+Your browser keeps the work of each address apart, so the port never changes by itself.
+For the same reason a page at `http://localhost:4173` moves on to `http://127.0.0.1:4173`.
+If your browser keeps a board at `localhost`, the page stays there, so that you can open or download it.
+An example that you only looked at does not count.
+A button on that page leads to `127.0.0.1`.
 
 - If another program uses the port, the command says so and stops.
 - If an Anatomy from before 0.3.0 runs there, stop it with Ctrl+C in its terminal.
@@ -93,6 +97,8 @@ For the same reason the port never changes by itself.
 
 Each run of `anatomy` opens a tab.
 A tab keeps its own folder, also after a reload, so you can have two projects open in two tabs.
+The plain address `http://127.0.0.1:4173` opens what this browser had open last.
+In a browser that does not know your project, the page says to run `anatomy` in the project folder again.
 The address has a launch ticket after `#`.
 The page takes it out of the address, and the server gives the folder for it once.
 The browser never sends the part after `#` to a server.

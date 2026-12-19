@@ -22,6 +22,7 @@ import { folderKey, windowSaves, type SaveLog } from '../workspace/saveLog'
 import { watchBoard, watchLayer } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
 import { downloadText } from './download'
+import { wayFromLocalhost } from './localhost'
 import { useRecentFolders } from './recentFolders'
 import { startSource } from './startup'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
@@ -899,6 +900,8 @@ export function WorkspaceProvider({
         void refreshRecent()
         if (!live) return
       }
+      // A page that stays at `localhost` opens nothing by itself: its start screen says where the user is.
+      if (wayFromLocalhost() !== undefined) return
       const source = await startSource({
         async lastOpened() {
           const last = await store?.getLastOpened()
