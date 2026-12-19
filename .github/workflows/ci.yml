@@ -115,7 +115,7 @@ jobs:
       matrix:
         browser: [webkit, firefox]
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host
     env:
       HOME: /root
