@@ -4,9 +4,10 @@ import type { Board } from '../board/schema'
 import { SKIP_REASON_TEXT } from '../feedback/summary'
 import type { SkipReason } from '../feedback/types'
 import { MARK_WORDS, markTitle } from '../layer/markWords'
-import type { Layer } from '../layer/model'
+import type { Layer, StepTarget } from '../layer/model'
 import { itemState, STATE_WORD, type ItemState } from '../status/state'
-import { targetName } from '../notes/targets'
+import { selectionOfTarget } from '../notes/review'
+import { noteWhere } from '../notes/targets'
 import { itemIcon } from './itemGlyph'
 
 export interface YoursRow {
@@ -18,6 +19,8 @@ export interface YoursRow {
   /** Why a send leaves the item out, for the tooltip of its glyph. Set only when the state is `skipped`. */
   reason?: string
   select: Selection
+  /** The walkthrough step a note is on, which a press plays. */
+  step?: StepTarget
 }
 
 /** Everything the user made, newest last, as one list. A mark that a send leaves out comes after the others. */
@@ -25,14 +28,14 @@ export function yoursRows(board: Board, layer: Layer, skipped: ReadonlyMap<strin
   const leftOut = new Set(skipped.keys())
   const rows: YoursRow[] = []
   for (const n of layer.notes) {
-    const select: Selection = n.target.type === 'board' ? { type: 'board' } : { type: n.target.type, id: n.target.id }
     rows.push({
       key: n.id,
       icon: itemIcon({ type: 'note', item: n }),
       text: n.text,
-      where: targetName(board, n.target),
+      where: noteWhere(board, n.target),
       state: itemState(board, layer, { type: 'note', item: n }),
-      select,
+      select: selectionOfTarget(n.target),
+      ...(n.target.type === 'step' ? { step: n.target } : {}),
     })
   }
   const out: YoursRow[] = []

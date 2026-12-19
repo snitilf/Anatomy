@@ -49,6 +49,7 @@ import { frameBundle } from '../canvas/bundleFrame'
 import { showView } from '../app/viewActions'
 import { revealRow, showOverviewTab, showPair } from '../overview/memory'
 import { setThemeMode, getThemeMode, type ThemeMode } from '../theme/theme'
+import { draftScope, readDrafts } from '../app/drafts'
 import { hasChanges, pendingAnswers, reviewCounts, stepAnswer } from '../notes/review'
 import { laidOutApart, tidyLayout } from '../layer/places'
 import { stepBack, stepForward } from '../app/history'
@@ -448,7 +449,9 @@ export const COMMANDS: readonly Command[] = [
     group: 'Go to',
     label: 'Go to Review',
     icon: Inbox,
-    visible: (c) => reviewCounts(c.state.board, c.state.layer, c.state.changes).total > 0,
+    visible: (c) =>
+      reviewCounts(c.state.board, c.state.layer, c.state.changes).total > 0 ||
+      (c.state.board !== undefined && readDrafts(draftScope(c.state.place, c.state.board.id)).length > 0),
     run: (c) => {
       showView(c.uiApi, c.state.board?.id, 'map')
       c.uiApi.setSidebarOpen(true)

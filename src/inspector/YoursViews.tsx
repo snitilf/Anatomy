@@ -15,6 +15,7 @@ import type { MissingRef, Ref } from '../feedback/types'
 import { LAYER_LIMITS, type UserItem, type Mark } from '../layer/model'
 import { StatusWord } from '../status/StatusGlyph'
 import { itemState } from '../status/state'
+import { dropDraft, isDraft, writeDraft, useDrafts } from '../app/drafts'
 import { MARK_WORDS } from '../layer/markWords'
 import { MARK_ICONS } from './markIcons'
 import { deletedMessage } from '../notes/deletedName'
@@ -48,27 +49,44 @@ function NoteField({
     lastAsked.current = asked
     field.current?.focus()
   }, [asked])
-  const [draft, setDraft] = useState(value)
+  // Words that are not saved yet are kept as a draft, so they are here after the panel or the page goes and comes back.
+  const dispatch = useAppDispatch()
+  const { scope, drafts } = useDrafts()
+  const stored = drafts.find((d) => d.edit?.item === 'mark' && d.edit.id === id)
+  const [draft, setDraft] = useState(() => stored?.text ?? value)
   /** What the draft was made from. */
-  const [shown, setShown] = useState(value)
+  const [shown, setShown] = useState(() => stored?.edit?.start ?? value)
+  // Whether the note was changed by someone else while the draft waited.
+  const [stale] = useState(() => stored !== undefined && value !== shown)
   const text = draft.trim()
   // A change from elsewhere, such as undo, replaces the draft, unless the user is typing.
   if (shown !== value && (draft === shown || text === value)) {
     setShown(value)
     setDraft(value)
   }
+  const key = `edit-${id}`
   const keepTheirs = useKeepTheirs()
   useWhenLost(id, () => {
-    if (text !== shown.trim()) onLost(text)
+    if (text === shown.trim()) return
+    onLost(text)
+    dropDraft(scope, key)
   })
+  const change = (next: string) => {
+    setDraft(next)
+    const edit = { item: 'mark' as const, id, start: shown }
+    if (isDraft(next, shown)) writeDraft(scope, { key, at: stored?.at ?? Date.now(), kind: 'note', target: { type: 'board' }, text: next, edit })
+    else dropDraft(scope, key)
+  }
   const save = () => {
+    dropDraft(scope, key)
     if (text === value) return
     if (text === shown.trim()) {
       setShown(value)
       setDraft(value)
       return
     }
-    keepTheirs(shown, value)
+    if (stale) dispatch({ type: 'presentKept' })
+    else keepTheirs(shown, value)
     onSave(text)
   }
   return (
@@ -84,7 +102,7 @@ function NoteField({
         value={draft}
         maxLength={LAYER_LIMITS.noteText}
         onBlur={save}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') save()
         }}

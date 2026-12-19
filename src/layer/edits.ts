@@ -1,5 +1,6 @@
 import type { Board } from '../board/schema'
 import type { Point, Size } from '../layout/geometry'
+import { currentTargetOf } from './steps'
 import { fingerprintTarget } from './fingerprint'
 import {
   archiveEntry,
@@ -93,7 +94,7 @@ export function addNote(layer: Layer, board: Board, input: { kind: Note['kind'];
   if (text.length === 0 || text.length > LAYER_LIMITS.noteText) return layer
   if (fingerprint === undefined || layer.notes.length >= LAYER_LIMITS.notes) return layer
   const iso = now.toISOString()
-  const note: Note = { id, kind: input.kind, text, target: input.target, targetFingerprint: fingerprint, createdAt: iso, updatedAt: iso }
+  const note: Note = { id, kind: input.kind, text, target: asNow(board, input.target), targetFingerprint: fingerprint, createdAt: iso, updatedAt: iso }
   return { ...layer, notes: [...layer.notes, note] }
 }
 
@@ -104,11 +105,14 @@ export function editNote(layer: Layer, id: string, text: string, now: Date): Lay
   return mapItem(layer, 'note', id, (n) => (n.text === trimmed ? n : { ...n, text: trimmed, updatedAt: now.toISOString() }))
 }
 
+/** A step is kept as the board holds it now: its caption and its place. */
+const asNow = (board: Board, target: Target): Target => (target.type === 'step' ? (currentTargetOf(board, target) ?? target) : target)
+
 /** Marks the note as still right: refreshes its fingerprint to the current target. */
 export function confirmNote(layer: Layer, board: Board, id: string, now: Date): Layer {
   return mapItem(layer, 'note', id, (n) => {
     const fp = fingerprintTarget(board, n.target)
-    return fp === undefined ? n : { ...n, targetFingerprint: fp, updatedAt: now.toISOString() }
+    return fp === undefined ? n : { ...n, target: asNow(board, n.target), targetFingerprint: fp, updatedAt: now.toISOString() }
   })
 }
 
@@ -116,7 +120,7 @@ export function confirmNote(layer: Layer, board: Board, id: string, now: Date): 
 export function relinkNote(layer: Layer, board: Board, id: string, target: Target, now: Date): Layer {
   const fp = fingerprintTarget(board, target)
   if (fp === undefined) return layer
-  return mapItem(layer, 'note', id, (n) => ({ ...n, target, targetFingerprint: fp, updatedAt: now.toISOString() }))
+  return mapItem(layer, 'note', id, (n) => ({ ...n, target: asNow(board, target), targetFingerprint: fp, updatedAt: now.toISOString() }))
 }
 
 export const deleteNote = (layer: Layer, id: string): Layer => removeItem(layer, 'note', id)

@@ -1,0 +1,393 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { AppStoreContext, createAppStore } from '../app/store'
+import { mergeLayers } from '../layer/merge'
+import { refundBoard } from '../layer/testBoards'
+import { draftScope, readDrafts } from '../app/drafts'
+import { Shellless } from '../test/Shellless'
+import { Sidebar } from './Sidebar'
+
+const now = new Date('2026-01-01T00:00:00.000Z')
+const part = refundBoard().components[0]!.id
+const scope = draftScope(undefined, refundBoard().id)
+const words = () => readDrafts(scope).map((d) => d.text)
+
+beforeEach(() => window.localStorage.clear())
+
+function sidebar() {
+  const store = createAppStore()
+  store.dispatch({
+    type: 'boardOpened',
+    board: refundBoard(),
+    warnings: [],
+    now,
+  })
+  render(
+    <AppStoreContext.Provider value={store}>
+      <Shellless>
+        <Sidebar />
+      </Shellless>
+    </AppStoreContext.Provider>,
+  )
+  const state = () => store.store.getState()
+  return {
+    ...store,
+    state,
+    notes: () => state().layer!.notes.map((n) => n.text),
+  }
+}
+
+/** The sidebar of a board with one note, whose field is open with words that are not saved. */
+function editing() {
+  const t = sidebar()
+  act(() =>
+    t.dispatch({
+      type: 'noteAdded',
+      kind: 'note',
+      text: 'first words',
+      target: { type: 'board' },
+      id: 'note-aaaaaa',
+      now,
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Edit/ }))
+  type('Edit note', 'typed words')
+  return t
+}
+
+/** The next revision, without the first part and what hangs on it. */
+function withoutPart() {
+  const board = refundBoard()
+  const relationships = board.relationships.filter((r) => r.from !== part && r.to !== part)
+  return {
+    ...board,
+    revision: board.revision + 1,
+    components: board.components.slice(1),
+    relationships,
+    scenarios: [],
+    items: [],
+  }
+}
+
+const type = (name: string, value: string) =>
+  fireEvent.change(screen.getByRole('textbox', { name }), {
+    target: { value },
+  })
+
+describe('a new note that is not added', () => {
+  it('waits for its part, and is not a note', () => {
+    const t = sidebar()
+    act(() =>
+      t.dispatch({
+        type: 'select',
+        selection: { type: 'component', id: part },
+      }),
+    )
+    type('Add a note', 'half a thought')
+    act(() => t.dispatch({ type: 'select', selection: { type: 'board' } }))
+    expect(screen.getByRole('textbox', { name: 'Add a note' })).toHaveValue('')
+    act(() =>
+      t.dispatch({
+        type: 'select',
+        selection: { type: 'component', id: part },
+      }),
+    )
+    expect(screen.getByRole('textbox', { name: 'Add a note' })).toHaveValue('half a thought')
+    expect(t.notes()).toEqual([])
+  })
+
+  it('leaves no draft when the field is emptied, or once it is added', () => {
+    const t = sidebar()
+    type('Add a note', 'half a thought')
+    expect(words()).toEqual(['half a thought'])
+    type('Add a note', '   ')
+    expect(words()).toEqual([])
+    expect(screen.getByRole('textbox', { name: 'Add a note' })).toHaveValue('   ')
+    type('Add a note', 'a whole one')
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/ }))
+    expect(words()).toEqual([])
+    expect(t.notes()).toEqual(['a whole one'])
+  })
+
+  it('keeps its kind', () => {
+    const t = sidebar()
+    act(() =>
+      t.dispatch({
+        type: 'select',
+        selection: { type: 'component', id: part },
+      }),
+    )
+    fireEvent.focus(screen.getByRole('textbox', { name: 'Add a note' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Question' }))
+    type('Add a question', 'why')
+    act(() => t.dispatch({ type: 'select', selection: { type: 'board' } }))
+    act(() =>
+      t.dispatch({
+        type: 'select',
+        selection: { type: 'component', id: part },
+      }),
+    )
+    expect(screen.getByRole('textbox', { name: 'Add a question' })).toHaveValue('why')
+  })
+
+  it('shows in Review, marked Draft, and can be deleted and brought back', () => {
+    sidebar()
+    type('Add a note', 'half a thought')
+    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    const drafts = screen.getByRole('region', { name: 'Drafts' })
+    expect(within(drafts).getByText('half a thought')).toBeVisible()
+    expect(within(drafts).getByText('Draft · The whole board')).toBeVisible()
+    fireEvent.click(within(drafts).getByRole('button', { name: 'Delete' }))
+    expect(words()).toEqual([])
+    expect(screen.queryByRole('tab', { name: /^Review/ })).toBeNull()
+  })
+
+  it('stays when its part is gone, and can be attached to another', () => {
+    const t = sidebar()
+    act(() =>
+      t.dispatch({
+        type: 'select',
+        selection: { type: 'component', id: part },
+      }),
+    )
+    type('Add a note', 'half a thought')
+    const board = refundBoard()
+    act(() =>
+      t.dispatch({
+        type: 'boardOpened',
+        board: withoutPart(),
+        warnings: [],
+        previous: board,
+        now,
+      }),
+    )
+    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    const drafts = screen.getByRole('region', { name: 'Drafts' })
+    expect(within(drafts).getByText(`${board.components[0]!.label} was removed.`)).toBeVisible()
+    expect(within(drafts).getByRole('button', { name: 'Attach to' })).toBeVisible()
+    expect(words()).toEqual(['half a thought'])
+  })
+
+  it('on a step stays when the step is gone', () => {
+    const t = sidebar()
+    const board = refundBoard()
+    const walkthrough = board.scenarios[0]!
+    act(() => t.dispatch({ type: 'walkthroughStarted', id: walkthrough.id }))
+    type('Add a note on step 1', 'about this step')
+    const next = structuredClone(board)
+    next.revision += 1
+    next.scenarios[0]!.steps.shift()
+    act(() =>
+      t.dispatch({
+        type: 'boardOpened',
+        board: next,
+        warnings: [],
+        previous: board,
+        now,
+      }),
+    )
+    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    const drafts = screen.getByRole('region', { name: 'Drafts' })
+    expect(within(drafts).getByText(/step 1.* was removed\.$/)).toBeVisible()
+    expect(within(drafts).getByRole('button', { name: 'Attach to' })).toBeVisible()
+    expect(words()).toEqual(['about this step'])
+  })
+
+  it('is kept apart for each folder', () => {
+    const t = sidebar()
+    type('Add a note', 'for the browser')
+    act(() => t.dispatch({ type: 'placeChanged', place: '/one' }))
+    expect(screen.getByRole('textbox', { name: 'Add a note' })).toHaveValue('')
+    act(() => t.dispatch({ type: 'placeChanged', place: undefined }))
+    expect(screen.getByRole('textbox', { name: 'Add a note' })).toHaveValue('for the browser')
+  })
+})
+
+describe('a change to a note that is not saved', () => {
+  it('is in the field again with the note on redo, and is not saved unseen', () => {
+    const t = editing()
+    act(() => t.dispatch({ type: 'undo' }))
+    expect(t.notes()).toEqual([])
+    expect(words()).toEqual(['typed words'])
+    act(() => t.dispatch({ type: 'redo' }))
+    expect(t.notes()).toEqual(['first words'])
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
+  })
+
+  it('stays as a draft when a new revision adopts the note', () => {
+    const t = editing()
+    const board = refundBoard()
+    act(() =>
+      t.dispatch({
+        type: 'boardOpened',
+        board: {
+          ...board,
+          revision: board.revision + 1,
+          responses: {
+            respondsTo: 'feedback-1',
+            items: [
+              {
+                feedbackId: 'note-aaaaaa',
+                status: 'adopted',
+                text: 'Done.',
+                changed: [part],
+              },
+            ],
+          },
+        },
+        warnings: [],
+        now,
+      }),
+    )
+    expect(t.notes()).toEqual([])
+    expect(t.state().layer!.archive.map((entry) => entry.type === 'note' && entry.item.text)).toEqual(['first words'])
+    expect(screen.getByRole('textbox', { name: 'Add a note' })).toHaveValue('typed words')
+  })
+
+  it('stays in the field on an undo and a redo that leave the note', () => {
+    const t = editing()
+    act(() =>
+      t.dispatch({
+        type: 'noteAdded',
+        kind: 'note',
+        text: 'second',
+        target: { type: 'board' },
+        id: 'note-bbbbbb',
+        now,
+      }),
+    )
+    act(() => t.dispatch({ type: 'undo' }))
+    act(() => t.dispatch({ type: 'redo' }))
+    expect(t.notes()).toEqual(['first words', 'second'])
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
+  })
+
+  it('stays in the field when a new revision comes in', () => {
+    const t = editing()
+    const board = refundBoard()
+    act(() =>
+      t.dispatch({
+        type: 'boardOpened',
+        board: { ...board, revision: board.revision + 1 },
+        warnings: [],
+        previous: board,
+        now,
+      }),
+    )
+    expect(t.notes()).toEqual(['first words'])
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
+  })
+
+  it('is in Review when a new revision takes away the part of its note', () => {
+    const t = sidebar()
+    act(() =>
+      t.dispatch({
+        type: 'select',
+        selection: { type: 'component', id: part },
+      }),
+    )
+    act(() =>
+      t.dispatch({
+        type: 'noteAdded',
+        kind: 'note',
+        text: 'first words',
+        target: { type: 'component', id: part },
+        id: 'note-aaaaaa',
+        now,
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Edit/ }))
+    type('Edit note', 'typed words')
+    act(() =>
+      t.dispatch({
+        type: 'boardOpened',
+        board: withoutPart(),
+        warnings: [],
+        previous: refundBoard(),
+        now,
+      }),
+    )
+    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Drafts' })).getByRole('button', { name: /typed words/ }))
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
+    expect(t.notes()).toEqual(['first words'])
+  })
+
+  it('stays with its own folder when the board opens with the notes of another', () => {
+    const t = editing()
+    const layer = t.state().layer!
+    const theirs = {
+      ...layer,
+      notes: layer.notes.map((n) => ({ ...n, text: 'other folder' })),
+    }
+    act(() => t.dispatch({ type: 'placeChanged', place: '/other' }))
+    act(() =>
+      t.dispatch({
+        type: 'boardOpened',
+        board: refundBoard(),
+        layer: theirs,
+        warnings: [],
+        now,
+      }),
+    )
+    expect(t.notes()).toEqual(['other folder'])
+    expect(words()).toEqual(['typed words'])
+  })
+
+  it('keeps a copy of what the note came to say while the draft waited', () => {
+    const t = editing()
+    act(() =>
+      t.dispatch({
+        type: 'select',
+        selection: { type: 'component', id: part },
+      }),
+    )
+    act(() =>
+      t.dispatch({
+        type: 'noteEdited',
+        id: 'note-aaaaaa',
+        text: 'changed meanwhile',
+        now,
+      }),
+    )
+    act(() => t.dispatch({ type: 'select', selection: { type: 'board' } }))
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(t.notes()).toEqual(['typed words'])
+    expect((t.state().toKeep ?? []).map((l) => l.notes.map((n) => n.text))).toEqual([['changed meanwhile']])
+  })
+
+  it('is gone after Cancel', () => {
+    const t = editing()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(words()).toEqual([])
+    expect(t.notes()).toEqual(['first words'])
+  })
+
+  it('leaves no draft when the words are back to what the note says', () => {
+    editing()
+    type('Edit note', 'first words')
+    expect(words()).toEqual([])
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toBeVisible()
+  })
+
+  it('keeps a copy of what another window wrote in the note meanwhile, when it is saved', () => {
+    const t = editing()
+    act(() => {
+      const layer = t.state().layer!
+      t.dispatch({
+        type: 'layerMerged',
+        base: layer,
+        theirs: {
+          ...layer,
+          notes: layer.notes.map((n) => ({ ...n, text: 'THEIRS' })),
+        },
+        merge: mergeLayers,
+      })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(t.notes()).toEqual(['typed words'])
+    expect(words()).toEqual([])
+    expect((t.state().toKeep ?? []).map((l) => l.notes.map((n) => n.text))).toEqual([['THEIRS']])
+  })
+})

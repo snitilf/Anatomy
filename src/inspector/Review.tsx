@@ -1,10 +1,11 @@
 import { clsx } from 'clsx'
 import { ArrowRight } from 'lucide-react'
-import { createElement, useId, useRef, useState } from 'react'
+import { createElement, useId, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
 import type { Action } from '../app/state'
+import { useEditing } from '../app/drafts'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUiApi } from '../app/ui'
 import { useCommands } from '../commands/context'
@@ -18,6 +19,7 @@ import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, reviewGroups, sam
 import { deletedToast } from '../notes/undoToast'
 import { answerFor } from './answers'
 import { Group, SubHead } from './bits'
+import { Drafts } from './Drafts'
 import { itemIcon } from './itemGlyph'
 import { markTitle } from '../layer/markWords'
 import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
@@ -25,6 +27,7 @@ import notes from './notes.module.css'
 import { usePanel } from './panelContext'
 import { spotOf, spotProps } from './spotlight'
 import styles from './view.module.css'
+import { useGoToStep } from './walkthroughStep'
 
 /** The words of the user's item. */
 function itemWords(entry: UserItem): string {
@@ -56,6 +59,8 @@ function ItemRow({
   wrap?: boolean
 }) {
   const { choose } = usePanel()
+  const goToStep = useGoToStep()
+  const step = entry.type === 'note' && entry.item.target.type === 'step' ? entry.item.target : undefined
   const glyph = createElement(itemIcon(entry), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })
   const content = (
     <>
@@ -74,7 +79,7 @@ function ItemRow({
       type="button"
       className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)}
       data-review-item={reviewId}
-      onClick={() => choose(selectionOf(entry))}
+      onClick={() => (step ? goToStep(step, choose) : choose(selectionOf(entry)))}
       {...spotProps(spotOf(selectionOf(entry)))}
     >
       {content}
@@ -147,9 +152,11 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
   const store = useAppStoreApi()
   const ui = useUiApi()
   const { context } = useCommands()
+  const { choose } = usePanel()
+  const goToStep = useGoToStep()
   const titleId = useId()
   const keepRef = useRef<HTMLButtonElement>(null)
-  const [editing, setEditing] = useState(false)
+  const { editing, asked, setEditing } = useEditing(entry.item.id)
   const answer = answerFor(layer, entry.item.id)
   if (!answer) return null
   const editingNote = editing && entry.type === 'note'
@@ -200,17 +207,24 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
   }
 
   function reply() {
-    const selection = selectionOf(entry)
-    dispatch({ type: 'select', selection })
+    if (entry.type === 'note' && entry.item.target.type === 'step') {
+      goToStep(entry.item.target, choose)
+      // At mid width a walkthrough closes the drawer, and the note field is in it.
+      ui.setSidebarOpen(true)
+    } else dispatch({ type: 'select', selection: selectionOf(entry) })
     ui.setTab('details')
     // The view of the item comes up first; then the note field on it opens empty, as a question when it follows one up.
-    // The Composer is not mounted while Review is in front, so no words of an earlier draft are in it to keep.
+    // A draft that already waits there keeps its words.
     if (entry.type === 'note') requestAnimationFrame(() => ui.askComposer({ kind: entry.item.kind }))
   }
 
   return (
     <li className={notes.feedItem}>
-      {editingNote ? <NoteEditor note={entry.item} onClose={closeEditor} /> : <ItemRow entry={entry} reviewId={entry.item.id} titleId={titleId} />}
+      {editingNote ? (
+        <NoteEditor note={entry.item} focus={asked} onClose={closeEditor} />
+      ) : (
+        <ItemRow entry={entry} reviewId={entry.item.id} titleId={titleId} />
+      )}
       <AgentAnswer board={board} answer={answer} />
       <TargetState board={board} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
       <div className={notes.feedActions}>
@@ -383,6 +397,7 @@ export function Review() {
   return (
     <div className={styles.view}>
       <p className={styles.summary}>{line}</p>
+      <Drafts board={board} layer={layer} />
       <Answers board={board} layer={layer} />
       <NeedsRelinking board={board} needsRelinking={needsRelinking} />
       {outdated.length > 0 && (

@@ -1,4 +1,6 @@
 import type { Board } from '../board/schema'
+import type { Target } from './model'
+import { currentTargetOf, sameLit } from './steps'
 import { fingerprintBoard, fingerprintComponent, fingerprintRelationship } from './fingerprint'
 
 export interface IdChanges {
@@ -54,7 +56,12 @@ function fieldsThatDiffer<T extends object>(before: T, after: T, names: Partial<
  * The fields of one part, connection, or the board that differ between two revisions, in plain words.
  * Empty when the target is missing from either revision, or nothing differs.
  */
-export function changedFields(prev: Board, next: Board, target: { type: 'board' } | { type: 'component' | 'relationship'; id: string }): string[] {
+export function changedFields(prev: Board, next: Board, target: Target): string[] {
+  // A step keeps what it said when it was written about, so it needs no earlier board.
+  if (target.type === 'step') {
+    const step = currentTargetOf(next, target)
+    return step ? [...(step.caption === target.caption ? [] : ['caption']), ...(sameLit(step.highlight, target.highlight) ? [] : ['highlight'])] : []
+  }
   if (target.type === 'board') return fieldsThatDiffer(prev, next, BOARD_FIELDS)
   if (target.type === 'component') {
     const a = prev.components.find((c) => c.id === target.id)

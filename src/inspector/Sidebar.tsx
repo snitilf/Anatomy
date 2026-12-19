@@ -10,8 +10,10 @@ import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { dockedOpen, SIDEBAR, useUi, useUiApi } from '../app/ui'
 import { useMid } from '../app/useMid'
 import { findItem } from '../layer/edits'
-import type { Layer, Target } from '../layer/model'
+import type { Layer, StepTarget, Target } from '../layer/model'
+import { currentTargetOf } from '../layer/steps'
 import type { Board } from '../board/schema'
+import { useDrafts } from '../app/drafts'
 import { reviewCounts } from '../notes/review'
 import { BundleView } from './BundleView'
 import { ConnectionView } from './ConnectionView'
@@ -22,6 +24,7 @@ import { Composer } from './notes'
 import { Review, ReviewFooter } from './Review'
 import { useSpotlightReset } from './spotlight'
 import styles from './Sidebar.module.css'
+import { usePlayingStepTarget } from './walkthroughStep'
 import { MarkView } from './YoursViews'
 
 const selectionKey = (s: Selection | undefined) => (s && s.type !== 'board' ? `${s.type}:${s.id}` : 'board')
@@ -32,15 +35,18 @@ function writingIn(panel: Element | null): boolean {
   return panel !== null && active !== null && panel.contains(active) && active.matches('textarea, input, [contenteditable="true"]')
 }
 
-/** What a note written in the panel is about: the part or connection shown, or the board. A user's own item has its own note field. */
-function composerTarget(board: Board | undefined, layer: Layer | undefined, s: Selection | undefined): Target | undefined {
+/**
+ * What a note written in the panel is about: the part or connection shown, else the walkthrough step on the map, else the
+ * board. A user's own item has its own note field.
+ */
+function composerTarget(board: Board | undefined, layer: Layer | undefined, s: Selection | undefined, step: StepTarget | undefined): Target | undefined {
   if (!board) return undefined
   // A bundle is many connections, so a note has no one to be about.
   if (s?.type === 'bundle') return undefined
   if (s?.type === 'component' && board.components.some((c) => c.id === s.id)) return { type: 'component', id: s.id }
   if (s?.type === 'relationship' && board.relationships.some((r) => r.id === s.id)) return { type: 'relationship', id: s.id }
   if (s && layer && s.type === 'mark' && findItem(layer, s.id)) return undefined
-  return { type: 'board' }
+  return step ?? { type: 'board' }
 }
 
 const KIND_WORD = { board: 'Board', component: 'Part', relationship: 'Connection', mark: 'Mark', bundle: 'Bundle' } as const
@@ -73,7 +79,10 @@ function Body() {
   const tab = useUi((u) => u.tab)
   const { board, layer, changes, selection } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, changes: s.changes, selection: s.selection })))
   const counts = useMemo(() => reviewCounts(board, layer, changes), [board, layer, changes])
-  const reviewing = counts.total > 0 && tab === 'review'
+  // A draft waits in Review too, so the tab is there for one. It asks for no decision, so the badge does not count it.
+  const { drafts } = useDrafts()
+  const hasReview = counts.total > 0 || drafts.length > 0
+  const reviewing = hasReview && tab === 'review'
   const scrollRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const focusNext = useRef(false)
@@ -147,7 +156,11 @@ function Body() {
 
   const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded }), [choose, recentNoteId, noteAdded])
   const content = reviewing ? <Review /> : <Details />
-  const target = composerTarget(board, layer, selection)
+  // A new revision ends the walkthrough. While the user writes on a step, the field stays on that step.
+  const playing = usePlayingStepTarget()
+  const [writingOn, setWritingOn] = useState<StepTarget>()
+  const step = playing ?? (writingOn && board ? currentTargetOf(board, writingOn) : undefined)
+  const target = composerTarget(board, layer, selection, step)
   const canBack = !reviewing && selection !== undefined && selection.type !== 'board'
   const tabOptions: readonly SegmentedOption<'details' | 'review'>[] = useMemo(
     () => [
@@ -174,7 +187,7 @@ function Body() {
             <span className={styles.here}>Board</span>
           )}
         </div>
-        {counts.total > 0 && (
+        {hasReview && (
           <Segmented
             kind="tabs"
             size="sm"
@@ -190,7 +203,17 @@ function Body() {
           {content}
         </div>
       </div>
-      {reviewing ? <ReviewFooter /> : target && <Composer key={`${target.type}:${'id' in target ? target.id : ''}`} target={target} />}
+      {reviewing ? (
+        <ReviewFooter />
+      ) : (
+        target && (
+          <Composer
+            key={`${target.type}:${'id' in target ? target.id : ''}`}
+            target={target}
+            onFocusChange={(focused) => setWritingOn(focused && target.type === 'step' ? target : undefined)}
+          />
+        )
+      )}
       <div className="sr-only" aria-live="polite">
         {announced}
       </div>
