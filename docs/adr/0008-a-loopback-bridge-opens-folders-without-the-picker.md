@@ -1,6 +1,6 @@
 # 0008. A loopback bridge opens folders where the browser has no picker
 
-Status: accepted. Amends 0004 and 0005.
+Status: accepted. Amends 0004 and 0005. Amended by 0016.
 
 ## Context
 

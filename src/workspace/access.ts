@@ -1,5 +1,5 @@
 import { bridgePath, bridgeToken, type BridgeAccess } from './bridge'
-import { browserFolder, isGoneFolder, pickedFolder, withStore, type Folder, type FolderAccess, type GoneFolder } from './folder'
+import { isGoneFolder, withStore, type Folder, type FolderAccess, type GoneFolder } from './folder'
 import { folderName, lostMessage, recentRows } from './recent'
 import { untilReady } from './untilReady'
 
@@ -7,7 +7,7 @@ import { untilReady } from './untilReady'
 export const REFUSED_TICKET = 'That link was used already, or is older than 5 minutes. Run anatomy again.'
 
 /** Said when the folder of a ticket or of the tab cannot be opened, by why the server did not open it. */
-const folderGone = (path: string, why: string) => lostMessage(folderName(path), path, why === 'denied')
+const folderGone = (path: string, why: string) => lostMessage(path, why === 'denied')
 
 /** Where a tab keeps its folder. The storage of a tab belongs to it alone and lives through a reload. */
 const TAB_KEY = 'anatomy:tab-folder'
@@ -97,21 +97,17 @@ async function whenBack<T>(ask: () => Promise<T>): Promise<T> {
   return answers[0] as T
 }
 
-/** The folders of a page with a bridge. `picker` is the folder picker of the browser, where there is one. */
-export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefined): FolderAccess {
+/** The folders of a page with a bridge: what the bridge opens, what the tab keeps, and what the browser lists. */
+export function folderAccess(bridge: BridgeAccess): FolderAccess {
   /** A folder of the bridge that can tell when its path leads nowhere any more. */
-  const withGone = (folder: Folder): Folder => {
-    const { path } = folder
-    if (path === undefined) return folder
-    return {
-      ...folder,
-      async gone() {
-        const found = await bridge.open(path)
-        // A folder that may not be read is there, so it is not gone.
-        return typeof found === 'string' && found !== 'stopped' && found !== 'denied'
-      },
-    }
-  }
+  const withGone = (folder: Folder): Folder => ({
+    ...folder,
+    async gone() {
+      const found = await bridge.open(folder.path)
+      // A folder that may not be read is there, so it is not gone.
+      return typeof found === 'string' && found !== 'stopped' && found !== 'denied'
+    },
+  })
   const open: BridgeAccess['open'] = async (path) => {
     const found = await bridge.open(path)
     return typeof found === 'string' ? found : withGone(found)
@@ -155,19 +151,15 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
     return found ? { folder } : { notice: folderGone(path, folder) }
   }
   return {
-    async pick() {
-      const folder = await (picker ?? bridge).pick()
-      return folder && withGone(folder)
-    },
     async remember(folder) {
       chosen = true
       setTabPath(folder?.path)
-      // A folder of the browser is listed by the picker, which remembers it. The list does not wait for the remembered folder.
-      const listed = folder?.path === undefined ? undefined : withStore((store) => store.rememberRecentFolder({ bridgePath: folder.path }))
+      // The list does not wait for the remembered folder.
+      const listed = folder && withStore((store) => store.rememberRecentFolder({ bridgePath: folder.path }))
       listed?.catch(() => {})
       const work = (async () => {
         try {
-          await (folder?.path === undefined && picker ? picker : bridge).remember(folder)
+          await bridge.remember(folder)
         } finally {
           await listed
         }
@@ -186,7 +178,7 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
       if (tabPath() !== undefined) return undefined
       const remembered = await bridge.recall()
       if (remembered) return isGoneFolder(remembered) ? remembered : withGone(remembered)
-      return (await lostPath()) ?? (await picker?.recall())
+      return lostPath()
     },
     async recent() {
       let items = await withStore((store) => store.getRecentOpened())
@@ -196,17 +188,16 @@ export function folderAccess(bridge: BridgeAccess, picker: FolderAccess | undefi
         await Promise.all(
           typed.map(async ({ entry }) => {
             const found = await open(bridgePath(entry) as string)
-            if (typeof found !== 'string' && found.path !== undefined) await withStore((store) => store.replaceRecentFolder(entry, { bridgePath: found.path }))
+            if (typeof found !== 'string') await withStore((store) => store.replaceRecentFolder(entry, { bridgePath: found.path }))
           }),
         ).catch(() => {})
         items = await withStore((store) => store.getRecentOpened())
       }
       const openedAt = new Map(items.flatMap(({ entry, openedAt }) => (openedAt === undefined ? [] : [[entry, openedAt] as const])))
-      const [handleFolder, keyed] = picker ? [browserFolder, pickedFolder] : []
       const forget = (entry: unknown) => withStore((store) => store.forgetRecentFolder(entry))
       return recentRows(
         items.map((item) => item.entry),
-        { open, handleFolder, keyed, forget, openedAt },
+        { open, forget, openedAt },
       )
     },
     leave() {

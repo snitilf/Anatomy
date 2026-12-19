@@ -1,5 +1,6 @@
 import type { Board } from '../board/schema'
-import type { Layer, Response } from '../layer/model'
+import type { Layer, Response, Target } from '../layer/model'
+import { stepTargetAt } from '../layer/steps'
 import type { PickerItem } from './pickerItems'
 
 /** The agent's latest answer to one of the user's items. Answers are kept in the layer, so a later revision does not lose them. */
@@ -7,11 +8,14 @@ export function answerFor(layer: Pick<Layer, 'answers'> | undefined, id: string)
   return layer?.answers.find((a) => a.id === id)?.response
 }
 
-/** Every target a note can be attached to, as picker rows. */
-export function targetItems(board: Board): PickerItem[] {
+/** Every target a note can be attached to, as picker rows. The steps of the walkthroughs are offered to a note that was on one. */
+export function targetItems(board: Board, { steps = false } = {}): PickerItem[] {
   const names = new Map(board.components.map((c) => [c.id, c.label]))
   return [
     { value: 'board', label: 'The whole board' },
+    ...(steps ? board.scenarios : []).flatMap((s) =>
+      s.steps.map((step, i) => ({ value: `step:${s.id}:${i}`, label: `${s.title}, step ${i + 1}: ${step.caption}`, group: 'Steps' })),
+    ),
     ...board.components.map((c) => ({ value: `component:${c.id}`, label: c.label, group: 'Parts' })),
     ...board.relationships.map((r) => ({
       value: `relationship:${r.id}`,
@@ -19,4 +23,12 @@ export function targetItems(board: Board): PickerItem[] {
       group: 'Connections',
     })),
   ]
+}
+
+/** The target of a picker row. */
+export function pickedTarget(board: Board, value: string): Target | undefined {
+  if (value === 'board') return { type: 'board' }
+  const [type, id = '', step = ''] = value.split(':')
+  if (type === 'step') return stepTargetAt(board, id, Number(step))
+  return { type: type as 'component' | 'relationship', id }
 }

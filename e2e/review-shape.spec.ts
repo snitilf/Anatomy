@@ -9,7 +9,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textLeft } from './geometry.ts'
 import { settleMap, showSidebar, writeStandInFile } from './helpers.ts'
-import { everyState, RELINK_TEXT, seedFolder } from './states.ts'
+import { everyState, fingerprintPart, RELINK_TEXT, seedFolder } from './states.ts'
 
 const DECLINED = 'Note the agent declined'
 const LONG_QUESTION = 'Does the loop stop after a failed tool call?'
@@ -33,7 +33,6 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
   const answers = [...layer.answers, { id: relink.id, response: { respondsTo: 'feedback-state01', status: 'answered', text: RELINK_ANSWER, changed: [] } }]
   await seedFolder(page, text, { ...layer, notes, answers })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   // The sidebar is a panel beside the map, or a drawer over it in a narrow window.
   const sidebar = page.getByTestId('inspector')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
@@ -61,11 +60,11 @@ test('an item whose answer waits is listed once, under Answers, with its outdate
   await expect(sidebar.getByText(RELINK_TEXT, { exact: true })).toHaveCount(1)
   await expect(itemOf(sidebar, RELINK_TEXT)).toContainText('was removed')
   await expect(itemOf(sidebar, RELINK_TEXT).getByRole('button', { name: 'Attach to' })).toBeVisible()
-  // The other groups keep only what is theirs: the outdated note with no answer, and the broken link.
+  // The other groups keep only what is theirs: the outdated note with no answer.
   await expect(sidebar.getByRole('region', { name: 'Possibly outdated' }).locator('li')).toHaveCount(1)
-  await expect(sidebar.getByRole('region', { name: 'Needs relinking' }).locator('li')).toHaveCount(1)
-  // And the Review tab counts each decision once: four answers, one outdated note, one broken link.
-  await expect(sidebar.getByRole('tab', { name: /^Review/ })).toHaveAccessibleName(/Review 6/)
+  await expect(sidebar.getByRole('region', { name: 'Needs relinking' })).toHaveCount(0)
+  // And the Review tab counts each decision once: four answers and one outdated note.
+  await expect(sidebar.getByRole('tab', { name: /^Review/ })).toHaveAccessibleName(/Review 5/)
 })
 
 test('Keep, Dismiss, and Reply are in view on every answer with no hover, at once under reduced motion', async ({ page }) => {
@@ -153,16 +152,6 @@ for (const size of [
     const edge = (await box(outdated)).left
     expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge + 20, `${size.name}: the outdated note's words`)
     expectEdge(await textLeft(outdated.getByText(/changed after you wrote this/)), edge + 20, `${size.name}: the outdated note's state line`)
-
-    // A broken link in Needs relinking has the same two edges: the sky glyph of its kind on A, its words one lead in.
-    const relinking = sidebar.getByRole('region', { name: 'Needs relinking' })
-    const linkRow = relinking.getByRole('button', { name: /^Broken link/ })
-    await expect(linkRow.locator('svg'), `${size.name}: the broken link's kind glyph`).toHaveCount(1)
-    const linkGlyph = await box(linkRow.locator('svg'))
-    const linkEdge = (await box(relinking)).left
-    expectEdge(linkGlyph.left + linkGlyph.width / 2, linkEdge + 6, `${size.name}: the broken link's kind glyph`)
-    expectEdge(await textLeft(linkRow.getByText(/^Broken link: /)), linkEdge + 20, `${size.name}: the broken link's words`)
-    expectEdge(await textLeft(relinking.getByText(/was removed/).last()), linkEdge + 20, `${size.name}: the broken link's state line`)
   })
 }
 
@@ -256,22 +245,30 @@ test('Delete on a note whose part left hands the focus to the card before it', a
 })
 
 /*
- * A revision that removes a part the user linked to, after the agent answered the link, and that changes and adds
- * parts, so the Review shows the answered broken link and what changed.
+ * A revision that removes a part the user wrote on, after the agent answered the note, and that changes and adds
+ * parts, so the Review shows the answered note with no part and what changed.
  */
-const WARMS = 'Warms'
-const linkCard = (sidebar: Locator) =>
+const GONE = 'Should this stay warm?'
+const goneCard = (sidebar: Locator) =>
   answers(sidebar)
     .locator('li')
-    .filter({ has: sidebar.page().locator('[data-review-item="link-state02"]') })
+    .filter({ has: sidebar.page().locator('[data-review-item="note-gone0001"]') })
 async function openRevisedReview(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   const { board, text, layer } = await everyState()
-  const link = { id: 'link-state02', from: 'link-cache', to: 'redirect-handler', label: WARMS, createdAt: '2026-11-14T00:00:00.000Z' }
-  const answered = { id: link.id, response: { respondsTo: 'feedback-state01', status: 'answered', text: 'The cache is out of this revision.', changed: [] } }
-  await seedFolder(page, text, { ...layer, links: [...layer.links, link], answers: [...layer.answers, answered] })
+  const AT = '2026-11-14T00:00:00.000Z'
+  const note = {
+    id: 'note-gone0001',
+    kind: 'note',
+    text: GONE,
+    target: { type: 'component', id: 'link-cache' },
+    targetFingerprint: fingerprintPart(board, 'link-cache'),
+    createdAt: AT,
+    updatedAt: AT,
+  }
+  const answered = { id: note.id, response: { respondsTo: 'feedback-state01', status: 'answered', text: 'The cache is out of this revision.', changed: [] } }
+  await seedFolder(page, text, { ...layer, notes: [...layer.notes, note], answers: [...layer.answers, answered] })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await settleMap(page)
 
@@ -303,44 +300,17 @@ async function openRevisedReview(page: Page) {
   return sidebar
 }
 
-test('an answered link whose part left in this revision names that part, in its words and in its state line', async ({ page }) => {
+test('an answered note whose part left in this revision names that part in its state line', async ({ page }) => {
   const sidebar = await openRevisedReview(page)
-  const card = linkCard(sidebar)
-  await expect(card.locator('[data-review-item]')).toHaveText(`${WARMS}: Cache (not decided) to Redirect handler`)
+  const card = goneCard(sidebar)
+  await expect(card).toContainText(GONE)
   await expect(card).toContainText('Cache (not decided) was removed.')
   await expect(card).not.toContainText('link-cache')
 })
 
-test('a broken link reads the same in Needs relinking as in Answers: its label, a colon, and its two parts on one line', async ({ page }) => {
-  // The words of the answered link fit one line at the width this check was written for, 360 px. The default sidebar is narrower.
-  await page.addInitScript(() => window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 360 })))
+test("Attach to on an answered note whose part left in this revision keeps the focus on the card's Keep", async ({ page }) => {
   const sidebar = await openRevisedReview(page)
-  const answered = linkCard(sidebar).locator('[data-review-item]')
-  await expect(answered).toHaveText(/^Warms: .+ to .+$/)
-  const listed = sidebar.getByRole('region', { name: 'Needs relinking' }).getByRole('button', { name: /^Broken link/ })
-  await expect(listed).toHaveText(/^Broken link: .+ to .+$/)
-  // One line of words in each, the same height as the other.
-  expect((await box(listed.locator('[class*="rowTitle"]'))).height).toBe((await box(answered.locator('[class*="rowTitle"]'))).height)
-})
-
-test('a broken link spotlights the part still on the board, and never fades the lines', async ({ page }) => {
-  const sidebar = await openRevisedReview(page)
-  // What the spotlight writes into the page: the rules of the row under the pointer.
-  const spotlight = () => page.evaluate(() => [...document.head.querySelectorAll('style')].map((el) => el.textContent ?? '').join('\n'))
-  await sidebar
-    .getByRole('region', { name: 'Needs relinking' })
-    .getByRole('button', { name: /^Broken link/ })
-    .hover()
-  expect(await spotlight()).toContain('data-id="web-form"')
-  expect(await spotlight(), 'no line steps back').not.toContain('g[data-ends]:not(')
-  await linkCard(sidebar).locator('[data-review-item]').hover()
-  expect(await spotlight()).toContain('data-id="redirect-handler"')
-  expect(await spotlight(), 'no line steps back').not.toContain('g[data-ends]:not(')
-})
-
-test("Attach to on an answered link whose part left keeps the focus on the card's Keep", async ({ page }) => {
-  const sidebar = await openRevisedReview(page)
-  const card = linkCard(sidebar)
+  const card = goneCard(sidebar)
   await card.getByRole('button', { name: 'Attach to' }).focus()
   await page.keyboard.press('Enter')
   // The list loads on demand: type once its search field has focus.
@@ -351,11 +321,11 @@ test("Attach to on an answered link whose part left keeps the focus on the card'
   await expect(card.getByRole('button', { name: 'Keep' })).toBeFocused()
 })
 
-test('Delete on an answered link whose part left hands the focus to the card before it', async ({ page }) => {
+test('Delete on an answered note whose part left in this revision hands the focus to the card before it', async ({ page }) => {
   const sidebar = await openRevisedReview(page)
-  await linkCard(sidebar).getByRole('button', { name: 'Delete' }).focus()
+  await goneCard(sidebar).getByRole('button', { name: 'Delete' }).focus()
   await page.keyboard.press('Enter')
-  await expect(linkCard(sidebar)).toHaveCount(0)
+  await expect(goneCard(sidebar)).toHaveCount(0)
   await expect(itemOf(sidebar, DECLINED).locator('[data-review-item]')).toBeFocused()
 })
 

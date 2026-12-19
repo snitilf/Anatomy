@@ -300,7 +300,7 @@ test('Search, Send, and Settings keep their left edges when a note is added and 
   expect(await xs()).toEqual(before)
 })
 
-test('the mark stays visible with a board open, opens the Open menu, and Start screen returns with focus on Open folder', async ({ page }) => {
+test('the mark stays visible with a board open, opens the Open menu, and Start screen returns with focus on its first action', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
   const bar = page.getByRole('banner')
@@ -310,9 +310,10 @@ test('the mark stays visible with a board open, opens the Open menu, and Start s
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu).toBeVisible()
   await menu.getByRole('button', { name: 'Start screen' }).click()
-  const openFolder = page.getByRole('button', { name: 'Open folder' })
-  await expect(openFolder).toBeVisible()
-  await expect(openFolder).toBeFocused()
+  // The board is kept in this browser, so its row under Recent is the first thing to do there.
+  const first = page.getByRole('main').getByRole('button', { name: /^Open Refund approval/ })
+  await expect(first).toBeVisible()
+  await expect(first).toBeFocused()
 
   // Also reachable through the command menu from the keyboard.
   await open(page, REFUND)
@@ -320,15 +321,15 @@ test('the mark stays visible with a board open, opens the Open menu, and Start s
   const cmd = page.getByRole('dialog', { name: 'Command menu' })
   await cmd.getByRole('combobox').fill('Start screen')
   await page.keyboard.press('Enter')
-  await expect(openFolder).toBeVisible()
-  await expect(openFolder).toBeFocused()
+  await expect(first).toBeVisible()
+  await expect(first).toBeFocused()
 })
 
 test('heading hierarchy: start screen uses h1, and map uses a visually hidden h1 rather than the name in the bar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await expect(page.getByRole('banner').getByRole('heading')).toHaveCount(0)
-  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Anatomy is running.' })).toBeVisible()
 
   await open(page, REFUND)
   await expect(page.getByRole('navigation', { name: 'Places' }).getByRole('heading')).toHaveCount(0)

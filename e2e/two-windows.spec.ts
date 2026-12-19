@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process'
 import { cp, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BrowserContext, Page, TestInfo } from '@playwright/test'
-import { cardTransform, drag, grabbable, nextFrame, settleMap, viewport } from './helpers.ts'
+import { cardTransform, drag, grabbable, nextFrame, openRemembered, settleMap, viewport } from './helpers.ts'
 import { expect, test } from './test.ts'
 
-// Two windows on one folder on disk. The page takes the folder bridge when the browser has no folder picker.
+// Two windows on one folder on disk, through the bridge of the preview server.
 const FIXTURE = 'e2e/fixtures/url-shortener.board.json'
 /** A window looks at the folder every two seconds, and a slow machine needs longer. */
 const SEEN = { timeout: 15_000 }
@@ -15,20 +15,13 @@ const notes = (page: Page) => panel(page).getByRole('region', { name: 'Notes' })
 const composer = (page: Page) => panel(page).getByRole('textbox', { name: /^Add a (note|question)$/ })
 
 async function windows(context: BrowserContext, testInfo: TestInfo) {
-  await context.addInitScript(() => {
-    delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker
-  })
   const project = testInfo.outputPath('project')
   await mkdir(join(project, '.anatomy'), { recursive: true })
   await cp(FIXTURE, join(project, '.anatomy', 'board.json'))
   const open = async (path?: string) => {
     const page = await context.newPage()
-    await page.goto('/')
-    if (path !== undefined) {
-      await page.getByRole('button', { name: 'Open folder' }).click()
-      await page.getByLabel('Folder path').fill(path)
-      await page.getByLabel('Folder path').press('Enter')
-    }
+    if (path === undefined) await page.goto('/')
+    else await openRemembered(page, path)
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await settleMap(page)
     return page

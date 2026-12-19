@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
+import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, pickConnection } from './helpers.ts'
+import { open, pickConnection, standInFolder } from './helpers.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
 
@@ -46,12 +47,16 @@ for (const width of [1440, 640]) {
       expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
     })
 
-    test('a connection between long-named parts keeps its Move end buttons inside the sidebar, with the full name on hover', async ({ page }) => {
+    test('a connection between long-named parts keeps the names of its ends inside the sidebar, with the full name on hover', async ({ page }) => {
       await open(page, WORST)
       await pickConnection(page, 'approvedActionVersio')
-      const from = page.getByTestId('inspector').getByRole('button', { name: 'From', exact: true })
+      const from = page
+        .getByTestId('inspector')
+        .locator('dt', { hasText: /^From$/ })
+        .locator('+ dd')
+        .getByRole('button')
       await expect(from).toBeVisible()
-      await expect(from).toHaveAttribute('title', /^From: Authentication_/)
+      await expect(from).toHaveAttribute('title', /^Go to Authentication_/)
       expect(await pastRight(page, '[data-testid="inspector"]')).toEqual([])
       // On the map the selected label stays within two lines and a capped width.
       const pill = (await page.locator('[data-label][data-selected]').boundingBox())!
@@ -73,22 +78,6 @@ for (const width of [1440, 640]) {
   })
 }
 
-test('a sticky with more words than fit fades at the bottom, and a short one does not', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'e2e/fixtures/refund-approval.board.json')
-  const map = (await page.locator('.react-flow').boundingBox())!
-  const make = async (text: string, dy: number) => {
-    await page.keyboard.press('s')
-    await page.mouse.click(map.x + map.width - 200, map.y + dy)
-    await page.keyboard.insertText(text)
-    await page.keyboard.press('Escape')
-  }
-  await make('word '.repeat(200), 120)
-  await make('Short', 520)
-  await expect(page.locator('[data-clipped]')).toHaveCount(1)
-  await expect(page.locator('[data-clipped]')).toHaveText(/^word word/)
-})
-
 test('a long note is held to six lines until Show more', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'e2e/fixtures/refund-approval.board.json')
@@ -106,8 +95,7 @@ test('a long note is held to six lines until Show more', async ({ page }) => {
 
 test('with many problems the error panel keeps its count and Dismiss in view while the list scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  await page.getByLabel('Board file').setInputFiles('e2e/fixtures/many-errors.board.json')
+  await standInFolder(page, await readFile('e2e/fixtures/many-errors.board.json', 'utf8'))
   const panel = page.getByRole('alert')
   await expect(panel.getByText(/^\d+ problems$/)).toBeVisible()
   await panel.evaluate((el) => (el.scrollTop = el.scrollHeight))

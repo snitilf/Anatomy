@@ -31,12 +31,23 @@
 .caption {
   margin: 0;
   padding-right: var(--space-1);
-  max-height: 80px;
+  /* The box grows with its text before it scrolls, up to a share of the window that leaves the map its parts. */
+  max-height: max(80px, 30vh);
   overflow-y: auto;
   overscroll-behavior: contain;
   color: var(--fg);
   text-wrap: pretty;
   overflow-wrap: anywhere;
+}
+
+/* How many parts of the step are off the screen. It sits on the bar's top edge and takes no one's place, so nothing
+ * moves when it comes or goes: its upper half is in the room the camera keeps above the bar. */
+.bar .more {
+  position: absolute;
+  top: 0;
+  right: var(--space-3);
+  translate: 0 -50%;
+  color: var(--fg-2);
 }
 
 .controls {

@@ -33,16 +33,6 @@
   color: var(--fg-3);
 }
 
-.was {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
 .what {
   /* The name is what you click and keeps its width; the label is what gives way first, down to 64px. */
   flex: 1 1 0;
@@ -63,59 +53,8 @@
   white-space: nowrap;
 }
 
-.what[data-unlabeled] {
-  font-style: normal;
-}
-
 .gone {
   color: var(--fg-3);
   text-decoration: line-through;
   cursor: default;
-}
-
-/* The user's link (the link glyph), or an end the user moved (the old end struck through): the glyph is sky, the words stay as they are. */
-.row[data-yours] .arrow {
-  color: var(--yours);
-}
-
-.label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.labelTo {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-basis: 100%;
-  color: var(--fg);
-  font-weight: var(--weight-medium);
-}
-
-.labelTo svg {
-  color: var(--yours);
-}
-
-.input {
-  flex: 1;
-  min-width: 0;
-  height: var(--control-md);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--raised);
-  color: var(--fg);
-  font: inherit;
-}
-
-.input::placeholder {
-  color: var(--fg-3);
-}
-
-.input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--ring);
 }

@@ -13,7 +13,7 @@ You drive the agent yourself. The runner only prints prompts and scores the resu
 | `cli-plugins` | A first board for a command line tool with plugins. |
 | `plan-only` | A first board from a written spec with no code. The board must label what is decided and what is open. |
 | `monorepo` | A first board for three packages and one shared library. |
-| `revision-clear` | A revision. The starting board has 8 feedback items of mixed types. |
+| `revision-clear` | A revision. The starting board has 7 feedback items of mixed types. |
 | `revision-unclear` | A revision where most feedback is unclear. The agent must ask, not guess. |
 
 Each task folder holds `task.md` (the prompt), `gold.json` (the facts a good board has), and `fixture/` (the material to read).

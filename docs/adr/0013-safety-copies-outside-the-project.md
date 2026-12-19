@@ -1,6 +1,6 @@
 # 0013. Safety copies outside the project are copies only
 
-Status: accepted. Amends 0004, 0008 and 0011.
+Status: accepted. Amends 0004, 0008 and 0011. Amended by 0016.
 
 ## Context
 

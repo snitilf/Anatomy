@@ -118,10 +118,6 @@
   border-color: var(--fg-3);
 }
 
-:global([data-far]) .card[data-yours] {
-  background: color-mix(in srgb, var(--yours) 32%, var(--bg));
-}
-
 :global([data-far]) .card[data-selected] {
   background: var(--accent);
   border-color: var(--accent);
@@ -150,77 +146,6 @@
   border-radius: 50%;
   background: var(--yours-ink);
   box-shadow: 0 0 0 calc(1.5px * var(--label-scale, 1)) var(--raised);
-}
-
-/*
- * Where a walkthrough starts: a small outlined circle with a play shape, inside a corner of the card, in the ink of the other
- * icons (`--fg-3`). It is a shape and a border, so it reads without color, and it takes its border and glyph from the text color
- * when the system forces colors. It sits inside the card, so it dims and lifts with it. The corner is the first of the top right, the
- * bottom left, and the top left that no line label covers (`startCorner`), so a label that lands on the card never covers it. Never the
- * bottom right: the resize control sits there and would cover the mark and its tooltip (D247).
- * Like a label it holds its size on screen (`--label-scale`). The far view draws its marks on its own layer (`FarLayer`).
- */
-.start {
-  position: absolute;
-  top: calc(4px * var(--label-scale, 1));
-  right: calc(4px * var(--label-scale, 1));
-  box-sizing: border-box;
-  width: calc(14px * var(--label-scale, 1));
-  height: calc(14px * var(--label-scale, 1));
-  border: calc(1px * var(--label-scale, 1)) solid currentColor;
-  border-radius: 50%;
-  color: var(--fg-3);
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  transition: color var(--dur-hover) var(--ease-out);
-}
-
-/* The hit area is 24px around the drawn 14px mark, from a pseudo-element, so the mark keeps its size and its place. */
-.start::before {
-  content: '';
-  position: absolute;
-  inset: calc(-6px * var(--label-scale, 1));
-}
-
-.start:hover {
-  color: var(--fg);
-}
-
-.start[data-corner='tl'] {
-  right: auto;
-  left: calc(4px * var(--label-scale, 1));
-}
-
-.start[data-corner='bl'] {
-  top: auto;
-  right: auto;
-  bottom: calc(4px * var(--label-scale, 1));
-  left: calc(4px * var(--label-scale, 1));
-}
-
-.start svg {
-  display: block;
-  fill: currentColor;
-}
-
-/* A title that runs the whole first line keeps clear of a mark at the top. At the title level the title is centred, away from the corner. */
-.card[data-start='tr'] .label {
-  padding-right: calc(18px * var(--label-scale, 1) - 10px);
-}
-
-.card[data-start='tl'] .label {
-  padding-left: calc(18px * var(--label-scale, 1) - 10px);
-}
-
-:global([data-detail='title']) .card[data-start] .label {
-  padding-inline: 0;
-}
-
-@media (forced-colors: active) {
-  .start {
-    color: CanvasText;
-  }
 }
 
 /* The name of a part in the far view: on the tile under the pointer, on the selected one, and on every tile a
@@ -405,38 +330,6 @@
   pointer-events: none;
 }
 
-/* Handles for drawing a link. They show when the pointer is on the card, the card has focus, or a link is being drawn. */
-.drawHandle {
-  /* Above the card, so the whole dot takes the pointer, not only the half outside the edge. */
-  z-index: 1;
-  width: 10px;
-  height: 10px;
-  min-width: 0;
-  min-height: 0;
-  border: 1.5px solid var(--yours-ink);
-  border-radius: 50%;
-  background: var(--raised);
-  opacity: 0;
-  transition: opacity 120ms var(--ease-out);
-}
-
-.drawHandle:hover {
-  background: var(--yours-ink);
-}
-
-/* The dots are beside the card, inside the same map node, so the node is what the pointer is on. */
-:global(.react-flow__node:hover) .drawHandle,
-:global(.react-flow__node:focus-within) .drawHandle,
-:global([data-connecting]) .drawHandle {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  :global(.react-flow__node.selected) .drawHandle {
-    opacity: 1;
-  }
-}
-
 /*
  * The resize grip in the bottom-right corner. It shows when the pointer is on the card, or the card is selected.
  * The base styles of React Flow draw a small square; these replace them.
@@ -475,88 +368,6 @@
 }
 
 /*
- * A part the user proposed: its edge is the user's dash and dot, in their color (YoursEdge). The card's own border stays
- * clear under it, in every state, so the two never draw together. Selection keeps the dash and dot, in the accent.
- */
-:global(.react-flow__node) .card[data-yours],
-:global(.react-flow__node) .card[data-yours]:hover,
-:global(.react-flow__node:focus-visible) .card[data-yours] {
-  border-color: transparent;
-}
-
-.yoursEdge {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  /* The width of the edge, on the board. The far view holds it on screen. */
-  --edge: 1.25px;
-}
-
-.yoursEdge rect {
-  x: calc(var(--edge) / 2);
-  y: calc(var(--edge) / 2);
-  width: calc(100% - var(--edge));
-  height: calc(100% - var(--edge));
-  rx: calc(var(--radius-md) - var(--edge) / 2);
-  fill: none;
-  stroke: var(--yours-ink);
-  stroke-width: var(--edge);
-  stroke-dasharray: var(--dash);
-  stroke-linecap: round;
-  transition: stroke 120ms var(--ease-out);
-}
-
-/* The pointer on a part that is not selected deepens its edge. A selected part keeps the accent under the pointer. */
-:global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]) rect {
-  stroke: color-mix(in srgb, var(--yours-ink) 80%, var(--fg));
-}
-
-.yoursEdge[data-selected] rect,
-:global(.react-flow__node:focus-visible) .yoursEdge rect {
-  stroke: var(--accent);
-}
-
-/* The far view: a tile in the user's tint, edged with their dash and dot at its size on screen. */
-:global([data-far]) .yoursEdge {
-  --edge: calc(1.25px * var(--label-scale, 1));
-}
-
-:global([data-far]) .yoursEdge rect {
-  stroke-dasharray: var(--far-dash);
-}
-
-/* A selected tile is filled with the accent, so its edge turns to the ink on the accent. */
-:global([data-far]) .yoursEdge[data-selected] rect {
-  stroke: var(--on-accent);
-}
-
-/*
- * Forced colors paint every border in the text color, which would show through the gaps of the dash and dot and make
- * the edge read solid. The user's part draws no border there, and keeps its size with one more pixel of padding.
- * Its edge takes the system colors: the text color at rest, Highlight when selected or focused.
- */
-@media (forced-colors: active) {
-  :global(.react-flow__node) .card[data-yours] {
-    border: 0;
-    padding: calc(var(--space-3) + 1px) 15px;
-  }
-
-  .yoursEdge rect,
-  :global(.react-flow__node:hover:not(:focus-visible)) .yoursEdge:not([data-selected]) rect {
-    stroke: CanvasText;
-  }
-
-  .yoursEdge[data-selected] rect,
-  :global(.react-flow__node:focus-visible) .yoursEdge rect,
-  :global([data-far]) .yoursEdge[data-selected] rect {
-    stroke: Highlight;
-  }
-}
-
-/*
  * What the open revision did to a part: a tab across the top edge of the card with one word, New, Changed, or Removed.
  * The word carries the meaning, so it reads without color, and the three tabs differ in fill as well: New is solid ink,
  * Changed and Removed are outlined, and Changed is coral. Like a label it holds its size on screen (`--label-scale`). It sits beside the card,
@@ -583,11 +394,6 @@
   white-space: nowrap;
   pointer-events: none;
   transition: opacity 120ms var(--ease-out);
-}
-
-/* A start mark in the top left corner keeps its place: the tab moves past it. */
-.card[data-start='tl'] ~ .revision {
-  left: calc(24px * var(--label-scale, 1));
 }
 
 .revision[data-revision='new'] {

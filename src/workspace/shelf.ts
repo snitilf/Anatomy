@@ -1,18 +1,18 @@
+import { StorageError } from './db'
 import {
-  checkCopyRoom,
   checkReadSize,
   checkRemove,
+  copyFile,
+  FILES,
   FileChangedError,
   filePath,
-  isChecked,
   KEPT_DIR,
-  KEPT_IGNORE,
-  makeCopyRoom,
-  mayWrite,
+  type CopyFile,
+  type FileName,
   type FileStamp,
   type FileVersion,
   type Folder,
-  type KeptFiles,
+  type WriteOptions,
 } from './folder'
 
 export interface MemoryFile {
@@ -25,7 +25,6 @@ export interface Shelf {
   get(name: string): MemoryFile | undefined
   set(name: string, text: string): void
   delete(name: string): void
-  names(): string[]
 }
 
 /** The first 32 bits of the fractions of the roots of the first primes, which are the constants of SHA-256. */
@@ -72,27 +71,45 @@ function versionNow(bytes: Uint8Array): FileVersion {
   return Array.from(state, (word) => (word >>> 0).toString(16).padStart(8, '0')).join('') as FileVersion
 }
 
-/** The file half of a stand-in folder, with the rules of a real one. */
-export function shelfFiles(shelf: Shelf, check: () => void = () => {}): Pick<Folder, 'stat' | 'read' | 'write' | 'remove'> {
+/** The file that makes the kept folder ignore itself. Written with the first kept file. No caller can name it. */
+const IGNORE = { file: `${KEPT_DIR}/.gitignore`, text: '*\n' } as const
+/** The version of a file with no bytes. */
+const EMPTY_VERSION = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' as FileVersion
+const refused = (why: string) => new StorageError('folder', 'Anatomy could not write to the folder.', { cause: new Error(why) })
+
+const isCopy = (name: FileName): name is CopyFile => filePath(name).dir === KEPT_DIR && filePath(name).file.startsWith('copy.')
+
+/**
+ * Decides a checked write of a text with the version `next` over a file with the version `found`, null when it is missing.
+ * Throws when the file must not be replaced. False when there is nothing to write: the same kept copy is there already.
+ */
+function mayWrite(name: FileName, next: FileVersion, found: FileVersion | null, { ifVersion }: WriteOptions): boolean {
+  if (name === FILES.board) throw refused('Only the agent writes the board.')
+  if (isCopy(name)) {
+    if (name !== copyFile(next)) throw refused(`${name} is not the name of this text.`)
+    if (found === next) return false
+    // A crash in the middle of the first write leaves the copy empty. Then there is nothing in it to lose.
+    if (found === null || found === EMPTY_VERSION) return true
+    throw refused(`${name} holds another text.`)
+  }
+  if (ifVersion !== undefined && ifVersion !== found) throw new FileChangedError(name, found)
+  return true
+}
+
+/**
+ * The file half of a stand-in folder, with the rules that the server has for a write. `makeRoom` is told of each kept copy before
+ * it is written, and throws when the folder has no room for it. Without it there is no limit.
+ */
+export function shelfFiles(
+  shelf: Shelf,
+  check: () => void = () => {},
+  makeRoom?: (copy: CopyFile) => void,
+): Pick<Folder, 'stat' | 'read' | 'write' | 'remove'> {
   const bytesOf = (f: MemoryFile) => new TextEncoder().encode(f.text)
   const stampOf = (f: MemoryFile): FileStamp => ({ lastModified: f.lastModified, size: bytesOf(f).length })
   const versionAt = (name: string): FileVersion | null => {
     const f = shelf.get(name)
     return f ? versionNow(bytesOf(f)) : null
-  }
-  const prefix = `${KEPT_DIR}/`
-  const keptNames = () => shelf.names().flatMap((n) => (n.startsWith(prefix) ? [n.slice(prefix.length)] : []))
-  const keptFiles: KeptFiles = {
-    open: async (file) => {
-      const f = shelf.get(prefix + file)
-      return f ? { ...stampOf(f), text: async () => f.text } : undefined
-    },
-    remove: async (file) => shelf.delete(prefix + file),
-  }
-  const prepareKept = (name: Parameters<typeof checkCopyRoom>[0]) => {
-    checkCopyRoom(name, keptNames())
-    const ignore = prefix + KEPT_IGNORE.file
-    if (!shelf.get(ignore)?.text) shelf.set(ignore, KEPT_IGNORE.text)
   }
   return {
     async stat(file) {
@@ -116,13 +133,12 @@ export function shelfFiles(shelf: Shelf, check: () => void = () => {}): Pick<Fol
       check()
       const { dir } = filePath(file)
       const version = versionNow(new TextEncoder().encode(text))
-      if (isChecked(file, options)) {
+      // A kept file is checked also when the write names no version.
+      if (options.ifVersion !== undefined || dir === KEPT_DIR) {
         if (!mayWrite(file, version, versionAt(file), options)) return { version }
         if (dir === KEPT_DIR) {
-          // Room is made only for a write that the look lets through. It waits, so the look is made again after it.
-          await makeCopyRoom(file, keptNames(), keptFiles)
-          if (!mayWrite(file, version, versionAt(file), options)) return { version }
-          prepareKept(file)
+          if (isCopy(file)) makeRoom?.(file)
+          if (!shelf.get(IGNORE.file)?.text) shelf.set(IGNORE.file, IGNORE.text)
         }
       }
       shelf.set(file, text)

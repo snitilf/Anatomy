@@ -5,32 +5,23 @@ import { bundleGroups } from '../canvas/bundles'
 import { bundleKey } from '../canvas/bundleWords'
 import { diffBoards } from '../layer/diff'
 import {
-  addLink,
   addMark,
   addNote,
-  addProposal,
   archiveItems,
   confirmNote,
-  deleteLink,
   deleteMark,
   deleteNote,
-  deleteProposal,
-  deleteReconnect,
   dropArchived,
-  editLink,
   editNote,
   findItem,
   keepAnswer,
   moveCards,
-  moveProposals,
   receiveAnswers,
-  reconnect,
   recordSent,
   relinkNote,
   resizeCard,
   restoreArchived,
   updateMark,
-  updateProposal,
 } from '../layer/edits'
 import { revisionSummary, summaryTotal, type RevisionSummary } from '../layer/revisionSummary'
 import { layoutStamp } from '../layer/fingerprint'
@@ -38,17 +29,14 @@ import { KEPT_DIR } from '../workspace/folder'
 import type { mergeLayers } from '../layer/merge'
 import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
 import { share } from '../layer/share'
-import { emptyLayer, type Layer, type Mark, type Note, type Proposal, type Response, type Sent, type Target } from '../layer/model'
+import { emptyLayer, type Layer, type Mark, type Note, type Response, type Sent, type Target } from '../layer/model'
 import { carryOver, emptyHistory, mapSteps, remember, stepBack, stepForward, type History } from './history'
 
 /**
  * What is selected. A bundle is the set of connections between two blocks of the far view. It is keyed by its two ends
  * (`id` is the key of the pair), never by an index, so it holds across layouts and reimports.
  */
-export type Selection =
-  | { type: 'board' }
-  | { type: 'component' | 'relationship' | 'link' | 'mark' | 'proposal'; id: string }
-  | { type: 'bundle'; id: string; a: string; b: string }
+export type Selection = { type: 'board' } | { type: 'component' | 'relationship' | 'mark'; id: string } | { type: 'bundle'; id: string; a: string; b: string }
 
 /** The selection of the bundle between two ends, as `bundleGroups` names them. */
 export const bundleSelection = (a: string, b: string): Selection => ({ type: 'bundle', id: bundleKey(a, b), a, b })
@@ -94,19 +82,8 @@ export interface AppState {
   boardProblem?: BoardProblemNotice
   /** The walkthrough that is playing, and the step it shows. */
   walkthrough?: { id: string; step: number }
-  /** Words typed into the open field of a note and not saved yet, by the ID of the note. */
-  typed?: Readonly<Record<string, Typed>>
-}
-
-/**
- * Words typed into the field of a note. `start` is what the note said when the field opened, and `since` is `merged` then,
- * so words of another window that they replace can go to a copy first.
- */
-export interface Typed {
-  text: string
-  now: Date
-  start: string
-  since: Layer | undefined
+  /** The key of the project folder that is open, or none for the browser. Drafts are kept by it. */
+  place?: string
 }
 
 /** Every change to the user layer. Each one is a single step of undo. */
@@ -116,21 +93,12 @@ export type LayerAction =
   | { type: 'noteDeleted'; id: string }
   | { type: 'noteConfirmed'; id: string; now: Date }
   | { type: 'noteRelinked'; id: string; target: Target; now: Date }
-  | { type: 'linkAdded'; from: string; to: string; label: string; id: string; now: Date }
-  | { type: 'linkEdited'; id: string; change: { from?: string; to?: string; label?: string } }
-  | { type: 'linkDeleted'; id: string }
-  /** One drop or one run of arrow keys. Several cards move together when a drop pushes others aside. Proposed parts move too. */
+  /** One drop or one run of arrow keys. Several cards move together when a drop pushes others aside. */
   | { type: 'cardsMoved'; positions: Readonly<Record<string, Point>> }
-  /** One resize. `positions` holds the cards it pushed aside, so the whole change is one step of undo. */
   | { type: 'cardResized'; id: string; size: Size; positions?: Readonly<Record<string, Point>> }
   | { type: 'markAdded'; mark: Mark }
   | { type: 'markChanged'; id: string; mark: Mark }
   | { type: 'markDeleted'; id: string }
-  | { type: 'proposalAdded'; proposal: Proposal }
-  | { type: 'proposalChanged'; id: string; change: Partial<Omit<Proposal, 'id' | 'createdAt'>> }
-  | { type: 'proposalDeleted'; id: string }
-  | { type: 'reconnected'; relationshipId: string; end: 'from' | 'to'; part: string; id: string; now: Date }
-  | { type: 'reconnectDeleted'; id: string }
   | { type: 'itemsArchived'; answers: readonly { id: string; response: Response }[]; now: Date }
   /** The user keeps an item with its answer: both stay, and the answer leaves the review. */
   | { type: 'answerKept'; id: string }
@@ -175,10 +143,8 @@ export type Action =
   | { type: 'feedbackSent'; sent: Sent }
   | { type: 'undo' }
   | { type: 'redo' }
-  /** The words in the field of a note changed. Without `typed`, the field holds nothing new, or closed. */
-  | { type: 'noteTyped'; id: string; typed?: Typed }
-  /** The typed words of every open note field are saved into their notes, as Save would, before another board opens. */
-  | { type: 'typedSaved' }
+  /** A project folder opened, or, with no place, the browser is where the board is kept again. */
+  | { type: 'placeChanged'; place: string | undefined }
   | { type: 'openFailed'; fileName: string; errors: BoardProblem[]; /** How many problems the list leaves out, when the check knows. */ omitted?: number }
   | { type: 'dismissErrors' }
   /** Takes every notice away, or the one that says this. */
@@ -203,26 +169,15 @@ const EDITS: { [T in LayerAction['type']]: Edit<T> } = {
   noteDeleted: (l, _b, a) => deleteNote(l, a.id),
   noteConfirmed: (l, b, a) => confirmNote(l, b, a.id, a.now),
   noteRelinked: (l, b, a) => relinkNote(l, b, a.id, a.target, a.now),
-  linkAdded: (l, b, a) => addLink(l, b, { from: a.from, to: a.to, label: a.label }, a.now, a.id).layer,
-  linkEdited: (l, b, a) => editLink(l, b, a.id, a.change).layer,
-  linkDeleted: (l, _b, a) => deleteLink(l, a.id),
-  cardsMoved: (l, b, a) => moveProposals(moveCards(l, onBoard(b, a.positions)), a.positions),
+  cardsMoved: (l, b, a) => moveCards(l, onBoard(b, a.positions)),
   cardResized: (l, b, a) => {
-    const part = b.components.some((c) => c.id === a.id)
-    if (!part && !l.proposals.some((p) => p.id === a.id)) return l
-    const sized = part ? resizeCard(l, a.id, a.size) : updateProposal(l, a.id, { width: a.size.width, height: a.size.height })
-    const pushed = a.positions ?? {}
-    return moveProposals(moveCards(sized, onBoard(b, pushed)), pushed)
+    if (!b.components.some((c) => c.id === a.id)) return l
+    return moveCards(resizeCard(l, a.id, a.size), onBoard(b, a.positions ?? {}))
   },
   // A mark is stored in board coordinates, so the first one holds the cards where they are drawn.
   markAdded: (l, b, a) => addMark(holdPlaces(l, b), a.mark),
   markChanged: (l, _b, a) => updateMark(l, a.id, () => a.mark),
   markDeleted: (l, _b, a) => deleteMark(l, a.id),
-  proposalAdded: (l, b, a) => addProposal(holdPlaces(l, b), a.proposal),
-  proposalChanged: (l, _b, a) => updateProposal(l, a.id, a.change),
-  proposalDeleted: (l, _b, a) => deleteProposal(l, a.id),
-  reconnected: (l, b, a) => reconnect(l, b, { relationshipId: a.relationshipId, end: a.end, part: a.part }, a.now, a.id).layer,
-  reconnectDeleted: (l, _b, a) => deleteReconnect(l, a.id),
   itemsArchived: (l, _b, a) => archiveItems(l, a.answers, a.now),
   answerKept: (l, _b, a) => keepAnswer(l, a.id),
   archiveRestored: (l, _b, a) => restoreArchived(l, a.id),
@@ -246,13 +201,11 @@ function selectionExists(board: Board, layer: Layer | undefined, selection: Sele
     case 'component':
       return board.components.some((c) => c.id === selection.id)
     case 'bundle':
-      return bundleGroups(board, layer?.links ?? [], layer?.reconnects ?? [], layer?.proposals ?? []).some((p) => p.a === selection.a && p.b === selection.b)
+      return bundleGroups(board).some((p) => p.a === selection.a && p.b === selection.b)
     case 'relationship':
       return board.relationships.some((r) => r.id === selection.id)
-    case 'link':
     case 'mark':
-    case 'proposal':
-      return layer !== undefined && findItem(layer, selection.id)?.type === selection.type
+      return layer !== undefined && findItem(layer, selection.id)?.type === 'mark'
   }
 }
 
@@ -268,12 +221,8 @@ function withValidSelection(state: AppState): AppState {
  * A selection whose item went away is dropped.
  */
 function afterStep(state: AppState, from: Layer, to: Layer): AppState {
-  const before = new Set([...from.links, ...from.marks, ...from.proposals].map((x) => x.id))
-  const back = [
-    ...to.links.filter((x) => !before.has(x.id)).map((x) => ({ type: 'link' as const, id: x.id })),
-    ...to.marks.filter((x) => !before.has(x.id)).map((x) => ({ type: 'mark' as const, id: x.id })),
-    ...to.proposals.filter((x) => !before.has(x.id)).map((x) => ({ type: 'proposal' as const, id: x.id })),
-  ]
+  const before = new Set(from.marks.map((x) => x.id))
+  const back = to.marks.filter((x) => !before.has(x.id)).map((x) => ({ type: 'mark' as const, id: x.id }))
   const only = back.length === 1 ? back[0] : undefined
   return withValidSelection(only ? { ...state, selection: only } : state)
 }
@@ -333,25 +282,6 @@ function takeRestored(state: AppState, { base, copy, merge, now }: Extract<Actio
   return out
 }
 
-/**
- * `layer` with the typed words of the notes that `pick` names. Words of another window that they replace are kept as a copy, as
- * Save keeps them.
- */
-function typeIn(state: AppState, layer: Layer, pick: (id: string) => boolean): { layer: Layer; toKeep?: readonly Layer[] } {
-  let next = layer
-  let keep = false
-  for (const [id, typed] of Object.entries(state.typed ?? {})) {
-    const note = pick(id) ? next.notes.find((n) => n.id === id) : undefined
-    if (!note || note.text === typed.text) continue
-    if (note.text !== typed.start && state.merged && state.merged !== typed.since) keep = true
-    next = editNote(next, id, typed.text, typed.now)
-  }
-  return keep ? { layer: next, toKeep: [...(state.toKeep ?? []), layer] } : { layer: next }
-}
-
-/** Whether the layer holds a note with this ID. */
-const hasNote = (layer: Layer, id: string) => layer.notes.some((n) => n.id === id)
-
 export function reducer(state: AppState, action: Action): AppState {
   if (isLayerAction(action)) return edit(state, action)
   switch (action.type) {
@@ -362,14 +292,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const keptLayer = sameBoard && state.layer?.boardId === board.id ? state.layer : undefined
       // The agent's answers in this revision go next to the user's items, and adopted items that landed are archived.
       const source = action.layer ?? keptLayer ?? emptyLayer(board.id)
-      let received = receiveAnswers(source, board, action.now ?? new Date())
-      // Typed words belong to the notes on the page, never to the notes of another folder.
-      const ownTyped = !action.layer && keptLayer !== undefined
-      // A note that the revision takes away while its field is open goes with the words typed into it, and so does every note
-      // when the selection goes, because its field closes.
-      const fieldsStay = !state.selection || selectionExists(board, received, state.selection)
-      const typedIn = ownTyped ? typeIn(state, source, (id) => !fieldsStay || !hasNote(received, id)) : { layer: source }
-      if (typedIn.layer !== source) received = receiveAnswers(typedIn.layer, board, action.now ?? new Date())
+      const received = receiveAnswers(source, board, action.now ?? new Date())
       // The changes are measured from the board the reader last marked seen, which the layer keeps across reloads and restarts.
       const reviewed = received.reviewed?.id === board.id ? received.reviewed : undefined
       const was = reviewed ?? (sameBoard ? old : undefined)
@@ -400,12 +323,11 @@ export function reducer(state: AppState, action: Action): AppState {
       const copies = sameBoard ? state.warnings.filter((w) => w.path === '' && w.message.includes(`${KEPT_DIR}/copy.`)) : []
       const next: AppState = { board, layer, warnings: [...action.warnings, ...copies], history }
       if (placed.untidied) next.roomMade = true
+      if (state.place !== undefined) next.place = state.place
       if (state.layer?.boardId === board.id) {
         if (state.toKeep) next.toKeep = state.toKeep
         if (state.merged) next.merged = state.merged
-        if (state.typed && ownTyped) next.typed = state.typed
       }
-      if (typedIn.toKeep) next.toKeep = typedIn.toKeep
       if (was && changes) {
         next.previousBoard = was
         next.changes = changes
@@ -416,40 +338,23 @@ export function reducer(state: AppState, action: Action): AppState {
       return next
     }
     case 'closed':
-      return initialState
+      return state.place === undefined ? initialState : { ...initialState, place: state.place }
+    case 'placeChanged': {
+      if (state.place === action.place) return state
+      const { place: _was, ...rest } = state
+      return action.place === undefined ? rest : { ...rest, place: action.place }
+    }
     case 'feedbackSent':
       return state.layer ? { ...state, layer: recordSent(state.layer, action.sent), history: emptyHistory } : state
     case 'undo':
     case 'redo': {
       if (!state.layer) return state
       const go = (from: Layer) => (action.type === 'undo' ? stepBack(state.history, from) : stepForward(state.history, from))
-      let step = go(state.layer)
+      const step = go(state.layer)
       if (!step) return state
       // A step that cannot be made with the work of another window changes nothing, and leaves nothing to undo or redo.
       if (step.layer === state.layer) return { ...state, history: step.history }
-      // A note that the step takes away while its field is open keeps the typed words in the step that brings it back.
-      const to = step.layer
-      const typedIn = typeIn(state, state.layer, (id) => !hasNote(to, id))
-      if (typedIn.layer !== state.layer) step = go(typedIn.layer) ?? step
-      const next = afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer)
-      return typedIn.toKeep ? { ...next, toKeep: typedIn.toKeep } : next
-    }
-    case 'noteTyped': {
-      const { [action.id]: was, ...others } = state.typed ?? {}
-      if (!action.typed && !was) return state
-      const typed = action.typed ? { ...others, [action.id]: action.typed } : others
-      const { typed: _dropped, ...rest } = state
-      return Object.keys(typed).length > 0 ? { ...rest, typed } : rest
-    }
-    case 'typedSaved': {
-      // Words that are saved are not saved again.
-      const { typed, ...rest } = state
-      const { layer, board } = rest
-      if (!layer || !board || !typed) return state
-      const typedIn = typeIn(state, layer, () => true)
-      if (typedIn.layer === layer) return rest
-      const next = withValidSelection({ ...rest, layer: typedIn.layer, history: remember(state.history, layer) })
-      return typedIn.toKeep ? { ...next, toKeep: typedIn.toKeep } : next
+      return afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer)
     }
     case 'noticeShown': {
       const others = action.also ? state.warnings.filter((w) => w.message !== action.message) : []

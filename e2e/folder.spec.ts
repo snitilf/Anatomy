@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { cardTransform, drag, grabbable, settleMap } from './helpers.ts'
+import { cardTransform, drag, grabbable, openKept, settleMap } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
-// The key src/workspace/testFolder.ts reads. The e2e build stands in a folder kept in localStorage for the folder picker.
+// The key src/workspace/testFolder.ts reads. The e2e build stands in a folder kept in localStorage for a project folder.
 const KEY = 'anatomy:test-folder'
 
 const storedLayer = (page: Page) =>
@@ -23,7 +23,6 @@ test('folder mode: open the repository, move a card, reload, the place is kept, 
     [KEY, board] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.waitForTimeout(400)
   expect(Object.keys((await storedLayer(page))?.positions ?? {})).toEqual([])
@@ -65,7 +64,6 @@ test('Copy prompt says that it also added the agent files to .anatomy', async ({
     if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'shop', files: {}, remembered: false }))
   }, KEY)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   await page.getByRole('main').getByRole('button', { name: 'Copy prompt' }).click()
   await expect(page.locator('[data-sonner-toast]')).toContainText('Prompt copied. Agent files added to .anatomy/.')
   const files = await page.evaluate((key) => Object.keys((JSON.parse(localStorage.getItem(key) ?? '{}') as { files: object }).files), KEY)
@@ -78,7 +76,6 @@ test('Copy prompt says so when the agent files could not be written', async ({ p
     if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ name: 'shop', files: {}, remembered: false }))
   }, KEY)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
   const button = page.getByRole('main').getByRole('button', { name: 'Copy prompt' })
   await expect(button).toBeVisible()
   // The folder refuses every write from here on.
@@ -128,7 +125,6 @@ test.describe('notes are never replaced unseen', () => {
   }
   const open = async (page: Page) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   }
   const inspector = (page: Page) => page.getByTestId('inspector')
@@ -216,29 +212,26 @@ test.describe('notes are never replaced unseen', () => {
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['And one more', 'Another note', 'Words of window two'])
   })
 
-  test('the file of the folder board keeps the notes this browser holds for that board', async ({ page }) => {
+  test('notes this browser holds for the folder board stay apart from the notes of the folder', async ({ page }) => {
     const board = await boardText('first-board', 'First board', 1)
-    const openFile = () =>
-      page.locator('input[type="file"]').setInputFiles({ name: 'first.board.json', mimeType: 'application/json', buffer: Buffer.from(board) })
     const notes = () => inspector(page).getByRole('region', { name: 'Notes' })
-    await page.addInitScript(
-      ([key, value]) => {
-        if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
-      },
-      [KEY, JSON.stringify({ name: 'shop', files: { 'board.json': { text: board, lastModified: 1 } }, remembered: false })] as const,
-    )
-    await page.goto('/')
-    await openFile()
-    await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+    await openKept(page, board)
     await addNote(page, 'In this browser')
     await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
 
-    await page.keyboard.press('ControlOrMeta+o')
+    // The same project is opened as the command opens it.
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [
+      KEY,
+      JSON.stringify({ name: 'shop', files: { 'board.json': { text: board, lastModified: 1 } }, remembered: false }),
+    ] as const)
+    await open(page)
     await expect(page.locator('[data-board-menu]')).toHaveAttribute('aria-description', 'From shop')
+    await expect(notes().getByText('In this browser')).toHaveCount(0)
     await addNote(page, 'In the folder')
     await expect.poll(() => notesIn(page, 'layer.json')).toEqual(['In the folder'])
 
-    await openFile()
+    await page.locator('[data-board-menu]').click()
+    await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Open First board' }).click()
     await expect(notes().getByText('In this browser')).toBeVisible()
     await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
     await page.reload()
@@ -260,10 +253,10 @@ test.describe('notes are never replaced unseen', () => {
     }, KEY)
     await addNote(page, 'Not saved')
     await expect(page.getByRole('alert')).toContainText('Not saved')
-    const openOther = async () =>
-      page
-        .locator('input[type="file"]')
-        .setInputFiles({ name: 'other.board.json', mimeType: 'application/json', buffer: Buffer.from(await boardText('other-board', 'Other board', 1)) })
+    const openOther = async () => {
+      await page.locator('[data-board-menu]').click()
+      await page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: 'Anatomy itself' }).click()
+    }
     await openOther()
     const dialog = page.getByRole('dialog', { name: 'Leave First board without saving?' })
     await expect(dialog).toBeVisible()
@@ -276,7 +269,7 @@ test.describe('notes are never replaced unseen', () => {
     await dialog.getByRole('button', { name: 'Download a copy' }).click()
     expect((await download).suggestedFilename()).toMatch(/^anatomy-first-board-/)
     await dialog.getByRole('button', { name: 'Leave without saving' }).click()
-    await expect(inspector(page).getByRole('heading', { name: 'Other board' })).toBeVisible()
+    await expect(inspector(page).getByRole('heading', { name: /how a board becomes a map/ })).toBeVisible()
     expect(await notesIn(page, 'layer.json')).toEqual(['Saved'])
   })
 })

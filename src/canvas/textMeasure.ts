@@ -132,30 +132,18 @@ function measured(text: string, style: TextStyle): number | undefined {
   return width
 }
 
-let tablesOnly = false
-/** Set while the layout places cards: a label is measured with `ROOM`. */
+/** Set while the layout places cards. */
 let forLayout = false
 
-/** Runs `work` with every width taken from the tables, never from the browser. */
-export function measuringByTable<T>(work: () => T): T {
-  const was = tablesOnly
-  tablesOnly = true
-  try {
-    return work()
-  } finally {
-    tablesOnly = was
-  }
-}
-
 /**
- * Runs `work` with the widths of the layout: the tables, so where the cards go depends on the board alone and not on whether
- * the font has loaded yet, and `ROOM` for a label.
+ * Runs `work` with the widths of the layout: the tables, never the browser, so where the cards go depends on the board alone
+ * and not on whether the font has loaded yet, and `ROOM` for a label.
  */
 export function measuringForLayout<T>(work: () => T): T {
   const was = forLayout
   forLayout = true
   try {
-    return measuringByTable(work)
+    return work()
   } finally {
     forLayout = was
   }
@@ -166,7 +154,7 @@ export function measuringForLayout<T>(work: () => T): T {
  * right too. Without a canvas, or before the font has loaded, the table and the average widths stand in.
  */
 export function textWidth(text: string, style: TextStyle): number {
-  const real = tablesOnly ? undefined : measured(text, style)
+  const real = forLayout ? undefined : measured(text, style)
   if (real !== undefined) return real * SLACK
   let total = 0
   for (const c of text) total += charWidth(c, style)

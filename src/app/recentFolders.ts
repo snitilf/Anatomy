@@ -31,7 +31,7 @@ export function useRecentFolders(access: FolderAccess | undefined) {
         return {
           key,
           name,
-          ...(path === undefined ? {} : { path }),
+          path,
           ...(openedAt === undefined ? {} : { openedAt }),
           gone: known?.gone ?? false,
           unreadable: known?.unreadable ?? false,
@@ -40,13 +40,13 @@ export function useRecentFolders(access: FolderAccess | undefined) {
     )
     await Promise.all(
       list.map(async (entry) => {
-        const [gone, unreadable] = await Promise.all([entry.gone().catch(() => false), entry.unreadable?.().catch(() => false) ?? false])
+        const [gone, unreadable] = await Promise.all([entry.gone().catch(() => false), entry.unreadable().catch(() => false)])
         if (turn === load.current) setRows((before) => before.map((row) => (row.key === entry.key ? { ...row, gone, unreadable } : row)))
       }),
     )
   }, [access])
 
-  /** Starts opening a folder. Call it in the click: a folder of the browser asks for its permission before anything waits. */
+  /** Starts opening a folder. */
   const open = useCallback((key: string): Promise<RecentOpened> | undefined => entries.current.get(key)?.open(), [])
 
   const markGone = useCallback(

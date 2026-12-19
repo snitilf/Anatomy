@@ -24,7 +24,7 @@ export function bundleWidth(count: number): number {
   return Math.min(BUNDLE_MAX_WIDTH, BUNDLE_MIN_WIDTH + 0.5 * Math.log2(Math.max(1, count / 2)))
 }
 
-/** The blocks the bundles join: each group area, each part that has no group, and each proposed part. Solved once per layout. */
+/** The blocks the bundles join: each group area and each part that has no group. Solved once per layout. */
 export function blocksOf(board: Board, rects: Readonly<Record<string, Rect>>): Map<string, Rect> {
   const blocks = new Map<string, Rect>()
   for (const [id, area] of Object.entries(groupAreas(board, rects))) blocks.set(`group:${id}`, area)
@@ -147,11 +147,11 @@ export const ARROW_GAP_PX = 6
  * The bundles whose arrowhead is drawn at this scale of the label (the board pixels one screen pixel takes). Where several
  * bundles arrive at the same side of the same block and their heads would sit closer than `ARROW_GAP_PX` on screen,
  * only the first of each run keeps its head, from the top or left; the others show their line and count without a
- * direction. A bundle that is yours keeps its head. The result is worked out once per layout and per scale, not per frame.
+ * direction. The result is worked out once per layout and per scale, not per frame.
  */
 export function visibleArrows(bundles: readonly Bundle[], pixel: number): Set<string> {
   const gap = ARROW_GAP_PX * pixel
-  const sides = new Map<string, { id: string; along: number; mine: boolean }[]>()
+  const sides = new Map<string, { id: string; along: number }[]>()
   const shown = new Set<string>()
   for (const b of bundles) {
     if (!b.arrow) continue
@@ -159,14 +159,14 @@ export function visibleArrows(bundles: readonly Bundle[], pixel: number): Set<st
     const block = b.ab > 0 ? b.b : b.a
     const key = `${block}:${Math.round(b.arrow.angle / 90) % 4}`
     const list = sides.get(key) ?? []
-    list.push({ id: b.id, along: horizontal ? b.arrow.at.y : b.arrow.at.x, mine: b.mine })
+    list.push({ id: b.id, along: horizontal ? b.arrow.at.y : b.arrow.at.x })
     sides.set(key, list)
   }
   for (const list of sides.values()) {
     list.sort((p, q) => p.along - q.along)
     let last = -Infinity
     for (const item of list) {
-      if (item.mine || item.along - last >= gap) {
+      if (item.along - last >= gap) {
         shown.add(item.id)
         last = item.along
       }

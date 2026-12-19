@@ -1,9 +1,8 @@
 import 'fake-indexeddb/auto'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { otherBoard } from '../test/otherBoard'
-import { openBoardFile } from '../test/openFile'
-import { makeExport, serializeExport } from '../layer/files'
+import type { makeExport } from '../layer/files'
 import { emptyLayer, type Layer } from '../layer/model'
 import { FILES } from '../workspace/folder'
 import {
@@ -61,42 +60,37 @@ describe('a layer file that somebody else writes', () => {
       await waitFor(() => expect(screen.queryByText(/^Not saved/)).toBeNull())
     })
 
-    it.each(['file', 'browser'] as const)(
-      'saves the notes of the %s for a board file that the user picked them for, when the save of the board that the user left fails',
-      async (use) => {
-        const board = JSON.parse(otherBoard) as Parameters<typeof makeExport>[0]
-        const { openStore } = await import('../workspace/db')
-        const store = await openStore()
-        await store.saveBoard(board)
-        await store.saveLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] })
-        store.close()
-        const { folder, dispatch } = await page()
-        const gate = gated()
-        const write = vi.spyOn(folder, 'write').mockImplementation(async () => {
-          await gate.promise
-          throw new Error('disk full')
-        })
-        await addNote('late')
-        await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
-        const file = { ...emptyLayer(board.id), notes: [noteOf('In the file', 'note-bbbbbb')] }
-        act(() => openBoardFile(serializeExport(makeExport(board, file, new Date())), 'other.json'))
-        await leaveAnyway()
-        fireEvent.click(await screen.findByRole('button', { name: `Use ${use} notes and layout` }))
-        await other()
-        const text = use === 'file' ? 'In the file' : 'In this browser'
-        act(() => dispatch({ type: 'noteEdited', id: 'note-bbbbbb', text: `${text}, changed`, now: new Date() }))
-        // The save of the change is due while the one of the board that left still runs.
-        await act(() => new Promise((resolve) => setTimeout(resolve, 500)))
-        const said = notSaved()
-        gate.resolve()
-        await waitFor(() => expect(write.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'rejected' })))
-        await saved()
-        expect(said()).toBe(false)
-        const after = await openStore()
-        expect(((await after.loadBoard(board.id))?.layer as Layer | undefined)?.notes.map((n) => n.text)).toEqual([`${text}, changed`])
-        after.close()
-      },
-    )
+    it('saves the notes of a board saved in this browser, when the save of the board that the user left fails', async () => {
+      const board = JSON.parse(otherBoard) as Parameters<typeof makeExport>[0]
+      const { openStore } = await import('../workspace/db')
+      const store = await openStore()
+      await store.saveBoard(board)
+      await store.saveLayer({ ...emptyLayer(board.id), notes: [noteOf('In this browser', 'note-bbbbbb')] })
+      store.close()
+      const { folder, dispatch } = await page()
+      const gate = gated()
+      const write = vi.spyOn(folder, 'write').mockImplementation(async () => {
+        await gate.promise
+        throw new Error('disk full')
+      })
+      await addNote('late')
+      await waitFor(() => expect(write).toHaveBeenCalledWith(FILES.layer, expect.anything(), expect.anything()))
+      click('Open saved')
+      await leaveAnyway()
+      await other()
+      const text = 'In this browser'
+      act(() => dispatch({ type: 'noteEdited', id: 'note-bbbbbb', text: `${text}, changed`, now: new Date() }))
+      // The save of the change is due while the one of the board that left still runs.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 500)))
+      const said = notSaved()
+      gate.resolve()
+      await waitFor(() => expect(write.mock.settledResults).toContainEqual(expect.objectContaining({ type: 'rejected' })))
+      await saved()
+      expect(said()).toBe(false)
+      const after = await openStore()
+      expect(((await after.loadBoard(board.id))?.layer as Layer | undefined)?.notes.map((n) => n.text)).toEqual([`${text}, changed`])
+      after.close()
+    })
 
     it.each(ways)('opens %s with no question when one more try saves', async (_, go, arrived) => {
       const there = await unsaved()

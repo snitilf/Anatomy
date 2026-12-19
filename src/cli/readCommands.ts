@@ -63,23 +63,19 @@ function named(x: Rec): string {
   return `${id === undefined ? '?' : shown(id, NAME)}${label === undefined ? '' : ` ${shown(label, NAME, true)}`}`
 }
 
-/** What an item points at: `component payment "Payment"`, `board`, `missing old-part`, or `empty space`. */
+/** What an item points at: `component payment "Payment"`, `board`, `missing old-part`, or a step of a walkthrough. */
 function where(x: unknown): string {
   const r = rec(x)
   const type = str(r?.type)
   if (r === undefined || type === undefined) return '?'
   if (type === 'board') return 'board'
-  if (type === 'point') return 'empty space'
   if (type === 'missing') return `missing ${shown(str(r.id) ?? '?', NAME)}`
-  const at = typeof r.at === 'number' ? ` at ${Math.round(r.at * 100) / 100}` : ''
-  return `${shown(type, 20)} ${named(r)}${at}`
-}
-
-/** Just the ID of an end of a connection. */
-function end(x: unknown): string {
-  const r = rec(x)
-  const id = str(r?.id)
-  return r?.type === 'missing' ? `missing ${shown(id ?? '?', NAME)}` : id === undefined ? '?' : shown(id, NAME)
+  if (type === 'step') {
+    const parts = list(r.parts, '')?.trim()
+    const step = typeof r.step === 'number' ? String(r.step) : '?'
+    return `${shown(str(r.id) ?? '?', NAME)} ${quoted(r.walkthrough) ?? '?'}, step ${step}${parts === undefined ? '' : ` (${parts})`} ${quoted(r.caption) ?? ''}`.trim()
+  }
+  return `${shown(type, 20)} ${named(r)}`
 }
 
 /** A list of parts, as `id "Label"` each, with the rest counted. Undefined when it is empty or not a list. */
@@ -94,6 +90,7 @@ function was(x: unknown): string | undefined {
   const s = rec(x)
   if (s === undefined) return undefined
   const text = (k: string) => (str(s[k]) === undefined ? '' : shown(must(str(s[k])), TEXT, true))
+  if (s.type === 'step') return `was ${text('caption')}`
   const parts =
     s.type === 'board'
       ? [text('title'), text('goal')]
@@ -119,32 +116,6 @@ function details(item: Rec, type: string): (string | undefined)[] {
         status === undefined ? undefined : was(item.snapshot),
       ]
     }
-    case 'link':
-      return [`${end(item.from)} > ${end(item.to)}`, quoted(item.label)]
-    case 'reconnect': {
-      const c = rec(item.connection)
-      const was = rec(item.was)
-      const now = rec(item.now)
-      return [
-        c === undefined ? undefined : `${named(c)} ${shown(str(c.kind) ?? '?', 20)}`,
-        `was ${end(was?.from)} > ${end(was?.to)}`,
-        `now ${end(now?.from)} > ${end(now?.to)}`,
-      ]
-    }
-    case 'new-part': {
-      const links = Array.isArray(item.links) ? item.links.map((l) => str(rec(l)?.id)).filter((id): id is string => id !== undefined) : []
-      return [
-        quoted(item.label),
-        quoted(item.summary),
-        list(item.near, 'near'),
-        links.length === 0
-          ? undefined
-          : `links ${links
-              .slice(0, MAX_REFS)
-              .map((id) => shown(id, NAME))
-              .join(', ')}${links.length > MAX_REFS ? `, ${links.length - MAX_REFS} more` : ''}`,
-      ]
-    }
     case 'shape':
       return [
         str(item.shape) === undefined ? undefined : shown(must(str(item.shape)), 20),
@@ -154,13 +125,9 @@ function details(item: Rec, type: string): (string | undefined)[] {
       ]
     case 'drawing':
       return [note, list(item.encloses, 'encloses'), list(item.touches, 'touches')]
-    case 'arrow':
-      return [`from ${where(item.from)}`, `to ${where(item.to)}`, note]
-    case 'text':
-    case 'sticky':
-      return [quoted(item.text), note, list(item.on, 'on')]
+    // An item from a feedback file that an earlier version of Anatomy wrote. Its words are still shown.
     default:
-      return []
+      return [quoted(item.text), quoted(item.label), note]
   }
 }
 

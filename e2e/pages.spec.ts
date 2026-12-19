@@ -33,9 +33,9 @@ test.afterAll(async () => {
 
 test('the server serves the subpath only, so a path that assumes the site root is a miss', async ({ request }) => {
   expect((await request.get(`${origin}${SUBPATH}`)).status()).toBe(200)
-  expect((await request.get(`${origin}${SUBPATH}theme.js`)).status()).toBe(200)
+  expect((await request.get(`${origin}${SUBPATH}favicon.svg`)).status()).toBe(200)
   expect((await request.get(`${origin}/`)).status()).toBe(404)
-  expect((await request.get(`${origin}/theme.js`)).status()).toBe(404)
+  expect((await request.get(`${origin}/favicon.svg`)).status()).toBe(404)
 })
 
 test('the built page points at its own files under the subpath', async ({ page }) => {
@@ -98,8 +98,6 @@ for (const example of EXAMPLES) {
   test(`opens ${example.title} under the subpath with no error, no violation, and no request outside it`, async ({ page }) => {
     const seen = watch(page)
     await page.goto(`${origin}${SUBPATH}`)
-    // The theme file in the head loaded from the subpath and set the theme.
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.getByRole('button', { name: example.name }).click()
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('heading', { level: 2, name: example.title })).toBeVisible()

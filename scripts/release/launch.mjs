@@ -13,8 +13,9 @@ import { fileURLToPath } from 'node:url'
 const HOST = '127.0.0.1'
 const DEFAULT_PORT = 4173
 const OLDEST_NODE = 24
-/** The exit code of a server that found its port in use. */
+/** The exit codes of a server that found its port in use, or that the system did not let open it. */
 const PORT_IN_USE = 3
+const PORT_BLOCKED = 4
 /** The time that a new server has to answer. */
 const START_LIMIT_MS = 5000
 /** The time between the first answer of a server and its state file, and between the last of both, is far under this. */
@@ -205,6 +206,9 @@ function launch({ port, homeDir, env }) {
   return launched
 }
 
+const portBlocked = ({ port }) =>
+  `Port ${port} was blocked by the system, so Anatomy could not start. Run anatomy in your own terminal, or allow local ports in your sandbox.`
+
 const anotherAnatomy = ({ port }) =>
   `Another Anatomy is running on port ${port}. Stop it with Ctrl+C in its terminal, or close its tabs and wait 5 minutes. Then run anatomy again.`
 
@@ -248,6 +252,7 @@ async function ensureServer(run) {
     const end = verdict(run, found, waited)
     if (end) throw end
     if (found.free) {
+      if (child?.code === PORT_BLOCKED) throw new Stop(portBlocked(run))
       // A server that found the port in use lost to another one. When that one is gone by now, this one starts again.
       if (child !== undefined && child.code !== undefined && child.code !== PORT_IN_USE) throw new Stop(CANNOT_START)
       if (child !== undefined && waited > START_LIMIT_MS) throw new Stop(CANNOT_START)

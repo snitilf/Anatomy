@@ -146,7 +146,7 @@ test('a folder that is gone when the page starts is said in place of "has no boa
   await rm(gone, { recursive: true, force: true, maxRetries: 5 })
   await page.reload()
   await expect(main(page).getByRole('heading', { level: 1, name: `Anatomy could not find the folder at ${gone}.` })).toBeVisible()
-  await expect(main(page).getByText('If you moved or renamed it, open it again.')).toBeVisible()
+  await expect(main(page).getByText('If you moved or renamed it, run anatomy in it again.')).toBeVisible()
   await expect(main(page).getByText(/has no board yet/)).toHaveCount(0)
 })
 

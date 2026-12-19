@@ -1,5 +1,6 @@
 import type { Board, BoardPart, BoardConnection } from '../board/schema'
 import type { Target } from './model'
+import { currentTargetOf } from './steps'
 
 /** JSON with sorted keys and no undefined values, so equal data gives equal text. */
 function canonical(value: unknown): string {
@@ -61,6 +62,10 @@ export function fingerprintBoard(b: Board): string {
   return cyrb53(canonical({ title: b.title, goal: b.goal, scope: b.scope }))
 }
 
+/** A step is its caption and what it lights. Its place may change. */
+const fingerprintStep = (step: { caption: string; highlight: readonly string[] }) =>
+  cyrb53(canonical({ caption: step.caption, highlight: [...step.highlight].sort() }))
+
 /** The current fingerprint of a target, or undefined when the target is not in the board. */
 export function fingerprintTarget(board: Board, target: Target): string | undefined {
   switch (target.type) {
@@ -73,6 +78,10 @@ export function fingerprintTarget(board: Board, target: Target): string | undefi
     case 'relationship': {
       const r = board.relationships.find((x) => x.id === target.id)
       return r ? fingerprintRelationship(r) : undefined
+    }
+    case 'step': {
+      const step = currentTargetOf(board, target)
+      return step ? fingerprintStep(step) : undefined
     }
   }
 }

@@ -607,10 +607,6 @@
   background: var(--attention);
 }
 
-.yoursMark {
-  color: var(--yours-text);
-}
-
 .planned {
   color: var(--fg-3);
 }

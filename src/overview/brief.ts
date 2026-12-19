@@ -3,7 +3,6 @@ import { ITEM_LABEL } from '../app/labels'
 import { markerTarget, type MarkerTarget } from '../app/markerTarget'
 import type { Selection } from '../app/state'
 import type { Board } from '../board/schema'
-import { endsOf } from '../inspector/flowRows'
 import { shortDate } from '../inspector/names'
 import type { YoursRow as SidebarYoursRow } from '../inspector/yoursRows'
 import type { BoardDiff } from '../layer/diff'
@@ -50,7 +49,6 @@ export interface RowRef {
 
 export interface PartItem extends RowRef {
   id: string
-  type: 'component' | 'proposal'
   label: string
   summary: string
   groupKey: string
@@ -61,8 +59,6 @@ export interface PartItem extends RowRef {
   planned: boolean
   /** Added or changed in the revision under review. */
   changed: boolean
-  /** The user made the part. */
-  isYours: boolean
   /** "3 in, 2 out", for a screen reader. */
   flowText: string
 }
@@ -83,7 +79,6 @@ export interface ConnItem extends RowRef {
   fromId: string
   toId: string
   label: string
-  mine: boolean
   undecided: boolean
   changed: boolean
 }
@@ -262,24 +257,22 @@ export function briefBase(input: BriefInput): BriefBase {
   const changedParts = new Set(reviewing ? [...changes.added.components, ...changes.changed.components] : [])
   const changedLinks = new Set(reviewing ? [...changes.added.relationships, ...changes.changed.relationships] : [])
   const flat = partGroups(board, layer)
-  const hasGroups = flat.some((g) => g.key !== 'other' && g.key !== 'yours')
+  const hasGroups = flat.some((g) => g.key !== 'other')
   const item = new Map<unknown, unknown>()
 
   const part = (r: PartGroup['rows'][number], groupKey: string): PartItem => {
     const made: PartItem = {
       key: `part:${r.id}`,
-      target: { type: r.type, id: r.id },
+      target: { type: 'component', id: r.id },
       id: r.id,
-      type: r.type,
       label: r.label,
       summary: r.summary,
       groupKey,
       open: r.open,
       yours: r.notes,
       ...(r.state ? { yoursState: r.state } : {}),
-      planned: r.type === 'component' && r.source === 'agent-proposal',
+      planned: r.source === 'agent-proposal',
       changed: changedParts.has(r.id),
-      isYours: r.type === 'proposal',
       flowText: partRowFlowText(r),
     }
     item.set(r, made)
@@ -297,11 +290,8 @@ export function briefBase(input: BriefInput): BriefBase {
   })
   const groups = flat.map(groupOf)
 
-  const ends = new Map<string, { from: string; to: string }>([
-    ...board.relationships.map((r) => [r.id, endsOf(layer, r)] as const),
-    ...layer.links.map((l) => [l.id, { from: l.from, to: l.to }] as const),
-  ])
-  const conns = connectionRows(board, layer)
+  const ends = new Map(board.relationships.map((r) => [r.id, r] as const))
+  const conns = connectionRows(board)
   const connections = conns.map((r): ConnItem => {
     const made: ConnItem = {
       key: r.key,
@@ -312,15 +302,14 @@ export function briefBase(input: BriefInput): BriefBase {
       fromId: ends.get(r.id)?.from ?? '',
       toId: ends.get(r.id)?.to ?? '',
       label: r.label,
-      mine: r.mine,
       undecided: r.undecided,
-      changed: !r.mine && changedLinks.has(r.id),
+      changed: changedLinks.has(r.id),
     }
     item.set(r, made)
     return made
   })
 
-  const qs = questionGroups(board, layer)
+  const qs = questionGroups(board)
   const questionItem =
     (g: (typeof qs)[number]) =>
     (r: (typeof qs)[number]['rows'][number]): QuestionItem => {
@@ -365,7 +354,7 @@ export function briefBase(input: BriefInput): BriefBase {
     if (c.toId && c.toId !== c.fromId) at(c.toId).conns.push(c)
   }
   for (const g of questions) for (const q of g.rows) if (q.target.type === 'component') at(q.target.id).questions.push(q)
-  for (const y of yours) if (y.target.type === 'component' || y.target.type === 'proposal') at(y.target.id).yours.push(y)
+  for (const y of yours) if (y.target.type === 'component') at(y.target.id).yours.push(y)
 
   const sum = (blocks: readonly { rows: readonly unknown[] }[]) => blocks.reduce((n, g) => n + g.rows.length, 0)
   const rows = flat.flatMap((g) => g.rows)
@@ -376,7 +365,7 @@ export function briefBase(input: BriefInput): BriefBase {
   return {
     board,
     layer,
-    groups: hasGroups || groups.length < 2 ? groups : mergeUngrouped(groups),
+    groups,
     hasGroups,
     connections,
     questions,
@@ -391,13 +380,6 @@ export function briefBase(input: BriefInput): BriefBase {
     byPart,
     source: { flat, conns, qs, item },
   }
-}
-
-/** No groups on the board: one flow of rows with no head, and the user's new parts after the board's. */
-function mergeUngrouped(groups: GroupBlock[]): GroupBlock[] {
-  const first = groups[0]
-  if (!first) return groups
-  return [{ key: 'other', label: 'All parts', marker: { form: 'ungrouped' }, head: false, rows: groups.flatMap((g) => g.rows) }]
 }
 
 const sum = (blocks: readonly { rows: readonly unknown[] }[]) => blocks.reduce((n, g) => n + g.rows.length, 0)
@@ -420,11 +402,10 @@ export function briefView(base: BriefBase, filter: BriefFilter): BriefView {
   const { item } = base.source
   const mapped = <T>(rows: readonly unknown[]): T[] => rows.map((r) => item.get(r) as T)
   const kept = filterGroups(base.source.flat, plain)
-  let groups: GroupBlock[] = kept.map((g) => {
+  const groups: GroupBlock[] = kept.map((g) => {
     const whole = base.groups.find((x) => x.key === g.key) ?? base.groups[0]
     return { key: g.key, label: g.label, marker: whole?.marker ?? { form: 'ungrouped' }, head: whole?.head ?? true, rows: mapped<PartItem>(g.rows) }
   })
-  if (!base.hasGroups && groups.length > 1) groups = mergeUngrouped(groups)
   const connections = mapped<ConnItem>(filterConnections(base.source.conns, plain, filter.between))
   const questions = filterQuestions(base.source.qs, filter.query).map((g): QuestionBlock => ({
     key: `questions:${g.kind}`,
@@ -467,11 +448,11 @@ export function sectionEntries(base: BriefBase, view: BriefView): SectionEntry[]
   ]
 }
 
-/** The row on the page that an outside selection stands for: a part, or a connection or a link. Anything else stands for no row. */
+/** The row on the page that an outside selection stands for: a part or a connection. Anything else stands for no row. */
 export function rowOfSelection(selection: Selection | undefined): string | null {
   if (!selection) return null
-  if (selection.type === 'component' || selection.type === 'proposal') return `part:${selection.id}`
-  if (selection.type === 'relationship' || selection.type === 'link') return `conn:${selection.id}`
+  if (selection.type === 'component') return `part:${selection.id}`
+  if (selection.type === 'relationship') return `conn:${selection.id}`
   return null
 }
 

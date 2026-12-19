@@ -6,7 +6,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { press } from '../test/press'
 import { AGENT_PROMPT } from './agentPrompts'
-import { commandById } from '../commands/list'
 import { EXAMPLE_OUTLINES } from './exampleOutlines.generated'
 import { EXAMPLES } from './examples'
 import { unpackOutline } from './outline'
@@ -106,45 +105,20 @@ describe('the empty screen', () => {
   })
 })
 
-describe('the start steps and folder support', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  const stepTexts = () => {
+describe('the start steps', () => {
+  it('teaches running anatomy, then Copy prompt, then the agent', () => {
     render(<App />)
-    const steps = within(screen.getByRole('main')).getByTestId('start-steps')
-    return within(steps)
+    const steps = within(within(screen.getByRole('main')).getByTestId('start-steps'))
       .getAllByRole('listitem')
       .map((item) => item.textContent?.replace(/^\d+/, '').trim() ?? '')
-  }
-
-  it('without folder access, never tells the user to pick a folder', () => {
-    vi.stubGlobal('showDirectoryPicker', undefined)
-    const steps = stepTexts()
     expect(steps).toHaveLength(3)
-    for (const step of steps) expect(step).not.toMatch(/folder/i)
-    expect(steps[2]).toMatch(/open that file/i)
-  })
-
-  it('with folder access, teaches Open folder, then Copy prompt, then the agent', () => {
-    vi.stubGlobal('showDirectoryPicker', async () => ({}))
-    const steps = stepTexts()
-    expect(steps).toHaveLength(3)
-    expect(steps[0]).toMatch(/open the project folder/i)
+    expect(steps[0]).toMatch(/run anatomy/i)
+    expect(steps[0]).toMatch(/in the project folder/i)
     expect(steps[1]).toMatch(/copy the prompt/i)
     expect(steps[1]).toMatch(/click copy prompt/i)
     expect(steps[1]).toContain('.anatomy/')
     expect(steps[2]).toMatch(/give it to your agent/i)
     expect(steps[2]).toContain('.anatomy/board.json')
-  })
-
-  it('without folder access, says where the prompt comes from', () => {
-    vi.stubGlobal('showDirectoryPicker', undefined)
-    const steps = stepTexts()
-    expect(steps[0]).toMatch(/copy the prompt/i)
-    expect(steps[0]).toContain(commandById('howto').label)
-    expect(steps[0]).toContain('Settings')
   })
 
   it('names each example card by its title and describes it separately', () => {
@@ -254,7 +228,6 @@ describe('How to make a board matches the start screen', () => {
     })
   })
   afterEach(() => {
-    vi.unstubAllGlobals()
     document.querySelector('meta[name="anatomy-bridge"]')?.remove()
   })
 
@@ -278,34 +251,48 @@ describe('How to make a board matches the start screen', () => {
     }
   }
 
-  it('with folder access, ends where the start screen ends: the project folder opens here', async () => {
-    vi.stubGlobal('showDirectoryPicker', async () => ({}))
-    const { dialog, steps } = await dialogSteps()
+  it('on a page of the local server, ends with the command that opens the map', async () => {
+    const { dialog, steps } = await dialogSteps(true)
     expect(steps).toHaveLength(3)
-    expect(steps[2]).toMatch(/\.anatomy\/board\.json/)
-    expect(steps[2]).toMatch(/open the project folder/i)
-    expect(steps.join(' ')).not.toMatch(/open that file/i)
+    expect(steps[2]).toContain('.anatomy/board.json')
+    expect(steps[2]).toContain('Run anatomy there to open the map.')
+    expect(steps.join(' ')).not.toMatch(/install/i)
     expect(within(dialog).getByRole('textbox', { name: 'Prompt for your agent', hidden: true })).toHaveValue(AGENT_PROMPT)
   })
 
-  it('on a page of the local server, names the command that opens the project in the browser', async () => {
-    vi.stubGlobal('showDirectoryPicker', async () => ({}))
-    const { steps } = await dialogSteps(true)
-    expect(steps[2]).toContain('Open the project folder here, or run anatomy in it on your computer.')
+  it('on the hosted copy, says to install Anatomy first, as the start screen does', async () => {
+    const { steps } = await dialogSteps()
+    expect(steps[2]).toContain('Install Anatomy on your computer, then run anatomy there to open the map.')
+  })
+})
+
+describe('the start screen of a page of the local server', () => {
+  const serve = () => {
+    const meta = document.createElement('meta')
+    meta.name = 'anatomy-bridge'
+    meta.content = 'a'.repeat(64)
+    document.head.append(meta)
+  }
+  afterEach(() => {
+    document.querySelector('meta[name="anatomy-bridge"]')?.remove()
   })
 
-  it('on the hosted copy, names no command, because the hosted copy has no server of its own', async () => {
-    vi.stubGlobal('showDirectoryPicker', async () => ({}))
-    const { steps } = await dialogSteps()
-    expect(steps[2]).toContain('Open the project folder here.')
-    expect(steps[2]).not.toMatch(/anatomy in it/)
+  it('says that Anatomy is running, and copies the command that opens a project here', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    serve()
+    render(<App />)
+    const main = within(screen.getByRole('main'))
+    expect(main.getByRole('heading', { level: 1, name: 'Anatomy is running.' })).toBeInTheDocument()
+    expect(main.getByText('To open your project here, run this again in its folder.')).toBeInTheDocument()
+    fireEvent.click(main.getByRole('button', { name: 'Copy command' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('anatomy'))
   })
 
-  it('without folder access, ends with the file, as the start screen does', async () => {
-    vi.stubGlobal('showDirectoryPicker', undefined)
-    const { steps } = await dialogSteps()
-    expect(steps).toHaveLength(3)
-    expect(steps[2]).toMatch(/open that file here/i)
-    expect(steps.join(' ')).not.toMatch(/folder/i)
+  it('does not say so on the hosted copy', () => {
+    render(<App />)
+    const main = screen.getByRole('main')
+    expect(main.textContent).not.toMatch(/is running/i)
+    expect(within(main).queryByRole('button', { name: 'Copy command' })).not.toBeInTheDocument()
   })
 })

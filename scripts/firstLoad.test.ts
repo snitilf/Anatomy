@@ -187,9 +187,7 @@ describe('the first script', () => {
       'src/canvas/kinds.ts',
       'src/canvas/labelTint.ts',
       'src/canvas/revisionMarkers.ts',
-      'src/canvas/startMarks.ts',
       'src/overview/pageModel.ts',
-      'src/scenarios/starts.ts',
       'src/whiteboard/geometry.ts',
     ]
     const { atStart, elsewhere } = modulesByLoad()

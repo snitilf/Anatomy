@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
 import { Toaster } from 'sonner'
-import { useTheme } from '../theme/theme'
 
 /**
  * How far up from the bottom of the window a toast sits. The map sets `--toast-base`: right above its bottom controls, in the
@@ -19,10 +18,9 @@ const LOOK = {
 
 /**
  * Short confirmations only. Errors and the save status stay on the page, because they must stay until read.
- * Sonner follows the app theme and skips its motion when the system asks for less.
+ * Sonner takes the dark look of the app and skips its motion when the system asks for less.
  */
 export function AppToaster({ id }: { id?: string }) {
-  const theme = useTheme()
   // A toaster in a dialog sits at a fixed height, since the map behind the dialog does not set where it goes.
   const floor = id ? '72px' : FLOOR
   return (
@@ -33,7 +31,7 @@ export function AppToaster({ id }: { id?: string }) {
       {...(id ? {} : { className: 'map-toaster' })}
       offset={{ bottom: floor }}
       mobileOffset={{ bottom: floor }}
-      theme={theme}
+      theme="dark"
       duration={2500}
       visibleToasts={1}
       richColors={false}

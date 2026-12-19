@@ -209,7 +209,6 @@ test('the keys agree with the bar: G O and G M move the lit place, ] moves the s
     ['sidebar', /Show or hide sidebar/],
     ['shortcuts', /Keyboard shortcuts/],
     ['Send', /Send to agent/],
-    ['theme', /Theme: /],
   ] as const) {
     await menu.getByRole('combobox').fill(typed)
     await expect(menu.getByRole('option', { name: option }).first()).toBeVisible()
@@ -234,7 +233,7 @@ for (const how of ['pointer', 'keyboard'] as const) {
     }
     await expect(page.getByRole('menu')).toHaveCount(0)
     release()
-    await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /^Keyboard shortcuts/ })).toBeVisible()
     await expect(settings).toHaveAttribute('aria-expanded', 'true')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
@@ -277,9 +276,6 @@ async function ring(el: Locator) {
 
 test.describe('no dialog shows a focus ring on the field it focuses at open', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker
-    })
     await page.setViewportSize({ width: 1440, height: 900 })
   })
 
@@ -311,28 +307,5 @@ test.describe('no dialog shows a focus ring on the field it focuses at open', ()
         expect(seen, `${d.name} at open: ${seen.tag} ${seen.name}`).toMatchObject({ outline: false, shadow: false })
       })
     }
-  }
-
-  for (const how of ['by pointer', 'by keyboard'] as const) {
-    test(`the folder path, opened ${how}`, async ({ page }) => {
-      await page.goto('/')
-      const opener = page.getByRole('button', { name: 'Open folder' })
-      if (how === 'by pointer') await opener.click()
-      else {
-        await opener.focus()
-        await page.keyboard.press('Enter')
-      }
-      const dialog = page.getByRole('dialog', { name: 'Open folder' })
-      await expect(dialog).toBeVisible()
-      const field = dialog.getByRole('textbox')
-      await expect(field).toBeFocused()
-      const seen = await ring(field)
-      expect(seen, `the path field at open`).toMatchObject({ outline: false, shadow: false })
-      // The keyboard brings the ring back as soon as it moves focus.
-      await page.keyboard.press('Tab')
-      const next = page.locator(':focus')
-      await expect(next).not.toHaveAttribute('name', 'folder-path')
-      expect((await ring(next)).shadow).toBe(true)
-    })
   }
 })

@@ -7,7 +7,7 @@ import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { serializeLayer, type Layer, type Mark } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { FILES, parkedFile, type Folder } from '../workspace/folder'
-import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../workspace/memoryFolder'
+import { createMemoryFolder, memoryFolderAccess, type MemoryFile } from '../test/memoryFolder'
 import { AppStoreContext, createAppStore } from './store'
 import { WorkspaceProvider } from './workspace'
 import { useWorkspace, type WorkspaceApi } from './workspaceContext'
@@ -60,7 +60,7 @@ function desk(files: Record<string, string> = { [FILES.board]: refundRaw }) {
       }
     const folder: Folder = {
       name: 'shop',
-      permission: disk.permission,
+      path: disk.path,
       stat: through(disk.stat),
       read: through(disk.read),
       write: through(disk.write, true),
@@ -83,8 +83,6 @@ function desk(files: Record<string, string> = { [FILES.board]: refundRaw }) {
         </WorkspaceProvider>
       </AppStoreContext.Provider>,
     )
-    await pass(50)
-    act(() => api.openFolder())
     for (let i = 0; i < 100 && !store.getState().layer; i++) await pass(50)
     if (!store.getState().layer) throw new Error('the window did not open the folder')
     const layer = () => store.getState().layer!
@@ -419,7 +417,7 @@ function random(seed: number): () => number {
 }
 
 const textsOf = (layer: Layer | undefined): Set<string> =>
-  new Set([...(layer?.notes ?? []).map((n) => n.text), ...(layer?.marks ?? []).flatMap((m) => ('text' in m && m.text ? [m.text] : []))])
+  new Set([...(layer?.notes ?? []).map((n) => n.text), ...(layer?.marks ?? []).flatMap((m) => m.note ?? [])])
 
 const SEEDS = Number(process.env.TWO_WINDOWS_SEEDS ?? 60)
 const STEPS = 40
@@ -488,9 +486,9 @@ async function play(seed: number) {
     else if (choice === 10) acts(i, { type: 'cardsMoved', positions: { [one([card!, card2!])!.id]: { x: pick(500), y: pick(500) } } })
     else if (choice === 11) {
       const id = `mark-${String(++ids).padStart(6, '0')}`
-      const sticky: Mark = { id, kind: 'sticky', x: 1, y: 2, width: 200, height: 100, text: text(i), createdAt: now.toISOString() }
-      acts(i, { type: 'markAdded', mark: sticky })
-    } else if (choice === 12 && mark?.kind === 'sticky') acts(i, { type: 'markChanged', id: mark.id, mark: { ...mark, text: text(i) } })
+      const circle: Mark = { id, kind: 'ellipse', x: 1, y: 2, width: 200, height: 100, note: text(i), createdAt: now.toISOString() }
+      acts(i, { type: 'markAdded', mark: circle })
+    } else if (choice === 12 && mark) acts(i, { type: 'markChanged', id: mark.id, mark: { ...mark, note: text(i) } })
     else if (choice === 13 && mark) acts(i, { type: 'markDeleted', id: mark.id })
     else if (choice === 14) line.fail = one([undefined, undefined, 'before', 'after'] as const)
     else if (choice === 15 && w.save().kind === 'saved' && !w.store.getState().toKeep && d.file()) {

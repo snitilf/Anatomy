@@ -7,10 +7,8 @@ export type StartSource =
   /** A board saved in this browser. */
   | { kind: 'file'; id: string; notice?: string }
   | { kind: 'folder'; folder: Folder; notice?: string }
-  /** The browser must ask for permission again, in a click. */
-  | { kind: 'reopen'; folder: Folder; notice?: string }
   /** The folder is not there any more. */
-  | { kind: 'gone'; name: string; path?: string; unreadable?: true; notice?: string }
+  | { kind: 'gone'; name: string; path: string; unreadable?: true; notice?: string }
 
 interface StartDeps {
   lastOpened(): Promise<LastOpened | undefined>
@@ -30,16 +28,13 @@ async function lastSource(deps: StartDeps): Promise<StartSource> {
   const remembered = await deps.access?.recall().catch(() => undefined)
   if (!remembered) return { kind: 'none' }
   if (isGoneFolder(remembered)) return remembered
-  // Before the permission: a folder that is gone cannot be allowed, and asking would only hide why it does not open.
-  if (await remembered.gone?.().catch(() => false))
-    return { kind: 'gone', name: remembered.name, ...(remembered.path === undefined ? {} : { path: remembered.path }) }
-  const permission = await remembered.permission(false).catch(() => 'denied' as const)
-  return permission === 'granted' ? { kind: 'folder', folder: remembered } : { kind: 'reopen', folder: remembered }
+  if (await remembered.gone?.().catch(() => false)) return { kind: 'gone', name: remembered.name, path: remembered.path }
+  return { kind: 'folder', folder: remembered }
 }
 
 /**
  * Finds what to open at start: the folder of a launch ticket, else the folder of this tab, else the board or the folder that
- * was open last. Opens nothing and never asks the user.
+ * was open last. Opens nothing.
  */
 export async function startSource(deps: StartDeps): Promise<StartSource> {
   const launched = async () => deps.access?.launched?.().catch(() => undefined)

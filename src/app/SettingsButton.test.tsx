@@ -33,7 +33,7 @@ describe('the Settings button', () => {
     expect(script.loaded()).toBe(false)
     const standIn = button()
     press(standIn)
-    expect(await screen.findByRole('menuitemradio', { name: 'Dark' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: /^Keyboard shortcuts/ })).toBeInTheDocument()
     expect(button()).not.toBe(standIn)
     expect(button()).toHaveAttribute('aria-expanded', 'true')
   })

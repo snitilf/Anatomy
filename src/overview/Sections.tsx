@@ -2,7 +2,6 @@ import { clsx } from 'clsx'
 import { ArrowRight, Check, ChevronDown, CircleHelp, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { GroupMarker } from '../app/GroupMarker'
-import { useAppStore } from '../app/store'
 import { useUiApi } from '../app/ui'
 import { useWatched } from '../app/watched'
 import { WatchedPath } from '../app/WatchBadge'
@@ -253,7 +252,7 @@ export function StartSection({ brief }: { brief: Brief }) {
 
 const renderPart = (r: PartItem, signals: unknown) => (
   <>
-    <LeadBox changed={r.changed} yours={r.isYours} planned={r.planned} />
+    <LeadBox changed={r.changed} planned={r.planned} />
     <ClampText name text={r.label} className={styles.name} />
     <ClampText text={r.summary} className={styles.summary} />
     <span className={styles.signals}>
@@ -338,7 +337,6 @@ function GroupRows({ group, brief, keys }: ListProps & { group: GroupBlock }) {
               keys={keys}
               itemClassName={styles.item}
               className={clsx(styles.row, styles.partRow)}
-              yours={r.isYours}
               extra={brief.base.signals}
               render={renderPart}
             />
@@ -374,7 +372,7 @@ const CONNECTION_LIMIT = 8
 
 const renderConn = (r: ConnItem) => (
   <>
-    <LeadBox changed={r.changed} yours={r.mine} planned={r.undecided} />
+    <LeadBox changed={r.changed} planned={r.undecided} />
     <ClampText name text={r.from} className={styles.name} />
     <span className={styles.to}>
       <span className={styles.arrow}>
@@ -389,7 +387,6 @@ const renderConn = (r: ConnItem) => (
 
 export function ConnectionsSection({ brief, keys }: ListProps) {
   const page = usePage()
-  const layer = useAppStore((s) => s.layer)
   const rows = brief.view.connections
   const { total } = brief.base
   const { shown, filtered } = brief.view
@@ -407,11 +404,8 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
   return (
     <Section id="connections" title="Connections" table="connections" shown={shown.connections} total={total.connections}>
       <div>
-        {between && layer && (
-          <p
-            className={styles.empty}
-            data-between=""
-          >{`Between ${endName(brief.base.board, layer.proposals, between.a)} and ${endName(brief.base.board, layer.proposals, between.b)}.`}</p>
+        {between && (
+          <p className={styles.empty} data-between="">{`Between ${endName(brief.base.board, between.a)} and ${endName(brief.base.board, between.b)}.`}</p>
         )}
         <ul className={styles.rows} {...keys.listProps('Connections')}>
           {(capped && !open && !behind ? rows.slice(0, CONNECTION_LIMIT) : rows).map((r, i) => (
@@ -424,7 +418,6 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
               itemClassName={styles.item}
               className={clsx(styles.row, styles.connRow)}
               fold={capped && !open && i >= CONNECTION_LIMIT ? 'more:connections' : undefined}
-              yours={r.mine}
               render={renderConn}
             />
           ))}

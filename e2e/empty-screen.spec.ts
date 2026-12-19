@@ -11,13 +11,15 @@ const EXAMPLES = [
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
 
 test.describe('the empty screen', () => {
-  test('shows live map previews for every example, three steps, and the open actions', async ({ page }) => {
+  test('shows live map previews for every example, three steps, and how to open a project', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
-    await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Open file' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Anatomy is running.' })).toBeVisible()
+    await expect(page.getByRole('main')).toContainText('To open your project here, run this again in its folder.')
+    // Nothing here opens a folder or a file: the command does.
+    await expect(page.getByRole('button', { name: /^Open (folder|file)$/ })).toHaveCount(0)
+    await expect(page.locator('input[type="file"]')).toHaveCount(0)
 
     for (const example of EXAMPLES) {
       const preview = page.getByTestId(`example-preview-${example.id}`)
@@ -39,12 +41,12 @@ test.describe('the empty screen', () => {
     }
   })
 
-  test('the steps teach Open folder, then Copy prompt, and Settings still has the how-to', async ({ page }) => {
+  test('the steps teach the command, then Copy prompt, and Settings still has the how-to', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
     const steps = page.getByTestId('start-steps').getByRole('listitem')
-    await expect(steps.nth(0)).toContainText('Open the project folder')
+    await expect(steps.nth(0)).toContainText('Run anatomy')
     await expect(steps.nth(1)).toContainText('Click Copy prompt')
     await expect(steps.nth(2)).toContainText('.anatomy/board.json')
     await page.getByRole('button', { name: 'Settings' }).click()
@@ -121,8 +123,7 @@ test.describe('the empty screen', () => {
     test('keeps previews, steps, and buttons inside the viewport without horizontal scroll', async ({ page }) => {
       await page.goto('/')
 
-      await expect(page.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Open file' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Anatomy is running.' })).toBeVisible()
 
       for (const example of EXAMPLES) {
         const preview = page.getByTestId(`example-preview-${example.id}`)

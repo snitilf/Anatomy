@@ -1,6 +1,6 @@
 /*
- * The ink layer: everything the user drew, in board coordinates, above the cards and the connection labels and below
- * text and sticky notes. The SVG itself takes no pointer; only the wide invisible copy of each line does.
+ * The ink layer: everything the user drew, in board coordinates, above the cards and the connection labels. The SVG
+ * itself takes no pointer; only the wide invisible copy of each line does.
  */
 .ink {
   position: absolute;
@@ -17,30 +17,12 @@
   fill: var(--yours-ink);
 }
 
-.shape,
-.arrow {
+.shape {
   fill: none;
   stroke: var(--yours-ink);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.head {
-  fill: none;
-  stroke: var(--yours-ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.headSelected {
-  composes: head;
-  stroke: var(--accent);
-}
-
-.mark[data-selected] .arrow {
-  stroke: var(--accent);
 }
 
 .hit {
@@ -60,8 +42,7 @@
   outline: none;
 }
 
-.mark:focus-visible .shape,
-.mark:focus-visible .arrow {
+.mark:focus-visible .shape {
   stroke: var(--accent);
 }
 
@@ -78,7 +59,7 @@
   pointer-events: none;
 }
 
-/* The two ends of a selected connection, link, or arrow. Drag one onto another part to move that end. */
+/* The two ends of a selected connection. Drag one onto another part to move that end. */
 .handle {
   fill: var(--raised);
   stroke: var(--accent);
@@ -90,7 +71,7 @@
 .handleHit {
   fill: transparent;
   pointer-events: all;
-  /* The same crosshair as drawing a link: the drag moves an end of a line. */
+  /* A crosshair: the drag moves an end of a line. */
   cursor: crosshair;
   touch-action: none;
 }
@@ -140,11 +121,7 @@
   cursor: crosshair;
 }
 
-.surface[data-tool='text'] {
-  cursor: text;
-}
-
-/* The part, connection, or card an end would attach to if let go now. */
+/* The part an end would attach to if let go now. */
 :global(.react-flow__node[data-drop-target]) {
   border-radius: var(--radius-md);
   outline: 2px solid var(--accent);

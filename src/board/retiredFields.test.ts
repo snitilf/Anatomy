@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { baseBoard, memoryIo } from '../cli/corpus'
 import { runAnatomy } from '../cli/anatomy'
 import { noteStatus } from '../layer/status'
-import { parseOpenedFile } from '../layer/files'
 import { emptyLayer } from '../layer/model'
+import { readLayer } from '../layer/upgrade'
 import type { LooseJson } from '../util/json.ts'
 import { inSchemaOrder } from './shape'
 import { parseBoard } from './validate'
@@ -135,18 +135,14 @@ describe('a board with the old lesson field', () => {
       createdAt: '2026-03-04T05:06:07.000Z',
       updatedAt: '2026-03-04T05:06:07.000Z',
     }
-    const file = {
-      format: 'anatomy-export',
-      schemaVersion: 2,
-      exportedAt: '2026-03-04T05:06:07.000Z',
-      board,
-      layer: { ...emptyLayer('shop'), notes: [note], reviewed: { ...board, revision: 1 } },
-    }
-    const opened = parseOpenedFile(JSON.stringify(file))
-    if (!opened.ok || opened.kind !== 'export') throw new Error(JSON.stringify(opened))
-    expect(opened.layer.notes).toEqual([note])
-    expect(noteStatus(opened.board, opened.layer.notes[0]!)).toBe('current')
-    expect(opened.layer.reviewed?.revision).toBe(1)
+    // As the browser store keeps them, and as a folder holds them.
+    const opened = parseBoard(JSON.stringify(board))
+    if (!opened.ok) throw new Error(JSON.stringify(opened))
+    const read = readLayer({ ...emptyLayer('shop'), notes: [note], reviewed: { ...board, revision: 1 } }, opened.board)
+    if (!read.ok) throw new Error(JSON.stringify(read))
+    expect(read.layer.notes).toEqual([note])
+    expect(noteStatus(opened.board, read.layer.notes[0]!)).toBe('current')
+    expect(read.layer.reviewed?.revision).toBe(1)
     expect(opened.warnings.map((w) => w.code)).toEqual(['retired-field'])
   })
 })

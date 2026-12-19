@@ -18,6 +18,7 @@ const fresh = (name: string) => join(scratch, `${name}-${counter++}`)
 const HOME_REFUSED = 'This is your home folder, not a project. Go to a project folder first: cd <project>, then run anatomy.'
 const ROOT_REFUSED = 'This is the top of the disk, not a project. Go to a project folder first: cd <project>, then run anatomy.'
 const CANNOT_START = 'Anatomy could not start here. Run anatomy in your own terminal.'
+const BLOCKED = 'Port 1 was blocked by the system, so Anatomy could not start. Run anatomy in your own terminal, or allow local ports in your sandbox.'
 /** A command that is a shell script can stand in for the opener only here. */
 const posixOnly = process.platform !== 'win32'
 
@@ -527,6 +528,13 @@ describe('anatomy', () => {
     const file = fresh('file')
     writeFileSync(file, '')
     expect(await anatomy({ ...(await setup()), home: file }, project(), [])).toEqual({ code: 1, out: '', err: `${CANNOT_START}\n` })
+  })
+
+  // The system keeps the ports under 1024 from a user, so the real server is refused with EACCES here. Windows has no such ports.
+  it.runIf(posixOnly)('says that the system blocked the port, and what to do', async () => {
+    const where = { ...(await setup()), port: 1 }
+    expect(await anatomy(where, project(), [])).toEqual({ code: 1, out: '', err: `${BLOCKED}\n` })
+    expect(readFileSync(join(where.home, 'server.log'), 'utf8')).toContain('EACCES')
   })
 
   it.runIf(posixOnly)('says that it cannot start in a folder that was deleted, and still stops', async () => {

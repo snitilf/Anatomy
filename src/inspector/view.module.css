@@ -93,14 +93,6 @@
   line-clamp: unset;
 }
 
-.head .props {
-  margin-top: var(--space-2);
-}
-
-.watching {
-  margin-top: var(--space-1);
-}
-
 .source {
   display: inline-flex;
   align-items: center;
@@ -157,51 +149,17 @@
   color: var(--fg);
 }
 
-/* A connection end: the end with its button on the first line, and under it the part it left, cut with an ellipsis, never wrapped. */
-.endBlock {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.endRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.wasLine {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-/* The label stays beside the new end, not between the two lines. */
-.prop:has(.wasLine) {
-  align-items: first baseline;
-}
-
-/* A value that can change: a quiet small button that opens a picker, aligned to the value column. */
-.pickerValue {
+/* A part named as a value: a quiet small button that goes to it, aligned to the value column. */
+.partValue {
   min-width: 0;
   max-width: 100%;
-  margin-left: calc(var(--space-2) * -1);
+  /* The button's own padding and transparent border, so its text starts where the other values start. */
+  margin-left: calc((var(--space-2) + 1px) * -1);
   color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
   font-weight: var(--weight-regular);
   justify-content: flex-start;
-}
-
-.pickerChevron {
-  flex: none;
-  color: var(--fg-3);
 }
 
 /* Collapsible sections: a quiet 12px label on edge A, 6px to content, trailing 12px chevron. */
@@ -717,10 +675,6 @@ ul.bleed {
   font-weight: var(--weight-medium);
 }
 
-.outlineGroup[data-yours] .outlineLabel {
-  color: var(--yours-text);
-}
-
 .outlineCount {
   margin-left: auto;
   color: var(--fg-3);
@@ -797,14 +751,4 @@ ul.bleed {
 
 .prop:has(.factValue) dt {
   padding-block: 4px;
-}
-
-/* The icon button after a picker that selects the part it names. */
-.goTo {
-  flex: none;
-  color: var(--fg-3);
-}
-
-.goTo:hover {
-  color: var(--fg);
 }

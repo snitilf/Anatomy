@@ -8,18 +8,6 @@ const STEPS = 60
 /** The stand-in repository folder, as the e2e build writes it (see src/workspace/testFolder.ts). */
 const FOLDER_KEY = 'anatomy:test-folder'
 
-/**
- * Makes the page open in a theme, the way a user's choice in Settings does: the choice is stored, and the system is set to the same theme.
- * With nothing stored the page opens in dark whatever the system is, so a test of the light theme has to choose it.
- * A choice made on the page and kept across a reload is not overwritten.
- */
-export async function chooseTheme(page: Page, theme: 'light' | 'dark') {
-  await page.emulateMedia({ colorScheme: theme })
-  await page.addInitScript((value) => {
-    if (localStorage.getItem('anatomy:theme') === null) localStorage.setItem('anatomy:theme', value)
-  }, theme)
-}
-
 export interface FolderFile {
   revision: number
   components: { id: string; label: string; summary: string; position?: unknown }[]
@@ -28,20 +16,23 @@ export interface FolderFile {
   [key: string]: unknown
 }
 
-/** Opens the stand-in repository folder with `board.json` set to the given board file, the way Open folder does. */
-export async function openStandInFolder(page: Page, file: string): Promise<FolderFile> {
-  const text = await readFile(file, 'utf8')
+/** Loads the page on the stand-in folder with this text as its `board.json`, whatever it holds. */
+export async function standInFolder(page: Page, text: string, name = 'project') {
   await page.addInitScript(
-    ([key, body]) => {
+    ([key, folder, body]) => {
       if (localStorage.getItem(key) === null)
-        localStorage.setItem(key, JSON.stringify({ name: 'project', files: { 'board.json': { text: body, lastModified: 1 } }, remembered: false }))
+        localStorage.setItem(key, JSON.stringify({ name: folder, files: { 'board.json': { text: body, lastModified: 1 } }, remembered: false }))
     },
-    [FOLDER_KEY, text] as const,
+    [FOLDER_KEY, name, text] as const,
   )
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open folder' }).click()
-  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await settleMap(page)
+}
+
+/** Loads the page on the stand-in folder with `board.json` set to the given board file, as the command opens a project. */
+export async function openStandInFolder(page: Page, file: string): Promise<FolderFile> {
+  const text = await readFile(file, 'utf8')
+  await standInFolder(page, text)
+  await restOnMap(page)
   return JSON.parse(text) as FolderFile
 }
 
@@ -88,9 +79,53 @@ export async function openedView(page: Page): Promise<'map' | 'overview'> {
   return opened
 }
 
-export async function open(page: Page, file: string) {
-  await page.goto('/')
-  await page.getByLabel('Board file').setInputFiles(file)
+/** Writes records into the database of the page at an address, then loads it again, as a later visit does. */
+async function visitAgain(page: Page, address: string, records: { store: 'boards' | 'meta'; key: string; value: unknown }[]) {
+  await page.goto(address)
+  // The page makes its database as it starts.
+  await page.waitForFunction(async () => (await indexedDB.databases()).some((db) => db.name === 'anatomy' && db.version === 1))
+  await page.evaluate(async (rows) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('anatomy')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const write = db.transaction(['boards', 'meta'], 'readwrite')
+      for (const { store, key, value } of rows) write.objectStore(store).put(value, key)
+      write.oncomplete = () => resolve()
+      write.onerror = () => reject(write.error)
+    })
+    db.close()
+  }, records)
+  // A query before the page's scripts run puts Playwright's event listeners on the window ahead of the app's, as on a page that a
+  // test has already used. The map hint goes on the first pointer press, and a click on its close button is otherwise read as intercepted.
+  await page.reload({ waitUntil: 'commit' })
+  await page.locator('html').waitFor({ state: 'attached' })
+}
+
+/**
+ * Loads the page with a board that this browser keeps and had open last, with whatever notes it keeps for it. An example is kept
+ * the same way, so this is the page without a project folder.
+ */
+export async function openKept(page: Page, text: string) {
+  const board = JSON.parse(text) as { id: string }
+  await visitAgain(page, '/', [
+    { store: 'boards', key: board.id, value: { board, savedAt: new Date().toISOString() } },
+    { store: 'meta', key: 'lastOpened', value: { mode: 'file', boardId: board.id } },
+  ])
+}
+
+/** Loads a page served with the bridge on a project folder that the browser remembers from its last visit. */
+export async function openRemembered(page: Page, path: string) {
+  await visitAgain(page, '/', [
+    { store: 'meta', key: 'folder', value: { bridgePath: path } },
+    { store: 'meta', key: 'lastOpened', value: { mode: 'folder' } },
+  ])
+}
+
+/** Waits for the board that is opening, goes to the Map tab if another view chose itself, and waits for the map to stand still. */
+async function restOnMap(page: Page) {
   // A board whose view the reader chose before opens on that view, decided at the map's first fit.
   const mapTab = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' })
   const overview = page.getByTestId('overview')
@@ -109,6 +144,11 @@ export async function open(page: Page, file: string) {
   // as the fonts load and the map is built again with its labels measured in them, so wait for the fonts and then for the
   // view to stand still.
   await settleMap(page)
+}
+
+export async function open(page: Page, file: string) {
+  await openKept(page, await readFile(file, 'utf8'))
+  await restOnMap(page)
 }
 
 /**
@@ -266,48 +306,6 @@ export async function pickConnection(page: Page, label: string) {
   await expect(menu).toBeHidden()
 }
 
-export interface Pair {
-  from: { id: string; x: number; y: number }
-  to: { id: string; x: number; y: number }
-}
-
-/** A card with a reachable handle, and a different card whose middle is not covered by anything else. */
-export async function linkPair(page: Page): Promise<Pair> {
-  const pair = await page.evaluate(() => {
-    const map = document.querySelector('.react-flow')?.getBoundingClientRect()
-    if (!map) return undefined
-    const inside = (x: number, y: number) => x > map.left + 20 && x < map.right - 120 && y > map.top + 20 && y < map.bottom - 120
-    const cards = [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')]
-    const middles = cards.flatMap((node) => {
-      const r = node.getBoundingClientRect()
-      const x = r.left + r.width / 2
-      const y = r.top + r.height / 2
-      const hit = document.elementFromPoint(x, y)
-      return inside(x, y) && hit && node.contains(hit) ? [{ node, id: node.dataset.id ?? '', x, y }] : []
-    })
-    for (const from of middles) {
-      // A dot sits half outside its card, so only part of it takes the press. Find a point that does.
-      for (const handle of from.node.querySelectorAll<HTMLElement>('.react-flow__handle.source')) {
-        const h = handle.getBoundingClientRect()
-        for (const fx of [0.15, 0.5, 0.85]) {
-          for (const fy of [0.15, 0.5, 0.85]) {
-            const hx = h.left + h.width * fx
-            const hy = h.top + h.height * fy
-            const top = document.elementFromPoint(hx, hy)
-            const to = middles.find((m) => m.id !== from.id)
-            if (to && inside(hx, hy) && top && handle.contains(top)) {
-              return { from: { id: from.id, x: hx, y: hy }, to: { id: to.id, x: to.x, y: to.y } }
-            }
-          }
-        }
-      }
-    }
-    return undefined
-  })
-  if (!pair) throw new Error('no pair of cards can be linked on this board')
-  return pair
-}
-
 /** Resolves once the element's box and scroll position have stayed the same for a quiet window of frames. */
 export const quiet = (target: Locator, quietMs = 150, capMs = 2000) =>
   target.evaluate(
@@ -424,4 +422,10 @@ export async function settle(page: Page) {
       return idle && still
     })
     .toBe(true)
+}
+
+/** The reader fits the whole board, as during a walkthrough, whose steps never leave the map in the far view. */
+export async function fitBoard(page: Page) {
+  await page.getByRole('button', { name: 'Fit board' }).click()
+  await settleMap(page, 250, 3000)
 }

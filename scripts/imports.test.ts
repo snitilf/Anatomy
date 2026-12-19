@@ -23,7 +23,6 @@ type Folder =
   | 'cli'
   | 'commands'
   | 'examples'
-  | 'export'
   | 'feedback'
   | 'inspector'
   | 'layer'
@@ -35,7 +34,6 @@ type Folder =
   | 'styles'
   | 'test'
   | 'text'
-  | 'theme'
   | 'util'
   | 'whiteboard'
   | 'workspace'
@@ -64,7 +62,7 @@ const MODULES: Record<Folder, Module> = {
   '.': {
     owns: 'The entry: `main.tsx` starts the app, `App.tsx` picks the folder access, and `index.css` loads the tokens.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'styles', 'theme', 'util', 'workspace'],
+    folders: ['app', 'board', 'canvas', 'styles', 'util', 'workspace'],
     packages: ['@fontsource-variable/inter', 'react', 'react-dom'],
   },
   board: {
@@ -137,19 +135,13 @@ const MODULES: Record<Folder, Module> = {
     packages: [],
   },
   styles: {
-    owns: 'Design tokens: colors for both themes, type scale, spacing, radii, and control sizes.',
+    owns: 'Design tokens: colors, type scale, spacing, radii, and control sizes.',
     pure: true,
     folders: [],
     packages: [],
   },
   text: {
     owns: 'Safe renderer for the Markdown subset.',
-    pure: false,
-    folders: [],
-    packages: ['react'],
-  },
-  theme: {
-    owns: 'Theme choice (system, light, dark), stored in `localStorage` and applied as `data-theme` on `<html>`. The script that sets the theme before the first paint is `public/theme.js`, because the Content Security Policy blocks inline scripts.',
     pure: false,
     folders: [],
     packages: ['react'],
@@ -169,7 +161,6 @@ const MODULES: Record<Folder, Module> = {
       'cli',
       'commands',
       'examples',
-      'export',
       'feedback',
       'inspector',
       'layer',
@@ -177,7 +168,6 @@ const MODULES: Record<Folder, Module> = {
       'overview',
       'scenarios',
       'status',
-      'theme',
       'util',
       'whiteboard',
       'workspace',
@@ -185,16 +175,10 @@ const MODULES: Record<Folder, Module> = {
     packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'sonner', 'virtual:anatomy-cli', 'zustand'],
     files: ['docs/authoring-guide.md', 'schema/board.v1.schema.json'],
   },
-  export: {
-    owns: 'The SVG picture of the map.',
-    pure: false,
-    folders: ['app', 'board', 'canvas', 'feedback', 'layer', 'layout', 'whiteboard'],
-    packages: [],
-  },
   commands: {
     owns: 'The one list of commands, their keys, the command menu, and the single key listener.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'inspector', 'layer', 'notes', 'overview', 'theme', 'whiteboard'],
+    folders: ['app', 'board', 'canvas', 'inspector', 'layer', 'notes', 'overview', 'whiteboard'],
     packages: ['cmdk', 'lucide-react', 'react', 'sonner'],
   },
   canvas: {
@@ -204,10 +188,10 @@ const MODULES: Record<Folder, Module> = {
     packages: ['@base-ui/react', '@xyflow/react', 'clsx', 'lucide-react', 'react', 'sonner', 'zustand'],
   },
   whiteboard: {
-    owns: 'The tool bar, the draw surface, the ink layer, text and sticky notes, proposed parts, and the handles that move line ends.',
+    owns: 'The tool bar, the draw surface, and the ink layer.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'layer', 'layout', 'status'],
-    packages: ['@base-ui/react', '@xyflow/react', 'lucide-react', 'perfect-freehand', 'react'],
+    folders: ['app', 'commands', 'layer', 'layout'],
+    packages: ['@xyflow/react', 'perfect-freehand', 'react'],
   },
   inspector: {
     owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the Review tab.",

@@ -191,7 +191,7 @@ describe('the fixture tasks', () => {
       expect(feedback.id).toBe(gold(id).feedbackId)
       expect(parsed.ok && parsed.board.revision).toBe(gold(id).startRevision)
     }
-    expect((JSON.parse(task('revision-clear', 'feedback.json')) as FeedbackFile).items).toHaveLength(8)
+    expect((JSON.parse(task('revision-clear', 'feedback.json')) as FeedbackFile).items).toHaveLength(7)
   })
 
   it('scores the starting board of a revision task as a good map of its gold facts', () => {

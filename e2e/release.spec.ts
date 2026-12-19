@@ -66,8 +66,7 @@ test('the folder holds the build, the server, the command, and the instructions,
 test('the page loads from the folder server, with its own files only', async ({ page }) => {
   const seen = watch(page)
   await page.goto(origin)
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.getByText('Open a project folder to see its anatomy.')).toBeVisible()
+  await expect(page.getByText('Anatomy is running.')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'self'")
   expect(seen.errors).toEqual([])
@@ -106,10 +105,9 @@ test('a built-in example opens from the folder server with no error, no violatio
   expect(seen.requests.filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith(`${origin}/`))).toEqual([])
 })
 
-test('the icon and the theme script come from the folder, not from a site root that the zip does not have', async ({ page, request }) => {
+test('the icon comes from the folder, not from a site root that the zip does not have', async ({ page, request }) => {
   await page.goto(origin)
   const html = await (await request.get(origin)).text()
   expect(html).toContain('href="./favicon.svg"')
-  expect(html).toContain('src="./theme.js"')
-  expect((await request.get(`${origin}/theme.js`)).status()).toBe(200)
+  expect((await request.get(`${origin}/favicon.svg`)).status()).toBe(200)
 })

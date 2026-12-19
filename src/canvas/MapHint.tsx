@@ -26,7 +26,7 @@ function remember() {
 /** The hint sits between the line key and the zoom buttons. A map narrower than this leaves no room between them. */
 const ROOMY_MAP = 600
 
-/** Tells a first-time visitor that cards move and that a card's edge dot draws a link. Gone for good after the first use. */
+/** Tells a first-time visitor that cards move and that the tools below draw. Gone for good after the first use. */
 export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: () => void }) {
   const [open, setOpen] = useState(() => !seen())
   const storeWidth = useStore((s) => s.width)
@@ -65,7 +65,7 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
   if (!open || !roomy) return null
   return (
     <div className={styles.hint} role="note" data-yielding={yielding || undefined} aria-hidden={yielding || undefined}>
-      <span>Drag a card to move it, its edge dot to link. Draw with the tools below.</span>
+      <span>Drag a card to move it. Draw with the tools below.</span>
       <button
         type="button"
         className={styles.close}
