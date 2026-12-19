@@ -206,3 +206,4 @@ Anatomy is released under the [MIT License](LICENSE).
 
 The production dependencies use the MIT, ISC, BSD-3-Clause, and 0BSD licenses.
 The Inter font is under the SIL Open Font License 1.1.
+The build writes their license texts into `dist/THIRD-PARTY-NOTICES.md`, and a release holds that file.

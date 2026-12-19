@@ -28,6 +28,8 @@ rmSync(folder, { recursive: true, force: true })
 mkdirSync(folder, { recursive: true })
 cpSync(dist, join(folder, 'dist'), { recursive: true })
 for (const file of FILES) cpSync(join(root, 'scripts/release', file), join(folder, file))
+// The notices of what the app bundles are in `dist/`, and this is the notice of Anatomy itself.
+cpSync(join(root, 'LICENSE'), join(folder, 'LICENSE'))
 
 // The scope keeps the name apart from every package of the public registry, where this is never published.
 // With no scripts and no dependencies, the install builds nothing and downloads nothing more.

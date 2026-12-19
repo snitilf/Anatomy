@@ -157,7 +157,19 @@ function fakeBuild(parent: string) {
 }
 
 /** Everything in the folder of a release. */
-const FOLDER = ['README-run.txt', 'bridge.mjs', 'copies.mjs', 'dist', 'home.mjs', 'launch.mjs', 'lifecycle.mjs', 'package.json', 'serve.mjs', 'tickets.mjs']
+const FOLDER = [
+  'LICENSE',
+  'README-run.txt',
+  'bridge.mjs',
+  'copies.mjs',
+  'dist',
+  'home.mjs',
+  'launch.mjs',
+  'lifecycle.mjs',
+  'package.json',
+  'serve.mjs',
+  'tickets.mjs',
+]
 
 describe('scripts/package-release.ts', () => {
   const run = (dist: string, out: string) =>

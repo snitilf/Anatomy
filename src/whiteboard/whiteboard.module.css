@@ -59,43 +59,6 @@
   pointer-events: none;
 }
 
-/* The two ends of a selected connection. Drag one onto another part to move that end. */
-.handle {
-  fill: var(--raised);
-  stroke: var(--accent);
-  stroke-width: 1.5px;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
-}
-
-.handleHit {
-  fill: transparent;
-  pointer-events: all;
-  /* A crosshair: the drag moves an end of a line. */
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.handleHit:hover + .handle,
-.handleHit:focus-visible + .handle {
-  fill: var(--accent);
-}
-
-.handleHit:focus {
-  outline: none;
-}
-
-/* While an end is dragged: a straight line from the end that stays to the pointer. */
-.ghost {
-  fill: none;
-  stroke: var(--yours-ink);
-  stroke-width: 1.5px;
-  stroke-dasharray: 4 4;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
-  visibility: hidden;
-}
-
 /* What is drawn while the pointer is down, before it is saved. */
 .preview {
   fill: none;
