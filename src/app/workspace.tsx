@@ -1128,8 +1128,6 @@ export function WorkspaceProvider({
     const store = storeRef.current
     if (!target || !store) return
     const state = appStore.getState()
-    // The drafts of a board go with it.
-    dropDrafts(draftScope(undefined, target.id))
     if (state.board?.id === target.id && sinkRef.current.kind === 'browser') {
       queueRef.current?.cancel()
       markPersisted(undefined)
@@ -1137,7 +1135,11 @@ export function WorkspaceProvider({
     }
     void store
       .deleteBoard(target.id)
-      .then(refreshList)
+      .then(() => {
+        // The drafts of a board go with it, once it is gone.
+        dropDrafts(draftScope(undefined, target.id))
+        return refreshList()
+      })
       .catch((error: unknown) => notice(`The board could not be deleted. ${asStorageError(error).message}`))
   }, [appStore, deleting, dispatch, markPersisted, notice, refreshList])
 

@@ -11,6 +11,8 @@ import { agentFiles, agentReadme, README_MARK } from './agentReadme'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import { openBoardText } from '../test/openText'
 import { boardMenu } from '../test/boardMenu'
+import { press } from '../test/press'
+import { draftScope, readDrafts } from './drafts'
 import { otherBoard } from '../test/otherBoard'
 import {
   MARKED,
@@ -23,6 +25,7 @@ import {
   layerOf,
   opened,
   panel,
+  refund,
   repo,
   resetBrowserStorage,
   stopsAtLayer,
@@ -774,5 +777,25 @@ describe('notes from a safety copy', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(folder.copies.list).not.toHaveBeenCalled()
     expect(screen.queryByText(C1)).toBeNull()
+  })
+})
+
+describe('deleting a board', () => {
+  it('keeps its drafts when the delete fails', async () => {
+    appWithPicker(memoryFolderAccess(undefined))
+    act(() => {
+      openBoardText(refundRaw, 'refund-approval.board.json')
+    })
+    expect(await opened()).toBeInTheDocument()
+    fireEvent.change(panel().getByRole('textbox', { name: 'Add a note' }), { target: { value: 'half a thought' } })
+    const words = () => readDrafts(draftScope(undefined, 'refund-approval')).map((d) => d.text)
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new DOMException('broke', 'UnknownError')
+    })
+    press(boardMenu())
+    fireEvent.click(await screen.findByRole('button', { name: `Delete ${refund.title}` }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete board' }))
+    expect(await screen.findByText(/^The board could not be deleted\./)).toBeInTheDocument()
+    expect(words()).toEqual(['half a thought'])
   })
 })
