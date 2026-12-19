@@ -98,6 +98,11 @@
   cursor: pointer;
 }
 
+/* A step's name is long, so the date and the state go under it. */
+.onStep {
+  flex-basis: 100%;
+}
+
 .on:focus-visible {
   outline: none;
   border-radius: 2px;

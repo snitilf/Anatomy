@@ -67,10 +67,30 @@ function byComponent<T extends z.ZodType>(value: T, max: number) {
     .pipe(z.record(boardId, value).refine((r) => Object.keys(r).length <= max, { message: `must have at most ${max} entries` }))
 }
 
+/**
+ * One step of a walkthrough. A step has no ID on the board, so it is named by what it said when the note was written:
+ * its caption, what it lights, and where it stood. `steps.ts` finds it again in a later revision.
+ */
+const stepTarget = z.strictObject({
+  type: z.literal('step'),
+  /** The walkthrough. */
+  id: boardId,
+  /** Its place in the walkthrough, counted from 0, and how many steps the walkthrough had. */
+  step: z
+    .number()
+    .int()
+    .min(0)
+    .max(BOARD_LIMITS.steps - 1),
+  of: z.number().int().min(1).max(BOARD_LIMITS.steps),
+  caption: text(BOARD_LIMITS.shortText),
+  highlight: z.array(boardId).max(BOARD_LIMITS.highlights),
+})
+
 export const target = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('board') }),
   z.strictObject({ type: z.literal('component'), id: boardId }),
   z.strictObject({ type: z.literal('relationship'), id: boardId }),
+  stepTarget,
 ])
 
 /**
@@ -179,6 +199,7 @@ export const layerSchema = z.object({
 
 export type Layer = z.infer<typeof layerSchema>
 export type Target = z.infer<typeof target>
+export type StepTarget = z.infer<typeof stepTarget>
 export type Note = z.infer<typeof note>
 export type Mark = z.infer<typeof mark>
 export type Response = z.infer<typeof response>

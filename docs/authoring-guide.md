@@ -282,10 +282,14 @@ Every mark is described by what it means on the board, never in pixels.
 The user draws with a pen or a circle to point at things, and says the rest in the `note`.
 A part is `{ "type": "component" }`, and a connection is `{ "type": "relationship" }`.
 `missing` means the user pointed at something that is no longer on the board.
+A note can be on one step of a walkthrough.
+Its `about` is `{ "type": "step" }` with the walkthrough's `id` and title in `walkthrough`, the number of the `step` counted from 1, its `caption`, and the `parts` it lights.
+Answer it about that step, not about the whole board.
+Its `snapshot` holds the caption the user wrote it on.
 
 | `type` | What the user did | Fields |
 | --- | --- | --- |
-| `note`, `question` | Wrote a note or asked a question about the board, a part, or a connection. | `text`, `about`, `snapshot` (the target as the user saw it), and `status` when the target changed or left after they wrote it. |
+| `note`, `question` | Wrote a note or asked a question about the board, a part, a connection, or a walkthrough step. | `text`, `about`, `snapshot` (the target as the user saw it), and `status` when the target changed or left after they wrote it. |
 | `drawing`, `shape` | Drew with the pen, or drew a circle. A circle is a `shape` with `shape` set to `ellipse`. | `note`, what it `encloses`, what it `touches`. |
 
 `withdrawn` lists items the user deleted after an earlier send.

@@ -11,6 +11,7 @@
  "e2e/crowded.spec.ts": 5.38,
  "e2e/csp.spec.ts": 1.97,
  "e2e/detail-levels.spec.ts": 3.35,
+ "e2e/drafts.spec.ts": 2.6,
  "e2e/drag.spec.ts": 4.99,
  "e2e/edges.spec.ts": 3.85,
  "e2e/empty-screen.spec.ts": 4.94,

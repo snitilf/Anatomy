@@ -3,6 +3,9 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { emptyLayer, type Layer } from '../layer/model'
+import { refundBoard } from '../layer/testBoards'
+import { folderKey } from '../workspace/saveLog'
+import { draftScope, readDrafts } from '../workspace/drafts'
 import { FILES, parkedFile } from '../workspace/folder'
 import { createMemoryFolder, memoryFolderAccess } from '../test/memoryFolder'
 import { openBoardText } from '../test/openText'
@@ -559,23 +562,28 @@ describe('a layer file that somebody else writes', () => {
       expect(((await keptHere()) as Layer).notes.map((n) => n.text)).toEqual(['In this browser'])
     })
 
-    it.each(ways.filter(([name]) => name !== 'the same folder'))('saves the words typed in a note before %s opens', async (_, go, arrived) => {
-      const { openStore } = await import('../workspace/db')
-      const store = await openStore()
-      await store.saveBoard(JSON.parse(otherBoard) as Parameters<typeof store.saveBoard>[0])
-      store.close()
-      const there = await page()
-      const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
-      await addNote('first words')
-      await waitFor(() => expect(mine(there.folder)).toEqual(['first words']))
-      const notes = within(panel().getByRole('region', { name: 'Notes' }))
-      fireEvent.click(notes.getByRole('button', { name: /^Edit/ }))
-      fireEvent.change(panel().getByRole('textbox', { name: 'Edit note' }), { target: { value: 'typed words' } })
-      go({ ...there, second } as Parameters<typeof go>[0])
-      await arrived()
-      expect(question()).toBeNull()
-      expect(mine(there.folder)).toEqual(['typed words'])
-    })
+    it.each(ways.filter(([name]) => name !== 'the same folder'))(
+      'keeps the words typed in a note as a draft of its folder before %s opens',
+      async (_, go, arrived) => {
+        const { openStore } = await import('../workspace/db')
+        const store = await openStore()
+        await store.saveBoard(JSON.parse(otherBoard) as Parameters<typeof store.saveBoard>[0])
+        store.close()
+        window.localStorage.clear()
+        const there = await page()
+        const second = createMemoryFolder('second', new Map([[FILES.board, { text: otherBoard, lastModified: 1 }]]))
+        await addNote('first words')
+        await waitFor(() => expect(mine(there.folder)).toEqual(['first words']))
+        const notes = within(panel().getByRole('region', { name: 'Notes' }))
+        fireEvent.click(notes.getByRole('button', { name: /^Edit/ }))
+        fireEvent.change(panel().getByRole('textbox', { name: 'Edit note' }), { target: { value: 'typed words' } })
+        go({ ...there, second } as Parameters<typeof go>[0])
+        await arrived()
+        expect(question()).toBeNull()
+        expect(mine(there.folder)).toEqual(['first words'])
+        expect(readDrafts(draftScope(folderKey(there.folder), refundBoard().id)).map((d) => d.text)).toEqual(['typed words'])
+      },
+    )
 
     it('does not ask when there is no work of the user', async () => {
       const folder = repo()

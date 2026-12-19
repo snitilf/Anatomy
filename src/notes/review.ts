@@ -1,7 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Selection } from '../app/state'
 import type { BoardDiff } from '../layer/diff'
-import { userItemsOf, type ArchiveEntry, type UserItem, type Layer, type Note } from '../layer/model'
+import { userItemsOf, type ArchiveEntry, type UserItem, type Layer, type Note, type Target } from '../layer/model'
 import { summarizeLayer } from '../layer/status'
 import { must } from '../util/must.ts'
 
@@ -13,11 +13,16 @@ export function adoptedNow(board: Board, layer: Layer): ArchiveEntry[] {
   return layer.archive.filter((e) => e.response.status === 'adopted' && e.response.respondsTo === responses.respondsTo && ids.has(e.item.id))
 }
 
+/** What a note's target selects on the map. A step is not something the map selects: it is played. */
+export function selectionOfTarget(target: Target): Selection {
+  return target.type === 'board' || target.type === 'step' ? { type: 'board' } : { type: target.type, id: target.id }
+}
+
 /** Where an item sits, so a press on it selects that on the map. */
 export function selectionOf(entry: UserItem): Selection {
   switch (entry.type) {
     case 'note':
-      return entry.item.target.type === 'board' ? { type: 'board' } : { type: entry.item.target.type, id: entry.item.target.id }
+      return selectionOfTarget(entry.item.target)
     default:
       return { type: entry.type, id: entry.item.id }
   }

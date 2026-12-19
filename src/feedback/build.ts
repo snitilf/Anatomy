@@ -3,11 +3,13 @@ import { computeGeometry, type Geometry } from '../canvas/mapGeometry'
 import { placeCards } from '../layout/cards'
 import { center, contains, inflate, pointAlong, type Point, type Rect } from '../layout/geometry'
 import { fingerprintValue } from '../layer/fingerprint'
-import { userItemsOf, type UserItem, type Layer, type Mark, type Note, type Sent } from '../layer/model'
+import { userItemsOf, type UserItem, type Layer, type Mark, type Note, type Sent, type StepTarget } from '../layer/model'
 import { noteStatus } from '../layer/status'
+import { currentTargetOf, findStep } from '../layer/steps'
+import { focusParts } from '../board/focusParts'
 import type { Scene as MapScene } from '../whiteboard/geometry'
 import { lineWithin } from '../whiteboard/nearLine'
-import type { ConnectionRef, Feedback, FeedbackItem, MissingRef, PartRef, Ref, SkipReason, Snapshot } from './types'
+import type { ConnectionRef, Feedback, FeedbackItem, MissingRef, PartRef, Ref, SkipReason, Snapshot, StepRef } from './types'
 
 export interface FeedbackDraft {
   feedback: Feedback
@@ -204,6 +206,7 @@ function resolveOutline(scene: Scene, path: readonly Point[], closed: boolean): 
 function snapshotOf(board: Board, note: Note): Snapshot | undefined {
   const target = note.target
   if (target.type === 'board') return { type: 'board', title: board.title, goal: board.goal }
+  if (target.type === 'step') return findStep(board, target) === undefined ? undefined : { type: 'step', caption: target.caption }
   if (target.type === 'component') {
     const c = board.components.find((x) => x.id === target.id)
     return c ? { type: 'component', label: c.label, summary: c.summary } : undefined
@@ -227,6 +230,17 @@ function describeMark(scene: Scene, mark: Mark): DrawnItem | SkipReason {
     : { id: mark.id, type: 'shape', shape: mark.kind, ...withNote(mark.note), ...found }
 }
 
+/** The step a note is on, as this revision holds it. A step that is gone is named as it was written about. */
+function stepRef(board: Board, target: StepTarget): StepRef {
+  const step = currentTargetOf(board, target) ?? target
+  const parts = focusParts(board, step.highlight).map((id): StepRef['parts'][number] => {
+    const c = board.components.find((x) => x.id === id)
+    return c ? { type: 'component', id, label: c.label } : { type: 'missing', id }
+  })
+  const walkthrough = board.scenarios.find((s) => s.id === step.id)?.title ?? step.id
+  return { type: 'step', id: step.id, walkthrough, step: step.step + 1, caption: step.caption, parts }
+}
+
 function describe(scene: Scene, board: Board, entry: UserItem): FeedbackItem | SkipReason {
   switch (entry.type) {
     case 'note': {
@@ -236,9 +250,11 @@ function describe(scene: Scene, board: Board, entry: UserItem): FeedbackItem | S
       const about =
         target.type === 'board'
           ? { type: 'board' as const }
-          : target.type === 'component'
-            ? scene.part(target.id)
-            : (scene.connection(target.id) ?? ({ type: 'missing', id: target.id } as const))
+          : target.type === 'step'
+            ? stepRef(board, target)
+            : target.type === 'component'
+              ? scene.part(target.id)
+              : (scene.connection(target.id) ?? ({ type: 'missing', id: target.id } as const))
       const snapshot = snapshotOf(board, n)
       return { id: n.id, type: n.kind, text: n.text, about, ...(snapshot ? { snapshot } : {}), ...(status === 'current' ? {} : { status }) }
     }

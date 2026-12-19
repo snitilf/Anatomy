@@ -24,6 +24,7 @@ import { yoursRows } from './yoursRows'
 import { NotesSection } from './notes'
 import { RevisionChange } from './RevisionChange'
 import { spotOf, spotProps } from './spotlight'
+import { useGoToStep, usePlayingStepTarget } from './walkthroughStep'
 import { usePanel } from './panelContext'
 import type { Selection } from '../app/state'
 import styles from './view.module.css'
@@ -32,6 +33,7 @@ const YOURS_SHOWN = 5
 
 function Yours({ board, layer }: { board: Board; layer: Layer }) {
   const { choose } = usePanel()
+  const goToStep = useGoToStep()
   const [all, setAll] = useState(false)
   const camera = useContext(CameraSlotContext)
   const rows = useMemo(() => {
@@ -48,7 +50,11 @@ function Yours({ board, layer }: { board: Board; layer: Layer }) {
           const Icon = row.icon
           return (
             <li key={row.key} {...spotProps(spotOf(row.select))}>
-              <button type="button" className={clsx(rowsCss.row, rowsCss.sm, rowsCss.yours, styles.yoursRow)} onClick={() => choose(row.select)}>
+              <button
+                type="button"
+                className={clsx(rowsCss.row, rowsCss.sm, rowsCss.yours, styles.yoursRow)}
+                onClick={() => (row.step ? goToStep(row.step, choose) : choose(row.select))}
+              >
                 <Icon className={styles.yoursIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
                 <span className={styles.rowMain}>
                   <span className={styles.rowTitle}>{row.text}</span>
@@ -212,6 +218,7 @@ function ScopeSection({ board }: { board: Board }) {
 export function BoardView({ board }: { board: Board }) {
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
   const overview = useUi((u) => u.view === 'overview')
+  const step = usePlayingStepTarget()
   if (overview) return <OverviewBoardView board={board} layer={layer} />
   return (
     <div className={styles.view}>
@@ -219,6 +226,7 @@ export function BoardView({ board }: { board: Board }) {
         <Heading>{board.title}</Heading>
         <Goal text={board.goal} />
       </div>
+      {step && <NotesSection target={step} />}
       <RevisionChange target={{ type: 'board' }} />
       <StartHereSection board={board} />
       {layer && <Outline board={board} layer={layer} />}

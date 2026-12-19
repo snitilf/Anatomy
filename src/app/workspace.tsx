@@ -18,6 +18,7 @@ import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/s
 import { plain } from '../workspace/plain'
 import { goneMessage, lostMessage, saveFailure, unreadableMessage } from '../workspace/recent'
 import { untilReady } from '../workspace/untilReady'
+import { draftScope, dropDrafts } from '../workspace/drafts'
 import { folderKey, windowSaves, type SaveLog } from '../workspace/saveLog'
 import { watchBoard, watchLayer } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
@@ -360,10 +361,14 @@ export function WorkspaceProvider({
     }
   }, [write])
 
-  const switchSink = useCallback((next: Sink) => {
-    sinkRef.current = next
-    setSink(next)
-  }, [])
+  const switchSink = useCallback(
+    (next: Sink) => {
+      sinkRef.current = next
+      setSink(next)
+      dispatch({ type: 'placeChanged', place: next.kind === 'folder' ? folderKey(next.folder) : undefined })
+    },
+    [dispatch],
+  )
 
   const stopWatch = useCallback(() => {
     stopWatching.current()
@@ -428,8 +433,6 @@ export function WorkspaceProvider({
    */
   const leaveOpen = useCallback(
     (gen: number, wait?: () => void) => {
-      // Words typed into a note belong to the board that is open, so they are saved with it, as Save would.
-      dispatch({ type: 'typedSaved' })
       let givenUp: Layer | undefined
       const clear = () => {
         if (unsavedJob()) return givenUp !== undefined && appStore.getState().layer === givenUp
@@ -488,7 +491,7 @@ export function WorkspaceProvider({
       }
       return { clear, free, go }
     },
-    [appStore, dispatch, saveOpen, unsavedJob],
+    [appStore, saveOpen, unsavedJob],
   )
 
   const leave = useCallback(
@@ -1132,7 +1135,11 @@ export function WorkspaceProvider({
     }
     void store
       .deleteBoard(target.id)
-      .then(refreshList)
+      .then(() => {
+        // The drafts of a board go with it, once it is gone.
+        dropDrafts(draftScope(undefined, target.id))
+        return refreshList()
+      })
       .catch((error: unknown) => notice(`The board could not be deleted. ${asStorageError(error).message}`))
   }, [appStore, deleting, dispatch, markPersisted, notice, refreshList])
 
