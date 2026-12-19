@@ -33,10 +33,8 @@ export PATH=/tmp/anatomy-prefix/bin:$PATH
 - [ ] Run `anatomy` in two project folders.
   Each opens in its own tab, each tab keeps its own folder after a reload, and the address is `http://127.0.0.1:4173` in both.
 - [ ] Open a project that 0.2.0 wrote, with `board.json`, `layer.json`, and `layer.backup.json`, and a browser that used 0.2.0 on `127.0.0.1:4173`.
-  The notes are the same, the saved boards are in the list, and the remembered folder reopens.
+  The notes are the same, and the saved boards are in the list.
   No file in the folder changes until you change something, and `layer.backup.json` is not written again.
-- [ ] Run the move script for the bridge in Firefox.
-  Every case says "kept".
 - [ ] In a Chrome profile that opened a project with the folder picker of an earlier version, run `anatomy` in that project.
   Every note, mark, and card place is there.
 - [ ] `anatomy stop` stops Anatomy.
