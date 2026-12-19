@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppStoreContext, createAppStore } from '../app/store'
 import { mergeLayers } from '../layer/merge'
+import { LAYER_LIMITS, type Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { draftScope, readDrafts } from '../app/drafts'
 import { Shellless } from '../test/Shellless'
@@ -73,6 +74,18 @@ const type = (name: string, value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name }), {
     target: { value },
   })
+
+/** Another window's work comes in. */
+function comesIn(t: ReturnType<typeof sidebar>, change: (layer: Layer) => Partial<Layer>) {
+  act(() => {
+    const layer = t.state().layer!
+    t.dispatch({ type: 'layerMerged', base: layer, theirs: { ...layer, ...change(layer) }, merge: mergeLayers })
+  })
+}
+
+/** As many notes or drawings as a layer takes, none of them one the user has. */
+const full = <T extends { id: string }>(like: T, limit: number, prefix: string): T[] =>
+  Array.from({ length: limit }, (_, i) => ({ ...like, id: `${prefix}-${String(i).padStart(6, '0')}` }))
 
 describe('a new note that is not added', () => {
   it('waits for its part, and is not a note', () => {
@@ -407,5 +420,39 @@ describe('a change to a note that is not saved', () => {
     expect(t.notes()).toEqual(['typed words'])
     expect(words()).toEqual([])
     expect((t.state().toKeep ?? []).map((l) => l.notes.map((n) => n.text))).toEqual([['THEIRS']])
+  })
+})
+
+describe('a change that is not saved, when another window deletes what it changes', () => {
+  it('is a draft to attach elsewhere when the part of the note is gone', () => {
+    const t = sidebar()
+    act(() => t.dispatch({ type: 'select', selection: { type: 'component', id: part } }))
+    act(() => t.dispatch({ type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'component', id: part }, id: 'note-aaaaaa', now }))
+    act(() => t.dispatch({ type: 'boardOpened', board: withoutPart(), warnings: [], previous: refundBoard(), now }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Edit/ }))
+    type('Edit note', 'typed words')
+    comesIn(t, () => ({ notes: [] }))
+    expect(t.notes()).toEqual([])
+    expect(words()).toEqual(['typed words'])
+    expect(within(screen.getByRole('region', { name: 'Drafts' })).getByRole('button', { name: 'Attach to' })).toBeVisible()
+  })
+
+  it('stays as a draft when the note cannot be put back because the list is full', () => {
+    const t = editing()
+    comesIn(t, (layer) => ({ notes: full(layer.notes[0]!, LAYER_LIMITS.notes, 'note') }))
+    expect(t.state().layer!.notes).toHaveLength(LAYER_LIMITS.notes)
+    expect(words()).toEqual(['typed words'])
+  })
+
+  it('stays as a draft when the drawing cannot be put back because there are too many', () => {
+    const t = sidebar()
+    const mark = { id: 'mark-aaaaaa', kind: 'ellipse', x: 1, y: 2, width: 200, height: 100, createdAt: now.toISOString() } as const
+    act(() => t.dispatch({ type: 'markAdded', mark }))
+    act(() => t.dispatch({ type: 'select', selection: { type: 'mark', id: mark.id } }))
+    type('Note', 'typed words')
+    comesIn(t, (layer) => ({ marks: full(layer.marks[0]!, LAYER_LIMITS.marks, 'mark') }))
+    expect(t.state().layer!.marks).toHaveLength(LAYER_LIMITS.marks)
+    expect(words()).toEqual(['typed words'])
   })
 })

@@ -221,6 +221,7 @@ function NoteText({ text }: { text: string }) {
  */
 export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () => void; focus: boolean }) {
   const dispatch = useAppDispatch()
+  const store = useAppStoreApi()
   const field = useFieldDraft((d) => d.edit?.item === 'note' && d.edit.id === note.id)
   const [start] = useState(() => field.draft?.edit?.start ?? note.text)
   // Whether the note was changed by someone else while the draft waited.
@@ -232,7 +233,8 @@ export function NoteEditor({ note, onClose, focus }: { note: Note; onClose: () =
   useWhenLost(note.id, () => {
     if (!isDraft(draft, start)) return
     dispatch({ type: 'noteAdded', id: note.id, kind: note.kind, target: note.target, text, now: new Date() })
-    field.drop(draft)
+    // A note that was refused, its part gone or the list full, leaves the words as a draft.
+    if (store.getState().layer?.notes.some((n) => n.id === note.id)) field.drop(draft)
   })
 
   function change(value: string) {

@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { Tip } from '../app/Tip'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
-import { useAppDispatch, useAppStore } from '../app/store'
+import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
@@ -51,6 +51,7 @@ function NoteField({
   }, [asked])
   // Words that are not saved yet are kept as a draft, so they are here after the panel or the page goes and comes back.
   const dispatch = useAppDispatch()
+  const store = useAppStoreApi()
   const kept = useFieldDraft((d) => d.edit?.item === 'mark' && d.edit.id === id)
   const stored = kept.draft
   const [draft, setDraft] = useState(() => stored?.text ?? value)
@@ -68,7 +69,8 @@ function NoteField({
   useWhenLost(id, () => {
     if (text === shown.trim()) return
     onLost(text)
-    kept.drop(draft)
+    // A drawing that was refused, over the limit, leaves the words as a draft.
+    if (store.getState().layer?.marks.some((m) => m.id === id)) kept.drop(draft)
   })
   const change = (next: string) => {
     setDraft(next)
