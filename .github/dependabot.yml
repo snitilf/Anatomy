@@ -6,9 +6,9 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # 3.1.4 moves parts in the layout tests. Lift this once the layout change is reviewed on purpose.
+      # 3.1.4 and 3.1.5 move parts and add line crossings in the layout tests. Lift this once a layout change is reviewed on purpose.
       - dependency-name: '@dagrejs/dagre'
-        versions: ['3.1.4']
+        versions: ['3.1.4', '3.1.5']
       # Anatomy stays on the Node 24 major; the types follow the Node version in engines, .nvmrc and CI.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
