@@ -9,7 +9,7 @@ describe('fileForUrl', () => {
   })
 
   it('maps a file under the subpath to its path inside the build', () => {
-    expect(fileForUrl(base, '/Anatomy/theme.js')).toBe('theme.js')
+    expect(fileForUrl(base, '/Anatomy/boot.js')).toBe('boot.js')
     expect(fileForUrl(base, '/Anatomy/assets/index-abc.js')).toBe('assets/index-abc.js')
   })
 
@@ -19,14 +19,14 @@ describe('fileForUrl', () => {
 
   it('serves nothing outside the subpath, so a path that assumes the site root is a miss', () => {
     expect(fileForUrl(base, '/')).toBeUndefined()
-    expect(fileForUrl(base, '/theme.js')).toBeUndefined()
+    expect(fileForUrl(base, '/boot.js')).toBeUndefined()
     expect(fileForUrl(base, '/assets/index-abc.js')).toBeUndefined()
     expect(fileForUrl(base, '/Anatomy')).toBeUndefined()
-    expect(fileForUrl(base, '/AnatomyX/theme.js')).toBeUndefined()
+    expect(fileForUrl(base, '/AnatomyX/boot.js')).toBeUndefined()
   })
 
   it('is case sensitive, like GitHub Pages', () => {
-    expect(fileForUrl(base, '/anatomy/theme.js')).toBeUndefined()
+    expect(fileForUrl(base, '/anatomy/boot.js')).toBeUndefined()
   })
 
   it('never leaves the build folder', () => {

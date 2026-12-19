@@ -6,7 +6,7 @@
   padding: 0 var(--space-2);
 }
 
-/* The count: a small chip, a step off the accent fill toward the digit color, so it shows in both themes and the digit keeps its contrast. */
+/* The count: a small chip, a step off the accent fill toward the digit color, so it shows on the fill and the digit keeps its contrast. */
 .badge {
   min-width: 16px;
   padding: 0 4px;

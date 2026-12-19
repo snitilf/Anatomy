@@ -30,7 +30,7 @@
 /*
  * A label sits on a cutout that shows the map under it, so the line breaks around the words. No border, no pill.
  * The cutout is the map color, and each group area under the label is painted again on it (see LabelBackdrop),
- * so it matches on both sides of a group edge, in a group inside a group, and in either theme.
+ * so it matches on both sides of a group edge, and in a group inside a group.
  */
 .pill {
   position: absolute;

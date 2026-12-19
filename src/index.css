@@ -83,7 +83,7 @@ kbd {
   box-shadow: var(--ring);
 }
 
-/* Thin scrollbars that take their color from the theme. */
+/* Thin scrollbars that take their color from the tokens. */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;

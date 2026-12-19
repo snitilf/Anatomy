@@ -74,7 +74,7 @@ describe('the top bar', () => {
   })
 
   it('has no action that the command menu lacks: each control is a command, listed, with a label', () => {
-    const ids = Object.values(BAR_COMMANDS).flat()
+    const ids = Object.values(BAR_COMMANDS)
     for (const id of ids) {
       const command = COMMANDS.find((c) => c.id === id)
       expect(command, `${id} is a command`).toBeDefined()

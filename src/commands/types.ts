@@ -37,9 +37,9 @@ export interface CommandContext {
   camera: Camera | undefined
 }
 
-export type Group = 'Board' | 'Go to' | 'Walkthrough' | 'Selection' | 'Tools' | 'View' | 'Theme' | 'Help'
+export type Group = 'Board' | 'Go to' | 'Walkthrough' | 'Selection' | 'Tools' | 'View' | 'Help'
 
-export const GROUP_ORDER: readonly Group[] = ['Board', 'Go to', 'Walkthrough', 'Selection', 'Tools', 'View', 'Theme', 'Help']
+export const GROUP_ORDER: readonly Group[] = ['Board', 'Go to', 'Walkthrough', 'Selection', 'Tools', 'View', 'Help']
 
 export interface Command {
   id: string
@@ -59,7 +59,7 @@ export interface Command {
   enabled?(ctx: CommandContext): boolean
   /** Whether the command would do anything now. The menu does not list one that would not, but its keys are still taken. */
   available?(ctx: CommandContext): boolean
-  /** A check in the menu, such as the theme in use. */
+  /** A check in the menu, such as the tool in use. */
   checked?(ctx: CommandContext): boolean
   /** Not listed in the menu at all, such as the key that opens the menu. */
   unlisted?: boolean

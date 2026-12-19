@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { pixel } from './geometry.ts'
-import { chooseTheme, nextFrame, open, settleMap, showSidebar, viewport, fitBoard } from './helpers.ts'
+import { nextFrame, open, settleMap, showSidebar, viewport, fitBoard } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
@@ -170,17 +170,14 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     }
   }
 
-  for (const theme of ['light', 'dark'] as const) {
-    test(`a name on its block shows the block's wash in the ${theme} theme`, async ({ page }) => {
-      await chooseTheme(page, theme)
-      await page.setViewportSize({ width: 1024, height: 576 })
-      await open(page, 'src/examples/how-an-llm-works.board.json')
-      const result = await inspectFarNames(page)
-      expect(result.detail).toBe('far')
-      expect(result.feet.length).toBeGreaterThan(0)
-      await expectWash(page, result, 'how-an-llm-works')
-    })
-  }
+  test(`a name on its block shows the block's wash`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 576 })
+    await open(page, 'src/examples/how-an-llm-works.board.json')
+    const result = await inspectFarNames(page)
+    expect(result.detail).toBe('far')
+    expect(result.feet.length).toBeGreaterThan(0)
+    await expectWash(page, result, 'how-an-llm-works')
+  })
 
   test('during a walkthrough at 1024 px, no name covers a tile, a count, or a bundle, and no tag of a lit tile covers a name', async ({ page }) => {
     // Short, so the board fits in the far view on a map that has the whole panel.

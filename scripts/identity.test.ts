@@ -7,17 +7,15 @@ const read = (path: string) => readFileSync(join(root, path), 'utf8')
 const html = read('index.html')
 const tokens = read('src/styles/tokens.css')
 
-/** The value of a custom property inside the block of one theme in `tokens.css`. */
-function token(name: string, theme: 'light' | 'dark'): string {
-  const block =
-    theme === 'light' ? /:root,\s*:root\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/.exec(tokens) : /:root\[data-theme='dark'\]\s*\{([\s\S]*?)\n\}/.exec(tokens)
-  const value = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(block?.[1] ?? '')
-  if (!value) throw new Error(`no ${name} in the ${theme} theme`)
+/** The value of a color token in `tokens.css`. */
+function token(name: string): string {
+  const value = new RegExp(`\\s${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(tokens)
+  if (!value) throw new Error(`no ${name} in tokens.css`)
   return value[1]!.toLowerCase()
 }
 
-/** The color of the icon of the page: --line-strong in light. */
-const ICON = token('--line-strong', 'light')
+/** The coral of the icon of the page. It is not a token: it has to read on the tab bar of the system, which may be light or dark. */
+const ICON = '#cf3f27'
 
 const tags = (name: string) => [...html.matchAll(new RegExp(`<${name}\\s[^>]*>`, 'g'))].map((m) => m[0])
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1]
@@ -53,17 +51,16 @@ describe('the icon of the page', () => {
   })
 })
 
-describe('the theme color of the page', () => {
-  const metas = tags('meta').filter((t) => attr(t, 'name') === 'theme-color')
+describe('the colors the browser paints before the styles load', () => {
+  const metas = (name: string) => tags('meta').filter((t) => attr(t, 'name') === name)
 
-  it('has one for each color scheme, in the color of the top bar of that theme', () => {
-    expect(metas).toHaveLength(2)
-    const byScheme = new Map(metas.map((m) => [attr(m, 'media'), attr(m, 'content')?.toLowerCase()]))
-    expect(byScheme.get('(prefers-color-scheme: light)')).toBe(token('--frame', 'light'))
-    expect(byScheme.get('(prefers-color-scheme: dark)')).toBe(token('--frame', 'dark'))
+  it('asks for a dark page, so there is no white flash', () => {
+    expect(metas('color-scheme').map((m) => attr(m, 'content'))).toEqual(['dark'])
+    expect(tokens).toContain('color-scheme: dark;')
   })
 
-  it('is set again by the script that sets the theme before the first paint', () => {
-    expect(read('public/theme.js')).toContain('theme-color')
+  it('has one theme color, the color of the top bar', () => {
+    expect(metas('theme-color').map((m) => attr(m, 'content')?.toLowerCase())).toEqual([token('--frame')])
+    expect(metas('theme-color')[0]).not.toContain('media=')
   })
 })
