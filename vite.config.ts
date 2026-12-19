@@ -41,7 +41,8 @@ export default defineConfig({
   // The map view with React Flow, the Overview page, the example boards, the how-to dialog, the text of
   // the files written into `.anatomy/`, and the command line tool load on their own scripts.
   // `scripts/firstLoad.test.ts` holds the same line in bytes.
-  build: { chunkSizeWarningLimit: 980 },
+  // The license of every bundled package, the font included, ships beside the build, because each one asks for its notice.
+  build: { chunkSizeWarningLimit: 980, license: { fileName: 'THIRD-PARTY-NOTICES.md' } },
   test: {
     exclude: [...configDefaults.exclude, 'e2e/**'],
     // Tests that solve a sixty part board or drive the whole app are CPU bound. A busy machine must not fail them on the default 5 seconds.

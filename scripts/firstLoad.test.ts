@@ -266,3 +266,17 @@ describe('the font', () => {
     expect(assets.some((a) => /^assets\/inter-latin-wght-normal-[^/]+\.woff2$/.test(a.fileName))).toBe(true)
   })
 })
+
+describe('the license notices of the build', () => {
+  const notices = () => String(assets.find((a) => a.fileName === 'THIRD-PARTY-NOTICES.md')?.source ?? '')
+
+  it('name every dependency of the app with its version', () => {
+    const { dependencies } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
+    expect(Object.entries(dependencies).filter(([name, version]) => !notices().includes(`## ${name} - ${version} (`))).toEqual([])
+  })
+
+  it('hold the text of the font license, which the font files travel with', () => {
+    expect(notices()).toContain('SIL OPEN FONT LICENSE Version 1.1')
+    expect(notices()).toContain('The Inter Project Authors')
+  })
+})
