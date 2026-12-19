@@ -64,7 +64,7 @@ import {
   type MapArea,
 } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
-import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom } from './CameraControls'
+import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { forgetOpener, selectQuietly } from '../app/drawerFocus'
 import { bundleSelection } from '../app/state'
@@ -903,6 +903,8 @@ export function Canvas() {
     viewRef.current = shown
     playing.current = step !== undefined
   })
+  const cardRects = shown?.rects
+  const stepRects = useMemo(() => (step?.focusParts ?? []).map((id) => cardRects?.[id]).filter((r) => r !== undefined), [step, cardRects])
   const noteCounts = useMemo(() => {
     const counts = new Map<string, number>()
     for (const n of notes ?? []) {
@@ -1381,6 +1383,7 @@ export function Canvas() {
           <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
           <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
           <Camera playing={step && walkthrough} room={mapSize} focus={step?.focusParts ?? []} dragging={held !== undefined} rectOf={rectOf} />
+          <StepOffScreen parts={stepRects} room={mapSize} />
           <KeepInLimits limits={limits} opening={stillOpening} />
           <LabelMode crowded={crowded} onChange={setQuiet} />
           <DetailMode onChange={setDetail} />

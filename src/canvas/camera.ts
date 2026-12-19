@@ -83,6 +83,30 @@ export function stepFrame(parts: readonly Rect[], map: MapArea): Frame | undefin
 }
 
 /**
+ * The parts whose middle does not show: off the map, under a notice or the open drawer, or under one of the `overlays`,
+ * boxes in the pixels of the map such as the walkthrough bar's. A part that is half cut off still counts as shown.
+ */
+export function partsOffScreen(parts: readonly Rect[], viewport: Viewport, map: MapArea, overlays: readonly Edges[] = []): Rect[] {
+  return parts.filter((part) => {
+    const x = (part.x + part.width / 2) * viewport.zoom + viewport.x
+    const y = (part.y + part.height / 2) * viewport.zoom + viewport.y
+    const shows = x >= 0 && x <= freeWidth(map) && y >= (map.top ?? 0) && y <= map.height
+    return !shows || overlays.some((c) => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom)
+  })
+}
+
+/**
+ * How the parts of a step that are off the screen come into view: the step's own view when that shows all of its parts,
+ * else the missing ones, at the smallest zoom a step uses, where the step itself was framed.
+ */
+export function revealFrame(parts: readonly Rect[], off: readonly Rect[], map: MapArea): Frame | undefined {
+  const whole = stepFrame(parts, map)
+  if (whole?.maxZoom === FIT_MAX_ZOOM) return whole
+  const missing = stepFrame(off, map)
+  return missing && { ...missing, maxZoom: STEP_MIN_ZOOM }
+}
+
+/**
  * The box a fit frames. When the cards alone fit in the far view, the lines of the far view count too, because they route
  * around the outside of the cards. A board whose cards fit the near view is drawn there, with its own lines, so the far-view
  * routes never join its box: they would tip a board that fits just above the threshold into the far view.

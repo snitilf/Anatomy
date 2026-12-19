@@ -169,6 +169,70 @@ test.describe('the bar', () => {
   }
 })
 
+test.describe('parts of a step that are off the screen', () => {
+  test.use({ viewport: { width: 1211, height: 800 }, reducedMotion: 'reduce' })
+
+  const FAR_APART = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
+  const ENDS = ['c-1', 'c-60']
+  const shows = async (page: Page) => (await against(page, ENDS)).map((p) => p.inside && p.under <= 0.5)
+
+  test('the bar counts them, and a click or Enter brings them into view', async ({ page }) => {
+    const { title } = raw(FAR_APART).scenarios[0]!
+    await open(page, FAR_APART)
+    const bar = await play(page, title)
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 2 of 4')).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 3 of 4')).toBeVisible()
+    const hint = bar.getByRole('button', { name: /more parts?$/ })
+    await expect(hint).toHaveText('1 more part')
+    await settled(page)
+    const [first] = await shows(page)
+
+    // The other end comes into view, and the hint then counts the one that left.
+    await hint.click()
+    await expect.poll(() => shows(page)).toEqual([!first, first])
+    await expect(hint).toHaveText('1 more part')
+    await hint.focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => shows(page)).toEqual([first, !first])
+    await expect(hint).toBeFocused()
+
+    // Panning both away counts both.
+    const map = (await page.locator('.react-flow').boundingBox())!
+    await page.mouse.move(map.x + 80, map.y + 80)
+    await page.mouse.wheel(-4000, 4000)
+    await expect(hint).toHaveText('2 more parts')
+    await hint.click()
+    await expect(hint).toHaveText('1 more part')
+  })
+
+  test('the hint goes once every part shows, moves nothing in the bar, and gives its focus to Next', async ({ page }) => {
+    const { title } = raw(FAR_APART).scenarios[0]!
+    await open(page, FAR_APART)
+    const bar = await play(page, title)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    const hint = bar.getByRole('button', { name: /more parts?$/ })
+    await expect(hint).toBeVisible()
+    await settled(page)
+    const controls = [bar, bar.getByText(title), bar.getByRole('button', { name: 'Next', exact: true })]
+    const places = () => Promise.all(controls.map((c) => c.boundingBox()))
+    const before = await places()
+
+    await hint.focus()
+    await page.keyboard.press('Shift+Digit1')
+    await expect(hint).toBeHidden()
+    await expect(bar.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
+    expect(await places()).toEqual(before)
+
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByText('Step 4 of 4')).toBeVisible()
+    await settled(page)
+    await expect(hint).toBeHidden()
+  })
+})
+
 test.describe('the next walkthrough', () => {
   test.use({ reducedMotion: 'reduce' })
 

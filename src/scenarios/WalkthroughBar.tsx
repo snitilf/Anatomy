@@ -7,6 +7,7 @@ import { lastInputWasKeyboard } from '../app/inputMode'
 import { Kbd } from '../app/Kbd'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
+import { useUi } from '../app/ui'
 import { useCommand, useCommands, type CommandView } from '../commands/context'
 import { currentStep } from './step'
 import styles from './WalkthroughBar.module.css'
@@ -42,6 +43,7 @@ export function WalkthroughBar() {
   const previous = useCommand('walkthrough.previous')
   const close = useCommand('walkthrough.close')
   const { context } = useCommands()
+  const offScreen = useUi((u) => u.offScreen)
   const nextButton = useRef<HTMLButtonElement>(null)
   const [instant] = useState(lastInputWasKeyboard)
   const startedFocus = useRef(false)
@@ -65,6 +67,15 @@ export function WalkthroughBar() {
     const was = startedFocus.current
     startedFocus.current = false
     return was
+  }, [])
+  // The hint goes once every part shows. Focus that was on it goes back to Next.
+  const keepFocus = useCallback((hint: HTMLButtonElement) => {
+    return () => {
+      if (document.activeElement !== hint) return
+      startedFocus.current = true
+      nextButton.current?.focus({ preventScroll: true })
+      startedFocus.current = false
+    }
   }, [])
 
   // Toasts sit above the bar while it plays: it tells the toaster how much of the bottom it holds.
@@ -150,6 +161,11 @@ export function WalkthroughBar() {
             )}
           </button>
         </Tip>
+        {offScreen && (
+          <button ref={keepFocus} type="button" className={clsx(buttons.button, buttons.small, styles.more)} onClick={offScreen.show}>
+            {offScreen.count === 1 ? '1 more part' : `${offScreen.count} more parts`}
+          </button>
+        )}
       </div>
     </section>
   )

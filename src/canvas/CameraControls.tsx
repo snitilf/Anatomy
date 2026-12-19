@@ -6,11 +6,11 @@ import { useUi, useUiApi } from '../app/ui'
 import { onSmall } from '../app/useMid'
 import { hasRememberedView, writeHash } from '../app/view'
 import type { Rect } from '../layout/geometry'
-import { backInLimits, freeWidth, shiftBesideDrawer, stepFrame, viewportFor, zoomAround } from './camera'
+import { backInLimits, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor, zoomAround } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
-import { uncoveredArea, type Limits } from './framing'
+import { uncoveredArea, type Limits, type MapArea } from './framing'
 import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step. */
@@ -520,5 +520,49 @@ export function LabelMode({ crowded, onChange }: { crowded: boolean; onChange: (
   const near = useStore((s) => s.transform[2] >= LABELS_ZOOM)
   const quiet = !near && crowded
   useLayoutEffect(() => onChange(quiet), [quiet, onChange])
+  return null
+}
+
+/**
+ * Counts the parts of a walkthrough step that are off the screen, for the hint in the walkthrough bar, and says how to
+ * bring them into view. It writes to the screen state only when the count changes, so a pan or a zoom draws nothing.
+ * A glide counts from where it is going.
+ */
+export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: MapArea }) {
+  const camera = useCamera()
+  const ui = useUiApi()
+  const store = useStoreApi()
+
+  useEffect(() => {
+    const map = store.getState().domNode
+    if (!map || parts.length === 0 || room.width === 0) return
+    const origin = map.getBoundingClientRect()
+    const overlays = [...document.querySelectorAll('[data-covers-map]')].map((el) => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }
+    })
+    const off = () => {
+      const [x, y, zoom] = store.getState().transform
+      return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, room, overlays)
+    }
+    const show = () => {
+      const framing = revealFrame(parts, off(), camera.size())
+      if (framing) camera.frame(framing, prefersStillness() ? 0 : STEP_MS)
+    }
+    let said: number | undefined
+    const say = () => {
+      const count = off().length
+      if (count === said) return
+      said = count
+      ui.setOffScreen(count ? { count, show } : undefined)
+    }
+    say()
+    const stop = store.subscribe(say)
+    return () => {
+      stop()
+      ui.setOffScreen(undefined)
+    }
+  }, [parts, room, camera, ui, store])
+
   return null
 }
