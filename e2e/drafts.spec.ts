@@ -123,3 +123,18 @@ test('a note that is being changed keeps the new words over a reload', async ({ 
   await pickPart(page, 'policy-check')
   await expect(sidebar(page).getByRole('textbox', { name: 'Edit note' })).toHaveValue(WORDS)
 })
+
+test('a note written on a step is about that step, and leads back to it', async ({ page }) => {
+  await open(page, BOARD)
+  const start = sidebar(page).getByRole('button', { name: /Approve and pay/ })
+  await start.click()
+  const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
+  await bar.getByRole('button', { name: 'Next' }).click()
+  await field(page).fill(WORDS)
+  await field(page).press('ControlOrMeta+Enter')
+  await bar.getByRole('button', { name: 'Next' }).click()
+  await sidebar(page)
+    .getByRole('button', { name: /on Approve and pay, step 2/ })
+    .click()
+  await expect(sidebar(page).getByRole('heading', { name: /Notes on step 2/ })).toBeVisible()
+})
