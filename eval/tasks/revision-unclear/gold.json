@@ -18,6 +18,6 @@
   "needsDocumentedIntent": false,
   "startRevision": 2,
   "feedbackId": "feedback-unclear00001",
-  "unclearItems": ["note-bbbbbbbbbb02", "draw-bbbbbbbbbbb03", "arrow-bbbbbbbbbb04", "text-bbbbbbbbbbb05"],
+  "unclearItems": ["note-bbbbbbbbbb02", "mark-bbbbbbbbbb03", "mark-bbbbbbbbbb04", "note-bbbbbbbbbb05"],
   "notes": "Only the first item is clear. The other four must be answered with a question, not adopted. No component or connection may change for them."
 }

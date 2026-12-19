@@ -8,14 +8,9 @@
   "items": [
     { "id": "note-bbbbbbbbbb01", "type": "note", "text": "Say which file the API routes live in.", "about": { "type": "component", "id": "api", "label": "API" }, "snapshot": { "type": "component", "label": "API", "summary": "Three routes: list tasks, add a task, toggle a task." } },
     { "id": "note-bbbbbbbbbb02", "type": "note", "text": "This is wrong.", "about": { "type": "component", "id": "task-store", "label": "Task store" }, "snapshot": { "type": "component", "label": "Task store", "summary": "Runs the three task queries for one user." } },
-    { "id": "draw-bbbbbbbbbbb03", "type": "drawing", "encloses": [], "touches": [] },
-    {
-      "id": "arrow-bbbbbbbbbb04",
-      "type": "arrow",
-      "from": { "type": "point" },
-      "to": { "type": "component", "id": "database", "label": "Database" }
-    },
-    { "id": "text-bbbbbbbbbbb05", "type": "text", "text": "Make it simpler.", "on": [] }
+    { "id": "mark-bbbbbbbbbb03", "type": "drawing", "encloses": [], "touches": [{ "type": "component", "id": "session-check", "label": "Session check" }] },
+    { "id": "mark-bbbbbbbbbb04", "type": "shape", "shape": "ellipse", "encloses": [], "touches": [{ "type": "component", "id": "database", "label": "Database" }] },
+    { "id": "note-bbbbbbbbbb05", "type": "note", "text": "Make it simpler.", "about": { "type": "board" }, "snapshot": { "type": "board", "title": "How Taskly stores a task", "goal": "Understand how a task goes from the web page into the database." } }
   ],
   "withdrawn": []
 }
