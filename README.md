@@ -179,23 +179,23 @@ The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for t
 | `cmdk` | 1.1.1 | The command menu and the searchable part pickers |
 | `sonner` | 2.0.8 | Short confirmations |
 | `clsx` | 2.1.1 | Conditional class names |
-| `lucide-react` | 1.82.0 | Icons |
+| `lucide-react` | 1.90.0 | Icons |
 | `@dagrejs/dagre` | 3.1.3 | Layered layout of the cards |
 | `perfect-freehand` | 1.2.3 | Smooth outlines for pen lines on the whiteboard |
-| `@fontsource-variable/inter` | 5.3.0 | Inter, bundled with the app so no font loads from the network; Apple devices use SF Pro, their system font |
+| `@fontsource-variable/inter` | 5.3.1 | Inter, bundled with the app so no font loads from the network; Apple devices use SF Pro, their system font |
 | `typescript` | 7.0.2 | Type checking, strict mode |
-| `vite` | 8.4.0 | Dev server and build |
-| `@vitejs/plugin-react` | 6.3.0 | React support for Vite |
+| `vite` | 8.4.2 | Dev server and build |
+| `@vitejs/plugin-react` | 6.3.1 | React support for Vite |
 | `vitest` | 5.1.2 | Unit tests |
-| `jsdom` | 31.0.1 | Browser environment for tests |
+| `jsdom` | 31.2.0 | Browser environment for tests |
 | `@testing-library/react` | 16.3.3 | Component tests |
 | `@testing-library/jest-dom` | 8.0.0 | DOM assertions for tests |
-| `oxlint` | 1.95.0 | Linting |
-| `oxfmt` | 0.81.0 | Formatting |
-| `knip` | 6.48.0 | Finds unused files, exports, and dependencies |
+| `oxlint` | 1.97.0 | Linting |
+| `oxfmt` | 0.82.0 | Formatting |
+| `knip` | 6.55.0 | Finds unused files, exports, and dependencies |
 | `ajv` | 8.20.0 | Tests the exported JSON Schema with an independent validator |
-| `fake-indexeddb` | 6.2.8 | IndexedDB in unit tests |
-| `@playwright/test` | 1.65.1 | Browser tests |
+| `fake-indexeddb` | 6.2.9 | IndexedDB in unit tests |
+| `@playwright/test` | 1.66.0 | Browser tests |
 | `@axe-core/playwright` | 4.14.1 | Accessibility checks in the browser tests |
 
 </details>
