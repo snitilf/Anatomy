@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * Accessibility checks with axe: the map, the sidebar with its Details and Review panels, a part open in Details, and the
- * Overview, in light and dark, at a wide window and at mid width, where the sidebar is a drawer.
+ * Overview, at a wide window and at mid width, where the sidebar is a drawer.
  * The board has a note in every state, so the Review panel has every group.
  * Each surface is its own test, so no test scans long enough to time out on a loaded machine.
  */

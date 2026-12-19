@@ -151,7 +151,7 @@ In this repository, run it from the source with `npm run anatomy -- <command>`.
 | `npm run tokens` | Prints the size of the agent README, each guide topic, each example board, and each output of the `anatomy` tool. |
 | `npm run agent-files -- <folder>` | Writes the agent files into `<folder>/.anatomy/`, the way **Copy prompt** does. |
 | `npm run eval` | Prints the evaluation tasks in `eval/` and scores a board file against them. |
-| `npm run shots` | Writes pictures of the main screens, in light and dark, into the ignored `shots/` folder. |
+| `npm run shots` | Writes pictures of the main screens into the ignored `shots/` folder. |
 
 The dev server and the preview server (`npm run preview`) listen on the loopback interface only.
 
