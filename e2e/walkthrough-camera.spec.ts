@@ -43,6 +43,8 @@ async function wander(page: Page, way: 'in' | 'out') {
   const map = (await page.locator('.react-flow').boundingBox())!
   await page.mouse.move(map.x + map.width / 4, map.y + map.height / 4)
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, way === 'in' ? -120 : 120)
+  // A map at its fit cannot be zoomed out or panned (it keeps 32 px around the board), so it is zoomed in a little before it is panned.
+  if (way === 'out') for (let i = 0; i < 2; i++) await page.mouse.wheel(0, -120)
   await page.mouse.wheel(233, 171)
   await expect.poll(() => viewport(page)).not.toBe(before)
   await rested(page)

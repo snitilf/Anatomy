@@ -130,15 +130,16 @@ for (const win of WINDOWS) {
         return c.x + c.width
       }
       const before = await right()
-      const at = await emptyPoint(page, 'right')
+      const at = await emptyPoint(page)
       if (!at) throw new Error('no empty point on the map')
       await page.mouse.move(at.x, at.y)
       await page.mouse.down()
-      await page.mouse.move(at.x - 20, at.y, { steps: 4 })
-      await page.mouse.move(at.x - 40, at.y, { steps: 4 })
+      // The part stands as far left of the drawer as the limits take the board (its edge 32 px clear of the drawer), so the drag goes the other way.
+      await page.mouse.move(at.x + 20, at.y, { steps: 4 })
+      await page.mouse.move(at.x + 40, at.y, { steps: 4 })
       await page.mouse.up()
       await expect(drawer(page)).toBeVisible()
-      expect(Math.abs(before - (await right()) - 40)).toBeLessThan(3)
+      expect(Math.abs((await right()) - before - 40)).toBeLessThan(3)
     })
 
     test('picking a card up to drag it does not open the drawer or move the map', async ({ page }) => {
@@ -444,8 +445,11 @@ for (const win of WINDOWS) {
           const c = (await card(page, id).boundingBox())!
           const d = (await drawer(page).boundingBox())!
           const map = await mapBox(page)
-          // Whole, left of the drawer, and in the middle of the room it leaves.
-          return c.x >= map.left && c.x + c.width <= d.x && Math.abs(c.x + c.width / 2 - (map.left + d.x) / 2) < 2
+          // Whole, left of the drawer, and in the middle of the room it leaves, or as near the middle as the limits let it: the board's right
+          // edge (the part is the rightmost) stands 32 px clear of the drawer and no nearer.
+          const edge = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect().right)))
+          const centered = Math.abs(c.x + c.width / 2 - (map.left + d.x) / 2) < 2
+          return c.x >= map.left && c.x + c.width <= d.x && (centered || Math.abs(d.x - edge - 32) < 2)
         })
         .toBe(true)
     })
@@ -485,15 +489,34 @@ for (const win of WINDOWS) {
         const ratio = b.zoom / a.zoom
         return { x: (b.x - ratio * a.x) / (1 - ratio), y: (b.y - ratio * a.y) / (1 - ratio) }
       }
+      /** Whether the board is wider (or taller) than the map on both sides of an axis. On an axis where it is not, the limits center it, and no point stays. */
+      const spans = () =>
+        page.evaluate(() => {
+          const m = document.querySelector('.react-flow')!.getBoundingClientRect()
+          const r = [...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect())
+          return {
+            x: Math.min(...r.map((b) => b.left)) < m.left - 2 && Math.max(...r.map((b) => b.right)) > m.right + 2,
+            y: Math.min(...r.map((b) => b.top)) < m.top - 2 && Math.max(...r.map((b) => b.bottom)) > m.bottom + 2,
+          }
+        })
+      // In to a zoom where the board is larger than the map on both axes, then a step in, a step out, and a step in.
+      while (!(await spans()).x || !(await spans()).y) {
+        await page.getByRole('button', { name: /zoom in/i }).click()
+        await viewStill(page)
+      }
       const points: { x: number; y: number }[] = []
-      for (const name of [/zoom in/i, /zoom in/i, /zoom out/i]) {
+      for (const name of [/zoom out/i, /zoom in/i, /zoom in/i]) {
         const before = viewOf(await viewport(page))
+        const wasSpans = await spans()
         await page.getByRole('button', { name }).click()
         await viewStill(page)
         const after = viewOf(await viewport(page))
+        const nowSpans = await spans()
         expect(Math.abs(after.zoom - before.zoom)).toBeGreaterThan(0.01)
-        points.push(fixedPoint(before, after))
+        // A step out can reach the limits, which hold the view; only a step the limits do not touch keeps the point.
+        if (wasSpans.x && wasSpans.y && nowSpans.x && nowSpans.y) points.push(fixedPoint(before, after))
       }
+      expect(points.length).toBeGreaterThan(0)
       for (const point of points) {
         expect(Math.abs(point.x - middleX)).toBeLessThan(1)
         expect(Math.abs(point.y - points[0]!.y)).toBeLessThan(1)
