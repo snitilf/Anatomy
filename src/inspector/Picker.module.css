@@ -50,20 +50,6 @@
   font-weight: var(--weight-medium);
 }
 
-.item {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  cursor: default;
-  overflow-wrap: anywhere;
-}
-
-.item[data-selected='true'] {
-  background: var(--accent-tint);
-}
-
 .empty {
   padding: var(--space-4);
   color: var(--fg-2);

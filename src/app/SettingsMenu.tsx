@@ -5,6 +5,7 @@ import { useCommand } from '../commands/context'
 import buttons from './buttons.module.css'
 import { Kbd } from './Kbd'
 import menu from './menu.module.css'
+import rows from './rows.module.css'
 import { Tip } from './Tip'
 
 export interface SettingsMenuProps {
@@ -31,14 +32,14 @@ export function SettingsMenu({ className, openAtMount = false }: SettingsMenuPro
           <Menu.Popup className={menu.popup} data-dismissible>
             {/* Rows in one group touch, as in the other menus. */}
             <Menu.Group>
-              <Menu.Item className={menu.item} onClick={shortcuts.run}>
-                <ShortcutsIcon className={menu.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span className={menu.itemText}>{shortcuts.label}</span>
-                {shortcuts.shortcut && <Kbd className={menu.keys}>{shortcuts.shortcut}</Kbd>}
+              <Menu.Item className={clsx(rows.row, rows.nav)} onClick={shortcuts.run}>
+                <ShortcutsIcon className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                <span>{shortcuts.label}</span>
+                {shortcuts.shortcut && <Kbd className={rows.meta}>{shortcuts.shortcut}</Kbd>}
               </Menu.Item>
-              <Menu.Item className={menu.item} onClick={howTo.run}>
-                <HowToIcon className={menu.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span className={menu.itemText}>{howTo.label}</span>
+              <Menu.Item className={clsx(rows.row, rows.nav)} onClick={howTo.run}>
+                <HowToIcon className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                <span>{howTo.label}</span>
               </Menu.Item>
             </Menu.Group>
           </Menu.Popup>

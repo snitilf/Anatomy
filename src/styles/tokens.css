@@ -22,8 +22,6 @@
   --float-stack: calc(var(--float-inset) + var(--float-bar) + var(--float-gap));
   /* The side of a keycap: one key of a shortcut, drawn by Kbd. */
   --keycap: 18px;
-  --row-sm: 28px;
-  --row-md: 32px;
   /* A content row (12px, one line of 20px, 12px) and a row of a menu, a picker or a list of views. */
   --row: 44px;
   --row-nav: 32px;
@@ -262,8 +260,6 @@
     --control-lg: 44px;
     --float-bar: calc(var(--hit) + var(--space-2) + 2px);
     --float-gap: var(--space-1);
-    --row-sm: 44px;
-    --row-md: 44px;
     --row-nav: 44px;
   }
 }

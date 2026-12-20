@@ -175,7 +175,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   box-sizing: border-box;
-  min-height: var(--row-md);
+  min-height: var(--row-nav);
   border-bottom: 1px solid var(--border);
 }
 

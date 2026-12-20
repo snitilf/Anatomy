@@ -3,41 +3,14 @@
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 1px;
-}
-
-/* In the Open menu the rows sit among rows with icons, so the list takes the menu's rhythm and the row lead, and every
- * title in the menu starts on one edge, with or without an icon. The start screen has no icons beside its rows, so it
- * keeps its own. */
-.list.lead {
   gap: 0;
 }
 
+/* In the Open menu the rows sit among rows with icons, so every title in the menu starts on one edge, with or without
+ * an icon. The start screen has no icons beside its rows, so it keeps its own. */
 .lead .item {
-  padding-left: calc(var(--space-2) + var(--row-lead));
-}
-
-/* In the menu a row is one line: the panel grows with its longest row up to its cap, and a longer title is cut short,
- * with its full text on the pointer's tooltip. The start screen wraps its titles, so the rule stays inside `lead`. */
-.lead .title,
-.lead .meta {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.item {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 32px;
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-}
-
-.item:hover {
-  background: var(--hover);
+  cursor: default;
 }
 
 .info {

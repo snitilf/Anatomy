@@ -1,4 +1,6 @@
 import { Command as Cmdk } from 'cmdk'
+import rows from '../app/rows.module.css'
+import { clsx } from 'clsx'
 import styles from './Picker.module.css'
 import type { PickerItem } from './pickerItems'
 
@@ -22,7 +24,7 @@ export function PickerList({ label, items, placeholder, onPick }: PickerListProp
             {items
               .filter((i) => (i.group ?? '') === group)
               .map((item) => (
-                <Cmdk.Item key={item.value} value={item.value} keywords={[item.label]} className={styles.item} onSelect={() => onPick(item.value)}>
+                <Cmdk.Item key={item.value} value={item.value} keywords={[item.label]} className={clsx(rows.row, rows.nav)} onSelect={() => onPick(item.value)}>
                   {item.label}
                 </Cmdk.Item>
               ))}

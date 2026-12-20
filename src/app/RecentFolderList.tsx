@@ -4,6 +4,7 @@ import { plain, plainPath } from '../workspace/plain'
 import { goneMessage, unreadableMessage } from '../workspace/recent'
 import { openedAgo } from './openedAgo'
 import buttons from './buttons.module.css'
+import rows from './rows.module.css'
 import styles from './SavedBoards.module.css'
 import { useCutTitle } from './useCutTitle'
 import { useWorkspace } from './workspaceContext'
@@ -21,7 +22,7 @@ export function RecentFolderList({ onChosen, lead }: { onChosen?: () => void; le
         const said = `${id}${row.key}`
         const when = openedAgo(row.openedAt)
         return (
-          <li key={row.key} className={styles.item}>
+          <li key={row.key} className={clsx(rows.row, rows.nav, styles.item)}>
             <span className={styles.info}>
               <FolderName name={plain(row.name)} cut={lead === true} />
               {row.gone || row.unreadable ? (
