@@ -2,20 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
 import { allBoards, anatomyBoard, clone, refundBoard } from '../layer/testBoards'
 import { autoLayout, layoutStats, resetLayoutStats } from './autoLayout'
-import {
-  CARD_MAX,
-  CARD_MIN,
-  CARD_SIZE,
-  CARD_TEXT,
-  CARD_WIDTH,
-  clampSize,
-  contentSize,
-  groupAreas,
-  lineCount,
-  placeCards,
-  summaryLinesFor,
-  wrapLines,
-} from './cards'
+import { CARD_MAX, CARD_MIN, CARD_SIZE, CARD_WIDTH, clampSize, contentSize, groupAreas, lineCount, placeCards, summaryLinesFor, wrapLines } from './cards'
 import { overlaps, type Rect } from './geometry'
 
 const none = { positions: {}, sizes: {} }
@@ -79,32 +66,18 @@ describe('card sizes', () => {
 
   it('leaves room beside the title for the count, so a title that now wraps takes its line from the summary', () => {
     const size = { width: 240, height: 112 }
-    // 24 letters fit one drawn line of the 212 px inside the card (27 letters of Paper Mono), but not the line beside a count (22).
-    const label = 'Order payment reconciler'
-    expect(lineCount(label, 212, CARD_TEXT.titleDrawn)).toBe(1)
+    // 28 letters fit one line of the 212 px inside the card, but not the line beside a count.
+    const label = 'Order and payment reconciler'
+    expect(lineCount(label, 212, 7.1)).toBe(1)
     expect(summaryLinesFor({ label }, size, 1)).toBeLessThan(summaryLinesFor({ label }, size))
   })
 
   it('keeps every line for a title that still fits one line beside the count', () => {
     const size = { width: 240, height: 112 }
-    // 20 letters fill one line beside the count (178 px of the 240, 22 letters), so the title does not wrap and the summary keeps its lines.
-    const label = 'Order payment checks'
-    expect(label).toHaveLength(20)
+    // 25 letters fill one line beside the count (178 px of the 240), so the title does not wrap and the summary keeps its lines.
+    const label = 'Order payment reconcilers'
+    expect(label).toHaveLength(25)
     expect(summaryLinesFor({ label }, size, 1)).toBe(summaryLinesFor({ label }, size))
-  })
-
-  it('counts the title lines that are drawn, by the width of Paper Mono at 13px, while the size of a card keeps its ruler', () => {
-    const size = { width: 240, height: 112 }
-    // 28 letters in three words: the ruler of the card (7.1 px) lets them fill one line, but 27 letters of Paper Mono (7.75 px) fit a line.
-    const label = 'Order and payment reconciler'
-    expect(label).toHaveLength(28)
-    expect(CARD_TEXT.titleDrawn).toBeCloseTo(7.748, 10)
-    expect(lineCount(label, 212, CARD_TEXT.titleChar)).toBe(1)
-    expect(lineCount(label, 212, CARD_TEXT.titleDrawn)).toBe(2)
-    // The card is as tall as it was, since its height comes from the ruler, and the second title line takes one line of summary.
-    expect(contentSize({ label, summary: 'Matches orders to payments.' })).toEqual({ width: 240, height: 112 })
-    expect(summaryLinesFor({ label: 'Order and payment' }, size)).toBe(3)
-    expect(summaryLinesFor({ label }, size)).toBe(2)
   })
 
   it('clamps a size to the limits and snaps it to the grid', () => {

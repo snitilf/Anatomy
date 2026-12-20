@@ -170,14 +170,14 @@
   margin: 0;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 /* The heading is a disclosure: no fill, the ink color under the pointer. */
 .groupToggle {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1);
   box-sizing: border-box;
   width: 100%;
   min-height: var(--control-sm);
@@ -249,13 +249,13 @@
 /* Semibold, so a sub-head steps up from the 12px text beside it by weight, as the group heads do. */
 .subHead {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-1);
   margin: 0;
   padding-top: var(--space-1);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 /* Lists of rows bleed by the 12px of a row's padding, so row text stands on the content edge. */
@@ -366,10 +366,15 @@
   color: var(--fg-3);
 }
 
+.prose code {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+}
+
 .prose a {
   color: var(--accent-text);
   text-decoration: underline;
-  text-decoration-thickness: var(--underline);
   text-underline-offset: 2px;
 }
 
@@ -388,7 +393,7 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 /* In a part, the bullets stand in the column of the bullets of the explanation above, and the text on edge B. */
@@ -430,6 +435,8 @@
 }
 
 .path {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--fg-2);
@@ -448,11 +455,11 @@
   background: none;
   color: var(--fg);
   font: inherit;
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   text-align: left;
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
-  text-decoration-thickness: var(--underline);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   cursor: pointer;
   transition: text-decoration-color var(--dur-hover) var(--ease-out);
@@ -620,7 +627,7 @@
   white-space: nowrap;
   color: var(--fg);
   font-size: var(--text-md);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 .outlineCount {
@@ -662,7 +669,7 @@
 .scope .subHead {
   padding-top: 0;
   padding-bottom: var(--space-1);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 .bullets {

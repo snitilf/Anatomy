@@ -2,7 +2,7 @@
  * Reserves room for a two-digit count chip so the right cluster never reflows when items are added. */
 .trigger {
   gap: var(--space-1);
-  min-width: 154px;
+  min-width: 136px;
   padding: 0 var(--space-2);
 }
 
@@ -14,7 +14,7 @@
   background: color-mix(in srgb, var(--on-accent) 18%, transparent);
   font-size: var(--text-sm);
   line-height: 16px;
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   text-align: center;
 }
 
@@ -46,7 +46,7 @@
   margin: 0;
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 .rows {
@@ -72,6 +72,7 @@
 
 .line,
 .nothing,
+.path,
 .error {
   margin: 0;
   font-size: var(--text-sm);
@@ -107,7 +108,9 @@
   color: var(--danger);
 }
 
-.line code {
+.path {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
   color: var(--fg-2);
   overflow-wrap: anywhere;
 }
@@ -156,7 +159,7 @@
   margin: 0;
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 .sentHead:focus,
@@ -176,6 +179,8 @@
 .prompt {
   margin: 0;
   padding: var(--space-2) calc(var(--control-sm) + var(--space-3)) var(--space-2) var(--space-3);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--fg);

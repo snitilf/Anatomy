@@ -212,7 +212,7 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -224,7 +224,7 @@
 }
 
 /* In a small window an open drawer leaves no room beside the zoom bar, so the notice waits until the drawer closes. */
-@container map (max-width: 759px) {
+@container map (max-width: 699px) {
   :global([data-drawer-open]) .hiddenDetail {
     display: none;
   }

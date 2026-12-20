@@ -84,7 +84,7 @@
   background: none;
   color: var(--fg-3);
   font: inherit;
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 

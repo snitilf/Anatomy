@@ -1,18 +1,5 @@
 @import './styles/tokens.css';
 
-/*
- * Paper Mono, the one font of the app. It is one variable file for the weights 100 to 800, and it comes with the app, so no font
- * loads from the network and a board looks the same on every computer. index.html preloads the same file. The license is
- * src/styles/fonts/OFL.txt, and the build copies it into THIRD-PARTY-NOTICES.md.
- */
-@font-face {
-  font-family: 'Paper Mono';
-  font-weight: 100 800;
-  font-style: normal;
-  font-display: swap;
-  src: url('./styles/fonts/PaperMono-wght.woff2') format('woff2');
-}
-
 *,
 *::before,
 *::after {
@@ -53,12 +40,10 @@ body,
 body {
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--font);
+  font-family: var(--font-sans);
   font-size: var(--text-md);
   line-height: var(--leading-md);
   font-weight: var(--weight-regular);
-  /* The font has two weights in use and no italic: a missing face shows as a fault, never as a faked one. */
-  font-synthesis: none;
   letter-spacing: var(--tracking);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -77,40 +62,15 @@ select {
   color: inherit;
 }
 
-/* The font has no italic, and Markdown can hold emphasis, so emphasis may slant the upright letters: without it, it would not show. */
-em {
-  font-synthesis: style;
-}
-
-/*
- * Code and a path are told from other text by a small raised ground, since their font is the font of all text. It is a veil
- * of the ink, so it shows on every surface. A well with a ground of its own (a prompt) is not code, and has none inside.
- */
 code,
 samp {
-  padding: 1px var(--space-1);
-  border-radius: var(--radius-xs);
-  background: var(--code-ground);
-  /* The browser gives code a monospace font of its own. */
-  font-family: inherit;
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  letter-spacing: 0;
 }
 
 kbd {
   font-family: inherit;
-}
-
-/* Sonner has a type of its own. Here a toast is a sentence, so it is regular, and its button is semibold like every button. */
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] {
-  font-weight: inherit;
-  line-height: var(--leading-md);
-}
-
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] {
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
 }
 
 ::selection {

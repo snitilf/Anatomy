@@ -69,7 +69,6 @@
   .what:hover {
     color: var(--fg);
     text-decoration: underline;
-    text-decoration-thickness: var(--underline);
     text-underline-offset: 3px;
   }
 }

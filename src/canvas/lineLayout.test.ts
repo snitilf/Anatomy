@@ -21,7 +21,6 @@ import {
 } from '../test/lineMetrics'
 import { LABEL_REACH } from './labelPlacement'
 import { TRACK } from './routing'
-import { measuringForLayout } from './textMeasure'
 
 /** What every board must satisfy: the examples and both e2e fixtures, laid out by the app with no saved positions. */
 const boards = allBoards().map((board) => ({ title: board.title, board, measured: measureBoard(board) }))
@@ -128,14 +127,11 @@ describe('a label sits on its own line when the line has a free stretch', () => 
     const entry = Object.entries(boardSources).find(([path]) => fileName(path) === 'refund-approval.board.json')
     const parsed = parseBoard(entry![1])
     if (!parsed.ok) throw new Error('refund-approval')
-    // The stretch is free for the room that the layout keeps. The wider letters that are drawn sit beside the line, and still show.
-    const label = () => measureBoard(parsed.board).edges.find((e) => e.id === 'payout-reads-ledger')!
-    const edge = measuringForLayout(label)
-    const box = measuringForLayout(() => pillRect(edge))
+    const edge = measureBoard(parsed.board).edges.find((e) => e.id === 'payout-reads-ledger')!
+    const box = pillRect(edge)
     const across = (edge.runs ?? []).some(([a, b]) => (a.y === b.y ? a.y > box.y && a.y < box.y + box.height : a.x > box.x && a.x < box.x + box.width))
     expect(edge.labelHidden).toBeFalsy()
     expect(across).toBe(true)
-    expect(label().labelHidden).toBeFalsy()
   })
 
   it('takes no more room across to reach its line: "runs hooks around tool calls" on the hub board keeps two lines', () => {

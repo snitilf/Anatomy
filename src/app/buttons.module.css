@@ -26,7 +26,7 @@
   color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   /* A link that acts as a button, such as the way to another address. */
   text-decoration: none;
@@ -131,7 +131,7 @@
   color: var(--fg);
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
-  text-decoration-thickness: var(--underline);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 

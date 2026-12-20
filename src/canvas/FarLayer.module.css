@@ -123,7 +123,7 @@
   font: inherit;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   cursor: pointer;
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(var(--label-scale, 1));
@@ -183,7 +183,7 @@
   color: var(--fg);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -229,7 +229,7 @@
   font: inherit;
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   cursor: zoom-in;
   pointer-events: auto;
@@ -253,7 +253,6 @@
 
 .name:hover .text {
   text-decoration: underline;
-  text-decoration-thickness: var(--underline);
   text-underline-offset: 2px;
 }
 

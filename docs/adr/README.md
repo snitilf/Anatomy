@@ -25,6 +25,7 @@ A new record replaces it, and the old one gets the status `superseded`.
 | [0017](0017-a-pen-a-circle-and-notes.md) | The user draws with a pen and a circle, and notes say the rest. |
 | [0018](0018-a-note-on-a-step-and-drafts.md) | A note can be on a walkthrough step, and a half-written note is a draft. |
 | [0019](0019-there-is-one-theme-and-it-is-dark.md) | There is one theme, and it is dark. |
-| [0020](0020-one-font-that-comes-with-the-app.md) | One font comes with the app, and every button has square corners. |
+| [0020](0020-one-font-that-comes-with-the-app.md) | One font comes with the app, and every button has square corners (superseded by 0021). |
+| [0021](0021-the-system-font-and-square-buttons.md) | The system font is back, titles are semibold, and every button has square corners. |
 
 The shape of a record: Status, Context, Decision, Alternatives, Consequences.

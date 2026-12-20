@@ -173,11 +173,9 @@
   --wash-share-2: var(--wash-4-2);
   /* The far view: a part is a filled tile, and its group a named block. */
   --tile: color-mix(in srgb, var(--fg) 17%, var(--bg));
-  /*
-   * The one font for all text. Paper Mono comes with the app (src/styles/fonts), so a board looks the same on every computer.
-   * It has Latin with accents, arrows and the Mac key signs. A script it lacks is drawn in the system font. textMeasure.ts reads this stack.
-   */
-  --font: 'Paper Mono', system-ui, sans-serif;
+  /* SF Pro on Apple devices, which is their system font. Inter comes with the app for the others. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Type scale: size and line height in pairs. 13px is the base for all chrome, and 24px is the title of a page. */
   --text-sm: 12px;
@@ -189,6 +187,8 @@
   --text-xl: 24px;
   --leading-xl: 30px;
   --weight-regular: 400;
+  --weight-medium: 500;
+  /* SF Pro Semibold, for a title only: of a page, a dialog, the side panel, and a section of the Overview. */
   --weight-strong: 600;
 
   /*
@@ -214,14 +214,8 @@
   --measure: 68ch;
 
   /* One tracking for every size, and a tighter one for the 24px title of a page. */
-  --tracking: -0.01em;
-  --tracking-title: -0.03em;
-
-  /* The sign of code and a path, since its font is the font of all text: a small raised ground that shows on every surface. */
-  --code-ground: color-mix(in srgb, var(--fg) 8%, transparent);
-
-  /* The thickness of the underline of a link, or of a word that acts. */
-  --underline: 1.5px;
+  --tracking: -0.15px;
+  --tracking-title: -0.01em;
 
   /* Radii: 4 small marks, 8 rows, fields and every button, 12 map cards and menus, 16 cards, areas and dialogs, and a round one for the thumb of a scrollbar and the number of a step. */
   --radius-xs: 4px;

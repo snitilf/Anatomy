@@ -9,7 +9,6 @@ import type { Rect } from '../layout/geometry'
 import { emptyLayer } from '../layer/model'
 import { computeGeometry, type Geometry } from './mapGeometry'
 import { checkLines } from './crossings'
-import { measuringForLayout } from './textMeasure'
 
 /**
  * The solved map of every example and fixture board, as a short fingerprint per line, so a change that makes the solve
@@ -72,20 +71,5 @@ describe('the solved map', () => {
       captured[name] = { solved: fingerprint(first), movedOnce: fingerprint(second), checked: short(checkLines(board, rects)) }
     }
     await expect(`${JSON.stringify(captured, null, 2)}\n`).toMatchFileSnapshot('./geometryIdentity.golden.json')
-  })
-  // The layout keeps its own rulers for text, and the letters that are drawn have another width. Only a label may follow the letters.
-  it('draws every line, end and group area in the same place whatever the width of the letters is', () => {
-    const lines = ({ edges, groups, ends, solved }: Geometry) => ({
-      edges: [...edges].map(([id, shape]) => [id, Object.entries(shape).filter(([key]) => !key.startsWith('label'))]),
-      groups,
-      ends,
-      solved,
-    })
-    for (const [name, board] of boardsOnDisk()) {
-      const rects = placeCards(board, emptyLayer(board.id))
-      const drawn = computeGeometry(board, rects)
-      const kept = measuringForLayout(() => computeGeometry(board, rects))
-      expect(stable(lines(drawn)), name).toBe(stable(lines(kept)))
-    }
   })
 })
