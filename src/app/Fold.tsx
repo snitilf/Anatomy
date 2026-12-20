@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ChevronDown } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 import { isGoalClamped } from '../overview/model'
 import styles from './Fold.module.css'
 import { lastInputWasKeyboard } from './inputMode'
@@ -187,6 +187,9 @@ export function CappedList({
   rowsClassName,
   open: controlled,
   onToggle,
+  keep,
+  onFound,
+  listProps,
 }: {
   rows: ReactNode[]
   limit: number
@@ -194,6 +197,11 @@ export function CappedList({
   rowsClassName?: string | undefined
   open?: boolean | undefined
   onToggle?: ((open: boolean) => void) | undefined
+  /** The rest stays in the page while closed, so find in page reaches it, and `onFound` opens it. */
+  keep?: boolean | undefined
+  onFound?: (() => void) | undefined
+  /** Attributes of both lists, such as their name. */
+  listProps?: HTMLAttributes<HTMLUListElement> | undefined
 }) {
   const [own, setOwn] = useState(false)
   const open = controlled ?? own
@@ -204,11 +212,22 @@ export function CappedList({
   }
   return (
     <div className={className}>
-      <ul className={rowsClassName}>{capped ? rows.slice(0, limit) : rows}</ul>
+      <ul className={rowsClassName} {...listProps}>
+        {capped ? rows.slice(0, limit) : rows}
+      </ul>
       {capped && (
         <>
-          <Fold open={open}>
-            <ul className={rowsClassName}>{rows.slice(limit)}</ul>
+          <Fold
+            open={open}
+            keep={keep}
+            onFound={() => {
+              onFound?.()
+              if (controlled === undefined) setOwn(true)
+            }}
+          >
+            <ul className={rowsClassName} {...listProps}>
+              {rows.slice(limit)}
+            </ul>
           </Fold>
           <MoreButton open={open} more={`Show all ${rows.length}`} onClick={toggle} />
         </>

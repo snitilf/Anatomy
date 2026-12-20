@@ -1,13 +1,14 @@
 import { clsx } from 'clsx'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { memo, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Fold } from '../app/Fold'
 import { Kbd } from '../app/Kbd'
+import rowStyles from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import type { BriefBase, ConnItem, PartItem, QuestionItem, YoursItem } from './brief'
 import { CutText, KindGlyph } from './cells'
-import { useFolded } from './fold'
 import { DOUBLE_CLICK } from './scroll'
-import { QUIET_BUTTON, SELECTABLE } from './classes'
+import { QUIET_BUTTON } from './classes'
 import detail from './Detail.module.css'
 import type { RowKeys } from './useRowKeys'
 
@@ -181,8 +182,6 @@ export interface OpenRowProps<R extends OpenRowRef> {
   className: string | undefined
   /** The class of the list item around the row and its panel. */
   itemClassName: string | undefined
-  /** Set when the row is folded away until find in page asks for it: the fold it opens, as `more:<key>`. */
-  fold?: string | undefined
   /** Anything else the render reads, such as the signal columns. Kept equal by identity. */
   extra?: unknown
   /** A function defined once, outside any component. */
@@ -192,55 +191,49 @@ export interface OpenRowProps<R extends OpenRowRef> {
 /** The element a page scrolls in. */
 const scrollerOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-overview-page]')
 
-function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className, itemClassName, fold, extra, render }: OpenRowProps<R>) {
+function OpenRowItem<R extends OpenRowRef>({ row, picked, base, keys, className, itemClassName, extra, render }: OpenRowProps<R>) {
   const ref = useRef<HTMLLIElement>(null)
-  useFolded(ref, fold !== undefined)
   const was = useRef(picked)
-  // Where the row stood when the user acted on it. Another row above may close in the same step, and the one under the pointer stays put.
-  const top = useRef<number | undefined>(undefined)
   // Whether the key or the pointer opened the row.
   const byKey = useRef(false)
-  const hold = (key: boolean) => {
-    byKey.current = key
-    top.current = ref.current?.getBoundingClientRect().top
-  }
   useLayoutEffect(() => {
     const el = ref.current
-    const before = top.current
-    top.current = undefined
     if (!el || picked === was.current) return
     was.current = picked
     const scroller = scrollerOf(el)
-    if (!scroller) return
-    if (before !== undefined) scroller.scrollTop += el.getBoundingClientRect().top - before
-    if (!picked) return
-    // A key brings the panel into view at once. After a click the page waits out a double click, because a page that moves under the
-    // pointer takes the second click away from the row.
-    // A reader who has moved the page since the click, with a jump key or the wheel, keeps that place.
+    if (!scroller || !picked) return
+    // A key brings the panel into view at once (its motion does not play). After a click the page waits out a double click, because a
+    // page that moves under the pointer takes the second click away from the row, and then for the fold to have its height.
+    // A reader who has moved the page since, closed the row or left the page keeps their place.
     const at = scroller.scrollTop
+    let live = true
     const reveal = () => {
-      if (Math.abs(scroller.scrollTop - at) > 1) return
-      el.scrollIntoView({ block: 'nearest' })
+      const moving = el.getAnimations?.({ subtree: true }) ?? []
+      void Promise.allSettled(moving.map((a) => a.finished)).then(() => {
+        if (live && Math.abs(scroller.scrollTop - at) <= 1) el.scrollIntoView({ block: 'nearest' })
+      })
     }
+    const timer = byKey.current ? undefined : window.setTimeout(reveal, DOUBLE_CLICK)
     if (byKey.current) reveal()
-    else {
-      const timer = window.setTimeout(reveal, DOUBLE_CLICK)
-      return () => window.clearTimeout(timer)
+    return () => {
+      live = false
+      window.clearTimeout(timer)
     }
   }, [picked])
   return (
     <li
       ref={ref}
-      className={clsx(detail.item, itemClassName)}
+      className={clsx(detail.item, itemClassName, picked && rowStyles.open)}
       data-open={picked || undefined}
-      data-fold={fold}
-      onClickCapture={() => hold(false)}
-      onKeyDownCapture={() => hold(true)}
+      onClickCapture={() => (byKey.current = false)}
+      onKeyDownCapture={() => (byKey.current = true)}
     >
-      <div className={clsx(SELECTABLE, className)} {...keys.rowProps(row, picked)}>
+      <div className={clsx(rowStyles.row, className)} {...keys.rowProps(row, picked)}>
         {render(row, extra)}
       </div>
-      {picked && base && <Detail row={row} keys={keys} base={base} />}
+      <Fold open={picked} together>
+        {picked && base ? <Detail row={row} keys={keys} base={base} /> : null}
+      </Fold>
     </li>
   )
 }

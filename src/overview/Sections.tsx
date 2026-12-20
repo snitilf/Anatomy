@@ -1,7 +1,9 @@
 import { clsx } from 'clsx'
-import { ArrowRight, Check, ChevronDown, CircleHelp, Lightbulb, Minus, Play, SearchX, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowRight, Check, ChevronDown, CircleHelp, Lightbulb, Minus, SearchX, type LucideIcon } from 'lucide-react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { CappedList, Fold } from '../app/Fold'
 import { GroupMarker } from '../app/GroupMarker'
+import rowStyles from '../app/rows.module.css'
 import { useUiApi } from '../app/ui'
 import { useWatched } from '../app/watched'
 import { WatchedPath } from '../app/WatchBadge'
@@ -11,12 +13,12 @@ import { stateTextColor } from '../status/state'
 import { useRowActions } from './actions'
 import { isCapped, isWaiting, type ConnItem, type GroupBlock, type PartItem, type QuestionBlock, type QuestionItem, type YoursItem } from './brief'
 import { ClampText, CutText, KindGlyph, LeadBox, SignalCell } from './cells'
-import { QUIET_BUTTON, SELECTABLE } from './classes'
+import { QUIET_BUTTON } from './classes'
 import { EmptyLine, Goal, NoMatchLine, PillAction } from './fields'
-import { useFolded } from './fold'
 import { OpenRow } from './OpenRow'
 import styles from './Overview.module.css'
 import { usePage } from './pageState'
+import { StartHere } from './StartHere'
 import type { Brief } from './useBrief'
 import type { RowKeys } from './useRowKeys'
 import type { SignalKind } from './brief'
@@ -27,17 +29,6 @@ const headingId = (id: string) => `brief-${id}-h`
 interface ListProps {
   brief: Brief
   keys: RowKeys
-}
-
-/** The rows of a fold. A folded block stays in the page until found, so find in page reaches it, and a match opens it. */
-function Fold({ fold, folded, children }: { fold: string; folded: boolean; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useFolded(ref, folded)
-  return (
-    <div ref={ref} data-fold={fold}>
-      {children}
-    </div>
-  )
 }
 
 /** One section: its name with its count on the left edge, one hairline, then its rows. */
@@ -115,7 +106,7 @@ function ActionRow({
 }) {
   return (
     <li className={styles.item}>
-      <button type="button" className={clsx(SELECTABLE, styles.row, styles.action)} title={hint || undefined} onClick={onClick} {...rest}>
+      <button type="button" className={clsx(rowStyles.row, styles.cells, styles.action)} title={hint || undefined} onClick={onClick} {...rest}>
         <span className={styles.lead} aria-hidden="true">
           {lead}
         </span>
@@ -126,17 +117,6 @@ function ActionRow({
         </span>
       </button>
     </li>
-  )
-}
-
-/** The last row of a capped list. */
-function MoreRow({ open, total, onClick }: { open: boolean; total: number; onClick: () => void }) {
-  return (
-    <div className={styles.item}>
-      <button type="button" className={clsx(SELECTABLE, styles.row, styles.more)} aria-expanded={open} onClick={onClick}>
-        {open ? 'Show less' : `Show all ${total}`}
-      </button>
-    </div>
   )
 }
 
@@ -219,31 +199,16 @@ export function NeedsSection({ brief }: { brief: Brief }) {
 
 const START_LIMIT = 4
 
+/** Where a list is cut: only when the cut hides at least two rows. */
+const capAt = (total: number, limit: number) => (isCapped(total, limit) ? limit : total)
+
 export function StartSection({ brief }: { brief: Brief }) {
-  const { isMore, toggleMore } = usePage()
   const actions = useRowActions()
-  const entries = brief.base.start
-  if (entries.length === 0) return null
-  const open = isMore('start')
-  const shown = open || !isCapped(entries.length, START_LIMIT) ? entries : entries.slice(0, START_LIMIT)
+  const { board, start } = brief.base
+  if (start.length === 0) return null
   return (
     <Section id="start" title="Start here">
-      <div>
-        <ul className={styles.rows} data-pairs={shown.length > 1 || undefined}>
-          {shown.map((e) => (
-            <ActionRow
-              key={e.key}
-              data-start={e.key}
-              lead={<Play size={12} strokeWidth={1.5} fill="currentColor" />}
-              title={e.title}
-              hint={[e.title, e.says].filter(Boolean).join('. ')}
-              end={e.meta}
-              onClick={() => actions.play(e.id)}
-            />
-          ))}
-        </ul>
-        {isCapped(entries.length, START_LIMIT) && <MoreRow open={open} total={entries.length} onClick={() => toggleMore('start')} />}
-      </div>
+      <StartHere board={board} large limit={capAt(start.length, START_LIMIT)} onPlay={(id) => actions.play(id)} />
     </Section>
   )
 }
@@ -288,7 +253,7 @@ function BlockHead({
     <h3 className={styles.headItem}>
       <button
         type="button"
-        className={clsx(SELECTABLE, styles.row, styles.head)}
+        className={clsx(rowStyles.row, styles.cells, styles.head)}
         data-head={hook}
         data-group={group || undefined}
         tabIndex={-1}
@@ -326,7 +291,7 @@ function GroupRows({ group, brief, keys }: ListProps & { group: GroupBlock }) {
           onToggle={() => page.toggleGroup(group.key)}
         />
       )}
-      <Fold fold={`group:${group.key}`} folded={closed}>
+      <Fold open={!closed} keep onFound={() => page.openGroup(group.key)}>
         <ul className={styles.rows} {...keys.listProps(group.label)}>
           {group.rows.map((r) => (
             <OpenRow
@@ -336,7 +301,7 @@ function GroupRows({ group, brief, keys }: ListProps & { group: GroupBlock }) {
               base={page.isPicked(r.key) ? brief.base : undefined}
               keys={keys}
               itemClassName={styles.item}
-              className={clsx(styles.row, styles.partRow)}
+              className={clsx(styles.cells, styles.partRow)}
               extra={brief.base.signals}
               render={renderPart}
             />
@@ -391,7 +356,6 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
   const { total } = brief.base
   const { shown, filtered } = brief.view
   // A row that is picked, or that the filter asks for, is never behind the cap.
-  const capped = !filtered && isCapped(rows.length, CONNECTION_LIMIT)
   const open = page.isMore('connections') || rows.slice(CONNECTION_LIMIT).some((r) => page.isPicked(r.key))
   // The rows behind "Show all" are in the page for find in page, but the first draw does not wait for them: they follow it.
   const [behind, setBehind] = useState(false)
@@ -401,28 +365,36 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
   }, [])
   if (shown.connections === 0) return null
   const { between } = page
+  const limit = filtered ? rows.length : capAt(rows.length, CONNECTION_LIMIT)
   return (
     <Section id="connections" title="Connections" table="connections" shown={shown.connections} total={total.connections}>
       <div>
         {between && (
           <p className={styles.empty} data-between="">{`Between ${endName(brief.base.board, between.a)} and ${endName(brief.base.board, between.b)}.`}</p>
         )}
-        <ul className={styles.rows} {...keys.listProps('Connections')}>
-          {(capped && !open && !behind ? rows.slice(0, CONNECTION_LIMIT) : rows).map((r, i) => (
-            <OpenRow
-              key={r.key}
-              row={r}
-              picked={page.isPicked(r.key)}
-              base={page.isPicked(r.key) ? brief.base : undefined}
-              keys={keys}
-              itemClassName={styles.item}
-              className={clsx(styles.row, styles.connRow)}
-              fold={capped && !open && i >= CONNECTION_LIMIT ? 'more:connections' : undefined}
-              render={renderConn}
-            />
-          ))}
-        </ul>
-        {capped && <MoreRow open={open} total={rows.length} onClick={() => page.toggleMore('connections')} />}
+        <CappedList
+          rows={rows.map((r, i) =>
+            i >= limit && !behind ? null : (
+              <OpenRow
+                key={r.key}
+                row={r}
+                picked={page.isPicked(r.key)}
+                base={page.isPicked(r.key) ? brief.base : undefined}
+                keys={keys}
+                itemClassName={styles.item}
+                className={clsx(styles.cells, styles.connRow)}
+                render={renderConn}
+              />
+            ),
+          )}
+          limit={limit}
+          rowsClassName={styles.rows}
+          listProps={keys.listProps('Connections')}
+          open={open}
+          onToggle={() => page.toggleMore('connections')}
+          keep
+          onFound={() => page.openMore('connections')}
+        />
       </div>
     </Section>
   )
@@ -466,7 +438,7 @@ export function OpenSection({ brief, keys }: ListProps) {
                 fixed={page.filtering}
                 onToggle={() => page.toggleGroup(g.key)}
               />
-              <Fold fold={`group:${g.key}`} folded={closed}>
+              <Fold open={!closed} keep onFound={() => page.openGroup(g.key)}>
                 <ul className={styles.rows} {...keys.listProps(g.label)}>
                   {g.rows.map((r) => (
                     <OpenRow
@@ -476,7 +448,7 @@ export function OpenSection({ brief, keys }: ListProps) {
                       base={page.isPicked(r.key) ? brief.base : undefined}
                       keys={keys}
                       itemClassName={styles.item}
-                      className={clsx(styles.row, styles.proseRow)}
+                      className={clsx(styles.cells, styles.proseRow)}
                       render={renderQuestion}
                     />
                   ))}
@@ -524,7 +496,7 @@ export function YoursSection({ brief, keys }: ListProps) {
                 base={page.isPicked(r.key) ? brief.base : undefined}
                 keys={keys}
                 itemClassName={styles.item}
-                className={clsx(styles.row, styles.yoursRow)}
+                className={clsx(styles.cells, styles.yoursRow)}
                 render={renderYours}
               />
             ))}
@@ -539,13 +511,13 @@ export function YoursSection({ brief, keys }: ListProps) {
 
 /** What the board covers and does not, each folded to its head until it is asked for. */
 export function ScopeSection({ brief }: { brief: Brief }) {
-  const { isMore, toggleMore } = usePage()
+  const { isMore, toggleMore, openMore } = usePage()
   const { covers, excludes } = brief.base.scope
   if (covers.length + excludes.length === 0) return null
   const list = (items: readonly string[], Icon: LucideIcon, word: string) =>
     items.map((text, i) => (
       <li key={`${word}${i}`} className={styles.item}>
-        <div className={clsx(styles.row, styles.proseRow)}>
+        <div className={clsx(styles.cells, styles.plainRow, styles.proseRow)}>
           <span className={styles.lead}>
             <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
           </span>
@@ -561,7 +533,7 @@ export function ScopeSection({ brief }: { brief: Brief }) {
     return (
       <section className={styles.block} aria-label={label} data-scope={id}>
         <h3 className={styles.headItem}>
-          <button type="button" className={clsx(SELECTABLE, styles.row, styles.head)} aria-expanded={open} onClick={() => toggleMore(id)}>
+          <button type="button" className={clsx(rowStyles.row, styles.cells, styles.head)} aria-expanded={open} onClick={() => toggleMore(id)}>
             <span className={styles.lead} aria-hidden="true">
               <Icon size={14} strokeWidth={1.5} />
             </span>
@@ -572,7 +544,7 @@ export function ScopeSection({ brief }: { brief: Brief }) {
             <ChevronDown className={styles.chevron} size={14} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </h3>
-        <Fold fold={`more:${id}`} folded={!open}>
+        <Fold open={open} keep onFound={() => openMore(id)}>
           <ul className={styles.rows}>{list(items, Icon, id)}</ul>
         </Fold>
       </section>

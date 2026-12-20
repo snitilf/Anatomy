@@ -61,8 +61,8 @@ export function useRowKeys(containerRef: RefObject<HTMLElement | null>): RowKeys
     }
     sync()
     const observer = new MutationObserver(sync)
-    // A fold that find in page opens only changes `hidden`.
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
+    // A fold that find in page opens only changes `hidden`, and a fold that closes sets `inert`.
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'inert'] })
     const onFocusIn = (event: FocusEvent) => {
       const row = (event.target as HTMLElement).closest<HTMLElement>(ROWS)
       if (row?.dataset['row']) {

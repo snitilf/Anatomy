@@ -128,7 +128,7 @@ test('folded rows are not reached by the arrow keys or the Tab key', async ({ pa
   const where = await page.evaluate(() => {
     const el = document.activeElement
     return {
-      folded: el?.closest('[hidden="until-found"]') !== null,
+      folded: el?.closest('[hidden="until-found"], [inert]') !== null,
       row: el?.getAttribute('data-row') ?? '',
       section: el?.closest('[data-section]')?.getAttribute('data-section'),
     }
@@ -136,7 +136,7 @@ test('folded rows are not reached by the arrow keys or the Tab key', async ({ pa
   expect(where.folded).toBe(false)
   expect(where.section).not.toBe('connections')
   // A folded row is never the Tab stop.
-  const stops = await rows.evaluateAll((els) => els.filter((el) => el.getAttribute('tabindex') === '0' && el.closest('[hidden="until-found"]')).length)
+  const stops = await rows.evaluateAll((els) => els.filter((el) => el.getAttribute('tabindex') === '0' && el.closest('[hidden="until-found"], [inert]')).length)
   expect(stops).toBe(0)
 })
 

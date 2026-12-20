@@ -376,8 +376,8 @@ for (const [width, height] of [
         .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
       expect(heights.length).toBeGreaterThan(5)
       // 8px of air above and below, and two lines of 20px.
-      expect(Math.max(...heights)).toBeLessThanOrEqual(56.5)
-      expect(Math.min(...heights)).toBeGreaterThanOrEqual(36)
+      expect(Math.max(...heights)).toBeLessThanOrEqual(64.5)
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(43.5)
     }
   })
 }
@@ -397,7 +397,7 @@ test('with 60 parts the group head and the left list stay at the top while the p
       .map((h) => h.parentElement!.getBoundingClientRect())
       .find((b) => Math.abs(b.top - top) <= 1)
     const x = el.getBoundingClientRect().left + 232 + 300
-    const rowsUnder = [2, 10, 20, 30, 38].filter((y) => document.elementsFromPoint(x, top + y)[0]?.closest('[data-row]')).length
+    const rowsUnder = [2, 10, 20, 30, 42].filter((y) => document.elementsFromPoint(x, top + y)[0]?.closest('[data-row]')).length
     return { list: { top: list.top - top, height: list.height, page: el.clientHeight }, stuck: stuck ? stuck.height : undefined, rowsUnder }
   })
   // The list stays where it is.
@@ -405,7 +405,7 @@ test('with 60 parts the group head and the left list stay at the top while the p
   expect(Math.abs(stack.list.height - stack.list.page)).toBeLessThanOrEqual(1)
   // The head of the group at the top is stuck to it, and no row shows through it.
   expect(stack.stuck).toBeDefined()
-  expect(stack.stuck!).toBeLessThanOrEqual(40.5)
+  expect(stack.stuck!).toBeLessThanOrEqual(44.5)
   expect(stack.rowsUnder).toBe(0)
 })
 
@@ -695,7 +695,7 @@ test.describe('Open questions', () => {
     const table = overview.locator('[data-section="open"]')
     const wide = table.locator('[data-row^="q:"]').filter({ hasText: 'documentation as it was on 5 December 2026' })
     await expect(wide).toBeVisible()
-    await expect(wide).toHaveCSS('cursor', 'default')
+    await expect(wide).toHaveCSS('cursor', 'pointer')
     await wide.click()
     // It opens in place and says what it is about. A board-wide item has no place on the map, so it has no map button.
     await expect(wide).toHaveAttribute('aria-expanded', 'true')
@@ -992,11 +992,7 @@ test('a walkthrough step in the far view names the tiles it highlights', async (
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await showSidebar(page)
   // The Overview plays it from its own Start here; the sidebar beside it leaves that list to the page.
-  await page
-    .getByTestId('overview')
-    .getByRole('region', { name: 'Start here' })
-    .getByRole('button', { name: /^A tour/ })
-    .click()
+  await page.getByTestId('overview').getByRole('region', { name: 'Start here' }).getByRole('button', { name: 'Start A tour' }).click()
   await expect(page.getByRole('region', { name: 'Walkthrough: A tour' })).toBeVisible()
   await fitBoard(page)
   await expect(page.locator('[data-far]')).toBeVisible()
@@ -1060,7 +1056,7 @@ test('with sixty parts, Connections lists every row after Show all, and a row is
   await expect(rows).toHaveCount(total)
   await rows.last().scrollIntoViewIfNeeded()
   const tallest = await rows.evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().height)))
-  expect(tallest).toBeLessThanOrEqual(56.5)
+  expect(tallest).toBeLessThanOrEqual(64.5)
 })
 
 test.describe('the Overview page layout', () => {
@@ -1179,7 +1175,7 @@ test.describe('the Overview page layout', () => {
       if ((await more.count()) > 0) {
         const moreStyle = await more.evaluate((el) => {
           const probe = document.createElement('span')
-          probe.style.color = 'var(--fg)'
+          probe.style.color = 'var(--fg-3)'
           document.body.appendChild(probe)
           const fg = getComputedStyle(probe).color
           probe.remove()
@@ -1187,7 +1183,7 @@ test.describe('the Overview page layout', () => {
           return { color: s.color, fg, decoration: s.textDecorationLine }
         })
         expect(moreStyle.color).toBe(moreStyle.fg)
-        expect(moreStyle.decoration).toBe('underline')
+        expect(moreStyle.decoration, 'the disclosure is gray words, no underline').toBe('none')
         await more.click()
         await expect(overview.locator('[data-about]').getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
       }

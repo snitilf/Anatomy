@@ -1,6 +1,7 @@
 /*
  * A row that opens in place, and what it shows: one text edge (the row's own), one lead x for every symbol, 16px between the
- * blocks. The row's grid sets `--name`, so the part of a connection line sits in the name column and what it carries in the
+ * blocks. The open surface (rows.module.css `open`) is the list item, so the detail stands 12px in from its edges, like the
+ * row. The row's grid sets `--name`, so the part of a connection line sits in the name column and what it carries in the
  * summary column.
  */
 
@@ -8,11 +9,16 @@
   min-width: 0;
 }
 
+/* The open surface has the one fill, so the row inside has none. */
+.item[data-open] > [data-row]::before {
+  display: none;
+}
+
 .detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  padding: 0 0 var(--space-6);
+  padding: 0 var(--space-3) var(--space-3);
   color: var(--fg-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
