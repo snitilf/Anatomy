@@ -32,8 +32,15 @@ async function renderRefund() {
   return view
 }
 
+/** A walkthrough starts in two steps: its row opens in place, and its Start button plays it. */
+function startOf(title: string) {
+  const row = screen.getByRole('button', { name: new RegExp(`^${title}`) })
+  if (row.getAttribute('aria-expanded') !== 'true') fireEvent.click(row)
+  return screen.getByRole('button', { name: `Start ${title}` })
+}
+
 function play() {
-  const button = screen.getByRole('button', { name: new RegExp(`^Play ${walk.title}`) })
+  const button = startOf(walk.title)
   button.focus()
   fireEvent.click(button)
   return button
@@ -141,7 +148,7 @@ describe('walkthroughs', () => {
   it('offers nothing after the last walkthrough of the board', async () => {
     await renderRefund()
     const last = refund.scenarios[refund.scenarios.length - 1]!
-    const button = screen.getByRole('button', { name: new RegExp(`^Play ${last.title}`) })
+    const button = startOf(last.title)
     fireEvent.click(button)
     const player = within(screen.getByRole('region', { name: `Walkthrough: ${last.title}` }))
     for (let step = 1; step < last.steps.length; step++) fireEvent.click(player.getByRole('button', { name: 'Next' }))
