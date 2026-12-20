@@ -215,14 +215,28 @@ export async function grabbable(page: Page, move?: { dx: number; dy: number }): 
       const y = r.top + r.height / 2
       if (!map || x < map.left + 20 || x > map.right - 120 || y < map.top + 20 || y > map.bottom - 120) continue
       if (move) {
-        const room = 14
+        // A drop lands free: no part within the gap of another part, and its group area, grown around it, clear of the other areas.
+        const room = 44
+        const grown = 80
+        const areas = [...document.querySelectorAll<HTMLElement>('.react-flow__node-group-area')].map((a) => a.getBoundingClientRect())
+        const mine = (a: DOMRect) => a.left < x && a.right > x && a.top < y && a.bottom > y
+        const toGrown = {
+          left: r.left + move.dx - grown,
+          right: r.right + move.dx + grown,
+          top: r.top + move.dy - grown,
+          bottom: r.bottom + move.dy + grown,
+        }
         const to = { left: r.left + move.dx - room, right: r.right + move.dx + room, top: r.top + move.dy - room, bottom: r.bottom + move.dy + room }
         const crowded = all.some((other) => {
           if (other === node) return false
           const o = other.getBoundingClientRect()
           return o.left < to.right && o.right > to.left && o.top < to.bottom && o.bottom > to.top
         })
-        if (crowded || x + move.dx > map.right - 120 || y + move.dy > map.bottom - 120 || x + move.dx < map.left + 20 || y + move.dy < map.top + 20) continue
+        const crossing = areas.some(
+          (a) => !mine(a) && a.left < toGrown.right + 24 && a.right > toGrown.left - 24 && a.top < toGrown.bottom + 24 && a.bottom > toGrown.top - 24,
+        )
+        if (crowded || crossing || x + move.dx > map.right - 120 || y + move.dy > map.bottom - 120 || x + move.dx < map.left + 20 || y + move.dy < map.top + 20)
+          continue
       }
       const hit = document.elementFromPoint(x, y)
       if (hit && node.contains(hit)) return { id: node.dataset.id ?? '', x, y }
