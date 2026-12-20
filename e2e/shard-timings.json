@@ -33,6 +33,7 @@
  "e2e/labelcutout.spec.ts": 3.35,
  "e2e/launch.spec.ts": 0.8,
  "e2e/lines.spec.ts": 4.04,
+ "e2e/map-moves.spec.ts": 7.5,
  "e2e/map-quick-wins.spec.ts": 4.42,
  "e2e/map.spec.ts": 5.56,
  "e2e/marks.spec.ts": 3.72,
