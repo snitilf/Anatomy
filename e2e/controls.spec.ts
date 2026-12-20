@@ -273,12 +273,16 @@ test.describe('with a fine pointer', () => {
     })
     expect(empty).toBeDefined()
     const pane = page.locator('.react-flow__pane')
+    /** The pointer is set by the layer inside the pane, so it must say what the pane says. */
+    const paneCursors = (it: Locator) => it.evaluate((el) => ({ pane: getComputedStyle(el).cursor, layer: getComputedStyle(el, '::before').cursor }))
     await page.mouse.move(empty!.x, empty!.y)
     await page.mouse.down()
     await page.mouse.move(empty!.x + 40, empty!.y, { steps: 6 })
     await expect(pane).toHaveCSS('cursor', 'grabbing')
+    await expect.poll(() => paneCursors(pane)).toEqual({ pane: 'grabbing', layer: 'grabbing' })
     await page.mouse.up()
     await expect(pane).toHaveCSS('cursor', 'default')
+    await expect.poll(() => paneCursors(pane)).toEqual({ pane: 'default', layer: 'default' })
   })
 
   test('the Send popover: the main action is large and primary, and a quiet line has no dead control', async ({ page }) => {

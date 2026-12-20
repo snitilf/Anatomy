@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { open } from './helpers.ts'
 
 /** What the browser paints behind the page and takes its own controls and scrollbars from. */
 const look = (page: Page) =>
@@ -28,3 +29,12 @@ for (const saved of [null, 'light', 'system']) {
     expect(errors).toEqual([])
   })
 }
+
+test('the map keeps its dark look on a light system, and its background layer is the page ground', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await open(page, 'e2e/fixtures/refund-approval.board.json')
+  const map = page.locator('.react-flow')
+  await expect(map).toHaveCSS('color-scheme', 'dark')
+  const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  await expect(page.locator('.react-flow__background')).toHaveCSS('background-color', ground)
+})

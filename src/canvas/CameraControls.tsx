@@ -1,4 +1,4 @@
-import { useOnViewportChange, useReactFlow, useStore, useStoreApi, type Viewport } from '@xyflow/react'
+import { useOnViewportChange, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore, type Viewport } from '@xyflow/react'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '../app/store'
@@ -74,7 +74,7 @@ export function KeepSelectionInView({
   const { selection, board } = useAppStore(useShallow((s) => ({ selection: s.selection, board: s.board })))
   const flow = useReactFlow()
   const camera = useCamera()
-  const width = useStore((s) => s.width)
+  const width = useViewportStore((s) => s.width)
   const drawer = useUi((u) => u.drawer)
   const previous = useRef<string | undefined>(undefined)
   // Moving the view under a card in hand would move it away from the pointer.
@@ -174,9 +174,9 @@ export function Camera({
   const flow = useReactFlow()
   const ui = useUiApi()
   const boardId = useAppStore((s) => s.board?.id)
-  const map = useStore((s) => s.domNode)
-  const width = useStore((s) => s.width)
-  const height = useStore((s) => s.height)
+  const map = useOptionsStore((s) => s.domNode)
+  const width = useViewportStore((s) => s.width)
+  const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
   const latest = useRef({ playing, focus })
   const shown = useRef<object | undefined>(undefined)
@@ -228,6 +228,9 @@ export function Camera({
     if (gliding.current && camera.heading() === undefined) settle(false)
   }, [camera, settle])
   useOnViewportChange({ onStart: ended, onEnd: ended })
+  // Version 13 reports no start for a move the camera makes itself, so a move that takes the camera over is seen in the view.
+  const { viewportStore } = useReactFlowStoreApi()
+  useEffect(() => viewportStore.subscribe((state, prev) => state.transform !== prev.transform && ended()), [viewportStore, ended])
 
   const fit = useCallback(
     (animate: boolean, step: boolean) => {
@@ -335,7 +338,7 @@ export function Camera({
  * pan would cut its glide short.
  */
 export function StepFocus({ scenario, index, card }: { scenario: string | undefined; index: number | undefined; card: string | undefined }) {
-  const store = useStoreApi()
+  const { optionsStore } = useReactFlowStoreApi()
   const stepped = useRef<{ scenario: string; index: number }>(undefined)
   useEffect(() => {
     const was = stepped.current
@@ -343,12 +346,12 @@ export function StepFocus({ scenario, index, card }: { scenario: string | undefi
     if (!card || !was || was.scenario !== scenario || was.index === index) return
     const at = document.activeElement
     if (at && at !== document.body && !at.closest('.react-flow')) return
-    store.setState({ autoPanOnNodeFocus: false })
-    store
+    optionsStore.setState({ autoPanOnNodeFocus: false })
+    optionsStore
       .getState()
       .domNode?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(card)}"]`)
       ?.focus({ preventScroll: true })
-    store.setState({ autoPanOnNodeFocus: true })
+    optionsStore.setState({ autoPanOnNodeFocus: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the step is the only trigger
   }, [scenario, index])
   return null
@@ -407,7 +410,7 @@ function swipes(event: WheelEvent): boolean {
 export function WheelZoom() {
   const flow = useReactFlow()
   const camera = useCamera()
-  const map = useStore((s) => s.domNode)
+  const map = useOptionsStore((s) => s.domNode)
   useEffect(() => {
     if (!map) return
     const mac = /Mac/i.test(navigator.platform)
@@ -457,8 +460,8 @@ export const LABELS_ZOOM = 0.9
  * scale in tenths. Writes only when the quantized step changes, so zooming never triggers redundant style recalculations.
  */
 export function LabelScale({ detail }: { detail: DetailLevel }) {
-  const map = useStore((s) => s.domNode)
-  const store = useStoreApi()
+  const map = useOptionsStore((s) => s.domNode)
+  const { viewportStore } = useReactFlowStoreApi()
   useLayoutEffect(() => {
     if (!map) return
     let lastLabel = ''
@@ -480,11 +483,11 @@ export function LabelScale({ detail }: { detail: DetailLevel }) {
         map.style.setProperty('--title-scale', nextTitle)
       }
     }
-    apply(store.getState().transform[2])
-    return store.subscribe((state, prev) => {
+    apply(viewportStore.getState().transform[2])
+    return viewportStore.subscribe((state, prev) => {
       if (state.transform[2] !== prev.transform[2]) apply(state.transform[2])
     })
-  }, [map, store, detail])
+  }, [map, viewportStore, detail])
   return null
 }
 
@@ -494,12 +497,12 @@ export function LabelScale({ detail }: { detail: DetailLevel }) {
  * not flip the level back and forth. Only a crossing renders.
  */
 export function DetailMode({ onChange }: { onChange: (detail: DetailLevel) => void }) {
-  const store = useStoreApi()
+  const { viewportStore } = useReactFlowStoreApi()
   const camera = useCamera()
   useLayoutEffect(() => {
-    let detail: DetailLevel = detailFor(store.getState().transform[2])
+    let detail: DetailLevel = detailFor(viewportStore.getState().transform[2])
     onChange(detail)
-    return store.subscribe((state, prev) => {
+    return viewportStore.subscribe((state, prev) => {
       if (state.transform === prev.transform) return
       const next = nextDetail(detail, state.transform[2])
       const going = camera.heading()
@@ -508,7 +511,7 @@ export function DetailMode({ onChange }: { onChange: (detail: DetailLevel) => vo
       detail = next
       onChange(detail)
     })
-  }, [store, camera, onChange])
+  }, [viewportStore, camera, onChange])
   return null
 }
 
@@ -517,7 +520,7 @@ export function DetailMode({ onChange }: { onChange: (detail: DetailLevel) => vo
  * Uncrowded boards keep every line label shown across both `full` and `title` levels.
  */
 export function LabelMode({ crowded, onChange }: { crowded: boolean; onChange: (quiet: boolean) => void }) {
-  const near = useStore((s) => s.transform[2] >= LABELS_ZOOM)
+  const near = useViewportStore((s) => s.transform[2] >= LABELS_ZOOM)
   const quiet = !near && crowded
   useLayoutEffect(() => onChange(quiet), [quiet, onChange])
   return null
@@ -531,11 +534,11 @@ export function LabelMode({ crowded, onChange }: { crowded: boolean; onChange: (
 export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: MapArea }) {
   const camera = useCamera()
   const ui = useUiApi()
-  const store = useStoreApi()
+  const { optionsStore, viewportStore } = useReactFlowStoreApi()
   const drawer = useUi((u) => u.drawer)
 
   useEffect(() => {
-    const map = store.getState().domNode
+    const map = optionsStore.getState().domNode
     if (!map || parts.length === 0 || room.width === 0) return
     // What covers the map now. `room` keeps the room of a closed drawer for the zoom limits, so it only says when to look again.
     const area = camera.size()
@@ -545,7 +548,7 @@ export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: M
       return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }
     })
     const off = () => {
-      const [x, y, zoom] = store.getState().transform
+      const [x, y, zoom] = viewportStore.getState().transform
       return partsOffScreen(parts, camera.heading() ?? { x, y, zoom }, area, overlays)
     }
     const show = () => {
@@ -560,12 +563,12 @@ export function StepOffScreen({ parts, room }: { parts: readonly Rect[]; room: M
       ui.setOffScreen(count ? { count, show } : undefined)
     }
     say()
-    const stop = store.subscribe(say)
+    const stop = viewportStore.subscribe(say)
     return () => {
       stop()
       ui.setOffScreen(undefined)
     }
-  }, [parts, room, drawer, camera, ui, store])
+  }, [parts, room, drawer, camera, ui, optionsStore, viewportStore])
 
   return null
 }

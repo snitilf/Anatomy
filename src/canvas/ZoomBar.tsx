@@ -1,4 +1,4 @@
-import { useStore } from '@xyflow/react'
+import { useOptionsStore, useViewportStore } from '@xyflow/react'
 import { useCommand, type CommandView } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
 import { Tip } from '../app/Tip'
@@ -41,9 +41,11 @@ function ZoomButton({ view, zoom, disabled }: { view: CommandView; zoom: ZoomCom
 /** Undo and redo, then zoom out, the zoom level (a click resets it to 100%), zoom in, and fit, with the line key beside them. */
 export function ZoomBar() {
   const camera = useCamera()
-  const percent = useStore((s) => Math.round(s.transform[2] * 100))
-  const atMin = useStore((s) => s.transform[2] <= s.minZoom + 1e-3)
-  const atMax = useStore((s) => s.transform[2] >= s.maxZoom - 1e-3)
+  const minZoom = useOptionsStore((s) => s.minZoom)
+  const maxZoom = useOptionsStore((s) => s.maxZoom)
+  const percent = useViewportStore((s) => Math.round(s.transform[2] * 100))
+  const atMin = useViewportStore((s) => s.transform[2] <= minZoom + 1e-3)
+  const atMax = useViewportStore((s) => s.transform[2] >= maxZoom - 1e-3)
   const undo = useCommand('undo')
   const redo = useCommand('redo')
   const zoomIn = useCommand('zoom.in')

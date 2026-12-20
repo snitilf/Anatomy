@@ -2,14 +2,14 @@ import {
   Background,
   BackgroundVariant,
   ReactFlow,
-  type EdgeChange,
-  type NodeChange,
+  type EdgeChangeset,
+  type NodeChangeset,
   type NodeTypes,
   type EdgeTypes,
   type ReactFlowInstance,
   type Viewport,
   useReactFlow,
-  useStore,
+  useViewportStore,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -1131,7 +1131,7 @@ export function Canvas() {
   }, [shown, letGo])
 
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
+    (changes: NodeChangeset) => {
       for (const change of changes) {
         if (!('id' in change) || change.id.startsWith('group:')) continue
         if (change.type === 'position' && change.position) {
@@ -1273,7 +1273,7 @@ export function Canvas() {
   }, [])
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => {
+    (changes: EdgeChangeset) => {
       for (const change of changes) {
         if (change.type === 'select' && change.selected) {
           dispatch({ type: 'select', selection: { type: 'relationship', id: change.id } })
@@ -1371,6 +1371,10 @@ export function Canvas() {
           selectionKeyCode={null}
           multiSelectionKeyCode={null}
           zoomOnDoubleClick={false}
+          // A picked line stays in its place among the others. Version 13 lifts it over them unless told not to.
+          elevateEdgesOnSelect={false}
+          // The map has one dark look. Version 13 follows the system setting unless told which one.
+          forceColorMode="dark"
           ariaLabelConfig={ARIA_LABELS}
           proOptions={{ hideAttribution: true }}
           aria-label="Map of the board"
@@ -1431,7 +1435,7 @@ export function Canvas() {
  * only when the step changes, never per frame of a glide.
  */
 function HiddenDetail({ detail, quiet, heldBack, noRoomAt }: { detail: DetailLevel; quiet: boolean; heldBack: number; noRoomAt: ReadonlyMap<number, number> }) {
-  const step = useStore((s) => labelStep(s.transform[2]))
+  const step = useViewportStore((s) => labelStep(s.transform[2]))
   const text = hiddenDetailText(detail, quiet, heldBack + (noRoomAt.get(step) ?? 0))
   if (!text) return null
   return (
