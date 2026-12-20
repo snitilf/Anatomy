@@ -202,20 +202,25 @@
   stroke-width: calc(2px * var(--label-scale, 1)) !important;
 }
 
-/* Quiet status pill in the bottom right telling the reader what the current zoom level hides. */
+/* Quiet status note in the bottom right telling the reader what the current zoom level hides. */
 .hiddenDetail {
   composes: surface from '../app/float.module.css';
   position: absolute;
   right: calc(var(--float-inset) + var(--cover-right, 0px));
   bottom: var(--float-inset);
   z-index: 5;
-  padding: var(--space-1) var(--space-3);
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-weight: var(--weight-strong);
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* The doubled class wins over the padding and the corners of the composed surface: on a note of one line, 12px corners meet and read as a pill. */
+.hiddenDetail.hiddenDetail {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
 }
 
 /* In a small window an open drawer leaves no room beside the zoom bar, so the notice waits until the drawer closes. */

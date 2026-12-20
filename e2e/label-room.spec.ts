@@ -140,6 +140,12 @@ test.describe('labels and group names at every zoom', () => {
         const out = await page.locator(`[data-label][data-hidden], [data-label][data-no-room~="${at}"]`).allTextContents()
         expect(out.sort()).toEqual(known)
         await expect(page.getByText(/\d+ labels? hidden/)).toHaveCount(known.length > 0 ? 1 : 0)
+        if (known.length > 0) {
+          // The note has the corners and the side padding of a button, not those of the floating bars, which make one line a pill.
+          const note = page.getByTestId('hidden-detail')
+          await expect(note).toHaveCSS('border-radius', '8px')
+          await expect(note).toHaveCSS('padding', '4px 12px')
+        }
         let crossed = 0
         // The fit, then two steps in, which cover the label scales from the fit up to full size.
         for (let step = 0; step < 3; step++) {
