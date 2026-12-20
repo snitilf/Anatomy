@@ -114,7 +114,7 @@ const KINDS: Kind[] = [
     size: 'nav',
     setup: async (page) => {
       await openRefund(page)
-      await page.getByRole('banner').locator('button[aria-haspopup="dialog"]').first().click()
+      await page.getByRole('banner').locator('[data-board-menu]').click()
       const menu = page.getByRole('dialog', { name: 'Open' })
       await expect(menu).toBeVisible()
       return menu
@@ -408,7 +408,7 @@ test('a very long saved board title stays on one line in the Open menu, on the t
   const board = JSON.parse(await readFile(REFUND, 'utf8')) as { title: string }
   board.title = `W${'ide'.repeat(36)}`
   await openKept(page, JSON.stringify(board))
-  await page.getByRole('banner').locator('button[aria-haspopup="dialog"]').first().click()
+  await page.getByRole('banner').locator('[data-board-menu]').click()
   const menu = page.getByRole('dialog', { name: 'Open' })
   await expect(menu.getByRole('button', { name: `Open ${board.title}` })).toBeVisible()
   const edges = await menu.evaluate((root, title) => {
