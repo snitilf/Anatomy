@@ -26,10 +26,9 @@
   pointer-events: none;
 }
 
-/* The name is a handle: a group is dragged by it. After a drop the name glides with the area. */
+/* The name is a handle: a group is dragged by it (its hand is in Canvas.module.css, with the others). After a drop the name glides with the area. */
 :global([data-group-drag]) .name {
   pointer-events: auto;
-  cursor: grab;
   touch-action: none;
 }
 
@@ -61,9 +60,4 @@
 
 :global([data-far]) .area:hover {
   background: color-mix(in srgb, var(--group-ink) var(--wash-share-2), transparent);
-}
-
-/* In the far view the block is the handle: a click frames the group, a drag moves it. */
-:global([data-far][data-group-drag]) .area {
-  cursor: grab;
 }

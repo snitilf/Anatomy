@@ -86,6 +86,12 @@
   z-index: 1200 !important;
 }
 
+/* The handles of a group: its name, and in the far view its block (a click frames the group, a drag moves it). */
+.canvas[data-group-drag] :global([data-group-name]),
+.canvas[data-far][data-group-drag] :global(.react-flow__node-group-area) > div {
+  cursor: grab;
+}
+
 /* A group in hand: the hand closes everywhere, and nothing under it is selected by the drag. */
 .canvas[data-carrying],
 .canvas[data-carrying] * {
