@@ -157,12 +157,13 @@ describe('a card in hand while another window writes', () => {
   })
 })
 
-describe('a card that the arrow keys moved, and that is not saved yet, while another window writes', () => {
-  it.each(EVERY)('stays there and is saved when %s comes in', (_, change) => {
-    vi.useFakeTimers()
+describe('a part in move mode while another window writes', () => {
+  it.each(EVERY)('stays where the keys put it when %s comes in, and is saved when it is dropped', (_, change) => {
     const t = open()
     act(() => t.dispatch({ type: 'select', selection: { type: 'component', id: mine } }))
+    act(() => t.node(mine).focus())
     const home = t.place(mine)
+    t.key('m')
     t.key('ArrowRight')
     const there = t.place(mine)
     expect(there.x).toBeGreaterThan(home.x)
@@ -171,8 +172,23 @@ describe('a card that the arrow keys moved, and that is not saved yet, while ano
     t.key('ArrowRight')
     const further = t.place(mine)
     expect(further.x).toBeGreaterThan(there.x)
-    act(() => void vi.advanceTimersByTime(2000))
-    expect(t.layer().positions[mine]).toEqual(further)
+    expect(t.moves()).toEqual([])
+    t.key('Enter')
+    expect(t.moves()).toHaveLength(1)
+    expect(t.layer().positions[mine]).toBeDefined()
+    expect(t.place(mine)).toEqual(t.layer().positions[mine])
+  })
+
+  it('goes back with Escape, and saves nothing', () => {
+    const t = open()
+    act(() => t.node(mine).focus())
+    const home = t.place(mine)
+    t.key('m')
+    t.key('ArrowDown')
+    expect(t.place(mine).y).toBeGreaterThan(home.y)
+    t.key('Escape')
+    expect(t.place(mine)).toEqual(home)
+    expect(t.moves()).toEqual([])
   })
 })
 

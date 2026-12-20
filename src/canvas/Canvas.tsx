@@ -34,7 +34,7 @@ import { markBounds, type Scene } from '../whiteboard/geometry'
 import { InkLayer } from '../whiteboard/InkLayer'
 import { Toolbar } from '../whiteboard/Toolbar'
 import { isDrawing, mapProps, ONE_USE_TOOLS } from '../whiteboard/tools'
-import { heldIds as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLines, type Event, type Interaction } from './interaction'
+import { heldIds as heldOf, IDLE, isBusy, isHolding, next, reusesLines, type Event, type Interaction } from './interaction'
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, GraphCache, moveCard, type Geometry } from './buildGraph'
 import {
@@ -67,6 +67,7 @@ import {
   type MapArea,
 } from './camera'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
+import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { forgetOpener, selectQuietly } from '../app/drawerFocus'
@@ -88,6 +89,7 @@ import { RelationshipEdge } from './RelationshipEdge'
 import { inView, SNAP_PX, SnapTargets } from './snap'
 import { SnapGuides, type GuideLines } from './SnapGuides'
 import { useGroupDrag } from './useGroupDrag'
+import { MapKeys } from './MapKeys'
 import { partRules, stepBackRules } from './emphasis'
 import { ZoomBar } from './ZoomBar'
 import { partStates, type ItemState } from '../status/state'
@@ -99,9 +101,7 @@ const nodeTypes: NodeTypes = {
 }
 const edgeTypes: EdgeTypes = { relationship: RelationshipEdge }
 const ARIA_LABELS = {
-  'node.a11yDescription.keyboardDisabled': 'Press Enter to select this part. Then use the arrow keys to move it. Press Escape to clear the selection.',
-  'node.a11yDescription.default': 'Press Enter to select this part. Press Escape to clear the selection.',
-  'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }: { direction: string; x: number; y: number }) => `Moved ${direction}. Position ${x}, ${y}.`,
+  'node.a11yDescription.default': 'Press Enter to select this part. Press M to move it. Press Escape to clear the selection.',
   'edge.a11yDescription.default': 'Press Enter to select this connection. Press Escape to clear the selection.',
 }
 
@@ -158,13 +158,10 @@ function settling(view: View, base: CardPlacement | undefined, rects: Record<str
   return { ...view, base, rects, geometry, interaction: next(view.interaction, { type: 'external', change: 'moved' }) }
 }
 
-/**
- * The cards where another window put them, with what the user is moving here where it is: the cards in hand, and cards that the
- * arrow keys moved and that are not saved yet.
- */
+/** The cards where another window put them, with what the user is moving here where it is: the cards in hand. */
 function keepMoving(view: View, rects: Record<string, Rect>): Record<string, Rect> {
   const out = { ...rects }
-  for (const id of [...(heldOf(view.interaction) ?? []), ...pendingMoves(view.interaction)]) {
+  for (const id of heldOf(view.interaction) ?? []) {
     const here = view.rects[id]
     if (here && out[id]) out[id] = here
   }
@@ -363,6 +360,8 @@ export function Canvas() {
   const hold = useRef<Hold | undefined>(undefined)
   const pickedOnMap = useRef<string | undefined>(undefined)
   const playing = useRef(false)
+  /** Starts move mode, for the Move part command. */
+  const startMoveRef = useRef<() => void>(() => {})
   const guides = useRef<GuideLines>(null)
   const hoverStyle = useRef<HTMLStyleElement>(null)
   /** A label left out at this zoom comes back while its line, or a card at one of its ends, has keyboard focus. One rule, no render. */
@@ -379,21 +378,6 @@ export function Canvas() {
     return () => window.clearTimeout(timer)
   }, [pushed])
 
-  /** Arrow-key moves are saved together, as one step of undo, once the keys stop. Cards they cover step aside. */
-  const saveKeyMoves = useCallback(
-    (current: View) => {
-      const moves: Record<string, Point> = {}
-      for (const id of pendingMoves(current.interaction)) {
-        const rect = current.rects[id]
-        if (rect) moves[id] = { x: rect.x, y: rect.y }
-      }
-      if (Object.keys(moves).length === 0) return
-      const aside = pushAside(current, Object.keys(moves))
-      dispatch({ type: 'cardsMoved', positions: { ...aside, ...moves } })
-      showPushed(Object.keys(aside))
-    },
-    [dispatch, showPushed],
-  )
   const [cache] = useState(() => new GraphCache())
   const mapBox = useRef<HTMLDivElement>(null)
   const flowRef = useRef<ReactFlowInstance | undefined>(undefined)
@@ -856,6 +840,7 @@ export function Canvas() {
         const m = layer?.marks.find((x) => x.id === s.id)
         return m && markBounds(m)
       },
+      moveMode: () => startMoveRef.current(),
       scene: () => sceneRef.current,
     }
   }, [measureMap, bottomOpenNow, store])
@@ -938,6 +923,7 @@ export function Canvas() {
     }
   }, [slot, camera])
   const rectOf = camera.rectOf
+  const placesNow = useCallback(() => viewRef.current?.rects ?? {}, [])
 
   const step = useMemo(() => currentStep({ board, walkthrough }), [board, walkthrough])
   useEffect(() => {
@@ -1085,20 +1071,12 @@ export function Canvas() {
     return counts
   }, [geometryNow])
 
-  // The full build comes after the drop, or after the last arrow key, and so does the save of keyboard moves.
-  const waiting = interaction && !isHolding(interaction) && interaction.work.mode === 'settling' ? interaction.work.wait : undefined
+  // The full build comes after the drop.
+  const waiting = interaction !== undefined && !isHolding(interaction) && interaction.work.mode === 'settling'
   useEffect(() => {
-    if (waiting === undefined) return
-    const due = () => {
-      const current = viewRef.current
-      if (!current || current.interaction.work.mode !== 'settling' || isHolding(current.interaction)) return
-      saveKeyMoves(current)
-      // The ref moves on at once, so a second timer or the unmount save never sees these moves again.
-      viewRef.current = { ...current, interaction: next(current.interaction, { type: 'settleDue' }) }
-      setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'settleDue' }) } : v))
-    }
-    return waiting === 0 ? afterPaint(due) : cancelTimer(window.setTimeout(due, waiting))
-  }, [interaction, waiting, saveKeyMoves])
+    if (!waiting) return
+    return afterPaint(() => setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'settleDue' }) } : v)))
+  }, [interaction, waiting])
   // The lines stay hidden while the build runs. A card picked up meanwhile, or any other change, cancels it.
   const solving = interaction !== undefined && !isHolding(interaction) && interaction.work.mode === 'solving'
   useEffect(() => {
@@ -1121,25 +1099,7 @@ export function Canvas() {
     guides.current?.hide()
     setView((v) => (v && isHolding(v.interaction) ? putBack(v, held) : v))
   }, [])
-  // Escape while cards are held puts them back and leaves the selection and focus alone.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !hold.current) return
-      event.stopPropagation()
-      event.preventDefault()
-      cancelHold()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [cancelHold])
 
-  // A keyboard move that has not been saved yet is saved when the map goes away.
-  useEffect(
-    () => () => {
-      if (viewRef.current) saveKeyMoves(viewRef.current)
-    },
-    [saveKeyMoves],
-  )
   // Tools come back to Select when a walkthrough starts.
   useEffect(() => {
     if (step && chosenTool !== 'select') uiApi.setTool('select')
@@ -1199,11 +1159,6 @@ export function Canvas() {
             const lined = held.targets.move({ ...rect, ...position }, held.reach)
             guides.current?.show(lined.vertical, lined.horizontal)
             setView((v) => (v ? changed(v, id, { ...rect, x: Math.round(lined.x), y: Math.round(lined.y) }, { type: 'move' }) : v))
-          } else {
-            setView((v) => {
-              const rect = v?.rects[id]
-              return v && rect ? changed(v, id, { ...rect, ...position }, { type: 'keyMove', id }) : v
-            })
           }
         } else if (change.type === 'dimensions' && change.resizing !== undefined && change.dimensions) {
           const { id } = change
@@ -1284,6 +1239,86 @@ export function Canvas() {
     },
     [dispatch, letGo, showPushed, camera, openIfClicked],
   )
+
+  /** The part in move mode, and how far the keys have taken it from where it was picked up. */
+  const moving = useRef<{ id: string; dx: number; dy: number } | undefined>(undefined)
+  /** What a screen reader hears about move mode. */
+  const [said, setSaid] = useState('')
+  const [moveOn, setMoveOn] = useState(false)
+
+  /** Ends move mode. The part is dropped through the path of a pointer drop, or put back where it was. */
+  const endMove = useCallback(
+    (how: 'drop' | 'putBack') => {
+      const mode = moving.current
+      moving.current = undefined
+      if (!mode) return
+      if (how === 'drop' && (mode.dx !== 0 || mode.dy !== 0)) onDragStop({}, { id: mode.id })
+      else {
+        cancelHold()
+        letGo()
+      }
+      setMoveOn(false)
+      setSaid(how === 'drop' ? 'Dropped.' : 'Put back.')
+    },
+    [cancelHold, letGo, onDragStop],
+  )
+
+  /** Picks up the part in focus, or the selected one, for the keys. */
+  const startMove = useCallback(() => {
+    const current = viewRef.current
+    if (!current || hold.current || playing.current || farRef.current) return
+    const focused = document.activeElement?.closest<HTMLElement>('.react-flow__node-card')?.dataset.id
+    const picked = store.getState().selection
+    const id = focused ?? (picked?.type === 'component' ? picked.id : undefined)
+    const name = id === undefined ? undefined : current.board.components.find((c) => c.id === id)?.label
+    if (id === undefined || name === undefined || !current.rects[id]) return
+    mapBox.current?.querySelector<HTMLElement>(`.react-flow__node-card[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+    pickUp([id], 'drag')
+    moving.current = { id, dx: 0, dy: 0 }
+    setMoveOn(true)
+    setSaid(`Moving ${name}. Arrow keys move it, Enter drops it, Escape puts it back.`)
+  }, [pickUp, store])
+  useLayoutEffect(() => {
+    startMoveRef.current = startMove
+  })
+
+  // Keys while cards are held. A part in move mode takes the arrows, Enter and M. Escape puts back what is in hand and leaves
+  // the selection and focus alone.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const held = hold.current
+      if (!held) return
+      const mode = moving.current
+      const direction = mode && !event.ctrlKey && !event.metaKey && !event.altKey ? DIRECTIONS[event.key] : undefined
+      const drop = mode && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'Enter' || event.key.toLowerCase() === 'm')
+      if (event.key !== 'Escape' && !direction && !drop) return
+      event.stopPropagation()
+      event.preventDefault()
+      if (event.key === 'Escape') {
+        if (mode) endMove('putBack')
+        else cancelHold()
+      } else if (drop) {
+        if (!event.repeat) endMove('drop')
+      } else if (mode && direction && !held.cancelled) {
+        const by = (event.shiftKey ? 4 : 1) * LANE
+        mode.dx += direction === 'left' ? -by : direction === 'right' ? by : 0
+        mode.dy += direction === 'up' ? -by : direction === 'down' ? by : 0
+        const home = held.before.rects[mode.id] as Rect
+        const rect = { ...home, x: home.x + mode.dx, y: home.y + mode.dy }
+        setView((v) => (v ? changed(v, mode.id, rect, { type: 'move' }) : v))
+        // The view follows the part when it leaves the screen.
+        const flow = flowRef.current
+        const showing = flow ? viewportShowing(flow.getViewport(), camera.size(), rect) : undefined
+        if (showing) camera.move(showing, 0, rect)
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [cancelHold, endMove, camera])
+  // Focus that leaves the part, or a walkthrough that starts, ends move mode as Escape does.
+  useEffect(() => {
+    if (step && moving.current) endMove('putBack')
+  }, [step, endMove])
 
   // During a walkthrough a click on a part still opens it. Picking a part up does not.
   const onNodeClick = useCallback(
@@ -1430,14 +1465,20 @@ export function Canvas() {
         focusInFar.current = e.target instanceof Element && e.target.closest('[data-unit], [data-far-label]') !== null
         if (focusStyle.current) focusStyle.current.textContent = focusedLabelRule(e.target)
       }}
-      onBlurCapture={() => {
+      onBlurCapture={(e) => {
         if (focusStyle.current) focusStyle.current.textContent = ''
+        // Focus that leaves the part in move mode puts it back, as Escape does.
+        if (moving.current && e.target instanceof Element && e.target.closest('.react-flow__node-card')?.getAttribute('data-id') === moving.current.id)
+          endMove('putBack')
       }}
       onPointerDownCapture={(e) => {
         pressedAt.current = { x: e.clientX, y: e.clientY }
+        // A click ends move mode as well.
+        if (moving.current) endMove('putBack')
       }}
       data-tool={activeTool}
       data-group-drag={groupMovable || undefined}
+      data-moving={moveOn || undefined}
       data-hover-scope=""
     >
       <style ref={hoverStyle} />
@@ -1489,6 +1530,7 @@ export function Canvas() {
           data-map-focus=""
         >
           <FlowHandle onFlow={setFlow} />
+          <MapKeys board={board} rects={placesNow} far={far} />
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} className={styles.dots ?? ''} />
           <KeepSelectionInView takePicked={takePicked} rectOf={rectOf} held={held !== undefined} />
           <StepFocus scenario={step?.scenario.id} index={step?.index} card={step?.focusParts[0]} />
@@ -1528,6 +1570,9 @@ export function Canvas() {
           <MapHint mapWidth={mapSize.width} onChange={measureMap} />
         </ReactFlow>
       </CameraContext.Provider>
+      <div className={styles.live} role="status" aria-live="polite">
+        {said}
+      </div>
     </div>
   )
 }
@@ -1583,10 +1628,6 @@ function FlowHandle({ onFlow }: { onFlow: (flow: ReactFlowInstance) => void }) {
   const flow = useReactFlow()
   useLayoutEffect(() => onFlow(flow), [flow, onFlow])
   return null
-}
-
-function cancelTimer(id: number): () => void {
-  return () => window.clearTimeout(id)
 }
 
 /** The rule that brings back the labels left out at this zoom of a focused card or connection, or none. See `stepsWithoutRoom`. */

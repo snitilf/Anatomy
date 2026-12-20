@@ -49,6 +49,8 @@ export interface Camera {
    * for the board.
    */
   boxOf(selection: Selection): Rect | undefined
+  /** Picks up the part in focus, or the selected one, to move with the keys: arrows move it, Enter or M drops it, Escape puts it back. */
+  moveMode(): void
   /** Every card and every drawn line, as the map shows them now. */
   scene(): Scene
 }

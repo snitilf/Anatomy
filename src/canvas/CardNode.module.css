@@ -28,7 +28,8 @@
 }
 
 /* A held card lifts. The shadow is fixed, so nothing is animated while it moves. */
-:global(.react-flow__node.dragging) .card {
+:global(.react-flow__node.dragging) .card,
+:global([data-moving] .react-flow__node.held) .card {
   transition: none;
   box-shadow: var(--shadow-float);
 }

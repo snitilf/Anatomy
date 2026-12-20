@@ -267,9 +267,11 @@ describe('saving', () => {
     addNote('Survives a reload')
 
     const card = first.container.querySelector('.react-flow__node[data-id="manager-approval"]') as HTMLElement
+    // A part is moved in move mode: M picks it up, the arrows move it, Enter drops it and saves it.
+    card.focus()
+    fireEvent.keyDown(card, { key: 'm' })
     fireEvent.keyDown(card, { key: 'ArrowRight', shiftKey: true })
-    // A keyboard move is saved once the keys stop, a quarter of a second later.
-    await new Promise((resolve) => setTimeout(resolve, 350))
+    fireEvent.keyDown(card, { key: 'Enter' })
     await saved()
     first.unmount()
 
