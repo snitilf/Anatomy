@@ -1058,11 +1058,11 @@ describe('the type and the shapes', () => {
     expect(value('--tracking')).toBe('-0.15px')
   })
 
-  it('has radii of 4, 8, 12 and 16, and a pill', () => {
+  it('has radii of 4, 8, 12 and 16, and a round one for a scrollbar thumb and a step number', () => {
     expect([...root.matchAll(/--radius-[a-z]+:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['4px', '8px', '12px', '16px', '999px'])
   })
 
-  it('rounds each kind of thing one way: a map card 12, an area, a card and a dialog 16, a menu 12, and a button with a ground a pill', () => {
+  it('rounds each kind of thing one way: a map card 12, an area, a card and a dialog 16, a menu 12, and every button 8', () => {
     const radius = (path: string, selector: string) => paintedWith(path, selector, 'border-radius')
     expect(radius('src/canvas/CardNode.module.css', '.card {')).toBe('--radius-md')
     expect(radius('src/canvas/GroupNode.module.css', '.area {')).toBe('--radius-lg')
@@ -1072,8 +1072,27 @@ describe('the type and the shapes', () => {
     }
     expect(radius('src/commands/CommandMenu.module.css', '.root {')).toBe('--radius-lg')
     expect(radius('src/app/menu.module.css', '.popup {')).toBe('--radius-md')
-    expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-pill')
-    for (const flat of ['.icon {', '.quiet {', '.link {']) expect(radius('src/app/buttons.module.css', flat), flat).toBe('--radius-sm')
+    expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-sm')
+    expect(radius('src/overview/Overview.module.css', '.fill {')).toBe('--radius-sm')
+  })
+
+  it('sets no radius on a button variant, so all take the 8px of .button', () => {
+    const css = readSource('src/app/buttons.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const [, selector, body] of css.matchAll(/(?:^|\n)(\.[a-z]+(?:\.[a-z]+)?)\s*\{([^}]*)\}/g)) {
+      if (selector === '.button') continue
+      expect(body, selector).not.toContain('border-radius')
+    }
+  })
+
+  it('gives no button the round radius: only the scrollbar thumb and the step number of the empty screen name it', () => {
+    const found: string[] = []
+    for (const [path, source] of sources) {
+      if (!path.endsWith('.css') || path === 'src/styles/tokens.css') continue
+      if (source.includes('--radius-pill')) found.push(path)
+    }
+    expect(found.sort()).toEqual(['src/app/EmptyState.module.css', 'src/index.css'])
+    expect(paintedWith('src/app/EmptyState.module.css', '.step > span:first-child {', 'border-radius')).toBe('--radius-pill')
+    expect(readSource('src/index.css')).toMatch(/::-webkit-scrollbar-thumb\s*\{[^}]*--radius-pill/)
   })
 
   it('rounds no corner and sets no weight with a number of its own', () => {

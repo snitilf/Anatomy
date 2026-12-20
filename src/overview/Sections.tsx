@@ -14,7 +14,7 @@ import { useRowActions } from './actions'
 import { isCapped, isWaiting, type ConnItem, type GroupBlock, type PartItem, type QuestionBlock, type QuestionItem, type YoursItem } from './brief'
 import { ClampText, CutText, KindGlyph, LeadBox, SignalCell } from './cells'
 import { QUIET_BUTTON } from './classes'
-import { EmptyLine, Goal, NoMatchLine, PillAction } from './fields'
+import { EmptyLine, Goal, NoMatchLine, ReviewAction } from './fields'
 import { OpenRow } from './OpenRow'
 import styles from './Overview.module.css'
 import { usePage } from './pageState'
@@ -122,7 +122,7 @@ function ActionRow({
 
 /* ----- About ----- */
 
-/** The title, the one pill at its right when something waits, and the goal in two lines. */
+/** The title, the one filled button at its right when something waits, and the goal in two lines. */
 export function About({ brief }: { brief: Brief }) {
   const actions = useRowActions()
   const { board } = brief.base
@@ -132,7 +132,7 @@ export function About({ brief }: { brief: Brief }) {
         <h1 id={headingId('about')} className={styles.title} tabIndex={-1} dir="auto">
           {board.title}
         </h1>
-        <PillAction base={brief.base} actions={actions} />
+        <ReviewAction base={brief.base} actions={actions} />
       </div>
       <Goal text={board.goal} lines={2} className={styles.lede} />
     </header>

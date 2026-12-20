@@ -1,6 +1,6 @@
 /*
  * The top bar: 48px high, flat, one baseline. The name of the board, the places (Map and Overview), where the selection sits, and at
- * the right a search field, the one filled pill, and three icon buttons. The shell draws the hairline under the bar, so the bar has no
+ * the right a search field, the one filled button, and three icon buttons. The shell draws the hairline under the bar, so the bar has no
  * bottom border. The place you are in has a quiet ground and full ink; the others have nothing around them. Nothing slides, and menus
  * do not animate. Every control takes its shape from the shared button classes, and this file only sizes and places them.
  * The text tiers here are 1 and 2: a pressed control must hold 4.5:1.
@@ -225,7 +225,7 @@
   color: var(--fg-2);
 }
 
-/* Send to agent. With a count it is the one filled pill of the bar. It keeps the room of a two-digit count, so Search does not move when one comes. */
+/* Send to agent. With a count it is the one filled button of the bar. It keeps the room of a two-digit count, so Search does not move when one comes. */
 .bar .send {
   --size: var(--control-lg);
   --pad: var(--space-3);

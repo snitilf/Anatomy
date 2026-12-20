@@ -21,7 +21,7 @@
   height: var(--size);
   padding: 0 var(--pad);
   border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--raised);
   color: var(--fg);
   font-size: var(--text-md);
@@ -79,7 +79,6 @@
   width: var(--size);
   min-width: 0;
   padding: 0;
-  border-radius: var(--radius-sm);
 }
 
 .icon::after {
@@ -112,19 +111,17 @@
 
 .quiet {
   --pad: var(--space-2);
-  border-radius: var(--radius-sm);
   border-color: transparent;
   background: transparent;
   color: var(--fg-2);
 }
 
-/* A quiet button and a link have no ground, so they round like a row and keep the room of one. */
+/* A quiet button and a link have no ground, and keep the room of a row. */
 .quiet.small {
   --pad: var(--space-2);
 }
 
 .link {
-  border-radius: var(--radius-sm);
   padding-inline: var(--space-1);
   /* A link never shows a border, so it takes none: with no border, the negative margins at its call sites land
    * its text exactly on the edge they pick (the 1px border used to sit in between). */

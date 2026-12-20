@@ -48,7 +48,7 @@
 }
 
 /* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. It leaves 440px, the least room
- * that holds the zoom bar, the "hidden" pill, and their gaps, until the drawer is at its least width. */
+ * that holds the zoom bar, the "hidden" button, and their gaps, until the drawer is at its least width. */
 .main[data-drawer-open] {
   --cover-right: var(--drawer-width);
 }

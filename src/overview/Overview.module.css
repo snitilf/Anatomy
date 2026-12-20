@@ -363,8 +363,8 @@
 
 /* ----- Buttons and selectable rows ----- */
 
-/* The one filled pill of the page: the primary fill, 36px high, 14px medium. */
-.pillFill {
+/* The one filled button of the page: the primary fill, 36px high, 14px medium. */
+.fill {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -375,7 +375,7 @@
   margin: 0;
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--accent-fill);
   color: var(--on-accent);
   font: inherit;
@@ -387,21 +387,21 @@
   transition: background-color var(--dur-hover) var(--ease-out);
 }
 
-.pillFill svg {
+.fill svg {
   flex: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .pillFill:hover {
+  .fill:hover {
     background: color-mix(in srgb, var(--accent-fill) 88%, var(--bg));
   }
 }
 
-.pillFill:active {
+.fill:active {
   background: color-mix(in srgb, var(--accent-fill) 78%, var(--bg));
 }
 
-.pillFill:focus-visible {
+.fill:focus-visible {
   outline: var(--ring-width) solid var(--focus);
   outline-offset: var(--ring-gap);
 }
@@ -625,7 +625,7 @@
   overflow-wrap: anywhere;
 }
 
-.titleRow .pillAction {
+.titleRow .reviewAction {
   height: 32px;
   margin-top: -1px;
 }

@@ -126,7 +126,7 @@ export interface Needs {
   undecided: number
   /** Parts and connections that the revision under review changed. */
   changed: number
-  /** The group of the Review tab that the pill opens, or nothing when the Review tab has nothing. */
+  /** The group of the Review tab that the button opens, or nothing when the Review tab has nothing. */
   reviewGroup: string | undefined
   /** The Review tab has something to show. */
   review: boolean
