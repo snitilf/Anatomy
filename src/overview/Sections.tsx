@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { ArrowRight, Check, ChevronDown, CircleHelp, Lightbulb, Minus, SearchX, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { CappedList, Fold } from '../app/Fold'
-import { GroupMarker } from '../app/GroupMarker'
+import { GroupDot } from '../app/GroupDot'
 import rowStyles from '../app/rows.module.css'
 import { useUiApi } from '../app/ui'
 import { useWatched } from '../app/watched'
@@ -282,7 +282,7 @@ function GroupRows({ group, brief, keys }: ListProps & { group: GroupBlock }) {
       {group.head && (
         <BlockHead
           hook={group.key}
-          lead={<GroupMarker target={group.marker} size="head" />}
+          lead={<GroupDot target={group.marker} />}
           group
           label={group.label}
           count={group.rows.length}

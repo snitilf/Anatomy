@@ -93,7 +93,6 @@ const groupHues = ['--group-1', '--group-2', '--group-3', '--group-4'] as const
 const groupMarks = ['--group-mark-1', '--group-mark-2', '--group-mark-3', '--group-mark-4'] as const
 const groupTints = ['--group-mark-tint-1', '--group-mark-tint-2', '--group-mark-tint-3', '--group-mark-tint-4'] as const
 const groupLines = ['--group-line-1', '--group-line-2', '--group-line-3', '--group-line-4'] as const
-const groupCards = ['--group-mark-card-1', '--group-mark-card-2', '--group-mark-card-3', '--group-mark-card-4'] as const
 
 type WashShare = '--wash-share' | '--wash-share-2'
 
@@ -187,8 +186,10 @@ describe('accent', () => {
     expect(rule).toContain('outline-offset: var(--ring-gap)')
   })
 
-  it('keeps the top bar on text tiers 1 and 2, because a pressed control there must hold 4.5:1', () => {
-    const css = readSource('src/app/TopBar.module.css')
+  it('keeps the top bar on text tiers 1 and 2, because a pressed control there must hold 4.5:1; only the shortcut hint and the slash are tier 3', () => {
+    const hints = /\n\.(keys|slash) \{[^}]*\}/g
+    const css = readSource('src/app/TopBar.module.css').replace(hints, '')
+    expect([...readSource('src/app/TopBar.module.css').matchAll(hints)].length).toBe(2)
     expect(css).not.toContain('var(--fg-3)')
     expect(css).not.toContain('var(--fg-4)')
   })
@@ -360,11 +361,11 @@ describe('contrast matrix', () => {
     expectReadable(areas().flatMap(([name, ground]) => on(textTokens, name, ground)))
   })
 
-  it('passes 4.5:1 on the tints: a note of the user, at rest and just added, and a button that removes, hovered', () => {
+  it('passes 4.5:1 on the tints: a note of the user just added, and a button that removes, hovered', () => {
     const tint = parseColor(token('--yours-tint'))
-    const note = { ...tint, a: tint.a * 0.55 }
+    const note = { ...tint, a: 0 }
     const panel = parseColor(token('--panel'))
-    expect(readSource('src/inspector/notes.module.css')).toContain('background: color-mix(in srgb, var(--yours-tint) 55%, transparent);')
+    expect(readSource('src/inspector/notes.module.css')).toContain('background: var(--yours-tint);')
     expect(readSource('src/inspector/view.module.css')).toContain('background: var(--danger-tint);')
     expectReadable([
       // The words, the time and the state of a note. Its buttons turn to ink under the pointer.
@@ -784,7 +785,7 @@ describe('group hues', () => {
     for (const [, hue, body] of rules) {
       expect(body!.replace(/\s+/g, ' ').trim()).toBe(
         `--group-ink: var(--group-${hue}); --group-line: var(--group-line-${hue}); --group-mark: var(--group-mark-${hue}); ` +
-          `--group-mark-tint: var(--group-mark-tint-${hue}); --group-mark-card: var(--group-mark-card-${hue}); --wash-share: var(--wash-${hue}); --wash-share-2: var(--wash-${hue}-2);`,
+          `--group-mark-tint: var(--group-mark-tint-${hue}); --wash-share: var(--wash-${hue}); --wash-share-2: var(--wash-${hue}-2);`,
       )
     }
   })
@@ -1002,9 +1003,8 @@ describe('the pairs that the redesign measured', () => {
     expect(paintedWith('src/scenarios/WalkthroughBar.module.css', '.count', 'color')).toBe('--fg-3')
   })
 
-  it('draws the name of a group in ink on the map, and in the outline', () => {
+  it('draws the name of a group in ink on the map', () => {
     expect(paintedWith('src/canvas/GroupNode.module.css', '.name {', 'color')).toBe('--fg')
-    expect(paintedWith('src/inspector/view.module.css', '.outlineLabel {', 'color')).toBe('--fg')
   })
 
   // The name of a thing is full ink. Grey is for what describes it: a summary, a count, a section label.
@@ -1021,10 +1021,10 @@ describe('the pairs that the redesign measured', () => {
     painted('src/app/TopBar.module.css', '.bar .name {', 'color', '--fg')
     painted('src/app/TopBar.module.css', '.bar .tab {', 'color', '--fg')
     painted('src/app/TopBar.module.css', '.bar .tab[aria-current]:not(:disabled) {', 'color', '--fg')
-    painted('src/app/TopBar.module.css', '.bar .last {', 'color', '--fg')
+    painted('src/app/TopBar.module.css', '.bar .crumb {', 'color', '--fg')
   })
 
-  it('draws the names of groups and parts in ink in the Overview and in the sidebar, and their counts and summaries stay grey', () => {
+  it('draws the names of groups and parts in ink in the Overview and in the title of the sidebar, and their counts and summaries stay grey', () => {
     const overview = 'src/overview/Overview.module.css'
     painted(overview, '.page {', '--name-ink', '--fg')
     painted(overview, '.head[data-group] .headName {', 'color', '--name-ink')
@@ -1033,8 +1033,6 @@ describe('the pairs that the redesign measured', () => {
     painted(overview, '.headCount {', 'color', '--fg-3')
     painted(overview, '.summary,', 'color', '--fg-2')
     painted('src/inspector/view.module.css', '.title {', 'color', '--fg')
-    painted('src/inspector/view.module.css', '.outlineName {', 'color', '--fg')
-    painted('src/inspector/view.module.css', '.outlineCount {', 'color', '--fg-3')
   })
 })
 
@@ -1172,54 +1170,33 @@ describe('the type and the shapes', () => {
   })
 })
 
-// The tiny map that marks a group: its cards, and the rules of its sheet.
-describe('group marker', () => {
-  const sheet = readSource('src/app/GroupMarker.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
+// The circle that marks a group: one filled dot, or a ring for the parts that are in no group.
+describe('group dot', () => {
+  const sheet = readSource('src/app/GroupDot.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
 
-  /** The color of the oklab mix of a hue's mark and white, as `color-mix(in oklab, mark share, white)` makes it. */
-  function oklabMixWithWhite(mark: Rgba, share: number): Rgba {
-    const [from, to] = [toLab(mark), toLab({ r: 255, g: 255, b: 255, a: 1 })]
-    return labToRgb(...([0, 1, 2].map((k) => from[k]! * share + to[k]! * (1 - share)) as [number, number, number]))
-  }
-
-  it('gives each hue a card of its own, a bright tint of the mark', () => {
-    for (const [i, name] of groupCards.entries()) expect(token(name), name).toBe(`color-mix(in oklab, var(--group-mark-${i + 1}) 62%, white)`)
-  })
-
-  it('shows each card bright against the ground of its tile', () => {
-    for (const [i, name] of groupCards.entries()) {
-      const card = oklabMixWithWhite(parseColor(token(groupMarks[i]!)), 0.62)
-      expect(contrastRatio(card, parseColor(token(groupTints[i]!))), `${name} on its tint`).toBeGreaterThanOrEqual(7)
-    }
-  })
-
-  it('paints a tile from the tokens made for a fill, and never from a line color or a word color', () => {
-    const fills = [...sheet.matchAll(/(?:^|[;{\s])(fill|background(?:-color)?)\s*:\s*([^;}]+)/g)].map((m) => m[2]!.trim())
+  it('fills the dot from the token made for a fill, and never from a line color or a word color', () => {
+    const fills = [...sheet.matchAll(/(?:^|[;{\s])background(?:-color)?\s*:\s*([^;}]+)/g)].map((m) => m[1]!.trim())
     expect(fills.length).toBeGreaterThan(0)
     for (const value of fills) {
-      expect(value, 'a fill').not.toMatch(/--group-line|--group-\d|--fg(?!-4)|-text\b|--accent/)
-      expect(value, 'a fill').toMatch(/^(none|Canvas|CanvasText|var\(--(group-mark|group-mark-tint|group-mark-card|yours-tint|yours-ink|fg-4)\))$/)
+      expect(value, 'a fill').not.toMatch(/--group-line|--group-\d|--fg|-text\b|--accent/)
+      expect(value, 'a fill').toMatch(/^(none|CanvasText|var\(--group-mark\))$/)
     }
   })
 
-  it('draws ungrouped GroupMarker tiles at 3:1 or higher against every shell and canvas surface', () => {
-    const fill = paintedWith('src/app/GroupMarker.module.css', "[data-form='ungrouped'] .card {", 'fill')
-    expect(fill).toBe('--fg-4')
-    const tile = parseColor(token(fill))
+  it('draws the ring of the ungrouped parts at 3:1 or higher against every shell and canvas surface', () => {
+    const ring = paintedWith('src/app/GroupDot.module.css', ".dot[data-form='ungrouped'] {", 'box-shadow')
+    expect(ring).toBe('--fg-3')
+    const color = parseColor(token(ring))
     for (const ground of ['--bg', '--panel', '--raised'] as const) {
-      expect(contrastRatio(tile, parseColor(token(ground))), `${fill} on ${ground}`).toBeGreaterThanOrEqual(3)
+      expect(contrastRatio(color, parseColor(token(ground))), `${ring} on ${ground}`).toBeGreaterThanOrEqual(3)
     }
     const selectedPanel = over('--accent-tint', parseColor(token('--panel')))
-    expect(contrastRatio(tile, selectedPanel), `${fill} on selected panel`).toBeGreaterThanOrEqual(3)
+    expect(contrastRatio(color, selectedPanel), `${ring} on selected panel`).toBeGreaterThanOrEqual(3)
   })
 
-  it('draws the edge of a tile with the outline of its area on the map', () => {
-    expect(sheet).toMatch(/\.ground\s*\{[^}]*stroke:\s*var\(--group-edge\)/)
-  })
-
-  it('keeps its shape and its dash in forced colors, where no color is left to tell it apart', () => {
+  it('keeps the dot and the ring in forced colors, where no hue is left to tell them apart', () => {
     const forced = sheet.slice(sheet.indexOf('@media (forced-colors: active)'))
-    expect(forced).toMatch(/stroke:\s*CanvasText/)
-    expect(forced).not.toMatch(/stroke-dasharray:\s*none/)
+    expect(forced).toMatch(/background:\s*CanvasText/)
+    expect(forced).toMatch(/box-shadow:\s*inset 0 0 0 1\.5px CanvasText/)
   })
 })
