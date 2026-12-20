@@ -488,7 +488,7 @@ test.describe('the watched folder', () => {
       return { size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color, quiet: resolve('--fg-3'), accent: resolve('--accent') }
     })
     expect(look.size).toBe('12px')
-    expect(look.color).toMatch(/^rgb/)
+    expect(look.color).toMatch(/^oklch\(/)
     expect(look.color).toBe(look.quiet)
     expect(look.color).not.toBe(look.accent)
   })

@@ -54,24 +54,24 @@
 }
 
 .main[data-drawer-open] .notices {
-  right: calc(var(--cover-right) + 12px);
+  right: calc(var(--cover-right) + var(--float-inset));
 }
 
 /* Notices float over the top of the map. They never move the top bar or the map. */
 .notices {
   position: absolute;
   z-index: 40;
-  top: 12px;
-  left: 12px;
-  right: 12px;
+  top: var(--float-inset);
+  left: var(--float-inset);
+  right: var(--float-inset);
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   pointer-events: none;
 }
 
 .main[data-sidebar] .notices {
-  right: calc(var(--sidebar-width) + 12px);
+  right: calc(var(--sidebar-width) + var(--float-inset));
 }
 
 .canvas {

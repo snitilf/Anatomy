@@ -34,7 +34,7 @@
   /* Three blocks, the steps, the downloads, and the prompt with its action, 16 apart. */
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  padding: var(--space-4) var(--space-6) var(--space-6);
 }
 
 .head {
@@ -54,7 +54,7 @@
 
 .steps {
   margin: 0;
-  padding-left: var(--space-5);
+  padding-left: var(--space-6);
   display: grid;
   gap: var(--space-1);
   color: var(--fg);
@@ -118,7 +118,7 @@
 }
 
 .prompt:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--focus);
   box-shadow: var(--ring);
 }
 

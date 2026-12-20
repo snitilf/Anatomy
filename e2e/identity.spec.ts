@@ -2,12 +2,14 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 
-/** The color of the top bar and its hex, so the theme color of the page is held to what the page looks like. */
+/** The color the top bar paints, as hex, so the theme color of the page is held to what the page looks like. */
 const frame = (page: Page) =>
   page.evaluate(() => {
-    const c = document.createElement('canvas').getContext('2d')!
-    c.fillStyle = getComputedStyle(document.querySelector('header')!).backgroundColor
-    return c.fillStyle
+    const paint = document.createElement('canvas').getContext('2d')!
+    paint.fillStyle = getComputedStyle(document.querySelector('header')!).backgroundColor
+    paint.fillRect(0, 0, 1, 1)
+    const [r, g, b] = paint.getImageData(0, 0, 1, 1).data
+    return `#${[r, g, b].map((channel) => channel!.toString(16).padStart(2, '0')).join('')}`
   })
 
 test.describe('the icon of the page', () => {

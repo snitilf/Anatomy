@@ -70,7 +70,7 @@ describe('the cutout of a 12px label', () => {
   it('is drawn with the padding that the placement counts with', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/canvas/RelationshipEdge.module.css'), 'utf8')
     expect(css).toContain(`--cut-y: ${labelCutY()}px;`)
-    expect(css).toContain('padding: var(--cut-y, 2px) 4px;')
+    expect(css).toContain('padding: var(--cut-y, 2px) var(--space-1);')
   })
 })
 

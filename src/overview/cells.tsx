@@ -78,7 +78,7 @@ export function SignalCell({ kind, count, state }: { kind: SignalKind; count: nu
 }
 
 /**
- * The box every row starts with. It holds one glyph, by priority: changed in this revision (a coral dot) over planned
+ * The box every row starts with. It holds one glyph, by priority: changed in this revision (an amber dot) over planned
  * (a dashed circle) over the row's own kind glyph, or nothing. The words are for a screen reader.
  */
 export function LeadBox({ changed = false, planned = false, glyph }: { changed?: boolean; planned?: boolean; glyph?: ReactNode }) {

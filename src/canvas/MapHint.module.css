@@ -5,7 +5,7 @@
   position: absolute;
   left: calc((100% - var(--cover-right, 0px)) / 2);
   /* Above the whiteboard tool bar (12px up, 38px high, 8px gap), which holds the bottom middle of the map. */
-  bottom: 58px;
+  bottom: calc(var(--float-stack) + 2px);
   z-index: 6;
   gap: var(--space-1);
   /* As wide as the words, up to the room between the line key and the zoom buttons. */
@@ -41,20 +41,20 @@
 /* A narrow map lifts the tool bar above the zoom bar, so the hint goes higher too. */
 @container map (max-width: 860px) {
   .hint {
-    bottom: 102px;
+    bottom: calc(var(--float-stack) + var(--float-bar) + var(--float-gap) + 2px);
   }
 }
 
 /* Touch controls are 44px, so the dock is 52px high: the hint sits above it. */
 @media (pointer: coarse) {
   .hint {
-    bottom: 72px;
+    bottom: calc(var(--float-stack) + 2px);
   }
 
   /* The 44px zoom bar is wide, so the tool bar goes above it on any map up to 1180px. */
   @container map (max-width: 1180px) {
     .hint {
-      bottom: 130px;
+      bottom: calc(var(--float-stack) + var(--float-bar) + var(--float-gap) + 2px);
     }
   }
 }

@@ -1,7 +1,7 @@
 /* With nothing new to send the button is the standard button. New items fill it with ink (buttons.primary).
  * Reserves room for a two-digit count chip so the right cluster never reflows when items are added. */
 .trigger {
-  gap: 6px;
+  gap: var(--space-1);
   min-width: 136px;
   padding: 0 var(--space-2);
 }
@@ -9,7 +9,7 @@
 /* The count: a small chip, a step off the accent fill toward the digit color, so it shows on the fill and the digit keeps its contrast. */
 .badge {
   min-width: 16px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--on-accent) 18%, transparent);
   font-size: var(--text-sm);
@@ -178,7 +178,7 @@
 
 .prompt {
   margin: 0;
-  padding: var(--space-2) 36px var(--space-2) var(--space-3);
+  padding: var(--space-2) calc(var(--control-sm) + var(--space-3)) var(--space-2) var(--space-3);
   font-family: var(--font-mono);
   letter-spacing: 0;
   font-size: var(--text-sm);
@@ -190,6 +190,6 @@
 
 .copy {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: var(--space-1);
+  right: var(--space-1);
 }

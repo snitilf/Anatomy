@@ -83,7 +83,7 @@
 
 /* Cards a drop pushed aside glide to their new place. Nothing else on the map animates its position. */
 .canvas :global(.react-flow__node.pushed) {
-  transition: transform 150ms var(--ease-out);
+  transition: transform var(--dur-open) var(--ease-out);
 }
 
 /*
@@ -201,10 +201,10 @@
 .hiddenDetail {
   composes: surface from '../app/float.module.css';
   position: absolute;
-  right: calc(12px + var(--cover-right, 0px));
-  bottom: 12px;
+  right: calc(var(--float-inset) + var(--cover-right, 0px));
+  bottom: var(--float-inset);
   z-index: 5;
-  padding: 6px 10px;
+  padding: var(--space-1) var(--space-3);
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);

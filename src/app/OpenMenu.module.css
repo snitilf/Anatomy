@@ -41,7 +41,7 @@
 
 .heading {
   margin: 0;
-  padding: 6px 8px 4px;
+  padding: var(--space-2) var(--space-2) var(--space-1);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);

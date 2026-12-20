@@ -116,7 +116,7 @@
 /* In a connection's property list, put the source icon after the words so all four values share one left edge. */
 .propSource {
   flex-direction: row-reverse;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 /* Label and value rows (connections and user items): 72px labels on edge A. */
@@ -166,7 +166,7 @@
 .group {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -187,7 +187,7 @@
 }
 
 .groupToggle {
-  gap: 6px;
+  gap: var(--space-1);
   color: var(--fg-3);
 }
 
@@ -335,12 +335,12 @@ ul.bleed {
 }
 
 .inlineArrow {
-  margin: 0 4px;
+  margin: 0 var(--space-1);
   vertical-align: -2px;
   color: var(--fg-3);
 }
 
-/* Things the user made: the glyph is sky. */
+/* Things the user made: the glyph is blue. */
 .yoursIcon {
   flex: none;
   color: var(--yours);
@@ -385,7 +385,7 @@ ul.bleed {
 
 .prose ul,
 .prose ol {
-  padding-left: 22px;
+  padding-left: calc(var(--row-lead) + 2px);
 }
 
 .prose li::marker {
@@ -424,11 +424,11 @@ ul.bleed {
 
 /* In a part, the bullets stand in the column of the bullets of the explanation above, and the text on edge B. */
 .takes .bullets li {
-  padding-left: 22px;
+  padding-left: calc(var(--row-lead) + 2px);
 }
 
 .takes .bullets li::before {
-  left: 7px;
+  left: calc(var(--space-2) - 1px);
 }
 
 /* Open items: the kind above the text, both on edge A. */
@@ -532,8 +532,8 @@ ul.bleed {
 .textarea {
   box-sizing: border-box;
   width: 100%;
-  padding: 5px var(--space-2);
-  border: 1px solid var(--border-strong);
+  padding: calc(var(--space-1) + 1px) var(--space-2);
+  border: 1px solid var(--card-edge);
   border-radius: var(--radius-sm);
   background: var(--raised);
   color: var(--fg);
@@ -558,7 +558,7 @@ ul.bleed {
 .input:focus-visible,
 .textarea:focus-visible {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--focus);
   box-shadow: var(--ring);
 }
 
@@ -602,11 +602,6 @@ ul.bleed {
   .danger:hover {
     background: var(--danger-tint);
     color: var(--danger);
-  }
-
-  .input:hover,
-  .textarea:hover {
-    border-color: var(--border-strong);
   }
 }
 
@@ -722,7 +717,7 @@ ul.bleed {
 .bullets li::before {
   content: '';
   position: absolute;
-  top: 8px;
+  top: var(--space-2);
   left: 0;
   width: 4px;
   height: 4px;
@@ -736,5 +731,5 @@ ul.bleed {
 }
 
 .prop:has(.factValue) dt {
-  padding-block: 4px;
+  padding-block: var(--space-1);
 }

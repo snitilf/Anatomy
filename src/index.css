@@ -74,7 +74,7 @@ kbd {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--focus) 28%, transparent);
   color: inherit;
 }
 
@@ -83,29 +83,44 @@ kbd {
   box-shadow: var(--ring);
 }
 
-/* Thin scrollbars that take their color from the tokens. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-
+/*
+ * Thin scrollbars on a clear track, in every place that scrolls: a quiet thumb that widens under the pointer.
+ * A browser that paints these parts ignores them when `scrollbar-width` or `scrollbar-color` is set, so those two are
+ * only for a browser that does not know the parts.
+ */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
+  background: transparent;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
+  min-width: 48px;
+  min-height: 48px;
   border: 3px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--border-strong) padding-box;
+  background: var(--thumb) padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--card-edge) padding-box;
+  border-width: 2px;
+  background-color: var(--thumb-on);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--thumb-grab);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--thumb) transparent;
+  }
 }
 
 .sr-only {
@@ -124,7 +139,7 @@ kbd {
   *::after,
   *::backdrop {
     transition-property: opacity !important;
-    transition-duration: 120ms !important;
+    transition-duration: var(--dur-still) !important;
     animation: none !important;
     scroll-behavior: auto !important;
   }

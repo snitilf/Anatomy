@@ -127,16 +127,11 @@
     background-color var(--dur-hover) var(--ease-out),
     border-color var(--dur-hover) var(--ease-out),
     color var(--dur-hover) var(--ease-out),
-    transform 140ms var(--ease-out);
+    transform var(--dur-hover) var(--ease-out);
 }
 
 .item[data-offer] .cardBody > small {
   padding-inline-end: calc(var(--space-12) + var(--space-6));
-}
-
-/* Play is part of the card: the two lift together, whichever of them the pointer is on. */
-.item:has(.card:hover, .offer:hover) .offer:not(:active) {
-  transform: translateY(-1px);
 }
 
 .card {
@@ -154,30 +149,21 @@
   overflow: hidden;
   outline: none;
   cursor: pointer;
-  transition:
-    border-color 140ms var(--ease-out),
-    box-shadow 140ms var(--ease-out),
-    transform 140ms var(--ease-out);
 }
 
 .card:hover {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-float);
-  transform: translateY(-1px);
 }
 
+/* Play is part of the card: the card stays lit with the pointer on it. */
 .item:has(.offer:hover) .card {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-float);
-  transform: translateY(-1px);
-}
-
-.card:active {
-  transform: translateY(0);
 }
 
 .card:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--focus);
   box-shadow: var(--ring);
 }
 
@@ -217,14 +203,12 @@
   stroke-width: 1.15px;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: stroke 140ms var(--ease-out);
 }
 
 .map [data-outline-card] > rect:first-child {
   fill: var(--raised);
   stroke: var(--card-edge);
   stroke-width: 1px;
-  transition: stroke 140ms var(--ease-out);
 }
 
 .map [data-outline-card] > rect:nth-child(2) {
@@ -281,14 +265,14 @@
 }
 
 .steps {
-  padding-top: var(--space-5);
+  padding-top: var(--space-6);
   border-top: 1px solid var(--border);
 }
 
 .stepList {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-5);
+  gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -306,8 +290,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: var(--space-5);
-  height: var(--space-5);
+  width: var(--leading-md);
+  height: var(--leading-md);
   margin-top: 1px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);

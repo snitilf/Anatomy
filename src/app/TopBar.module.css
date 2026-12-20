@@ -81,7 +81,7 @@
 
 .bar .tab {
   --size: var(--control-lg);
-  --pad: 10px;
+  --pad: var(--space-2);
   border: 0;
   color: var(--fg);
   font-weight: var(--weight-regular);
@@ -144,7 +144,7 @@
 
 .bar .crumb {
   --size: var(--control-md);
-  --pad: 6px;
+  --pad: var(--space-2);
   display: block;
   min-width: 0;
   border: 0;
@@ -206,7 +206,7 @@
   --size: var(--control-lg);
   gap: var(--space-2);
   width: 220px;
-  padding: 0 var(--space-2) 0 10px;
+  padding: 0 var(--space-2) 0 var(--space-3);
   border-radius: var(--radius-sm);
   justify-content: flex-start;
   color: var(--fg-2);
@@ -228,7 +228,7 @@
 /* Send to agent. With a count it is the one filled pill of the bar. It keeps the room of a two-digit count, so Search does not move when one comes. */
 .bar .send {
   --size: var(--control-lg);
-  --pad: 14px;
+  --pad: var(--space-3);
   min-width: 136px;
   padding: 0 var(--pad);
 }

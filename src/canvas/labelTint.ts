@@ -10,7 +10,7 @@ interface Box {
   hue?: number
 }
 
-/** The hue of an area whose box has none: the quiet grey of the last step, which is also what `--group-ink` is without a `data-hue`. */
+/** The hue of an area whose box has none: the last one, amber, which is also what `--group-ink` is without a `data-hue`. */
 const NO_HUE = 4
 
 /** A held-back label takes its own width on hover, up to this much. The same as `max-width` of `.pill[data-hidden]` in RelationshipEdge.module.css. */

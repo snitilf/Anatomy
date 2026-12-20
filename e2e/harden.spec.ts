@@ -226,7 +226,7 @@ test('a tooltip shows with no fade, 8px from its control, and the next one opens
     const css = getComputedStyle(el)
     return { transition: css.transitionDuration, animation: css.animationName, padding: css.padding, gap: css.columnGap }
   })
-  expect(style).toEqual({ transition: '0s', animation: 'none', padding: '5px 8px', gap: '8px' })
+  expect(style).toEqual({ transition: '0s', animation: 'none', padding: '4px 8px', gap: '8px' })
   const control = (await pen.boundingBox())!
   const popup = (await tip.boundingBox())!
   expect(Math.round(control.y - (popup.y + popup.height))).toBe(8)

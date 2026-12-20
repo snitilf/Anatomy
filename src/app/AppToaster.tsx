@@ -22,25 +22,23 @@ const LOOK = {
  */
 export function AppToaster({ id }: { id?: string }) {
   // A toaster in a dialog sits at a fixed height, since the map behind the dialog does not set where it goes.
-  const floor = id ? '72px' : FLOOR
+  const offset = { bottom: id ? '72px' : FLOOR }
   return (
     <Toaster
       {...(id ? { id } : {})}
       position="bottom-center"
       // The toaster of the page follows the map. The one inside a dialog stays centered in the window.
       {...(id ? {} : { className: 'map-toaster' })}
-      offset={{ bottom: floor }}
-      mobileOffset={{ bottom: floor }}
+      offset={offset}
+      mobileOffset={offset}
       theme="dark"
       duration={2500}
       visibleToasts={1}
-      richColors={false}
-      closeButton={false}
       style={LOOK}
       toastOptions={{
-        style: { padding: '8px 14px', fontSize: 13, lineHeight: '20px', fontWeight: 500, boxShadow: 'var(--shadow-float)' },
+        style: { padding: 'var(--space-2) var(--space-4)', fontSize: 13, lineHeight: '20px', fontWeight: 500, boxShadow: 'var(--shadow-float)' },
         // The way back, such as Undo, reads as a quiet text button in the accent.
-        actionButtonStyle: { background: 'transparent', color: 'var(--accent-text)', fontSize: 13, fontWeight: 500, padding: '0 4px', height: 24 },
+        actionButtonStyle: { background: 'transparent', color: 'var(--accent-text)', fontSize: 13, fontWeight: 500, padding: '0 var(--space-1)', height: 24 },
       }}
     />
   )

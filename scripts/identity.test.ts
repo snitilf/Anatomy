@@ -1,17 +1,18 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { hex, parseColor } from './lib/color.ts'
 
 const root = process.cwd()
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
 const html = read('index.html')
 const tokens = read('src/styles/tokens.css')
 
-/** The value of a color token in `tokens.css`. */
+/** A color token of `tokens.css`, as `#rrggbb`: the form of the colors that the page paints before its styles load. */
 function token(name: string): string {
-  const value = new RegExp(`\\s${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(tokens)
+  const value = new RegExp(`\\s${name}:\\s*([^;]+);`).exec(tokens)?.[1]
   if (!value) throw new Error(`no ${name} in tokens.css`)
-  return value[1]!.toLowerCase()
+  return hex(parseColor(value))
 }
 
 /** The coral of the icon of the page. It is not a token: it has to read on the tab bar of the system, which may be light or dark. */
@@ -62,5 +63,10 @@ describe('the colors the browser paints before the styles load', () => {
   it('has one theme color, the color of the top bar', () => {
     expect(metas('theme-color').map((m) => attr(m, 'content')?.toLowerCase())).toEqual([token('--frame')])
     expect(metas('theme-color')[0]).not.toContain('media=')
+  })
+
+  it('installs with the same two colors: the top bar, and the map behind it', () => {
+    const manifest = JSON.parse(read('public/manifest.webmanifest')) as Record<string, unknown>
+    expect([manifest.theme_color, manifest.background_color]).toEqual([token('--frame'), token('--bg')])
   })
 })

@@ -17,8 +17,8 @@
   box-shadow: var(--shadow-float);
   transform: translateX(-50%);
   transition:
-    opacity 180ms var(--ease-out),
-    transform 180ms var(--ease-out);
+    opacity var(--dur-fade) var(--ease-out),
+    transform var(--dur-fade) var(--ease-out);
 }
 
 @starting-style {

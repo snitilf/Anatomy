@@ -10,13 +10,13 @@
 
 .button {
   --size: var(--control-md);
-  --pad: 12px;
+  --pad: var(--space-3);
   position: relative;
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-1);
   box-sizing: border-box;
   height: var(--size);
   padding: 0 var(--pad);
@@ -35,7 +35,7 @@
     background-color var(--dur-hover) var(--ease-out),
     border-color var(--dur-hover) var(--ease-out),
     color var(--dur-hover) var(--ease-out),
-    transform 120ms var(--ease-out);
+    transform var(--dur-hover) var(--ease-out);
 }
 
 .button:focus-visible {
@@ -57,14 +57,14 @@
 
 .small {
   --size: var(--control-sm);
-  --pad: 10px;
+  --pad: var(--space-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
 
 .large {
   --size: var(--control-lg);
-  --pad: 14px;
+  --pad: var(--space-4);
 }
 
 /* A word on a touch screen is at least as wide as the hit area, so a short word such as Edit has room for a thumb. */
@@ -87,14 +87,14 @@
 }
 
 .primary {
-  --pad: 14px;
+  --pad: var(--space-4);
   background: var(--accent-fill);
   border-color: transparent;
   color: var(--on-accent);
 }
 
 .primary.small {
-  --pad: 12px;
+  --pad: var(--space-3);
 }
 
 /* An ink ring would join an ink fill, so the ring of a filled button stands off by a gap. */
@@ -105,7 +105,7 @@
 }
 
 .quiet {
-  --pad: 10px;
+  --pad: var(--space-2);
   border-radius: var(--radius-sm);
   border-color: transparent;
   background: transparent;

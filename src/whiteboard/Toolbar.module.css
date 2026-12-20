@@ -5,7 +5,7 @@
   position: absolute;
   z-index: 6;
   left: calc((100% - var(--cover-right, 0px)) / 2);
-  bottom: 12px;
+  bottom: var(--float-inset);
   transform: translateX(-50%);
 }
 
@@ -15,6 +15,12 @@
 
 .button:active {
   scale: 0.97;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button:active {
+    scale: none;
+  }
 }
 
 /* The tool in use: the selection fill and full ink, a step past the hover fill of the other tools. It changes at once, with no transition. */
@@ -31,13 +37,13 @@
 /* A narrow map: the bar sits above the zoom bar, so neither covers the other. */
 @container map (max-width: 860px) {
   .bar {
-    bottom: 56px;
+    bottom: var(--float-stack);
   }
 }
 
 /* An open drawer takes the right of the map: the bar centers on what is left and sits above the zoom bar, as on a narrow map. */
 :global([data-drawer-open]) .bar {
-  bottom: 56px;
+  bottom: var(--float-stack);
 }
 
 /* A touch screen gets 44px tools that own their edges. The selectors are doubled to outrank the shared control. */
@@ -52,13 +58,13 @@
   }
 
   :global([data-drawer-open]) .bar {
-    bottom: 70px;
+    bottom: var(--float-stack);
   }
 
   /* The zoom bar is 52px high and 44px buttons make it wide, so the tool bar goes above it on any map up to 1180px. */
   @container map (max-width: 1180px) {
     .bar {
-      bottom: 70px;
+      bottom: var(--float-stack);
     }
   }
 }
