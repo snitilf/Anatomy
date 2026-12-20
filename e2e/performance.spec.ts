@@ -33,16 +33,24 @@ for (const board of BOARDS) {
   test(`dragging a card stays smooth and lands under the pointer: ${board.name}`, async ({ page }) => {
     await open(page, board.file)
     // The same length of drag, toward whichever corner has room to land: a tightly packed board may have none down and right.
+    // Where no corner has room for the long drag, the same search runs for a shorter one: a group grows around a part dropped
+    // at its edge, and near groups leave it no room.
     let move = { dx: 90, dy: 60 }
     let first: Awaited<ReturnType<typeof grabbable>> | undefined
-    for (const [sx, sy] of [
-      [1, 1],
-      [-1, 1],
-      [1, -1],
-      [-1, -1],
+    for (const [lx, ly] of [
+      [90, 60],
+      [50, 34],
     ] as const) {
-      move = { dx: 90 * sx, dy: 60 * sy }
-      first = await grabbable(page, move).catch(() => undefined)
+      for (const [sx, sy] of [
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1],
+      ] as const) {
+        move = { dx: lx * sx, dy: ly * sy }
+        first = await grabbable(page, move).catch(() => undefined)
+        if (first) break
+      }
       if (first) break
     }
     if (!first) throw new Error('no card can be grabbed on this board')
