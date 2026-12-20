@@ -23,8 +23,6 @@ export { clampViewport, frameViewport, type Frame, type Limits, type MapArea }
 
 /** The closest the map can zoom in. */
 export const MAX_ZOOM = 2
-/** How far past the content the map can be panned, in board pixels. */
-export const PAN_MARGIN = 320
 /** The zoom steps of the zoom buttons and keys. */
 export const ZOOM_STEPS = [0.1, 0.15, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2] as const
 
@@ -153,18 +151,21 @@ export function mayReachFar(base: Rect | undefined, map: MapArea, below = FAR_EN
 
 /**
  * The zoom and pan limits for a map of this size. Zooming out stops where the whole content fits, and never below 100%
- * would be needed for a small board, so the map never shows more than its content needs. Panning stops a margin past
- * the content.
+ * would be needed for a small board, so the map never shows more than its content needs. Panning stops `FIT_ROOM` screen
+ * pixels past the content, so in board units `FIT_ROOM` over the zoom the view is at (`map.zoom`): a fitted view cannot be
+ * panned, and a view zoomed in stops where the edge of the board is `FIT_ROOM` inside the edge of the map.
  */
 export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_ENTER): Limits {
   const box = bounds ?? { x: 0, y: 0, width: 1, height: 1 }
   // The zoom bar and any bottom overlays take the bottom strip, so the fit leaves room for them.
   const fitZoom = map.width > 0 && map.height > 0 ? boardFitZoom(box, map, below) : 1
   const minZoom = Math.max(0.02, Math.min(fitZoom, 1))
-  // Panning stops a margin past the content. A walkthrough needs as much as a whole map there, to center a part at the edge.
+  // The zoom the view is at, which sets how many board units the room on screen and the room of the drawer are.
+  const zoom = Math.max(minZoom, map.zoom ?? minZoom)
+  // Panning stops `FIT_ROOM` screen pixels past the content. A walkthrough needs as much as a whole map there, to center a part at the edge.
   const reach = map.playing ? 1 / Math.max(minZoom, STEP_MIN_ZOOM) : 0
-  const side = Math.max(PAN_MARGIN, map.width * reach)
-  const end = Math.max(PAN_MARGIN, map.height * reach)
+  const side = Math.max(FIT_ROOM / zoom, map.width * reach)
+  const end = Math.max(FIT_ROOM / zoom, map.height * reach)
   return {
     minZoom,
     maxZoom: MAX_ZOOM,
@@ -175,7 +176,7 @@ export function zoomLimits(bounds: Rect | undefined, map: MapArea, below = FAR_E
     // so a part panned clear of the drawer stays where it is.
     extent: [
       [box.x - side, box.y - end],
-      [box.x + box.width + side + (map.right ?? 0) / Math.max(minZoom, map.zoom ?? minZoom), box.y + box.height + end],
+      [box.x + box.width + side + (map.right ?? 0) / zoom, box.y + box.height + end],
     ],
   }
 }

@@ -33,7 +33,7 @@ export interface MapArea extends Size {
   playing?: boolean
   /** The room at the bottom with the drawer closed, while the open drawer takes more: it lifts the tool bar above the zoom bar. */
   bottomOpen?: number | undefined
-  /** The zoom the view is at, which sets how far the pan extent reaches into that room. The lowest zoom when it is left out. */
+  /** The zoom the view is at, which sets how many board units the room around the content and the room of the drawer are. The lowest zoom when it is left out. */
   zoom?: number | undefined
 }
 

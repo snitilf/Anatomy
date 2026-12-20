@@ -479,15 +479,15 @@ export function Canvas() {
     // group name or a line label of the map (`refit`).
     const top = coveredTop(el)
     // The open drawer covers the right edge. It feeds the same room, so the view is framed again beside it.
-    // While it is open, or its floor holds, the pan extent follows the zoom, in steps of a fiftieth so that a zoom does not
-    // rebuild it at every frame.
+    // The pan extent follows the zoom the view settled at, because the room around the content is a number of screen pixels
+    // (and the drawer's is too). It is rounded to a hundredth of an octave, so that a glide does not rebuild it at every frame.
     const covered = coveredRight()
     if (covered > 0) rightFloor.current = 0
     // A drawer that stops covering the map because the window grew wide enough for the sidebar to sit beside it leaves no floor.
     else if (drawerRoom.current > 0 && !resized) rightFloor.current = drawerRoom.current
     drawerRoom.current = covered
     const right = Math.max(covered, rightFloor.current)
-    const zoom = right > 0 ? Math.round((flowRef.current?.getViewport().zoom ?? 1) * 50) / 50 : undefined
+    const zoom = 2 ** (Math.round(Math.log2(flowRef.current?.getViewport().zoom ?? 1) * 100) / 100)
     const bottomOpen = bottomOpenNow(el, bottom)
     const same = (s: MapArea) =>
       s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.playing === playing
@@ -609,8 +609,8 @@ export function Canvas() {
   // A glide that lands is over: the camera is where it was going.
   const onMoveEnd = useCallback(
     (_event: MouseEvent | TouchEvent | null, at: Viewport) => {
-      // The drawer is open, or its floor holds: the pan extent follows the zoom the view settled at.
-      if (rightFloor.current > 0 || coveredRight() > 0) measureMap()
+      // The pan extent follows the zoom the view settled at.
+      measureMap()
       const going = heading.current
       if (going && Math.abs(at.x - going.viewport.x) <= 1 && Math.abs(at.y - going.viewport.y) <= 1 && Math.abs(at.zoom - going.viewport.zoom) <= 1e-3)
         heading.current = undefined
