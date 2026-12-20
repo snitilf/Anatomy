@@ -17,6 +17,8 @@ const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const AT = '2026-11-14T00:00:00.000Z'
 /** The heights of a button with a fine pointer: small, default, large. */
 const HEIGHTS = [24, 28, 32]
+/** The heights of the one row (src/app/rows.module.css), which only an element that is a row has: one line, two lines. */
+const ROW_HEIGHTS = [44, 64]
 
 interface Probe {
   name: string
@@ -28,6 +30,8 @@ interface Probe {
   /** A label or a pill drawn on the map itself, such as "Zoom to this group". It sizes to the map, not to a control. */
   onMap: boolean
   card: boolean
+  /** The one row: the hand of a target that draws its own fill under its words. */
+  row: boolean
   where: string
   /** The labelled section of a list the button sits in, such as the examples of the Open menu. */
   list: string
@@ -63,6 +67,17 @@ const measure = (scope: Page | Locator): Promise<(Probe & { connected: boolean }
         hitWidth: Math.max(box.width, grown('width')),
         // An example card is a button that holds a map preview. It is a card, not a control.
         card: el.querySelector('[data-testid^="example-preview-"]') !== null,
+        row: (() => {
+          const style = getComputedStyle(el)
+          const before = getComputedStyle(el, '::before')
+          return (
+            style.isolation === 'isolate' &&
+            style.position === 'relative' &&
+            style.cursor === 'pointer' &&
+            before.position === 'absolute' &&
+            before.content !== 'none'
+          )
+        })(),
         onMap: el.closest('.react-flow__viewport') !== null,
         list: el.closest('section[aria-labelledby]')?.getAttribute('aria-labelledby') ?? '',
         where: region?.getAttribute('data-testid') ?? region?.getAttribute('aria-label') ?? region?.tagName.toLowerCase() ?? '',
@@ -81,7 +96,7 @@ const controls = (all: Probe[]) => all.filter((p) => !p.card && !p.onMap && !lat
 const label = (p: Probe) => `${p.where}: ${p.name} (${p.height} x ${p.width})`
 
 async function expectSizes(scope: Page | Locator) {
-  const bad = controls(await probe(scope)).filter((p) => !HEIGHTS.includes(p.height))
+  const bad = controls(await probe(scope)).filter((p) => !HEIGHTS.includes(p.height) && !(p.row && ROW_HEIGHTS.includes(p.height)))
   expect(bad.map(label)).toEqual([])
 }
 

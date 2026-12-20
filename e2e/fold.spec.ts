@@ -38,9 +38,9 @@ async function show(page: Page, where: Where, text?: string): Promise<Locator> {
 const list = (scope: Locator) =>
   scope
     .getByRole('list')
-    .filter({ has: scope.page().getByRole('button', { name: /^Walkthrough / }) })
+    .filter({ has: scope.page().locator('button[data-row^="walk:"]') })
     .first()
-const names = (scope: Locator) => scope.getByRole('button', { name: /^Walkthrough / })
+const names = (scope: Locator) => scope.locator('button[data-row^="walk:"]')
 const heading = (scope: Locator) => scope.getByRole('heading', { name: /Start here/ }).first()
 
 /** The board of the file with `count` walkthroughs: the first one copied, each with its own id and a title of its own. */
@@ -69,7 +69,7 @@ function startLog(scope: Locator) {
     const sample = () => {
       if (!w.__run) return
       const h = root.querySelector('h3, h2')
-      const rows = [...root.querySelectorAll<HTMLElement>('button[aria-expanded][aria-label^="Walkthrough "]')]
+      const rows = [...root.querySelectorAll<HTMLElement>('button[aria-expanded][data-row^="walk:"]')]
       const folds = [...root.querySelectorAll<HTMLElement>('[data-state]')]
       const scrollers = [root, ...root.querySelectorAll<HTMLElement>('[data-scroll]')]
       w.__frames.push({
@@ -197,7 +197,7 @@ for (const where of WHERE) {
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Animation.enable')
       await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.02 })
-      const title = ((await opened.getAttribute('aria-label')) ?? '').replace(/^Walkthrough /, '').replace(/,[^,]*$/, '')
+      const title = (await opened.locator('span').first().textContent()) ?? ''
       await rows.nth(count - 1).click()
       const fold = opened.locator('xpath=ancestor::li[1]').locator('[data-state]').first()
       await expect(fold).toHaveAttribute('data-state', 'closing')

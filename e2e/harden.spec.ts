@@ -85,12 +85,13 @@ test('a long note is held to six lines until Show more', async ({ page }) => {
   const panel = page.getByTestId('inspector')
   await panel.getByRole('textbox', { name: /note/i }).fill(Array.from({ length: 60 }, (_, i) => `Line ${i} of a very long note.`).join('\n'))
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
-  const text = panel.locator('p[data-clamped]')
-  await expect(text).toBeVisible()
-  expect((await text.boundingBox())!.height).toBeLessThan(6 * 22)
-  await panel.getByRole('button', { name: 'Show more' }).click()
-  await expect(panel.locator('p[data-clamped]')).toHaveCount(0)
+  const more = panel.getByRole('button', { name: /^Show (more|less)$/ })
+  await expect(more).toHaveText('Show more')
+  const shown = more.locator('xpath=preceding-sibling::*[1]')
+  await expect.poll(async () => (await shown.boundingBox())!.height).toBeLessThan(6 * 22)
+  await more.click()
   await expect(panel.getByRole('button', { name: 'Show less' })).toBeVisible()
+  await expect.poll(async () => (await shown.boundingBox())!.height).toBeGreaterThan(6 * 22)
 })
 
 test('with many problems the error panel keeps its count and Dismiss in view while the list scrolls', async ({ page }) => {
@@ -254,7 +255,7 @@ test('a collapsed note remeasures when its available width shrinks', async ({ pa
   const panel = page.getByTestId('inspector')
   await panel.getByRole('textbox', { name: /note/i }).fill('A short sentence with enough words to wrap. '.repeat(4))
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
-  const text = panel.locator('p[data-clamped]')
+  const text = panel.getByText('A short sentence with enough words').first()
   await expect(panel.getByRole('button', { name: 'Show more' })).toHaveCount(0)
   await text.evaluate((el) => {
     el.style.width = '100px'

@@ -384,7 +384,7 @@ export function focusOf(board: RawBoard, highlight: readonly string[]): string[]
 /** The Start button of a walkthrough in the list of the sidebar: picks its row first when the row is closed. No title is the first row. */
 export async function walkStart(scope: Page | Locator, title?: string): Promise<Locator> {
   const escaped = title?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const row = scope.getByRole('button', { name: new RegExp(`^Walkthrough ${escaped ?? ''}`) }).first()
+  const row = scope.locator('button[data-row^="walk:"]', { hasText: new RegExp(`^${escaped ?? ''}`) }).first()
   if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
   return row.locator('..').getByRole('button', { name: /^Start / })
 }

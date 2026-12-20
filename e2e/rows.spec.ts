@@ -61,7 +61,7 @@ const KINDS: Kind[] = [
       await openRefund(page)
       return inspector(page)
         .getByRole('list')
-        .filter({ has: page.getByRole('button', { name: /^Walkthrough / }) })
+        .filter({ has: page.locator('button[data-row^="walk:"]') })
         .first()
     },
   },
@@ -401,11 +401,7 @@ test('the board of a test has walkthroughs to point at', async ({ page }) => {
   // Guards the table above: a board without a scenario would make the list of walkthroughs an empty loop.
   await openKept(page, await readFile(REFUND, 'utf8'))
   await showSidebar(page)
-  await expect(
-    inspector(page)
-      .getByRole('button', { name: /^Walkthrough / })
-      .first(),
-  ).toBeVisible()
+  await expect(inspector(page).locator('button[data-row^="walk:"]').first()).toBeVisible()
 })
 
 test('a very long saved board title stays on one line in the Open menu, on the text edge of the icon rows', async ({ page }) => {

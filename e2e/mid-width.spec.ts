@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawerRested, nextFrame, open, viewport } from './helpers.ts'
+import { drawerRested, nextFrame, open, viewport, walkStart } from './helpers.ts'
 
 /** The hub board: one part with a line to almost every other part, and a far view at these sizes. */
 const HARNESS = 'e2e/fixtures/agent-loop-hub.board.json'
@@ -172,10 +172,7 @@ for (const win of WINDOWS) {
       await open(page, HARNESS)
       await toggle(page).click()
       await expect(drawer(page)).toBeVisible()
-      await drawer(page)
-        .getByRole('button', { name: /Fix a failing test/ })
-        .first()
-        .click()
+      await (await walkStart(drawer(page), 'Fix a failing test')).click()
       await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
       await expect(drawer(page)).toBeHidden()
       // Ending the walkthrough does not leave focus on the page: the Play button is out of reach, so focus goes to the map.
@@ -378,10 +375,7 @@ for (const win of WINDOWS) {
       await rested(page)
       await page.getByRole('button', { name: 'Fit board' }).click()
       await viewStill(page)
-      await drawer(page)
-        .getByRole('button', { name: /Fix a failing test/ })
-        .first()
-        .click()
+      await (await walkStart(drawer(page), 'Fix a failing test')).click()
       await expect(page.getByRole('region', { name: 'Walkthrough: Fix a failing test' })).toBeVisible()
       await expect(drawer(page)).toBeHidden()
       await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
