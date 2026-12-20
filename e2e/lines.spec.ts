@@ -181,3 +181,21 @@ test('a hovered or focused line takes the hue of its target, with no part select
   await edge.evaluate((el: SVGElement) => el.focus())
   await expect(path).toHaveCSS('stroke', await paint('--group-line-3'))
 })
+
+test('selecting a line leaves the order of the lines as it was', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'src/examples/anatomy.board.json')
+  const layers = () =>
+    page.locator('.react-flow__edge').evaluateAll((all) => all.map((el) => `${el.getAttribute('data-id')}:${getComputedStyle(el.closest('svg')!).zIndex}`))
+  const before = await layers()
+  expect(before.length).toBeGreaterThan(1)
+  const path = page.locator('.react-flow__edge[data-id="validator-to-canvas"] path.react-flow__edge-path')
+  const near = await path.evaluate((el: SVGPathElement) => {
+    const point = el.getPointAtLength(el.getTotalLength() * 0.3)
+    const m = el.getScreenCTM()!
+    return { x: point.x * m.a + m.e, y: point.y * m.d + m.f }
+  })
+  await page.mouse.click(near.x, near.y)
+  await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1)
+  expect(await layers()).toEqual(before)
+})
