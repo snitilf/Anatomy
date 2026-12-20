@@ -1,4 +1,4 @@
-import { Handle, NodeResizeControl, Position, useStore, type Node, type NodeProps } from '@xyflow/react'
+import { Handle, NodeResizeControl, Position, useViewportStore, type Node, type NodeProps } from '@xyflow/react'
 import { memo, type CSSProperties } from 'react'
 import { CARD_MAX, CARD_MIN } from '../layout/cards'
 import { StatusGlyph } from '../status/StatusGlyph'
@@ -11,9 +11,9 @@ import styles from './CardNode.module.css'
 export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Node<CardData>>) {
   const mine = data.noteCount
   // A tile wide enough on screen carries the part's name in the far view. It renders on the crossing, not on every zoom.
-  const lines = useStore((s) => (data.far ? nameLines(s.transform[2], data.width, data.height) : 0))
+  const lines = useViewportStore((s) => (data.far ? nameLines(s.transform[2], data.width, data.height) : 0))
   // How many title lines a title-only card holds. It changes only on a few zooms just above the far view.
-  const heading = useStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, mine > 0)))
+  const heading = useViewportStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, mine > 0)))
   const tip = useTipClamp(data.far, selected || data.highlighted)
   return (
     <>

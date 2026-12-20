@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { CircleHelp } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { BaseEdge, EdgeLabelRenderer, useStoreApi, type Edge, type EdgeProps } from '@xyflow/react'
+import { BaseEdge, EdgeLabelRenderer, useReactFlowStoreApi, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
 import type { EdgeData, TabSide } from './buildGraph'
 import { prefersStillness } from './cameraContext'
@@ -51,7 +51,7 @@ function tabTransform(side: TabSide, x: number, y: number, width: number, height
 export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<Edge<EdgeData>>) {
   const { id, data, selected, markerEnd, interactionWidth, source, target } = props
   const dispatch = useAppDispatch()
-  const flow = useStoreApi()
+  const { viewportStore } = useReactFlowStoreApi()
   const [hover, setHover] = useState(false)
   const line = useRef<SVGGElement>(null)
   const label = useRef<HTMLDivElement>(null)
@@ -98,7 +98,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       window.clearTimeout(timer)
       // The map zooms with a CSS transform on the viewport, which `vector-effect: non-scaling-stroke` does not see: the dash
       // is measured in the path's own units, and the zoom the camera landed on only sets how long the line is on screen.
-      const zoom = flow.getState().transform[2]
+      const zoom = viewportStore.getState().transform[2]
       const length = path.getTotalLength()
       const screen = length * zoom
       if (!(screen > 0)) {
@@ -146,7 +146,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
       draw?.cancel()
       rest()
     }
-  }, [highlighted, flow])
+  }, [highlighted, viewportStore])
   if (!data) return null
   const unknown = data.kind === 'unknown'
   const text = unknown ? `Meaning unknown: ${data.label}` : data.label

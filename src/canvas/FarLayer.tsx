@@ -1,4 +1,4 @@
-import { useStore, useStoreApi, ViewportPortal } from '@xyflow/react'
+import { useReactFlowStoreApi, useViewportStore, ViewportPortal } from '@xyflow/react'
 import { memo, useCallback, useEffect, useMemo, useRef, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from 'react'
 import type { Point, Rect } from '../layout/geometry'
 import { type BundleWords } from './bundleWords'
@@ -70,10 +70,10 @@ export const FarLayer = memo(function FarLayer({
   /** Selects a bundle, or the connection it holds when it holds one. */
   onOpen: (bundle: Bundle) => void
 }) {
-  const scale = useStore((s) => farLabelScale(s.transform[2]))
+  const scale = useViewportStore((s) => farLabelScale(s.transform[2]))
   // Which lit tiles carry a tag at this zoom, one flag per tile: a step-lit tile that names itself has none (CardNode).
-  const tagged = useStore((s) => lit.map((t) => (t.step && nameLines(s.transform[2], t.rect.width, t.rect.height) > 0 ? '0' : '1')).join(''))
-  const flow = useStoreApi()
+  const tagged = useViewportStore((s) => lit.map((t) => (t.step && nameLines(s.transform[2], t.rect.width, t.rect.height) > 0 ? '0' : '1')).join(''))
+  const { optionsStore, viewportStore } = useReactFlowStoreApi()
   // The frame Fit shows: every group and every tile. A name never runs past its right edge, and keeps clear of the parts,
   // the lines, and the name tags that stay up.
   const names = useMemo(() => {
@@ -97,7 +97,7 @@ export const FarLayer = memo(function FarLayer({
   // after it has drawn (`useTipClamp`), so this runs one frame after each of those measures, and again when the camera comes
   // to rest. While a rest run is waiting, the others stand aside: the camera is still moving and the tags with it.
   useEffect(() => {
-    const map = flow.getState().domNode
+    const map = optionsStore.getState().domNode
     if (!map) return
     let resting: number | undefined
     const settle = TIP_SETTLE.map((ms) =>
@@ -105,8 +105,8 @@ export const FarLayer = memo(function FarLayer({
         if (resting === undefined) declutterTags(map)
       }, ms + 20),
     )
-    let last = flow.getState().transform
-    const off = flow.subscribe((state) => {
+    let last = viewportStore.getState().transform
+    const off = viewportStore.subscribe((state) => {
       if (state.transform === last) return
       last = state.transform
       window.clearTimeout(resting)
@@ -120,7 +120,7 @@ export const FarLayer = memo(function FarLayer({
       window.clearTimeout(resting)
       off()
     }
-  }, [flow, lit, tagged, names])
+  }, [optionsStore, viewportStore, lit, tagged, names])
 
   const layer = useRef<HTMLDivElement>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -141,11 +141,11 @@ export const FarLayer = memo(function FarLayer({
       spot.style.top = `${at.y}px`
       el.dataset.show = ''
       const map = layer.current?.closest('.react-flow')?.getBoundingClientRect()
-      if (map) clampTip(el, map, flow.getState().transform[2])
+      if (map) clampTip(el, map, viewportStore.getState().transform[2])
       const ends = [bundle.a, bundle.b]
       spotlight({ groups: ends.filter((e) => e.startsWith('group:')), parts: ends.filter((e) => !e.startsWith('group:')) })
     },
-    [byId, said, flow],
+    [byId, said, viewportStore],
   )
   const hide = useCallback(() => {
     if (shown.current === undefined) return
@@ -174,7 +174,7 @@ export const FarLayer = memo(function FarLayer({
     if (!id || id === shown.current) return
     // The tag is at the pointer, in board pixels: the layer sits at the board's origin.
     const origin = layer.current?.getBoundingClientRect()
-    const zoom = flow.getState().transform[2]
+    const zoom = viewportStore.getState().transform[2]
     if (!origin || zoom <= 0) return
     show(id, { x: (event.clientX - origin.left) / zoom, y: (event.clientY - origin.top) / zoom })
   }
@@ -204,7 +204,7 @@ export const FarLayer = memo(function FarLayer({
     // A count is a button of its own, and a tap on it stays with its bundle.
     if ((event.nativeEvent as globalThis.PointerEvent).pointerType === 'touch' && !(event.target instanceof Element && event.target.closest('button'))) {
       const origin = layer.current?.getBoundingClientRect()
-      const zoom = flow.getState().transform[2]
+      const zoom = viewportStore.getState().transform[2]
       if (origin && zoom > 0)
         id = nearestBundle(bundles, { x: (event.clientX - origin.left) / zoom, y: (event.clientY - origin.top) / zoom }, TOUCH_REACH / zoom) ?? id
     }
