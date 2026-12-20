@@ -66,6 +66,11 @@
   background: var(--accent-tint);
 }
 
+/* The rows of a menu and of the commands are not text to select. */
+.row:is([role='menuitem'], [cmdk-item]) {
+  user-select: none;
+}
+
 /* Off: dimmed, no hover, no press, as for a button. */
 .row:disabled,
 .row[aria-disabled='true'] {

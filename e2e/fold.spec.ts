@@ -57,7 +57,7 @@ interface Frame {
 }
 
 /** Starts the log of every animation frame: the heading, each scroller, each row, each fold. `stop` ends it and hands the frames over. */
-function startLog(page: Page, scope: Locator) {
+function startLog(scope: Locator) {
   return scope.evaluate((root) => {
     const w = window as unknown as { __frames: Frame[]; __run: boolean }
     w.__frames = []
@@ -78,7 +78,6 @@ function startLog(page: Page, scope: Locator) {
       requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
-    return page.url()
   })
 }
 
@@ -128,7 +127,7 @@ for (const where of WHERE) {
       expect(count).toBeGreaterThan(1)
       const gap = async () => (await rows.first().boundingBox())!.y - (await heading(scope).boundingBox())!.y - (await heading(scope).boundingBox())!.height
       const before = await gap()
-      await startLog(page, scope)
+      await startLog(scope)
       await rows.nth(count - 1).click()
       await settled(scope)
       const frames = await stopLog(page)
@@ -142,7 +141,7 @@ for (const where of WHERE) {
       const scope = await show(page, where)
       const rows = names(scope)
       const count = await rows.count()
-      await startLog(page, scope)
+      await startLog(scope)
       await rows.nth(count - 1).click()
       // Halfway: a fold is opening and has grown to about half of its words.
       await page.waitForFunction(

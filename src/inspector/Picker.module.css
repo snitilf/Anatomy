@@ -42,6 +42,10 @@
   padding: var(--space-1);
 }
 
+.list [cmdk-item] {
+  overflow-wrap: anywhere;
+}
+
 .group [cmdk-group-heading] {
   padding: var(--space-2) var(--space-2) var(--space-1);
   color: var(--fg-3);
