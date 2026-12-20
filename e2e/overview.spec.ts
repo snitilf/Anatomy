@@ -205,7 +205,9 @@ test('a second click that lands on another row, because the page moved between t
   await expect(row).toHaveAttribute('aria-expanded', 'true')
   // Only the reading position changes here, so no other rule of the page can hide a missing one.
   await overview.evaluate((el) => el.scrollBy(0, 120))
-  await page.mouse.click(x, y, { clickCount: 2 })
+  // The second click alone, as the browser reports it: `click` with a count of 2 would send a new first click before it.
+  await page.mouse.down({ clickCount: 2 })
+  await page.mouse.up({ clickCount: 2 })
   await expect(overview).toHaveCount(0)
   await expect(page.locator('.react-flow__node-card[data-id="web-form"]')).toHaveClass(/selected/)
 })
