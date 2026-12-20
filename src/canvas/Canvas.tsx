@@ -697,6 +697,13 @@ export function Canvas() {
       return place(viewport, duration, within ? zoomLimits(union(boundsRef.current ? [boundsRef.current, within] : [within]), limitRoom(), belowNow()) : limits)
     }
     const move: CameraApi['move'] = (viewport, duration = 0, within) => moveIn(viewport, duration, within)
+    const pull: CameraApi['pull'] = (viewport, duration = 0) => {
+      const fitted = last.fitted
+      const was = fitted && flowRef.current ? near(headingNow() ?? flowRef.current.getViewport(), fitted.at) : false
+      const at = moveIn(viewport, duration)
+      if (fitted && was) last.fitted = { ...fitted, at }
+      return at
+    }
     /** The limits a frame works in and the viewport it lands on, once the hint's room is dropped. Moves nothing. */
     const framing = (options: Frame) => {
       const below = options.fromNear ? FAR_ENTER : belowNow()
@@ -793,6 +800,7 @@ export function Canvas() {
       limits: fresh,
       size,
       move,
+      pull,
       frame,
       preview,
       heading: headingNow,

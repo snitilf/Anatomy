@@ -377,7 +377,7 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
     const size = camera.size()
     if (size.width === 0 || size.height === 0) return
     const next = backInLimits(now, limits, size)
-    if (next) camera.move(next, prefersStillness() ? 0 : GLIDE_MS)
+    if (next) camera.pull(next, prefersStillness() ? 0 : GLIDE_MS)
   }, [limits, flow, camera, opening, hidden])
   return null
 }
