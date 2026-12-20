@@ -27,7 +27,8 @@ export function StartHere({ board, onPlay, limit, large = false }: StartHereProp
   const stored = useUi((u) => u.walkOpen)
   const entries = startEntries(board)
   if (entries.length === 0) return null
-  const openId = stored === undefined ? entries[0]?.id : stored
+  // A walkthrough that this board does not have was picked on another board: start with the first again.
+  const openId = stored === null || entries.some((e) => e.id === stored) ? stored : entries[0]?.id
   const pick = (entry: StartEntry) => ui.setWalkOpen(openId === entry.id ? null : entry.id)
   const rows = entries.map((entry) => {
     const open = openId === entry.id

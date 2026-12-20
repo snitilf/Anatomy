@@ -16,6 +16,11 @@
   transition: padding-block var(--dur-open) var(--ease-out);
 }
 
+/* A key started it: the room is there at once, as in the fold. */
+.walk:has(> [data-still]) {
+  transition: none;
+}
+
 .on {
   padding-block: var(--space-1);
 }

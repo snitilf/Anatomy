@@ -45,7 +45,8 @@ export function Fold({ open, keep, onFound, rest, together, className, children 
   useLayoutEffect(() => {
     if (state !== 'opening' && state !== 'closing') return
     const settled: State = state === 'opening' ? 'open' : 'closed'
-    const moving = outer.current?.getAnimations?.({ subtree: true }) ?? []
+    // Only its own two: a spinner or a nested fold inside would never let it settle.
+    const moving = [outer.current, inner.current].flatMap((el) => el?.getAnimations?.() ?? [])
     if (moving.length === 0) {
       setState(settled)
       return
