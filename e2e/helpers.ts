@@ -437,3 +437,33 @@ export async function fitBoard(page: Page) {
   await page.getByRole('button', { name: 'Fit board' }).click()
   await settleMap(page, 250, 3000)
 }
+
+/**
+ * The rows of a list, found by what a row is and not by a class name: an element that is its own stacking context, has a
+ * `::before` (the fill) and is a box of a list (not the `li` that holds an open row). Each is marked `data-t-row` so the
+ * test can address it, and the count is returned. Hidden rows (no height) are left out.
+ */
+export function tagRows(scope: Locator): Promise<number> {
+  return scope.evaluate((root) => {
+    let n = 0
+    root.querySelectorAll('[data-t-row]').forEach((el) => el.removeAttribute('data-t-row'))
+    for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
+      if (el.tagName === 'LI' || el.tagName === 'UL') continue
+      const style = getComputedStyle(el)
+      if (style.isolation !== 'isolate' || style.position !== 'relative') continue
+      const before = getComputedStyle(el, '::before')
+      if (before.content === 'none' || before.position !== 'absolute') continue
+      const box = el.getBoundingClientRect()
+      if (box.height === 0 || box.width === 0) continue
+      el.setAttribute('data-t-row', String(n++))
+    }
+    return n
+  })
+}
+
+/** Where the mouse goes to point at a row: the middle of its box, kept inside the part of it that is in view. */
+export async function pointAt(page: Page, row: Locator) {
+  await row.scrollIntoViewIfNeeded()
+  const box = (await row.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 })
+}

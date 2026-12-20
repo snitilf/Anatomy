@@ -1,0 +1,283 @@
+/// <reference lib="dom" />
+/**
+ * The one way to open (src/app/Fold.tsx), held in the browser on the walkthroughs of the panel and of the Overview, and on a
+ * part's group in the panel.
+ * Every frame of a click is sampled: the list stays under its heading, nothing scrolls, rows glide without a jump, and the
+ * end is the right state. A turn around halfway starts from the height it has. Closing content is out of reach at once.
+ */
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './test.ts'
+import { nextFrame, open, openKept, showSidebar } from './helpers.ts'
+import { readFile } from 'node:fs/promises'
+
+const REFUND = 'e2e/fixtures/refund-approval.board.json'
+
+type Where = 'panel' | 'overview'
+const WHERE: Where[] = ['panel', 'overview']
+
+const inspector = (page: Page) => page.getByTestId('inspector')
+const overview = (page: Page) => page.getByTestId('overview')
+
+/** Opens a board and shows the place that holds the list of walkthroughs. Returns that place. */
+async function show(page: Page, where: Where, text?: string): Promise<Locator> {
+  if (text === undefined) await open(page, REFUND)
+  else await openKept(page, text)
+  if (where === 'panel') {
+    await showSidebar(page)
+    return inspector(page)
+  }
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+  await expect(overview(page)).toBeVisible()
+  return overview(page)
+}
+
+const list = (scope: Locator) =>
+  scope
+    .getByRole('list')
+    .filter({ has: scope.page().getByRole('button', { name: /^Walkthrough / }) })
+    .first()
+const names = (scope: Locator) => scope.getByRole('button', { name: /^Walkthrough / })
+const heading = (scope: Locator) => scope.getByRole('heading', { name: /Start here/ }).first()
+
+/** The board of the file with `count` walkthroughs: the first one copied, each with its own id and a title of its own. */
+async function withWalkthroughs(count: number, title = (n: number) => `Walkthrough number ${n}`): Promise<string> {
+  const board = JSON.parse(await readFile(REFUND, 'utf8')) as { scenarios?: { id: string; title: string }[] }
+  const first = board.scenarios?.[0]
+  if (!first) throw new Error('the board has no walkthrough to copy')
+  board.scenarios = Array.from({ length: count }, (_, n) => ({ ...structuredClone(first), id: `copy-${n}`, title: title(n + 1) }))
+  return JSON.stringify(board)
+}
+
+interface Frame {
+  head: number
+  scroll: number[]
+  tops: number[]
+  fold: number[]
+  moving: boolean
+}
+
+/** Starts the log of every animation frame: the heading, each scroller, each row, each fold. `stop` ends it and hands the frames over. */
+function startLog(page: Page, scope: Locator) {
+  return scope.evaluate((root) => {
+    const w = window as unknown as { __frames: Frame[]; __run: boolean }
+    w.__frames = []
+    w.__run = true
+    const sample = () => {
+      if (!w.__run) return
+      const h = root.querySelector('h3, h2')
+      const rows = [...root.querySelectorAll<HTMLElement>('button[aria-expanded][aria-label^="Walkthrough "]')]
+      const folds = [...root.querySelectorAll<HTMLElement>('[data-state]')]
+      const scrollers = [root, ...root.querySelectorAll<HTMLElement>('[data-scroll]')]
+      w.__frames.push({
+        head: h?.getBoundingClientRect().bottom ?? NaN,
+        scroll: scrollers.map((s) => s.scrollTop),
+        tops: rows.map((r) => r.getBoundingClientRect().top),
+        fold: folds.map((f) => f.getBoundingClientRect().height),
+        moving: folds.some((f) => f.dataset.state === 'opening' || f.dataset.state === 'closing'),
+      })
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+    return page.url()
+  })
+}
+
+async function stopLog(page: Page): Promise<Frame[]> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __frames: Frame[]; __run: boolean }
+    w.__run = false
+    return w.__frames
+  })
+}
+
+const settled = (scope: Locator) => expect(scope.locator('[data-state="opening"], [data-state="closing"]')).toHaveCount(0)
+
+/** The most a row may move between two frames: a share of its whole travel, and a pixel or two for rounding. */
+function allowance(travel: number) {
+  return Math.max(0.4 * travel, 0) + 2
+}
+
+function checkFrames(frames: Frame[], label: string) {
+  expect(frames.length, `${label}: frames sampled`).toBeGreaterThan(3)
+  const first = frames[0]!
+  // The heading never moves, and nothing scrolls.
+  for (const f of frames) {
+    expect(Math.abs(f.head - first.head), `${label}: the heading moved`).toBeLessThanOrEqual(0.5)
+    expect(f.scroll, `${label}: a scroll position changed`).toEqual(first.scroll)
+  }
+  const rows = first.tops.length
+  for (let r = 0; r < rows; r++) {
+    const series = frames.map((f) => f.tops[r]!)
+    const travel = Math.max(...series) - Math.min(...series)
+    const steps = series.slice(1).map((v, i) => v - series[i]!)
+    // Monotonic: a row moves one way only (a turn around is a separate test).
+    const up = steps.some((s) => s < -0.5)
+    const down = steps.some((s) => s > 0.5)
+    expect(up && down, `${label}: row ${r} moves both ways`).toBe(false)
+    // No jump bigger than the motion allows.
+    for (const s of steps) expect(Math.abs(s), `${label}: row ${r} jumped`).toBeLessThanOrEqual(allowance(travel))
+  }
+}
+
+for (const where of WHERE) {
+  test.describe(`walkthroughs in the ${where}`, () => {
+    test('clicking the lowest row: heading, scroll and rows are steady every frame, and the list ends right under its heading', async ({ page }) => {
+      const scope = await show(page, where)
+      const rows = names(scope)
+      const count = await rows.count()
+      expect(count).toBeGreaterThan(1)
+      const gap = async () => (await rows.first().boundingBox())!.y - (await heading(scope).boundingBox())!.y - (await heading(scope).boundingBox())!.height
+      const before = await gap()
+      await startLog(page, scope)
+      await rows.nth(count - 1).click()
+      await settled(scope)
+      const frames = await stopLog(page)
+      checkFrames(frames, 'open the lowest')
+      await expect(rows.nth(count - 1)).toHaveAttribute('aria-expanded', 'true')
+      await expect(rows.first()).toHaveAttribute('aria-expanded', 'false')
+      expect(Math.abs((await gap()) - before), 'the first row is still the same distance under the heading').toBeLessThanOrEqual(0.5)
+    })
+
+    test('turning round halfway starts from the height it has, and ten fast clicks end in the right state', async ({ page }) => {
+      const scope = await show(page, where)
+      const rows = names(scope)
+      const count = await rows.count()
+      await startLog(page, scope)
+      await rows.nth(count - 1).click()
+      // Halfway: a fold is opening and has grown to about half of its words.
+      await page.waitForFunction(
+        () => {
+          const f = document.querySelector<HTMLElement>('[data-state="opening"]')
+          const inner = f?.firstElementChild as HTMLElement | null
+          return f && inner && f.getBoundingClientRect().height > 0.4 * inner.scrollHeight
+        },
+        undefined,
+        { polling: 'raf' },
+      )
+      const at = await page.evaluate(() => document.querySelector('[data-state="opening"]')!.getBoundingClientRect().height)
+      await rows.nth(count - 1).click()
+      await settled(scope)
+      const frames = await stopLog(page)
+      // No frame jumps: the largest step of any fold is under half of the largest height that any fold reached.
+      const tallest = Math.max(...frames.flatMap((f) => f.fold))
+      const limit = allowance(tallest)
+      const folds = frames[0]!.fold.length
+      for (let k = 0; k < folds; k++) {
+        const series = frames.map((f) => f.fold[k]!)
+        for (const [i, v] of series.slice(1).entries()) expect(Math.abs(v - series[i]!), `fold ${k} jumped after the turn`).toBeLessThanOrEqual(limit)
+      }
+      expect(at, 'the fold had begun to open').toBeGreaterThan(0)
+      await expect(rows.nth(count - 1)).toHaveAttribute('aria-expanded', 'false')
+
+      // Ten fast clicks, alternating: the end is what the picks say, and the folds settle.
+      let openIndex: number | null = null
+      for (let n = 0; n < 10; n++) {
+        const pick = n % 2 === 0 ? 0 : count - 1
+        await rows.nth(pick).click()
+        openIndex = openIndex === pick ? null : pick
+      }
+      await settled(scope)
+      for (let k = 0; k < count; k++) await expect(rows.nth(k)).toHaveAttribute('aria-expanded', String(k === openIndex))
+      const open = scope.locator('[data-state="open"]')
+      await expect(open).toHaveCount(openIndex === null ? 0 : 1)
+      await expect(scope.locator('[data-state="closed"]').first()).toBeAttached()
+    })
+
+    test('closing content is out of reach of Tab and of the accessibility tree at once', async ({ page }) => {
+      const scope = await show(page, where)
+      const rows = names(scope)
+      const count = await rows.count()
+      const opened = rows.first()
+      await expect(opened).toHaveAttribute('aria-expanded', 'true')
+      // Slow every animation down, so the closing fold stays in the "closing" state while it is looked at.
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Animation.enable')
+      await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.02 })
+      const title = ((await opened.getAttribute('aria-label')) ?? '').replace(/^Walkthrough /, '').replace(/,[^,]*$/, '')
+      await rows.nth(count - 1).click()
+      const fold = opened.locator('xpath=ancestor::li[1]').locator('[data-state]').first()
+      await expect(fold).toHaveAttribute('data-state', 'closing')
+      const reach = await fold.evaluate((el) => {
+        const button = el.querySelector<HTMLElement>('button')
+        if (!button) return { found: false, focused: false, inert: false }
+        button.focus()
+        return { found: true, focused: document.activeElement === button, inert: button.closest('[inert]') !== null }
+      })
+      expect(reach.found, 'the closing fold still holds its Start button').toBe(true)
+      expect(reach.inert, 'closing content is inert').toBe(true)
+      expect(reach.focused, 'closing content takes no focus').toBe(false)
+      const tree = (await cdp.send('Accessibility.getFullAXTree')) as { nodes: { ignored?: boolean; name?: { value?: string } }[] }
+      const live = tree.nodes.filter((n) => !n.ignored && n.name?.value === `Start ${title}`)
+      expect(live, 'closing content is not in the accessibility tree').toHaveLength(0)
+      await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 })
+    })
+
+    test('keys and reduced motion run no animation', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const scope = await show(page, where)
+      const rows = names(scope)
+      const count = await rows.count()
+      const running = () =>
+        scope.evaluate((root) => document.getAnimations().filter((a) => root.contains((a.effect as KeyframeEffect | null)?.target ?? null)).length)
+      await rows.nth(count - 1).click()
+      expect(await running(), 'an animation runs with reduced motion').toBe(0)
+      await settled(scope)
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await rows.first().focus()
+      await page.keyboard.press('Enter')
+      expect(await running(), 'an animation runs after a key').toBe(0)
+      await settled(scope)
+      await expect(rows.first()).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    for (const count of [0, 1, 40]) {
+      for (const long of [false, true]) {
+        test(`${count} walkthroughs${long ? ' with very long names' : ''} at 200% zoom overflow nowhere sideways`, async ({ page }) => {
+          await page.setViewportSize({ width: 720, height: 450 })
+          const text = await withWalkthroughs(count, (n) =>
+            long ? `Walkthrough ${n} ${'with a very long name '.repeat(8)}${'x'.repeat(60)}` : `Walkthrough ${n}`,
+          )
+          const scope = await show(page, where, text)
+          await expect(scope).toBeVisible()
+          if (count === 0) await expect(names(scope)).toHaveCount(0)
+          else await expect(names(scope).first()).toBeVisible()
+          const open = names(scope).first()
+          if (count > 0 && (await open.getAttribute('aria-expanded')) !== 'true') await open.click()
+          await settled(scope)
+          const over = await scope.evaluate((root) => {
+            const out: string[] = []
+            for (const el of [root, ...root.querySelectorAll<HTMLElement>('[data-scroll]')]) {
+              if (el.scrollWidth > el.clientWidth + 1) out.push(`${el.tagName} ${el.scrollWidth} > ${el.clientWidth}`)
+            }
+            const box = root.getBoundingClientRect()
+            for (const el of root.querySelectorAll<HTMLElement>('li, button')) {
+              const r = el.getBoundingClientRect()
+              if (r.width > 0 && r.right > box.right + 1) out.push(`${el.tagName} reaches ${r.right} past ${box.right}`)
+            }
+            return out.slice(0, 5)
+          })
+          expect(over).toEqual([])
+          if (count > 0) await expect(list(scope)).toBeVisible()
+        })
+      }
+    }
+  })
+}
+
+test('a draft in a note field of a group that closes and opens again is still there', async ({ page }) => {
+  await open(page, REFUND)
+  await showSidebar(page)
+  await page.locator('.react-flow__node-card').first().click()
+  const field = inspector(page).locator('[data-composer]').first()
+  await expect(field).toBeVisible()
+  await field.fill('A draft that must survive')
+  const toggle = field.locator('xpath=ancestor::section[1]').locator('button[aria-expanded]').first()
+  await toggle.click()
+  await settled(inspector(page))
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await settled(inspector(page))
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await nextFrame(page)
+  await expect(inspector(page).locator('[data-composer]').first()).toHaveValue('A draft that must survive')
+})
