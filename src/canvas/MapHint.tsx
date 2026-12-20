@@ -1,4 +1,4 @@
-import { useStore } from '@xyflow/react'
+import { useViewportStore } from '@xyflow/react'
 import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { useSonner } from 'sonner'
@@ -29,7 +29,7 @@ const ROOMY_MAP = 600
 /** Tells a first-time visitor that cards move and that the tools below draw. Gone for good after the first use. */
 export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: () => void }) {
   const [open, setOpen] = useState(() => !seen())
-  const storeWidth = useStore((s) => s.width)
+  const storeWidth = useViewportStore((s) => s.width)
   const width = mapWidth && mapWidth > 0 ? mapWidth : storeWidth
   // The hint is for a map with room. On a narrower map it is never shown, so it is not used up either.
   const roomy = width >= ROOMY_MAP

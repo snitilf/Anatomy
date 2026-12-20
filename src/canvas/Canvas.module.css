@@ -56,6 +56,11 @@
   cursor: default;
 }
 
+/* Version 13 sets the pointer on a layer inside the pane. That layer follows the pane, so the rules for the pane hold. */
+.canvas :global(.react-flow__pane)::before {
+  cursor: inherit;
+}
+
 /* Select: an arrow over everything that can be moved, at rest and while it moves. A hand means the map itself moves. */
 .canvas :global(.react-flow__node.draggable),
 .canvas :global(.react-flow__node.draggable.dragging) {

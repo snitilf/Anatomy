@@ -172,7 +172,7 @@ The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for t
 | Package | Version | Purpose |
 | --- | --- | --- |
 | `react`, `react-dom` | 19.3.1 | UI |
-| `@xyflow/react` | 12.12.1 | Canvas for cards and connections (React Flow, MIT core) |
+| `@xyflow/react` | 13.1.0 | Canvas for cards and connections (React Flow, MIT core) |
 | `zod` | 4.6.7 | Runtime validation of board files |
 | `zustand` | 5.1.0 | App state store |
 | `@base-ui/react` | 1.9.0 | Accessible menus, popovers, tabs, and tooltips |
