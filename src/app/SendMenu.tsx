@@ -278,7 +278,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
           render={
             <button
               type="button"
-              className={clsx(buttons.button, count > 0 && buttons.primary, styles.trigger, className)}
+              className={clsx(buttons.button, styles.trigger, className)}
               aria-label={label}
               data-new={count > 0 ? '' : undefined}
               data-waiting={waiting ? '' : undefined}

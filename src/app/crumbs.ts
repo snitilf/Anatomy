@@ -1,11 +1,12 @@
 import type { Board } from '../board/schema'
+import { hueOf } from '../board/hue'
 import { bundleGroups } from '../canvas/bundles'
 import { bundleWords } from '../canvas/bundleWords'
 import type { Selection } from './state'
 
 export interface Trail {
-  /** The group the selected part sits in. A connection and a bundle have none. */
-  group?: { id: string; label: string }
+  /** The group the selected part sits in, with its hue on the map. A connection and a bundle have none. */
+  group?: { id: string; label: string; hue: number }
   /** The part or the line, by the name the sidebar gives it. */
   last: { label: string; kind: 'part' | 'line' | 'bundle' }
 }
@@ -19,8 +20,9 @@ export function trailOf(board: Board, selection: Selection | undefined): Trail |
   if (selection.type === 'component') {
     const part = board.components.find((c) => c.id === selection.id)
     if (!part) return undefined
-    const group = board.groups.find((g) => g.id === part.group)
-    return { ...(group ? { group: { id: group.id, label: group.label } } : {}), last: { label: part.label, kind: 'part' } }
+    const place = board.groups.findIndex((g) => g.id === part.group)
+    const group = board.groups[place]
+    return { ...(group ? { group: { id: group.id, label: group.label, hue: hueOf(place) } } : {}), last: { label: part.label, kind: 'part' } }
   }
   if (selection.type === 'bundle') {
     const pair = bundleGroups(board).find((p) => p.a === selection.a && p.b === selection.b)

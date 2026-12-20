@@ -145,10 +145,13 @@ const pressesButton = (page: Page, name: string, gap: number) =>
     [name, gap] as const,
   )
 
-test('small controls answer the pointer in a larger area than they look', async ({ page }) => {
+test('the icon buttons of the bar answer the pointer on a 32px target, and not past it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'e2e/fixtures/refund-approval.board.json')
-  expect(await pressesButton(page, 'Settings', 1)).toBe(true)
+  const settings = (await page.getByRole('banner').getByRole('button', { name: 'Settings' }).boundingBox())!
+  expect(settings.width).toBeGreaterThanOrEqual(32)
+  expect(settings.height).toBeGreaterThanOrEqual(32)
+  expect(await pressesButton(page, 'Settings', -1)).toBe(true)
   expect(await pressesButton(page, 'Settings', 8)).toBe(false)
 })
 

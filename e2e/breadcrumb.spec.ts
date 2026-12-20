@@ -5,11 +5,11 @@ import type { Page } from '@playwright/test'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 
-/** Where the selection sits: its group, its name, and the button that clears it. It is in the bar only while something is selected. */
-const trail = (page: Page) => page.getByRole('navigation', { name: 'Selection' })
+/** Where you are: the circle and name of the group, then the part. It is in the bar only while something is selected. */
+const trail = (page: Page) => page.getByRole('navigation', { name: 'Where you are' })
 const here = (page: Page) => trail(page).locator('[aria-current="location"]')
 
-test('the trail follows the selection: group, part, and the way back', async ({ page }) => {
+test('the trail follows the selection: group, part, and the sidebar still goes back', async ({ page }) => {
   await open(page, REFUND)
   // With nothing selected the name of the board is at the left end of the bar and there is no trail.
   await expect(trail(page)).toHaveCount(0)
@@ -17,8 +17,7 @@ test('the trail follows the selection: group, part, and the way back', async ({ 
   await pickPart(page, 'policy-check')
   await expect(here(page)).toHaveText('Policy check')
   await expect(trail(page).getByRole('button', { name: 'Refund logic' })).toBeVisible()
-  await expect(trail(page).getByRole('button', { name: 'Back to board' })).toBeVisible()
-  // The trail is not a heading, and the sidebar header still offers a way back to the board.
+  // The trail is not a heading and has no button to clear it, and the sidebar header still offers a way back to the board.
   await expect(trail(page).getByRole('heading')).toHaveCount(0)
   await expect(page.getByTestId('inspector').getByRole('button', { name: 'Board' })).toBeVisible()
 })
@@ -27,22 +26,16 @@ test('a connection has no group segment', async ({ page }) => {
   await open(page, REFUND)
   await pickConnection(page, 'proposes a payout')
   await expect(here(page)).toHaveText('proposes a payout')
-  await expect(trail(page).getByRole('button')).toHaveCount(2)
+  await expect(trail(page).getByRole('button')).toHaveCount(1)
 })
 
-test('Back to board clears the selection, and Escape still does', async ({ page }) => {
+test('Escape clears the selection', async ({ page }) => {
   await open(page, REFUND)
-  await pickPart(page, 'policy-check')
-  await trail(page).getByRole('button', { name: 'Back to board' }).focus()
-  await page.keyboard.press('Enter')
-  await expect(trail(page)).toHaveCount(0)
-  // Focus is not lost with the button: it returns to the card that was selected.
-  await expect(page.locator('.react-flow__node-card[data-id="policy-check"]')).toBeFocused()
-  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2, name: /Refund approval/ })).toBeVisible()
   await pickPart(page, 'policy-check')
   await page.locator('.react-flow__node-card[data-id="policy-check"]').focus()
   await page.keyboard.press('Escape')
   await expect(trail(page)).toHaveCount(0)
+  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2, name: /Refund approval/ })).toBeVisible()
 })
 
 test('the group segment frames the group and keeps the selection', async ({ page }) => {
@@ -56,15 +49,6 @@ test('the group segment frames the group and keeps the selection', async ({ page
   await trail(page).getByRole('button', { name: 'Backend' }).click()
   await expect.poll(() => viewport(page)).not.toBe(before)
   await expect(here(page)).toHaveText(part!)
-})
-
-test('Back to board says what it does, and how to do it from the keyboard', async ({ page }) => {
-  await open(page, REFUND)
-  await pickPart(page, 'policy-check')
-  await trail(page).getByRole('button', { name: 'Back to board' }).hover()
-  const tip = page.getByRole('tooltip')
-  await expect(tip).toContainText('Back to board')
-  await expect(tip).toContainText('Esc')
 })
 
 test('a one-letter part holds the least width of a name and no more', async ({ page }) => {
@@ -100,7 +84,7 @@ for (const size of LAPTOPS) {
       await expect
         .poll(() =>
           page.getByRole('banner').evaluate((bar) => {
-            const nav = bar.querySelector('nav[aria-label="Selection"]')
+            const nav = bar.querySelector('nav[aria-label="Where you are"]')
             const start = bar.querySelector('[data-start]')
             const search = [...bar.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Search') || b.getAttribute('aria-keyshortcuts'))
             if (!nav || !start || !search) return 'no trail'
@@ -130,7 +114,7 @@ test('at 1280 px the example board keeps the group and the part whole; the group
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const nav = document.querySelector('nav[aria-label="Selection"]')
+        const nav = document.querySelector('nav[aria-label="Where you are"]')
         const part = nav?.querySelector('[aria-current="location"]')
         if (!nav || !part || !nav.checkVisibility()) return 'folded'
         return part.scrollWidth <= part.clientWidth ? 'part whole' : 'part cut'

@@ -9,9 +9,10 @@ describe('trailOf', () => {
   it('names the group and the part of a selected part', () => {
     const board = refundBoard()
     const part = board.components.find((c) => c.group !== undefined)!
-    const group = board.groups.find((g) => g.id === part.group)!
+    const place = board.groups.findIndex((g) => g.id === part.group)
+    const group = board.groups[place]!
     expect(trailOf(board, { type: 'component', id: part.id })).toEqual({
-      group: { id: group.id, label: group.label },
+      group: { id: group.id, label: group.label, hue: (place % 4) + 1 },
       last: { label: part.label, kind: 'part' },
     })
   })

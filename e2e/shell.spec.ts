@@ -206,15 +206,15 @@ test('the walkthrough bar steps with the arrow keys and closes with Escape', asy
   await expect(bar).toBeHidden()
 })
 
-test('the top bar is 48px high with 32px controls and 28px icon buttons, in two zones and three right-side groups', async ({ page }) => {
+test('the top bar is 48px high with 32px controls and 32px icon buttons, in two zones and three right-side groups', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const bar = page.getByRole('banner')
   const box = async (name: string | RegExp) => (await bar.getByRole('button', { name }).boundingBox())!
   const gap = (a: { x: number; width: number }, b: { x: number }) => Math.round(b.x - (a.x + a.width))
   // On the start screen there is no Send group: Search, then the shortcuts and the settings.
-  expect(gap(await box('Search'), await box('Keyboard shortcuts'))).toBe(12)
-  expect(gap(await box('Keyboard shortcuts'), await box('Settings'))).toBe(2)
+  expect(gap(await box('Search'), await box('Keyboard shortcuts'))).toBe(16)
+  expect(gap(await box('Keyboard shortcuts'), await box('Settings'))).toBe(4)
 
   await open(page, REFUND)
   const barBox = (await bar.boundingBox())!
@@ -228,16 +228,17 @@ test('the top bar is 48px high with 32px controls and 28px icon buttons, in two 
   const settings = await box('Settings')
   for (const control of [name, places, search, send]) expect(control.height).toBe(32)
   for (const control of [toggle, keys, settings]) {
-    expect(control.height).toBe(28)
-    expect(control.width).toBe(28)
+    expect(control.height).toBe(32)
+    expect(control.width).toBe(32)
   }
   // Two zones: the name and the places at the left, then Search, Send and the three icon buttons at the right.
+  // Groups of controls are 16px apart, and the buttons of one cluster 4px.
   expect(gap(name, places)).toBe(12)
   expect(places.x + places.width).toBeLessThan(search.x)
-  expect(gap(search, send)).toBe(12)
-  expect(gap(send, toggle)).toBe(12)
-  expect(gap(toggle, keys)).toBe(2)
-  expect(gap(keys, settings)).toBe(2)
+  expect(gap(search, send)).toBe(16)
+  expect(gap(send, toggle)).toBe(16)
+  expect(gap(toggle, keys)).toBe(4)
+  expect(gap(keys, settings)).toBe(4)
   // The search trigger says what it is.
   await expect(bar.getByRole('button', { name: 'Search' })).toContainText('Search')
 })
