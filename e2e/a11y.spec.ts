@@ -111,13 +111,20 @@ async function openStates(page: Page) {
   return page.getByRole('complementary', { name: 'Sidebar' })
 }
 
-test('an arrow-key move of a card is kept after a reload', async ({ page }) => {
+test('a part moved with the keys in move mode is kept after a reload, and the arrow keys alone leave it where it is', async ({ page }) => {
   await openStandInFolder(page, REFUND)
   const spot = await grabbable(page, { dx: 40, dy: 0 })
   await page.mouse.click(spot.x, spot.y)
   const start = await cardTransform(page, spot.id)
+  // The arrow keys move focus, never the part.
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
-  // The keys are saved together once they stop, and the saved place is the one on the map.
+  await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).focus()
+  expect(await cardTransform(page, spot.id)).toBe(start)
+  // M picks it up, the arrows move it, and Enter drops it and saves it.
+  await page.keyboard.press('m')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Enter')
+  // The saved place is the one on the map.
   await expect
     .poll(async () => {
       const saved = (await storedLayer(page))?.positions[spot.id]

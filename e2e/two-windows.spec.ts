@@ -123,7 +123,10 @@ test('a card in hand stays in hand while a note and the move of another card com
   const other = (await others.evaluateAll((all, id) => all.map((n) => n.getAttribute('data-id')!).find((x) => x !== id), spot.id))!
   const was = await cardTransform(second, other)
   await first.locator(`.react-flow__node-card[data-id="${other}"]`).click()
-  for (let i = 0; i < 4; i++) await first.keyboard.press('ArrowDown')
+  // Move mode: M picks the part up, the arrows move it, and Enter drops it and saves it.
+  await first.keyboard.press('m')
+  for (let i = 0; i < 4; i++) await first.keyboard.press('Shift+ArrowDown')
+  await first.keyboard.press('Enter')
   await addNote(first, 'The note that comes in')
   await expect.poll(() => cardTransform(second, other), SEEN).not.toBe(was)
   expect({ card: await cardTransform(second, spot.id), view: await viewport(second) }).toEqual(held)
