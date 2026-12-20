@@ -91,7 +91,7 @@
   transform: translateY(-50%);
   font-size: calc(var(--text-sm) * var(--label-scale, 1));
   line-height: calc(var(--leading-sm) * var(--label-scale, 1));
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   color: var(--fg);
   white-space: nowrap;
   overflow: hidden;
@@ -187,7 +187,7 @@
   color: var(--fg);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -225,7 +225,7 @@
   margin: 0;
   font-size: calc(var(--text-md) * var(--title-scale, 1));
   line-height: calc(var(--leading-md) * var(--title-scale, 1));
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   color: var(--fg);
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -317,7 +317,7 @@
   color: var(--yours-text);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .handle {
@@ -390,7 +390,7 @@
   color: var(--fg-2);
   font-size: calc(var(--text-sm) * var(--label-scale, 1));
   line-height: 1;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
   pointer-events: none;
   transition: opacity var(--dur-hover) var(--ease-out);
@@ -440,7 +440,7 @@
   color: var(--fg-2);
   font-size: calc(var(--text-md) * var(--title-scale, 1));
   line-height: calc(var(--leading-md) * var(--title-scale, 1));
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   text-decoration: line-through;
   overflow-wrap: anywhere;
 }

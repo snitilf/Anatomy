@@ -20,11 +20,11 @@
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, currentColor 8%, transparent);
   color: inherit;
-  font-family: var(--font-sans);
+  font-family: inherit;
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   line-height: 1;
-  /* Centers the capital, not the line: SF Pro sits low in its line. */
+  /* Centers the capital, not the line, so the letter sits in the middle of the cap. */
   text-box: trim-both cap alphabetic;
 }
 

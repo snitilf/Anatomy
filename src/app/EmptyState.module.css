@@ -30,7 +30,8 @@
   margin: 0;
   font-size: var(--text-xl);
   line-height: var(--leading-xl);
-  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-title);
+  font-weight: var(--weight-strong);
   text-wrap: balance;
   color: var(--fg);
 }
@@ -47,10 +48,13 @@
 }
 
 .path {
-  font-family: var(--font-mono);
-  letter-spacing: 0;
-  font-size: var(--text-sm);
   white-space: nowrap;
+}
+
+/* The command stands in a field with a ground of its own, so it takes no second one. */
+.command .path {
+  padding: 0;
+  background: none;
 }
 
 .actions {
@@ -82,7 +86,7 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .section {
@@ -243,7 +247,7 @@
 .cardBody > strong {
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   color: var(--fg);
   overflow-wrap: anywhere;
 }
@@ -299,7 +303,7 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: 1;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .step > span:last-child {
@@ -312,7 +316,7 @@
 .step > span:last-child > span:first-child {
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   color: var(--fg);
 }
 

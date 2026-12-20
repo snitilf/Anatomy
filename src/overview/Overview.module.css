@@ -154,7 +154,7 @@
   width: max(16px, var(--marker-list));
 }
 
-/* The lit name is medium. Its room is kept from the start, so a name is never cut by being lit. */
+/* The lit name is semibold. Its room is kept from the start, so a name is never cut by being lit. */
 .navText {
   display: grid;
   flex: 1;
@@ -173,12 +173,12 @@
 .navText::after {
   content: attr(data-text);
   height: 0;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   visibility: hidden;
 }
 
 .navItem[aria-current='true'] .navText > span {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .navCount {
@@ -363,8 +363,8 @@
 
 /* ----- Buttons and selectable rows ----- */
 
-/* The one filled pill of the page: the primary fill, 36px high, 14px medium. */
-.pillFill {
+/* The one filled button of the page: the primary fill, 36px high, 14px semibold. */
+.fill {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -375,33 +375,33 @@
   margin: 0;
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--accent-fill);
   color: var(--on-accent);
   font: inherit;
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-hover) var(--ease-out);
 }
 
-.pillFill svg {
+.fill svg {
   flex: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .pillFill:hover {
+  .fill:hover {
     background: color-mix(in srgb, var(--accent-fill) 88%, var(--bg));
   }
 }
 
-.pillFill:active {
+.fill:active {
   background: color-mix(in srgb, var(--accent-fill) 78%, var(--bg));
 }
 
-.pillFill:focus-visible {
+.fill:focus-visible {
   outline: var(--ring-width) solid var(--focus);
   outline-offset: var(--ring-gap);
 }
@@ -606,7 +606,8 @@
   color: var(--fg);
   font-size: var(--text-xl);
   line-height: var(--leading-xl);
-  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-title);
+  font-weight: var(--weight-strong);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -625,7 +626,7 @@
   overflow-wrap: anywhere;
 }
 
-.titleRow .pillAction {
+.titleRow .reviewAction {
   height: 32px;
   margin-top: -1px;
 }
@@ -644,7 +645,7 @@
 .section .h2 {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   box-sizing: border-box;
   min-height: 32px;
   margin: 0;
@@ -652,7 +653,7 @@
   color: var(--fg);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .h2:focus,
@@ -832,7 +833,7 @@
 .page .head {
   grid-template-columns: var(--lead) minmax(0, 1fr) 14px;
   align-items: center;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .head .lead {
@@ -843,7 +844,7 @@
 
 .headName {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
   color: var(--fg);
 }
@@ -1025,9 +1026,4 @@
     transition: none !important;
     animation: none !important;
   }
-}
-
-/* Letter spacing is -0.15px on all text of the page. */
-:global([data-overview-page]) {
-  letter-spacing: var(--tracking);
 }

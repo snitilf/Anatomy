@@ -68,7 +68,7 @@ const PLACES: readonly { view: View; label: string; Icon: LucideIcon; command: '
 
 /**
  * The places of the board: the Map and the Overview. They are buttons in a navigation, and the one in front has `aria-current`.
- * The room of the medium weight is kept from the start, so nothing moves when the place changes.
+ * The room of the semibold weight is kept from the start, so nothing moves when the place changes.
  */
 function Places() {
   const ui = useUiApi()

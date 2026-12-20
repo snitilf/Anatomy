@@ -8,7 +8,7 @@ import type { BriefBase } from './brief'
 import { plural } from './model'
 import styles from './Overview.module.css'
 import { usePage } from './pageState'
-import { PILL } from './classes'
+import { FILL_BUTTON } from './classes'
 import type { RowActions } from './actions'
 
 /**
@@ -114,12 +114,12 @@ export function NoMatchLine() {
   )
 }
 
-/** The one pill of the page, at the right of the title: it opens the review of the revision when something waits. */
-export function PillAction({ base, actions }: { base: BriefBase; actions: RowActions }) {
+/** The one filled button of the page, at the right of the title: it opens the review of the revision when something waits. */
+export function ReviewAction({ base, actions }: { base: BriefBase; actions: RowActions }) {
   const { needs } = base
   if (!needs.review) return null
   return (
-    <button type="button" className={clsx(PILL, styles.pillAction)} data-pill="review" onClick={() => actions.openReview(needs.reviewGroup)}>
+    <button type="button" className={clsx(FILL_BUTTON, styles.reviewAction)} data-action="review" onClick={() => actions.openReview(needs.reviewGroup)}>
       {needs.changed > 0 ? `Review ${plural(needs.changed, 'change', 'changes')}` : 'Review changes'}
     </button>
   )

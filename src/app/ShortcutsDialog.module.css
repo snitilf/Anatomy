@@ -57,7 +57,7 @@
   margin: 0;
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 /* The same field as the Overview filter. */
@@ -160,7 +160,7 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .rows {

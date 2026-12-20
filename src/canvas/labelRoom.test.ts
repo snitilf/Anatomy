@@ -20,7 +20,7 @@ import {
   wraps,
   type LabelContext,
 } from './labelPlacement'
-import { labelCutY, measuringForLayout } from './textMeasure'
+import { labelCutY, labelPadX, measuringForLayout } from './textMeasure'
 
 const card = (x: number, y: number, width = 200, height = 60): Rect => ({ x, y, width, height })
 const spot = (x: number, y: number, text: string) => ({ x, y, ...(wrap(text) as { lines: number; width: number }) })
@@ -71,6 +71,8 @@ describe('the cutout of a 12px label', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/canvas/RelationshipEdge.module.css'), 'utf8')
     expect(css).toContain(`--cut-y: ${labelCutY()}px;`)
     expect(css).toContain('padding: var(--cut-y, 2px) var(--space-1);')
+    // The side of the pill and the side of the cutout, which is `--space-1` (4px).
+    expect(css).toContain(`padding: 3px ${labelPadX() - 4}px;`)
   })
 })
 
@@ -138,7 +140,7 @@ describe('placeLabel and the scale', () => {
     const lines = new RunIndex()
     lines.add(0, [run])
     const ctx: LabelContext = { cards, areas: cards.map(textArea), bands: [], taken: new Pills(), lines, own: 0 }
-    const text = 'the last layer of vectors'
+    const text = 'last layer of vectors'
     const placed = placeLabel([run], text, ctx)
     expect(placed.hidden).toBeUndefined()
     // The middle of the line has room at full size in one line, but not as the map zooms out, in any wrap.
@@ -196,8 +198,8 @@ describe('roomAt', () => {
 
 describe('the wrap of a label and the scale', () => {
   it('offers one line for a label that wraps to two, and two for one of several words', () => {
-    expect(wraps('vectors with context mixed in').map((w) => w.lines)).toEqual([2, 1])
-    expect(wraps('a tool call, then a pause').map((w) => w.lines)).toEqual([1, 2])
+    expect(wraps('vectors with context mixed').map((w) => w.lines)).toEqual([2, 1])
+    expect(wraps('a call, then a pause').map((w) => w.lines)).toEqual([1, 2])
   })
 
   it('takes two lines in a short gap between two cards side by side, where they show at more zoom levels', () => {
@@ -209,7 +211,7 @@ describe('the wrap of a label and the scale', () => {
     const cards = [card(0, 0), card(430, 0)]
     const lines = new RunIndex()
     lines.add(0, [run])
-    const text = 'what should happen next?'
+    const text = 'what should be next?'
     const placed = placeLabel([run], text, { cards, areas: cards.map(textArea), bands: [], taken: new Pills(), lines, own: 0 })
     expect(wrap(text)!.lines).toBe(1)
     expect(placed.lines).toBe(2)
@@ -224,7 +226,7 @@ describe('the wrap of a label and the scale', () => {
     const cards = [card(0, 0), card(0, 130)]
     const lines = new RunIndex()
     lines.add(0, [run])
-    const placed = placeLabel([run], 'vectors with context mixed in', { cards, areas: cards.map(textArea), bands: [], taken: new Pills(), lines, own: 0 })
+    const placed = placeLabel([run], 'vectors with context mixed', { cards, areas: cards.map(textArea), bands: [], taken: new Pills(), lines, own: 0 })
     expect(placed.hidden).toBeUndefined()
     expect(placed.lines).toBe(1)
   })

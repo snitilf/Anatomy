@@ -36,7 +36,8 @@
   position: absolute;
   box-sizing: border-box;
   width: calc(var(--label-width, 150px) * var(--label-scale, 1));
-  padding: 3px calc(var(--space-1) + 2px);
+  /* With the padding of the cutout, the sides make `labelPadX` in textMeasure.ts. */
+  padding: 3px 2px;
   /* `labelCutY` in textMeasure.ts. */
   --cut-y: 1px;
   color: var(--fg-2);
@@ -101,7 +102,7 @@
 .pill[data-selected] {
   z-index: 1;
   color: var(--fg);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 /* A long label never grows past two lines on the map. The sidebar shows it whole. */
@@ -190,7 +191,7 @@
   color: var(--fg-2);
   font-size: calc(var(--text-sm) * var(--label-scale, 1));
   line-height: 1;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
   pointer-events: none;
   transition: opacity var(--dur-hover) var(--ease-out);

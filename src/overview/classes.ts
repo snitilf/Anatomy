@@ -6,5 +6,5 @@ export const SECTION_LABEL: string = styles.sectionLabel ?? ''
 /** The quiet button: 28px, no fill, no border. */
 export const QUIET_BUTTON: string = styles.quietButton ?? ''
 
-/** The one filled pill of the page. */
-export const PILL: string = styles.pillFill ?? ''
+/** The one filled button of the page. */
+export const FILL_BUTTON: string = styles.fill ?? ''

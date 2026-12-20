@@ -508,6 +508,26 @@ describe('contrast matrix', () => {
   })
 })
 
+describe('code on its ground', () => {
+  // The ground of code is a veil of the ink over the surface under it, so it shows on every surface, and the words on it stay readable.
+  const veil = (surface: Rgba): Rgba => composite({ ...parseColor(token('--fg')), a: 0.08 }, surface)
+
+  it('keeps 4.5:1 for the words of code on its ground, on every surface that holds code, at rest, hovered, pressed and chosen', () => {
+    const failures: string[] = []
+    for (const surface of ['--bg', '--panel', '--frame', '--raised'] as const)
+      for (const fill of [null, '--hover', '--active', '--accent-tint'] as const)
+        for (const ink of ['--fg', '--fg-2', '--fg-3'] as const) {
+          // The quietest ink is the detail of the revision banner, which stands on a surface at rest and is never a chosen row.
+          if (ink === '--fg-3' && fill === '--accent-tint') continue
+          const base = parseColor(token(surface))
+          const ground = veil(fill ? over(fill, base) : base)
+          const ratio = contrastRatio(parseColor(token(ink)), ground)
+          if (ratio < 4.5) failures.push(`${ink} on code on ${surface}${fill ?? ''} (${ratio.toFixed(2)}:1)`)
+        }
+    expect(failures).toEqual([])
+  })
+})
+
 describe('grounds, wells, fields, and tracks', () => {
   it('paints a prompt well that reads as a well on the dialog or popover around it', () => {
     const wells = [
@@ -1052,17 +1072,71 @@ describe('the type and the shapes', () => {
   const root = tokensCss.slice(tokensCss.lastIndexOf('\n:root {'))
   const value = (name: string) => root.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]
 
-  it('has four sizes, two weights and one tracking', () => {
+  it('has four sizes, two weights and one tracking, and a tighter one for the title', () => {
     expect([...root.matchAll(/--text-[a-z0-9]+:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['12px', '13px', '14px', '24px'])
-    expect([...root.matchAll(/--weight-[a-z]+:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['400', '500'])
-    expect(value('--tracking')).toBe('-0.15px')
+    expect([...root.matchAll(/--weight-[a-z]+:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['400', '600'])
+    expect(value('--tracking')).toBe('-0.01em')
+    expect(value('--tracking-title')).toBe('-0.03em')
   })
 
-  it('has radii of 4, 8, 12 and 16, and a pill', () => {
+  it('uses the title tracking only with the 24px size, and gives that size nothing else', () => {
+    const found: string[] = []
+    for (const [path, source] of sources) {
+      if (!path.endsWith('.css') || path === 'src/styles/tokens.css') continue
+      for (const [, body] of source.matchAll(/\{([^{}]*)\}/g)) {
+        const title = body!.includes('letter-spacing: var(--tracking-title)')
+        const big = /font-size:\s*var\(--text-xl\)/.test(body!)
+        if (title !== big) found.push(`${path}: ${title ? 'the title tracking without' : 'the 24px size without'} the other`)
+      }
+      for (const [, tracking] of source.matchAll(/letter-spacing:\s*([^;}]+)/g))
+        if (!/^(inherit|var\(--tracking(-title)?\))$/.test(tracking!.trim())) found.push(`${path}: ${tracking}`)
+    }
+    expect(found).toEqual([])
+  })
+
+  it('has one font token for all text, with no italic or bold made up by the browser', () => {
+    expect([...root.matchAll(/--font[a-z-]*:\s*([^;]+);/g)].map((m) => m[1])).toEqual(["'Paper Mono', system-ui, sans-serif"])
+    expect(readSource('src/index.css')).toMatch(/\nbody\s*\{[^}]*font-family:\s*var\(--font\);[^}]*font-synthesis:\s*none;/)
+    expect(readSource('src/index.css')).toMatch(/\nem\s*\{\s*font-synthesis:\s*style;\s*\}/)
+  })
+
+  it('underlines every link, and every word that acts, with the one thickness of --underline, and only ins is allowed 1px', () => {
+    expect(value('--underline')).toBe('1.5px')
+    const found: string[] = []
+    for (const [path, source] of sources) {
+      if (!path.endsWith('.css')) continue
+      for (const [, selector, body] of source.matchAll(/([^{}]+)\{([^{}]*text-decoration:\s*underline[^{}]*)\}/g)) {
+        if (/(^|\s)ins\s*$/.test(selector!.trim())) continue
+        if (!/text-decoration-thickness:\s*var\(--underline\);/.test(body!)) found.push(`${path}: ${selector!.trim()}`)
+      }
+      for (const [, thickness] of source.matchAll(/text-decoration-thickness:\s*([^;}]+)/g))
+        if (thickness !== 'var(--underline)' && !path.endsWith('RevisionChange.module.css')) found.push(`${path}: ${thickness}`)
+    }
+    expect(found).toEqual([])
+    expect(readSource('src/inspector/RevisionChange.module.css')).toMatch(/\.text ins\s*\{[^}]*text-decoration-thickness:\s*1px;/)
+  })
+
+  it('tells code from other text by a small raised ground on code and samp, once, and not by a font', () => {
+    expect(value('--code-ground')).toBe('color-mix(in srgb, var(--fg) 8%, transparent)')
+    const css = readSource('src/index.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = css.match(/\ncode,\s*samp\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('background: var(--code-ground);')
+    expect(rule).toContain('border-radius: var(--radius-xs);')
+    expect(rule).toContain('padding: 1px var(--space-1);')
+    expect(rule).toContain('box-decoration-break: clone;')
+    // Without it the browser draws code in a monospace font of its own.
+    expect(rule).toContain('font-family: inherit;')
+    const again = sources
+      .filter(([path, source]) => path.endsWith('.css') && path !== 'src/index.css' && path !== 'src/styles/tokens.css' && source.includes('--code-ground'))
+      .map(([path]) => path)
+    expect(again).toEqual([])
+  })
+
+  it('has radii of 4, 8, 12 and 16, and a round one for a scrollbar thumb and a step number', () => {
     expect([...root.matchAll(/--radius-[a-z]+:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['4px', '8px', '12px', '16px', '999px'])
   })
 
-  it('rounds each kind of thing one way: a map card 12, an area, a card and a dialog 16, a menu 12, and a button with a ground a pill', () => {
+  it('rounds each kind of thing one way: a map card 12, an area, a card and a dialog 16, a menu 12, and every button 8', () => {
     const radius = (path: string, selector: string) => paintedWith(path, selector, 'border-radius')
     expect(radius('src/canvas/CardNode.module.css', '.card {')).toBe('--radius-md')
     expect(radius('src/canvas/GroupNode.module.css', '.area {')).toBe('--radius-lg')
@@ -1072,8 +1146,27 @@ describe('the type and the shapes', () => {
     }
     expect(radius('src/commands/CommandMenu.module.css', '.root {')).toBe('--radius-lg')
     expect(radius('src/app/menu.module.css', '.popup {')).toBe('--radius-md')
-    expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-pill')
-    for (const flat of ['.icon {', '.quiet {', '.link {']) expect(radius('src/app/buttons.module.css', flat), flat).toBe('--radius-sm')
+    expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-sm')
+    expect(radius('src/overview/Overview.module.css', '.fill {')).toBe('--radius-sm')
+  })
+
+  it('sets no radius on a button variant, so all take the 8px of .button', () => {
+    const css = readSource('src/app/buttons.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const [, selector, body] of css.matchAll(/(?:^|\n)(\.[a-z]+(?:\.[a-z]+)?)\s*\{([^}]*)\}/g)) {
+      if (selector === '.button') continue
+      expect(body, selector).not.toContain('border-radius')
+    }
+  })
+
+  it('gives no button the round radius: only the scrollbar thumb and the step number of the empty screen name it', () => {
+    const found: string[] = []
+    for (const [path, source] of sources) {
+      if (!path.endsWith('.css') || path === 'src/styles/tokens.css') continue
+      if (source.includes('--radius-pill')) found.push(path)
+    }
+    expect(found.sort()).toEqual(['src/app/EmptyState.module.css', 'src/index.css'])
+    expect(paintedWith('src/app/EmptyState.module.css', '.step > span:first-child {', 'border-radius')).toBe('--radius-pill')
+    expect(readSource('src/index.css')).toMatch(/::-webkit-scrollbar-thumb\s*\{[^}]*--radius-pill/)
   })
 
   it('rounds no corner and sets no weight with a number of its own', () => {
@@ -1085,7 +1178,7 @@ describe('the type and the shapes', () => {
         const numbers = radius!.replaceAll('var(--label-scale, 1)', '').match(/(?<![-\w])\d[\d.]*[a-z%]*/g) ?? []
         if (numbers.some((number) => !['0', '1px', '2px', '50%'].includes(number))) found.push(`${path}: ${radius}`)
       }
-      for (const [, weight] of source.matchAll(/font-weight:\s*([^;}]+)/g))
+      for (const [, weight] of source.replace(/@font-face\s*\{[^}]*\}/g, '').matchAll(/font-weight:\s*([^;}]+)/g))
         if (!/^(inherit|var\(--weight-[a-z]+\))/.test(weight!)) found.push(`${path}: ${weight}`)
     }
     expect(found).toEqual([])

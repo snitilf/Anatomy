@@ -135,7 +135,7 @@ describe('the control tokens', () => {
 
   it('defines the measure token, and one tracking for every size', () => {
     expect(fine).toMatch(/--measure:\s*68ch/)
-    expect(fine).toMatch(/--tracking:\s*-0\.15px/)
+    expect(fine).toMatch(/--tracking:\s*-0\.01em/)
   })
 })
 
@@ -147,8 +147,8 @@ describe('the buttons at rest', () => {
     expect(strip(readFileSync(resolve(ROOT, 'app/SendMenu.module.css'), 'utf8'))).not.toMatch(/:not\(\[data-new\]\)/)
   })
 
-  it('draws a button with a ground as a pill with an edge, and every button flat', () => {
-    expect(rule('.button')).toContain('border-radius: var(--radius-pill)')
+  it('draws a button with a ground with square corners of 8px and an edge, and every button flat', () => {
+    expect(rule('.button')).toContain('border-radius: var(--radius-sm)')
     expect(rule('.button')).toContain('border: 1px solid var(--border)')
     for (const flat of ['.button', '.primary', '.quiet', '.link']) expect(rule(flat), flat).not.toMatch(/box-shadow: (?!none)/)
   })
@@ -253,7 +253,7 @@ describe('selection, tool switches and presses', () => {
   const EASED_STATES: Record<string, string> = {
     'src/canvas/CardNode.module.css .card[data-selected]': 'the edge of a card eases to the selected ink, with the hover of its edge',
     'src/canvas/RelationshipEdge.module.css .pill[data-selected]': 'the words of a line ease to the selected ink, with their hover',
-    'src/overview/Overview.module.css .pillFill:active': 'the filled pill eases to its pressed fill, with its hover',
+    'src/overview/Overview.module.css .fill:active': 'the filled button eases to its pressed fill, with its hover',
   }
 
   /** The properties a transition names, `all` included. */

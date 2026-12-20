@@ -1,6 +1,6 @@
 import { inflate, type Point, type Rect } from '../layout/geometry'
 import { FAR_ENTER, labelScale } from './far'
-import { charWidth, labelCutY, labelSize, textWidth } from './textMeasure'
+import { charWidth, labelCutY, labelPadX, labelSize, labelSpare, textWidth } from './textMeasure'
 
 export interface LabelSpot {
   x: number
@@ -15,14 +15,16 @@ export interface LabelSpot {
   hidden?: true
 }
 
-/** The pill pads its text by this much on each side: its own padding and the cutout's. */
-const PAD_X = 10
+/** What a pill is wider than its words: the padding on both sides, and 2px so a rounded width never breaks a line. */
+const pillPad = () => labelPadX() * 2 + 2
 const LINE_HEIGHT = 16
 const PAD_Y = 3
 /** A label is one line when its text takes at most this much, else two. */
 const SINGLE = 150
 /** The widest a pill gets. A label that needs more is held back until hover or selection rather than cut. */
 export const MAX_WIDTH = 220
+/** The same limit for a pill with the padding of now: the widest words are as wide in the layout as when they are drawn. */
+const widestPill = () => MAX_WIDTH - 22 + pillPad()
 /** A label sits on its line, or beside it with its nearest edge this far from the line. */
 export const LABEL_GAP = 6
 /** The longest a label may be from its own line, edge to line. */
@@ -68,7 +70,7 @@ function twoLines(words: readonly string[]): number | undefined {
     const rest = widths.slice(k).reduce((sum, w) => sum + w, 0) + space * (words.length - k - 1)
     best = Math.min(best, Math.max(acc, rest))
   }
-  return Math.ceil(best) + PAD_X * 2 + 2
+  return Math.ceil(best) + pillPad()
 }
 
 /**
@@ -78,14 +80,14 @@ function twoLines(words: readonly string[]): number | undefined {
  */
 export function wrap(text: string): { lines: number; width: number } | undefined {
   const words = text.split(/\s+/).filter(Boolean)
-  if (words.length === 0) return { lines: 1, width: PAD_X * 2 + 2 }
+  if (words.length === 0) return { lines: 1, width: pillPad() }
   const whole = textWidth(words.join(' '), 'label')
-  if (whole <= SINGLE) return { lines: 1, width: Math.ceil(whole) + PAD_X * 2 + 2 }
+  if (whole <= SINGLE) return { lines: 1, width: Math.ceil(whole) + pillPad() }
   const width = twoLines(words)
-  if (width !== undefined && width <= MAX_WIDTH) return { lines: 2, width }
+  if (width !== undefined && width <= widestPill()) return { lines: 2, width }
   // A single word, or words no two lines hold, can still be one line when the widest pill takes it.
-  const one = Math.ceil(whole) + PAD_X * 2 + 2
-  return one <= MAX_WIDTH ? { lines: 1, width: one } : undefined
+  const one = Math.ceil(whole) + pillPad()
+  return one <= widestPill() ? { lines: 1, width: one } : undefined
 }
 
 /** A one-line label of more words than this is wrapped to two lines where the room is too short for one. */
@@ -100,8 +102,8 @@ export function wraps(text: string): { lines: number; width: number }[] {
   if (!usual) return []
   if (usual.lines === 2) {
     // Two lines of words, or one when a short gap between cards one above the other has room only for one.
-    const one = Math.ceil(textWidth(text.split(/\s+/).filter(Boolean).join(' '), 'label')) + PAD_X * 2 + 2
-    return one <= MAX_WIDTH ? [usual, { lines: 1, width: one }] : [usual]
+    const one = Math.ceil(textWidth(text.split(/\s+/).filter(Boolean).join(' '), 'label')) + pillPad()
+    return one <= widestPill() ? [usual, { lines: 1, width: one }] : [usual]
   }
   const narrow = twoLines(text.split(/\s+/).filter(Boolean))
   return narrow !== undefined && narrow <= usual.width - NARROW_SAVES ? [usual, { lines: 2, width: narrow }] : [usual]
@@ -184,6 +186,8 @@ export interface LabelContext {
   roomy?: Pills
   /** How much a new pill is grown, about its middle, before it is checked against `taken`. */
   grow?: number
+  /** The room on each side of a pill that it looks for first, so its words grow clear of the lines as the map zooms out. */
+  spare?: number
   lines: RunIndex
   /** The number the line was added to `lines` under. */
   own: number
@@ -202,6 +206,8 @@ const scaled = (box: Rect, k: number): Rect => ({
   width: box.width * k,
   height: box.height * k,
 })
+
+const widened = (box: Rect, by = 0): Rect => ({ ...box, x: box.x - by, width: box.width + by * 2 })
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 
@@ -267,7 +273,11 @@ export function placeLabel(runs: readonly Run[], text: string, ctx: LabelContext
   // Clear of the room other labels grow into at the title level first, then of the room every label keeps.
   // The usual wrap first in each. Another wrap wins only where it shows at more zoom levels: a narrower pill fits a
   // short gap between two cards side by side, and one line fits a short gap between two cards one above the other.
-  const tiers = ctx.roomy ? [{ ...ctx, taken: ctx.roomy, grow: LABEL_ROOM }, ctx] : [ctx]
+  // All of it with room to spare at the sides, and only a label with no place then goes without.
+  const tiers = labelSpare().flatMap((spare): LabelContext[] => {
+    const tier = { ...ctx, spare }
+    return ctx.roomy ? [{ ...tier, taken: ctx.roomy, grow: LABEL_ROOM }, tier] : [tier]
+  })
   const pick = (tier: LabelContext, sides: readonly number[], widest = Infinity) => {
     let best: { spot: LabelSpot; beside: boolean; room: number } | undefined
     for (const size of sizes) {
@@ -283,7 +293,10 @@ export function placeLabel(runs: readonly Run[], text: string, ctx: LabelContext
   let best: ReturnType<typeof pick>
   for (const tier of tiers) {
     best = pick(tier, ON_OR_BESIDE)
-    if (best) break
+    if (best) {
+      ctx = { ...ctx, spare: tier.spare ?? 0 }
+      break
+    }
   }
   if (!best) return fallback()
   if (!best.beside) return best.spot
@@ -354,7 +367,7 @@ function placeSized(
           if (overlaps(box, arrow)) return
           labelStats.candidates++
           // Beside the run, the box and the run bound a strip that no other line may cross either.
-          if (!labelFits(side === 0 ? box : reaching(box, px, py), ctx, run)) return
+          if (!labelFits(widened(side === 0 ? box : reaching(box, px, py), ctx.spare), ctx, run)) return
           const mid = before + t
           const cost =
             (side === 0 ? 0 : 40) +
@@ -434,7 +447,7 @@ export const LABEL_STEPS: readonly number[] = Array.from({ length: Math.round(LA
 
 /** The room a painted label keeps from a card, a group name, and another label, in pixels on screen. */
 export const LABEL_CLEAR = 4
-/** The height of a line of words in the interface font, before the cutout's padding: its content area. */
+/** The height of a line of words in the font, before the cutout's padding: its content area. */
 const wordsHeight = () => labelSize() * 1.22
 /** The cutout pads the words this much on the left and right, and `labelCutY` above and below (`.cutout` in RelationshipEdge.module.css). */
 const CUT_X = 4
@@ -444,7 +457,7 @@ const CUT_X = 4
  * scaled and paints nothing, so a label takes less room than its pill.
  */
 export function paintedRect(spot: { x: number; y: number; width: number; lines: number }, scale: number): Rect {
-  const width = Math.max(0, spot.width - PAD_X * 2 - 2) * scale + CUT_X * 2
+  const width = Math.max(0, spot.width - pillPad()) * scale + CUT_X * 2
   const height = ((spot.lines - 1) * LINE_HEIGHT + wordsHeight()) * scale + labelCutY() * 2
   return { x: spot.x - width / 2, y: spot.y - height / 2, width, height }
 }
@@ -454,7 +467,7 @@ export function paintedRect(spot: { x: number; y: number; width: number; lines: 
  * the middle of the label is reached when half the painted label and its clear room grow past `g`, on both axes at once.
  */
 export function roomAmongCards(spot: { x: number; y: number; width: number; lines: number }, cards: readonly Rect[]): number {
-  const words = Math.max(0, spot.width - PAD_X * 2 - 2)
+  const words = Math.max(0, spot.width - pillPad())
   // Half the painted label and its clear room, as `k * scale + c`.
   const kx = words / 2 + LABEL_CLEAR
   const ky = ((spot.lines - 1) * LINE_HEIGHT + wordsHeight()) / 2 + LABEL_CLEAR
@@ -488,7 +501,7 @@ export function roomAt(spot: ShownLabel, ctx: Pick<LabelContext, 'cards' | 'name
 
 /** Half the painted words of a label at scale 1, without the cutout's padding, which does not grow. */
 function halfWords(spot: ShownLabel): { x: number; y: number } {
-  return { x: Math.max(0, spot.width - PAD_X * 2 - 2) / 2, y: ((spot.lines - 1) * LINE_HEIGHT + wordsHeight()) / 2 }
+  return { x: Math.max(0, spot.width - pillPad()) / 2, y: ((spot.lines - 1) * LINE_HEIGHT + wordsHeight()) / 2 }
 }
 
 /** One shown label, for `stepsWithoutRoom`. */

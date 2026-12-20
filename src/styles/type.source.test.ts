@@ -16,29 +16,35 @@ function sourceFiles(folder: string): string[] {
   return out
 }
 
-// The owner asked for regular digits, so every number uses the proportional figures of the sans face.
-// The mono face stays for code, file paths, and the prompt wells, and this list names every file allowed to use it.
-const monoAllowed = new Set([
-  'src/index.css', // The code and samp rule.
-  'src/inspector/view.module.css', // Code in a part's explanation, and the paths of its references.
-  'src/app/EmptyState.module.css', // The path of the folder the app watches.
-  'src/app/SendMenu.module.css', // The path line, and the prompt well.
-  'src/app/Notices.module.css', // The file name a notice is about.
-  'src/app/HowToDialog.module.css', // The path line, and the prompt well of the dialog.
-  'src/app/RevisionBanner.module.css', // The words of the check, in a code element.
-])
-
-describe('figures and the mono face', () => {
+describe('figures and the font', () => {
   const files = sourceFiles('src')
+  const styles = files.filter((path) => path.endsWith('.css'))
 
-  it('sets no tabular-nums in any CSS file, so digits keep the proportional figures of their font', () => {
-    const offenders = files.filter((path) => path.endsWith('.css') && readFileSync(path, 'utf8').includes('tabular-nums'))
+  // The owner asked for regular digits, so every number keeps the figures that the font gives it.
+  it('sets no tabular-nums in any CSS file, so digits keep the figures of their font', () => {
+    const offenders = styles.filter((path) => readFileSync(path, 'utf8').includes('tabular-nums'))
     expect(offenders).toEqual([])
   })
 
-  it('gives the mono face only to the files that hold code or path styles', () => {
-    const offenders = files.filter((path) => readFileSync(path, 'utf8').includes('var(--font-mono)')).filter((path) => !monoAllowed.has(path))
-    expect(offenders).toEqual([])
+  it('names no font family but the font token or inherit, in a style file or in a style of a component', () => {
+    const found: string[] = []
+    for (const path of files) {
+      if (path === 'src/styles/tokens.css') continue
+      // The @font-face of the font names it once, and is the one place that may.
+      const source = readFileSync(path, 'utf8').replace(/@font-face\s*\{[^}]*\}/g, '')
+      if (path.endsWith('.css')) {
+        for (const [, family] of source.matchAll(/font-family:\s*([^;}]+)/g))
+          if (!/^(var\(--font\)|inherit)\s*$/.test(family!)) found.push(`${path}: ${family}`)
+        // The shorthand names a family too, and only `font: inherit` is allowed.
+        for (const [, shorthand] of source.matchAll(/(?<![-\w])font:\s*([^;}]+)/g))
+          if (!/^inherit\s*$/.test(shorthand!)) found.push(`${path}: font: ${shorthand}`)
+      } else {
+        for (const [, family] of source.matchAll(/fontFamily:\s*([^,}]+)/g))
+          if (!/^'(inherit|var\(--font\))'\s*$/.test(family!)) found.push(`${path}: ${family}`)
+      }
+      if (/--font-(sans|mono)/.test(source)) found.push(`${path}: a font token that is gone`)
+    }
+    expect(found).toEqual([])
   })
 })
 

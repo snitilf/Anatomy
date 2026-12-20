@@ -83,7 +83,7 @@ export function titleScale(zoom: number, px = MIN_TITLE_PX): number {
   return Math.ceil(needed * NEAR_STEP - 1e-6) / NEAR_STEP
 }
 
-/** A title-only card draws its title at this size on screen: the size of the line labels around it, in medium and full ink. */
+/** A title-only card draws its title at this size on screen: the size of the line labels around it, in semibold and full ink. */
 export const TITLE_LEVEL_PX = 12
 /** The line height of a title-only card's title, as a share of its font size. Matches `CardNode.module.css`. */
 export const TITLE_LINE_HEIGHT = 17 / 13
@@ -118,14 +118,14 @@ export function hiddenDetailText(detail: DetailLevel, quiet: boolean, hiddenLabe
 /** The zoom a group is framed at, at least, when it is picked in the far view: cards show their text there. */
 export const GROUP_FRAME_ZOOM = 0.8
 
-/** The name on a tile is 12px medium, 6px in from each edge, and cut with an ellipsis. */
+/** The name on a tile is 12px semibold, 6px in from each edge, and cut with an ellipsis. */
 const NAME_PADDING = 12
 const NAME_ELLIPSIS = 10
 /** A name always shows at least this many characters before the ellipsis. */
 const NAME_CHARS = 8
 
-/** The width of eight typical letters of a name at 12px medium, from the interface font's own table. */
-const NAME_SAMPLE = Array.from('Componen').reduce((sum, c) => sum + charWidth(c, 'label'), 0) * 1.06
+/** The width of eight letters of a name at 12px semibold. Every letter of the font has the same width, so eight is eight of one. */
+const NAME_SAMPLE = 8 * charWidth('n', 'title')
 
 /** A tile at least this wide on screen carries its part's name in the far view. Narrower ones rely on the pointer. */
 export const NAMED_TILE_PX = Math.ceil(NAME_PADDING + NAME_ELLIPSIS + (NAME_SAMPLE * NAME_CHARS) / 8)

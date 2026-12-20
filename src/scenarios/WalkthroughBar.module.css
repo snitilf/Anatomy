@@ -5,7 +5,7 @@
   z-index: 15;
   left: calc((100% - var(--cover-right, 0px)) / 2);
   bottom: var(--space-4);
-  width: min(560px, calc(100% - var(--cover-right, 0px) - var(--space-8)));
+  width: min(640px, calc(100% - var(--cover-right, 0px) - var(--space-8)));
   box-sizing: border-box;
   display: grid;
   gap: var(--space-2);
@@ -86,8 +86,8 @@
 }
 
 /* The step sits beside the title, so Esc, Previous and the main button stay in one place on every step. Its auto right
- * margin pushes them to the right edge. The count gets a floor because its digits are proportional: "2 / 5" and "6 / 6"
- * both fit in 5ch, so the bar does not move between steps. */
+ * margin pushes them to the right edge. The count gets a floor of 5ch, so that "2 / 5" and "6 / 6"
+ * take the same room and the bar does not move between steps. */
 .count {
   margin: 0 auto 0 0;
   padding-inline: var(--space-2);
@@ -95,7 +95,8 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  min-width: 5ch;
+  flex: none;
+  min-width: calc(5ch + 2 * var(--space-2));
 }
 
 .main {
@@ -116,7 +117,7 @@
   }
 }
 
-/* Centered at 560px wide, the bar clears the zoom bar only on a map this wide. Narrower, it sits above it. */
+/* Centered at 640px wide, the bar clears the zoom bar only on a map this wide. Narrower, it sits above it. */
 @container map (max-width: 1240px) {
   .bar {
     bottom: calc(var(--space-12) + var(--space-3));

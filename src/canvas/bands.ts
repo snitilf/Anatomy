@@ -21,7 +21,7 @@ const NAME_RIGHT = 16
 /** The cutout under a name pads its words as it does under a line label: 4px left and right, 2px above and below. */
 export const NAME_CUT_X = 4
 const NAME_CUT_Y = 2
-/** The height of a line of 12px words in the interface font: its content area. */
+/** The height of a line of 12px words in the font: its content area. Paper Mono has 1.2 em of it, and the cutout keeps 1.22 so it is never short. */
 const NAME_WORDS_HEIGHT = 12 * 1.22
 
 /** The widest the words of a group name may be: the width of its area, less the room on each side. */
