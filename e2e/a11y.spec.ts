@@ -113,7 +113,7 @@ async function openStates(page: Page) {
 
 test('a part moved with the keys in move mode is kept after a reload, and the arrow keys alone leave it where it is', async ({ page }) => {
   await openStandInFolder(page, REFUND)
-  const spot = await grabbable(page, { dx: 40, dy: 0 })
+  const spot = await grabbable(page)
   await page.mouse.click(spot.x, spot.y)
   const start = await cardTransform(page, spot.id)
   // The arrow keys move focus, never the part.
