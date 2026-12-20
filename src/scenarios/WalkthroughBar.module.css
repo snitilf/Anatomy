@@ -119,6 +119,6 @@
 /* Centered at 560px wide, the bar clears the zoom bar only on a map this wide. Narrower, it sits above it. */
 @container map (max-width: 1240px) {
   .bar {
-    bottom: calc(var(--space-4) + var(--float-bar) + var(--space-2));
+    bottom: calc(var(--space-12) + var(--space-3));
   }
 }

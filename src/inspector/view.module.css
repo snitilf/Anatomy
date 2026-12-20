@@ -385,7 +385,7 @@ ul.bleed {
 
 .prose ul,
 .prose ol {
-  padding-left: var(--space-6);
+  padding-left: calc(var(--row-lead) + 2px);
 }
 
 .prose li::marker {
@@ -424,11 +424,11 @@ ul.bleed {
 
 /* In a part, the bullets stand in the column of the bullets of the explanation above, and the text on edge B. */
 .takes .bullets li {
-  padding-left: var(--space-6);
+  padding-left: calc(var(--row-lead) + 2px);
 }
 
 .takes .bullets li::before {
-  left: var(--space-2);
+  left: calc(var(--space-2) - 1px);
 }
 
 /* Open items: the kind above the text, both on edge A. */

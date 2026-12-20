@@ -201,8 +201,8 @@
 .hiddenDetail {
   composes: surface from '../app/float.module.css';
   position: absolute;
-  right: calc(var(--space-4) + var(--cover-right, 0px));
-  bottom: var(--space-4);
+  right: calc(var(--float-inset) + var(--cover-right, 0px));
+  bottom: var(--float-inset);
   z-index: 5;
   padding: var(--space-1) var(--space-3);
   color: var(--fg-2);

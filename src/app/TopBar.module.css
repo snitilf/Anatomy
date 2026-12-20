@@ -228,7 +228,7 @@
 /* Send to agent. With a count it is the one filled pill of the bar. It keeps the room of a two-digit count, so Search does not move when one comes. */
 .bar .send {
   --size: var(--control-lg);
-  --pad: var(--space-4);
+  --pad: var(--space-3);
   min-width: 136px;
   padding: 0 var(--pad);
 }

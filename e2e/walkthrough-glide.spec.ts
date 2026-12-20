@@ -727,20 +727,20 @@ test.describe('a tile in the far view', () => {
     }, token)
   const tile = (page: Page, state: 'highlighted' | 'selected') => page.locator(`.react-flow__node-card [data-card][data-${state}]`)
 
-  test('is filled Coral on a step of a walkthrough, filled ink when selected, and Coral when both', async ({ page }) => {
+  test('is filled ink on a step of a walkthrough, when selected, and when both, and no other tile is', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, HUB)
     await expect(page.locator('[data-far]')).toHaveCount(1)
-    const coral = await paint(page, '--line-strong')
     const ink = await paint(page, '--accent')
-    expect(coral).not.toBe(ink)
 
     const bar = await play(page, 'Fix a failing test')
     await settled(page)
     await zoomOutToFar(page)
     const lit = tile(page, 'highlighted').first()
     await expect(lit).toBeVisible()
-    await expect(lit).toHaveCSS('background-color', coral)
+    await expect(lit).toHaveCSS('background-color', ink)
+    const dark = page.locator('.react-flow__node-card [data-card]:not([data-highlighted]):not([data-selected])').first()
+    await expect(dark).not.toHaveCSS('background-color', ink)
     const id = await lit.evaluate((el) => el.closest<HTMLElement>('.react-flow__node')!.dataset.id!)
 
     // Leave the walkthrough, then pick that tile: it is filled ink.
@@ -751,12 +751,12 @@ test.describe('a tile in the far view', () => {
     await expect(picked).toHaveCount(1)
     await expect(picked).toHaveCSS('background-color', ink)
 
-    // Play again with the tile still selected: where the step lights it, the path wins.
+    // Play again with the tile still selected: where the step lights it, it stays filled.
     await play(page, 'Fix a failing test')
     await settled(page)
     await zoomOutToFar(page)
     const both = page.locator(`.react-flow__node-card[data-id="${id}"] [data-card][data-highlighted][data-selected]`)
     await expect(both).toHaveCount(1)
-    await expect(both).toHaveCSS('background-color', coral)
+    await expect(both).toHaveCSS('background-color', ink)
   })
 })

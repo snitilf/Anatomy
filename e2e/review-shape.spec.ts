@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * The shape of the Review tab.
- * Each item sits in one group only, its actions are always in view, the user's words sit beside the sky glyph of their
+ * Each item sits in one group only, its actions are always in view, the user's words sit beside the blue glyph of their
  * kind with the status on the answer's line, an action hands the focus on, and the panel's headings make an outline
  * with no skipped level.
  */
@@ -100,7 +100,7 @@ for (const size of [
       const words = row.locator('span[id]')
       const wordsBox = await box(words)
       const where = `${size.name}, item ${i + 1}`
-      // The sky glyph of the item's kind sits in the row's glyph slot on edge A, and the user's words start one lead in,
+      // The blue glyph of the item's kind sits in the row's glyph slot on edge A, and the user's words start one lead in,
       // with the whole width to the right edge: no status column at their right.
       const kind = await box(row.locator('svg'))
       expectEdge(kind.left + kind.width / 2, region.left + 6, `${where}: the kind glyph's center`)

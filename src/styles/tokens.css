@@ -12,8 +12,14 @@
   --control-sm: 24px;
   --control-md: 28px;
   --control-lg: 32px;
-  /* The height of a bar that floats on the map: a control, its padding, and its hairline. What sits above it counts it. */
+  /*
+   * What floats on the map: how far in from the map's edge it stands, the height of a bar (a control, its padding, and its
+   * hairlines), the gap over a bar, and where the bottom of the next bar up is.
+   */
+  --float-inset: var(--space-3);
   --float-bar: calc(var(--control-md) + var(--space-2) + 2px);
+  --float-gap: calc(var(--space-1) + 2px);
+  --float-stack: calc(var(--float-inset) + var(--float-bar) + var(--float-gap));
   /* The side of a keycap: one key of a shortcut, drawn by Kbd. */
   --keycap: 18px;
   --row-sm: 28px;
@@ -186,12 +192,12 @@
    * Spacing: one scale, one job for each step, the same in the bar, the sidebar, Overview, dialogs, menus and the map.
    *   4  --space-1   between the things of one line or one item: icon and word, rows of a menu
    *   8  --space-2   between controls, and the edge of a menu above and under a short item
-   *   12 --space-3   the padding of a list row, between paragraphs, between a symbol column and its words
-   *   16 --space-4   between groups of controls in a bar, and from a floating toolbar to the edge of the map
+   *   12 --space-3   the padding of a list row, between paragraphs, between a symbol column and its words, and in from the map's edge
+   *   16 --space-4   between groups of controls in a bar
    *   24 --space-6   the inset of every surface: sidebar, dialog, page
    *   32 --space-8   between the sections of a panel or a page
    *   48 --space-12  from the list of sections to the column, and the end of a page
-   * A raw number of 3px or less is an optical correction. tokens.test.ts holds the rest to the scale.
+   * A raw number of 3px or less is an optical correction. scale.test.ts holds the rest to the scale.
    */
   --space-1: 4px;
   --space-2: 8px;
@@ -247,6 +253,7 @@
     --control-md: 36px;
     --control-lg: 44px;
     --float-bar: calc(var(--hit) + var(--space-2) + 2px);
+    --float-gap: var(--space-1);
     --row-sm: 44px;
     --row-md: 44px;
   }

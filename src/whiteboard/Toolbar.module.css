@@ -5,7 +5,7 @@
   position: absolute;
   z-index: 6;
   left: calc((100% - var(--cover-right, 0px)) / 2);
-  bottom: var(--space-4);
+  bottom: var(--float-inset);
   transform: translateX(-50%);
 }
 
@@ -37,13 +37,13 @@
 /* A narrow map: the bar sits above the zoom bar, so neither covers the other. */
 @container map (max-width: 860px) {
   .bar {
-    bottom: calc(var(--space-4) + var(--float-bar) + var(--space-2));
+    bottom: var(--float-stack);
   }
 }
 
 /* An open drawer takes the right of the map: the bar centers on what is left and sits above the zoom bar, as on a narrow map. */
 :global([data-drawer-open]) .bar {
-  bottom: calc(var(--space-4) + var(--float-bar) + var(--space-2));
+  bottom: var(--float-stack);
 }
 
 /* A touch screen gets 44px tools that own their edges. The selectors are doubled to outrank the shared control. */
@@ -58,13 +58,13 @@
   }
 
   :global([data-drawer-open]) .bar {
-    bottom: calc(var(--space-4) + var(--float-bar) + var(--space-2));
+    bottom: var(--float-stack);
   }
 
   /* The zoom bar is 52px high and 44px buttons make it wide, so the tool bar goes above it on any map up to 1180px. */
   @container map (max-width: 1180px) {
     .bar {
-      bottom: calc(var(--space-4) + var(--float-bar) + var(--space-2));
+      bottom: var(--float-stack);
     }
   }
 }
