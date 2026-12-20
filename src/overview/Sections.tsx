@@ -388,12 +388,10 @@ export function ConnectionsSection({ brief, keys }: ListProps) {
             ),
           )}
           limit={limit}
-          rowsClassName={styles.rows}
-          listProps={keys.listProps('Connections')}
+          listProps={{ className: styles.rows, ...keys.listProps('Connections') }}
           open={open}
           onToggle={() => page.toggleMore('connections')}
           keep
-          onFound={() => page.openMore('connections')}
         />
       </div>
     </Section>

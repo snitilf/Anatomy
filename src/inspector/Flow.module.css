@@ -24,11 +24,11 @@
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  border-radius: var(--radius-sm);
 }
 
 .part:focus-visible {
-  outline: none;
+  box-shadow: none;
 }
 
 .part:focus-visible::after {

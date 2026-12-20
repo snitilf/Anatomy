@@ -78,8 +78,9 @@
   cursor: default;
 }
 
-/* The ring is inset, at the edge of the fill. */
+/* The ring is inset, at the edge of the fill, in place of the ring outside that every other control has. */
 .row:focus-visible {
+  box-shadow: none;
   outline: var(--ring-width) solid var(--focus);
   outline-offset: calc(var(--ring-width) * -2);
 }

@@ -1,4 +1,3 @@
-import { clsx } from 'clsx'
 import { ChevronDown } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 import { isGoalClamped } from '../overview/model'
@@ -17,7 +16,6 @@ export interface FoldProps {
   rest?: number | undefined
   /** Another fold closes while this one opens: the room does not wait. */
   together?: boolean | undefined
-  className?: string | undefined
   children?: ReactNode
 }
 
@@ -27,7 +25,7 @@ export interface FoldProps {
  * children are not in the page, or with `keep` they wait behind `hidden="until-found"`.
  * Motion that a key starts does not play, and with reduced motion nothing travels (see Fold.module.css).
  */
-export function Fold({ open, keep, onFound, rest, together, className, children }: FoldProps) {
+export function Fold({ open, keep, onFound, rest, together, children }: FoldProps) {
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [last, setLast] = useState<ReactNode>(children)
@@ -60,28 +58,26 @@ export function Fold({ open, keep, onFound, rest, together, className, children 
     }
   }, [state])
 
-  // React cannot write `until-found`, so the attribute is set here, before the first paint.
+  // React cannot write `until-found`, so the attribute is set here, before the first paint. Find in page only looks behind it.
   const hidden = keep === true && state === 'closed'
   useLayoutEffect(() => {
     const el = inner.current
-    if (!el) return
-    if (hidden) el.setAttribute('hidden', 'until-found')
-    else el.removeAttribute('hidden')
-  }, [hidden])
-  useLayoutEffect(() => {
-    const el = inner.current
-    if (!el || !keep) return
+    if (!el || !hidden) return
     const found = () => onFound?.()
+    el.setAttribute('hidden', 'until-found')
     el.addEventListener('beforematch', found)
-    return () => el.removeEventListener('beforematch', found)
-  }, [keep, onFound])
+    return () => {
+      el.removeAttribute('hidden')
+      el.removeEventListener('beforematch', found)
+    }
+  }, [hidden, onFound])
 
   const held = keep === true || rest !== undefined
   const drawn = held || state !== 'closed'
   return (
     <div
       ref={outer}
-      className={clsx(styles.fold, className)}
+      className={styles.fold}
       data-state={state}
       data-still={still || undefined}
       data-together={together || undefined}
@@ -96,25 +92,23 @@ export function Fold({ open, keep, onFound, rest, together, className, children 
 }
 
 /** The disclosure of every "Show more", "Show all N" and "Show N more": gray words, a chevron that turns, ink on hover. */
-export function MoreButton({
-  open,
-  more,
-  less = 'Show less',
-  onClick,
-  className,
-}: {
-  open: boolean
-  more: string
-  less?: string
-  onClick: () => void
-  className?: string | undefined
-}) {
+export function MoreButton({ open, more, onClick }: { open: boolean; more: string; onClick: () => void }) {
   return (
-    <button type="button" className={clsx(styles.more, className)} aria-expanded={open} onClick={onClick}>
-      {open ? less : more}
+    <button type="button" className={styles.more} aria-expanded={open} onClick={onClick}>
+      {open ? 'Show less' : more}
       <ChevronDown className={styles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
     </button>
   )
+}
+
+/** Open or not: kept here, or by the caller when it passes `open` and `onToggle`. */
+interface Toggled {
+  open?: boolean | undefined
+  onToggle?: (() => void) | undefined
+}
+function useToggled({ open, onToggle }: Toggled): [boolean, () => void] {
+  const [own, setOwn] = useState(false)
+  return [open ?? own, onToggle ?? (() => setOwn(!own))]
 }
 
 /**
@@ -124,28 +118,18 @@ export function MoreButton({
 export function Excerpt({
   lines,
   measure,
-  open: controlled,
-  onToggle,
   className,
   children,
-  more = 'Show more',
-}: {
+  ...toggled
+}: Toggled & {
   lines?: number | undefined
   measure?: ((el: HTMLElement) => number | null) | undefined
-  open?: boolean | undefined
-  onToggle?: ((open: boolean) => void) | undefined
   className?: string | undefined
   children: ReactNode
-  more?: string | undefined
 }) {
   const body = useRef<HTMLDivElement>(null)
-  const [own, setOwn] = useState(false)
+  const [open, toggle] = useToggled(toggled)
   const [rest, setRest] = useState<number | null>(null)
-  const open = controlled ?? own
-  const toggle = () => {
-    onToggle?.(!open)
-    if (controlled === undefined) setOwn(!open)
-  }
   useLayoutEffect(() => {
     const el = body.current
     if (!el) return
@@ -174,7 +158,7 @@ export function Excerpt({
           {children}
         </div>
       </Fold>
-      {cut && <MoreButton open={open} more={more} onClick={toggle} />}
+      {cut && <MoreButton open={open} more="Show more" onClick={toggle} />}
     </div>
   )
 }
@@ -183,51 +167,25 @@ export function Excerpt({
 export function CappedList({
   rows,
   limit,
-  className,
-  rowsClassName,
-  open: controlled,
-  onToggle,
   keep,
-  onFound,
   listProps,
-}: {
+  ...toggled
+}: Toggled & {
   rows: ReactNode[]
   limit: number
-  className?: string | undefined
-  rowsClassName?: string | undefined
-  open?: boolean | undefined
-  onToggle?: ((open: boolean) => void) | undefined
-  /** The rest stays in the page while closed, so find in page reaches it, and `onFound` opens it. */
+  /** The rest stays in the page while closed, so find in page reaches it and opens it. */
   keep?: boolean | undefined
-  onFound?: (() => void) | undefined
-  /** Attributes of both lists, such as their name. */
-  listProps?: HTMLAttributes<HTMLUListElement> | undefined
+  /** Attributes of both lists: their class and their name. */
+  listProps: HTMLAttributes<HTMLUListElement>
 }) {
-  const [own, setOwn] = useState(false)
-  const open = controlled ?? own
-  const capped = rows.length > limit
-  const toggle = () => {
-    onToggle?.(!open)
-    if (controlled === undefined) setOwn(!open)
-  }
+  const [open, toggle] = useToggled(toggled)
   return (
-    <div className={className}>
-      <ul className={rowsClassName} {...listProps}>
-        {capped ? rows.slice(0, limit) : rows}
-      </ul>
-      {capped && (
+    <div>
+      <ul {...listProps}>{rows.slice(0, limit)}</ul>
+      {rows.length > limit && (
         <>
-          <Fold
-            open={open}
-            keep={keep}
-            onFound={() => {
-              onFound?.()
-              if (controlled === undefined) setOwn(true)
-            }}
-          >
-            <ul className={rowsClassName} {...listProps}>
-              {rows.slice(limit)}
-            </ul>
+          <Fold open={open} keep={keep} onFound={toggle}>
+            <ul {...listProps}>{rows.slice(limit)}</ul>
           </Fold>
           <MoreButton open={open} more={`Show all ${rows.length}`} onClick={toggle} />
         </>

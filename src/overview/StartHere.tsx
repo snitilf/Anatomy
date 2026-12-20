@@ -62,5 +62,5 @@ export function StartHere({ board, onPlay, limit, large = false }: StartHereProp
       </li>
     )
   })
-  return <CappedList rows={rows} limit={limit ?? rows.length} rowsClassName={styles.list} />
+  return <CappedList rows={rows} limit={limit ?? rows.length} listProps={{ className: styles.list }} />
 }

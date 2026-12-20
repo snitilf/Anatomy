@@ -45,7 +45,7 @@ function Yours({ board, layer }: { board: Board; layer: Layer }) {
     <Group name="yours" title="Yours" count={counted}>
       <CappedList
         limit={YOURS_SHOWN}
-        rowsClassName={styles.rows}
+        listProps={{ className: styles.rows }}
         rows={rows.map((row) => {
           const Icon = row.icon
           return (
