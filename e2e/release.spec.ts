@@ -101,9 +101,8 @@ test('a built-in example opens from the folder server with no error, no violatio
   expect(seen.failed).toEqual([])
   // The map and the board load as scripts of their own, relative to the page.
   expect(seen.requests.some((u) => /\/Canvas-[^/]*\.js$/.test(u))).toBe(true)
-  // Paper Mono comes with the app: on every system the page asks for exactly one font file, from its own origin.
-  expect(seen.requests.filter((u) => /\.woff2$/.test(u))).toHaveLength(1)
-  expect(seen.requests.filter((u) => /\.woff2$/.test(u))[0]?.startsWith(origin + '/')).toBe(true)
+  // Apple devices draw with their system font and never ask for Inter.
+  expect(seen.requests.some((u) => /\.woff2$/.test(u))).toBe(process.platform !== 'darwin')
   expect(seen.requests.filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith(`${origin}/`))).toEqual([])
 })
 

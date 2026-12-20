@@ -86,13 +86,19 @@
   margin-top: var(--space-1);
 }
 
+.path {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+}
+
 .label {
   display: block;
   margin: 0;
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 .prompt {
@@ -105,6 +111,8 @@
   /* A well: the ground of the map, a step down from the dialog, inside a hairline. */
   background: var(--bg);
   color: var(--fg);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: var(--text-sm);
   line-height: 18px;
 }

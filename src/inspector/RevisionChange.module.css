@@ -14,7 +14,7 @@
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 .side {
@@ -61,7 +61,7 @@
   color: var(--fg);
   background: var(--hover);
   border-radius: var(--radius-xs);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;

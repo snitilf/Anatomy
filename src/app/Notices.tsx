@@ -40,7 +40,7 @@ export function Notices() {
             <div className={styles.head}>
               <CircleAlert className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
               <h2 className={styles.title} id="open-error-title">
-                <code>{breakAfterSlashes(openErrors.fileName)}</code> was not opened
+                <span className={styles.file}>{breakAfterSlashes(openErrors.fileName)}</span> was not opened
               </h2>
               <span className={styles.count}>
                 {problems} {problems === 1 ? 'problem' : 'problems'}

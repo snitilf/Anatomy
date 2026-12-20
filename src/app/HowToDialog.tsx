@@ -108,7 +108,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
             <li>Copy the prompt and finish the sentence with what to explain.</li>
             <li>Give it to your agent in the {folder.name} folder.</li>
             <li>
-              The map opens here when it writes <code>.anatomy/board.json</code>.
+              The map opens here when it writes <code className={styles.path}>.anatomy/board.json</code>.
             </li>
           </ol>
         ) : (
@@ -117,9 +117,9 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
               <li>Give your agent the guide and the schema.</li>
               <li>Paste the prompt below and say what you want explained. The agent asks a few questions first.</li>
               <li>
-                It writes <code>.anatomy/board.json</code> in your project.{' '}
+                It writes <code className={styles.path}>.anatomy/board.json</code> in your project.{' '}
                 {bridgeToken() === undefined ? 'Install Anatomy on your computer, then run ' : 'Run '}
-                <code>anatomy</code> there to open the map.
+                <code className={styles.path}>anatomy</code> there to open the map.
               </li>
             </ol>
             <div className={styles.row}>

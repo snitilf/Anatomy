@@ -63,7 +63,7 @@ const MODULES: Record<Folder, Module> = {
     owns: 'The entry: `main.tsx` starts the app, `App.tsx` picks the folder access, and `index.css` loads the tokens.',
     pure: false,
     folders: ['app', 'board', 'canvas', 'styles', 'util', 'workspace'],
-    packages: ['react', 'react-dom'],
+    packages: ['@fontsource-variable/inter', 'react', 'react-dom'],
   },
   board: {
     owns: 'Board schema (including `responses`), validation with problem codes and hints, the warnings only the `anatomy` tool shows, schema key order, JSON Schema export, and the setting that keeps Zod from compiling code.',

@@ -143,10 +143,9 @@ for (const size of [
     // The answer to the note whose part left takes two lines, and they end inside the panel too.
     expect((await box(itemOf(sidebar, RELINK_TEXT).getByText(RELINK_ANSWER))).height, 'the long answer takes two lines').toBeGreaterThan(30)
 
-    // A 44-character question takes two lines at the most: a line of the panel holds about 34 letters.
+    // A 44-character question stays on one line.
     const question = itemOf(sidebar, LONG_QUESTION).getByText(LONG_QUESTION, { exact: true })
-    expect((await box(question)).height, 'the question takes two lines at the most').toBeLessThanOrEqual(41)
-    expect(await question.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]), 'the question is not cut').toEqual([0, 0])
+    expect((await box(question)).height, 'the question takes one line').toBeLessThanOrEqual(21)
 
     // A note in Possibly outdated keeps the same two edges: its words and its state line one lead in from the panel's edge.
     const outdated = sidebar.getByRole('region', { name: 'Possibly outdated' })

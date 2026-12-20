@@ -1,6 +1,6 @@
 # 0020. One font that comes with the app
 
-Status: accepted. Amends 0014.
+Status: superseded by 0021. Amends 0014.
 
 ## Context
 

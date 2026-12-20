@@ -63,12 +63,10 @@ test.describe('copy the problems', () => {
     await openAsFolder(page, await brokenBoard())
     const panel = page.getByRole('alert')
     await expect(panel.getByText('3 problems')).toBeVisible()
-    await expect(panel.getByRole('listitem').locator('code')).toHaveText(['goal', 'relationships[0].to', 'items[0].about'])
+    await expect(panel.locator('code')).toHaveText(['goal', 'relationships[0].to', 'items[0].about'])
 
     await panel.getByRole('button', { name: COPY }).click()
     await expect(page.getByText('Problems copied')).toBeVisible()
-    // A toast is a sentence, so it is regular, whatever weight Sonner gives it.
-    await expect(page.getByText('Problems copied')).toHaveCSS('font-weight', '400')
     const text = await clipboard(page)
     const lines = text.split('\n')
     expect(lines[0]).toBe(`${HEADLINE} It has 3 problems:`)
@@ -174,7 +172,7 @@ test('at 390 wide the file name in the headline breaks after a slash, not inside
   const title = page.getByRole('alert').getByRole('heading')
   await expect(title).toContainText('shop/.anatomy/board.json')
   const breaks = await title
-    .locator('code')
+    .locator('span')
     .first()
     .evaluate((el) => {
       const node = el

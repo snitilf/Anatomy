@@ -135,7 +135,7 @@ describe('the control tokens', () => {
 
   it('defines the measure token, and one tracking for every size', () => {
     expect(fine).toMatch(/--measure:\s*68ch/)
-    expect(fine).toMatch(/--tracking:\s*-0\.01em/)
+    expect(fine).toMatch(/--tracking:\s*-0\.15px/)
   })
 })
 

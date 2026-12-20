@@ -182,6 +182,7 @@ The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for t
 | `lucide-react` | 1.90.0 | Icons |
 | `@dagrejs/dagre` | 3.1.3 | Layered layout of the cards |
 | `perfect-freehand` | 1.2.3 | Smooth outlines for pen lines on the whiteboard |
+| `@fontsource-variable/inter` | 5.3.1 | Inter, bundled with the app so no font loads from the network; Apple devices use SF Pro, their system font |
 | `typescript` | 7.0.2 | Type checking, strict mode |
 | `vite` | 8.4.2 | Dev server and build |
 | `@vitejs/plugin-react` | 6.3.1 | React support for Vite |
@@ -204,5 +205,5 @@ The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for t
 Anatomy is released under the [MIT License](LICENSE).
 
 The production dependencies use the MIT, ISC, BSD-3-Clause, and 0BSD licenses.
-The app comes with the Paper Mono font, which is under the SIL Open Font License 1.1.
-The build writes their license texts, and the one of the font, into `dist/THIRD-PARTY-NOTICES.md`, and a release holds that file.
+The Inter font is under the SIL Open Font License 1.1.
+The build writes their license texts into `dist/THIRD-PARTY-NOTICES.md`, and a release holds that file.

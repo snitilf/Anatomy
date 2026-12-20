@@ -2,7 +2,7 @@ import type { Point, Rect } from '../layout/geometry'
 import { drawnPoints, type Bundle } from './bundleRoutes'
 import { textWidth } from './textMeasure'
 
-/** Natural sizes, before the scale: a group name is 13px semibold on a 20px line, a count chip 12px on 18px, a tile name 12px on 16px. */
+/** Natural sizes, before the scale: a group name is 13px medium on a 20px line, a count chip 12px on 18px, a tile name 12px on 16px. */
 const NAME_LINE = 20
 const NAME_LIFT = 5
 const NAME_MAX = 260
@@ -174,8 +174,8 @@ export function farNames(
       out.set(g.id, { rect, room: spot.width / scale, inside: spot.top + line > y && spot.top < y + height, edge, hidden: false })
     } else {
       // Where it shows while it has focus: just above the block, from its left edge, as wide as a cut name at least.
-      // It stops short of the next group's name, as `nameRoom` says. It moves left, where it can, to end at the right edge of the frame.
-      const fits = Math.min(whole, Math.max(NAME_MIN, Math.min(room.get(g.id) ?? NAME_MAX, (right - x) / scale)))
+      // It moves left, where it can, to end at the right edge of the frame.
+      const fits = Math.min(whole, NAME_MAX, Math.max(NAME_MIN, (right - x) / scale))
       const at = Math.max(frame.x, Math.min(x, right - fits * scale))
       out.set(g.id, { rect: { x: at, y: above, width: fits * scale, height: line }, room: fits, inside: false, edge: NAME_LINE, hidden: true })
     }
@@ -183,7 +183,7 @@ export function farNames(
   return out
 }
 
-/** A far-view tile's name tag, at natural size: 12px semibold on a 16px line, 8px and 3px of padding, a 1px border, 6px above the tile, and at most 240px wide. */
+/** A far-view tile's name tag, at natural size: 12px medium on a 16px line, 8px and 3px of padding, a 1px border, 6px above the tile, and at most 240px wide. */
 const TAG_LINE = 16
 const TAG_PAD_X = 8
 const TAG_PAD_Y = 3
