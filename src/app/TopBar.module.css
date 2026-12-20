@@ -211,11 +211,10 @@
   color: var(--fg-3);
 }
 
-/* Send to agent is the one filled surface of the bar, with no outline. It keeps the room of a two-digit count, so Search does not move when one comes. */
+/* Send to agent is the one filled surface of the bar, with no outline. It is only as wide as its words, and grows when a count comes. */
 .bar .send {
   --size: var(--control-lg);
   --pad: var(--space-3);
-  min-width: 136px;
   padding: 0 var(--pad);
   border-color: transparent;
 }

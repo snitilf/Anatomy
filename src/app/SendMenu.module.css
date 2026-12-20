@@ -1,7 +1,6 @@
-/* The bar's one filled surface, with or without a count. It reserves room for a two-digit count chip so the right cluster never reflows when items are added. */
+/* The bar's one filled surface, only as wide as its words and its count. */
 .trigger {
   gap: var(--space-1);
-  min-width: 136px;
   padding: 0 var(--space-2);
 }
 

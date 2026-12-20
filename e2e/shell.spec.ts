@@ -273,7 +273,9 @@ test('the Map place stays where it is across selections, views and the Send coun
   expect(await mapLeft()).toBe(baseline)
 })
 
-test('Search, Send, and Settings keep their left edges when a note is added and when the view changes', async ({ page }) => {
+test('Settings keeps its place when a note is added, Search and Send move left by exactly the room of the count, and nothing moves when the view changes', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
   const bar = page.getByRole('banner')
@@ -290,15 +292,20 @@ test('Search, Send, and Settings keep their left edges when a note is added and 
   await composer.fill('Keep controls still')
   await composer.press('ControlOrMeta+Enter')
   await expect(bar.getByRole('button', { name: /^Send to agent, 1 new/ })).toBeVisible()
-  expect(await xs()).toEqual(before)
+  // Send is only as wide as its words, so the count widens it to the left: Search moves with it, the rest stays.
+  const counted = await xs()
+  const room = before.send - counted.send
+  expect(room).toBeGreaterThan(0)
+  expect(room).toBeLessThanOrEqual(32)
+  expect(counted).toEqual({ search: before.search - room, send: before.send - room, settings: before.settings })
 
   // Switch to Overview (where the sidebar toggle stays) and back to Map.
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(page.getByTestId('overview')).toBeVisible()
-  expect(await xs()).toEqual(before)
+  expect(await xs()).toEqual(counted)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.getByTestId('overview')).toHaveCount(0)
-  expect(await xs()).toEqual(before)
+  expect(await xs()).toEqual(counted)
 })
 
 test('the mark stays visible with a board open, opens the Open menu, and Start screen returns with focus on its first action', async ({ page }) => {

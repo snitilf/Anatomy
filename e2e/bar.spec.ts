@@ -30,6 +30,26 @@ test('Search has no line and no fill at rest, and its shortcut is plain text', a
   expect(hint.border).toBe('0px')
 })
 
+test('Send to agent is only as wide as its words, with the inset of a button on each side', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, REFUND)
+  const send = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
+  const fit = await send.evaluate((el) => {
+    const s = getComputedStyle(el)
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const words = range.getBoundingClientRect()
+    return {
+      width: el.getBoundingClientRect().width,
+      words: words.width,
+      inset: parseFloat(s.paddingLeft) + parseFloat(s.paddingRight),
+      border: parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth),
+    }
+  })
+  expect(fit.inset).toBe(24)
+  expect(Math.abs(fit.width - (fit.words + fit.inset + fit.border))).toBeLessThanOrEqual(1)
+})
+
 test('nothing in the bar is a box inside a box', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)

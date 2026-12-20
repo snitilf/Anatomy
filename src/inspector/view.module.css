@@ -11,11 +11,18 @@
 }
 
 /* The group of a part, in ink: the name of a thing. */
+/* "In" and the group's name share one line box, so their words sit on one baseline. */
+.inLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .inGroup {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
-  vertical-align: bottom;
   color: var(--fg);
   font-weight: var(--weight-regular);
 }

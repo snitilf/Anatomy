@@ -299,6 +299,23 @@ test('with reduced motion nothing moves across', async ({ page }) => {
   expect(Math.max(...log.map((f) => f.ghosts))).toBe(0)
 })
 
+test('the word In and the name of the group sit on one baseline', async ({ page }) => {
+  await openStates(page, SIZES[0]!)
+  const side = panel(page)
+  await card(page, 'link-store').click()
+  await arrived(page)
+  const bottoms = await side.locator('p', { hasText: /^In/ }).evaluate((p) => {
+    const bottom = (node: Node) => {
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const rect = Array.from(range.getClientRects()).find((r) => r.width > 0)
+      return rect?.bottom ?? Number.NaN
+    }
+    return { word: bottom(p.firstChild!), name: bottom(p.querySelector('button span')!) }
+  })
+  expectNear(bottoms.word, bottoms.name, 'the bottom of In against the group name')
+})
+
 test('clicking fast between five parts leaves one view and no picture of an old one', async ({ page }) => {
   await openStates(page, SIZES[0]!)
   const side = panel(page)
