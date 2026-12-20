@@ -57,6 +57,8 @@
   overscroll-behavior: contain;
   /* The scrollbar lives in the right inset, so the right edge of the text never moves when it shows. */
   scrollbar-gutter: stable;
+  /* The views read the width of the panel: a thread in a narrow panel puts who spoke above the words (see notes.module.css). */
+  container: panel / inline-size;
 }
 
 /* One inset, on the left, the right and the top. The scrollbar (10px, see index.css) takes its part of the right one. */

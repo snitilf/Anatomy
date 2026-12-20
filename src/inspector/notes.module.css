@@ -419,3 +419,27 @@
 .kind {
   display: contents;
 }
+
+/* In a narrow panel, the drawer at mid width or a panel the user made narrow, the column for who spoke would take a fifth
+   of the width: the word goes above the words of the message, and the words take the whole width. */
+@container panel (max-width: 340px) {
+  .item,
+  .feedItem,
+  .answer {
+    --text-edge: var(--space-2);
+  }
+
+  .note,
+  .answer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feedRow {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .feedRow .who {
+    width: 100%;
+  }
+}

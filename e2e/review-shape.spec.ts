@@ -93,6 +93,8 @@ for (const size of [
     const region = await box(answers(sidebar))
     // The words of the title are on the edge of the content, 24px in from the panel.
     const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Review' }))
+    // In the drawer at mid width the word You or Agent stands above the words, which start on the content edge too.
+    const wordsEdge = size.name === 'wide' ? edge + 60 : edge
     const items = answers(sidebar).locator('li')
     const count = await items.count()
 
@@ -102,13 +104,14 @@ for (const size of [
       const words = row.locator('span[id]')
       const wordsBox = await box(words)
       const where = `${size.name}, item ${i + 1}`
-      // A thread has one column for who spoke: the word You at the left of the user's words, and the word Agent under it.
+      // A thread has one column for who spoke: the word You at the left of the user's words (above them in the drawer),
+      // and the word Agent under it.
       // The words of every message start on one edge, and the user's words have the whole width to the right edge.
       const you = row.locator('[data-from="you"]')
       const agent = item.locator('[data-from="agent"]')
       expectEdge(await textLeft(you), edge, `${where}: the word You`)
       expectEdge(await textLeft(agent), edge, `${where}: the word Agent`)
-      expectNear(wordsBox.left, edge + 60, `${where}: the words`)
+      expectNear(wordsBox.left, wordsEdge, `${where}: the words`)
       expectNear(wordsBox.right, region.right, `${where}: the words' right edge`)
       expect(await row.locator('svg').count(), `${where}: no glyph in the row`).toBe(0)
       // The status glyph, the answer, and the first action start on the words' edge.
@@ -143,7 +146,7 @@ for (const size of [
 
     // A note in Possibly outdated keeps the same two edges: its words and its state line one lead in from the panel's edge.
     const outdated = sidebar.getByRole('region', { name: 'Possibly outdated' })
-    expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge + 60, `${size.name}: the outdated note's words`)
+    expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), wordsEdge, `${size.name}: the outdated note's words`)
     expectEdge(
       (
         await box(
@@ -153,7 +156,7 @@ for (const size of [
             .first(),
         )
       ).left,
-      edge + 60,
+      wordsEdge,
       `${size.name}: the outdated note's state line`,
     )
   })
