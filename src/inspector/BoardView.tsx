@@ -3,7 +3,7 @@ import { CircleHelp } from 'lucide-react'
 import { useContext, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { CappedList, Excerpt } from '../app/Fold'
-import { GroupMarker } from '../app/GroupMarker'
+import { GroupDot } from '../app/GroupDot'
 import { markerTarget } from '../app/markerTarget'
 import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
@@ -108,7 +108,7 @@ function Outline({ board, layer }: { board: Board; layer: Layer }) {
           return (
             <div key={g.key} className={styles.outlineGroup}>
               <div className={styles.outlineHead}>
-                <GroupMarker target={markerTarget(g, at)} />
+                <GroupDot target={markerTarget(g, at)} />
                 <span className={styles.outlineLabel}>{g.label}</span>
                 <span className={styles.outlineCount}>{g.rows.length}</span>
               </div>

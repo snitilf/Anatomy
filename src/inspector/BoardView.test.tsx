@@ -64,7 +64,7 @@ describe('the board view as a navigator', () => {
   it('gives each group its marker with the hue of its place on the board, and parts with no group their own form', () => {
     const board = refundBoard()
     mount(board)
-    const markers = [...outline()!.querySelectorAll<HTMLElement>('[data-group-marker]')]
+    const markers = [...outline()!.querySelectorAll<HTMLElement>('[data-group-dot]')]
     expect(markers.length).toBeGreaterThanOrEqual(board.groups.length)
     markers.forEach((el, i) => {
       if (i < board.groups.length) {

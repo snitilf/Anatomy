@@ -11,6 +11,7 @@ import { Kbd } from './Kbd'
 import { OpenMenu } from './OpenMenu'
 import { SaveStatus } from './SaveStatus'
 import { SelectionTrail } from './SelectionTrail'
+import { ReviewButton } from '../inspector/ReviewButton'
 import { SendMenu } from './SendMenu'
 import { SettingsButton } from './SettingsButton'
 import { useAppStore } from './store'
@@ -219,6 +220,7 @@ export function TopBar() {
             )}
           </button>
         </Tip>
+        {hasBoard && <ReviewButton />}
         {hasBoard && <SendMenu className={styles.send} />}
         <div className={styles.cluster}>
           {hasBoard && (
