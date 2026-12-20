@@ -15,7 +15,7 @@ export function ExampleList({ onChosen }: { onChosen?: () => void }) {
         <li key={example.id}>
           <button
             type="button"
-            className={clsx(rows.row, styles.item)}
+            className={clsx(rows.row, rows.nav, styles.item)}
             onClick={() => {
               onChosen?.()
               void openExample(example, (fileName, text) => openText(fileName, text))

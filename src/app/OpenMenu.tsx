@@ -1,3 +1,4 @@
+import { clsx } from 'clsx'
 import { Popover } from '@base-ui/react/popover'
 import { useState, type ReactElement } from 'react'
 import { useCommand } from '../commands/context'
@@ -54,7 +55,7 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
               <div className={styles.section}>
                 <button
                   type="button"
-                  className={rows.row}
+                  className={clsx(rows.row, rows.nav)}
                   onClick={() => {
                     close()
                     start.run()

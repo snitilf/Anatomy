@@ -1,48 +1,69 @@
 /*
- * The list row: one look for a row that is a button or a link, in a menu, a panel, or a page.
- * Hover and press fill the row with no transition on the way in.
- * The leading glyph slot is 12px and the row's gap is 8px, so a row's text starts `--row-lead` (20px) in from its
- * padding edge, and its figure ends `--row-trail` before the other edge, whether the row itself carries an arrow
- * (`go`) or reserves the slot empty (`end`).
+ * The row: one look for what is pointed at in a list, in a panel, a menu, or a page.
  *
- * `sm` is the compact height, for a panel. The default is the height of a menu or a page.
- * A row that unfolds has a chevron at its leading edge (`chevron`) that turns a quarter when the row is expanded.
- * The user's own rows keep a blue bar (`yours`).
+ * `row` is a content row: 44 high with one line (12px, a line of 20px, 12px), and 64 with two. With `nav` it is a row of
+ * a menu, a picker or a list of views: 32 high, its fill 28. `open` is the one surface around a row that is open.
+ * The target is the whole row, and rows touch. The fill is `::before`, 2px in from the top and the bottom, so the row has
+ * no background itself. The text stands 12px in from the sides of the fill, and a list bleeds by the same 12px so its text
+ * stays on the content edge. Hover and press fill at once, with no transition. Chosen is stronger than both.
+ * Hover only follows a pointer that moved: while a list scrolls under a still one, no row lights up.
+ * The leading glyph slot is 12px and the row's gap is 8px, so a row's text starts `--row-lead` in from its padding edge.
+ * The user's own rows keep a blue bar (`yours`). A second target in a row is a text link, never a second fill.
  */
 
 .row {
-  --size: var(--row-md);
   position: relative;
+  isolation: isolate;
   appearance: none;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--size);
-  padding: 0 var(--space-2);
+  min-height: var(--row);
+  padding: var(--space-3);
   border: 0;
   border-radius: var(--row-radius, var(--radius-sm));
   background: none;
   color: var(--fg);
   font: inherit;
+  line-height: var(--leading-md);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
 
-.sm {
-  --size: var(--row-sm);
+.nav {
+  min-height: var(--row-nav);
+  padding-block: calc((var(--row-nav) - var(--leading-md)) / 2);
+}
+
+.row::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .row:not(:disabled, [aria-disabled='true']):hover {
+  :where(:root:not([data-scrolled-under])) .row:where(:not(:disabled, [aria-disabled='true'])):hover::before {
     background: var(--hover);
   }
 }
 
-.row:not(:disabled, [aria-disabled='true']):active {
+.row:where(:not(:disabled, [aria-disabled='true'])):active::before {
   background: var(--active);
+}
+
+/* A menu item that the pointer and the keys share. */
+.row[data-highlighted]::before {
+  background: var(--hover);
+}
+
+.row:is([aria-current]:not([aria-current='false']), [data-picked='true'], [data-selected='true'])::before {
+  background: var(--accent-tint);
 }
 
 /* Off: dimmed, no hover, no press, as for a button. */
@@ -52,12 +73,30 @@
   cursor: default;
 }
 
+/* The ring is inset, at the edge of the fill. */
 .row:focus-visible {
-  outline: none;
-  box-shadow: var(--ring);
+  outline: var(--ring-width) solid var(--focus);
+  outline-offset: calc(var(--ring-width) * -2);
 }
 
-/* The leading glyph slot: 12px, in the quiet color. With the row's 8px gap it makes the lead.
+/* The surface around an open row: its name, its words and its buttons. */
+.open {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-sm);
+}
+
+.open::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-tint);
+  pointer-events: none;
+}
+
+/* The leading glyph slot: 12px, in the quiet color.
  * The icon is drawn at 14px, the size of every row icon, so its stroke keeps the weight of the others. Its 24-unit
  * grid leaves about 1.2px empty on each side at that size, so a 1px overhang on each side puts the ink on the slot. */
 .icon {
@@ -78,62 +117,7 @@
   white-space: nowrap;
 }
 
-.go {
-  --glyph: 12px;
-  flex: none;
-  width: var(--glyph);
-  height: var(--glyph);
-  margin-left: auto;
-  color: var(--fg-3);
-  opacity: 0;
-}
-
-/* After a figure, the arrow sits beside it at the trailing edge, so the two do not split the free space. */
-.meta ~ .go {
-  margin-left: 0;
-}
-
-/* A row whose text may wrap (`wrap`): the text keeps a one-line row's air above and below it, a figure shares the
- * first line's baseline, and the glyph and the arrow sit on that first line, not on the
- * middle of the block. */
-.wrap {
-  align-items: first baseline;
-  padding-block: calc((var(--size) - var(--leading-md)) / 2);
-  line-height: var(--leading-md);
-}
-
-/* The figure's own line box is a small one, so sharing the baseline never makes the row taller. */
-.wrap > .meta {
-  line-height: var(--leading-sm);
-}
-
-.wrap > :is(.icon, .go) {
-  align-self: flex-start;
-  margin-top: calc((var(--leading-md) - var(--glyph)) / 2);
-}
-
-.row:focus-visible .go {
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .row:not(:disabled, [aria-disabled='true']):hover .go {
-    opacity: 1;
-  }
-}
-
-.chevron {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  color: var(--fg-3);
-}
-
-.row[aria-expanded='true'] .chevron {
-  rotate: 90deg;
-}
-
-.yours::before {
+.yours::after {
   content: '';
   position: absolute;
   inset-block: var(--space-1);
