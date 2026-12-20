@@ -16,7 +16,7 @@
   z-index: 2;
   top: 0;
   bottom: 0;
-  left: -4px;
+  left: calc(var(--space-1) * -1);
   width: 8px;
   cursor: col-resize;
   touch-action: none;
@@ -41,7 +41,7 @@
 
 .resize:active::after,
 .resize:focus-visible::after {
-  background: var(--accent);
+  background: var(--focus);
 }
 
 .resize:focus-visible {
@@ -106,7 +106,7 @@
 
 /* While the composer is open it covers the foot of the list. The list gets room to scroll above it. */
 .scroll:has(+ div > form[data-active]) > .content {
-  padding-bottom: calc(var(--space-6) + 104px);
+  padding-bottom: calc(2 * var(--space-12) + var(--space-8));
 }
 
 /* A panel that is out of reach is out of sight. */
@@ -126,8 +126,8 @@
   box-shadow: var(--shadow-float);
   transform: translate3d(0, 0, 0);
   transition:
-    transform 200ms var(--ease-drawer),
-    visibility 0s linear 0s;
+    transform var(--dur-open) var(--ease-out),
+    visibility 0s;
 }
 
 .drawer:not([data-open]) {
@@ -135,8 +135,8 @@
   transform: translate3d(calc(100% + 24px), 0, 0);
   visibility: hidden;
   transition:
-    transform 200ms var(--ease-drawer),
-    visibility 0s linear 200ms;
+    transform var(--dur-open) var(--ease-out),
+    visibility 0s var(--dur-open);
 }
 
 /* Moved with a key: no motion, since keys repeat. */
@@ -153,15 +153,15 @@
   .drawer {
     opacity: 1;
     transition:
-      opacity 200ms var(--ease-out),
-      visibility 0s linear 0s;
+      opacity var(--dur-still) var(--ease-out),
+      visibility 0s;
   }
 
   .drawer:not([data-open]) {
     opacity: 0;
     transition:
-      opacity 200ms var(--ease-out),
-      visibility 0s linear 200ms;
+      opacity var(--dur-still) var(--ease-out),
+      visibility 0s var(--dur-still);
   }
 
   .drawer[data-instant],

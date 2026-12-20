@@ -14,8 +14,8 @@ describe('tooltip timing', () => {
     expect(source).toContain('sideOffset={8}')
   })
 
-  it('pads the popup 5px 8px with an 8px gap before the caps', () => {
-    expect(css).toMatch(/padding:\s*5px 8px;/)
+  it('pads the popup 4px 8px with an 8px gap before the caps', () => {
+    expect(css).toMatch(/padding:\s*var\(--space-1\) var\(--space-2\);/)
     expect(css).toMatch(/gap:\s*var\(--space-2\);/)
   })
 })

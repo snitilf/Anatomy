@@ -216,7 +216,7 @@ const NO_ARRIVALS: ReadonlySet<string> = new Set()
 
 const DROP_PAN_MS = 160
 /** How long cards glide when a drop pushes them aside. */
-const PUSH_MS = 150
+const PUSH_MS = 200
 /** How long past its duration a glide still counts as in flight when nothing has said it landed: a backstop only. */
 const HEADING_SLACK_MS = 250
 

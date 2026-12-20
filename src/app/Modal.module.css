@@ -31,7 +31,7 @@
 }
 
 .body {
-  padding: var(--space-5);
+  padding: var(--space-6);
 }
 
 .title {
@@ -44,7 +44,7 @@
 }
 
 .text {
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-6);
   color: var(--fg-2);
   text-wrap: pretty;
 }

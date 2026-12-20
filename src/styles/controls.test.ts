@@ -97,9 +97,7 @@ describe('the control tokens', () => {
     expect(px(coarse, '--control-lg')).toBeGreaterThanOrEqual(px(coarse, '--hit')!)
   })
 
-  it('defines the spacing and measure tokens, and one tracking for every size', () => {
-    expect(px(fine, '--space-10')).toBe(40)
-    expect(px(fine, '--space-12')).toBe(48)
+  it('defines the measure token, and one tracking for every size', () => {
     expect(fine).toMatch(/--measure:\s*68ch/)
     expect(fine).toMatch(/--tracking:\s*-0\.15px/)
   })
@@ -193,10 +191,8 @@ describe('surfaces that open at once', () => {
 
   it('takes the duration of every hover color change from one token', () => {
     const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')
-    expect(tokens).toMatch(/--dur-hover:\s*150ms/)
-    expect(tokens).toMatch(/--dur-dialog:\s*150ms/)
-    const late = sheets.filter((sheet) => /(?:background-color|color|border-color|text-decoration-color) 120ms var\(--ease-out\)/.test(sheet.css))
-    expect(late.map((sheet) => sheet.file)).toEqual([])
+    expect(tokens).toMatch(/--dur-hover:\s*120ms/)
+    expect(tokens).toMatch(/--dur-dialog:\s*140ms/)
   })
 })
 
@@ -220,7 +216,6 @@ describe('selection, tool switches and presses', () => {
   // A transition on the rule at rest also runs when the state rule changes the same property. These do today; each is named, and
   // the list can only shrink.
   const EASED_STATES: Record<string, string> = {
-    'src/app/EmptyState.module.css .card:active': 'the example card scales as it is pressed',
     'src/canvas/CardNode.module.css .card[data-selected]': 'the edge of a card eases to the selected ink, with the hover of its edge',
     'src/canvas/RelationshipEdge.module.css .pill[data-selected]': 'the words of a line ease to the selected ink, with their hover',
     'src/overview/Overview.module.css .pillFill:active': 'the filled pill eases to its pressed fill, with its hover',

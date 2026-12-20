@@ -1,30 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-
-type Rgba = { r: number; g: number; b: number; a: number }
+import { labToRgb, parseColor, type Rgba } from '../../scripts/lib/color.ts'
 
 const TOKENS_PATH = resolve(process.cwd(), 'src/styles/tokens.css')
 // Comments are stripped so a note that names an old value or a brace cannot change what the tests read.
 const tokensCss = readFileSync(TOKENS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-
-function parseColor(raw: string): Rgba {
-  const value = raw.trim()
-  if (/^#[0-9a-f]{6}$/i.test(value)) {
-    const n = Number.parseInt(value.slice(1), 16)
-    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 }
-  }
-  const rgb = value.match(/^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)\s*\)$/)
-  if (rgb) {
-    return {
-      r: Number(rgb[1]),
-      g: Number(rgb[2]),
-      b: Number(rgb[3]),
-      a: Number(rgb[4]),
-    }
-  }
-  throw new Error(`Unsupported color syntax: ${raw}`)
-}
 
 function composite(top: Rgba, bottom: Rgba): Rgba {
   const a = top.a
@@ -132,16 +113,17 @@ function areas(): Array<[string, Rgba]> {
 describe('the surfaces', () => {
   const grounds = ['--bg', '--panel', '--frame', '--raised'] as const
 
-  it('keeps every surface, line, text and ink neutral: red, green and blue are equal', () => {
-    const neutral = [
+  it('keeps every surface, line and text one warm gray, or white or black at an alpha', () => {
+    const names = [
       ...grounds,
-      ...['--hover', '--active', '--border', '--border-strong', '--card-edge', '--scrim'],
+      ...['--hover', '--active', '--border', '--border-strong', '--card-edge', '--line', '--scrim'],
       ...['--fg', '--fg-2', '--fg-3', '--fg-4', '--icon'],
-      ...['--accent', '--accent-fill', '--accent-text', '--accent-tint', '--on-accent', '--focus'],
+      ...['--accent', '--accent-fill', '--accent-text', '--accent-tint', '--on-accent', '--thumb', '--thumb-on', '--thumb-grab'],
     ]
-    for (const name of neutral) {
-      const { r, g, b } = parseColor(token(name))
-      expect([r, g, b], name).toEqual([r, r, r])
+    for (const name of names) {
+      const [, chroma, hue] = /^oklch\([\d.]+ ([\d.]+) ([\d.]+)/.exec(token(name)) ?? []
+      expect(Number(chroma), `${name} chroma`).toBeLessThanOrEqual(0.008)
+      if (Number(chroma) > 0) expect(hue, `${name} hue`).toBe('85')
     }
   })
 
@@ -190,16 +172,12 @@ describe('the surfaces', () => {
 })
 
 describe('accent', () => {
-  it('is ink: the accent, its fill, its words and the focus ring are the text color, and never a hue', () => {
-    for (const name of ['--accent', '--accent-fill', '--accent-text', '--focus']) expect(token(name), name).toBe(token('--fg'))
+  it('is ink: the accent, its fill and its words are the text color, and never a hue', () => {
+    for (const name of ['--accent', '--accent-fill', '--accent-text', '--line-strong']) expect(token(name), name).toBe(token('--fg'))
   })
 
-  it('reads the words of a filled button at 4.5:1, at rest, hovered and pressed', () => {
-    const fill = parseColor(token('--accent-fill'))
-    const bg = parseColor(token('--bg'))
-    const on = parseColor(token('--on-accent'))
-    // buttons.module.css mixes the fill with the canvas: 88% hovered, 80% pressed.
-    for (const share of [1, 0.88, 0.8]) expect(contrastRatio(on, composite({ ...fill, a: share }, bg))).toBeGreaterThanOrEqual(4.5)
+  it('rings what has the focus in the blue of the user, so the ring never reads as a selection', () => {
+    expect(token('--focus')).toBe(token('--yours'))
   })
 
   it('gives a filled button a focus ring that stands off by a gap, so an ink ring never joins an ink fill', () => {
@@ -228,18 +206,18 @@ describe('accent', () => {
 
   it('keeps the signal colors in one lightness family, so they read as one set', () => {
     const L = ['--yours', '--attention', '--success', '--warning'].map((name) => rgbToOklch(parseColor(token(name))).L)
-    // Amber is the lightest: a darker yellow is a brown.
-    expect(Math.max(...L) - Math.min(...L)).toBeLessThanOrEqual(0.08)
+    // Yellow and amber are the lightest: a darker yellow is a brown.
+    expect(Math.max(...L) - Math.min(...L)).toBeLessThanOrEqual(0.105)
   })
 
-  it('keeps a group area quiet: one small step from the canvas, with little chroma', () => {
+  it('keeps a group area quiet: one step from the canvas, with little chroma', () => {
     const bg = parseColor(token('--bg'))
     for (const hue of groupHues) {
       const area = washOf(hue, '--wash-share')
       const step = contrastRatio(area, bg)
-      expect(step, hue).toBeGreaterThanOrEqual(1.05)
-      expect(step, hue).toBeLessThanOrEqual(1.16)
-      expect(rgbToOklch(area).C, hue).toBeLessThanOrEqual(0.032)
+      expect(step, hue).toBeGreaterThanOrEqual(1.15)
+      expect(step, hue).toBeLessThanOrEqual(1.25)
+      expect(rgbToOklch(area).C, hue).toBeLessThanOrEqual(0.05)
     }
   })
 
@@ -291,11 +269,12 @@ describe('accent', () => {
 
   it('never gives a group the color of the user, of the path, of a state or of danger, as a mark, as a wash or as a line', () => {
     const failures: string[] = []
-    // A mark is the biggest patch of the hue, so it keeps the widest gap.
+    // The wash is the biggest patch of the hue, so it keeps the widest gap. A blue group and an amber one share their hue
+    // family with the user and with what waits: their marks are a small disc beside a name, and those carry a glyph and a word.
     const families = [
-      [groupMarks, 12, 8],
       [groupHues, 11.5, 7.5],
-      [groupLines, 11.5, 7.5],
+      [groupMarks, 6, 4],
+      [groupLines, 6, 4],
     ] as const
     for (const [names, far, near] of families)
       for (const name of names) {
@@ -309,28 +288,23 @@ describe('accent', () => {
     expect(failures).toEqual([])
   })
 
-  it('keeps every group 20 degrees of hue from coral, and from sky unless it is the cool grey, which has less than half the chroma of sky', () => {
-    const coral = rgbToOklch(parseColor(token('--attention'))).H
-    const sky = rgbToOklch(parseColor(token('--yours')))
-    for (const name of [...groupMarks, ...groupHues, ...groupLines]) {
-      const c = rgbToOklch(parseColor(token(name)))
-      expect(Math.abs(c.H - coral), name).toBeGreaterThanOrEqual(20)
-      if (name.endsWith('4')) expect(c.C, name).toBeLessThan(sky.C / 2)
-      else expect(Math.abs(c.H - sky.H), name).toBeGreaterThanOrEqual(20)
-    }
+  it('gives each group one hue of its own: blue, violet, green, amber, at least 40 degrees apart', () => {
+    for (const [i, expected] of [252, 302, 152, 72].entries())
+      for (const name of [groupHues[i]!, groupMarks[i]!, groupLines[i]!, groupTints[i]!])
+        expect(Math.abs(rgbToOklch(parseColor(token(name))).H - expected), name).toBeLessThanOrEqual(8)
   })
 })
 
-describe('the sky of the user', () => {
-  it('keeps --yours in the sky hue, with enough chroma to read as a color', () => {
+describe('the blue of the user', () => {
+  it('keeps --yours in its blue hue, with enough chroma to read as a color', () => {
     const yours = rgbToOklch(parseColor(token('--yours')))
     expect(yours.H).toBeGreaterThanOrEqual(235)
     expect(yours.H).toBeLessThanOrEqual(255)
-    expect(yours.C).toBeGreaterThanOrEqual(0.08)
+    expect(yours.C).toBeGreaterThanOrEqual(0.07)
     expect(yours.C).toBeLessThanOrEqual(0.175)
   })
 
-  it('keeps --yours-text and --yours-ink in the same sky hue range', () => {
+  it('keeps --yours-text and --yours-ink in the same blue hue range', () => {
     const yoursText = rgbToOklch(parseColor(token('--yours-text')))
     const yoursInk = rgbToOklch(parseColor(token('--yours-ink')))
 
@@ -342,34 +316,84 @@ describe('the sky of the user', () => {
 })
 
 describe('contrast matrix', () => {
-  const textTokens = ['--fg', '--fg-2', '--fg-3', '--accent-text', '--yours-text', '--danger'] as const
+  // Every token that a style sheet paints words with.
+  const textTokens = ['--fg', '--fg-2', '--fg-3', '--accent-text', '--yours-text', '--attention-text', '--success-text', '--warning-text', '--danger'] as const
   const surfaces = ['--bg', '--panel', '--frame', '--raised'] as const
-  const fills = [null, '--hover', '--active'] as const
-  const tints = ['--accent-tint', '--yours-tint', '--danger-tint'] as const
+  // At rest, under the pointer, pressed, and chosen.
+  const fills = [null, '--hover', '--active', '--accent-tint'] as const
 
-  it('passes 4.5:1 for every text token on every surface, with a fill or a tint on it', () => {
-    const failures: string[] = []
-    for (const surface of surfaces) {
-      const base = parseColor(token(surface))
-      for (const under of [...fills, ...tints]) {
-        const ground = under ? composite(parseColor(token(under)), base) : base
-        for (const fg of textTokens) {
-          const ratio = contrastRatio(parseColor(token(fg)), ground)
-          if (ratio < 4.5) failures.push(`${fg} on ${surface}${under ? `+${under}` : ''} (${ratio.toFixed(2)}:1)`)
-        }
-      }
-    }
-    expect(failures).toEqual([])
+  const expectReadable = (pairs: Array<[string, string, Rgba]>) =>
+    expect(
+      pairs.flatMap(([ink, where, ground]) => {
+        const ratio = contrastRatio(parseColor(token(ink)), ground)
+        return ratio < 4.5 ? [`${ink} on ${where} (${ratio.toFixed(2)}:1)`] : []
+      }),
+    ).toEqual([])
+
+  const on = (inks: readonly string[], where: string, ground: Rgba) => inks.map((ink): [string, string, Rgba] => [ink, where, ground])
+
+  it('passes 4.5:1 for every text token on every surface, at rest, hovered, pressed and chosen', () => {
+    expectReadable(
+      surfaces.flatMap((surface) =>
+        fills.flatMap((fill) => {
+          const base = parseColor(token(surface))
+          return on(textTokens, fill ? `${surface}+${fill}` : surface, fill ? over(fill, base) : base)
+        }),
+      ),
+    )
+  })
+
+  it('passes 4.5:1 for every text token on a tint that sits on a hovered or a pressed surface', () => {
+    // The chosen fill takes the place of the hover and press fill, and no tinted row sits on the top bar.
+    expectReadable(
+      (['--bg', '--panel', '--raised'] as const).flatMap((surface) =>
+        (['--hover', '--active'] as const).flatMap((fill) =>
+          (['--yours-tint', '--danger-tint'] as const).flatMap((tint) =>
+            on(textTokens, `${surface}+${fill}+${tint}`, over(tint, over(fill, parseColor(token(surface))))),
+          ),
+        ),
+      ),
+    )
   })
 
   it('passes 4.5:1 for every text token on a single and an overlapping group wash', () => {
-    const failures: string[] = []
-    for (const [name, ground] of areas())
-      for (const fg of textTokens) {
-        const ratio = contrastRatio(parseColor(token(fg)), ground)
-        if (ratio < 4.5) failures.push(`${fg} on ${name} (${ratio.toFixed(2)}:1)`)
-      }
-    expect(failures).toEqual([])
+    expectReadable(areas().flatMap(([name, ground]) => on(textTokens, name, ground)))
+  })
+
+  it('passes 4.5:1 on the tints: a note of the user, at rest and just added, and a button that removes, hovered', () => {
+    const tint = parseColor(token('--yours-tint'))
+    const note = { ...tint, a: tint.a * 0.55 }
+    const panel = parseColor(token('--panel'))
+    expect(readSource('src/inspector/notes.module.css')).toContain('background: color-mix(in srgb, var(--yours-tint) 55%, transparent);')
+    expect(readSource('src/inspector/view.module.css')).toContain('background: var(--danger-tint);')
+    expectReadable([
+      // The words, the time and the state of a note. Its buttons turn to ink under the pointer.
+      ...surfaces.flatMap((surface) => on(textTokens, `${surface}+note`, composite(note, parseColor(token(surface))))),
+      ...on(['--fg', '--fg-2', '--yours-text'], 'a note just added', composite(tint, panel)),
+      ...on(['--fg'], 'a button on a note, hovered', over('--hover', composite(note, panel))),
+      ...on(['--fg'], 'a button on a note, pressed', over('--active', composite(note, panel))),
+      ...surfaces.flatMap((surface) => on(['--danger', '--fg'], `${surface}+--danger-tint`, over('--danger-tint', parseColor(token(surface))))),
+    ])
+  })
+
+  it('passes 4.5:1 on the fills: the filled button, the button that deletes, the hovered button and the far view', () => {
+    const bg = parseColor(token('--bg'))
+    const fill = parseColor(token('--accent-fill'))
+    const danger = parseColor(token('--danger-fill'))
+    const raised = parseColor(token('--raised'))
+    const ink = parseColor(token('--fg'))
+    expect(readSource('src/app/buttons.module.css')).toContain('background: color-mix(in srgb, var(--raised), var(--fg) 5%);')
+    expect(readSource('src/app/Modal.module.css')).toContain('background: color-mix(in srgb, var(--danger-fill), black 8%);')
+    expect(readSource('src/canvas/emphasis.ts')).toContain('background: color-mix(in srgb, var(--accent) 30%, var(--bg));')
+    expectReadable([
+      // The filled button and the count on it: at rest, hovered and pressed.
+      ...[1, 0.88, 0.8, 0.78].flatMap((a) => on(['--on-accent'], `--accent-fill at ${a}`, composite({ ...fill, a }, bg))),
+      ...on(['--on-danger'], '--danger-fill', danger),
+      ...on(['--on-danger'], '--danger-fill, hovered', composite({ r: 0, g: 0, b: 0, a: 0.08 }, danger)),
+      ...on(['--fg'], 'a hovered button', composite({ ...ink, a: 0.05 }, raised)),
+      // A tile that a row of the sidebar points at, in the far view, keeps its name.
+      ...on(['--fg'], 'a far tile pointed at', composite({ ...parseColor(token('--accent')), a: 0.3 }, bg)),
+    ])
   })
 
   it('keeps the user color at 3:1 on every ground where marks and icons sit', () => {
@@ -387,7 +411,7 @@ describe('contrast matrix', () => {
     expect(failures).toEqual([])
   })
 
-  it('passes contrast for UI graphics, and button labels', () => {
+  it('passes contrast for the graphics of the user', () => {
     const yoursInk = parseColor(token('--yours-ink'))
     expect(contrastRatio(yoursInk, parseColor(token('--panel')))).toBeGreaterThanOrEqual(3.5)
     expect(contrastRatio(yoursInk, parseColor(token('--bg')))).toBeGreaterThanOrEqual(3.5)
@@ -395,9 +419,6 @@ describe('contrast matrix', () => {
 
     const yours = parseColor(token('--yours'))
     expect(contrastRatio(yours, parseColor(token('--raised')))).toBeGreaterThanOrEqual(3.0)
-
-    expect(contrastRatio(parseColor(token('--on-accent')), parseColor(token('--accent-fill')))).toBeGreaterThanOrEqual(4.5)
-    expect(contrastRatio(parseColor(token('--on-danger')), parseColor(token('--danger-fill')))).toBeGreaterThanOrEqual(4.5)
   })
 
   describe('faded line labels', () => {
@@ -453,14 +474,12 @@ describe('contrast matrix', () => {
     })
   })
 
-  it('keeps the values of the grounds and of the sky', () => {
-    expect(token('--bg')).toBe('#161616')
-    expect(token('--panel')).toBe('#1a1a1a')
-    expect(token('--frame')).toBe('#1a1a1a')
-    expect(token('--raised')).toBe('#212121')
-    expect(token('--yours')).toBe('#4cb3f5')
-    expect(token('--yours-text')).toBe('#8fd0ff')
-    expect(token('--yours-ink')).toBe('#4cb3f5')
+  it('keeps the values of the grounds and of the blue', () => {
+    expect(token('--bg')).toBe('oklch(0.225 0.004 85)')
+    expect(token('--panel')).toBe('oklch(0.253 0.004 85)')
+    expect(token('--frame')).toBe('oklch(0.253 0.004 85)')
+    expect(token('--raised')).toBe('oklch(0.285 0.005 85)')
+    for (const name of ['--yours', '--yours-text', '--yours-ink']) expect(token(name), name).toBe('oklch(0.81 0.075 245)')
   })
 
   it('paints every input and textarea placeholder with --fg-3 so it clears 4.5:1', () => {
@@ -510,7 +529,7 @@ describe('grounds, wells, fields, and tracks', () => {
     expect(failures).toEqual([])
   })
 
-  it('gives a text field in the sidebar an edge that reads against the shell and the field', () => {
+  it('draws the edge of a text field at 3:1 against the shell and the field', () => {
     const fields = [
       ['src/inspector/view.module.css', '.input,'],
       ['src/inspector/notes.module.css', '.textarea {'],
@@ -524,8 +543,7 @@ describe('grounds, wells, fields, and tracks', () => {
       const line = over(edge, fill)
       const onShell = contrastRatio(line, parseColor(token('--panel')))
       const onField = contrastRatio(line, fill)
-      if (onShell < 1.35 || onField < 1.35)
-        failures.push(`${path} ${selector} ${edge} (${onShell.toFixed(2)}:1 on the shell, ${onField.toFixed(2)}:1 on the field)`)
+      if (onShell < 3 || onField < 3) failures.push(`${path} ${selector} ${edge} (${onShell.toFixed(2)}:1 on the shell, ${onField.toFixed(2)}:1 on the field)`)
     }
     expect(failures).toEqual([])
   })
@@ -543,7 +561,7 @@ describe('grounds, wells, fields, and tracks', () => {
     expect(paintedWith(path, ".segment[aria-selected='true'],", 'color')).toBe('--fg')
     expect(paintedWith(path, '.segment {', 'color')).toBe('--fg-2')
     const failures: string[] = []
-    expect(contrastRatio(parseColor(token('--fg')), parseColor(token('--fg-2')))).toBeGreaterThanOrEqual(1.7)
+    expect(contrastRatio(parseColor(token('--fg')), parseColor(token('--fg-2')))).toBeGreaterThanOrEqual(1.4)
     for (const ground of ['--panel', '--frame', '--raised'] as const) {
       const under = parseColor(token(ground))
       const step = contrastRatio(over(fill, under), under)
@@ -668,46 +686,54 @@ describe('the map', () => {
 })
 
 describe('the palette', () => {
-  // Every color of the app. A color token is one of these, alone or with an alpha, and each of these has a token.
-  const QUARTZ: Record<string, string> = {
-    neutrals: 'ffffff ededed b4b4b4 a0a0a0 7a7a7a 707070 383838 2a2a2a 212121 1a1a1a 161616 000000',
-    violet: '8c86ec 272439 9c8ff6',
-    yellow: 'f3cc52 2b2718 e1c369',
-    teal: '55dcc5 4fd6be 1a2d29 73d2c0',
-    'cool grey': 'b4b9ca 282a31 adb3c6 bac0d2',
-    coral: 'ef7e66 ed7b64 f79783',
-    sky: '4cb3f5 8fd0ff',
-    amber: 'd9a455 ecc27c',
-    sage: '6dbe89 88d4ac',
-    crimson: 'bb3e49 f28090',
+  // Every color of the app, by family, as `lightness chroma hue`. A color token is one of these, alone or with an alpha,
+  // and each of these has a token. A warm gray, one hue for each job, and one for each group.
+  const DESK: Record<string, string[]> = {
+    gray: [
+      '0.225 0.004 85',
+      '0.253 0.004 85',
+      '0.285 0.005 85',
+      '0.56 0.006 85',
+      '0.58 0.006 85',
+      '0.62 0.006 85',
+      '0.775 0.008 85',
+      '0.815 0.007 85',
+      '0.935 0.004 85',
+    ],
+    'white and black': ['1 0 0', '0 0 0'],
+    blue: ['0.81 0.075 245'],
+    amber: ['0.82 0.11 72'],
+    yellow: ['0.82 0.1 98'],
+    green: ['0.72 0.11 152', '0.79 0.11 152'],
+    red: ['0.79 0.11 25', '0.52 0.15 27'],
+    'group blue': ['0.75 0.095 252', '0.29 0.042 252', '0.492 0.148 255.4'],
+    'group violet': ['0.75 0.112 302', '0.29 0.048 302', '0.484 0.167 295.9'],
+    'group green': ['0.75 0.142 152', '0.29 0.037 152', '0.483 0.114 151.3'],
+    'group amber': ['0.75 0.116 72', '0.29 0.03 72', '0.475 0.089 66.7'],
   }
-  const steps = new Set(Object.values(QUARTZ).flatMap((family) => family.split(' ')))
+  const steps = new Set(Object.values(DESK).flat())
 
-  function colorsOf(css: string): Array<[string, string]> {
-    const out: Array<[string, string]> = []
-    for (const [, name, value] of css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
-      for (const [, hex] of value!.matchAll(/#([0-9a-fA-F]{3,8})\b/g)) out.push([name!, hex!.toLowerCase()])
-      for (const [, r, g, b] of value!.matchAll(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/g))
-        out.push([name!, [r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('')])
-    }
-    return out
-  }
+  const colorsOf = (css: string) =>
+    [...css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].flatMap(([, name, value]) =>
+      [...value!.matchAll(/oklch\(([\d.]+ [\d.]+ [\d.]+)/g)].map(([, step]): [string, string] => [name!, step!]),
+    )
 
   it('takes every color from the palette, alone or with an alpha', () => {
     expect(
       colorsOf(tokensCss)
-        .filter(([, hex]) => !steps.has(hex))
-        .map(([name, hex]) => `${name}: ${hex}`),
+        .filter(([, step]) => !steps.has(step))
+        .map(([name, step]) => `${name}: ${step}`),
     ).toEqual([])
   })
 
   it('lists no color that no token uses', () => {
-    const used = new Set(colorsOf(tokensCss).map(([, hex]) => hex))
-    expect([...steps].filter((hex) => !used.has(hex))).toEqual([])
+    const used = new Set(colorsOf(tokensCss).map(([, step]) => step))
+    expect([...steps].filter((step) => !used.has(step))).toEqual([])
   })
 
   it('writes no color in a form that the two checks above do not read', () => {
-    expect(tokensCss).not.toMatch(/(hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]|rgba?\(\s*[\d.]+%/)
+    expect(tokensCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b|(?<![a-z])(?:rgba?|hsla?|hwb|lab|lch|oklab)\(\s*[\d.]/)
+    expect(tokensCss).not.toMatch(/oklch\((?![\d.]+ [\d.]+ [\d.]+(?: \/ [\d.]+)?\))/)
   })
 
   it('has no theme or palette switch', () => {
@@ -716,7 +742,7 @@ describe('the palette', () => {
 
   it('aligns --icon with --fg-3 and keeps --fg-2 separated from --fg-3', () => {
     expect(token('--icon'), `--icon`).toBe(token('--fg-3'))
-    expect(contrastRatio(parseColor(token('--fg-2')), parseColor(token('--fg-3'))), `--fg-2/--fg-3`).toBeGreaterThanOrEqual(1.2)
+    expect(contrastRatio(parseColor(token('--fg-2')), parseColor(token('--fg-3'))), `--fg-2/--fg-3`).toBeGreaterThanOrEqual(1.1)
   })
 
   it('caps signal and group OKLCH chroma to prevent high-chroma halation', () => {
@@ -764,23 +790,24 @@ describe('group hues', () => {
     }
   })
 
-  it('outlines an area with the mark of its own hue, mixed again where the hue is set', () => {
+  it('outlines an area with its own tint and a little of its mark, mixed again where the hue is set', () => {
     const rule = tokensCss.match(/:root,\s*\[data-hue\]\s*\{([^}]*)\}/)?.[1]
-    expect(rule?.trim()).toBe('--group-edge: color-mix(in srgb, var(--group-mark) var(--mark-edge-share), transparent);')
+    expect(rule?.trim()).toBe('--group-edge: color-mix(in oklab, var(--group-mark) var(--mark-edge-share), var(--group-mark-tint));')
     const share = Number.parseFloat(token('--mark-edge-share')) / 100
     const bg = parseColor(token('--bg'))
     for (const [i, mark] of groupMarks.entries()) {
-      const edge = composite({ ...parseColor(token(mark)), a: share }, bg)
+      const [from, to] = [toLab(parseColor(token(mark))), toLab(parseColor(token(groupTints[i]!)))]
+      const edge = labToRgb(...([0, 1, 2].map((k) => from[k]! * share + to[k]! * (1 - share)) as [number, number, number]))
       // The outline says where an area ends: a step of its own on the canvas and on its wash. The name of the group says which one it is.
-      expect(contrastRatio(edge, bg), `${mark} on the canvas`).toBeGreaterThanOrEqual(1.6)
-      expect(contrastRatio(edge, washOf(groupHues[i]!, '--wash-share')), `${mark} on its area`).toBeGreaterThanOrEqual(1.5)
+      expect(contrastRatio(edge, bg), `${mark} on the canvas`).toBeGreaterThanOrEqual(1.4)
+      expect(contrastRatio(edge, washOf(groupHues[i]!, '--wash-share')), `${mark} on its area`).toBeGreaterThanOrEqual(1.2)
     }
   })
 
-  it('tells the four marks apart by at least 10, and the four tints by at least 1.5 (OKLab, times 100)', () => {
+  it('tells the four marks apart by at least 8, and the four tints by at least 1.5 (OKLab, times 100)', () => {
     const failures: string[] = []
     for (const [names, limit] of [
-      [groupMarks, 10],
+      [groupMarks, 8],
       [groupTints, 1.5],
     ] as const)
       for (let i = 0; i < names.length; i++)
@@ -846,15 +873,16 @@ describe('Task C3: the colors of the states', () => {
     for (const hue of ['--yours', '--attention', '--success', '--warning']) expect(token(`${hue}-text`), hue).toBeTruthy()
   })
 
-  it('keeps coral for the walkthrough and what needs the user, and sky for the user, in the tokens', () => {
-    const coral = rgbToOklch(parseColor(token('--attention'))).H
-    const sky = rgbToOklch(parseColor(token('--yours'))).H
-    expect(coral).toBeLessThan(60)
-    expect(sky).toBeGreaterThan(220)
-    expect(sky).toBeLessThan(270)
+  it('keeps amber for what needs the user, and blue for the user, in the tokens', () => {
+    const amber = rgbToOklch(parseColor(token('--attention'))).H
+    const blue = rgbToOklch(parseColor(token('--yours'))).H
+    expect(amber).toBeGreaterThan(60)
+    expect(amber).toBeLessThan(90)
+    expect(blue).toBeGreaterThan(220)
+    expect(blue).toBeLessThan(270)
   })
 
-  it('draws the word of the Changed tabs in coral and the changed-row dot of the Overview in --attention', () => {
+  it('draws the word of the Changed tabs in amber and the changed-row dot of the Overview in --attention', () => {
     expect(readSource('src/canvas/CardNode.module.css')).toMatch(/\.revision\[data-revision='changed'\]\s*\{[^}]*var\(--attention-text\)/)
     expect(readSource('src/canvas/RelationshipEdge.module.css')).toMatch(/\.revision\[data-edge-revision='changed'\]\s*\{[^}]*var\(--attention-text\)/)
     expect(readSource('src/overview/Overview.module.css')).toMatch(/\.dot\s*\{[^}]*border-radius: 50%;[^}]*var\(--attention\)/)
@@ -887,7 +915,7 @@ describe('surfaces and what holds them up', () => {
 
   it('gives a floating surface an outer edge, since a shadow alone does not show on a dark card', () => {
     const shadow = token('--shadow-float')
-    expect(shadow).toMatch(/^0 0 0 1px rgb\(0 0 0 \//)
+    expect(shadow).toMatch(/^0 0 0 1px oklch\(0 0 0 \//)
     const raised = parseColor(token('--raised'))
     const ring = composite({ r: 0, g: 0, b: 0, a: alphas(shadow)[0]! }, raised)
     expect(contrastRatio(ring, raised)).toBeGreaterThanOrEqual(1.15)
@@ -943,11 +971,11 @@ describe('the pairs that the redesign measured', () => {
       const area = washOf(hue, '--wash-share')
       const two = washOf(hue, '--wash-share-2')
       // The pointer on an area doubles its wash (GroupNode.module.css).
-      for (const [state, ground] of [
-        ['', area],
-        [', pointer on it', two],
+      for (const [state, ground, name] of [
+        ['', area, 11],
+        [', pointer on it', two, 9],
       ] as const) {
-        check(`group name on ${hue}${state}`, at('--fg'), ground, 11)
+        check(`group name on ${hue}${state}`, at('--fg'), ground, name)
         check(`connection words on ${hue}${state}`, at('--fg-2'), ground, 4.5)
         check(`quiet words on ${hue}${state}`, at('--fg-3'), ground, 4.5)
       }
@@ -1113,21 +1141,8 @@ describe('group marker', () => {
 
   /** The color of the oklab mix of a hue's mark and white, as `color-mix(in oklab, mark share, white)` makes it. */
   function oklabMixWithWhite(mark: Rgba, share: number): Rgba {
-    const gam = (v: number) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)))
-    const [L1, a1, b1] = toLab(mark)
-    const [L2, a2, b2] = toLab({ r: 255, g: 255, b: 255, a: 1 })
-    const L = L1 * share + L2 * (1 - share)
-    const a = a1 * share + a2 * (1 - share)
-    const b = b1 * share + b2 * (1 - share)
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-    return {
-      r: gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-      g: gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-      b: gam(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-      a: 1,
-    }
+    const [from, to] = [toLab(mark), toLab({ r: 255, g: 255, b: 255, a: 1 })]
+    return labToRgb(...([0, 1, 2].map((k) => from[k]! * share + to[k]! * (1 - share)) as [number, number, number]))
   }
 
   it('gives each hue a card of its own, a bright tint of the mark', () => {

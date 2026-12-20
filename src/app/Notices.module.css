@@ -32,16 +32,16 @@
 /* The button sits in a row of its own, in line with the problems below, so it never shares a line with the headline or Dismiss. */
 .actions {
   display: flex;
-  margin: var(--space-2) 0 0 calc(16px + var(--space-2));
+  margin: var(--space-2) 0 0 calc(var(--space-4) + var(--space-2));
 }
 
 .error .list {
-  margin: var(--space-1) var(--space-2) var(--space-2) calc(var(--space-3) + 24px);
+  margin: var(--space-1) var(--space-2) var(--space-2) calc(var(--space-3) + var(--space-6));
 }
 
 .count {
   flex: none;
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-md);
@@ -55,14 +55,14 @@
 
 .icon {
   flex: none;
-  margin-top: 6px;
+  margin-top: calc(var(--space-1) + 2px);
   color: var(--fg-2);
 }
 
 .title {
   flex: 1;
   min-width: 0;
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
   font-size: var(--text-md);
   line-height: var(--leading-md);
@@ -77,7 +77,7 @@
 
 .list {
   flex: 1;
-  margin: var(--space-1) 0 var(--space-1) 24px;
+  margin: var(--space-1) 0 var(--space-1) var(--space-6);
   padding: 0;
   list-style: none;
   display: grid;
@@ -87,7 +87,7 @@
 }
 
 .warning .list {
-  margin: 4px 0;
+  margin: var(--space-1) 0;
 }
 
 .problem {

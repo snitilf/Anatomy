@@ -14,7 +14,7 @@
   box-sizing: border-box;
   min-width: var(--keycap);
   height: var(--keycap);
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   /* A quiet ground with nothing around it. Forced colors draw no ground, so a line stays there. */
   border: 1px solid transparent;
   border-radius: var(--radius-xs);

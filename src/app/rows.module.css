@@ -7,7 +7,7 @@
  *
  * `sm` is the compact height, for a panel. The default is the height of a menu or a page.
  * A row that unfolds has a chevron at its leading edge (`chevron`) that turns a quarter when the row is expanded.
- * The user's own rows keep a sky bar (`yours`).
+ * The user's own rows keep a blue bar (`yours`).
  */
 
 .row {
@@ -136,7 +136,7 @@
 .yours::before {
   content: '';
   position: absolute;
-  inset-block: 4px;
+  inset-block: var(--space-1);
   left: 0;
   width: 2px;
   border-radius: 1px;

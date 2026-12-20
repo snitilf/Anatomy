@@ -48,7 +48,7 @@ export function LineKey() {
                 </svg>
                 <span>{SOURCE_LABEL['agent-proposal']}</span>
               </li>
-              {/* The path of a walkthrough step: the line the map lights in Coral while a walkthrough plays (D234). */}
+              {/* The path of a walkthrough step: the line the map lights while a walkthrough plays (D234). */}
               <li className={styles.row} data-walkthrough="">
                 <svg width="32" height="12" viewBox="0 0 32 12" aria-hidden="true">
                   <line x1="2" y1="6" x2="30" y2="6" stroke="var(--line-strong)" strokeWidth={SELECTED_WIDTH} strokeLinecap="butt" />

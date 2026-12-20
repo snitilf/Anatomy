@@ -40,7 +40,7 @@ function itemWords(entry: UserItem): string {
 }
 
 /**
- * The user's words, as the first line of a card: the sky glyph of their kind on edge A, the words one lead in and to
+ * The user's words, as the first line of a card: the blue glyph of their kind on edge A, the words one lead in and to
  * the right edge, and a press shows the item on the map. The glyph tells the user's words from the agent's answer by
  * shape and place, not by color alone (see docs/adr/0007-design-tokens-and-no-color-only-meaning.md).
  */

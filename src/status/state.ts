@@ -24,9 +24,9 @@ export const STATE_WORD: Record<ItemState, string> = {
 
 /**
  * The color of each state, one per state. The plain token is for the glyph and the -text token is for the word.
- * Not sent is still only the user's, so it is sky. Sent, declined and left out wait on nothing, so they are neutral. An answer is
- * what needs the user, so it is coral. Kept and adopted are done, so they are sage. A part that may be out of date, or a
- * note that lost its part, needs a check, so they are amber.
+ * Not sent is still only the user's, so it is blue. Sent, declined and left out wait on nothing, so they are neutral. An answer is
+ * what needs the user, so it is amber. Kept and adopted are done, so they are green. A part that may be out of date, or a
+ * note that lost its part, needs a check, so they are yellow.
  */
 export const STATE_TONE: Record<ItemState, { glyph: string; text: string }> = {
   unsent: { glyph: '--yours', text: '--yours-text' },

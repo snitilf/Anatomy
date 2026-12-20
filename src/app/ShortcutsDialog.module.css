@@ -48,7 +48,7 @@
   gap: var(--space-3);
   box-sizing: border-box;
   height: var(--space-12);
-  padding: 0 var(--space-3) 0 var(--space-5);
+  padding: 0 var(--space-3) 0 var(--space-6);
   border-bottom: 1px solid var(--border);
 }
 
@@ -70,7 +70,7 @@
   width: 220px;
   height: var(--control-md);
   padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--card-edge);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-3);
@@ -81,7 +81,7 @@
 
 .filter:focus-within {
   background: var(--raised);
-  border-color: var(--accent);
+  border-color: var(--focus);
   box-shadow: var(--ring);
 }
 
@@ -118,7 +118,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  padding: var(--space-4) var(--space-6) var(--space-6);
   /* Lets the columns answer the width of the dialog, not the window. */
   container-type: inline-size;
 }
@@ -145,13 +145,13 @@
 
 .section {
   break-inside: avoid;
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-8);
 }
 
 /* The pointer hints are whole sentences: across both columns they stay on one line. */
 .wide {
   column-span: all;
-  margin-top: var(--space-5);
+  margin-top: var(--space-8);
 }
 
 .heading {
