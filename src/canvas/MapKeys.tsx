@@ -22,7 +22,7 @@ export function MapKeys({ board, rects, far }: { board: Board; rects: () => Read
   useEffect(() => {
     if (!root) return
     // Which way a Tab that is on its way into the map came from, until the focus it caused has landed.
-    let coming: 'forward' | 'back' | undefined
+    let coming: 'forward' | 'back' | 'rest' | undefined
     const stops = () => [...root.querySelectorAll<HTMLElement>(STOP)].filter((el) => el.tabIndex >= 0)
     const part = (id: string) => root.querySelector<HTMLElement>(`${PART}[data-id="${CSS.escape(id)}"]`)
     const line = (id: string) => root.querySelector<HTMLElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"]`)
@@ -35,7 +35,8 @@ export function MapKeys({ board, rects, far }: { board: Board; rects: () => Read
       if (event.key !== 'Tab' || latest.current.far || event.ctrlKey || event.metaKey || event.altKey) return
       const at = event.target instanceof Element ? event.target.closest<HTMLElement>(STOP) : null
       if (!at || !root.contains(at)) {
-        coming = event.shiftKey ? 'back' : 'forward'
+        // Focus at rest on the map itself, after Escape, goes back to the part it came from. Only when there is none does Tab start the order.
+        coming = event.shiftKey ? 'back' : event.target === root ? 'rest' : 'forward'
         window.setTimeout(() => (coming = undefined), 0)
         return
       }
@@ -72,7 +73,7 @@ export function MapKeys({ board, rects, far }: { board: Board; rects: () => Read
       const from = event.relatedTarget instanceof Element ? event.relatedTarget.closest(STOP) : null
       if (from && root.contains(from)) return
       const list = sequence()
-      const first = coming === 'forward' ? list[0] : list.at(-1)
+      const first = coming === 'back' ? list.at(-1) : coming === 'rest' && at !== stops()[0] ? at : list[0]
       coming = undefined
       if (first && first !== at) first.focus()
     }

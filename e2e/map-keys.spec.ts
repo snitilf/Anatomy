@@ -254,15 +254,19 @@ interface Board {
   relationships: { id: string; from: string; to: string }[]
 }
 
-/** Every stop of the map that Tab reaches, from the map itself, until focus leaves the parts and the lines. */
+/** The part or the line that has focus, as part:id or line:id, or nothing. */
+const stopOf = (page: Page) =>
+  page.evaluate(() => {
+    const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.react-flow__node-card, .react-flow__edge')
+    return el ? `${el.matches('.react-flow__edge') ? 'line' : 'part'}:${el.dataset.id}` : ''
+  })
+
+/** Every stop of the map that Tab reaches from where focus is, until focus leaves the parts and the lines. */
 async function tabStops(page: Page, key: 'Tab' | 'Shift+Tab', max: number) {
   const stops: string[] = []
   for (let i = 0; i < max; i++) {
     await page.keyboard.press(key)
-    const at = await page.evaluate(() => {
-      const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.react-flow__node-card, .react-flow__edge')
-      return el ? `${el.matches('.react-flow__edge') ? 'line' : 'part'}:${el.dataset.id}` : ''
-    })
+    const at = await stopOf(page)
     if (at === '') break
     stops.push(at)
   }
@@ -323,8 +327,14 @@ test.describe('Tab on the map', () => {
       }
       await expect(page.locator('.react-flow')).not.toHaveAttribute('data-far', /.*/)
       const want = await readingOrderOf(page, board)
-      await page.locator('.react-flow').focus()
-      const forward = await tabStops(page, 'Tab', want.length + 2)
+      // Tab into the map from the page lands on the first part, whatever the order of the page is.
+      const forward: string[] = []
+      for (let i = 0; i < 80 && forward.length === 0; i++) {
+        await page.keyboard.press('Tab')
+        const at = await stopOf(page)
+        if (at !== '') forward.push(at)
+      }
+      forward.push(...(await tabStops(page, 'Tab', want.length + 2)))
       expect(forward).toEqual(want)
       // Past the last line, Tab leaves the parts and the lines, for the controls of the map.
       expect(await focusedId(page)).toBe('')
