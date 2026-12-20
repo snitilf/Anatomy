@@ -157,7 +157,7 @@ test.describe('zoom bar', () => {
 })
 
 test.describe('moving and resizing cards', () => {
-  test('a card dropped on another pushes it aside, and one undo puts both back', async ({ page }) => {
+  test('a card dropped on another lands at the nearest free place and moves nothing else, and one undo puts it back', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, SIXTEEN)
     await page.getByRole('button', { name: 'Dismiss' }).first().click()
@@ -177,7 +177,7 @@ test.describe('moving and resizing cards', () => {
       const was = before.find((x) => x.id === b.id)!
       return Math.abs(was.left - b.left) > 1 || Math.abs(was.top - b.top) > 1
     })
-    expect(moved.length).toBeGreaterThanOrEqual(2)
+    expect(moved.map((b) => b.id)).toEqual([spot.id])
 
     await page.keyboard.press('ControlOrMeta+z')
     await settleMap(page)

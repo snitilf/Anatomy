@@ -203,7 +203,7 @@ export async function showSidebar(page: Page) {
 
 /**
  * A card whose middle is not covered by a label or another card, so a press there grabs it.
- * With `move`, also a card that has clear room at the place it is about to be dragged to, so the drop is not pushed aside.
+ * With `move`, also a card that has clear room at the place it is about to be dragged to, so the drop lands where it is let go.
  */
 export async function grabbable(page: Page, move?: { dx: number; dy: number }): Promise<Spot> {
   const spot = await page.evaluate((move) => {
