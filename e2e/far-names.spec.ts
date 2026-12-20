@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { pixel } from './geometry.ts'
-import { nextFrame, open, settleMap, showSidebar, viewport, fitBoard } from './helpers.ts'
+import { nextFrame, open, settleMap, showSidebar, viewport, fitBoard, walkStart } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
@@ -184,10 +184,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
     await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/claude-code-harness.board.json')
     await showSidebar(page)
-    await page
-      .getByRole('button', { name: /Fix a failing test/ })
-      .first()
-      .click()
+    await (await walkStart(page, 'Fix a failing test')).click()
     for (let step = 1; step <= 6; step++) {
       await expect(page.getByText(new RegExp(`^Step ${step} of 6$`))).toBeVisible()
       await settleMap(page, 250, 3000)

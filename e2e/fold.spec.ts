@@ -53,6 +53,8 @@ async function withWalkthroughs(count: number, title = (n: number) => `Walkthrou
 }
 
 interface Frame {
+  /** The time of the animations in this frame, in ms. */
+  at: number
   head: number
   scroll: number[]
   tops: number[]
@@ -73,6 +75,7 @@ function startLog(scope: Locator) {
       const folds = [...root.querySelectorAll<HTMLElement>('[data-state]')]
       const scrollers = [root, ...root.querySelectorAll<HTMLElement>('[data-scroll]')]
       w.__frames.push({
+        at: Number(document.timeline.currentTime),
         head: h?.getBoundingClientRect().bottom ?? NaN,
         scroll: scrollers.map((s) => s.scrollTop),
         tops: rows.map((r) => r.getBoundingClientRect().top),
@@ -95,9 +98,13 @@ async function stopLog(page: Page): Promise<Frame[]> {
 
 const settled = (scope: Locator) => expect(scope.locator('[data-state="opening"], [data-state="closing"]')).toHaveCount(0)
 
-/** The most a row may move between two frames: a share of its whole travel, and a pixel or two for rounding. */
-function allowance(travel: number) {
-  return Math.max(0.4 * travel, 0) + 2
+/**
+ * The most that something may move between two frames: what the motion covers at its fastest in the time between them, and
+ * 2px for rounding. `--ease-out` is steepest at its start (1 / 0.23), and the room takes `--dur-open`, 200ms. A slow machine
+ * draws fewer frames, so the limit follows the time and not the count.
+ */
+function allowance(travel: number, ms: number) {
+  return Math.min(1, ms / 200 / 0.23) * travel + 2
 }
 
 function checkFrames(frames: Frame[], label: string) {
@@ -119,7 +126,8 @@ function checkFrames(frames: Frame[], label: string) {
     const down = steps.some((s) => s > 0.5)
     expect(up && down, `${label}: row ${r} moves both ways`).toBe(false)
     // No jump bigger than the motion allows.
-    for (const s of steps) expect(Math.abs(s), `${label}: row ${r} jumped`).toBeLessThanOrEqual(allowance(travel))
+    for (const [i, s] of steps.entries())
+      expect(Math.abs(s), `${label}: row ${r} jumped`).toBeLessThanOrEqual(allowance(travel, frames[i + 1]!.at - frames[i]!.at))
   }
 }
 
@@ -162,13 +170,13 @@ for (const where of WHERE) {
       await rows.nth(count - 1).click()
       await settled(scope)
       const frames = await stopLog(page)
-      // No frame jumps: the largest step of any fold is under half of the largest height that any fold reached.
+      // No frame jumps: no fold moves faster than the motion allows for the largest height that any fold reached.
       const tallest = Math.max(...frames.flatMap((f) => f.fold))
-      const limit = allowance(tallest)
       const folds = frames[0]!.fold.length
       for (let k = 0; k < folds; k++) {
         const series = frames.map((f) => f.fold[k]!)
-        for (const [i, v] of series.slice(1).entries()) expect(Math.abs(v - series[i]!), `fold ${k} jumped after the turn`).toBeLessThanOrEqual(limit)
+        for (const [i, v] of series.slice(1).entries())
+          expect(Math.abs(v - series[i]!), `fold ${k} jumped after the turn`).toBeLessThanOrEqual(allowance(tallest, frames[i + 1]!.at - frames[i]!.at))
       }
       expect(at, 'the fold had begun to open').toBeGreaterThan(0)
       await expect(rows.nth(count - 1)).toHaveAttribute('aria-expanded', 'false')
