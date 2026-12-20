@@ -55,6 +55,9 @@ export function freePlace(board: Board, rects: Readonly<Record<string, Rect>>, i
     return walls.every((w) => !overlaps(grown, inflate(w.rect, w.gap)))
   }
 
+  // Where it was let go it covers nothing: it stays, in view or not.
+  if (clear(0, 0)) return { x: 0, y: 0 }
+
   const right = mover.x + mover.width
   const bottom = mover.y + mover.height
   const xs = new Set([0])

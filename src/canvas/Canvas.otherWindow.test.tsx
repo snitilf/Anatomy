@@ -8,6 +8,7 @@ import { mergeLayers } from '../layer/merge'
 import type { Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { placeCards } from '../layout/cards'
+import { freeStep } from '../test/boards'
 import { Shellless } from '../test/Shellless'
 import { Canvas } from './Canvas'
 
@@ -92,14 +93,17 @@ const EVERY: [string, (l: Layer) => Partial<Layer>][] = [
   ['everything at once', (l) => ({ ...aNote(l), ...aMark(l), ...aMove(l) })],
 ]
 
-/** A card in hand, 60 px to the right and 40 px down from where it was. */
+/** Where a card in hand is taken: a place where it covers nothing, so a drop leaves it where it was let go. */
+const AWAY = freeStep(board, mine)
+
+/** A card in hand, taken `AWAY` from where it was. */
 function dragging(t: Open) {
   const home = placeCards(board, t.layer())[mine]!
   t.press(mine)
   // The first move only picks the card up.
   t.move(110, 104)
-  t.move(170, 144)
-  const held = { x: home.x + 60, y: home.y + 40 }
+  t.move(110 + AWAY.x, 104 + AWAY.y)
+  const held = { x: home.x + AWAY.x, y: home.y + AWAY.y }
   expect(t.place(mine)).toEqual(held)
   return { home: { x: home.x, y: home.y }, held }
 }
@@ -113,11 +117,12 @@ describe('a card in hand while another window writes', () => {
     t.comesIn(change)
     expect(t.place(mine)).toEqual(held)
     expect(t.moves()).toEqual([])
-    t.move(190, 164)
-    expect(t.place(mine)).toEqual({ x: home.x + 80, y: home.y + 60 })
-    t.release(190, 164)
-    expect(t.moves()).toMatchObject([{ positions: { [mine]: { x: home.x + 80, y: home.y + 60 } } }])
-    expect(t.place(mine)).toEqual({ x: home.x + 80, y: home.y + 60 })
+    t.move(130 + AWAY.x, 124 + AWAY.y)
+    const dropped = { x: home.x + AWAY.x + 20, y: home.y + AWAY.y + 20 }
+    expect(t.place(mine)).toEqual(dropped)
+    t.release(130 + AWAY.x, 124 + AWAY.y)
+    expect(t.moves()).toMatchObject([{ positions: { [mine]: dropped } }])
+    expect(t.place(mine)).toEqual(dropped)
   })
 
   it('is dropped where the user drops it when the other window moved the same card', () => {
@@ -125,7 +130,7 @@ describe('a card in hand while another window writes', () => {
     const { held } = dragging(t)
     t.comesIn(() => ({ positions: { [mine]: FAR } }))
     expect(t.place(mine)).toEqual(held)
-    t.release(170, 144)
+    t.release(110 + AWAY.x, 104 + AWAY.y)
     expect(t.layer().positions[mine]).toEqual(held)
   })
 
@@ -136,7 +141,7 @@ describe('a card in hand while another window writes', () => {
     act(() => void fireEvent.keyDown(document.body, { key: 'Escape' }))
     expect(t.place(mine)).toEqual(home)
     expect(t.place(theirs)).toEqual(FAR)
-    t.release(170, 144)
+    t.release(110 + AWAY.x, 104 + AWAY.y)
     expect(t.place(theirs)).toEqual(FAR)
     expect(t.moves()).toEqual([])
   })
@@ -147,7 +152,7 @@ describe('a card in hand while another window writes', () => {
     t.comesIn(() => ({ positions: { [mine]: FAR } }))
     act(() => void fireEvent.keyDown(document.body, { key: 'Escape' }))
     expect(t.place(mine)).toEqual(FAR)
-    t.release(170, 144)
+    t.release(110 + AWAY.x, 104 + AWAY.y)
     expect(t.layer().positions[mine]).toEqual(FAR)
   })
 })

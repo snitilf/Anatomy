@@ -21,6 +21,7 @@ import {
   zoomAround,
   viewportFor,
   viewportShowing,
+  visibleBox,
   zoomLimits,
 } from './camera'
 import { FAR_ENTER, FAR_EXIT } from './far'
@@ -290,6 +291,13 @@ describe('stepZoom', () => {
     expect(stepZoom(0.5, -1, limits)).toBe(0.4)
     expect(stepZoom(0.4, -1, limits)).toBe(0.4)
     expect(stepZoom(2, 1, limits)).toBe(2)
+  })
+})
+
+describe('visibleBox', () => {
+  it('is the free area of the map in board units, a few pixels in from its edges', () => {
+    const box = visibleBox({ x: -200, y: -100, zoom: 2 }, { width: 1000, height: 800, top: 40, bottom: 60, right: 300 })
+    expect(box).toEqual({ x: 104, y: 74, width: 342, height: 342 })
   })
 })
 

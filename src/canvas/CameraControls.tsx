@@ -423,6 +423,8 @@ export function WheelZoom() {
       if ((event.target as Element | null)?.closest('.nowheel')) return
       event.preventDefault()
       event.stopImmediatePropagation()
+      // The view does not move under a group in hand.
+      if (map.closest('[data-carrying]')) return
       if (swipes(event) || (!event.ctrlKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
         swiped = event.timeStamp
         const at: Viewport = flow.getViewport()

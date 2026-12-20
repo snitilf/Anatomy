@@ -1,4 +1,7 @@
 import { board, type Board } from '../board/schema'
+import { placeCards } from '../layout/cards'
+import { freePlace } from '../layout/freePlace'
+import type { Point, Rect } from '../layout/geometry'
 
 /** Every board file the tests lay out: the examples, the browser test fixtures, and the routing fixtures. */
 export const boardSources = {
@@ -83,3 +86,20 @@ export function parsedBoard({ id = 'test-board', goal = 'A board for a test.', g
 
 /** The number of generated boards the layout and routing tests run on. */
 export const GENERATED_BOARDS = 150
+
+/** A step from where a part sits, in one of the four directions, at which a drop of it covers nothing and stays where it was let go. */
+export function freeStep(b: Board, id: string, distance = 1600): Point {
+  const rects = placeCards(b, { positions: {}, sizes: {} })
+  const home = rects[id] as Rect
+  for (const step of [
+    { x: 0, y: -distance },
+    { x: -distance, y: 0 },
+    { x: distance, y: 0 },
+    { x: 0, y: distance },
+  ]) {
+    const there = { ...rects, [id]: { ...home, x: home.x + step.x, y: home.y + step.y } }
+    const free = freePlace(b, there, [id])
+    if (free.x === 0 && free.y === 0) return step
+  }
+  throw new Error('no free step for ' + id)
+}

@@ -1,4 +1,5 @@
 import { placeCards } from '../layout/cards'
+import { overlaps } from '../layout/geometry'
 import { act, fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
@@ -6,6 +7,7 @@ import { AppStoreContext } from '../app/store'
 import { initialState, reducer, type Action } from '../app/state'
 import { refundBoard } from '../layer/testBoards'
 import { Canvas } from './Canvas'
+import { freeStep } from '../test/boards'
 import { Shellless } from '../test/Shellless'
 
 const ID = refundBoard().components[0]!.id
@@ -48,15 +50,36 @@ describe('dragging a card', () => {
     const t = setup()
     const start = t.node().style.transform
     act(() => t.press())
-    for (let i = 1; i <= 12; i++) act(() => t.move(100 + i * 10, 100 + i * 4))
+    // Where the card covers nothing, so the drop leaves it where it was let go.
+    const away = freeStep(t.state.board!, ID)
+    act(() => t.move(110, 104))
+    for (let i = 1; i <= 12; i++) act(() => t.move(110 + (away.x * i) / 12, 104 + (away.y * i) / 12))
     expect(t.node().style.transform).not.toBe(start)
     expect(t.moves()).toHaveLength(0)
-    act(() => t.release(220, 148))
+    act(() => t.release(110 + away.x, 104 + away.y))
     expect(t.moves()).toHaveLength(1)
     const [move] = t.moves()
     const home = placeCards(t.state.board!, t.state.layer!)[ID]!
     // The first move only picks the card up, so the card travels from the second pointer position on.
-    expect(move).toEqual({ type: 'cardsMoved', positions: { [ID]: { x: home.x + 110, y: home.y + 44 } } })
+    expect(move).toEqual({ type: 'cardsMoved', positions: { [ID]: { x: home.x + away.x, y: home.y + away.y } } })
+  })
+
+  it('saves a card dropped on another at the nearest place where it covers nothing, and moves nothing else', () => {
+    const t = setup()
+    const rects = placeCards(t.state.board!, t.state.layer!)
+    const other = t.state.board!.components.find((c) => c.id !== ID)!.id
+    const [from, onto] = [rects[ID]!, rects[other]!]
+    act(() => t.press())
+    act(() => t.move(110, 104))
+    act(() => t.move(110 + onto.x - from.x, 104 + onto.y - from.y))
+    act(() => t.release(110 + onto.x - from.x, 104 + onto.y - from.y))
+    const [move] = t.moves()
+    const positions = (move as { positions: Record<string, { x: number; y: number }> }).positions
+    expect(Object.keys(positions)).toEqual([ID])
+    expect(positions[ID]).not.toEqual({ x: onto.x, y: onto.y })
+    for (const [id, r] of Object.entries(rects)) {
+      if (id !== ID) expect(overlaps({ ...from, ...positions[ID]! }, r), 'covers ' + id).toBe(false)
+    }
   })
 
   it('puts the card back when Escape is pressed, and changes nothing else', () => {

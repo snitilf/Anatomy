@@ -86,7 +86,14 @@
   z-index: 1200 !important;
 }
 
-/* Cards a drop pushed aside glide to their new place. Nothing else on the map animates its position. */
+/* A group in hand: the hand closes everywhere, and nothing under it is selected by the drag. */
+.canvas[data-carrying],
+.canvas[data-carrying] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Cards and groups a drop moved glide to their place. Nothing else on the map animates its position. */
 .canvas :global(.react-flow__node.pushed) {
   transition: transform var(--dur-open) var(--ease-out);
 }

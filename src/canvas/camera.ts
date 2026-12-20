@@ -369,6 +369,18 @@ export function boxInView(viewport: Viewport, map: Size & { top: number; bottom?
   return left >= -0.5 && right <= freeWidth(map) + 0.5 && top >= map.top - 0.5 && bottom <= freeBottom(map) + 0.5
 }
 
+/** The part of the board that shows in the free area of the map, in board units, a few pixels in from its edges. */
+export function visibleBox(viewport: Viewport, map: Size & { top: number; bottom?: number; right?: number }): Rect {
+  const { x, y, zoom } = viewport
+  const edge = DROP_ROOM / 2
+  return {
+    x: (edge - x) / zoom,
+    y: (map.top + edge - y) / zoom,
+    width: (freeWidth(map) - 2 * edge) / zoom,
+    height: (freeBottom(map) - map.top - 2 * edge) / zoom,
+  }
+}
+
 /** The viewport after zooming to a level around a point of the map, such as its middle or the pointer. */
 export function zoomAround(viewport: Viewport, zoom: number, point: { x: number; y: number }): Viewport {
   const ratio = zoom / viewport.zoom

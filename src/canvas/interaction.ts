@@ -27,9 +27,9 @@ export type Work =
   /** The full build runs in slices, one per frame. */
   | { readonly mode: 'solving' }
 
-/** A card in hand. After Escape it stays `cancelled` until the pointer is released, and moves are ignored. */
+/** The cards in hand: one card, or every card of a group. After Escape they stay `cancelled` until the pointer is released, and moves are ignored. */
 export interface Held {
-  readonly id: string
+  readonly ids: readonly string[]
   readonly kind: 'drag' | 'resize'
   readonly cancelled: boolean
   /** The work as it was at pickup. Escape puts it back. */
@@ -44,7 +44,7 @@ export interface Interaction {
 }
 
 export type Event =
-  | { readonly type: 'pickUp'; readonly id: string; readonly kind: Held['kind'] }
+  | { readonly type: 'pickUp'; readonly ids: readonly string[]; readonly kind: Held['kind'] }
   | { readonly type: 'move' }
   | { readonly type: 'release' }
   | { readonly type: 'keyMove'; readonly id: string }
@@ -66,8 +66,8 @@ export const phaseOf = (s: Interaction): 'idle' | 'holding' | 'settling' | 'solv
 /** Something is in motion or unsaved. */
 export const isBusy = (s: Interaction): boolean => isHolding(s) || s.work.mode !== 'idle'
 
-/** The card the map draws as held. */
-export const heldId = (s: Interaction): string | undefined => (s.held && !s.held.cancelled ? s.held.id : undefined)
+/** The cards the map draws as held. */
+export const heldIds = (s: Interaction): readonly string[] | undefined => (s.held && !s.held.cancelled ? s.held.ids : undefined)
 
 /** Keyboard moves that wait to be saved. */
 export const pendingMoves = (s: Interaction): readonly string[] => (s.work.mode === 'settling' ? s.work.moves : [])
@@ -81,7 +81,7 @@ export function next(s: Interaction, event: Event): Interaction {
   switch (event.type) {
     case 'pickUp': {
       const work = s.work.mode === 'solving' ? settlingNow(s.work) : s.work
-      return { ...s, work, held: { id: event.id, kind: event.kind, cancelled: false, resume: work } }
+      return { ...s, work, held: { ids: event.ids, kind: event.kind, cancelled: false, resume: work } }
     }
     case 'move':
       return s.held?.cancelled ? s : { ...s, work: settlingNow(s.work) }
@@ -93,8 +93,8 @@ export function next(s: Interaction, event: Event): Interaction {
       const { held } = s
       if (!held) return s
       const { work } = s
-      const forgotten = !held.cancelled && held.kind === 'drag' && work.mode === 'settling' && work.moves.includes(held.id)
-      return { ...s, work: forgotten ? { ...work, moves: work.moves.filter((id) => id !== held.id) } : work, held: undefined }
+      const forgotten = !held.cancelled && held.kind === 'drag' && work.mode === 'settling' && work.moves.some((id) => held.ids.includes(id))
+      return { ...s, work: forgotten ? { ...work, moves: work.moves.filter((id) => !held.ids.includes(id)) } : work, held: undefined }
     }
     case 'settleDue':
       return s.work.mode === 'settling' && !isHolding(s) ? { ...s, work: { mode: 'solving' } } : s

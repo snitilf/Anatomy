@@ -23,7 +23,9 @@ import { useUi, useUiApi } from '../app/ui'
 import { editsText } from '../commands/keys'
 import { CARD_MAX, CARD_MIN, groupAreas, placeCards, snap, type CardPlacement } from '../layout/cards'
 import type { Point, Rect, Size } from '../layout/geometry'
+import { freePlace } from '../layout/freePlace'
 import { settleMoves } from '../layout/groups'
+import { LANE } from '../layout/groupArea'
 import { newId } from '../layer/edits'
 import type { Board } from '../board/schema'
 import type { Mark } from '../layer/model'
@@ -32,7 +34,7 @@ import { markBounds, type Scene } from '../whiteboard/geometry'
 import { InkLayer } from '../whiteboard/InkLayer'
 import { Toolbar } from '../whiteboard/Toolbar'
 import { isDrawing, mapProps, ONE_USE_TOOLS } from '../whiteboard/tools'
-import { heldId as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLines, type Event, type Interaction } from './interaction'
+import { heldIds as heldOf, IDLE, isBusy, isHolding, next, pendingMoves, reusesLines, type Event, type Interaction } from './interaction'
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, GraphCache, moveCard, type Geometry } from './buildGraph'
 import {
@@ -58,6 +60,7 @@ import {
   toastPlace,
   union,
   viewportShowing,
+  visibleBox,
   zoomAround,
   zoomLimits,
   type Limits,
@@ -84,6 +87,7 @@ import { MapHint } from './MapHint'
 import { RelationshipEdge } from './RelationshipEdge'
 import { inView, SNAP_PX, SnapTargets } from './snap'
 import { SnapGuides, type GuideLines } from './SnapGuides'
+import { useGroupDrag } from './useGroupDrag'
 import { partRules, stepBackRules } from './emphasis'
 import { ZoomBar } from './ZoomBar'
 import { partStates, type ItemState } from '../status/state'
@@ -142,39 +146,37 @@ function movedOnly(view: View, rects: Record<string, Rect>): boolean {
 }
 
 /**
- * A resize or a drop that pushes other cards aside lands on the cheap path of a drag: the lines of every card that
+ * A resize, or a drop that moves cards, lands on the cheap path of a drag: the lines of every card that
  * changed are hidden, and the full build, which keeps the lines nothing touched, follows after the next paint.
  */
 function settling(view: View, base: CardPlacement | undefined, rects: Record<string, Rect>): View {
-  let geometry = view.geometry
-  for (const [id, rect] of Object.entries(rects)) {
+  const moved = Object.entries(rects).flatMap(([id, rect]) => {
     const was = view.rects[id]
-    if (was && was.x === rect.x && was.y === rect.y && was.width === rect.width && was.height === rect.height) continue
-    geometry = moveCard(view.board, geometry, rects, id)
-  }
+    return was && was.x === rect.x && was.y === rect.y && was.width === rect.width && was.height === rect.height ? [] : [id]
+  })
+  const geometry = moved.length > 0 ? moveCard(view.board, view.geometry, rects, moved) : view.geometry
   return { ...view, base, rects, geometry, interaction: next(view.interaction, { type: 'external', change: 'moved' }) }
 }
 
 /**
- * The cards where another window put them, with what the user is moving here where it is: the card in hand, and cards that the
+ * The cards where another window put them, with what the user is moving here where it is: the cards in hand, and cards that the
  * arrow keys moved and that are not saved yet.
  */
 function keepMoving(view: View, rects: Record<string, Rect>): Record<string, Rect> {
-  const held = heldOf(view.interaction)
   const out = { ...rects }
-  for (const id of held === undefined ? pendingMoves(view.interaction) : [held, ...pendingMoves(view.interaction)]) {
+  for (const id of [...(heldOf(view.interaction) ?? []), ...pendingMoves(view.interaction)]) {
     const here = view.rects[id]
     if (here && out[id]) out[id] = here
   }
   return out
 }
 
-/** The map with the card in hand back where it was, or where another window put it meanwhile. */
-function putBack(view: View, { id, before }: Hold): View {
+/** The map with the cards in hand back where they were, or where another window put it meanwhile. */
+function putBack(view: View, { ids, before }: Hold): View {
   const interaction = next(view.interaction, { type: 'escape' })
   if (view.base === before.base) return { ...view, rects: before.rects, geometry: before.geometry, interaction }
-  const home = before.rects[id]
-  const was = { ...view, interaction, rects: home ? { ...view.rects, [id]: home } : view.rects }
+  const home = ids.flatMap((id) => (before.rects[id] ? [[id, before.rects[id]] as const] : []))
+  const was = { ...view, interaction, rects: { ...view.rects, ...Object.fromEntries(home) } }
   return fullView(view.board, view.base, keepMoving(was, placeAll(view.board, view.base)), view.geometry, interaction)
 }
 
@@ -232,10 +234,12 @@ function afterPaint(run: () => void): () => void {
   }
 }
 
-/** A card in hand: moved by a drag, or resized from its corner. */
+/** A card in hand, moved by a drag or resized from its corner, or every card of a group in hand. */
 interface Hold {
-  id: string
+  ids: readonly string[]
   kind: 'drag' | 'resize'
+  /** The group in hand, when its cards are. */
+  group?: string
   /** The map as it was when the card was picked up. Escape puts it back. */
   before: View
   /** Set synchronously by Escape. The pointer may still be down, and its moves are ignored until the release. */
@@ -252,6 +256,35 @@ interface Hold {
  */
 function pushAside(view: View, ids: readonly string[]): Record<string, Point> {
   return settleMoves(view.board, view.rects, ids)
+}
+
+/**
+ * Where cards that were let go come to rest: each by the same step, to the nearest place where they cover nothing, with a
+ * place in view before a nearer one out of it. `rects` holds every card, those in hand where they were let go.
+ */
+function landing(
+  view: View,
+  rects: Readonly<Record<string, Rect>>,
+  ids: readonly string[],
+  viewport: Viewport,
+  map: ReturnType<CameraApi['size']>,
+): Record<string, Point> {
+  const step = freePlace(view.board, rects, ids, visibleBox(viewport, map))
+  return Object.fromEntries(ids.map((id) => [id, { x: Math.round((rects[id] as Rect).x + step.x), y: Math.round((rects[id] as Rect).y + step.y) }]))
+}
+
+/** The map with the cards of a group in hand moved by the same amount from where they were picked up. Its area follows exactly. */
+function carried(view: View, { ids, group, before }: Hold, dx: number, dy: number): View {
+  if (view.interaction.held?.cancelled) return view
+  const rects = { ...view.rects }
+  for (const id of ids) {
+    const home = before.rects[id] as Rect
+    rects[id] = { ...home, x: home.x + dx, y: home.y + dy }
+  }
+  const area = before.geometry.groups.find((g) => g.id === group)
+  const moved = moveCard(view.board, view.geometry, rects, ids)
+  const geometry = area ? { ...moved, groups: moved.groups.map((g) => (g.id === group ? { ...g, x: area.x + dx, y: area.y + dy } : g)) } : moved
+  return { ...view, rects, geometry, interaction: next(view.interaction, { type: 'move' }) }
 }
 
 const clampTo = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
@@ -1080,21 +1113,25 @@ export function Canvas() {
     )
   }, [interaction, solving])
 
-  // Escape while a card is held puts it back and leaves the selection and focus alone.
+  /** Puts the cards in hand back where they were. The pointer may still be down: its moves are ignored until the release. */
+  const cancelHold = useCallback(() => {
+    const held = hold.current
+    if (!held || held.cancelled) return
+    held.cancelled = true
+    guides.current?.hide()
+    setView((v) => (v && isHolding(v.interaction) ? putBack(v, held) : v))
+  }, [])
+  // Escape while cards are held puts them back and leaves the selection and focus alone.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const held = hold.current
-      if (event.key !== 'Escape' || !held) return
+      if (event.key !== 'Escape' || !hold.current) return
       event.stopPropagation()
       event.preventDefault()
-      if (held.cancelled) return
-      held.cancelled = true
-      guides.current?.hide()
-      setView((v) => (v && isHolding(v.interaction) ? putBack(v, held) : v))
+      cancelHold()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  }, [cancelHold])
 
   // A keyboard move that has not been saved yet is saved when the map goes away.
   useEffect(
@@ -1108,23 +1145,31 @@ export function Canvas() {
     if (step && chosenTool !== 'select') uiApi.setTool('select')
   }, [step, chosenTool, uiApi])
 
-  /** Picks a card up: remembers the map for Escape, and the other cards in view for the guides. */
+  /** Picks cards up: remembers the map for Escape, and the other cards in view for the guides. */
   const pickUp = useCallback(
-    (id: string, kind: Hold['kind']) => {
+    (ids: readonly string[], kind: Hold['kind'], group?: string) => {
       const before = viewRef.current
       if (!before) return
       const flow = flowRef.current
       const viewport = flow?.getViewport() ?? { x: 0, y: 0, zoom: 1 }
       const size = camera.size()
-      const others = Object.entries(before.rects).flatMap(([other, r]) => (other === id ? [] : [r]))
-      hold.current = { id, kind, before, cancelled: false, targets: new SnapTargets(inView(others, viewport, size)), reach: SNAP_PX / viewport.zoom }
+      const others = Object.entries(before.rects).flatMap(([other, r]) => (ids.includes(other) ? [] : [r]))
+      hold.current = {
+        ids,
+        kind,
+        before,
+        cancelled: false,
+        targets: new SnapTargets(inView(others, viewport, size)),
+        reach: SNAP_PX / viewport.zoom,
+        ...(group ? { group } : {}),
+      }
       if (hoverStyle.current) hoverStyle.current.textContent = ''
-      setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', id, kind }) } : v))
+      setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', ids, kind }) } : v))
     },
     [camera],
   )
 
-  /** Lets go of the card in hand. Returns the hold, unless Escape cancelled it. */
+  /** Lets go of the cards in hand. Returns the hold, unless Escape cancelled it. */
   const letGo = useCallback((): Hold | undefined => {
     const held = hold.current
     hold.current = undefined
@@ -1135,7 +1180,7 @@ export function Canvas() {
 
   // A card that went while it was in hand, such as a part that another window deleted, is in no hand any more.
   useLayoutEffect(() => {
-    if (shown && hold.current && !shown.rects[hold.current.id]) letGo()
+    if (shown && hold.current && !hold.current.ids.every((id) => shown.rects[id])) letGo()
   }, [shown, letGo])
 
   const onNodesChange = useCallback(
@@ -1163,10 +1208,10 @@ export function Canvas() {
         } else if (change.type === 'dimensions' && change.resizing !== undefined && change.dimensions) {
           const { id } = change
           if (change.resizing) {
-            if (!hold.current) pickUp(id, 'resize')
+            if (!hold.current) pickUp([id], 'resize')
             const held = hold.current
             const rect = viewRef.current?.rects[id]
-            if (!held || held.cancelled || held.id !== id || !rect) continue
+            if (!held || held.cancelled || !held.ids.includes(id) || !rect) continue
             const raw = {
               width: clampTo(change.dimensions.width, CARD_MIN.width, CARD_MAX.width),
               height: clampTo(change.dimensions.height, CARD_MIN.height, CARD_MAX.height),
@@ -1201,7 +1246,7 @@ export function Canvas() {
     [dispatch, pickUp, letGo, showPushed],
   )
 
-  const onDragStart = useCallback((_: unknown, node: { id: string }) => pickUp(node.id, 'drag'), [pickUp])
+  const onDragStart = useCallback((_: unknown, node: { id: string }) => pickUp([node.id], 'drag'), [pickUp])
 
   /**
    * A press that moved a little is a click to the reader, but React Flow already took it for a drag and drops the click.
@@ -1226,14 +1271,16 @@ export function Canvas() {
       const current = viewRef.current
       // React Flow's own position has no snapping, so the drop is read from the map.
       const rect = current?.rects[node.id]
-      if (!held || !current || !rect) return
-      const aside = pushAside(current, [node.id])
-      dispatch({ type: 'cardsMoved', positions: { ...aside, [node.id]: { x: rect.x, y: rect.y } } })
-      showPushed(Object.keys(aside))
-      // The card is not held back while it moves. After the drop, a card that landed out of sight is brought back.
       const flow = flowRef.current
-      const next = flow ? viewportShowing(flow.getViewport(), camera.size(), rect) : undefined
-      if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS, rect)
+      if (!held || !current || !rect) return
+      // Only the card in hand moves, to the nearest place where it covers nothing. It glides there from where it was let go.
+      const at = landing(current, current.rects, [node.id], flow?.getViewport() ?? { x: 0, y: 0, zoom: 1 }, camera.size())[node.id] as Point
+      dispatch({ type: 'cardsMoved', positions: { [node.id]: at } })
+      if (at.x !== rect.x || at.y !== rect.y) showPushed([node.id])
+      // The card is not held back while it moves. After the drop, a card that landed out of sight is brought back.
+      const landed = { ...rect, ...at }
+      const next = flow ? viewportShowing(flow.getViewport(), camera.size(), landed) : undefined
+      if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS, landed)
     },
     [dispatch, letGo, showPushed, camera, openIfClicked],
   )
@@ -1258,6 +1305,56 @@ export function Canvas() {
     },
     [dispatch, pickGroup, uiApi],
   )
+
+  /** A group is dragged by its name, or by its block in the far view. A drop makes one undo step, like a card's. */
+  const groupMovable = activeTool === 'select' && !step
+  useGroupDrag(mapBox, {
+    enabled: groupMovable,
+    far: () => farRef.current,
+    zoom: () => flowRef.current?.getViewport().zoom ?? 1,
+    begin: (group) => {
+      const current = viewRef.current
+      if (!current || hold.current) return false
+      const ids = current.board.components.filter((c) => c.group === group && current.rects[c.id]).map((c) => c.id)
+      if (ids.length === 0) return false
+      pickUp(ids, 'drag', group)
+      return true
+    },
+    live: () => hold.current?.group !== undefined && !hold.current.cancelled,
+    move: (dx, dy) => {
+      const held = hold.current
+      if (held?.group !== undefined && !held.cancelled) setView((v) => (v ? carried(v, held, dx, dy) : v))
+    },
+    end: (dx, dy, dropped) => {
+      if (!dropped) cancelHold()
+      const held = letGo()
+      const current = viewRef.current
+      if (!held || !current) return
+      // The group lands on whole lanes, so its area keeps off the lanes, then steps to a place where it covers nothing.
+      const lanes = (d: number) => Math.round(d / LANE) * LANE
+      const rects = { ...current.rects }
+      for (const id of held.ids) {
+        const home = held.before.rects[id] as Rect
+        rects[id] = { ...home, x: home.x + lanes(dx), y: home.y + lanes(dy) }
+      }
+      const flow = flowRef.current
+      const positions = landing(current, rects, held.ids, flow?.getViewport() ?? { x: 0, y: 0, zoom: 1 }, camera.size())
+      const homeOf = (id: string) => held.before.rects[id] as Rect
+      const stepOf = (id: string) => ({ x: (positions[id]?.x ?? 0) - homeOf(id).x, y: (positions[id]?.y ?? 0) - homeOf(id).y })
+      const first = held.ids[0] as string
+      if (held.ids.every((id) => stepOf(id).x === 0 && stepOf(id).y === 0)) {
+        // Back where it started: the cards glide home and nothing is saved.
+        const back = Object.fromEntries(held.ids.map((id) => [id, homeOf(id)]))
+        setView((v) => (v ? settling(v, v.base, { ...v.rects, ...back }) : v))
+      } else dispatch({ type: 'cardsMoved', positions })
+      showPushed(held.ids)
+      const was = held.before.geometry.groups.find((g) => g.id === held.group)
+      if (!flow || !was) return
+      const area = { ...was, x: was.x + stepOf(first).x, y: was.y + stepOf(first).y }
+      const view = viewportShowing(flow.getViewport(), camera.size(), area)
+      if (view) camera.move(view, prefersStillness() ? 0 : DROP_PAN_MS, area)
+    },
+  })
 
   // The card under the pointer brings its own lines forward and lets the rest step back. One style rule, no render.
   const onNodeMouseEnter = useCallback((_: unknown, node: { id: string }) => {
@@ -1340,6 +1437,7 @@ export function Canvas() {
         pressedAt.current = { x: e.clientX, y: e.clientY }
       }}
       data-tool={activeTool}
+      data-group-drag={groupMovable || undefined}
       data-hover-scope=""
     >
       <style ref={hoverStyle} />

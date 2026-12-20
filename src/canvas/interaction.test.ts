@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { IDLE, KEY_SETTLE_MS, heldId, isBusy, next, pendingMoves, phaseOf, reusesLines, type Event, type Interaction } from './interaction'
+import { IDLE, KEY_SETTLE_MS, heldIds, isBusy, next, pendingMoves, phaseOf, reusesLines, type Event, type Interaction } from './interaction'
 
 const run = (events: readonly Event[], from: Interaction = IDLE): Interaction => events.reduce(next, from)
-const pick = (id = 'a', kind: 'drag' | 'resize' = 'drag'): Event => ({ type: 'pickUp', id, kind })
+const pick = (id = 'a', kind: 'drag' | 'resize' = 'drag'): Event => ({ type: 'pickUp', ids: [id], kind })
 const key = (id: string): Event => ({ type: 'keyMove', id })
 
 describe('the interaction machine', () => {
@@ -15,14 +15,21 @@ describe('the interaction machine', () => {
     for (const kind of ['drag', 'resize'] as const) {
       const held = run([pick('a', kind)])
       expect(phaseOf(held)).toBe('holding')
-      expect(heldId(held)).toBe('a')
+      expect(heldIds(held)).toEqual(['a'])
       const moved = next(held, { type: 'move' })
       expect(phaseOf(moved)).toBe('holding')
       const dropped = next(moved, { type: 'release' })
       expect(phaseOf(dropped)).toBe('settling')
       expect(dropped.work).toEqual({ mode: 'settling', wait: 0, moves: [] })
-      expect(heldId(dropped)).toBeUndefined()
+      expect(heldIds(dropped)).toBeUndefined()
     }
+  })
+
+  it('holds every card of a group as one hand, and Escape lets all of them go', () => {
+    const held = run([{ type: 'pickUp', ids: ['a', 'b', 'c'], kind: 'drag' }])
+    expect(heldIds(held)).toEqual(['a', 'b', 'c'])
+    expect(heldIds(next(held, { type: 'escape' }))).toBeUndefined()
+    expect(heldIds(next(held, { type: 'release' }))).toBeUndefined()
   })
 
   it('goes back to idle on release when the card never moved', () => {
@@ -98,7 +105,7 @@ describe('the interaction machine', () => {
     it('puts the work back as it was at pickup, and ignores the pointer until release', () => {
       const cancelled = run([pick(), { type: 'move' }, { type: 'escape' }])
       expect(phaseOf(cancelled)).toBe('idle')
-      expect(heldId(cancelled)).toBeUndefined()
+      expect(heldIds(cancelled)).toBeUndefined()
       expect(next(cancelled, { type: 'move' })).toBe(cancelled)
       expect(run([{ type: 'release' }], cancelled)).toEqual(IDLE)
     })
@@ -204,7 +211,7 @@ describe('the interaction machine', () => {
       const rebuilt = run([key('a'), pick('b'), { type: 'fontsLoaded' }, { type: 'rebuilt' }])
       expect(rebuilt.work).toEqual({ mode: 'idle' })
       expect(rebuilt.stale).toBe(false)
-      expect(heldId(rebuilt)).toBe('b')
+      expect(heldIds(rebuilt)).toEqual(['b'])
     })
   })
 
