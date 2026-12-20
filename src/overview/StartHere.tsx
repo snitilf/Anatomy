@@ -34,14 +34,7 @@ export function StartHere({ board, onPlay, limit, large = false }: StartHereProp
     const open = openId === entry.id
     return (
       <li key={entry.id} className={clsx(styles.walk, open && rowStyles.open, open && styles.on, large && styles.large)}>
-        <button
-          type="button"
-          className={clsx(rowStyles.row, styles.name)}
-          data-row={entry.key}
-          aria-label={`Walkthrough ${entry.title}, ${entry.meta}`}
-          aria-expanded={open}
-          onClick={() => pick(entry)}
-        >
+        <button type="button" className={clsx(rowStyles.row, styles.name)} data-row={entry.key} aria-expanded={open} onClick={() => pick(entry)}>
           <span className={styles.title}>{entry.title}</span>
           <span className={rowStyles.meta}>{entry.meta}</span>
         </button>

@@ -291,7 +291,8 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   useEffect(() => {
     if (!isRecent) return
     const still = prefersStillness()
-    const raf = requestAnimationFrame(() => {
+    let live = true
+    const scrollToNote = () => {
       const scroller = scrollRef?.current
       const item = itemRef.current
       if (!scroller || !item) return
@@ -311,8 +312,22 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
           behavior: still ? 'instant' : 'smooth',
         })
       }
+    }
+    const raf = requestAnimationFrame(() => {
+      const scroller = scrollRef?.current
+      if (!scroller) return
+      // A fold above the note that is still moving would carry the note past where it was aimed: wait for it.
+      const moving = (scroller.getAnimations?.({ subtree: true }) ?? []).filter((a) => {
+        const el = a.effect instanceof KeyframeEffect ? a.effect.target : null
+        return el instanceof HTMLElement && (el.hasAttribute('data-state') || el.parentElement?.hasAttribute('data-state'))
+      })
+      if (moving.length === 0) scrollToNote()
+      else void Promise.allSettled(moving.map((a) => a.finished)).then(() => live && scrollToNote())
     })
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      live = false
+      cancelAnimationFrame(raf)
+    }
   }, [isRecent, scrollRef])
 
   return (

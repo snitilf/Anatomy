@@ -1,5 +1,4 @@
 import { Command as Cmdk } from 'cmdk'
-import { clsx } from 'clsx'
 import { Check } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { focusInstead } from '../app/drawerFocus'
@@ -20,7 +19,7 @@ function Row({ command, ctx, onRun, inContext = false }: { command: Command; ctx
   const checked = command.checked?.(ctx) ?? false
   return (
     <Cmdk.Item
-      className={clsx(rows.row, rows.nav)}
+      className={`${rows.row} ${rows.nav}`}
       value={command.id}
       keywords={[command.label, command.contextLabel ?? '', command.meta ?? '', ...(command.keywords ?? [])]}
       disabled={!isEnabled(command, ctx)}

@@ -226,7 +226,7 @@
   display: none;
 }
 
-.pills .pill {
+.sectionRow .pill {
   flex: none;
   width: auto;
   color: var(--place-ink);
