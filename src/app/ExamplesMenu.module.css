@@ -6,11 +6,6 @@
   list-style: none;
 }
 
-.item {
-  display: flex;
-  align-items: center;
-}
-
 .itemTitle {
   flex: 1;
   min-width: 0;

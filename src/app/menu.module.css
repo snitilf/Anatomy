@@ -7,7 +7,7 @@
 .popup {
   box-sizing: border-box;
   display: grid;
-  gap: 1px;
+  gap: 0;
   min-width: 180px;
   max-width: calc(100vw - 16px);
   padding: var(--space-1);
@@ -21,36 +21,4 @@
 .popup:focus-visible {
   outline: none;
   box-shadow: var(--shadow-float);
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--row-md);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  outline: none;
-  cursor: default;
-  user-select: none;
-}
-
-.item[data-highlighted] {
-  background: var(--accent-tint);
-}
-
-.icon {
-  flex: none;
-  color: var(--fg-2);
-}
-
-.itemText {
-  flex: 1;
-  min-width: 0;
-}
-
-.item .keys {
-  flex: none;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
 }

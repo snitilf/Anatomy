@@ -1,9 +1,9 @@
 import { clsx } from 'clsx'
 import { ChevronRight, type LucideIcon } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
+import { Excerpt, Fold } from '../app/Fold'
 import { ITEM_LABEL } from '../app/labels'
-import rows from '../app/rows.module.css'
 import { SourceNote } from '../app/SourceNote'
 import type { BoardItem, Source } from '../board/schema'
 import { Markdown } from '../text/markdown'
@@ -44,8 +44,8 @@ export function Prop({ label, children }: { label: string; children: ReactNode }
 }
 
 /**
- * A collapsible section of the panel: 13/20 semibold heading starting on edge A, count in --fg-3,
- * trailing 12px chevron shown on hover/focus (always on touch), and optional trailing action button.
+ * A collapsible section of the panel: the heading is a disclosure (13/20 semibold, count in the quiet color, a chevron that
+ * turns), the body a Fold, and an optional action button beside the heading.
  */
 export function Group({
   name,
@@ -74,7 +74,7 @@ export function Group({
       <div className={styles.groupBar}>
         {/* The heading is named by its title alone; the count stays in the toggle's name, where it is read with the state. */}
         <h3 className={styles.groupHead} aria-labelledby={titleId}>
-          <button type="button" className={clsx(rows.row, rows.sm, styles.groupToggle)} aria-expanded={open} onClick={toggle}>
+          <button type="button" className={styles.groupToggle} aria-expanded={open} onClick={toggle}>
             <span id={titleId} className={styles.groupTitle}>
               {title}
             </span>
@@ -84,7 +84,9 @@ export function Group({
         </h3>
         {action && <div className={styles.groupAction}>{action}</div>}
       </div>
-      {open && <div className={styles.groupBody}>{children}</div>}
+      <Fold open={open}>
+        <div className={styles.groupBody}>{children}</div>
+      </Fold>
     </section>
   )
 }
@@ -135,8 +137,10 @@ export function SourceLine({ source, className }: { source: Source; className?: 
   return <SourceNote kind={source.kind} className={clsx(styles.source, className)} />
 }
 
-/** Measure direct blocks of a Markdown container, expanding lists into individual items so a cut never splits an item. */
-function measureBlocks(container: HTMLElement): { totalHeight: number; blocks: CutBlock[]; lineHeight: number } {
+/** The px of the explanation to keep when it is cut: between blocks, so a cut never splits a list item. Null for no cut. */
+function measureExplanation(body: HTMLElement): number | null {
+  const container = body.firstElementChild
+  if (!(container instanceof HTMLElement)) return null
   const origin = container.getBoundingClientRect().top
   const blocks: CutBlock[] = []
   for (const child of Array.from(container.children)) {
@@ -153,56 +157,17 @@ function measureBlocks(container: HTMLElement): { totalHeight: number; blocks: C
   }
   const parsedLine = parseFloat(getComputedStyle(container).lineHeight)
   const lineHeight = Number.isFinite(parsedLine) && parsedLine > 0 ? parsedLine : 20
-  return { totalHeight: container.scrollHeight, blocks, lineHeight }
+  return explanationCut(container.scrollHeight, blocks, { lineHeight })
 }
 
 /** The explanation, uncut up to 320 px, then cut cleanly between blocks when at least 40 px is hidden. */
 export function Explanation({ source, extra }: { source: string; extra?: ReactNode }) {
-  const body = useRef<HTMLDivElement>(null)
-  const [cut, setCut] = useState<number | null>(null)
-  const [openedFor, setOpenedFor] = useState<string | undefined>(undefined)
-  const open = openedFor === source
-
-  useLayoutEffect(() => {
-    const el = body.current
-    if (!el || source === '') {
-      return
-    }
-    const prose = el.firstElementChild as HTMLElement | null
-    if (!prose) return
-    const measure = () => {
-      const { totalHeight, blocks, lineHeight } = measureBlocks(prose)
-      setCut(explanationCut(totalHeight, blocks, { lineHeight }))
-    }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [source])
-
-  const effectiveCut = source === '' ? null : cut
-  const clipped = effectiveCut !== null && !open
   return (
     <Group name="explanation" title="Explanation">
       {source !== '' && (
-        <>
-          <div className={styles.explain} data-clipped={clipped ? '' : undefined} style={clipped ? { maxHeight: `${effectiveCut}px` } : undefined}>
-            <div ref={body}>
-              <Markdown source={source} className={styles.prose ?? ''} />
-            </div>
-          </div>
-          {effectiveCut !== null && (
-            <button
-              type="button"
-              className={clsx(buttons.button, buttons.link, buttons.small, styles.more)}
-              aria-expanded={open}
-              onClick={() => setOpenedFor(open ? undefined : source)}
-            >
-              {open ? 'Show less' : 'Show more'}
-            </button>
-          )}
-        </>
+        <Excerpt key={source} measure={measureExplanation}>
+          <Markdown source={source} className={styles.prose ?? ''} />
+        </Excerpt>
       )}
       {extra}
     </Group>

@@ -32,10 +32,11 @@ describe('a section of the Overview', () => {
     expect(body).toMatch(/border-top\s*:\s*1px solid var\(--border\)/)
   })
 
-  it('keeps Show more as a link button and clamps prose to --measure', () => {
-    const moreLink = rulesOf(/^\.moreLink$/).join(';')
-    expect(moreLink).not.toMatch(/color\s*:/)
-    expect(moreLink).not.toMatch(/text-decoration\s*:/)
+  it('draws no Show more and no row fill of its own, and clamps prose to --measure', () => {
+    // The disclosure is MoreButton and every row is rows.module.css: this file holds neither.
+    expect(css).not.toMatch(/\.moreLink|\.more\b|\.selectable/)
+    const rows = rulesOf(/^\.page \.cells$|^\.rows$|^\.plainRow$|^\.item$/).join(';')
+    expect(rows).not.toMatch(/(^|[;\s])background(-color)?\s*:|:hover|:active/)
     const prose = rulesOf(/^\.prose$/).join(';')
     expect(prose).toMatch(/max-width\s*:\s*var\(--measure\)/)
   })

@@ -43,7 +43,7 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 describe('the field of a note while another window writes the note', () => {
   const open = () => {
     const t = mount()
-    press(/^Edit/)
+    press('Edit note')
     return { ...t, text: () => t.state().layer!.notes.map((n) => n.text), kept: () => (t.state().toKeep ?? []).map((l) => l.notes.map((n) => n.text)) }
   }
 
@@ -70,7 +70,7 @@ describe('the field of a note while another window writes the note', () => {
     type('Edit note', 'mine')
     press('Save')
     expect(t.kept()).toEqual([])
-    press(/^Edit/)
+    press('Edit note')
     t.comesIn(markSays('THEIRS'))
     type('Edit note', 'mine again')
     press('Save')
@@ -99,7 +99,7 @@ describe('the field of a note while another window writes the note', () => {
     t.comesIn(() => ({ notes: [] }))
     expect(t.text()).toEqual([])
     act(() => t.dispatch({ type: 'noteAdded', kind: 'note', text: 'v2', target: { type: 'board' }, id: 'note-bbbbbb', now }))
-    press(/^Edit/)
+    press('Edit note')
     type('Edit note', 'mine')
     act(() => t.dispatch({ type: 'noteDeleted', id: 'note-bbbbbb' }))
     expect(t.text()).toEqual([])

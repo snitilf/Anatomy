@@ -1,0 +1,109 @@
+/*
+ * A fold opens and closes in place. The grid moves its first row from `--rest` (0 closed) and the second from 0fr to 1fr; the
+ * child spans both, so it is as tall as the two together. Only `grid-template-rows` moves, so a second click turns it round
+ * from where it is. Once open and settled, nothing is clipped.
+ * Opening: the room in 200ms, and the words 150ms after 50ms. Closing: the words in 70ms, and the room 200ms after 40ms.
+ * With a rest the words do not fade, only the height moves. A key's motion and reduced motion do not travel.
+ */
+
+.fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--rest, 0px) 0fr;
+  transition: grid-template-rows var(--dur-open) var(--ease-out) var(--delay-room);
+}
+
+.fold:is([data-state='open'], [data-state='opening']) {
+  grid-template-rows: var(--rest, 0px) 1fr;
+  transition-delay: 0s;
+}
+
+.fold[data-together] {
+  transition-delay: 0s;
+}
+
+.inner {
+  grid-row: 1 / -1;
+  min-height: 0;
+  overflow-y: clip;
+  overflow-x: visible;
+  opacity: 0;
+  transition: opacity var(--dur-words-out) var(--ease-out);
+}
+
+.fold:is([data-state='open'], [data-state='opening']) > .inner,
+.fold[data-rest] > .inner {
+  opacity: 1;
+}
+
+.fold[data-state='opening'] > .inner {
+  transition: opacity var(--dur-words) var(--ease-out) var(--delay-words);
+}
+
+.fold[data-state='open'] > .inner {
+  overflow-y: visible;
+}
+
+.fold[data-rest] > .inner {
+  transition: none;
+}
+
+/* A key started it, or the user wants no motion: it is there at once. */
+.fold[data-still],
+.fold[data-still] > .inner {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold,
+  .fold > .inner,
+  .chevron {
+    transition: none;
+  }
+}
+
+/* Text that is cut at whole lines: settled closed, it ends in an ellipsis. */
+.fold[data-state='closed'] > .inner > .body[data-lines] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
+  line-clamp: var(--lines);
+  overflow: hidden;
+}
+
+/* The disclosure: 24 high, gray words, a chevron that turns, ink on hover. */
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--fg-3);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .more:hover {
+    color: var(--fg);
+  }
+}
+
+.more:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.chevron {
+  flex: none;
+  transition: rotate var(--dur-open) var(--ease-out);
+}
+
+.more[aria-expanded='true'] .chevron {
+  rotate: 180deg;
+}

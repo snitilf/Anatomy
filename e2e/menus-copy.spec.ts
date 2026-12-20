@@ -282,7 +282,7 @@ test('a connection result is titled by the connection, with its ends at the righ
       const meta = option.getByText(ends, { exact: true })
       await expect(meta).toHaveAttribute('title', ends)
       const right = (await ellipsized(meta)) ? (await box(meta)).right : (await textBox(meta)).right
-      expectNear(right, (await box(option)).right - 8, `${size.name}: ${board.name}: the connection's ends`)
+      expectNear(right, (await box(option)).right - 12, `${size.name}: ${board.name}: the connection's ends`)
 
       // Typing the ends finds the connection as well as typing its label.
       await menu.getByRole('combobox').fill(ends)

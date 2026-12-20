@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import buttons from './buttons.module.css'
+import rows from './rows.module.css'
 import { useCutTitle } from './useCutTitle'
 import { recentMeta } from './recent'
 import { useWorkspace } from './workspaceContext'
@@ -12,7 +13,7 @@ export function SavedBoardList({ onChosen, lead }: { onChosen?: () => void; lead
   return (
     <ul className={clsx(styles.list, lead && styles.lead)}>
       {saved.map((board) => (
-        <li key={board.id} className={styles.item}>
+        <li key={board.id} className={clsx(rows.row, rows.nav, styles.item)}>
           <span className={styles.info}>
             <BoardTitle title={board.title} cut={lead === true} />
             <span className={styles.meta}>{recentMeta(board)}</span>

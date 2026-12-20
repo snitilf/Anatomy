@@ -42,26 +42,16 @@
   padding: var(--space-1);
 }
 
+.list [cmdk-item] {
+  overflow-wrap: anywhere;
+}
+
 .group [cmdk-group-heading] {
   padding: var(--space-2) var(--space-2) var(--space-1);
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  cursor: default;
-  overflow-wrap: anywhere;
-}
-
-.item[data-selected='true'] {
-  background: var(--accent-tint);
 }
 
 .empty {

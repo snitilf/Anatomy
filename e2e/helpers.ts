@@ -381,6 +381,14 @@ export function focusOf(board: RawBoard, highlight: readonly string[]): string[]
   return [...ids].filter((id) => board.components.some((c) => c.id === id))
 }
 
+/** The Start button of a walkthrough in the list of the sidebar: picks its row first when the row is closed. No title is the first row. */
+export async function walkStart(scope: Page | Locator, title?: string): Promise<Locator> {
+  const escaped = title?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const row = scope.locator('button[data-row^="walk:"]', { hasText: new RegExp(`^${escaped ?? ''}`) }).first()
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+  return row.locator('..').getByRole('button', { name: /^Start / })
+}
+
 /** Starts a walkthrough with the keyboard: the command menu, then Enter. */
 export async function play(page: Page, title: string): Promise<Locator> {
   await page.keyboard.press('ControlOrMeta+k')
@@ -428,4 +436,34 @@ export async function settle(page: Page) {
 export async function fitBoard(page: Page) {
   await page.getByRole('button', { name: 'Fit board' }).click()
   await settleMap(page, 250, 3000)
+}
+
+/**
+ * The rows of a list, found by what a row is and not by a class name: an element that is its own stacking context, has a
+ * `::before` (the fill) and is a box of a list with the hand of a target (not the surface around an open row). Each is marked `data-t-row` so the
+ * test can address it, and the count is returned. Hidden rows (no height) are left out.
+ */
+export function tagRows(scope: Locator): Promise<number> {
+  return scope.evaluate((root) => {
+    let n = 0
+    root.querySelectorAll('[data-t-row]').forEach((el) => el.removeAttribute('data-t-row'))
+    for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
+      const style = getComputedStyle(el)
+      // A row is the pointer's hand; the surface of an open row (an `li` around it) is not.
+      if (style.isolation !== 'isolate' || style.position !== 'relative' || style.cursor !== 'pointer') continue
+      const before = getComputedStyle(el, '::before')
+      if (before.content === 'none' || before.position !== 'absolute') continue
+      const box = el.getBoundingClientRect()
+      if (box.height === 0 || box.width === 0) continue
+      el.setAttribute('data-t-row', String(n++))
+    }
+    return n
+  })
+}
+
+/** Where the mouse goes to point at a row: the middle of its box, kept inside the part of it that is in view. */
+export async function pointAt(page: Page, row: Locator) {
+  await row.scrollIntoViewIfNeeded()
+  const box = (await row.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 })
 }

@@ -4,9 +4,10 @@ import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { GroupMarker } from '../app/GroupMarker'
 import menu from '../app/menu.module.css'
+import rowStyles from '../app/rows.module.css'
 import { sectionEntries, type GroupBlock, type SectionId } from './brief'
 import { ListIcon, type ListIconName } from './cells'
-import { SECTION_LABEL, SELECTABLE } from './classes'
+import { SECTION_LABEL } from './classes'
 import { FilterField } from './fields'
 import styles from './Overview.module.css'
 import type { Brief } from './useBrief'
@@ -32,7 +33,7 @@ function Item({ icon, label, count, current, disabled, onClick, title, ...rest }
   return (
     <button
       type="button"
-      className={clsx(styles.navItem, SELECTABLE)}
+      className={clsx(rowStyles.row, rowStyles.nav, styles.navItem)}
       aria-current={current ? 'true' : undefined}
       title={title}
       disabled={disabled}
@@ -129,7 +130,7 @@ export function SectionRow({ brief, nav, onGroup }: { brief: Brief; nav: Section
           <li key={e.id} data-pill-item={e.id}>
             <button
               type="button"
-              className={clsx(styles.pill, SELECTABLE)}
+              className={clsx(rowStyles.row, rowStyles.nav, styles.pill)}
               disabled={e.absent}
               data-rail={e.id}
               aria-current={nav.active === e.id ? 'true' : undefined}
@@ -143,7 +144,7 @@ export function SectionRow({ brief, nav, onGroup }: { brief: Brief; nav: Section
       </ul>
       {groups.length > 0 && (
         <Menu.Root>
-          <Menu.Trigger className={clsx(styles.pill, SELECTABLE, styles.groupsPill)}>
+          <Menu.Trigger className={clsx(rowStyles.row, rowStyles.nav, styles.pill, styles.groupsPill)}>
             Groups
             <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" />
           </Menu.Trigger>
@@ -151,9 +152,9 @@ export function SectionRow({ brief, nav, onGroup }: { brief: Brief; nav: Section
             <Menu.Positioner className={menu.positioner} side="bottom" align="end" sideOffset={4} collisionPadding={8}>
               <Menu.Popup className={clsx(menu.popup, styles.groupsMenu)} data-dismissible>
                 {groups.map((g) => (
-                  <Menu.Item key={g.key} className={menu.item} onClick={() => onGroup(g.key)}>
+                  <Menu.Item key={g.key} className={clsx(rowStyles.row, rowStyles.nav)} onClick={() => onGroup(g.key)}>
                     <GroupMarker target={g.marker} className={styles.navMarker} />
-                    <span className={clsx(menu.itemText, styles.menuName)} dir="auto">
+                    <span className={styles.menuName} dir="auto">
                       {g.label}
                     </span>
                     <span className={styles.navCount}>{g.rows.length}</span>

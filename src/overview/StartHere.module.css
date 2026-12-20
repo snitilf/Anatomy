@@ -1,35 +1,77 @@
 /*
- * The shared Start here list, on the Overview page and in the sidebar board view.
- * The rows themselves come from rows.module.css; this file holds only what wraps and fills them.
+ * The Start here list of walkthroughs, on the Overview page and in the panel. A row comes from rows.module.css; this file
+ * holds what wraps it and what opens under it. The list bleeds 12px, so the text stays on the content edge.
  */
 
 .list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  margin: 0;
+  margin: 0 calc(var(--space-3) * -1);
   padding: 0;
   list-style: none;
 }
 
-/* A walkthrough plays: the triangle carries the accent. */
-.play {
-  color: var(--accent-text);
+/* The neighbors of the open walkthrough make 2px of room on the side that faces it, so its fill is 6px from theirs. The room
+ * is theirs and not its own, so the first row never moves when the first walkthrough opens or closes. */
+.walk {
+  transition: padding-block var(--dur-open) var(--ease-out);
+}
+
+/* A key started it: the room is there at once, as in the fold. */
+.list:has([data-still]) .walk {
+  transition: none;
+}
+
+.walk:has(+ .on) {
+  padding-bottom: 2px;
+}
+
+.on + .walk {
+  padding-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walk {
+    transition: none;
+  }
+}
+
+/* An open row has its own surface, so the row has no fill of its own. */
+.on > .name::before {
+  display: none;
+}
+
+.name {
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .title {
   flex: 1;
   min-width: 0;
+  text-wrap: pretty;
 }
 
-/* In the sidebar a row is one line: the title is cut with an ellipsis. */
-.cut {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-3);
 }
 
-/* The list's own link. The negative margin is the link's inline padding, so its text sits on the list's edge. */
-.showAll {
-  margin-top: var(--space-1);
-  margin-left: calc(var(--space-1) * -1);
+.says {
+  margin: 0;
+  color: var(--fg-2);
+  text-wrap: pretty;
+}
+
+.large .name {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+
+.large .says {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  max-width: var(--measure);
 }

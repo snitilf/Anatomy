@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder, pickPart, writeStandInFile, type FolderFile } from './helpers.ts'
+import { open, openStandInFolder, pickPart, walkStart, writeStandInFile, type FolderFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/refund-approval.board.json'
 const WORDS = 'half a thought about this'
@@ -69,9 +69,7 @@ test('the words stay when the Overview is shown', async ({ page }) => {
 
 test('the words stay with their step when the walkthrough moves on', async ({ page }) => {
   await open(page, BOARD)
-  await sidebar(page)
-    .getByRole('button', { name: /Approve and pay/ })
-    .click()
+  await (await walkStart(sidebar(page), 'Approve and pay')).click()
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await bar.getByRole('button', { name: 'Next' }).click()
   await field(page).fill(WORDS)
@@ -126,8 +124,7 @@ test('a note that is being changed keeps the new words over a reload', async ({ 
 
 test('a note written on a step is about that step, and leads back to it', async ({ page }) => {
   await open(page, BOARD)
-  const start = sidebar(page).getByRole('button', { name: /Approve and pay/ })
-  await start.click()
+  await (await walkStart(sidebar(page), 'Approve and pay')).click()
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await bar.getByRole('button', { name: 'Next' }).click()
   await field(page).fill(WORDS)

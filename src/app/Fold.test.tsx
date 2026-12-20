@@ -1,0 +1,75 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Fold } from './Fold'
+
+/** An animation that finishes when `end` is called, as a transition does. */
+function moving() {
+  let end = () => {}
+  const finished = new Promise<void>((resolve) => (end = resolve))
+  const animation: Pick<Animation, 'finished'> = { finished: finished.then(() => undefined as never) }
+  return { animation: animation as Animation, end }
+}
+
+afterEach(() => {
+  delete (HTMLElement.prototype as { getAnimations?: unknown }).getAnimations
+})
+
+const fold = () => document.querySelector<HTMLElement>('[data-state]')!
+
+describe('Fold', () => {
+  it('leaves what is closed out of reach and out of the page', () => {
+    const { rerender } = render(<Fold open={false}>words</Fold>)
+    expect(screen.queryByText('words')).toBeNull()
+    rerender(<Fold open>words</Fold>)
+    expect(screen.getByText('words')).toBeTruthy()
+    expect(fold().dataset['state']).toBe('open')
+    rerender(<Fold open={false}>words</Fold>)
+    expect(screen.queryByText('words')).toBeNull()
+    expect(fold().dataset['state']).toBe('closed')
+  })
+
+  it('keeps what is closed in the page for find in page, and opens when it is found', () => {
+    const onFound = vi.fn()
+    render(
+      <Fold open={false} keep onFound={onFound}>
+        words
+      </Fold>,
+    )
+    const inner = screen.getByText('words')
+    expect(inner.getAttribute('hidden')).toBe('until-found')
+    expect(inner.hasAttribute('inert')).toBe(false)
+    fireEvent(inner, new Event('beforematch'))
+    expect(onFound).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps its children while it closes, and when it is turned round on the way', async () => {
+    const first = moving()
+    ;(HTMLElement.prototype as { getAnimations?: unknown }).getAnimations = () => [first.animation]
+    const { rerender } = render(<Fold open>words</Fold>)
+    rerender(<Fold open={false} />)
+    // Closing: out of reach at once, and still drawn.
+    expect(fold().dataset['state']).toBe('closing')
+    expect(screen.getByText('words').hasAttribute('inert')).toBe(true)
+    const second = moving()
+    ;(HTMLElement.prototype as { getAnimations?: unknown }).getAnimations = () => [second.animation]
+    rerender(<Fold open>words</Fold>)
+    expect(fold().dataset['state']).toBe('opening')
+    expect(screen.getByText('words').hasAttribute('inert')).toBe(false)
+    // The first motion ends late: it must not settle what has turned round.
+    await act(async () => first.end())
+    expect(fold().dataset['state']).toBe('opening')
+    await act(async () => second.end())
+    expect(fold().dataset['state']).toBe('open')
+    expect(screen.getByText('words')).toBeTruthy()
+  })
+
+  it('does not move for what a key started', () => {
+    const { rerender } = render(<Fold open={false}>words</Fold>)
+    fireEvent.keyDown(window, { key: 'Enter' })
+    rerender(<Fold open>words</Fold>)
+    expect(fold().dataset['still']).toBe('true')
+    fireEvent.pointerDown(window)
+    rerender(<Fold open={false}>words</Fold>)
+    expect(fold().dataset['still']).toBeUndefined()
+  })
+})

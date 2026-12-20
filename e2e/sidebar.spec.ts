@@ -115,8 +115,9 @@ test.describe('the inspector Connections list', () => {
         const labels = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: 'Connections' }).locator('li')
         const found = await labels.evaluateAll((items) =>
           items.flatMap((li) => {
-            const label = li.children.length === 2 ? (li.lastElementChild as HTMLElement) : undefined
-            if (!label || label.tagName !== 'BUTTON') return []
+            // The row holds the name of the other part and, after it, the label of the line.
+            const label = li.querySelectorAll<HTMLElement>(':scope > button')[1]
+            if (!label) return []
             const range = document.createRange()
             range.selectNodeContents(label)
             const rects = [...range.getClientRects()].filter((r) => r.width > 0)

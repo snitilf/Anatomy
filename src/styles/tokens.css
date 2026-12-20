@@ -22,8 +22,9 @@
   --float-stack: calc(var(--float-inset) + var(--float-bar) + var(--float-gap));
   /* The side of a keycap: one key of a shortcut, drawn by Kbd. */
   --keycap: 18px;
-  --row-sm: 28px;
-  --row-md: 32px;
+  /* A content row (12px, one line of 20px, 12px) and a row of a menu, a picker or a list of views. */
+  --row: 44px;
+  --row-nav: 32px;
   /*
    * The lead and the trail of every list row: the 12px glyph slot plus the 8px row gap, at the start and at the end.
    * A row's text starts `--row-lead` in from the row's padding edge, and its figure ends `--row-trail` before it.
@@ -240,6 +241,11 @@
   --dur-fade: 180ms;
   /* The drawer opens in place, and a card arrives or settles. */
   --dur-open: 200ms;
+  /* A fold: the words fade in 150ms after 50ms, and out in 70ms. The room closes after 40ms, unless another opens at once. */
+  --dur-words: 150ms;
+  --dur-words-out: 70ms;
+  --delay-words: 50ms;
+  --delay-room: 40ms;
   /* A note that was just added stays lit this long. */
   --dur-flash: 600ms;
   /* With reduced motion nothing travels, and a view only fades. */
@@ -254,8 +260,7 @@
     --control-lg: 44px;
     --float-bar: calc(var(--hit) + var(--space-2) + 2px);
     --float-gap: var(--space-1);
-    --row-sm: 44px;
-    --row-md: 44px;
+    --row-nav: 44px;
   }
 }
 

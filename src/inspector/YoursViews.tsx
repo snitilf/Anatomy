@@ -1,8 +1,7 @@
-import { clsx } from 'clsx'
 import { Trash2 } from 'lucide-react'
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import buttons from '../app/buttons.module.css'
+import { MoreButton } from '../app/Fold'
 import { Tip } from '../app/Tip'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
@@ -172,11 +171,7 @@ function Joined({ refs }: { refs: readonly Ref[] }) {
           </Fragment>
         ))}
       </span>
-      {cut && (
-        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Show less' : `Show ${refs.length - NAMES_SHOWN} more`}
-        </button>
-      )}
+      {cut && <MoreButton open={open} more={`Show ${refs.length - NAMES_SHOWN} more`} onClick={() => setOpen(!open)} />}
     </>
   )
 }

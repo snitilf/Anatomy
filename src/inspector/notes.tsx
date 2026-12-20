@@ -1,8 +1,9 @@
 import { clsx } from 'clsx'
 import { CircleHelp, Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
+import { Excerpt } from '../app/Fold'
 import { focusInstead } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
@@ -189,29 +190,10 @@ export function StatusLine({
 
 /** A note's words, held to six lines with a button that shows the rest. */
 function NoteText({ text }: { text: string }) {
-  const el = useRef<HTMLParagraphElement>(null)
-  const [long, setLong] = useState(false)
-  const [open, setOpen] = useState(false)
-  useLayoutEffect(() => {
-    const p = el.current
-    if (!p || open) return
-    const measure = () => setLong(p.scrollHeight > p.clientHeight + 1)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(p)
-    return () => observer.disconnect()
-  }, [text, open])
   return (
-    <>
-      <p ref={el} className={styles.text} data-clamped={!open || undefined}>
-        {text}
-      </p>
-      {long && (
-        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Show less' : 'Show more'}
-        </button>
-      )}
-    </>
+    <Excerpt lines={6}>
+      <p className={styles.text}>{text}</p>
+    </Excerpt>
   )
 }
 
@@ -309,7 +291,8 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   useEffect(() => {
     if (!isRecent) return
     const still = prefersStillness()
-    const raf = requestAnimationFrame(() => {
+    let live = true
+    const scrollToNote = () => {
       const scroller = scrollRef?.current
       const item = itemRef.current
       if (!scroller || !item) return
@@ -329,8 +312,22 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
           behavior: still ? 'instant' : 'smooth',
         })
       }
+    }
+    const raf = requestAnimationFrame(() => {
+      const scroller = scrollRef?.current
+      if (!scroller) return
+      // A fold above the note that is still moving would carry the note past where it was aimed: wait for it.
+      const moving = (scroller.getAnimations?.({ subtree: true }) ?? []).filter((a) => {
+        const el = a.effect instanceof KeyframeEffect ? a.effect.target : null
+        return el instanceof HTMLElement && (el.hasAttribute('data-state') || el.parentElement?.hasAttribute('data-state'))
+      })
+      if (moving.length === 0) scrollToNote()
+      else void Promise.allSettled(moving.map((a) => a.finished)).then(() => live && scrollToNote())
     })
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      live = false
+      cancelAnimationFrame(raf)
+    }
   }, [isRecent, scrollRef])
 
   return (

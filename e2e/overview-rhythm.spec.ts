@@ -8,7 +8,7 @@ import { expectNear, fontsReady } from './geometry.ts'
 /*
  * The Overview's measures: the left list of 232px (208px under 1100px) and one column of sections.
  * Two edges carry the column: the left edge (title, goal, section names, markers) and the text edge, one marker's room in (every name in a row).
- * A hover or picked fill reaches 8px past the column on both sides, and no text moves for it.
+ * A row is the one row of rows.module.css: its box reaches 12px past the column on both sides, its text stands 12px in, and no text moves for it.
  * One shipped example, the longest-text board, and the every-state board (Needs you showing), wide and mid width.
  */
 
@@ -76,23 +76,20 @@ for (const board of BOARDS) {
         const left = (el: Element | null | undefined) => (el ? el.getBoundingClientRect().left : undefined)
         const some = <T>(list: (T | undefined)[]) => list.filter((x): x is T => x !== undefined)
         const lefts = (selector: string) => some([...root.querySelectorAll(selector)].map(left))
-        // Start here sets its short rows in two columns: the first column stands on the edge.
-        const first = (selector: string) => lefts(selector).filter((x) => x < root.querySelector('h1')!.getBoundingClientRect().left + 100)
         return {
           edge: left(root.querySelector('h1'))!,
           goal: left(root.querySelector('[data-about] p')),
           headings: lefts('[data-section] > h2, [data-needs] > h2'),
-          markers: lefts('[data-head] [data-group-marker], [data-row] > [data-lead], [data-need] > span:first-child').concat(
-            first('[data-start] > span:first-child'),
-          ),
+          markers: lefts('[data-head] [data-group-marker], [data-row] > [data-lead], [data-need] > span:first-child'),
           names: {
             part: lefts('[data-row^="part:"] > [data-name]'),
             conn: lefts('[data-row^="conn:"] > [data-name]'),
             question: lefts('[data-row^="q:"] > span:last-child > [data-name]'),
             yours: lefts('[data-row^="yours:"] > [data-name]'),
             need: lefts('[data-need] [data-cut]'),
-            start: first('[data-start] [data-cut]'),
           },
+          // A walkthrough has no symbol: its title stands on the left edge, one column for the whole list.
+          walks: lefts('[data-row^="walk:"] > span:first-child'),
         }
       })
       expect(m.headings.length, `${where}: section names`).toBeGreaterThan(1)
@@ -105,6 +102,7 @@ for (const board of BOARDS) {
       const text = all[0]![1]
       expect(text - m.edge, `${where}: the text edge is one marker in`).toBeGreaterThanOrEqual(16)
       for (const [kind, x] of all) expectNear(x, text, `${where}: the name of a ${kind} row`)
+      for (const x of m.walks) expectNear(x, m.edge, `${where}: the title of a walkthrough`)
     })
   }
 }
@@ -124,12 +122,12 @@ for (const size of WIDTHS) {
     })
     expectNear(m.heading, m.title, 'the heading against the title')
     expect(m.ends.length).toBeGreaterThan(1)
-    // The action words end on the right edge of the column, 8px of the fill inside the row.
+    // The action words end on the right edge of the column, 12px of the row inside it.
     for (const e of m.ends) expectNear(e.right, m.right, 'the action word against the right edge')
   })
 }
 
-test('a row fills across the column on hover, a picked row takes the selection fill even while hovered, and focus draws a ring inside the row', async ({
+test('a row reaches 12px past the column and fills on hover, a picked row is one open surface even while hovered, and focus draws an inset ring', async ({
   page,
 }) => {
   const overview = await openBoard(page, { file: EXAMPLE }, { width: 1440, height: 900 })
@@ -144,28 +142,40 @@ test('a row fills across the column on hover, a picked row takes the selection f
     }, token)
   const row = overview.locator('[data-row="part:permission-check"]')
   const other = overview.locator('[data-row="part:tools"]')
-  const bg = (el: typeof row) => el.evaluate((e) => getComputedStyle(e).backgroundColor)
+  // The fill is the ::before of the row: the row itself has none.
+  const fill = (el: typeof row) => el.evaluate((e) => getComputedStyle(e, '::before').backgroundColor)
+  const own = (el: typeof row) => el.evaluate((e) => getComputedStyle(e).backgroundColor)
   await other.hover()
-  await expect.poll(() => bg(other)).toBe(await color('var(--hover)'))
+  // The fill follows a pointer that moved: a scroll that brought the row in has set it aside until the pointer moves.
+  const at = (await other.boundingBox())!
+  await page.mouse.move(at.x + 60, at.y + 10)
+  await page.mouse.move(at.x + 64, at.y + 12)
+  await expect.poll(() => fill(other)).toBe(await color('var(--hover)'))
+  expect(await own(other), 'the row has no ground of its own').toBe('rgba(0, 0, 0, 0)')
   const [rowBox, column] = await Promise.all([
     other.boundingBox(),
     overview.locator('[data-section="parts"]').evaluate((el) => ({ x: el.getBoundingClientRect().x, width: el.getBoundingClientRect().width })),
   ])
-  // The fill reaches 8px past the column on both sides.
-  expectNear(rowBox!.x, column.x - 8, 'the hover fill against the left edge')
-  expectNear(rowBox!.width, column.width + 16, 'the hover fill across the column')
+  // The row reaches 12px past the column on both sides.
+  expectNear(rowBox!.x, column.x - 12, 'the row against the left edge')
+  expectNear(rowBox!.width, column.width + 24, 'the row across the column')
   await row.click()
   await expect(row).toHaveAttribute('data-picked', 'true')
+  const surface = overview.locator('li[data-open]')
+  await expect(surface).toHaveCount(1)
+  expect(await surface.evaluate((e) => getComputedStyle(e, '::before').backgroundColor), 'the open surface').toBe(await color('var(--accent-tint)'))
   await row.hover()
-  await expect.poll(() => bg(row)).toBe(await color('var(--accent-tint)'))
-  await page.mouse.move(2, 2)
-  await expect.poll(() => bg(row)).toBe(await color('var(--accent-tint)'))
+  expect(await row.evaluate((e) => getComputedStyle(e, '::before').display), 'the row inside the surface draws no second fill').toBe('none')
   // A key focus draws the ring inside the row, so it is never cut at the edge of the page.
   await row.focus()
   await page.keyboard.press('j')
-  const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow)
+  const ring = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement!)
+    return { style: style.outlineStyle, offset: Number.parseFloat(style.outlineOffset) }
+  })
   await expect(overview.locator('[data-row]:focus-visible')).toHaveCount(1)
-  expect(ring).toContain('inset')
+  expect(ring.style).toBe('solid')
+  expect(ring.offset, 'the ring is inset').toBeLessThan(0)
   const pageRing = await overview.evaluate((el) => getComputedStyle(el).boxShadow)
   expect(pageRing, 'the page root shows no ring').toBe('none')
 })
@@ -214,8 +224,8 @@ test('J walking down the list keeps each row below the stuck head and above the 
       const r = el.getBoundingClientRect()
       return { row: el.hasAttribute('data-row'), top: r.top - root.top, bottom: root.bottom - r.bottom }
     })
-    // Under a group head of 40px, and 8px of air.
-    expect(m.top, `step ${i + 1}: below the stuck head`).toBeGreaterThanOrEqual(m.row ? 39.5 : -0.5)
+    // Under a group head of 44px.
+    expect(m.top, `step ${i + 1}: below the stuck head`).toBeGreaterThanOrEqual(m.row ? 43.5 : -0.5)
     expect(m.bottom, `step ${i + 1}: above the page bottom`).toBeGreaterThanOrEqual(-0.5)
   }
 })

@@ -19,7 +19,8 @@ function mount(board = refundBoard()): AppStoreApi {
   return store
 }
 
-const rows = () => [...document.querySelectorAll<HTMLElement>('[data-row]')]
+// The rows that the keys walk. A walkthrough is a button of Start here with its own tab stop, as in the panel.
+const rows = () => [...document.querySelectorAll<HTMLElement>('[data-table] [data-row]')]
 const tabStops = () => rows().filter((r) => r.tabIndex === 0)
 const open = () => rows().filter((r) => r.getAttribute('aria-expanded') === 'true')
 const lit = () => document.querySelector<HTMLElement>('nav [aria-current="true"][data-rail]')?.dataset.rail
@@ -123,7 +124,7 @@ describe('the Overview as one document', () => {
 
   it('names every group of rows', () => {
     mount()
-    for (const list of document.querySelectorAll('[data-row]')) expect(list.closest('ul')).toHaveAttribute('aria-label')
+    for (const list of document.querySelectorAll('[data-table] [data-row]')) expect(list.closest('ul')).toHaveAttribute('aria-label')
   })
 
   it('distinguishes undecided from unsent in Needs you and renders a resting trailing arrow on each action row', () => {
@@ -173,9 +174,9 @@ describe('the one filter of the whole page', () => {
 })
 
 describe('find in page reaches what is folded', () => {
-  const FOLDED = '[hidden="until-found"]'
-  const found = (el: Element) => fireEvent(el.closest(FOLDED)!, new Event('beforematch', { bubbles: true }))
-  const foldedAway = (el: Element) => el.closest(FOLDED) !== null
+  const found = (el: Element) => fireEvent(el.closest('[hidden="until-found"]')!, new Event('beforematch', { bubbles: true }))
+  // Folded is what the walk of the keys leaves out: kept until found, or closing.
+  const foldedAway = (el: Element) => el.closest('[hidden="until-found"], [inert]') !== null
   // The state of a page is kept by the id of the board, so each test has a board of its own.
   let count = 0
   const mountFresh = () => mount({ ...refundBoard(), id: `folds-${++count}` })

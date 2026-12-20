@@ -1,27 +1,43 @@
 .rows {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
-  margin: 0 calc(var(--space-2) * -1);
+  margin: 0 calc(var(--space-3) * -1);
   padding: 0;
   list-style: none;
 }
 
-/* One connection: the part at the other end is the name, the connection's label is quiet text at the right. */
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--row-sm);
+/* One connection is one row (rows.module.css): hover and press belong to the row, and the name takes it whole.
+   The name is the row's target: it reaches over the whole row, under the label. */
+.part {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.part::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   border-radius: var(--radius-sm);
 }
 
-.part {
-  flex: 0 1 auto;
-  width: auto;
-  min-width: 0;
+.part:focus-visible {
+  box-shadow: none;
+}
+
+.part:focus-visible::after {
+  outline: var(--ring-width) solid var(--focus);
+  outline-offset: calc(var(--ring-width) * -2);
 }
 
 .name {
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -33,20 +49,39 @@
   color: var(--fg-3);
 }
 
+/* The label of the line is a text link: quiet words, the ink color under the pointer. It stands over the name's reach. */
 .what {
+  position: relative;
+  z-index: 1;
   /* The name is what you click and keeps its width; the label is what gives way first, down to 64px. */
   flex: 1 1 0;
   min-width: 64px;
-  /* The quiet button keeps a 1px clear border, so the step past it puts the label's last letter on the right edge. */
-  margin-inline-end: -1px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--fg-3);
-  font-weight: var(--weight-regular);
-  justify-content: flex-end;
+  font: inherit;
   text-align: right;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .what:hover {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.what:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+  border-radius: var(--radius-xs);
 }
 
 /* The label is its own box, so a long one keeps its first letters and ends in an ellipsis. */
 .whatText {
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -57,4 +92,8 @@
   color: var(--fg-3);
   text-decoration: line-through;
   cursor: default;
+}
+
+.gone::before {
+  display: none;
 }

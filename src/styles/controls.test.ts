@@ -11,7 +11,7 @@ import { parse } from '../../scripts/lib/css.ts'
  */
 const ROOT = resolve(process.cwd(), 'src')
 const OWNERS = ['src/app/buttons.module.css', 'src/app/rows.module.css', 'src/app/Segmented.module.css']
-const CONTROL_TOKENS = ['--control-sm', '--control-md', '--control-lg', '--row-sm', '--row-md'] as const
+const CONTROL_TOKENS = ['--control-sm', '--control-md', '--control-lg'] as const
 
 function cssFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -52,6 +52,37 @@ describe('the control ratchet', () => {
   })
 })
 
+/** Whether a declaration paints a hover, press or chosen fill on a row: an element that is a list row by its name or its role. */
+const paintsRowFill = (selector: string, property: string) => {
+  const subject =
+    selector
+      .split(/[\s>+~,]+/)
+      .filter(Boolean)
+      .pop() ?? ''
+  const state = /:hover|:active|\[data-highlighted|\[data-selected|\[data-picked|\[aria-current|\[aria-selected|\[aria-checked/.test(selector)
+  const row = /^(?:li\b|\.[\w-]*(?:row|item|entry|option|result)[\w-]*|\[role=['"]?(?:option|menuitem|treeitem|row))/i.test(subject)
+  return /^background(?:-color)?$/.test(property) && state && row
+}
+
+describe('the one row', () => {
+  it('is the only style that paints a hover, press or chosen fill for a row', () => {
+    const found = cssFiles(ROOT)
+      .map((path) => relative(process.cwd(), path))
+      .filter((file) => file !== 'src/app/rows.module.css')
+      .flatMap((file) => parse(file, readFileSync(file, 'utf8')))
+      .filter((d) => d.selector.split(',').some((part) => paintsRowFill(part.trim(), d.property)))
+      .map((d) => `${d.path}:${d.line} ${d.selector}`)
+    expect(found).toEqual([])
+  })
+
+  it('would catch a second row style', () => {
+    expect(paintsRowFill('.list .item:hover', 'background')).toBe(true)
+    expect(paintsRowFill('.entry[data-selected]', 'background-color')).toBe(true)
+    expect(paintsRowFill('.walkRow[aria-current]:not([aria-current="false"])', 'background')).toBe(true)
+    expect(paintsRowFill('.button:hover', 'background')).toBe(false)
+  })
+})
+
 describe('the pointer', () => {
   it('shows an open hand only where the map itself moves: the Hand tool', () => {
     const hands = cssFiles(ROOT)
@@ -87,9 +118,14 @@ describe('the control tokens', () => {
     expect(['--control-sm', '--control-md', '--control-lg'].map((name) => px(coarse, name))).toEqual([32, 36, 44])
   })
 
-  it('sets the row sizes: 28 and 32 with a fine pointer, and 44 for both with a coarse one', () => {
-    expect([px(fine, '--row-sm'), px(fine, '--row-md')]).toEqual([28, 32])
-    expect([px(coarse, '--row-sm'), px(coarse, '--row-md')]).toEqual([44, 44])
+  it('sets the row sizes: 44 and 32 with a fine pointer, and 44 for both with a coarse one', () => {
+    expect([px(fine, '--row'), px(fine, '--row-nav')]).toEqual([44, 32])
+    // `--row` is 44 for every pointer, so the coarse block does not repeat it.
+    expect([px(coarse, '--row') ?? px(fine, '--row'), px(coarse, '--row-nav')]).toEqual([44, 44])
+  })
+
+  it('has no row-sm or row-md token left', () => {
+    expect(fine + coarse).not.toMatch(/--row-(?:sm|md)\b/)
   })
 
   it('makes the large control as tall as the coarse hit area, so the one main action needs no extra reach', () => {
@@ -169,7 +205,6 @@ describe('surfaces that open at once', () => {
   )
 
   it('makes the rows of a menu concentric with its box: 12px outside, 4px padding, 8px inside', () => {
-    expect(read('src/app/menu.module.css')).toMatch(/\.item\s*\{[^}]*border-radius:\s*var\(--radius-sm\)/)
     expect(read('src/app/OpenMenu.module.css')).toMatch(/\.panel\s*\{[^}]*--row-radius:\s*var\(--radius-sm\)/)
     for (const [path, selector] of [
       ['src/app/menu.module.css', '.popup'],

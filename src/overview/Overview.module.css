@@ -2,15 +2,15 @@
  * The Overview: the left list and one column of sections, and never a third region.
  * Two edges carry the column. The left edge: the title, the goal, every section name, every hairline and every marker. The text
  * edge: every name in a row, at --lead plus --lead-gap from the left edge. One right edge: counts, actions and chevrons end there.
- * A hover or selected fill reaches 8px past both, so no text ever moves for it.
+ * A row is rows.module.css: its fill reaches 12px past both edges, and its text stands 12px in, so no text ever moves for it.
  * A section is space and one hairline under its name. It has no box, no ground and no radius of its own (briefCss.test.ts).
  */
 
 .page {
   --rail: 232px;
   --bar: 44px;
-  --bleed: var(--space-2);
-  --head: 40px;
+  --bleed: var(--space-3);
+  --head: var(--row);
   /* The room of a marker or a symbol at the start of a row, and the gap after it. Every name stands one text edge in from the left edge. */
   --lead: var(--marker-head);
   --lead-gap: var(--space-3);
@@ -104,14 +104,13 @@
 }
 
 .railBlock .railLabel {
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   margin-bottom: var(--space-2);
 }
 
 .railList {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -126,24 +125,10 @@
   font-weight: var(--weight-regular);
 }
 
-/* An item: 32px, the marker's room, the name, the count at the right edge. The shape and the lit look come from .selectable. */
+/* An item is a nav row (rows.module.css): the marker's room, the name, the count at the right edge. */
 .navItem {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  width: 100%;
-  height: 32px;
-  margin: 0;
-  padding: 0 var(--space-2);
-  border: 0;
-  background: transparent;
   color: var(--place-ink);
-  font: inherit;
   font-size: var(--text-md);
-  line-height: var(--leading-md);
-  text-align: left;
-  cursor: pointer;
 }
 
 .navItem[aria-current='true'] {
@@ -167,12 +152,6 @@
 
 .navMarker {
   width: max(16px, var(--marker-list));
-}
-
-.navItem:disabled,
-.pill:disabled {
-  color: var(--fg-3);
-  cursor: default;
 }
 
 /* The lit name is medium. Its room is kept from the start, so a name is never cut by being lit. */
@@ -247,30 +226,18 @@
   display: none;
 }
 
-.pill {
-  display: inline-flex;
+.sectionRow .pill {
   flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  box-sizing: border-box;
-  height: var(--control-md);
-  margin: 0;
-  padding: 0 var(--space-2);
-  border: 0;
-  background: transparent;
+  width: auto;
   color: var(--place-ink);
-  font: inherit;
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
   white-space: nowrap;
-  cursor: pointer;
 }
 
 .pill[aria-current='true'] {
   color: var(--fg);
 }
 
-.groupsPill[data-popup-open] {
+.groupsPill[data-popup-open]::before {
   background: var(--active);
 }
 
@@ -285,6 +252,8 @@
 }
 
 .menuName {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -496,35 +465,6 @@
   box-shadow: 0 0 0 var(--ring-width) var(--focus);
 }
 
-/*
- * A selectable row or nav item: the shape (--radius-sm), the quiet hover fill, and the selected fill with a medium, full-strength
- * name. The selected state is aria-current or data-picked. The element keeps its own layout, height and inset.
- */
-.selectable {
-  border-radius: var(--radius-sm);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .selectable:not(:disabled):hover {
-    background: var(--hover);
-  }
-}
-
-.selectable:is([aria-current='true'], [data-picked='true']),
-.selectable:is([aria-current='true'], [data-picked='true']):hover {
-  background: var(--accent-tint);
-}
-
-.selectable:is([aria-current='true'], [data-picked='true']) [data-name] {
-  color: var(--fg);
-  font-weight: var(--weight-medium);
-}
-
-.selectable:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 var(--ring-width) var(--focus);
-}
-
 /* Two lines, then cut. */
 .clamp {
   display: -webkit-box;
@@ -677,34 +617,17 @@
 }
 
 .goal {
-  display: -webkit-box;
   margin: 0;
-  overflow: hidden;
   color: var(--fg-2);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
   text-wrap: pretty;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--lines, 2);
-  line-clamp: var(--lines, 2);
-}
-
-.goal[data-open] {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
 }
 
 .titleRow .pillAction {
   height: 32px;
   margin-top: -1px;
-}
-
-/* A link button whose text sits on the list's left edge. */
-.moreLink {
-  margin-left: calc(var(--space-1) * -1);
-  font-weight: var(--weight-regular);
 }
 
 /* ----- Sections ----- */
@@ -771,15 +694,9 @@
 .rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  margin: 0;
+  margin: 0 calc(var(--bleed) * -1);
   padding: 0;
   list-style: none;
-}
-
-/* Two columns of short rows: Start here. */
-.rows[data-pairs] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: var(--space-8);
 }
 
 .item {
@@ -810,44 +727,19 @@
 
 /* ----- Rows ----- */
 
-.row {
+.page .cells {
   display: grid;
   align-items: start;
-  column-gap: var(--lead-gap);
-  box-sizing: border-box;
-  width: calc(100% + var(--bleed) * 2);
-  min-height: 36px;
-  margin: 0 calc(var(--bleed) * -1);
-  padding: var(--space-2) var(--bleed);
-  border: 0;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
-  cursor: default;
+  gap: 0 var(--lead-gap);
 }
 
-.action,
-.more,
-.head {
-  cursor: pointer;
-}
-
-.action:active,
-.more:active,
-.head:not([aria-disabled]):active {
-  background: var(--active);
+/* A line that is only read: the padding of a row, none of its fill. */
+.plainRow {
+  padding: var(--space-3);
 }
 
 .action {
   grid-template-columns: var(--lead) minmax(0, 1fr) auto;
-}
-
-.more {
-  display: block;
-  padding-left: calc(var(--bleed) + var(--text-edge));
-  color: var(--fg-2);
 }
 
 .lead {
@@ -868,11 +760,6 @@
 /* The triangle of the symbol starts 2px inside its box. */
 .lead :global(.lucide-play) {
   margin-left: -2px;
-}
-
-/* The ring of a row is drawn inside it, so a head that stays at the top never cuts it. */
-.page .row:focus-visible {
-  box-shadow: inset 0 0 0 var(--ring-width) var(--focus);
 }
 
 .name {
@@ -920,7 +807,6 @@
   z-index: 2;
   top: var(--stick);
   margin: 0 calc(var(--bleed) * -1);
-  padding: 2px 0;
   background: var(--bg);
   font-size: inherit;
   line-height: inherit;
@@ -943,12 +829,9 @@
   }
 }
 
-.head {
+.page .head {
   grid-template-columns: var(--lead) minmax(0, 1fr) 14px;
   align-items: center;
-  width: 100%;
-  margin: 0;
-  padding-block: 0;
   font-weight: var(--weight-medium);
 }
 
@@ -956,10 +839,6 @@
   width: var(--lead);
   height: 20px;
   margin: 0;
-}
-
-.head[aria-disabled] {
-  cursor: default;
 }
 
 .headName {
@@ -1025,7 +904,7 @@
   justify-content: end;
 }
 
-.row .signals > * {
+.cells .signals > * {
   justify-content: flex-end;
 }
 
@@ -1059,7 +938,7 @@
   min-height: 20px;
 }
 
-.row .mine {
+.cells .mine {
   color: var(--yours-text);
 }
 
@@ -1124,12 +1003,6 @@
 
   .yoursRow > .summary {
     grid-area: 2 / 2;
-  }
-}
-
-@container column (width < 560px) {
-  .rows[data-pairs] {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

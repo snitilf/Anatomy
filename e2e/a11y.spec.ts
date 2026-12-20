@@ -8,7 +8,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { cardTransform, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer } from './helpers.ts'
+import { cardTransform, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer, walkStart } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WINDOWS = [
@@ -147,7 +147,7 @@ test('a step from the arrow keys on the map moves focus to its card, which says 
   page,
 }) => {
   await open(page, REFUND)
-  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Play Approve and pay' }).click()
+  await (await walkStart(page.getByRole('complementary', { name: 'Sidebar' }), 'Approve and pay')).click()
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   const next = bar.getByRole('button', { name: 'Next' })
   await expect(bar.getByText('Step 1 of 5')).toBeVisible()
@@ -169,7 +169,7 @@ test('a step from the arrow keys on the map moves focus to its card, which says 
 
 test('the arrow keys on the sidebar tabs move between the tabs during a walkthrough, and do not step it', async ({ page }) => {
   const sidebar = await openStates(page)
-  await sidebar.getByRole('button', { name: /^Play Create a short link/ }).click()
+  await (await walkStart(sidebar, 'Create a short link')).click()
   const bar = page.getByRole('region', { name: 'Walkthrough: Create a short link' })
   await expect(bar.getByText(/^Step 1 of/)).toBeVisible()
   await sidebar.getByRole('tab', { name: /^Details/ }).focus()

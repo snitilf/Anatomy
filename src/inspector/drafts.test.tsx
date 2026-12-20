@@ -51,7 +51,7 @@ function editing() {
       now,
     }),
   )
-  fireEvent.click(screen.getByRole('button', { name: /^Edit/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit note' }))
   type('Edit note', 'typed words')
   return t
 }
@@ -327,7 +327,7 @@ describe('a change to a note that is not saved', () => {
         now,
       }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /^Edit/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit note' }))
     type('Edit note', 'typed words')
     act(() =>
       t.dispatch({
@@ -430,7 +430,7 @@ describe('a change that is not saved, when another window deletes what it change
     act(() => t.dispatch({ type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'component', id: part }, id: 'note-aaaaaa', now }))
     act(() => t.dispatch({ type: 'boardOpened', board: withoutPart(), warnings: [], previous: refundBoard(), now }))
     fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^Edit/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit note' }))
     type('Edit note', 'typed words')
     comesIn(t, () => ({ notes: [] }))
     expect(t.notes()).toEqual([])

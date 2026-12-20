@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
-import { focusOf, nextFrame, open, play, raw, showSidebar, viewport } from './helpers.ts'
+import { focusOf, nextFrame, open, play, raw, showSidebar, viewport, walkStart } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -232,7 +232,7 @@ test.describe('closing a walkthrough', () => {
     const walk = raw(FILE).scenarios[0]!
     await open(page, FILE)
     await showSidebar(page)
-    const button = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: new RegExp(`^Play ${walk.title}`) })
+    const button = await walkStart(page.getByRole('complementary', { name: 'Sidebar' }), walk.title)
     return { button, bar: page.getByRole('region', { name: `Walkthrough: ${walk.title}` }) }
   }
 

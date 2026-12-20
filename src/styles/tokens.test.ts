@@ -575,9 +575,11 @@ describe('grounds, wells, fields, and tracks', () => {
   it('marks the current item of a menu or tool bar with a fill that stays apart from the hover fill', () => {
     // The arrow-key row, the picked item, the highlighted menu item, and the tool in use. A pointer hover is --hover; these stay.
     const current = [
-      paintedWith('src/commands/CommandMenu.module.css', ".item[data-selected='true'] {", 'background'),
-      paintedWith('src/inspector/Picker.module.css', ".item[data-selected='true'] {", 'background'),
-      paintedWith('src/app/menu.module.css', '.item[data-highlighted] {', 'background'),
+      paintedWith(
+        'src/app/rows.module.css',
+        ".row:is([aria-current]:not([aria-current='false']), [data-picked='true'], [data-selected='true'])::before {",
+        'background',
+      ),
       paintedWith('src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {", 'background'),
     ]
     const failures: string[] = []
@@ -593,12 +595,9 @@ describe('grounds, wells, fields, and tracks', () => {
 
   it('uses --accent-tint for selected and current controls, keeping --active for press states', () => {
     const selected = [
-      ['src/overview/Overview.module.css', ".selectable:is([aria-current='true'], [data-picked='true']),"],
       ['src/app/TopBar.module.css', '.bar .tab[aria-current]:not(:disabled) {'],
       ['src/app/Segmented.module.css', ".segment[aria-selected='true'],"],
-      ['src/commands/CommandMenu.module.css', ".item[data-selected='true'] {"],
-      ['src/inspector/Picker.module.css', ".item[data-selected='true'] {"],
-      ['src/app/menu.module.css', '.item[data-highlighted] {'],
+      ['src/app/rows.module.css', ".row:is([aria-current]:not([aria-current='false']), [data-picked='true'], [data-selected='true'])::before {"],
       ['src/whiteboard/Toolbar.module.css', ".button[aria-pressed='true'] {"],
     ] as const
     for (const [path, selector] of selected) {

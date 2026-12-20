@@ -8,6 +8,7 @@ import { useUi, useUiApi } from '../app/ui'
 import { formatKeys } from './keys'
 import { boardCommands, COMMANDS, isEnabled, isListed } from './list'
 import { useCommands } from './context'
+import rows from '../app/rows.module.css'
 import styles from './CommandMenu.module.css'
 import { SELECTION_COMMANDS, selectionName } from './selectionSection'
 import { GROUP_ORDER, type Command, type CommandContext } from './types'
@@ -18,13 +19,13 @@ function Row({ command, ctx, onRun, inContext = false }: { command: Command; ctx
   const checked = command.checked?.(ctx) ?? false
   return (
     <Cmdk.Item
-      className={styles.item}
+      className={`${rows.row} ${rows.nav}`}
       value={command.id}
       keywords={[command.label, command.contextLabel ?? '', command.meta ?? '', ...(command.keywords ?? [])]}
       disabled={!isEnabled(command, ctx)}
       onSelect={() => onRun(command)}
     >
-      <Icon className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+      <Icon className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
       <span className={styles.label}>{inContext ? (command.contextLabel ?? command.label) : command.label}</span>
       {command.meta && (
         <span className={styles.meta} title={command.meta}>
