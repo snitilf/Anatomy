@@ -455,6 +455,9 @@ test('a part brought in from below the map moves the camera once', async ({ page
   const notes = [questionOn(board, 'note-below0001', 'edge-dns', 'When does DNS change?')]
   await openAnswered(page, { notes }, [{ id: notes[0]!.id, text: 'Rarely.' }])
 
+  // Zoomed in, the board is larger than the view, so the pan has room to take the card out of it.
+  await page.getByRole('button', { name: 'Zoom in' }).click({ clickCount: 4, delay: 300 })
+  await settleMap(page)
   // Pan with Space held until the card's top sits under the bottom of the map.
   const at = await page.evaluate(() => {
     const map = document.querySelector('.react-flow')!.getBoundingClientRect()
