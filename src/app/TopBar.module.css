@@ -36,7 +36,7 @@
   margin: 0;
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   color: var(--fg);
 }
 
@@ -71,7 +71,7 @@
   color: var(--fg-2);
 }
 
-/* ------------------------------------------------------------------ The places. The one you are in has a ground, full ink and the medium weight. */
+/* ------------------------------------------------------------------ The places. The one you are in has a ground, full ink and the semibold weight. */
 .tabs {
   flex: none;
   display: flex;
@@ -91,7 +91,7 @@
   color: var(--fg-2);
 }
 
-/* The room of the medium weight is kept from the start, so nothing moves when the place changes. */
+/* The room of the semibold weight is kept from the start, so nothing moves when the place changes. */
 .label {
   display: grid;
 }
@@ -105,7 +105,7 @@
   content: attr(data-text);
   height: 0;
   overflow: hidden;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   visibility: hidden;
 }
 
@@ -115,7 +115,7 @@
 }
 
 .bar .tab[aria-current] .label > span {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .bar .tab[aria-current] svg {

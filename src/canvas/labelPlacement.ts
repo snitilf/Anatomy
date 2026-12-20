@@ -434,7 +434,7 @@ export const LABEL_STEPS: readonly number[] = Array.from({ length: Math.round(LA
 
 /** The room a painted label keeps from a card, a group name, and another label, in pixels on screen. */
 export const LABEL_CLEAR = 4
-/** The height of a line of words in the interface font, before the cutout's padding: its content area. */
+/** The height of a line of words in the font, before the cutout's padding: its content area. */
 const wordsHeight = () => labelSize() * 1.22
 /** The cutout pads the words this much on the left and right, and `labelCutY` above and below (`.cutout` in RelationshipEdge.module.css). */
 const CUT_X = 4

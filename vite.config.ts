@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import { anatomyBridge } from './scripts/lib/bridge.ts'
 import { anatomyCli } from './scripts/lib/cliBundle.ts'
 import { contentSecurityPolicy } from './scripts/lib/csp.ts'
+import { fontNotice } from './scripts/lib/fontNotice.ts'
 
 // `.test.ts` files that read or write a DOM global, or import a module that does. Everything else under `.test.ts` runs in plain Node.
 // A new `.test.ts` file that needs a DOM fails in Node with a ReferenceError. Add its path here then.
@@ -25,6 +26,8 @@ const domTests: string[] = [
   'src/workspace/watch.test.ts',
 ]
 
+const NOTICES = 'THIRD-PARTY-NOTICES.md'
+
 // Anatomy is a local tool. The dev and preview servers listen on loopback only.
 export default defineConfig({
   // Every file the built page asks for is relative to the page, so one build runs from the root of a server, from a folder, and from a
@@ -32,7 +35,7 @@ export default defineConfig({
   // The dev server ignores this value and serves from the root.
   base: './',
   // anatomyCli bundles the `anatomy` tool that the app writes into a project as `.anatomy/anatomy.mjs`.
-  plugins: [react(), anatomyCli(), contentSecurityPolicy(), anatomyBridge()],
+  plugins: [react(), anatomyCli(), contentSecurityPolicy(), anatomyBridge(), fontNotice(NOTICES)],
   // `cors: false` turns off the CORS middleware of Vite. By default it answers a preflight and sends `Access-Control-Allow-Origin` to any
   // localhost origin, and the bridge must never send an `Access-Control-*` header (see scripts/release/bridge.mjs).
   server: { host: '127.0.0.1', strictPort: true, cors: false },
@@ -41,8 +44,8 @@ export default defineConfig({
   // The map view with React Flow, the Overview page, the example boards, the how-to dialog, the text of
   // the files written into `.anatomy/`, and the command line tool load on their own scripts.
   // `scripts/firstLoad.test.ts` holds the same line in bytes.
-  // The license of every bundled package, the font included, ships beside the build, because each one asks for its notice.
-  build: { chunkSizeWarningLimit: 980, license: { fileName: 'THIRD-PARTY-NOTICES.md' } },
+  // The license of every bundled package, and of the font that comes with the app (see fontNotice), ships beside the build, because each one asks for its notice.
+  build: { chunkSizeWarningLimit: 980, license: { fileName: NOTICES } },
   test: {
     exclude: [...configDefaults.exclude, 'e2e/**'],
     // Tests that solve a sixty part board or drive the whole app are CPU bound. A busy machine must not fail them on the default 5 seconds.

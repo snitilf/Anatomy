@@ -86,8 +86,8 @@
 }
 
 /* The step sits beside the title, so Esc, Previous and the main button stay in one place on every step. Its auto right
- * margin pushes them to the right edge. The count gets a floor because its digits are proportional: "2 / 5" and "6 / 6"
- * both fit in 5ch, so the bar does not move between steps. */
+ * margin pushes them to the right edge. The count gets a floor of 5ch, so that "2 / 5" and "6 / 6"
+ * take the same room and the bar does not move between steps. */
 .count {
   margin: 0 auto 0 0;
   padding-inline: var(--space-2);

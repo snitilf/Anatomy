@@ -21,7 +21,7 @@
   /* The name grows with the line labels as the map zooms out, but never past its area: `--name-cap` (see `nameScaleCap`). */
   font-size: calc(var(--text-sm) * min(var(--label-scale, 1), var(--name-cap, 1)));
   line-height: calc(var(--leading-sm) * min(var(--label-scale, 1), var(--name-cap, 1)));
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   color: var(--fg);
   pointer-events: none;
 }

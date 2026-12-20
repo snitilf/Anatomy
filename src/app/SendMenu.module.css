@@ -14,7 +14,7 @@
   background: color-mix(in srgb, var(--on-accent) 18%, transparent);
   font-size: var(--text-sm);
   line-height: 16px;
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   text-align: center;
 }
 
@@ -46,7 +46,7 @@
   margin: 0;
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .rows {
@@ -109,8 +109,6 @@
 }
 
 .path {
-  font-family: var(--font-mono);
-  letter-spacing: 0;
   color: var(--fg-2);
   overflow-wrap: anywhere;
 }
@@ -159,7 +157,7 @@
   margin: 0;
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .sentHead:focus,
@@ -179,8 +177,6 @@
 .prompt {
   margin: 0;
   padding: var(--space-2) calc(var(--control-sm) + var(--space-3)) var(--space-2) var(--space-3);
-  font-family: var(--font-mono);
-  letter-spacing: 0;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--fg);

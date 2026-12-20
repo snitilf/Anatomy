@@ -15,13 +15,19 @@ export const CARD_MAX: Readonly<Size> = { width: 480, height: 320 }
 export const CARD_SIZE: Readonly<Size> = { width: CARD_WIDTH, height: CARD_MIN.height }
 export const GRID = 8
 
-/** What a card shows, in pixels. The card styles use the same numbers. */
+/**
+ * What a card shows, in pixels. The card styles use the same numbers.
+ * `titleChar` and `summaryChar` are rulers: `contentSize` decides the height of a card by them, so a card of a saved board never
+ * changes its size when the font does. They are not the width of a letter as it is drawn. `titleDrawn` is: 13px of Paper Mono at
+ * 600 is 0.606 em a letter, less the tracking of -0.13px, and `summaryLinesFor` counts the lines that are really drawn by it.
+ */
 export const CARD_TEXT = {
   padX: 14,
   padY: 12,
   gap: 4,
   titleLine: 20,
   titleChar: 7.1,
+  titleDrawn: 0.606 * 13 - 0.13,
   summaryLine: 18,
   summaryChar: 6.3,
   titleLines: 2,
@@ -115,7 +121,7 @@ export const NOTE_BADGE_ROOM = 48
 export function summaryLinesFor(c: { label: string }, size: Size, notes = 0): number {
   // The room already counts the card's right padding, which `inner` has taken off.
   const inner = size.width - CARD_TEXT.padX * 2 - (notes > 0 ? NOTE_BADGE_ROOM - CARD_TEXT.padX : 0)
-  const title = Math.min(CARD_TEXT.titleLines, lineCount(c.label, inner, CARD_TEXT.titleChar))
+  const title = Math.min(CARD_TEXT.titleLines, lineCount(c.label, inner, CARD_TEXT.titleDrawn))
   const room = size.height - CARD_TEXT.padY * 2 - title * CARD_TEXT.titleLine - CARD_TEXT.gap
   return Math.max(1, Math.floor(room / CARD_TEXT.summaryLine))
 }

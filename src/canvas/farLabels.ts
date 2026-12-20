@@ -2,7 +2,7 @@ import type { Point, Rect } from '../layout/geometry'
 import { drawnPoints, type Bundle } from './bundleRoutes'
 import { textWidth } from './textMeasure'
 
-/** Natural sizes, before the scale: a group name is 13px medium on a 20px line, a count chip 12px on 18px, a tile name 12px on 16px. */
+/** Natural sizes, before the scale: a group name is 13px semibold on a 20px line, a count chip 12px on 18px, a tile name 12px on 16px. */
 const NAME_LINE = 20
 const NAME_LIFT = 5
 const NAME_MAX = 260
@@ -183,7 +183,7 @@ export function farNames(
   return out
 }
 
-/** A far-view tile's name tag, at natural size: 12px medium on a 16px line, 8px and 3px of padding, a 1px border, 6px above the tile, and at most 240px wide. */
+/** A far-view tile's name tag, at natural size: 12px semibold on a 16px line, 8px and 3px of padding, a 1px border, 6px above the tile, and at most 240px wide. */
 const TAG_LINE = 16
 const TAG_PAD_X = 8
 const TAG_PAD_Y = 3

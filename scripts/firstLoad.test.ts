@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { build, type Rolldown } from 'vite'
@@ -260,10 +261,29 @@ describe('the production build', () => {
 })
 
 describe('the font', () => {
-  it('is never asked for before it is used, because Apple devices use their own', () => {
-    const page = String(assets.find((a) => a.fileName === 'index.html')?.source ?? '')
-    expect(page).not.toMatch(/as="font"/)
-    expect(assets.some((a) => /^assets\/inter-latin-wght-normal-[^/]+\.woff2$/.test(a.fileName))).toBe(true)
+  const page = () => String(assets.find((a) => a.fileName === 'index.html')?.source ?? '')
+  const fonts = () => assets.filter((a) => a.fileName.endsWith('.woff2'))
+
+  it('is preloaded once, as the one file that the style sheet names, so the page asks for it before the scripts', () => {
+    const preloads = [...page().matchAll(/<link\b[^>]*\brel="preload"[^>]*>/g)].map((m) => m[0]).filter((tag) => /\bas="font"/.test(tag))
+    expect(preloads).toHaveLength(1)
+    expect(preloads[0]).toMatch(/\btype="font\/woff2"/)
+    expect(preloads[0]).toMatch(/\bcrossorigin\b/)
+    expect(fonts()).toHaveLength(1)
+    const file = fonts()[0]?.fileName ?? ''
+    expect(preloads[0]).toContain(`href="./${file}"`)
+    const sheets = assets.filter((a) => a.fileName.endsWith('.css')).map((a) => String(a.source))
+    expect(sheets.filter((css) => css.includes(`url(./${file.split('/').pop()})`) || css.includes(`/${file.split('/').pop()}`))).toHaveLength(1)
+    // The page names the font before its first script, and the build never turns the font into a data url.
+    expect(page().indexOf('as="font"')).toBeLessThan(page().indexOf('<script'))
+    expect(sheets.join('')).not.toMatch(/data:font/)
+  })
+
+  it('ships Paper Mono as its only font file, byte for byte as it came, so no changed copy ever ships', () => {
+    expect(fonts().map((a) => a.fileName.replace(/-[^-/]+\.woff2$/, ''))).toEqual(['assets/PaperMono-wght'])
+    const original = readFileSync(join(root, 'src/styles/fonts/PaperMono-wght.woff2'))
+    const shipped = Buffer.from(fonts()[0]?.source as Uint8Array)
+    expect(createHash('sha256').update(shipped).digest('hex')).toBe(createHash('sha256').update(original).digest('hex'))
   })
 })
 
@@ -275,8 +295,11 @@ describe('the license notices of the build', () => {
     expect(Object.entries(dependencies).filter(([name, version]) => !notices().includes(`## ${name} - ${version} (`))).toEqual([])
   })
 
-  it('hold the text of the font license, which the font files travel with', () => {
+  it('name Paper Mono with its version and hold the text of its license, which the font travels with', () => {
+    const license = readFileSync(join(root, 'src/styles/fonts/OFL.txt'), 'utf8').trim()
+    expect(notices()).toContain('## Paper Mono - 1.000 (')
+    expect(notices()).toContain('Copyright 2025 The Paper-Mono.Git Project Authors')
     expect(notices()).toContain('SIL OPEN FONT LICENSE Version 1.1')
-    expect(notices()).toContain('The Inter Project Authors')
+    expect(notices()).toContain(license)
   })
 })

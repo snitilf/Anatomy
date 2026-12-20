@@ -36,9 +36,22 @@ export function AppToaster({ id }: { id?: string }) {
       visibleToasts={1}
       style={LOOK}
       toastOptions={{
-        style: { padding: 'var(--space-2) var(--space-4)', fontSize: 13, lineHeight: '20px', fontWeight: 500, boxShadow: 'var(--shadow-float)' },
+        style: {
+          padding: 'var(--space-2) var(--space-4)',
+          fontSize: 13,
+          lineHeight: '20px',
+          fontWeight: 'var(--weight-strong)',
+          boxShadow: 'var(--shadow-float)',
+        },
         // The way back, such as Undo, reads as a quiet text button in the accent.
-        actionButtonStyle: { background: 'transparent', color: 'var(--accent-text)', fontSize: 13, fontWeight: 500, padding: '0 var(--space-1)', height: 24 },
+        actionButtonStyle: {
+          background: 'transparent',
+          color: 'var(--accent-text)',
+          fontSize: 13,
+          fontWeight: 'var(--weight-strong)',
+          padding: '0 var(--space-1)',
+          height: 24,
+        },
       }}
     />
   )
