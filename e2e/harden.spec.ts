@@ -88,7 +88,8 @@ test('a long note is held to six lines until Show more', async ({ page }) => {
   const more = panel.getByRole('button', { name: /^Show (more|less)$/ })
   await expect(more).toHaveText('Show more')
   const shown = more.locator('xpath=preceding-sibling::*[1]')
-  await expect.poll(async () => (await shown.boundingBox())!.height).toBeLessThan(6 * 22)
+  // At once: a note that was just added never shows at its full height first.
+  expect((await shown.boundingBox())!.height).toBeLessThan(6 * 22)
   await more.click()
   await expect(panel.getByRole('button', { name: 'Show less' })).toBeVisible()
   await expect.poll(async () => (await shown.boundingBox())!.height).toBeGreaterThan(6 * 22)

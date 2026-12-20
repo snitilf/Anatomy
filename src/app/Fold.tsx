@@ -30,13 +30,20 @@ export function Fold({ open, keep, onFound, rest, together, children }: FoldProp
   const inner = useRef<HTMLDivElement>(null)
   const [last, setLast] = useState<ReactNode>(children)
   const [state, setState] = useState<State>(open ? 'open' : 'closed')
-  const [was, setWas] = useState(open)
+  const cut = rest !== undefined
+  const [was, setWas] = useState({ open, cut })
   const [still, setStill] = useState(false)
   if (open && last !== children) setLast(children)
-  if (was !== open) {
-    setWas(open)
-    setState(open ? 'opening' : 'closing')
-    setStill(lastInputWasKeyboard())
+  if (was.open !== open || was.cut !== cut) {
+    setWas({ open, cut })
+    if (was.cut !== cut) {
+      // The text was measured, nobody opened or closed it: it is there at once.
+      setState(open ? 'open' : 'closed')
+      setStill(true)
+    } else {
+      setState(open ? 'opening' : 'closing')
+      setStill(lastInputWasKeyboard())
+    }
   }
 
   // Settled is when nothing is moving: at once with no motion, else when every animation has finished and the state has not turned round.
@@ -72,7 +79,7 @@ export function Fold({ open, keep, onFound, rest, together, children }: FoldProp
     }
   }, [hidden, onFound])
 
-  const held = keep === true || rest !== undefined
+  const held = keep === true || cut
   const drawn = held || state !== 'closed'
   return (
     <div
