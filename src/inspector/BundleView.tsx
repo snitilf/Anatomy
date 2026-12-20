@@ -1,4 +1,3 @@
-import { clsx } from 'clsx'
 import { MoveRight } from 'lucide-react'
 import { useMemo } from 'react'
 import rowsCss from '../app/rows.module.css'
@@ -55,7 +54,7 @@ export function BundleView({ board, a, b }: { board: Board; a: string; b: string
       <ul className={styles.rows}>
         {rows.map((row) => (
           <li key={row.id} {...spotProps({ parts: [row.from, row.to], edges: [row.id] })}>
-            <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)} data-row={`conn:${row.id}`} onClick={() => open(row)}>
+            <button type="button" className={rowsCss.row} data-row={`conn:${row.id}`} onClick={() => open(row)}>
               <MoveRight className={styles.rowIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
               <span className={styles.rowMain}>
                 <span className={styles.rowTitle}>{row.label}</span>

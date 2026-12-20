@@ -85,9 +85,9 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
   return (
     <li className={notes.feedItem}>
       {gone ? (
-        <p className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow, styles.staticRow)}>{content}</p>
+        <p className={clsx(rowsCss.row, notes.feedRow, styles.staticRow)}>{content}</p>
       ) : (
-        <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)} onClick={open}>
+        <button type="button" className={clsx(rowsCss.row, notes.feedRow)} onClick={open}>
           {content}
         </button>
       )}

@@ -1,8 +1,8 @@
 import { clsx } from 'clsx'
 import { CircleHelp } from 'lucide-react'
-import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import buttons from '../app/buttons.module.css'
+import { CappedList, Excerpt } from '../app/Fold'
 import { GroupMarker } from '../app/GroupMarker'
 import { markerTarget } from '../app/markerTarget'
 import rowsCss from '../app/rows.module.css'
@@ -18,7 +18,7 @@ import { StatusGlyph } from '../status/StatusGlyph'
 import { StatusKey } from '../status/StatusKey'
 import { STATE_WORD } from '../status/state'
 import { StartHere } from '../overview/StartHere'
-import { isGoalClamped, partGroups, rowSlots } from '../overview/model'
+import { partGroups, rowSlots } from '../overview/model'
 import { Group, Heading, SubHead } from './bits'
 import { yoursRows } from './yoursRows'
 import { NotesSection } from './notes'
@@ -34,7 +34,6 @@ const YOURS_SHOWN = 5
 function Yours({ board, layer }: { board: Board; layer: Layer }) {
   const { choose } = usePanel()
   const goToStep = useGoToStep()
-  const [all, setAll] = useState(false)
   const camera = useContext(CameraSlotContext)
   const rows = useMemo(() => {
     const skipped = new Map(previewFeedback(board, layer, camera.get()?.scene()).skipped.map((s) => [s.id, s.reason]))
@@ -42,19 +41,16 @@ function Yours({ board, layer }: { board: Board; layer: Layer }) {
   }, [board, layer, camera])
   if (rows.length === 0) return null
   const counted = rows.filter((r) => r.state !== 'skipped').length
-  const shown = all ? rows : rows.slice(0, YOURS_SHOWN)
   return (
     <Group name="yours" title="Yours" count={counted}>
-      <ul className={styles.rows}>
-        {shown.map((row) => {
+      <CappedList
+        limit={YOURS_SHOWN}
+        rowsClassName={styles.rows}
+        rows={rows.map((row) => {
           const Icon = row.icon
           return (
             <li key={row.key} {...spotProps(spotOf(row.select))}>
-              <button
-                type="button"
-                className={clsx(rowsCss.row, rowsCss.sm, rowsCss.yours, styles.yoursRow)}
-                onClick={() => (row.step ? goToStep(row.step, choose) : choose(row.select))}
-              >
+              <button type="button" className={clsx(rowsCss.row, rowsCss.yours)} onClick={() => (row.step ? goToStep(row.step, choose) : choose(row.select))}>
                 <Icon className={styles.yoursIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
                 <span className={styles.rowMain}>
                   <span className={styles.rowTitle}>{row.text}</span>
@@ -70,13 +66,8 @@ function Yours({ board, layer }: { board: Board; layer: Layer }) {
             </li>
           )
         })}
-      </ul>
+      />
       <div className={styles.foot}>
-        {rows.length > YOURS_SHOWN && (
-          <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? 'Show less' : `Show all ${rows.length}`}
-          </button>
-        )}
         <StatusKey />
       </div>
     </Group>
@@ -89,40 +80,17 @@ function StartHereSection({ board }: { board: Board }) {
   if (count === 0) return null
   return (
     <Group name="start-here" title="Start here" count={count}>
-      <StartHere board={board} compact limit={5} listClassName={styles.bleed} onPlay={(id) => context().shell.playWalkthrough(id)} />
+      <StartHere board={board} limit={5} onPlay={(id) => context().shell.playWalkthrough(id)} />
     </Group>
   )
 }
 
 /** The goal, cut to three lines with a button for the rest when the cut hides at least a line. */
 function Goal({ text }: { text: string }) {
-  const el = useRef<HTMLParagraphElement>(null)
-  const [open, setOpen] = useState(false)
-  const [long, setLong] = useState(false)
-  useLayoutEffect(() => {
-    const p = el.current
-    if (!p || open) return
-    const check = () => {
-      const lineHeight = Number.parseFloat(getComputedStyle(p).lineHeight) || 20
-      setLong(isGoalClamped(p.scrollHeight, p.clientHeight, lineHeight))
-    }
-    check()
-    if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(check)
-    ro.observe(p)
-    return () => ro.disconnect()
-  }, [text, open])
   return (
-    <>
-      <p ref={el} className={styles.goal} data-open={open || undefined}>
-        {text}
-      </p>
-      {(long || open) && (
-        <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.more)} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Show less' : 'Show more'}
-        </button>
-      )}
-    </>
+    <Excerpt lines={3}>
+      <p className={styles.goal}>{text}</p>
+    </Excerpt>
   )
 }
 
@@ -150,7 +118,7 @@ function Outline({ board, layer }: { board: Board; layer: Layer }) {
                   const select: Selection = { type: 'component', id: r.id }
                   return (
                     <li key={r.id} {...spotProps(spotOf(select))}>
-                      <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.outlineRow)} onClick={() => choose(select)}>
+                      <button type="button" className={clsx(rowsCss.row, styles.outlineRow)} onClick={() => choose(select)}>
                         <span className={styles.outlineName}>{r.label}</span>
                         {slots.open !== undefined && (
                           <span className={styles.signal}>

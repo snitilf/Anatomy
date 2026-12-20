@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
-import { cardTransform, grabbable, nextFrame, open, settleMap } from './helpers.ts'
+import { cardTransform, grabbable, nextFrame, open, settleMap, walkStart } from './helpers.ts'
 
 const BOARD_FILE = 'e2e/fixtures/refund-approval.board.json'
 
@@ -39,7 +39,7 @@ test('Escape during a drag puts the card back and keeps the selection', async ({
 test('dragging a card during a walkthrough keeps the panel and never dims the held card', async ({ page }) => {
   await open(page, BOARD_FILE)
   const inspector = page.getByRole('complementary', { name: 'Sidebar' })
-  await inspector.getByRole('button', { name: 'Play Approve and pay' }).click()
+  await (await walkStart(inspector, 'Approve and pay')).click()
   const player = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(player.getByText('Step 1 of 5')).toBeVisible()
   await settleMap(page)

@@ -104,3 +104,32 @@ export function rowSlots(row: PartRow): RowSlots {
 export function isGoalClamped(scrollHeight: number, clientHeight: number, lineHeight: number): boolean {
   return lineHeight > 0 && scrollHeight - clientHeight >= lineHeight - 1
 }
+
+/** A walkthrough of Start here. */
+export interface StartEntry {
+  key: string
+  /** The scenario id. */
+  id: string
+  title: string
+  /** "5 steps". */
+  meta: string
+  /** What it is about, in one sentence, for the tooltip. */
+  says: string
+}
+
+/** The first sentence of a text, for a tooltip. */
+export function firstSentence(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  const end = /[.!?](?=\s+[\p{Lu}\p{N}"'(])/u.exec(flat)
+  return end ? flat.slice(0, end.index + 1) : flat
+}
+
+export function startEntries(board: Board): StartEntry[] {
+  return board.scenarios.map((s): StartEntry => ({
+    key: `walk:${s.id}`,
+    id: s.id,
+    title: s.title,
+    meta: plural(s.steps.length, 'step', 'steps'),
+    says: firstSentence(s.summary ?? s.steps[0]?.caption ?? ''),
+  }))
+}

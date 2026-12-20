@@ -1,5 +1,5 @@
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, viewport } from './helpers.ts'
+import { open, pickConnection, pickPart, viewport, walkStart } from './helpers.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -194,7 +194,7 @@ test('widening the map clamps zoom to its new fit minimum', async ({ page }) => 
 
 test('the walkthrough bar steps with the arrow keys and closes with Escape', async ({ page }) => {
   await open(page, REFUND)
-  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Play Approve and pay' }).click()
+  await (await walkStart(page.getByRole('complementary', { name: 'Sidebar' }), 'Approve and pay')).click()
   const bar = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(bar.getByText('Step 1 of 5')).toBeVisible()
   await page.keyboard.press('ArrowRight')

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { pickConnection, pickPart, standInFolder } from './helpers.ts'
+import { pickConnection, pickPart, standInFolder, walkStart } from './helpers.ts'
 
 const BOARD_FILE = 'e2e/fixtures/refund-approval.board.json'
 const BOARD_TITLE = 'Refund approval: paying back a customer'
@@ -37,7 +37,7 @@ test('open, inspect, walk through, learn, take a note, reload, export, and put t
 
   // Play a walkthrough.
   await page.getByRole('navigation', { name: 'Selection' }).getByRole('button', { name: 'Back to board' }).click()
-  await inspector.getByRole('button', { name: 'Play Approve and pay' }).click()
+  await (await walkStart(inspector, 'Approve and pay')).click()
   const player = page.getByRole('region', { name: 'Walkthrough: Approve and pay' })
   await expect(player.getByText('Step 1 of 5')).toBeVisible()
   await player.getByRole('button', { name: 'Next' }).click()

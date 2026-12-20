@@ -9,7 +9,8 @@ import type { BoardDiff } from '../layer/diff'
 import type { Layer } from '../layer/model'
 import { hasChanges, reviewCounts } from '../notes/review'
 import { STATE_WORD, type ItemState } from '../status/state'
-import { partGroups, plural, type PartGroup } from './model'
+import { firstSentence, partGroups, plural, startEntries, type PartGroup, type StartEntry } from './model'
+export { firstSentence, startEntries, type StartEntry }
 import type { OverviewTab } from './memory'
 import {
   changeCounts,
@@ -108,18 +109,6 @@ export interface YoursItem extends RowRef {
   reason?: string
 }
 
-/** A walkthrough of Start here. */
-export interface StartEntry {
-  key: string
-  /** The scenario id. */
-  id: string
-  title: string
-  /** "5 steps". */
-  meta: string
-  /** What it is about, in one sentence, for the tooltip. */
-  says: string
-}
-
 /** One line of Needs you about the user's own items. */
 export interface NeedLine {
   key: 'answers' | 'relinking' | 'outdated'
@@ -197,23 +186,6 @@ export interface BriefInput {
   /** The rows of Yours, as the sidebar builds them. */
   yours: readonly SidebarYoursRow[]
   unsent: number
-}
-
-/** The first sentence of a text, for a tooltip. */
-export function firstSentence(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  const end = /[.!?](?=\s+[\p{Lu}\p{N}"'(])/u.exec(flat)
-  return end ? flat.slice(0, end.index + 1) : flat
-}
-
-export function startEntries(board: Board): StartEntry[] {
-  return board.scenarios.map((s): StartEntry => ({
-    key: `walk:${s.id}`,
-    id: s.id,
-    title: s.title,
-    meta: plural(s.steps.length, 'step', 'steps'),
-    says: firstSentence(s.summary ?? s.steps[0]?.caption ?? ''),
-  }))
 }
 
 export function needsOf(board: Board, layer: Layer, changes: BoardDiff | undefined): Needs {

@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { cards, dragLine, settleMap } from './helpers.ts'
+import { cards, dragLine, settleMap, walkStart } from './helpers.ts'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
 const KEY = 'anatomy:test-folder'
@@ -205,11 +205,7 @@ test('Escape and V return to Select, Space pans with any tool, and the tool bar 
   await expect(toolbar.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('v')
   await expect(toolbar.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
-  await page
-    .getByRole('complementary', { name: 'Sidebar' })
-    .getByRole('button', { name: /^Play / })
-    .first()
-    .click()
+  await (await walkStart(page.getByRole('complementary', { name: 'Sidebar' }))).click()
   await expect(toolbar).toHaveCount(0)
 })
 

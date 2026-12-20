@@ -1,6 +1,5 @@
 import { clsx } from 'clsx'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import { useCutTitle } from '../app/useCutTitle'
@@ -11,7 +10,10 @@ import { usePanel } from './panelContext'
 import { Group } from './bits'
 import { spotProps } from './spotlight'
 
-/** One connection at a part: direction arrow as row icon, other part as name, line's label as meta at the right. */
+/**
+ * One connection at a part: the row is one surface. The other part is its name and takes the whole row as its target; the
+ * line's label, at the right, is a text link to the line and never a second fill.
+ */
 function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string | undefined }) {
   const { choose } = usePanel()
   const Glyph = row.side === 'in' ? ArrowLeft : ArrowRight
@@ -20,22 +22,23 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
   const nameRef = useCutTitle<HTMLButtonElement>(name ?? row.part)
   const select = row.select
   return (
-    <li className={styles.row} data-side={row.side} {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}>
+    <li
+      className={clsx(rowsCss.row, styles.row, name === undefined && styles.gone)}
+      data-side={row.side}
+      {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}
+    >
+      <Glyph className={styles.arrow} size={14} strokeWidth={1.5} aria-hidden="true" />
       {name === undefined ? (
-        <span className={clsx(rowsCss.row, rowsCss.sm, styles.part, styles.gone)}>
-          <Glyph className={styles.arrow} size={14} strokeWidth={1.5} aria-hidden="true" />
-          <span className={styles.name}>{row.part}</span>
-        </span>
+        <span className={styles.name}>{row.part}</span>
       ) : (
-        <button type="button" className={clsx(rowsCss.row, rowsCss.sm, styles.part)} ref={nameRef} onClick={() => choose({ type: 'component', id: row.part })}>
-          <Glyph className={styles.arrow} size={14} strokeWidth={1.5} aria-hidden="true" />
+        <button type="button" className={styles.part} ref={nameRef} onClick={() => choose({ type: 'component', id: row.part })}>
           <span className={styles.name} data-cut>
             {name}
           </span>
         </button>
       )}
       {select && (
-        <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small, styles.what)} ref={whatRef} onClick={() => choose(select)}>
+        <button type="button" className={styles.what} ref={whatRef} onClick={() => choose(select)}>
           <span className={styles.whatText} data-cut>
             {row.what}
           </span>

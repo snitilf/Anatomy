@@ -75,22 +75,11 @@
   text-wrap: pretty;
 }
 
-/* The goal: three lines, then a Show more button. */
+/* The goal: the Excerpt cuts it at three lines. */
 .goal {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
   margin: 0;
   color: var(--fg-2);
   text-wrap: pretty;
-}
-
-.goal[data-open] {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
 }
 
 .source {
@@ -162,11 +151,10 @@
   justify-content: flex-start;
 }
 
-/* Collapsible sections: a quiet 12px label on edge A, 6px to content, trailing 12px chevron. */
+/* Collapsible sections: a quiet 12px label on edge A, a chevron that turns, and the body in a Fold that carries its own space. */
 .group {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
-  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -174,7 +162,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  margin-inline: calc(var(--space-2) * -1);
 }
 
 .groupHead {
@@ -186,9 +173,34 @@
   font-weight: var(--weight-medium);
 }
 
+/* The heading is a disclosure: no fill, the ink color under the pointer. */
 .groupToggle {
+  display: flex;
+  align-items: center;
   gap: var(--space-1);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
   color: var(--fg-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .groupToggle:hover {
+    color: var(--fg);
+  }
+}
+
+.groupToggle:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
 }
 
 .groupTitle {
@@ -201,28 +213,16 @@
 .chevron {
   flex: none;
   margin-left: auto;
-  color: var(--fg-3);
-  opacity: 0;
+  transition: rotate var(--dur-open) var(--ease-out);
 }
 
 .groupToggle[aria-expanded='true'] .chevron {
   rotate: 90deg;
 }
 
-.groupToggle[aria-expanded='false'] .chevron,
-.groupToggle:focus-visible .chevron {
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .groupToggle:hover .chevron {
-    opacity: 1;
-  }
-}
-
-@media (hover: none) {
+@media (prefers-reduced-motion: reduce) {
   .chevron {
-    opacity: 1;
+    transition: none;
   }
 }
 
@@ -235,9 +235,15 @@
   font-weight: var(--weight-regular);
 }
 
+.groupToggle .count {
+  color: inherit;
+}
+
+/* The space between the heading and the body is inside the fold, so a closed group leaves no gap. */
 .groupBody {
   display: grid;
   gap: var(--space-2);
+  padding-top: var(--space-2);
 }
 
 /* Semibold, so a sub-head steps up from the 12px text beside it by weight, as the group heads do. */
@@ -252,34 +258,22 @@
   font-weight: var(--weight-medium);
 }
 
-/* Lists of rows. Negative margin puts row icons on edge A (16px) and row text on edge B (36px). */
+/* Lists of rows bleed by the 12px of a row's padding, so row text stands on the content edge. */
 .rows {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 0;
-  margin: 0 calc(var(--space-2) * -1);
+  margin: 0 calc(var(--space-3) * -1);
   padding: 0;
   list-style: none;
 }
 
-/* A shared list that brings its own margin (Start here) bleeds the same way. The element in the selector outranks the list's own rule. */
-ul.bleed {
-  margin-inline: calc(var(--space-2) * -1);
-}
-
-.multiRow,
-.yoursRow {
-  padding-block: var(--space-1);
-}
-
 .staticRow {
-  margin: 0;
   cursor: default;
 }
 
-.staticRow:hover,
-.staticRow:active {
-  background: none;
+.staticRow::before {
+  display: none;
 }
 
 .rowIcon {
@@ -310,7 +304,7 @@ ul.bleed {
   white-space: nowrap;
   color: var(--fg-3);
   font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+  line-height: var(--leading-md);
 }
 
 .rowEnd {
@@ -321,12 +315,6 @@ ul.bleed {
   color: var(--fg-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-}
-
-/* A walkthrough plays: filled 14px triangle in --accent-text. */
-.play {
-  flex: none;
-  color: var(--accent-text);
 }
 
 .wraps {
@@ -346,11 +334,6 @@ ul.bleed {
   color: var(--yours);
 }
 
-.more {
-  justify-self: start;
-  margin-left: calc(var(--space-1) * -1);
-}
-
 /* The button that shows the rest of a list on the left, and a key to it on the right. */
 .foot {
   display: flex;
@@ -361,15 +344,6 @@ ul.bleed {
 .empty {
   margin: 0;
   color: var(--fg-2);
-}
-
-/* Explanation: uncut up to 320px, then cut cleanly between blocks via inline max-height. */
-.explain {
-  position: relative;
-}
-
-.explain[data-clipped] {
-  overflow: hidden;
 }
 
 .prose {
@@ -643,7 +617,7 @@ ul.bleed {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: var(--row-sm);
+  min-height: var(--row-nav);
 }
 
 .outlineLabel {
@@ -662,9 +636,9 @@ ul.bleed {
   font-size: var(--text-sm);
 }
 
-/* The row bleeds 8px. Its name stands on the edge of the name of the group, whatever room the marker takes. */
+/* The row bleeds 12px. Its name stands on the edge of the name of the group, whatever room the marker takes. */
 .outlineRow {
-  padding-left: calc(var(--space-2) + var(--marker-list) + var(--marker-gap));
+  padding-left: calc(var(--space-3) + var(--marker-list) + var(--marker-gap));
 }
 
 .outlineName {

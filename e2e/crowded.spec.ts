@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import type { Page } from '@playwright/test'
-import { open, openedView, openKept, settleMap, showSidebar, viewport, zoomOrZero } from './helpers.ts'
+import { open, openedView, openKept, settleMap, showSidebar, viewport, zoomOrZero, walkStart } from './helpers.ts'
 
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -370,8 +370,7 @@ for (const size of [
       )
     // Below 1100px the sidebar is a drawer that starts shut.
     if (size.width < 1100) await showSidebar(page)
-    const play = page.getByRole('button', { name: 'Play Whole board walk' })
-    await play.click()
+    await (await walkStart(page, 'Whole board walk')).click()
     const player = page.getByRole('region', { name: 'Walkthrough: Whole board walk' })
     await expect(player.getByText('Step 1 of 4')).toBeVisible()
     for (const step of STEPS) {

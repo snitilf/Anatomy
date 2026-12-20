@@ -1,88 +1,65 @@
 import { clsx } from 'clsx'
-import { ArrowRight, Play } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import buttons from '../app/buttons.module.css'
+import { CappedList, Fold } from '../app/Fold'
 import rowStyles from '../app/rows.module.css'
-import { useCutTitle } from '../app/useCutTitle'
+import { useUi, useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
-import { plural } from './model'
+import { startEntries, type StartEntry } from './model'
 import styles from './StartHere.module.css'
 
 export interface StartHereProps {
   board: Board
   onPlay: (scenarioId: string, rowKey: string) => void
-  /** Compact row height (--row-sm) for the sidebar; defaults to --row-md for the Overview. */
-  compact?: boolean | undefined
-  /** Optional cap on visible items (for example 5 in the sidebar), with a "Show all N" link. */
+  /** Cap on the rows shown (5 in the panel), with a "Show all N" for the rest. */
   limit?: number | undefined
-  /** Optional class on the list wrapper (such as negative inline margins to align row text). */
-  listClassName?: string | undefined
-  /** Optional class on each row button. */
-  rowClassName?: string | undefined
-}
-
-type Walk = { id: string; title: string; steps: number }
-
-/*
- * In the sidebar (`compact`) a row is one line: the title ends in an ellipsis, the figure ends on the panel's edge with no
- * trailing slot, and the whole text is the native title only while it is cut. On a page a title may wrap, and the row
- * shows its arrow.
- */
-
-function WalkRow({ entry, compact, className, onPlay }: { entry: Walk; compact: boolean; className: string | undefined; onPlay: StartHereProps['onPlay'] }) {
-  const ref = useCutTitle<HTMLButtonElement>(entry.title)
-  const steps = plural(entry.steps, 'step', 'steps')
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={clsx(rowStyles.row, compact ? rowStyles.sm : rowStyles.wrap, className)}
-      data-row={`walk:${entry.id}`}
-      aria-label={`Play ${entry.title}, ${steps}`}
-      onClick={() => onPlay(entry.id, `walk:${entry.id}`)}
-    >
-      <Play className={clsx(rowStyles.icon, styles.play)} size={14} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
-      <span className={clsx(styles.title, compact && styles.cut)} data-cut={compact || undefined}>
-        {entry.title}
-      </span>{' '}
-      <span className={rowStyles.meta}>{steps}</span>
-      {!compact && <ArrowRight className={rowStyles.go} size={12} strokeWidth={1.5} aria-hidden="true" />}
-    </button>
-  )
+  /** The Overview: a larger title and sentence. */
+  large?: boolean | undefined
 }
 
 /**
- * Shared "Start here" list of walkthroughs.
- * Used on the Overview page and ready for the sidebar board view.
+ * The walkthroughs of the board, one list for the panel and the Overview. A walkthrough is a row with its title and its
+ * number of steps. Picking it opens it in place, around its sentence and a Start button, and Start plays it. One is open at
+ * a time, the first from the start, and which one is kept in the ui store, so the panel and the Overview agree.
  */
-export function StartHere({ board, onPlay, compact = false, limit, listClassName, rowClassName }: StartHereProps) {
-  const [expanded, setExpanded] = useState(false)
-  const walks = board.scenarios.map((s): Walk => ({ id: s.id, title: s.title, steps: s.steps.length }))
-
-  if (walks.length === 0) return null
-
-  const capped = limit !== undefined && !expanded && walks.length > limit
-  const shown = capped ? walks.slice(0, limit) : walks
-
-  return (
-    <>
-      <ul className={clsx(styles.list, listClassName)}>
-        {shown.map((entry) => (
-          <li key={entry.id}>
-            <WalkRow entry={entry} compact={compact} className={rowClassName} onPlay={onPlay} />
-          </li>
-        ))}
-      </ul>
-      {limit !== undefined && walks.length > limit && (
+export function StartHere({ board, onPlay, limit, large = false }: StartHereProps) {
+  const ui = useUiApi()
+  const stored = useUi((u) => u.walkOpen)
+  const entries = startEntries(board)
+  if (entries.length === 0) return null
+  const openId = stored === undefined ? entries[0]?.id : stored
+  const pick = (entry: StartEntry) => ui.setWalkOpen(openId === entry.id ? null : entry.id)
+  const rows = entries.map((entry) => {
+    const open = openId === entry.id
+    return (
+      <li key={entry.id} className={clsx(styles.walk, open && rowStyles.open, open && styles.on, large && styles.large)}>
         <button
           type="button"
-          className={clsx(buttons.button, buttons.link, buttons.small, styles.showAll)}
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
+          className={clsx(rowStyles.row, styles.name)}
+          data-row={entry.key}
+          aria-label={`Walkthrough ${entry.title}, ${entry.meta}`}
+          aria-expanded={open}
+          onClick={() => pick(entry)}
         >
-          {expanded ? 'Show less' : `Show all ${walks.length}`}
+          <span className={styles.title}>{entry.title}</span>
+          <span className={rowStyles.meta}>{entry.meta}</span>
         </button>
-      )}
-    </>
-  )
+        <Fold open={open} together={openId !== null}>
+          <div className={styles.body}>
+            {entry.says && <p className={styles.says}>{entry.says}</p>}
+            <button
+              type="button"
+              className={clsx(buttons.button, buttons.large, buttons.outline)}
+              aria-label={`Start ${entry.title}`}
+              onClick={() => onPlay(entry.id, entry.key)}
+            >
+              Start
+              <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </div>
+        </Fold>
+      </li>
+    )
+  })
+  return <CappedList rows={rows} limit={limit ?? rows.length} rowsClassName={styles.list} />
 }

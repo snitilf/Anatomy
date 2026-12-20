@@ -70,18 +70,6 @@
   text-wrap: pretty;
 }
 
-.text[data-clamped] {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  overflow: hidden;
-}
-
-.more {
-  justify-self: start;
-  margin-left: calc(var(--space-1) * -1);
-}
-
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -267,6 +255,12 @@
 .feedItem {
   display: grid;
   gap: var(--space-1);
+}
+
+/* A row in the feed: the feed bleeds 8px, and a row's text stands 12px in, so the row steps 4px past the feed on each side. */
+.feedRow {
+  width: calc(100% + var(--space-2));
+  margin-inline: calc(var(--space-1) * -1);
 }
 
 /* The kind of the user's item, in their color, beside the first line of their words. */

@@ -73,11 +73,11 @@ function ItemRow({
       </span>
     </>
   )
-  if (!live) return <p className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow, styles.staticRow)}>{content}</p>
+  if (!live) return <p className={clsx(rowsCss.row, notes.feedRow, styles.staticRow)}>{content}</p>
   return (
     <button
       type="button"
-      className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)}
+      className={clsx(rowsCss.row, notes.feedRow)}
       data-review-item={reviewId}
       onClick={() => (step ? goToStep(step, choose) : choose(selectionOf(entry)))}
       {...spotProps(spotOf(selectionOf(entry)))}
@@ -325,14 +325,9 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
               {g.parts.map((id) => (
                 <li key={`c-${id}`}>
                   {g.removed ? (
-                    <span className={clsx(rowsCss.row, rowsCss.sm, styles.staticRow, styles.gone)}>{names(was, id)}</span>
+                    <span className={clsx(rowsCss.row, styles.staticRow, styles.gone)}>{names(was, id)}</span>
                   ) : (
-                    <button
-                      type="button"
-                      className={clsx(rowsCss.row, rowsCss.sm)}
-                      onClick={() => choose({ type: 'component', id })}
-                      {...spotProps({ parts: [id] })}
-                    >
+                    <button type="button" className={rowsCss.row} onClick={() => choose({ type: 'component', id })} {...spotProps({ parts: [id] })}>
                       <span className={styles.rowTitle}>{names(board, id)}</span>
                     </button>
                   )}
@@ -345,14 +340,9 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
                 return (
                   <li key={`r-${id}`}>
                     {g.removed ? (
-                      <span className={clsx(rowsCss.row, rowsCss.sm, styles.staticRow, styles.gone)}>{line(was, id)}</span>
+                      <span className={clsx(rowsCss.row, styles.staticRow, styles.gone)}>{line(was, id)}</span>
                     ) : (
-                      <button
-                        type="button"
-                        className={clsx(rowsCss.row, rowsCss.sm, styles.multiRow)}
-                        onClick={() => choose({ type: 'relationship', id })}
-                        {...spotProps({ edges: [id] })}
-                      >
+                      <button type="button" className={rowsCss.row} onClick={() => choose({ type: 'relationship', id })} {...spotProps({ edges: [id] })}>
                         <span className={styles.rowMain}>
                           <span className={styles.rowTitle}>{after?.label ?? id}</span>
                           {moved && before && after ? (

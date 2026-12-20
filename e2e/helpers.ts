@@ -381,6 +381,14 @@ export function focusOf(board: RawBoard, highlight: readonly string[]): string[]
   return [...ids].filter((id) => board.components.some((c) => c.id === id))
 }
 
+/** The Start button of a walkthrough in the list of the sidebar: picks its row first when the row is closed. No title is the first row. */
+export async function walkStart(scope: Page | Locator, title?: string): Promise<Locator> {
+  const escaped = title?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const row = scope.getByRole('button', { name: new RegExp(`^Walkthrough ${escaped ?? ''}`) }).first()
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+  return row.locator('..').getByRole('button', { name: /^Start / })
+}
+
 /** Starts a walkthrough with the keyboard: the command menu, then Enter. */
 export async function play(page: Page, title: string): Promise<Locator> {
   await page.keyboard.press('ControlOrMeta+k')
