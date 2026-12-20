@@ -23,6 +23,8 @@ export interface UiState {
   groups: Record<string, boolean>
   /** The map or the Overview page. The URL hash is its source; `useViewSync` keeps the two together. */
   view: View
+  /** The walkthrough that is open in Start here, in the panel and on the Overview. Not kept. The first one until the user picks, null for none. */
+  walkOpen?: string | null | undefined
   tab: 'details' | 'review'
   menuOpen: boolean
   /** The Send to agent popover. */
@@ -99,6 +101,7 @@ export interface UiApi {
   toggleSidebar(): void
   setSidebarWidth(width: number, persist?: boolean): void
   setGroup(name: string, open: boolean): void
+  setWalkOpen(id: string | null): void
   setTab(tab: UiState['tab']): void
   /** Only the state. The address is written by the shell. */
   setViewState(view: View): void
@@ -156,6 +159,7 @@ export function createUi(): UiApi {
       store.setState((s) => ({ groups: { ...s.groups, [name]: open } }))
       writeSidebar(store.getState().sidebar, store.getState().groups)
     },
+    setWalkOpen: (walkOpen) => store.setState({ walkOpen }),
     setTab: (tab) => store.setState({ tab }),
     setViewState: (view) => {
       if (store.getState().view === view) return
