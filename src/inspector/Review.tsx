@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowRight } from 'lucide-react'
-import { createElement, useId, useRef } from 'react'
+import { useId, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
@@ -18,9 +18,9 @@ import { noteStatus } from '../layer/status'
 import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, reviewGroups, sameSelection, selectionOf } from '../notes/review'
 import { deletedToast } from '../notes/undoToast'
 import { answerFor } from './answers'
-import { Group, SubHead } from './bits'
+import { Group, Heading, SubHead } from './bits'
+import { useDrafts } from '../app/drafts'
 import { Drafts } from './Drafts'
-import { itemIcon } from './itemGlyph'
 import { markTitle } from '../layer/markWords'
 import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
 import notes from './notes.module.css'
@@ -40,9 +40,9 @@ function itemWords(entry: UserItem): string {
 }
 
 /**
- * The user's words, as the first line of a card: the blue glyph of their kind on edge A, the words one lead in and to
- * the right edge, and a press shows the item on the map. The glyph tells the user's words from the agent's answer by
- * shape and place, not by color alone (see docs/adr/0007-design-tokens-and-no-color-only-meaning.md).
+ * The user's words, as the first line of a card: the word "You" in the first column and the words after it, to the right
+ * edge, and a press shows the item on the map. The word tells the user's words from the agent's answer without color
+ * (see docs/adr/0007-design-tokens-and-no-color-only-meaning.md).
  */
 function ItemRow({
   entry,
@@ -61,10 +61,11 @@ function ItemRow({
   const { choose } = usePanel()
   const goToStep = useGoToStep()
   const step = entry.type === 'note' && entry.item.target.type === 'step' ? entry.item.target : undefined
-  const glyph = createElement(itemIcon(entry), { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })
   const content = (
     <>
-      {glyph}
+      <span className={notes.who} data-from="you">
+        You<span className="sr-only">{entry.type === 'note' && entry.item.kind === 'question' ? ', question:' : ':'} </span>
+      </span>
       <span className={styles.rowMain}>
         {/* A card that waits for a decision shows the whole of what the user wrote. */}
         <span id={titleId} className={clsx(styles.rowTitle, wrap && styles.wraps)}>
@@ -179,12 +180,12 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
         frontReviewCard(context(), next.item.id)
         return
       }
-      // Without a card left, the heading of the list, or the Review tab once the list is gone.
+      // Without a card left, the heading of the list, or the title of Review once the list is gone.
       requestAnimationFrame(() =>
         (
           (next && reviewRow(next.item.id)) ??
           document.querySelector<HTMLElement>('[aria-label=Answers] [aria-expanded]') ??
-          document.querySelector<HTMLElement>('[aria-label=Sidebar] [aria-selected=true]')
+          document.querySelector<HTMLElement>('[aria-label=Sidebar] [data-scroll] h2')
         )?.focus(),
       )
     }
@@ -197,8 +198,8 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
     leave()
   }
 
-  /** Still true or Attach to took the card's state line away, with the focus in it: the focus stays in the card, on Keep. */
-  const stay = () => requestAnimationFrame(() => keepRef.current?.focus())
+  /** Still true or Attach to took the card's state line away, with the focus in it: the focus stays in the card, on Keep, or on the title when the card is gone. */
+  const stay = () => requestAnimationFrame(() => (keepRef.current ?? document.querySelector<HTMLElement>('[aria-label=Sidebar] [data-scroll] h2'))?.focus())
 
   /** The note field closed, by Save, Cancel, or Escape: the focus goes back to the words it held. */
   function closeEditor() {
@@ -380,13 +381,18 @@ export function Review() {
   const { board, layer, previous, changes } = useAppStore(
     useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })),
   )
+  const { drafts } = useDrafts()
   if (!board || !layer) return null
   const { outdated, needsRelinking } = reviewGroups(board, layer)
   // The same sentence as the banner. Once the changes are marked seen, only the answers are left to count.
   const line = summaryLine(revisionSummary(hasChanges(changes) ? previous : undefined, board, layer.sent)) ?? `Revision ${board.revision} is open.`
+  const empty = reviewCounts(board, layer, changes).total === 0 && drafts.length === 0
   return (
     <div className={styles.view}>
-      <p className={styles.summary}>{line}</p>
+      <div className={styles.head}>
+        <Heading>Review</Heading>
+        <p className={styles.summary}>{empty ? 'Nothing left to review.' : line}</p>
+      </div>
       <Drafts board={board} layer={layer} />
       <Answers board={board} layer={layer} />
       <NeedsRelinking board={board} needsRelinking={needsRelinking} />

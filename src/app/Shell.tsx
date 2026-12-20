@@ -36,7 +36,7 @@ import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { useTabTitle } from './tabTitle'
 import { TipProvider } from './Tip'
 import { TopBar } from './TopBar'
-import { createUi, dockedOpen, UiContext, useUi, useUiApi } from './ui'
+import { createUi, dockedOpen, UiContext, useSidebarWidth, useUi, useUiApi } from './ui'
 import { useMid } from './useMid'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { showView } from './viewActions'
@@ -145,7 +145,7 @@ function ShellBody() {
   const walkthrough = useAppStore((s) => s.walkthrough !== undefined)
   const dispatch = useAppDispatch()
   const uiApi = useUiApi()
-  const sidebar = useUi((u) => u.sidebar)
+  const sidebarWidth = useSidebarWidth()
   const docked = useUi(dockedOpen)
   const drawer = useUi((u) => u.drawer)
   const mid = useMid()
@@ -343,7 +343,7 @@ function ShellBody() {
           data-drawer-open={hasBoard && mid && drawer ? '' : undefined}
           data-playing={walkthrough ? '' : undefined}
           data-view={hasBoard ? (overview ? 'overview' : 'map') : undefined}
-          style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}
+          style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
           onFocus={onFocus}
           onKeyDown={onKeyDown}
         >

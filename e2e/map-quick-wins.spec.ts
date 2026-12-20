@@ -121,7 +121,8 @@ for (const size of WINDOWS) {
           expect(t.top, 'inside the map at the top').toBeGreaterThanOrEqual(read.map.top)
           expect(t.bottom, 'inside the map at the bottom').toBeLessThanOrEqual(read.map.bottom)
           // Centered on the map, not on the window: the sidebar takes one side of it.
-          expect((t.left + t.right) / 2, 'centered on the map').toBeCloseTo((read.map.left + read.map.right) / 2, 0)
+          // The map is 1001 wide beside the default sidebar, so its middle is a half pixel and a box of an even width rounds to a whole one.
+          expect(Math.abs((t.left + t.right) / 2 - (read.map.left + read.map.right) / 2), 'centered on the map').toBeLessThanOrEqual(0.5)
           // Above every control at the bottom of the map and above the bar, never on them.
           for (const control of read.controls) expect(overlap(t, control), 'not over a toolbar').toBe(false)
           if (read.bar) expect(t.bottom, 'above the walkthrough bar').toBeLessThanOrEqual(read.bar.top)

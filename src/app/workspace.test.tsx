@@ -108,7 +108,7 @@ describe('folder mode with a file that is too large', () => {
       next.components[0]!.summary = 'Says something new.'
       await first.write(FILES.board, JSON.stringify(next))
       await act(() => vi.advanceTimersByTimeAsync(6100))
-      fireEvent.click(await panel().findByRole('tab', { name: /Review/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
       expect(await panel().findByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
@@ -356,9 +356,9 @@ describe('folder mode', () => {
       next.components[0]!.summary = 'Says something new.'
       await folder.write(FILES.board, JSON.stringify(next))
       await act(() => vi.advanceTimersByTimeAsync(4100))
-      fireEvent.click(await panel().findByRole('tab', { name: /Review/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
       expect(await panel().findByRole('heading', { name: 'Changed in revision 2' })).toBeInTheDocument()
-      fireEvent.click(panel().getByRole('tab', { name: 'Details' }))
+      fireEvent.click(panel().getByRole('button', { name: 'Close review' }))
       expect(within(panel().getByRole('region', { name: 'Notes' })).getByText('Still mine')).toBeInTheDocument()
     } finally {
       vi.useRealTimers()

@@ -41,7 +41,7 @@ const list = (scope: Locator) =>
     .filter({ has: scope.page().locator('button[data-row^="walk:"]') })
     .first()
 const names = (scope: Locator) => scope.locator('button[data-row^="walk:"]')
-const heading = (scope: Locator) => scope.getByRole('heading', { name: /Start here/ }).first()
+const heading = (scope: Locator) => scope.getByRole('heading', { name: /Walkthroughs|Start here/ }).first()
 
 /** The board of the file with `count` walkthroughs: the first one copied, each with its own id and a title of its own. */
 async function withWalkthroughs(count: number, title = (n: number) => `Walkthrough number ${n}`): Promise<string> {
@@ -70,7 +70,7 @@ function startLog(scope: Locator) {
     w.__run = true
     const sample = () => {
       if (!w.__run) return
-      const h = root.querySelector('h3, h2')
+      const h = [...root.querySelectorAll('h2, h3')].find((el) => /Walkthroughs|Start here/.test(el.textContent ?? ''))
       const rows = [...root.querySelectorAll<HTMLElement>('button[aria-expanded][data-row^="walk:"]')]
       const folds = [...root.querySelectorAll<HTMLElement>('[data-state]')]
       const scrollers = [root, ...root.querySelectorAll<HTMLElement>('[data-scroll]')]

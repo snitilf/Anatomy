@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * Accessibility checks with axe: the map, the sidebar with its Details and Review panels, a part open in Details, and the
+ * Accessibility checks with axe: the map, the sidebar with its first view and Review, a part open in Details, and the
  * Overview, at a wide window and at mid width, where the sidebar is a drawer.
  * The board has a note in every state, so the Review panel has every group.
  * Each surface is its own test, so no test scans long enough to time out on a loaded machine.
@@ -8,7 +8,19 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { cardTransform, drawerRested, grabbable, open, openStandInFolder, pickPart, settleMap, showSidebar, storedLayer, walkStart } from './helpers.ts'
+import {
+  cardTransform,
+  drawerRested,
+  grabbable,
+  open,
+  openStandInFolder,
+  pickPart,
+  settleMap,
+  showReview,
+  showSidebar,
+  storedLayer,
+  walkStart,
+} from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WINDOWS = [
@@ -46,11 +58,9 @@ for (const size of WINDOWS) {
     expect(await scan(page, 'map')).toEqual([])
   })
 
-  test(`axe finds no violation on the sidebar Details panel at ${size.width}`, async ({ page }) => {
+  test(`axe finds no violation on the first view of the sidebar at ${size.width}`, async ({ page }) => {
     await openEveryState(page, size)
     await showSidebar(page)
-    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('tab', { name: /^Details/ }).click()
     expect(await scan(page, 'details')).toEqual([])
   })
 
@@ -58,7 +68,6 @@ for (const size of WINDOWS) {
     await openEveryState(page, size)
     await showSidebar(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('tab', { name: /^Details/ }).click()
     await page.locator('.react-flow__node-card[data-id="web-form"]').click()
     await expect(sidebar.getByRole('heading', { level: 2, name: 'Web form' })).toBeVisible()
     await drawerRested(page)
@@ -69,7 +78,7 @@ for (const size of WINDOWS) {
     await openEveryState(page, size)
     await showSidebar(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('tab', { name: /^Review/ }).click()
+    await showReview(page)
     await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
     expect(await scan(page, 'review')).toEqual([])
   })
@@ -167,21 +176,10 @@ test('a step from the arrow keys on the map moves focus to its card, which says 
   await expect(page.locator('.react-flow__node:focus')).toHaveCount(1)
 })
 
-test('the arrow keys on the sidebar tabs move between the tabs during a walkthrough, and do not step it', async ({ page }) => {
-  const sidebar = await openStates(page)
-  await (await walkStart(sidebar, 'Create a short link')).click()
-  const bar = page.getByRole('region', { name: 'Walkthrough: Create a short link' })
-  await expect(bar.getByText(/^Step 1 of/)).toBeVisible()
-  await sidebar.getByRole('tab', { name: /^Details/ }).focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(sidebar.getByRole('tab', { name: /^Review/ })).toBeFocused()
-  await expect(bar.getByText(/^Step 1 of/)).toBeVisible()
-})
-
 test.describe('focus in the panels after an action takes its row away', () => {
   test('Still true in Possibly outdated, with no row left, goes to the panel heading', async ({ page }) => {
     const sidebar = await openStates(page)
-    await sidebar.getByRole('tab', { name: /^Review/ }).click()
+    await showReview(page)
     await sidebar.getByRole('region', { name: 'Possibly outdated' }).getByRole('button', { name: 'Still true' }).click()
     await expect(sidebar.getByRole('region', { name: 'Possibly outdated' })).toHaveCount(0)
     await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
@@ -196,7 +194,7 @@ test.describe('focus in the panels after an action takes its row away', () => {
     await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
     await showSidebar(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('tab', { name: /^Review/ }).click()
+    await showReview(page)
     const group = sidebar.getByRole('region', { name: 'Needs relinking' })
     await expect(group.locator('li')).toHaveCount(2)
     await group.locator('li').first().getByRole('button', { name: 'Delete', exact: true }).click()
@@ -209,7 +207,6 @@ test.describe('focus in the panels after an action takes its row away', () => {
 
   test("Escape in a note field in Details puts focus back on the note's Edit button", async ({ page }) => {
     const sidebar = await openStates(page)
-    await sidebar.getByRole('tab', { name: /^Details/ }).click()
     await pickPart(page, 'web-form')
     await showSidebar(page)
     await sidebar.getByRole('button', { name: 'Edit note' }).click()

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ChevronRight, type LucideIcon } from 'lucide-react'
+import { ChevronRight, X, type LucideIcon } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { Excerpt, Fold } from '../app/Fold'
@@ -12,19 +12,37 @@ import { useGroup } from './hooks'
 import { usePanel } from './panelContext'
 import styles from './view.module.css'
 
-/** The heading of a view. Focus moves to it when the view changes from inside the panel. */
+/**
+ * The title of a view, and beside it the way out of a view that is not the first. Focus moves to the title when the view
+ * changes from inside the panel.
+ */
 export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: LucideIcon | undefined }) {
-  const { headingRef } = usePanel()
+  const { headingRef, back } = usePanel()
   const heading = (
     <h2 className={styles.title} tabIndex={-1} ref={headingRef}>
       {children}
     </h2>
   )
-  if (!Icon) return heading
-  return (
+  const title = Icon ? (
     <div className={styles.titleRow}>
       <Icon className={styles.titleIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
       {heading}
+    </div>
+  ) : (
+    heading
+  )
+  if (!back) return title
+  return (
+    <div className={styles.titleBar}>
+      {title}
+      <button
+        type="button"
+        className={clsx(buttons.button, buttons.quiet, buttons.large, buttons.icon, styles.close)}
+        aria-label={back.label}
+        onClick={back.go}
+      >
+        <X size={14} strokeWidth={1.5} aria-hidden="true" />
+      </button>
     </div>
   )
 }

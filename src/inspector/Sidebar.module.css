@@ -8,6 +8,7 @@
   min-height: 0;
   background: var(--panel);
   border-left: 1px solid var(--border);
+  --scrollbar: 10px;
 }
 
 /* An 8px grip over the left edge. */
@@ -48,65 +49,32 @@
   outline: none;
 }
 
-/* The pinned header row: 40px, always there, so nothing shifts when a revision arrives. */
-.top {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: 40px;
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.where {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.back {
-  margin-left: calc(var(--space-2) * -1);
-  padding-left: var(--space-1);
-}
-
-.here {
-  margin: 0;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
-}
-
-/* Focus moves to the Review title when the place it was in has gone, for a screen reader. It is not a control, so it shows no box. */
-.here:focus,
-.here:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-@media (pointer: coarse) {
-  .top {
-    min-height: 44px;
-  }
-}
-
 .scroll {
   flex: 1;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* The scrollbar lives in the right inset, so the right edge of the text never moves when it shows. */
+  scrollbar-gutter: stable;
 }
 
+/* One inset, on the left, the right and the top. The scrollbar (10px, see index.css) takes its part of the right one. */
 .content {
-  padding: var(--space-4) var(--space-4) var(--space-6);
+  padding: var(--space-6) calc(var(--space-6) - var(--scrollbar)) var(--space-6) var(--space-6);
 }
 
 /* While the composer is open it covers the foot of the list. The list gets room to scroll above it. */
 .scroll:has(+ div > form[data-active]) > .content {
   padding-bottom: calc(2 * var(--space-12) + var(--space-8));
+}
+
+/* The picture of the old view while it fades out. It is laid over the scrolling part, so it never takes room. */
+.ghosts {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* A panel that is out of reach is out of sight. */

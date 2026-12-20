@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useSyncExternalStore } from 'react'
 import { useStore, type StoreApi } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import type { Note } from '../layer/model'
@@ -12,7 +12,8 @@ import { viewFromHash, type View } from './view'
  * None of it is undoable and none of it belongs to the board. Width and collapse are kept per browser.
  */
 export interface UiState {
-  sidebar: { open: boolean; width: number }
+  /** `width` is the width the user set. Without one, the sidebar follows the window (`defaultSidebarWidth`). */
+  sidebar: { open: boolean; width?: number | undefined }
   /** The docked sidebar on the Overview. It is closed each time the page comes to the front and is never kept; `sidebar` is the Map's own choice. */
   overviewSidebar: boolean
   /** The sidebar drawer at mid width. It starts closed on every board and is never kept; `sidebar.open` is for the docked sidebar. */
@@ -45,22 +46,43 @@ export interface UiState {
   offScreen?: { count: number; show(): void } | undefined
 }
 
+/** `width` is the old default, which an older version stored even when the user never set a width: it reads as not set. */
 export const SIDEBAR = { width: 320, min: 280, max: 520 } as const
 const KEY = 'anatomy:sidebar'
 
 const clampWidth = (w: number) => Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, w)))
+
+/** The width of the sidebar that follows the window: 30.5 percent of it, from 384 to 480. */
+export const defaultSidebarWidth = (windowWidth: number) => Math.round(Math.min(480, Math.max(384, windowWidth * 0.305)))
+
+/** Below this width the sidebar is a drawer over the map, and it keeps the old width of 320 until the user sets one. */
+const DRAWER_BELOW = 1100
+export const followedSidebarWidth = (windowWidth: number) => (windowWidth < DRAWER_BELOW ? SIDEBAR.width : defaultSidebarWidth(windowWidth))
+
+function subscribeWindowWidth(listener: () => void) {
+  window.addEventListener('resize', listener)
+  return () => window.removeEventListener('resize', listener)
+}
+
+/** The width of the sidebar on the screen: the user's, or the one that follows the window. */
+export function useSidebarWidth(): number {
+  const set = useUi((u) => u.sidebar.width)
+  const followed = useSyncExternalStore(subscribeWindowWidth, () => followedSidebarWidth(window.innerWidth))
+  return set ?? followed
+}
 
 function readSidebar(): UiState['sidebar'] {
   try {
     const raw = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as unknown
     if (raw && typeof raw === 'object') {
       const { open, width } = raw as { open?: unknown; width?: unknown }
-      return { open: open !== false, width: typeof width === 'number' && Number.isFinite(width) ? clampWidth(width) : SIDEBAR.width }
+      const set = typeof width === 'number' && Number.isFinite(width) && width !== SIDEBAR.width
+      return { open: open !== false, ...(set ? { width: clampWidth(width) } : {}) }
     }
   } catch {
     // Unreadable or blocked storage: the defaults.
   }
-  return { open: true, width: SIDEBAR.width }
+  return { open: true }
 }
 
 function readGroups(): Record<string, boolean> {
@@ -99,7 +121,9 @@ export interface UiApi {
   store: StoreApi<UiState>
   setSidebarOpen(open: boolean): void
   toggleSidebar(): void
-  setSidebarWidth(width: number, persist?: boolean): void
+  setSidebarWidth(width: number): void
+  /** Back to the width that follows the window, and the stored width is forgotten. */
+  resetSidebarWidth(): void
   setGroup(name: string, open: boolean): void
   setWalkOpen(id: string | null): void
   setTab(tab: UiState['tab']): void
@@ -119,7 +143,7 @@ export interface UiApi {
 
 export function createUi(): UiApi {
   const store = createStore<UiState>(() => ({
-    sidebar: typeof window === 'undefined' ? { open: true, width: SIDEBAR.width } : readSidebar(),
+    sidebar: typeof window === 'undefined' ? { open: true } : readSidebar(),
     overviewSidebar: false,
     drawer: false,
     drawerInstant: false,
@@ -135,9 +159,9 @@ export function createUi(): UiApi {
     tool: 'select',
     spaceHand: false,
   }))
-  const setSidebar = (sidebar: UiState['sidebar'], persist = true) => {
+  const setSidebar = (sidebar: UiState['sidebar']) => {
     store.setState({ sidebar })
-    if (persist) writeSidebar(sidebar, store.getState().groups)
+    writeSidebar(sidebar, store.getState().groups)
   }
   const setDrawer = (drawer: boolean) => store.setState({ drawer, drawerInstant: lastInputWasKeyboard() })
   return {
@@ -154,7 +178,8 @@ export function createUi(): UiApi {
       const s = store.getState().sidebar
       setSidebar({ ...s, open: !s.open })
     },
-    setSidebarWidth: (width, persist = true) => setSidebar({ ...store.getState().sidebar, width: clampWidth(width) }, persist),
+    setSidebarWidth: (width) => setSidebar({ ...store.getState().sidebar, width: clampWidth(width) }),
+    resetSidebarWidth: () => setSidebar({ open: store.getState().sidebar.open }),
     setGroup: (name, open) => {
       store.setState((s) => ({ groups: { ...s.groups, [name]: open } }))
       writeSidebar(store.getState().sidebar, store.getState().groups)

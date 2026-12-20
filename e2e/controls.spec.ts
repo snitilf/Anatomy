@@ -2,7 +2,7 @@
 import { expect, test } from './test.ts'
 import type { Locator, Page } from '@playwright/test'
 import { rested } from './geometry.ts'
-import { grabbable, open, openedView, pickPart, sendButton } from './helpers.ts'
+import { grabbable, open, openedView, pickPart, sendButton, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 /*
@@ -529,6 +529,9 @@ test.describe('with a fine pointer', () => {
 
   test('the StatusKey: its trigger is a small quiet control (24 high) and opens the glyph key popover', async ({ page }) => {
     await openWithItems(page)
+    // The key is in the sidebar of the Overview, where the glyphs of the user's items are drawn.
+    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+    await showSidebar(page)
     const trigger = page.getByRole('button', { name: 'Status key' })
     await expect(trigger).toBeVisible()
     expect((await trigger.boundingBox())!.height).toBe(24)

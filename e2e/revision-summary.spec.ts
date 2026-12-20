@@ -6,7 +6,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { type FolderFile, openStandInFolder, sendButton, standInFileText, writeStandInFile } from './helpers.ts'
+import { type FolderFile, openStandInFolder, reviewButton, sendButton, showReview, standInFileText, writeStandInFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/url-shortener.board.json'
 
@@ -187,7 +187,7 @@ test('opening the Review tab by hand takes the banner away, and the tab keeps it
   next.components[0]!.summary = 'A different summary.'
   await writeFile(page, 'board.json', JSON.stringify(next, null, 2))
   await expect(banner(page)).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('tab', { name: /^Review/ }).click()
+  await showReview(page)
   await expect(banner(page)).toHaveCount(0)
   await expect(page.getByRole('complementary').getByRole('region', { name: 'Changed in revision 2', exact: true })).toBeVisible()
 })
@@ -210,6 +210,6 @@ test.describe('with reduced motion', () => {
     await banner(page).getByRole('button', { name: 'Review' }).focus()
     await page.keyboard.press('Enter')
     await expect(banner(page)).toHaveCount(0)
-    await expect(page.getByRole('tab', { name: /^Review/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(reviewButton(page)).toHaveAttribute('aria-pressed', 'true')
   })
 })

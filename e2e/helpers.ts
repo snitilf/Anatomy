@@ -467,3 +467,22 @@ export async function pointAt(page: Page, row: Locator) {
   const box = (await row.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 })
 }
+
+/** The button in the bar that shows Review in the panel and takes it away again. */
+export const reviewButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Review/ })
+
+/** Shows Review in the panel, from the bar. */
+export async function showReview(page: Page) {
+  const button = reviewButton(page)
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await viewArrived(page)
+}
+
+/** A change of view in the panel has ended: nothing in it is still arriving, and no picture of the old view is left. */
+export function viewArrived(page: Page) {
+  return page.waitForFunction(() => {
+    const aside = document.querySelector('aside[data-testid="inspector"]')
+    return !!aside && aside.getAnimations({ subtree: true }).length === 0 && aside.querySelectorAll('[class*="ghosts"] > *').length === 0
+  })
+}

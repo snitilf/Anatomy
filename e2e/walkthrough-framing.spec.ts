@@ -497,7 +497,7 @@ test.describe('the watched folder', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, REFUND)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await expect(sidebar.getByRole('region', { name: 'Parts' })).toBeVisible()
+    await expect(sidebar.getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
     await expect(page.getByText(/^Watching /)).toHaveCount(0)
   })
 

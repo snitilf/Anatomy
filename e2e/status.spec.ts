@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { settleMap } from './helpers.ts'
+import { settleMap, showReview } from './helpers.ts'
 import type { Locator, Page } from '@playwright/test'
 import { everyState, fingerprintPart, NOTE_STATES, RELINK_TEXT, seedFolder } from './states.ts'
 
@@ -14,16 +14,11 @@ async function openStates(page: Page) {
 
 const glyphOf = (scope: Locator) => scope.locator('svg[data-state]').first()
 
-test('an item shows the same glyph on the map, in the sidebar, in Send, and on the Overview', async ({ page }) => {
+test('an item shows the same glyph on the map, in Send, and on the Overview', async ({ page }) => {
   await openStates(page)
-  const sidebar = page.getByRole('complementary')
-  const showAll = sidebar.getByRole('button', { name: /^Show all/ })
-  if (await showAll.count()) await showAll.click()
-
-  // Sent: the part's badge on the map, the Yours row, the line in Send about items sent before, and the Overview part row.
+  // Sent: the part's badge on the map, the line in Send about items sent before, and the Overview part row.
   const badge = page.locator('.react-flow__node-card[data-id="visitor-browser"]').getByRole('img', { name: /from you/ })
   await expect(glyphOf(badge)).toHaveAttribute('data-state', 'sent')
-  await expect(glyphOf(sidebar.getByRole('button', { name: /Note that was sent/ }))).toHaveAttribute('data-state', 'sent')
   await page
     .getByRole('banner')
     .getByRole('button', { name: /^Send to agent/ })
@@ -35,32 +30,27 @@ test('an item shows the same glyph on the map, in the sidebar, in Send, and on t
   const overview = page.getByTestId('overview')
   await expect(glyphOf(overview.locator('[data-row="part:visitor-browser"]'))).toHaveAttribute('data-state', 'sent')
 
-  // Not sent: the same on the map, in the sidebar, and on the Overview in the part row and in Needs you.
+  // Not sent: the same on the map and on the Overview in the part row and in Needs you.
   await expect(glyphOf(overview.locator('[data-row="part:web-form"]'))).toHaveAttribute('data-state', 'unsent')
   await expect(glyphOf(overview.getByRole('listitem').filter({ hasText: /not sent/ }))).toHaveAttribute('data-state', 'unsent')
 })
 
-for (const { part, state, text } of NOTE_STATES) {
-  test(`a note that is ${state} has one glyph on its part's badge, its sidebar row, and its Overview row`, async ({ page }) => {
+for (const { part, state } of NOTE_STATES) {
+  test(`a note that is ${state} has one glyph on its part's badge and its Overview row`, async ({ page }) => {
     await openStates(page)
-    const sidebar = page.getByRole('complementary')
-    const showAll = sidebar.getByRole('button', { name: /^Show all/ })
-    if (await showAll.count()) await showAll.click()
     const badge = page.locator(`.react-flow__node-card[data-id="${part}"]`).getByRole('img', { name: /from you/ })
     await expect(glyphOf(badge)).toHaveAttribute('data-state', state)
-    await expect(glyphOf(sidebar.getByRole('button', { name: new RegExp(text) }))).toHaveAttribute('data-state', state)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     const label = page.getByTestId('overview').locator(`[data-row="part:${part}"]`)
     await expect(glyphOf(label)).toHaveAttribute('data-state', state)
   })
 }
 
-test('a note whose part was removed shows the relink glyph in the sidebar and on the Overview', async ({ page }) => {
+test('a note whose part was removed shows the relink glyph in Review and on the Overview', async ({ page }) => {
   await openStates(page)
-  const sidebar = page.getByRole('complementary')
-  const showAll = sidebar.getByRole('button', { name: /^Show all/ })
-  if (await showAll.count()) await showAll.click()
-  await expect(glyphOf(sidebar.getByRole('button', { name: new RegExp(RELINK_TEXT) }))).toHaveAttribute('data-state', 'relinking')
+  await showReview(page)
+  const card = page.getByRole('complementary').locator('li').filter({ hasText: RELINK_TEXT })
+  await expect(card.locator('svg[data-state="relinking"]')).toHaveCount(1)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   const needs = page.getByTestId('overview').getByRole('region', { name: 'Needs you' }).or(page.getByTestId('overview').locator('[data-section="needs"]'))
   await expect(needs.locator('svg[data-state="relinking"]')).toHaveCount(1)
@@ -114,24 +104,9 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   const sidebar = page.getByRole('complementary')
   const send = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
   const overview = () => page.getByTestId('overview')
-  await expect(sidebar.getByRole('button', { name: 'Yours 2' })).toBeVisible()
+  const waiting = sidebar.getByRole('region', { name: 'Waiting for you' })
+  await expect(waiting.getByRole('listitem')).toHaveCount(2)
   await expect(send).toHaveAccessibleName('Send to agent, 2 new')
-
-  const row = sidebar.getByRole('button', { name: /Drawing/ })
-  await expect(row).toContainText('Left out')
-  const glyph = row.locator('svg[data-state="skipped"]')
-  await expect(glyph).toHaveCount(1)
-  const colors = await glyph.evaluate((el) => {
-    const probe = document.createElement('span')
-    probe.style.color = 'var(--fg-3)'
-    document.body.append(probe)
-    const want = getComputedStyle(probe).color
-    probe.remove()
-    return { got: getComputedStyle(el).color, want }
-  })
-  expect(colors.got).toBe(colors.want)
-  await glyph.hover()
-  await expect(page.getByRole('tooltip')).toHaveText('It has no note and touches nothing.')
 
   await send.click()
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
@@ -147,12 +122,9 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   await sidebar.getByRole('textbox', { name: 'Note' }).fill('A sketch of a cache')
   await sidebar.getByRole('textbox', { name: 'Note' }).blur()
   await expect(send).toHaveAccessibleName('Send to agent, 3 new')
-  await sidebar
-    .getByRole('button', { name: /^Board|Back/ })
-    .first()
-    .click()
-  await expect(sidebar.getByRole('button', { name: 'Yours 3' })).toBeVisible()
-  await expect(sidebar.getByRole('button', { name: /A sketch of a cache/ }).locator('svg[data-state="unsent"]')).toHaveCount(1)
+  await sidebar.getByRole('button', { name: 'Back to board' }).click()
+  await expect(waiting.getByRole('listitem')).toHaveCount(3)
+  await expect(waiting.getByRole('button', { name: /A sketch of a cache/ })).toContainText('Not sent')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(overview()).toContainText('3 not sent')
 })

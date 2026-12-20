@@ -6,7 +6,18 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { type FolderFile, nextFrame, openedView, openStandInFolder, sendButton, settleMap, standInFileText, writeStandInFile } from './helpers.ts'
+import {
+  type FolderFile,
+  nextFrame,
+  openedView,
+  openStandInFolder,
+  reviewButton,
+  sendButton,
+  settleMap,
+  showReview,
+  standInFileText,
+  writeStandInFile,
+} from './helpers.ts'
 import { fingerprintPart, seedFolder, SHORTENER } from './states.ts'
 
 const BOARDS = ['e2e/fixtures/url-shortener.board.json', 'e2e/fixtures/refund-approval.board.json']
@@ -164,9 +175,7 @@ for (const file of BOARDS) {
     await field.click()
     await page.keyboard.type('jk')
     await expect(field).toHaveValue(/jk/)
-    await review(page)
-      .getByRole('tab', { name: /^Review/ })
-      .click()
+    await showReview(page)
     await page.keyboard.press('j')
     await stepIs(page, first)
   })
@@ -182,7 +191,7 @@ test('Keep leaves the item on the map with its answer, out of the review', async
   await group.locator('li').filter({ hasText: first.text }).getByRole('button', { name: 'Keep' }).click()
   await expect(group.locator('li')).toHaveCount(1)
   await expect(group).not.toContainText(first.text)
-  await expect(review(page).getByRole('tab', { name: /^Review/ })).toHaveAccessibleName(/Review 1/)
+  await expect(reviewButton(page)).toHaveAccessibleName(/Review 1/)
 
   // The question is still on the map, with its answer next to it.
   await part(page, first.part.label).click()
@@ -192,10 +201,8 @@ test('Keep leaves the item on the map with its answer, out of the review', async
 
   // One undo brings the card back to the answers that wait.
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(review(page).getByRole('tab', { name: /^Review/ })).toHaveAccessibleName(/Review 2/)
-  await review(page)
-    .getByRole('tab', { name: /^Review/ })
-    .click()
+  await expect(reviewButton(page)).toHaveAccessibleName(/Review 2/)
+  await showReview(page)
   await expect(group.locator('li')).toHaveCount(2)
   await expect(group.getByText(second.text)).toBeVisible()
 })
@@ -215,9 +222,7 @@ test('Dismiss takes the item and its answer off the map, into the archive, and b
   await expect(review(page).getByRole('region', { name: 'Notes' })).toHaveCount(0)
 
   // It waits in the archive, and Restore brings it back with its answer.
-  await review(page)
-    .getByRole('tab', { name: /^Review/ })
-    .click()
+  await showReview(page)
   const archive = review(page).getByRole('region', { name: 'Archive' })
   await archive.getByRole('button', { name: /Archive 1/ }).click()
   await expect(archive).toContainText(first.text)
@@ -278,9 +283,7 @@ async function openAnswered(page: Page, items: Record<string, unknown[]>, replie
   // A crowded window opens on the Overview. The steps are on the map.
   if ((await openedView(page)) === 'overview') await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
-  await review(page)
-    .getByRole('tab', { name: /^Review/ })
-    .click()
+  await showReview(page)
   await expect(answers(page).locator('li')).toHaveCount(replies.length)
   return board
 }
@@ -357,9 +360,9 @@ test('J frames every kind of item with a place on the map: a connection, a drawi
   )
 
   const steps = [
-    { row: /^Is this lookup cached\?/, show: [node('redirect-handler'), node('link-store')] },
-    { row: /^Does the browser keep the redirect\?/, show: [node('visitor-browser')] },
-    { row: /^Group these two/, show: ['[data-mark="mark-step00001"]'] },
+    { row: /Is this lookup cached\?/, show: [node('redirect-handler'), node('link-store')] },
+    { row: /Does the browser keep the redirect\?/, show: [node('visitor-browser')] },
+    { row: /Group these two/, show: ['[data-mark="mark-step00001"]'] },
   ]
   let before: (typeof steps)[number] | undefined
   for (const step of steps) {
@@ -398,7 +401,7 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
   await page.keyboard.press('j')
   await expect(row(long)).toBeFocused()
   // The card in front shows its whole question, not one clipped line.
-  expect(await row(long).evaluate((el) => [...el.querySelectorAll('span')].every((s) => s.scrollWidth <= s.clientWidth + 1))).toBe(true)
+  expect(await row(long).evaluate((el) => [...el.querySelectorAll('span:not(.sr-only)')].every((s) => s.scrollWidth <= s.clientWidth + 1))).toBe(true)
   // Each action says which question it settles.
   for (const name of ['Keep', 'Dismiss', 'Reply']) await expect(cardOf(long).getByRole('button', { name })).toHaveAccessibleDescription(long)
 
@@ -426,11 +429,11 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
   await expect(answers(page).locator('li')).toHaveCount(1)
   await expect(row('Who owns the form?')).toBeFocused()
 
-  // The last one kept: nothing is left to step to, and the focus waits on the Review tab, not on the page.
+  // The last one kept: nothing is left to step to, and the focus waits on the title of Review, not on the page.
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(answers(page)).toHaveCount(0)
-  await expect(review(page).getByRole('tab', { name: /^Review/ })).toBeFocused()
+  await expect(review(page).getByRole('heading', { level: 2, name: 'Review' })).toBeFocused()
 })
 
 test('J opens the Answers group when it was closed', async ({ page }) => {

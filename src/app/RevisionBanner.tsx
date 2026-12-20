@@ -57,7 +57,7 @@ export function BoardProblem({ className }: { className?: string | undefined }) 
 /**
  * What the agent's latest file did, kept at the top of the map until the user acts: the revision that arrived, with a way
  * into the review, or a file that could not be opened. The Overview says the first in Needs you and shows the second in its own
- * page, so neither floats over it. The Review tab says the first too, so opening that tab takes the banner away.
+ * page, so neither floats over it. Review says the first too, so opening it takes the banner away.
  */
 export function RevisionBanner() {
   const dispatch = useAppDispatch()
@@ -66,7 +66,7 @@ export function RevisionBanner() {
   const shown = useSidebarShown()
   const reviewing = useUi((u) => u.tab === 'review') && shown
   const { board, notice } = useAppStore(useShallow((s) => ({ board: s.board, notice: s.revisionNotice })))
-  // The tab opens with the same sentence, so the banner would repeat it.
+  // Review opens with the same sentence, so the banner would repeat it.
   const repeated = reviewing && notice !== undefined
   useEffect(() => {
     if (repeated) dispatch({ type: 'revisionNoticeDismissed' })

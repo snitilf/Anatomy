@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { box, expectEdge, expectNear, fontsReady, textLeft } from './geometry.ts'
-import { settleMap, showSidebar, writeStandInFile } from './helpers.ts'
+import { reviewButton, settleMap, showReview, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, fingerprintPart, RELINK_TEXT, seedFolder } from './states.ts'
 
 const DECLINED = 'Note the agent declined'
@@ -37,7 +37,7 @@ async function openReview(page: Page, size = { width: 1440, height: 900 }) {
   const sidebar = page.getByTestId('inspector')
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await showSidebar(page)
-  await sidebar.getByRole('tab', { name: /^Review/ }).click()
+  await showReview(page)
   await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
   await fontsReady(page)
   return sidebar
@@ -64,7 +64,7 @@ test('an item whose answer waits is listed once, under Answers, with its outdate
   await expect(sidebar.getByRole('region', { name: 'Possibly outdated' }).locator('li')).toHaveCount(1)
   await expect(sidebar.getByRole('region', { name: 'Needs relinking' })).toHaveCount(0)
   // And the Review tab counts each decision once: four answers and one outdated note.
-  await expect(sidebar.getByRole('tab', { name: /^Review/ })).toHaveAccessibleName(/Review 5/)
+  await expect(reviewButton(page)).toHaveAccessibleName(/Review 5/)
 })
 
 test('Keep, Dismiss, and Reply are in view on every answer with no hover, at once under reduced motion', async ({ page }) => {
@@ -91,6 +91,8 @@ for (const size of [
   test(`the answers keep one rhythm and two edges at ${size.name}`, async ({ page }) => {
     const sidebar = await openReview(page, size)
     const region = await box(answers(sidebar))
+    // The words of the title are on the edge of the content, 24px in from the panel.
+    const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Review' }))
     const items = answers(sidebar).locator('li')
     const count = await items.count()
 
@@ -100,29 +102,21 @@ for (const size of [
       const words = row.locator('span[id]')
       const wordsBox = await box(words)
       const where = `${size.name}, item ${i + 1}`
-      // The blue glyph of the item's kind sits in the row's glyph slot on edge A, and the user's words start one lead in,
-      // with the whole width to the right edge: no status column at their right.
-      const kind = await box(row.locator('svg'))
-      expectEdge(kind.left + kind.width / 2, region.left + 6, `${where}: the kind glyph's center`)
-      const [glyphColor, yours] = await row.locator('svg').evaluate((el) => {
-        const probe = document.createElement('span')
-        probe.style.color = 'var(--yours)'
-        el.parentElement!.append(probe)
-        const color = getComputedStyle(probe).color
-        probe.remove()
-        return [getComputedStyle(el).color, color]
-      })
-      expect(glyphColor, `${where}: the kind glyph is in the user's color`).toBe(yours)
-      expectEdge(await textLeft(words), region.left + 20, `${where}: the words`)
+      // A thread has one column for who spoke: the word You at the left of the user's words, and the word Agent under it.
+      // The words of every message start on one edge, and the user's words have the whole width to the right edge.
+      const you = row.locator('[data-from="you"]')
+      const agent = item.locator('[data-from="agent"]')
+      expectEdge(await textLeft(you), edge, `${where}: the word You`)
+      expectEdge(await textLeft(agent), edge, `${where}: the word Agent`)
+      expectNear(wordsBox.left, edge + 60, `${where}: the words`)
       expectNear(wordsBox.right, region.right, `${where}: the words' right edge`)
-      // The status glyph sits on edge A under the kind glyph; the status word, the answer, and the first action start
-      // one lead in, on the words' edge.
-      expectEdge((await box(item.locator('p svg[data-state]').first())).left, region.left, `${where}: the status glyph`)
-      const status = item.getByText(/^(Answered|Adopted|Declined)$/)
-      expectEdge(await textLeft(status), region.left + 20, `${where}: the status word`)
+      expect(await row.locator('svg').count(), `${where}: no glyph in the row`).toBe(0)
+      // The status glyph, the answer, and the first action start on the words' edge.
+      const textEdge = await textLeft(words)
+      expectEdge((await box(item.locator('p svg[data-state]').first())).left, textEdge, `${where}: the status glyph`)
       const answer = item.getByText(/^(The agent \w+ it\.|Attach it to the store, .*)$/)
-      expectEdge(await textLeft(answer), region.left + 20, `${where}: the answer`)
-      expectEdge(await textLeft(item.getByRole('button', { name: 'Keep' })), region.left + 20, `${where}: Keep`)
+      expectEdge(await textLeft(answer), textEdge, `${where}: the answer`)
+      expectEdge(await textLeft(item.getByRole('button', { name: 'Keep' })), textEdge, `${where}: Keep`)
       // The answer is the words the decision rests on, so it reads at the body size.
       expect(await answer.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]), `${where}: the answer's size`).toEqual([
         '13px',
@@ -149,9 +143,19 @@ for (const size of [
 
     // A note in Possibly outdated keeps the same two edges: its words and its state line one lead in from the panel's edge.
     const outdated = sidebar.getByRole('region', { name: 'Possibly outdated' })
-    const edge = (await box(outdated)).left
-    expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge + 20, `${size.name}: the outdated note's words`)
-    expectEdge(await textLeft(outdated.getByText(/changed after you wrote this/)), edge + 20, `${size.name}: the outdated note's state line`)
+    expectEdge(await textLeft(outdated.getByText('Note on a part that changed', { exact: true })), edge + 60, `${size.name}: the outdated note's words`)
+    expectEdge(
+      (
+        await box(
+          outdated
+            .locator('p', { hasText: /changed after you wrote this/ })
+            .locator('svg')
+            .first(),
+        )
+      ).left,
+      edge + 60,
+      `${size.name}: the outdated note's state line`,
+    )
   })
 }
 
@@ -196,6 +200,7 @@ test("Still true from the keyboard leaves the focus on the card's Keep", async (
 test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Save each give the focus back to the card', async ({ page }) => {
   const sidebar = await openReview(page)
   const region = await box(answers(sidebar))
+  const edge = await textLeft(sidebar.getByRole('heading', { level: 2, name: 'Review' }))
   const card = itemOf(sidebar, DECLINED)
   const keep = card.getByRole('button', { name: 'Keep' })
   for (const close of ['Escape', 'Cancel', 'Save'] as const) {
@@ -203,7 +208,7 @@ test('Edit opens the field on the edges of the panel, and Escape, Cancel, and Sa
     const field = sidebar.getByRole('textbox', { name: 'Edit note' })
     await expect(field).toBeFocused()
     const edges = await box(field)
-    expectEdge(edges.left, region.left, `before ${close}: the field's left`)
+    expectEdge(edges.left, edge, `before ${close}: the field's left`)
     expectEdge(edges.right, region.right, `before ${close}: the field's right`)
     // Edit does nothing while its field is open, so it is gone until the field closes; Still true stays.
     await expect(card.getByRole('button', { name: 'Edit', exact: true }), `before ${close}: Edit`).toHaveCount(0)
@@ -293,7 +298,7 @@ async function openRevisedReview(page: Page) {
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
 
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-  await sidebar.getByRole('tab', { name: /^Review/ }).click()
+  await showReview(page)
   await expect(sidebar.getByRole('region', { name: `Changed in revision ${next.revision}` })).toBeVisible({ timeout: 15_000 })
   await expect(answers(sidebar)).toBeVisible()
   await fontsReady(page)

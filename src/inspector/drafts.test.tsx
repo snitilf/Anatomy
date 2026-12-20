@@ -6,6 +6,7 @@ import { LAYER_LIMITS, type Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { draftScope, readDrafts } from '../app/drafts'
 import { Shellless } from '../test/Shellless'
+import { ReviewButton } from './ReviewButton'
 import { Sidebar } from './Sidebar'
 
 const now = new Date('2026-01-01T00:00:00.000Z')
@@ -26,6 +27,7 @@ function sidebar() {
   render(
     <AppStoreContext.Provider value={store}>
       <Shellless>
+        <ReviewButton />
         <Sidebar />
       </Shellless>
     </AppStoreContext.Provider>,
@@ -146,7 +148,7 @@ describe('a new note that is not added', () => {
   it('shows in Review, marked Draft, and can be deleted and brought back', () => {
     sidebar()
     type('Add a note', 'half a thought')
-    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
     const drafts = screen.getByRole('region', { name: 'Drafts' })
     expect(within(drafts).getByText('half a thought')).toBeVisible()
     expect(within(drafts).getByText('Draft · The whole board')).toBeVisible()
@@ -174,7 +176,7 @@ describe('a new note that is not added', () => {
         now,
       }),
     )
-    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
     const drafts = screen.getByRole('region', { name: 'Drafts' })
     expect(within(drafts).getByText(`${board.components[0]!.label} was removed.`)).toBeVisible()
     expect(within(drafts).getByRole('button', { name: 'Attach to' })).toBeVisible()
@@ -199,7 +201,7 @@ describe('a new note that is not added', () => {
         now,
       }),
     )
-    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
     const drafts = screen.getByRole('region', { name: 'Drafts' })
     expect(within(drafts).getByText(/step 1.* was removed\.$/)).toBeVisible()
     expect(within(drafts).getByRole('button', { name: 'Attach to' })).toBeVisible()
@@ -338,7 +340,7 @@ describe('a change to a note that is not saved', () => {
         now,
       }),
     )
-    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
     fireEvent.click(within(screen.getByRole('region', { name: 'Drafts' })).getByRole('button', { name: /typed words/ }))
     expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
     expect(t.notes()).toEqual(['first words'])
@@ -429,7 +431,7 @@ describe('a change that is not saved, when another window deletes what it change
     act(() => t.dispatch({ type: 'select', selection: { type: 'component', id: part } }))
     act(() => t.dispatch({ type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'component', id: part }, id: 'note-aaaaaa', now }))
     act(() => t.dispatch({ type: 'boardOpened', board: withoutPart(), warnings: [], previous: refundBoard(), now }))
-    fireEvent.click(screen.getByRole('tab', { name: /^Review/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Edit note' }))
     type('Edit note', 'typed words')
     comesIn(t, () => ({ notes: [] }))
