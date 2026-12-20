@@ -36,7 +36,8 @@
   position: absolute;
   box-sizing: border-box;
   width: calc(var(--label-width, 150px) * var(--label-scale, 1));
-  padding: 3px calc(var(--space-1) + 2px);
+  /* With the padding of the cutout, the sides make `labelPadX` in textMeasure.ts. */
+  padding: 3px 2px;
   /* `labelCutY` in textMeasure.ts. */
   --cut-y: 1px;
   color: var(--fg-2);

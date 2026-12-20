@@ -294,7 +294,7 @@ describe('labels', () => {
   })
 
   it('keeps a single word wider than the usual pill on one line, up to the widest pill', () => {
-    const size = wrap('WWWWWWWWWWWWWWW')!
+    const size = wrap('W'.repeat(22))!
     expect(size.lines).toBe(1)
     expect(size.width).toBeGreaterThan(150)
     expect(size.width).toBeLessThanOrEqual(220)

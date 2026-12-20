@@ -229,7 +229,7 @@
 .bar .send {
   --size: var(--control-lg);
   --pad: var(--space-3);
-  min-width: 136px;
+  min-width: 154px;
   padding: 0 var(--pad);
 }
 

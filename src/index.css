@@ -91,6 +91,8 @@ samp {
   padding: 1px var(--space-1);
   border-radius: var(--radius-xs);
   background: var(--code-ground);
+  /* The browser gives code a monospace font of its own. */
+  font-family: inherit;
   font-size: var(--text-sm);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -98,6 +100,17 @@ samp {
 
 kbd {
   font-family: inherit;
+}
+
+/* Sonner has a type of its own. Here a toast is a sentence, so it is regular, and its button is semibold like every button. */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] {
+  font-weight: inherit;
+  line-height: var(--leading-md);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] {
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 
 ::selection {

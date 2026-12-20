@@ -1124,6 +1124,8 @@ describe('the type and the shapes', () => {
     expect(rule).toContain('border-radius: var(--radius-xs);')
     expect(rule).toContain('padding: 1px var(--space-1);')
     expect(rule).toContain('box-decoration-break: clone;')
+    // Without it the browser draws code in a monospace font of its own.
+    expect(rule).toContain('font-family: inherit;')
     const again = sources
       .filter(([path, source]) => path.endsWith('.css') && path !== 'src/index.css' && path !== 'src/styles/tokens.css' && source.includes('--code-ground'))
       .map(([path]) => path)

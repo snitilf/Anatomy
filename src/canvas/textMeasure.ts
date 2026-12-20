@@ -4,7 +4,7 @@
  * The font is Paper Mono, which is monospaced: every letter of it is 0.606 em wide. A text as it is drawn therefore has one
  * width for every printable ASCII character, plus the tracking. A character outside ASCII is a Latin letter with an accent, an
  * arrow or a Mac key sign (all in the font, so the same width), a wide script or an emoji (a full em), or a letter of a script
- * that the font lacks, which the system font draws (an average width).
+ * that the font lacks, which the system font draws (about as wide).
  *
  * The layout is different. It places cards with rulers of its own, kept from the font that the app had before, so that a card of a
  * saved board never moves because the font changed. Those rulers are `ROOM`, and they are used only inside `measuringForLayout`.
@@ -40,14 +40,15 @@ const ROOM: Record<TextStyle, readonly number[]> = {
   ],
 }
 
-const EM: Record<TextStyle, number> = { label: 12, title: 12 }
+/** The size that both styles are drawn at, in pixels. */
+const EM = 12
 const ROOM_EM = 11
-/** The width a browser can differ from the sum of the letters by, such as through a fallback font. */
-const SLACK = 1.03
+/** The share that the rulers of the layout add to a whole string. Text as it is drawn needs none: its width is exact. */
+const ROOM_SLACK = 1.03
 
 /** The size of a connection label, in pixels: as it is drawn, or as the layout keeps room for it. */
 export function labelSize(): number {
-  return forLayout ? ROOM_EM : EM.label
+  return forLayout ? ROOM_EM : EM
 }
 
 /**
@@ -58,20 +59,34 @@ export function labelCutY(): number {
   return forLayout ? 2 : 1
 }
 
-/** The letters of Paper Mono outside ASCII: Latin with accents, arrows, and the technical signs that hold the Mac keys. */
-const IN_FONT = /^[\u00a0-\u024f\u1e00-\u1eff\u2190-\u21ff\u2300-\u23ff]$/
+/**
+ * How far the pill of a connection label reaches past its words on each side: its own padding and that of the cutout. It
+ * paints nothing, so the drawn pill keeps little of it, and the wide letters of the font find a place where the layout
+ * kept room for narrow ones.
+ */
+export function labelPadX(): number {
+  return forLayout ? 10 : 6
+}
+
+/**
+ * The room at each side of a drawn pill that a label looks for, in the order it is tried. The wide letters grow more as the map
+ * zooms out, so a label first keeps this far from the lines. One with no such place takes the room of its pill alone.
+ */
+export function labelSpare(): readonly number[] {
+  return forLayout ? [0] : [8, 0]
+}
 
 /**
  * Width of one character. In the layout it is the ruler of `ROOM`; a wide script and an emoji take a full em, and any other
- * letter outside ASCII an average one. As drawn, the letters of the font take the one width of the font.
+ * letter outside ASCII an average one. As drawn, every other letter takes the one width of the font: an accent, an arrow and a Mac key
+ * sign are in it, and a letter of a script that it lacks is about as wide.
  */
 export function charWidth(char: string, style: TextStyle): number {
   const code = char.codePointAt(0) ?? 0
-  const em = forLayout && style === 'label' ? ROOM_EM : EM[style]
+  const em = style === 'label' ? labelSize() : EM
   if (code >= 32 && code < 127) return forLayout ? (ROOM[style][code - 32] as number) : DRAWN
-  if (code >= 0x2e80 || code >= 0x1f000) return em
-  if (!forLayout && IN_FONT.test(char)) return DRAWN
-  return em * 0.6
+  if (code >= 0x2e80) return em
+  return forLayout ? em * 0.6 : DRAWN
 }
 
 /**
@@ -170,8 +185,8 @@ export function measuringForLayout<T>(work: () => T): T {
  */
 export function textWidth(text: string, style: TextStyle): number {
   const real = forLayout ? undefined : measured(text, style)
-  if (real !== undefined) return real * SLACK
+  if (real !== undefined) return real
   let total = 0
   for (const c of text) total += charWidth(c, style)
-  return total * SLACK
+  return forLayout ? total * ROOM_SLACK : total
 }

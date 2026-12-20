@@ -28,7 +28,7 @@
   border-top: 1px solid var(--border);
   background: var(--frame);
   /* What the drawer takes below the wide layout, in its own panel's room. In a small window it keeps the least width the sidebar has. */
-  --drawer-width: min(var(--sidebar-width), max(280px, calc(100% - 440px)));
+  --drawer-width: min(var(--sidebar-width), max(280px, calc(100% - 480px)));
 }
 
 .panel {
@@ -47,7 +47,7 @@
   grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
 }
 
-/* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. It leaves 440px, the least room
+/* Mid width: the sidebar is a drawer over the right of the map. The map keeps the whole panel. It leaves 480px, the least room
  * that holds the zoom bar, the "hidden" button, and their gaps, until the drawer is at its least width. */
 .main[data-drawer-open] {
   --cover-right: var(--drawer-width);

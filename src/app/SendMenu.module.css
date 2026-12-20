@@ -2,7 +2,7 @@
  * Reserves room for a two-digit count chip so the right cluster never reflows when items are added. */
 .trigger {
   gap: var(--space-1);
-  min-width: 136px;
+  min-width: 154px;
   padding: 0 var(--space-2);
 }
 
@@ -72,7 +72,6 @@
 
 .line,
 .nothing,
-.path,
 .error {
   margin: 0;
   font-size: var(--text-sm);
@@ -108,7 +107,7 @@
   color: var(--danger);
 }
 
-.path {
+.line code {
   color: var(--fg-2);
   overflow-wrap: anywhere;
 }

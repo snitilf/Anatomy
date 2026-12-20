@@ -126,10 +126,11 @@ const framed = async (page: Page, board: RawBoard, highlight: readonly string[],
   expect(found.filter(Boolean).length, `parts in view ${where}`).toBeGreaterThan(0)
 }
 
-/** The reader wheels out around the middle of the map until it is in the far view. */
+/** The reader wheels out around the middle of the map above the walkthrough card until the map is in the far view. */
 async function zoomOutToFar(page: Page) {
   const map = (await page.locator('.react-flow').boundingBox())!
-  await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2)
+  const card = (await page.getByRole('region', { name: /^Walkthrough: / }).boundingBox())!
+  await page.mouse.move(map.x + map.width / 2, (map.y + card.y) / 2)
   await expect
     .poll(async () => {
       await page.mouse.wheel(0, 120)

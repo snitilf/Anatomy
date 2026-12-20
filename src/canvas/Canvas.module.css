@@ -219,7 +219,7 @@
 }
 
 /* In a small window an open drawer leaves no room beside the zoom bar, so the notice waits until the drawer closes. */
-@container map (max-width: 699px) {
+@container map (max-width: 759px) {
   :global([data-drawer-open]) .hiddenDetail {
     display: none;
   }

@@ -14,7 +14,7 @@
 
 .list {
   box-sizing: border-box;
-  width: 300px;
+  width: 344px;
   max-width: calc(100vw - 16px);
   padding: var(--space-3);
   background: var(--raised);

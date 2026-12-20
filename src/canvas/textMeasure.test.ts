@@ -28,15 +28,15 @@ describe('textWidth', () => {
     expect(DRAWN).toBeCloseTo(7.142, 10)
   })
 
-  it('gives the letters that the font has outside ASCII the same width, and a script that it lacks an average one', () => {
+  it('gives the letters that the font has outside ASCII the same width, and a script that it lacks about the same', () => {
     for (const char of ['é', 'Ñ', 'ž', 'ǿ', 'ẹ', '→', '↩', '⌘', '⌥', '⇧', '⌃', '⌫']) expect(charWidth(char, 'label'), char).toBeCloseTo(DRAWN, 10)
-    for (const char of ['λ', 'д', 'ש']) expect(charWidth(char, 'label'), char).toBeCloseTo(12 * 0.6, 10)
+    for (const char of ['λ', 'д', 'ש']) expect(charWidth(char, 'label'), char).toBeCloseTo(DRAWN, 10)
   })
 
   it('measures a phrase of 21 letters as 21 times the width of one, with the allowance for the browser', () => {
-    expect(textWidth('Hello world and stuff', 'label')).toBeCloseTo(21 * DRAWN * 1.03, 8)
-    expect(textWidth('Hello world and stuff', 'title')).toBeCloseTo(21 * DRAWN * 1.03, 8)
-    expect(textWidth('Données', 'label')).toBeCloseTo(7 * DRAWN * 1.03, 8)
+    expect(textWidth('Hello world and stuff', 'label')).toBeCloseTo(21 * DRAWN, 8)
+    expect(textWidth('Hello world and stuff', 'title')).toBeCloseTo(21 * DRAWN, 8)
+    expect(textWidth('Données', 'label')).toBeCloseTo(7 * DRAWN, 8)
   })
 
   it('keeps the rulers of the layout exactly as they were, for both styles and every ASCII character', () => {
@@ -88,8 +88,8 @@ describe('textWidth', () => {
     Object.defineProperty(document, 'fonts', { value: { check: () => true }, configurable: true })
     vi.resetModules()
     return import('./textMeasure').then((m) => {
-      expect(m.textWidth('WWéé', 'label')).toBeCloseTo(40 * 1.03)
-      expect(m.textWidth('WWéé', 'label')).toBeCloseTo(40 * 1.03)
+      expect(m.textWidth('WWéé', 'label')).toBeCloseTo(40)
+      expect(m.textWidth('WWéé', 'label')).toBeCloseTo(40)
       expect(calls).toEqual(['WWéé'])
       expect(ctx.font).toBe("400 12px 'Paper Mono', system-ui, sans-serif")
       expect(ctx.letterSpacing).toBe('-0.13px')
@@ -119,11 +119,11 @@ describe('textWidth', () => {
     m.textWidth(text, 'label')
     m.textWidth('\u03bb'.repeat(21), 'label')
     expect(load).toHaveBeenCalledTimes(2)
-    expect(fallback).toBeCloseTo(20 * 12 * 0.6 * 1.03)
+    expect(fallback).toBeCloseTo(20 * DRAWN)
     resolve()
     await new Promise((r) => setTimeout(r, 0))
     expect(told).toHaveBeenCalledTimes(1)
-    expect(m.textWidth(text, 'label')).toBeCloseTo(200 * 1.03)
+    expect(m.textWidth(text, 'label')).toBeCloseTo(200)
     vi.unstubAllGlobals()
   })
 })
