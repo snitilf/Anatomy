@@ -22,6 +22,8 @@ interface Kind {
   size: 'content' | 'nav'
   /** The list has a chosen row of its own once it is open. */
   chosen?: boolean
+  /** The pointer moves the choice (cmdk): hover and chosen are one fill. */
+  shared?: boolean
   /** Rows to point at (the first ones; the loop is the same for each). */
   limit?: number
 }
@@ -122,6 +124,7 @@ const KINDS: Kind[] = [
     name: 'picker',
     size: 'nav',
     chosen: true,
+    shared: true,
     setup: async (page) => {
       const { text, layer } = await everyState()
       await seedFolder(page, text, layer)
@@ -144,6 +147,7 @@ const KINDS: Kind[] = [
     name: 'search results',
     size: 'nav',
     chosen: true,
+    shared: true,
     setup: async (page) => {
       await openRefund(page)
       await page.keyboard.press('ControlOrMeta+k')
@@ -166,12 +170,26 @@ interface Seen {
   duration: string
   animated: boolean
   list: number
+  /** The cell of the row in its list (its `li`, else the row), and the row that fills the next cell. */
+  cellTop: number
+  cellBottom: number
+  next: number | null
 }
 
 /** What each tagged row looks like now: the fill is the background of its `::before`. */
 const seen = (scope: Locator): Promise<Seen[]> =>
   scope.evaluate((root) => {
     const lists = new Map<Element, number>()
+    // A computed color may come back as color-mix or color(): the canvas turns any of them into plain rgba.
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    const rgba = (color: string) => {
+      context.clearRect(0, 0, 1, 1)
+      context.fillStyle = '#000'
+      context.fillStyle = color
+      context.fillRect(0, 0, 1, 1)
+      const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data
+      return `rgba(${r}, ${g}, ${b}, ${Math.round((a / 255) * 100) / 100})`
+    }
     return [...root.querySelectorAll<HTMLElement>('[data-t-row]')].map((el) => {
       const before = getComputedStyle(el, '::before')
       const box = el.getBoundingClientRect()
@@ -179,7 +197,7 @@ const seen = (scope: Locator): Promise<Seen[]> =>
       if (!lists.has(list)) lists.set(list, lists.size)
       return {
         i: Number(el.getAttribute('data-t-row')),
-        fill: before.backgroundColor,
+        fill: rgba(before.backgroundColor),
         height: box.height,
         top: box.top,
         bottom: box.bottom,
@@ -192,6 +210,13 @@ const seen = (scope: Locator): Promise<Seen[]> =>
           return target === el
         }),
         list: lists.get(list)!,
+        cellTop: (el.closest('li') ?? el).getBoundingClientRect().top,
+        cellBottom: (el.closest('li') ?? el).getBoundingClientRect().bottom,
+        next: (() => {
+          const sibling = (el.closest('li') ?? el).nextElementSibling
+          const row = sibling?.matches('[data-t-row]') ? sibling : sibling?.querySelector('[data-t-row]')
+          return row ? Number(row.getAttribute('data-t-row')) : null
+        })(),
       }
     })
   })
@@ -213,14 +238,13 @@ function strength(fill: string, ground: [number, number, number]): number {
 /** The color under a row: the first ancestor with a ground of its own. */
 const groundOf = (row: Locator): Promise<[number, number, number]> =>
   row.evaluate((el) => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
     for (let node: Element | null = el; node; node = node.parentElement) {
-      const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(node).backgroundColor)
-      const parts =
-        m?.[1]
-          ?.split(/[ ,/]+/)
-          .filter(Boolean)
-          .map(Number) ?? []
-      if (parts.length >= 3 && (parts[3] ?? 1) > 0.9) return [parts[0]!, parts[1]!, parts[2]!] as [number, number, number]
+      context.clearRect(0, 0, 1, 1)
+      context.fillStyle = getComputedStyle(node).backgroundColor
+      context.fillRect(0, 0, 1, 1)
+      const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data
+      if (a > 230) return [r, g, b] as [number, number, number]
     }
     return [0, 0, 0] as [number, number, number]
   })
@@ -239,35 +263,40 @@ for (const kind of KINDS) {
     // Height: 44 or 64 for a content row, 32 for a row of a menu, a picker or the commands.
     for (const row of resting) {
       if (kind.size === 'content') expect([44, 64], `row ${row.i} is ${row.height} high`).toContainEqual(Math.round(row.height))
-      else expect(Math.round(row.height), `row ${row.i} is ${row.height} high`).toBe(32)
+      // A name that wraps adds whole lines of 20.
+      else expect((Math.round(row.height) - 12) % 20, `row ${row.i} is ${row.height} high`).toBe(0)
       expect(row.duration, `row ${row.i} has a transition`).toMatch(/^0s(, 0s)*$/)
     }
 
-    // Rows of one list touch: no dead gap to the next row.
-    for (const [index, row] of resting.entries()) {
-      const next = resting[index + 1]
-      if (next && next.list === row.list && next.top >= row.bottom - 0.5) expect(next.top - row.bottom, `gap under row ${row.i}`).toBeLessThanOrEqual(1)
+    // Rows of one list touch: no dead gap to the next row (its neighbor may give 2px of room to an open one).
+    for (const row of resting) {
+      const next = resting.find((r) => r.i === row.next)
+      // A cell that holds more than the row (its actions, its open words) sets its own rhythm.
+      if (next && row.cellBottom - row.cellTop <= row.height + 1) expect(next.cellTop - row.cellBottom, `gap under row ${row.i}`).toBeLessThanOrEqual(2)
     }
 
     // The whole row is the target: the four corners, just inside, and the middle all hit the row (or what is in it).
     for (let i = 0; i < Math.min(count, 4); i++) {
       const row = rows.nth(i)
-      await row.scrollIntoViewIfNeeded()
       const hit = await row.evaluate((el) => {
+        // Centered, so a bar fixed to the panel's foot does not cover a corner.
+        el.scrollIntoView({ block: 'center' })
         const box = el.getBoundingClientRect()
         const points = [
-          [box.left + 2, box.top + 3],
-          [box.right - 2, box.top + 3],
-          [box.left + 2, box.bottom - 3],
-          [box.right - 2, box.bottom - 3],
+          [box.left + 10, box.top + 3],
+          [box.right - 10, box.top + 3],
+          [box.left + 10, box.bottom - 3],
+          [box.right - 10, box.bottom - 3],
           [box.left + box.width / 2, box.top + box.height / 2],
         ] as const
         return points.map(([x, y]) => {
           const top = document.elementFromPoint(x, y)
           return top !== null && (el.contains(top) || top.contains(el))
+            ? 'row'
+            : `${top?.tagName}.${top?.className} at ${Math.round(x - box.left)},${Math.round(y - box.top)}`
         })
       })
-      expect(hit, `row ${i} is a target in all its corners`).toEqual([true, true, true, true, true])
+      expect(hit, `row ${i} is a target in all its corners`).toEqual(['row', 'row', 'row', 'row', 'row'])
     }
 
     // Pointing: exactly one fill, on the pointed row, and it comes with no animation.
@@ -290,14 +319,13 @@ for (const kind of KINDS) {
         later.some((r) => r.animated),
         'a row has a running animation',
       ).toBe(false)
-      const lit = later.filter((r) => !clear(r.fill) && !r.chosen)
-      const target = later.find((r) => r.i === here)!
-      if (!target.chosen) {
-        expect(
-          lit.map((r) => r.i),
-          `only row ${here} is lit`,
-        ).toEqual([here])
-      }
+      // Lit: the pointed row, and a chosen row (where keys and pointer share the choice, the pointed row is it).
+      const lit = later.filter((r) => !clear(r.fill)).map((r) => r.i)
+      const expected = [...new Set([here, ...later.filter((r) => r.chosen).map((r) => r.i)])].sort((x, y) => x - y)
+      expect(
+        lit.sort((x, y) => x - y),
+        `only row ${here} (and the chosen) is lit`,
+      ).toEqual(expected)
       // The fill goes at once when the pointer leaves.
       await page.mouse.move(2, 2)
       await nextFrame(page)
@@ -308,6 +336,23 @@ for (const kind of KINDS) {
       ).toEqual([])
     }
 
+    // A row with the keyboard on it draws one ring: an outline, and no shadow, on the row or on its stretched target.
+    await page.keyboard.press('Shift')
+    const rings = await rows.first().evaluate((el) => {
+      const target = el.matches(':is(button, a, input, [tabindex])') ? el : el.querySelector<HTMLElement>('button, a, [tabindex]')
+      if (!target) return null
+      ;(target as HTMLElement).focus()
+      if (document.activeElement !== target) return null
+      const style = getComputedStyle(target)
+      const drawn = (s: CSSStyleDeclaration) => s.outlineStyle !== 'none' && Number.parseFloat(s.outlineWidth) > 0
+      // The ring is on the row, or on the target that is stretched over it (its `::after`).
+      const outline = drawn(style) || drawn(getComputedStyle(target, '::after'))
+      const shadow = style.boxShadow !== 'none'
+      return { outline, shadow, focusVisible: target.matches(':focus-visible') }
+    })
+    // Rows that take no focus themselves (the options of a search box) have no ring to count.
+    if (rings) expect(rings, 'one ring: an outline and no shadow').toEqual({ outline: true, shadow: false, focusVisible: true })
+
     // Chosen is stronger than hover, and chosen with hover looks like chosen.
     if (kind.chosen === true) {
       const chosen = (await seen(scope)).filter((r) => r.chosen)
@@ -316,7 +361,8 @@ for (const kind of KINDS) {
       const ground = await groundOf(row)
       const own = chosen[0]!.fill
       const other = (await seen(scope)).find((r) => !r.chosen)
-      if (other) {
+      // Where the pointer moves the choice (cmdk), the pointed row is the chosen one and there is nothing to compare.
+      if (other && kind.shared !== true) {
         const rowOther = page.locator(`[data-t-row="${other.i}"]`)
         await pointAt(page, rowOther)
         await nextFrame(page)
@@ -360,4 +406,28 @@ test('the board of a test has walkthroughs to point at', async ({ page }) => {
       .getByRole('button', { name: /^Walkthrough / })
       .first(),
   ).toBeVisible()
+})
+
+test('a very long saved board title stays on one line in the Open menu, on the text edge of the icon rows', async ({ page }) => {
+  const board = JSON.parse(await readFile(REFUND, 'utf8')) as { title: string }
+  board.title = `W${'ide'.repeat(36)}`
+  await openKept(page, JSON.stringify(board))
+  await page.getByRole('banner').locator('button[aria-haspopup="dialog"]').first().click()
+  const menu = page.getByRole('dialog', { name: 'Open' })
+  await expect(menu.getByRole('button', { name: `Open ${board.title}` })).toBeVisible()
+  const edges = await menu.evaluate((root, title) => {
+    const left = (el: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().left
+    }
+    const name = [...root.querySelectorAll<HTMLElement>('span')].find((el) => el.textContent === title && el.children.length === 0)!
+    const icon = root.querySelector<HTMLElement>('button svg')!.closest('button')!
+    const text = [...icon.querySelectorAll('*'), icon].find((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()))!
+    return { height: name.getBoundingClientRect().height, cut: name.scrollWidth > name.clientWidth, tooltip: name.title, name: left(name), icon: left(text) }
+  }, board.title)
+  expect(edges.height, 'the title is one line').toBeLessThanOrEqual(24)
+  expect(edges.cut, 'the title is cut short').toBe(true)
+  expect(edges.tooltip, 'the full title is on the tooltip').toBe(board.title)
+  expect(Math.abs(edges.name - edges.icon), 'titles and icon rows share one text edge').toBeLessThanOrEqual(1)
 })

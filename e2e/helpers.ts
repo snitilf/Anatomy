@@ -440,7 +440,7 @@ export async function fitBoard(page: Page) {
 
 /**
  * The rows of a list, found by what a row is and not by a class name: an element that is its own stacking context, has a
- * `::before` (the fill) and is a box of a list (not the `li` that holds an open row). Each is marked `data-t-row` so the
+ * `::before` (the fill) and is a box of a list with the hand of a target (not the surface around an open row). Each is marked `data-t-row` so the
  * test can address it, and the count is returned. Hidden rows (no height) are left out.
  */
 export function tagRows(scope: Locator): Promise<number> {
@@ -448,9 +448,9 @@ export function tagRows(scope: Locator): Promise<number> {
     let n = 0
     root.querySelectorAll('[data-t-row]').forEach((el) => el.removeAttribute('data-t-row'))
     for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
-      if (el.tagName === 'LI' || el.tagName === 'UL') continue
       const style = getComputedStyle(el)
-      if (style.isolation !== 'isolate' || style.position !== 'relative') continue
+      // A row is the pointer's hand; the surface of an open row (an `li` around it) is not.
+      if (style.isolation !== 'isolate' || style.position !== 'relative' || style.cursor !== 'pointer') continue
       const before = getComputedStyle(el, '::before')
       if (before.content === 'none' || before.position !== 'absolute') continue
       const box = el.getBoundingClientRect()

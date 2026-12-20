@@ -7,10 +7,12 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, openKept, showSidebar } from './helpers.ts'
+import { open, openKept, pickPart, showSidebar } from './helpers.ts'
 import { readFile } from 'node:fs/promises'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
+
+test.use({ viewport: { width: 1440, height: 900 } })
 
 type Where = 'panel' | 'overview'
 const WHERE: Where[] = ['panel', 'overview']
@@ -22,11 +24,13 @@ const overview = (page: Page) => page.getByTestId('overview')
 async function show(page: Page, where: Where, text?: string): Promise<Locator> {
   if (text === undefined) await open(page, REFUND)
   else await openKept(page, text)
+  // A board opens on the map or on the Overview, by what it holds: go to the place that is asked for.
+  const places = page.getByRole('navigation', { name: 'Places' })
+  await places.getByRole('button', { name: where === 'panel' ? 'Map' : 'Overview' }).click()
   if (where === 'panel') {
     await showSidebar(page)
     return inspector(page)
   }
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(overview(page)).toBeVisible()
   return overview(page)
 }
@@ -99,8 +103,9 @@ function allowance(travel: number) {
 function checkFrames(frames: Frame[], label: string) {
   expect(frames.length, `${label}: frames sampled`).toBeGreaterThan(3)
   const first = frames[0]!
-  // The heading never moves, and nothing scrolls.
+  // The heading never moves, nothing scrolls, and the first row keeps its distance to the heading.
   for (const f of frames) {
+    expect(Math.abs(f.tops[0]! - f.head - (first.tops[0]! - first.head)), `${label}: the list left its heading`).toBeLessThanOrEqual(0.5)
     expect(Math.abs(f.head - first.head), `${label}: the heading moved`).toBeLessThanOrEqual(0.5)
     expect(f.scroll, `${label}: a scroll position changed`).toEqual(first.scroll)
   }
@@ -177,9 +182,9 @@ for (const where of WHERE) {
       }
       await settled(scope)
       for (let k = 0; k < count; k++) await expect(rows.nth(k)).toHaveAttribute('aria-expanded', String(k === openIndex))
-      const open = scope.locator('[data-state="open"]')
+      const open = list(scope).locator('[data-state="open"]')
       await expect(open).toHaveCount(openIndex === null ? 0 : 1)
-      await expect(scope.locator('[data-state="closed"]').first()).toBeAttached()
+      await expect(list(scope).locator('[data-state="closed"]').first()).toBeAttached()
     })
 
     test('closing content is out of reach of Tab and of the accessibility tree at once', async ({ page }) => {
@@ -217,24 +222,40 @@ for (const where of WHERE) {
       const rows = names(scope)
       const count = await rows.count()
       const running = () =>
-        scope.evaluate((root) => document.getAnimations().filter((a) => root.contains((a.effect as KeyframeEffect | null)?.target ?? null)).length)
+        scope.evaluate((root) =>
+          document
+            .getAnimations()
+            .map((a) => {
+              const effect = a.effect as KeyframeEffect | null
+              const target = effect?.target ?? null
+              return target && root.contains(target)
+                ? `${target.tagName}.${target.className} ${effect?.pseudoElement ?? ''} ${a.constructor.name} ${(a as CSSTransition).transitionProperty ?? (a as CSSAnimation).animationName}`
+                : ''
+            })
+            .filter(Boolean),
+        )
       await rows.nth(count - 1).click()
-      expect(await running(), 'an animation runs with reduced motion').toBe(0)
+      // Nothing travels; a fade of at most 120ms stays (index.css), so opacity is left out.
+      expect(
+        (await running()).filter((a) => !a.endsWith(' opacity')),
+        'a motion runs with reduced motion',
+      ).toEqual([])
       await settled(scope)
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       await rows.first().focus()
       await page.keyboard.press('Enter')
-      expect(await running(), 'an animation runs after a key').toBe(0)
+      expect(await running(), 'an animation runs after a key').toEqual([])
       await settled(scope)
       await expect(rows.first()).toHaveAttribute('aria-expanded', 'true')
     })
 
-    for (const count of [0, 1, 40]) {
+    // The board holds at most 20 walkthroughs, and a title at most 120 characters.
+    for (const count of [0, 1, 20]) {
       for (const long of [false, true]) {
         test(`${count} walkthroughs${long ? ' with very long names' : ''} at 200% zoom overflow nowhere sideways`, async ({ page }) => {
           await page.setViewportSize({ width: 720, height: 450 })
           const text = await withWalkthroughs(count, (n) =>
-            long ? `Walkthrough ${n} ${'with a very long name '.repeat(8)}${'x'.repeat(60)}` : `Walkthrough ${n}`,
+            long ? `Walkthrough ${n} ${'unbroken'.repeat(6)} ${'with a very long name '.repeat(2)}` : `Walkthrough ${n}`,
           )
           const scope = await show(page, where, text)
           await expect(scope).toBeVisible()
@@ -263,20 +284,21 @@ for (const where of WHERE) {
   })
 }
 
-test('a draft in a note field of a group that closes and opens again is still there', async ({ page }) => {
+test('a draft in a note field of a part that closes and opens again is still there', async ({ page }) => {
   await open(page, REFUND)
-  await showSidebar(page)
-  await page.locator('.react-flow__node-card').first().click()
-  const field = inspector(page).locator('[data-composer]').first()
-  await expect(field).toBeVisible()
-  await field.fill('A draft that must survive')
-  const toggle = field.locator('xpath=ancestor::section[1]').locator('button[aria-expanded]').first()
-  await toggle.click()
+  await pickPart(page, 'policy-check')
+  const composer = page.locator('[data-composer]')
+  await composer.fill('The first note')
+  await composer.press('ControlOrMeta+Enter')
+  const notes = inspector(page).getByRole('region', { name: 'Notes' })
+  await notes.getByRole('button', { name: 'Edit note' }).click()
+  const field = inspector(page).getByRole('textbox', { name: 'Edit note' })
+  await field.fill('Words that are not saved yet')
+  const group = notes.getByRole('button', { name: /^Notes/ })
+  await group.click()
   await settled(inspector(page))
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  await toggle.click()
+  await expect(group).toHaveAttribute('aria-expanded', 'false')
+  await group.click()
   await settled(inspector(page))
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  await nextFrame(page)
-  await expect(inspector(page).locator('[data-composer]').first()).toHaveValue('A draft that must survive')
+  await expect(inspector(page).getByRole('textbox', { name: 'Edit note' })).toHaveValue('Words that are not saved yet')
 })

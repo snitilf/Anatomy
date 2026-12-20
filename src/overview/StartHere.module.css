@@ -11,22 +11,23 @@
   list-style: none;
 }
 
-/* The open walkthrough gets 4px of room each side, so it is 6px from the fill of its neighbors. */
+/* The neighbors of the open walkthrough make 2px of room on the side that faces it, so its fill is 6px from theirs. The room
+ * is theirs and not its own, so the first row never moves when the first walkthrough opens or closes. */
 .walk {
   transition: padding-block var(--dur-open) var(--ease-out);
 }
 
 /* A key started it: the room is there at once, as in the fold. */
-.walk:has(> [data-still]) {
+.list:has([data-still]) .walk {
   transition: none;
 }
 
-.on {
-  padding-block: var(--space-1);
+.walk:has(+ .on) {
+  padding-bottom: 2px;
 }
 
-.walk.on::before {
-  inset: var(--space-1) 0;
+.on + .walk {
+  padding-top: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -41,7 +42,7 @@
 }
 
 .name {
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-3);
 }
 
