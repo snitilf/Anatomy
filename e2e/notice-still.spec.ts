@@ -65,9 +65,9 @@ async function expectBannerStill(page: Page, file: string, prepare?: () => Promi
   await expectStill(page, before)
 }
 
-test('url-shortener at 1440x900 stays at 0.9 with the banner and after Dismiss', async ({ page }) => {
+test('url-shortener at 1440x900 stays at its fit, 0.86, with the banner and after Dismiss', async ({ page }) => {
   await expectBannerStill(page, BOARDS['url-shortener'])
-  expect(await zoomOf(page)).toBeCloseTo(0.8893, 3)
+  expect(await zoomOf(page)).toBeCloseTo(0.8612, 3)
 })
 
 test('url-shortener at 1440x900 stays still after a key press', async ({ page }) => {

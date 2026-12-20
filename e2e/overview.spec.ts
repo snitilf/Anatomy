@@ -327,7 +327,7 @@ test('a jump by key right after a click is not undone when the double-click time
   expect(await top()).toBeLessThan(120)
 })
 
-test('the marker of a group has its hue, and its head has the hue of the area on the map', async ({ page }) => {
+test('the circle of a group has its hue, and its head has the hue of the area on the map', async ({ page }) => {
   await open(page, EXAMPLES[0].file)
   const areas = await page
     .locator('.react-flow__node-group-area')
@@ -339,28 +339,49 @@ test('the marker of a group has its hue, and its head has the hue of the area on
   const overview = page.getByTestId('overview')
   const heads = await overview
     .locator('[data-section="parts"] [data-head]')
-    .evaluateAll((els) => els.map((el) => [el.getAttribute('data-head')!, el.querySelector('[data-group-marker]')?.getAttribute('data-hue') ?? null] as const))
+    .evaluateAll((els) => els.map((el) => [el.getAttribute('data-head')!, el.querySelector('[data-group-dot]')?.getAttribute('data-hue') ?? null] as const))
   for (const [id, hue] of areas) expect(heads.find(([key]) => key === id)?.[1], `the head of ${id}`).toBe(hue)
-  const first = overview.locator('[data-section="parts"] [data-head]').first()
-  // The marker is a tiny map: the tint of the hue under the cards, never the color that the lines of the group are drawn in.
-  const [ground, tint, line] = await first.evaluate((el) => {
+})
+
+test('each group in the list has one circle in its hue, and the parts with no group have a ring', async ({ page }) => {
+  await open(page, 'e2e/fixtures/sixteen-parts.board.json')
+  await tab(page, 'Overview').click()
+  const items = page.getByTestId('overview').locator('[data-groups] [data-rail-group]')
+  expect(await items.count()).toBeGreaterThan(1)
+  const dots = await items.evaluateAll((els) => {
     const paint = (token: string) => {
       const probe = document.createElement('span')
       probe.style.backgroundColor = `var(${token})`
-      el.appendChild(probe)
+      document.body.appendChild(probe)
       const value = getComputedStyle(probe).backgroundColor
       probe.remove()
       return value
     }
-    const marker = el.querySelector('[data-group-marker]')!
-    const hue = marker.getAttribute('data-hue')
-    return [getComputedStyle(marker.querySelector('svg > rect')!).fill, paint(`--group-mark-tint-${hue}`), paint(`--group-line-${hue}`)]
+    return els.map((el) => {
+      const found = el.querySelectorAll('[data-group-dot]')
+      const dot = found[0]
+      const style = dot ? getComputedStyle(dot) : undefined
+      const hue = dot?.getAttribute('data-hue')
+      return {
+        count: found.length,
+        form: dot?.getAttribute('data-form'),
+        background: style?.backgroundColor,
+        ring: style?.boxShadow,
+        mark: hue ? paint(`--group-mark-${hue}`) : undefined,
+      }
+    })
   })
-  expect(ground).toBe(tint)
-  expect(ground).not.toBe(line)
-  // The head itself takes no tint from the hue.
-  const headColor = await first.evaluate((el) => getComputedStyle(el.parentElement!).backgroundColor)
-  expect(headColor).not.toBe(tint)
+  expect(dots.some((d) => d.form === 'group')).toBe(true)
+  expect(dots.some((d) => d.form === 'ungrouped')).toBe(true)
+  for (const d of dots) {
+    expect(d.count).toBe(1)
+    if (d.form === 'group') {
+      expect(d.background).toBe(d.mark)
+    } else {
+      expect(d.background).toBe('rgba(0, 0, 0, 0)')
+      expect(d.ring).not.toBe('none')
+    }
+  }
 })
 
 for (const [width, height] of [
@@ -885,7 +906,7 @@ test('undo does nothing on the Overview, and the sidebar leaves the scope to the
   await tab(page, 'Map').click()
   await expect(page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Undo' })).toBeEnabled()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByText('Covers')).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
   // With nothing selected, the sidebar beside the Overview leaves the scope to the page, and says what it shows.
   await tab(page, 'Overview').click()
   await showSidebar(page)

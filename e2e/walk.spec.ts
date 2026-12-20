@@ -12,7 +12,7 @@ interface Raw {
 }
 const raw = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Raw
 
-const here = (page: Page) => page.getByRole('navigation', { name: 'Selection' }).locator('[aria-current="location"]')
+const here = (page: Page) => page.getByRole('navigation', { name: 'Where you are' }).locator('[aria-current="location"]')
 
 test('Alt with the arrows walks from a part to its target and back to its source', async ({ page }) => {
   await open(page, REFUND)

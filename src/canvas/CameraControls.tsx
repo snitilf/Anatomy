@@ -364,7 +364,10 @@ export function StepFocus({ scenario, index, card }: { scenario: string | undefi
 export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () => boolean }) {
   const flow = useReactFlow()
   const camera = useCamera()
+  // Behind the Overview the map takes the whole width, but nobody sees it: the view waits there, as the reader left it.
+  const hidden = useUi((u) => u.view === 'overview')
   useEffect(() => {
+    if (hidden) return
     // A fitted view in a new room, or while the board is still opening, is fitted again. A view fitted before a card
     // moved is not: it is pulled back inside the limits like any other.
     if (camera.refit(opening()) === 'framed') return
@@ -375,7 +378,7 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
     if (size.width === 0 || size.height === 0) return
     const next = backInLimits(now, limits, size)
     if (next) camera.move(next, prefersStillness() ? 0 : GLIDE_MS)
-  }, [limits, flow, camera, opening])
+  }, [limits, flow, camera, opening, hidden])
   return null
 }
 

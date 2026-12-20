@@ -80,7 +80,7 @@ for (const board of BOARDS) {
           edge: left(root.querySelector('h1'))!,
           goal: left(root.querySelector('[data-about] p')),
           headings: lefts('[data-section] > h2, [data-needs] > h2'),
-          markers: lefts('[data-head] [data-group-marker], [data-row] > [data-lead], [data-need] > span:first-child'),
+          markers: lefts('[data-head] [data-group-dot], [data-row] > [data-lead], [data-need] > span:first-child'),
           names: {
             part: lefts('[data-row^="part:"] > [data-name]'),
             conn: lefts('[data-row^="conn:"] > [data-name]'),

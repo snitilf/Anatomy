@@ -1,62 +1,72 @@
 /* Every view of the sidebar: the board view, a selection, and the review. */
 
 .view {
+  --title-line: 32px;
   grid-template-columns: minmax(0, 1fr);
   display: grid;
   align-content: start;
-  gap: var(--space-4);
+  gap: var(--space-8);
   /* A word with no spaces wraps instead of widening the panel. */
   overflow-wrap: anywhere;
 }
 
-/* The title block: 15/22 title, 4px to the lead under it. */
+/* The group of a part, in ink: the name of a thing. */
+/* "In" and the group's name share one line box, so their words sit on one baseline. */
+.inLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.inGroup {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--fg);
+  font-weight: var(--weight-regular);
+}
+
+/* The title block: the title, 8px to the lead under it. */
 .head {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
-  gap: var(--space-1);
-}
-
-.eyebrow {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  min-width: 0;
-  gap: 0 var(--space-1);
-  margin: 0;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-.eyebrow > span {
-  flex: none;
-}
-
-/* The link's own padding is the step back, so the dot has 4px of air on each side. */
-.eyebrowGroup {
-  min-width: 0;
-  max-width: 100%;
-  margin-inline: calc(var(--space-1) * -1);
-  color: var(--fg);
-  font-weight: var(--weight-regular);
+  gap: var(--space-2);
 }
 
 .titleRow {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
+  min-width: 0;
 }
 
+/* The glyph sits on the middle of the first line of the title. */
 .titleIcon {
   flex: none;
-  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  height: var(--title-line);
   color: var(--yours);
+}
+
+/* The title and, at the right, the way out of the view. The button is 32px, as high as the first line of the title, and the
+   cross inside it ends on the content edge. */
+.titleBar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-2);
+}
+
+.close {
+  margin-right: calc(var(--space-2) * -1);
 }
 
 .title {
   margin: 0;
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
+  font-size: var(--text-xl);
+  line-height: var(--title-line);
   font-weight: var(--weight-strong);
   text-wrap: balance;
   color: var(--fg);
@@ -70,13 +80,6 @@
 }
 
 .lead {
-  margin: 0;
-  color: var(--fg-2);
-  text-wrap: pretty;
-}
-
-/* The goal: the Excerpt cuts it at three lines. */
-.goal {
   margin: 0;
   color: var(--fg-2);
   text-wrap: pretty;
@@ -307,14 +310,23 @@
   line-height: var(--leading-md);
 }
 
-.rowEnd {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+/* The user's own words, up to two lines. */
+.twoLines {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* The word "You": the user's blue, and a word, so it is not color alone. */
+.you {
+  color: var(--yours-text);
+}
+
+.nothing {
+  margin: 0;
   color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
 }
 
 .wraps {
@@ -326,12 +338,6 @@
   margin: 0 var(--space-1);
   vertical-align: -2px;
   color: var(--fg-3);
-}
-
-/* Things the user made: the glyph is blue. */
-.yoursIcon {
-  flex: none;
-  color: var(--yours);
 }
 
 /* The button that shows the rest of a list on the left, and a key to it on the right. */
@@ -587,9 +593,9 @@
   white-space: nowrap;
 }
 
-/* An answer inside a group needs no indent. */
+/* An answer inside a group stands on the content edge, not 8px in. */
 .flush {
-  --indent: 0px;
+  --bleed: 0px;
 }
 
 /* A route may take two lines before a name is cut, where the panel has the room. */
@@ -599,77 +605,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-}
-
-/* The board view's outline: a group row, then its parts. Markers sit on edge A, and every name stands on one edge after them. */
-.outline {
-  grid-template-columns: minmax(0, 1fr);
-  display: grid;
-  gap: var(--space-2);
-}
-
-.outlineGroup {
-  grid-template-columns: minmax(0, 1fr);
-  display: grid;
-}
-
-.outlineHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--row-nav);
-}
-
-.outlineLabel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-}
-
-.outlineCount {
-  margin-left: auto;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-}
-
-/* The row bleeds 12px. Its name stands on the edge of the name of the group, whatever room the marker takes. */
-.outlineRow {
-  padding-left: calc(var(--space-3) + var(--marker-list) + var(--marker-gap));
-}
-
-.outlineName {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg);
-}
-
-.signal {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-.scope {
-  grid-template-columns: minmax(0, 1fr);
-  display: grid;
-  gap: var(--space-3);
-}
-
-.scope .subHead {
-  padding-top: 0;
-  padding-bottom: var(--space-1);
-  font-weight: var(--weight-medium);
 }
 
 .bullets {

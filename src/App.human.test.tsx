@@ -87,7 +87,8 @@ function positionOf(stored: { layer?: unknown } | undefined, id: string): { x: n
 }
 const panel = () => within(screen.getByTestId('inspector'))
 /** The button after the selection trail in the top bar, which clears the selection. */
-const backToBoard = () => fireEvent.click(within(screen.getByRole('navigation', { name: 'Selection' })).getByRole('button', { name: 'Back to board' }))
+const backToBoard = () =>
+  fireEvent.keyDown(within(screen.getByRole('navigation', { name: 'Where you are' })).getByRole('button', { current: 'location' }), { key: 'Escape' })
 
 /** Picks a row in an open picker or the command menu. */
 async function pick(name: RegExp | string) {
@@ -147,7 +148,7 @@ describe('your notes', () => {
     addNote('Ask legal who signs off')
     const item = panel().getByText('Ask legal who signs off').closest('li')!
     expect(item).toHaveAttribute('data-yours')
-    expect(within(item).getByText(/^Note/)).toBeInTheDocument()
+    expect(within(item).getByText('You')).toBeInTheDocument()
 
     fireEvent.click(within(item).getByRole('button', { name: 'Edit note' }))
     fireEvent.change(within(item).getByRole('textbox'), { target: { value: 'Ask legal and finance' } })
@@ -198,7 +199,7 @@ describe('your notes', () => {
 
   it('keeps C working after a group was opened with the keyboard', async () => {
     await renderRefund()
-    const toggle = panel().getByRole('button', { name: /^Start here/ })
+    const toggle = panel().getByRole('button', { name: /^Walkthroughs/ })
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     toggle.focus()
@@ -242,6 +243,10 @@ describe('status key', () => {
   it('explains every status glyph, with its word and what it means, from the Yours list', async () => {
     await renderRefund()
     addNote('Ask legal who signs off')
+    // The first view on the Map holds no key. The Overview draws the glyphs, and the key is in its sidebar.
+    expect(panel().queryByRole('button', { name: 'Status key' })).not.toBeInTheDocument()
+    press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
+    if (!screen.queryByTestId('inspector')) fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }))
     press(await panel().findByRole('button', { name: 'Status key' }))
     const key = await screen.findByRole('dialog', { name: 'Status key' })
     const rows = within(key).getAllByRole('listitem')
@@ -331,8 +336,8 @@ describe('a new version of a board you already have', () => {
     await write(modifiedRefund())
     // A new revision does not switch tabs. A banner says what arrived and offers the review.
     expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/^Revision 2: /)
-    const tab = await panel().findByRole('tab', { name: /Review/ })
-    expect(tab).toHaveTextContent('2')
+    const reviewButton = await screen.findByRole('button', { name: /^Review/, pressed: false })
+    expect(reviewButton).toHaveTextContent('2')
     expect(panel().getByRole('heading', { name: refund.title })).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('status', { name: 'Revision update' })).getByRole('button', { name: 'Review' }))
 
@@ -369,7 +374,7 @@ describe('a new version of a board you already have', () => {
     backToBoard()
     await saved()
     await write(modifiedRefund())
-    fireEvent.click(await panel().findByRole('tab', { name: /Review/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
     fireEvent.click(await panel().findByRole('button', { name: 'Mark changes seen' }))
     const relinking = panel().getByRole('region', { name: 'Needs relinking' })
     expect(within(relinking).getByText('Orphan')).toBeInTheDocument()

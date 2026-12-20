@@ -1,6 +1,6 @@
 /**
  * The steps of the fold of the top bar, in the order it takes them as the room gets smaller:
- * the word Search goes, then its key cap, then where the selection sits, and last the labels of the places, all of them together,
+ * the word Search goes, then its shortcut, then where you are, and last the labels of the places, all of them together,
  * so nothing shifts when the page lights another place.
  */
 export const STAGES = ['word', 'keys', 'trail', 'labels'] as const

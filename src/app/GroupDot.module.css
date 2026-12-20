@@ -1,0 +1,24 @@
+/* One plain filled circle in the color of the group (--group-mark), never a line color. Parts with no group: a ring. */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--group-mark);
+}
+
+.dot[data-form='ungrouped'] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--fg-3);
+}
+
+@media (forced-colors: active) {
+  .dot {
+    background: CanvasText;
+  }
+  .dot[data-form='ungrouped'] {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px CanvasText;
+  }
+}

@@ -1,187 +1,139 @@
 import { clsx } from 'clsx'
-import { CircleHelp } from 'lucide-react'
-import { useContext, useMemo } from 'react'
+import { useContext, useMemo, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { CappedList, Excerpt } from '../app/Fold'
-import { GroupMarker } from '../app/GroupMarker'
-import { markerTarget } from '../app/markerTarget'
+import { CappedList } from '../app/Fold'
 import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
-import { Tip } from '../app/Tip'
-import { useUi } from '../app/ui'
+import { useUi, useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { useCommands } from '../commands/context'
 import { previewFeedback } from '../feedback/build'
 import type { Layer } from '../layer/model'
-import { StatusGlyph } from '../status/StatusGlyph'
+import { reviewCounts } from '../notes/review'
 import { StatusKey } from '../status/StatusKey'
-import { STATE_WORD } from '../status/state'
 import { StartHere } from '../overview/StartHere'
-import { partGroups, rowSlots } from '../overview/model'
-import { Group, Heading, SubHead } from './bits'
+import { Group, Heading } from './bits'
 import { yoursRows } from './yoursRows'
 import { NotesSection } from './notes'
 import { RevisionChange } from './RevisionChange'
 import { spotOf, spotProps } from './spotlight'
 import { useGoToStep, usePlayingStepTarget } from './walkthroughStep'
 import { usePanel } from './panelContext'
-import type { Selection } from '../app/state'
 import styles from './view.module.css'
 
-const YOURS_SHOWN = 5
+/** How many of the user's own unsent items show before "Show all". */
+const UNSENT_SHOWN = 3
 
-function Yours({ board, layer }: { board: Board; layer: Layer }) {
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** A row of two lines: what waits, and then who it waits on. */
+function WaitingRow({
+  who,
+  mine = false,
+  line,
+  onClick,
+  spot,
+  children,
+}: {
+  who: string
+  mine?: boolean
+  line: string
+  onClick: () => void
+  spot?: object
+  children: ReactNode
+}) {
+  return (
+    <li {...spot}>
+      <button type="button" className={rowsCss.row} onClick={onClick}>
+        <span className={styles.rowMain}>
+          {children}
+          <span className={styles.rowMeta}>
+            <span className={mine ? styles.you : undefined}>{who}</span>
+            {line}
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/**
+ * What waits for the user: the answers, changes and notes to check in Review, and each note or mark of their own that is not
+ * sent. Each is a row that goes where it is decided.
+ */
+function Waiting({ board, layer }: { board: Board; layer: Layer }) {
   const { choose } = usePanel()
+  const ui = useUiApi()
   const goToStep = useGoToStep()
   const camera = useContext(CameraSlotContext)
-  const rows = useMemo(() => {
+  const changes = useAppStore((s) => s.changes)
+  const counts = useMemo(() => reviewCounts(board, layer, changes), [board, layer, changes])
+  const unsent = useMemo(() => {
     const skipped = new Map(previewFeedback(board, layer, camera.get()?.scene()).skipped.map((s) => [s.id, s.reason]))
-    return yoursRows(board, layer, skipped)
+    return yoursRows(board, layer, skipped).filter((r) => r.state === 'unsent')
   }, [board, layer, camera])
-  if (rows.length === 0) return null
-  const counted = rows.filter((r) => r.state !== 'skipped').length
+  const review = () => ui.setTab('review')
+  const toCheck = counts.relinking + counts.outdated
+  const rows: ReactNode[] = []
+  if (counts.answers > 0)
+    rows.push(
+      <WaitingRow key="answers" who="Agent" line=" · in Review" onClick={review}>
+        <span className={styles.rowTitle}>{plural(counts.answers, 'answer', 'answers')}</span>
+      </WaitingRow>,
+    )
+  if (counts.changes > 0)
+    rows.push(
+      <WaitingRow key="changes" who="Agent" line=" · in Review" onClick={review}>
+        <span className={styles.rowTitle}>{plural(counts.changes, 'change', 'changes')} in this revision</span>
+      </WaitingRow>,
+    )
+  if (toCheck > 0)
+    rows.push(
+      <WaitingRow key="check" who="You" mine line=" · in Review" onClick={review}>
+        <span className={styles.rowTitle}>{plural(toCheck, 'note', 'notes')} to check</span>
+      </WaitingRow>,
+    )
+  const lead = rows.length
+  for (const row of unsent)
+    rows.push(
+      <WaitingRow
+        key={row.key}
+        who="You"
+        mine
+        line={` · Not sent · ${row.where}`}
+        spot={spotProps(spotOf(row.select))}
+        onClick={() => (row.step ? goToStep(row.step, choose) : choose(row.select))}
+      >
+        <span className={clsx(styles.rowTitle, styles.twoLines)}>{row.text}</span>
+      </WaitingRow>,
+    )
   return (
-    <Group name="yours" title="Yours" count={counted}>
-      <CappedList
-        limit={YOURS_SHOWN}
-        listProps={{ className: styles.rows }}
-        rows={rows.map((row) => {
-          const Icon = row.icon
-          return (
-            <li key={row.key} {...spotProps(spotOf(row.select))}>
-              <button type="button" className={clsx(rowsCss.row, rowsCss.yours)} onClick={() => (row.step ? goToStep(row.step, choose) : choose(row.select))}>
-                <Icon className={styles.yoursIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span className={styles.rowMain}>
-                  <span className={styles.rowTitle}>{row.text}</span>
-                  {row.where !== row.text && <span className={styles.rowMeta}>{row.where}</span>}
-                </span>
-                <Tip label={row.reason || STATE_WORD[row.state]}>
-                  <span className={styles.rowEnd}>
-                    {/* A left out row says it in its second line, so the glyph does not repeat it to a screen reader. */}
-                    <StatusGlyph state={row.state} withWord={row.state === 'skipped'} />
-                  </span>
-                </Tip>
-              </button>
-            </li>
-          )
-        })}
-      />
-      <div className={styles.foot}>
-        <StatusKey />
-      </div>
+    <Group name="waiting" title="Waiting for you">
+      {rows.length === 0 ? (
+        <p className={styles.nothing}>Nothing is waiting for you.</p>
+      ) : (
+        <CappedList limit={lead + UNSENT_SHOWN} listProps={{ className: styles.rows }} rows={rows} />
+      )}
     </Group>
   )
 }
 
-function StartHereSection({ board }: { board: Board }) {
+function Walkthroughs({ board }: { board: Board }) {
   const { context } = useCommands()
   const count = board.scenarios.length
   if (count === 0) return null
   return (
-    <Group name="start-here" title="Start here" count={count}>
+    <Group name="start-here" title="Walkthroughs" count={count}>
       <StartHere board={board} limit={5} onPlay={(id) => context().shell.playWalkthrough(id)} />
     </Group>
   )
 }
 
-/** The goal, cut to three lines with a button for the rest when the cut hides at least a line. */
-function Goal({ text }: { text: string }) {
-  return (
-    <Excerpt lines={3}>
-      <p className={styles.goal}>{text}</p>
-    </Excerpt>
-  )
-}
-
-/** Every part, under its group: a navigator. A click selects the part, and the map centers it. */
-function Outline({ board, layer }: { board: Board; layer: Layer }) {
-  const { choose } = usePanel()
-  const groups = useMemo(() => partGroups(board, layer), [board, layer])
-  const total = groups.reduce((n, g) => n + g.rows.length, 0)
-  if (total === 0) return null
-  return (
-    <Group name="outline" title="Parts" count={total}>
-      <div className={styles.outline}>
-        {groups.map((g) => {
-          const at = board.groups.findIndex((x) => x.id === g.key)
-          return (
-            <div key={g.key} className={styles.outlineGroup}>
-              <div className={styles.outlineHead}>
-                <GroupMarker target={markerTarget(g, at)} />
-                <span className={styles.outlineLabel}>{g.label}</span>
-                <span className={styles.outlineCount}>{g.rows.length}</span>
-              </div>
-              <ul className={styles.rows}>
-                {g.rows.map((r) => {
-                  const slots = rowSlots(r)
-                  const select: Selection = { type: 'component', id: r.id }
-                  return (
-                    <li key={r.id} {...spotProps(spotOf(select))}>
-                      <button type="button" className={clsx(rowsCss.row, styles.outlineRow)} onClick={() => choose(select)}>
-                        <span className={styles.outlineName}>{r.label}</span>
-                        {slots.open !== undefined && (
-                          <span className={styles.signal}>
-                            <CircleHelp size={12} strokeWidth={1.5} aria-hidden="true" />
-                            {slots.open}
-                            <span className="sr-only">{slots.open === 1 ? 'open item' : 'open items'}</span>
-                          </span>
-                        )}
-                        {slots.yours && (
-                          <span className={styles.signal}>
-                            <StatusGlyph state={slots.yours.state} />
-                            {slots.yours.count}
-                            <span className="sr-only">{slots.yours.count === 1 ? 'note of yours' : 'notes of yours'}</span>
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )
-        })}
-      </div>
-    </Group>
-  )
-}
-
-function ScopeSection({ board }: { board: Board }) {
-  const { includes, excludes } = board.scope
-  if (includes.length === 0 && excludes.length === 0) return null
-  return (
-    <Group name="scope" title="Scope">
-      <div className={styles.scope}>
-        {includes.length > 0 && (
-          <div>
-            <SubHead>Covers</SubHead>
-            <ul className={styles.bullets} role="list">
-              {includes.map((t, i) => (
-                <li key={i}>{t}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {excludes.length > 0 && (
-          <div>
-            <SubHead>Does not cover</SubHead>
-            <ul className={styles.bullets} role="list">
-              {excludes.map((t, i) => (
-                <li key={i}>{t}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </Group>
-  )
-}
-
 /**
- * What the sidebar shows with nothing selected: the title and goal, a way into each part, the scope, then what the user made.
- * The Overview page shows all of that itself, so beside it the sidebar keeps only what the page cannot show or edit: what
- * changed in the board in this revision, and the notes on the whole board.
+ * What the sidebar shows with nothing selected: what waits for the user, the walkthroughs, and the notes on the whole board.
+ * The name of the board is in the bar, so its heading stays for screen readers and for focus. The Overview page shows
+ * the rest itself, so beside it the sidebar keeps only what the page cannot show or edit.
  */
 export function BoardView({ board }: { board: Board }) {
   const { layer } = useAppStore(useShallow((s) => ({ layer: s.layer })))
@@ -190,16 +142,13 @@ export function BoardView({ board }: { board: Board }) {
   if (overview) return <OverviewBoardView board={board} layer={layer} />
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
+      <div className="sr-only">
         <Heading>{board.title}</Heading>
-        <Goal text={board.goal} />
       </div>
       {step && <NotesSection target={step} />}
       <RevisionChange target={{ type: 'board' }} />
-      <StartHereSection board={board} />
-      {layer && <Outline board={board} layer={layer} />}
-      <ScopeSection board={board} />
-      {layer && <Yours board={board} layer={layer} />}
+      {layer && <Waiting board={board} layer={layer} />}
+      <Walkthroughs board={board} />
       <NotesSection target={{ type: 'board' }} />
     </div>
   )

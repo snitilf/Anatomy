@@ -4,6 +4,8 @@ import type { Selection } from '../app/state'
 interface PanelApi {
   choose: (selection: Selection) => void
   headingRef: RefObject<HTMLHeadingElement | null>
+  /** The way out of a view that is not the first: the quiet cross beside its title. */
+  back?: { label: string; go: () => void } | undefined
   scrollRef?: RefObject<HTMLDivElement | null>
   recentNoteId?: string | undefined
   noteAdded?: (id: string) => void

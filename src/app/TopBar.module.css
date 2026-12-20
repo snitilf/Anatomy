@@ -1,6 +1,6 @@
 /*
- * The top bar: 48px high, flat, one baseline. The name of the board, the places (Map and Overview), where the selection sits, and at
- * the right a search field, the one filled button, and three icon buttons. The shell draws the hairline under the bar, so the bar has no
+ * The top bar: 48px high, flat, one baseline. The name of the board, the places (Map and Overview), where you are, and at
+ * the right Search, the one filled button, and three icon buttons, with no box inside a box. The shell draws the hairline under the bar, so the bar has no
  * bottom border. The place you are in has a quiet ground and full ink; the others have nothing around them. Nothing slides, and menus
  * do not animate. Every control takes its shape from the shared button classes, and this file only sizes and places them.
  * The text tiers here are 1 and 2: a pressed control must hold 4.5:1.
@@ -14,7 +14,7 @@
   box-sizing: border-box;
   height: 48px;
   flex: none;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4);
   background: var(--frame);
 }
 
@@ -76,7 +76,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .bar .tab {
@@ -126,9 +126,9 @@
 .rule {
   flex: none;
   width: 1px;
-  height: 16px;
+  height: 24px;
   margin: 0 var(--space-3);
-  background: var(--border-strong);
+  background: var(--border);
 }
 
 .trail {
@@ -137,7 +137,7 @@
   align-items: center;
   /* Never below the least width of its crumbs: past that the whole trail goes (see data-tight="trail"). */
   min-width: 150px;
-  color: var(--fg-2);
+  color: var(--fg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
@@ -148,7 +148,7 @@
   display: block;
   min-width: 0;
   border: 0;
-  color: var(--fg-2);
+  color: var(--fg);
   font-weight: var(--weight-regular);
   line-height: var(--control-md);
   text-align: left;
@@ -156,8 +156,9 @@
   text-overflow: ellipsis;
 }
 
+/* The dot and the slash are in it too. */
 .trail:has(.group) {
-  min-width: 226px;
+  min-width: 250px;
 }
 
 /* The group gives way first, the name of the part last. */
@@ -173,14 +174,10 @@
   max-width: 360px;
 }
 
-.bar .last {
-  color: var(--fg);
-}
-
 .slash {
   flex: none;
   margin: 0 1px;
-  color: var(--fg-2);
+  color: var(--fg-3);
 }
 
 .save {
@@ -198,49 +195,38 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
-/* A field, not a button: a line, a raised ground, the word in a quiet color, the key cap at the right. */
+/* A quiet button: no line and no ground at rest, the icon, the word, and the shortcut as plain grey text. */
 .bar .search {
   --size: var(--control-lg);
+  --pad: var(--space-3);
   gap: var(--space-2);
-  width: 220px;
-  padding: 0 var(--space-2) 0 var(--space-3);
-  border-radius: var(--radius-sm);
-  justify-content: flex-start;
-  color: var(--fg-2);
   font-weight: var(--weight-regular);
 }
 
-.searchWord {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-
 .keys {
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--fg-2);
+  margin-left: var(--space-1);
+  color: var(--fg-3);
 }
 
-/* Send to agent. With a count it is the one filled button of the bar. It keeps the room of a two-digit count, so Search does not move when one comes. */
+/* Send to agent is the one filled surface of the bar, with no outline. It is only as wide as its words, and grows when a count comes. */
 .bar .send {
   --size: var(--control-lg);
   --pad: var(--space-3);
-  min-width: 136px;
   padding: 0 var(--pad);
+  border-color: transparent;
 }
 
 .cluster {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .bar .iconButton {
-  --size: var(--control-md);
+  --size: var(--control-lg);
   color: var(--fg-2);
 }
 
@@ -248,15 +234,9 @@
   color: var(--fg);
 }
 
-.bar .leave {
-  --size: var(--control-sm);
-  flex: none;
-  margin-left: 2px;
-}
-
 .bar .iconButton svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -265,17 +245,15 @@
     color: var(--fg);
   }
 
-  .bar .search:not(:disabled):hover {
-    background: var(--raised);
-    border-color: var(--border-strong);
+  .bar .send:not(:disabled):hover {
+    border-color: transparent;
   }
 }
 
 /* ------------------------------------------------------------------ The fold. The bar measures itself and writes data-tight. */
-/* 1: the word Search goes. The field keeps its icon and its key cap. */
+/* 1: the word Search goes. The button keeps its icon and its shortcut. */
 .bar[data-tight] .search {
-  width: auto;
-  padding: 0 var(--space-2);
+  --pad: var(--space-2);
 }
 
 .bar[data-tight] .searchWord {
@@ -286,7 +264,7 @@
   clip-path: inset(50%);
 }
 
-/* 2: the key cap goes. The field is its icon. */
+/* 2: the shortcut goes. The button is its icon. */
 .bar[data-tight='keys'] .keys,
 .bar[data-tight='trail'] .keys,
 .bar[data-tight='labels'] .keys {
@@ -298,7 +276,6 @@
 .bar[data-tight='labels'] .search {
   width: var(--control-lg);
   padding: 0;
-  justify-content: center;
 }
 
 /* 3: where the selection sits goes (after it was cut to its least). */

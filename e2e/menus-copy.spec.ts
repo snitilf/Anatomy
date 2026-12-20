@@ -221,6 +221,24 @@ async function openWithItems(page: Page) {
   await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
 }
 
+test('with a count, Send to agent grows to hold it and stays only as wide as its words', async ({ page }) => {
+  await openWithItems(page)
+  const trigger = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })
+  await expect(trigger).toHaveAttribute('data-new', '')
+  const fit = await trigger.evaluate((el) => {
+    const s = getComputedStyle(el)
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return {
+      width: el.getBoundingClientRect().width,
+      words: range.getBoundingClientRect().width,
+      inset: parseFloat(s.paddingLeft) + parseFloat(s.paddingRight),
+      border: parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth),
+    }
+  })
+  expect(Math.abs(fit.width - (fit.words + fit.inset + fit.border))).toBeLessThanOrEqual(1)
+})
+
 test('the Send popover holds one footer row: caption left, button right, centers aligned', async ({ page }) => {
   await openWithItems(page)
   const trigger = page.getByRole('banner').getByRole('button', { name: /^Send to agent/ })

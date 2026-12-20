@@ -67,7 +67,7 @@ async function overlaps(page: Page): Promise<string[]> {
 
 async function select(page: Page) {
   await page.locator('.react-flow__node-card').first().click()
-  await expect(page.getByRole('navigation', { name: 'Selection' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Where you are' })).toBeVisible()
 }
 
 test('the bar lists the board name, Map and Overview, then Search, Send, the sidebar, the shortcuts and the settings, in that order', async ({ page }) => {
@@ -105,7 +105,7 @@ for (const size of SIZES) {
   })
 }
 
-test('the bar folds in one order as the window narrows: the word Search, its key cap, the selection, then the labels of the places, and none of it overlaps', async ({
+test('the bar folds in one order as the window narrows: the word Search, its shortcut, the selection, then the labels of the places, and none of it overlaps', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1600, height: 800 })
@@ -140,17 +140,16 @@ test('the bar folds in one order as the window narrows: the word Search, its key
   expect(stages.at(-1), 'the narrowest window folds furthest').not.toBe('')
 })
 
-test('a selected part shows its group and name beside the places, with a way back to the board, and clearing keeps the focus in the bar family', async ({
-  page,
-}) => {
+test('a selected part shows its group and name beside the places, and Escape clears it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
-  await expect(page.getByRole('navigation', { name: 'Selection' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveCount(0)
   await select(page)
-  const trail = page.getByRole('navigation', { name: 'Selection' })
-  await expect(trail.getByRole('button', { name: 'Back to board' })).toBeVisible()
+  const trail = page.getByRole('navigation', { name: 'Where you are' })
+  await expect(trail.getByRole('button')).toHaveCount(2)
   expect((await bar(page).boundingBox())!.height).toBe(48)
-  await trail.getByRole('button', { name: 'Back to board' }).click()
+  await page.locator('.react-flow__node-card').first().focus()
+  await page.keyboard.press('Escape')
   await expect(trail).toHaveCount(0)
 })
 

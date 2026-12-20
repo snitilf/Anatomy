@@ -2,8 +2,8 @@
 import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { box, expectEdge, expectNear, fontsReady, textBox, textLeft, textRight } from './geometry.ts'
-import { open, openStandInFolder, pickPart, quiet, settleMap, showSidebar, writeStandInFile } from './helpers.ts'
+import { box, expectEdge, expectNear, fontsReady } from './geometry.ts'
+import { open, openStandInFolder, pickPart, quiet, settleMap, showReview, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, openStates, seedFolder } from './states.ts'
 
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
@@ -39,10 +39,18 @@ test.describe('the line key button', () => {
   })
 })
 
+/** The Overview draws the glyphs of the user's items, and its sidebar holds the key to them. */
+async function toOverviewSidebar(page: Page) {
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+  await expect(page.getByTestId('overview')).toBeVisible()
+  await showSidebar(page)
+}
+
 test.describe('the status key', () => {
   test('lists the eight states with their glyphs, words, and meanings, and a key press opens and closes it', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStates(page)
+    await toOverviewSidebar(page)
     const trigger = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Status key' })
     await trigger.focus()
     await page.keyboard.press('Enter')
@@ -65,8 +73,7 @@ test.describe('the status key', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 640, height: 480 })
     await openStates(page)
-    // Below 1100px the sidebar is a drawer that starts shut.
-    await showSidebar(page)
+    await toOverviewSidebar(page)
     await page.getByTestId('inspector').getByRole('button', { name: 'Status key' }).click()
     const key = page.getByRole('dialog', { name: 'Status key' })
     await expect(key).toBeVisible()
@@ -81,7 +88,7 @@ test.describe('the status key', () => {
 
 /*
  * The edges of the sidebar.
- * Edge A is the content edge of the panel, which the view's heading spans; row text sits one lead (20) in from it.
+ * The content edge of the panel is 24px in from each side, and every heading, label, paragraph and row starts on it.
  */
 
 const EXAMPLE = 'src/examples/claude-code-harness.board.json'
@@ -97,10 +104,11 @@ async function longestLabelPart(file: string): Promise<string> {
   return [...board.relationships].sort((a, b) => b.label.length - a.label.length)[0]!.from
 }
 
-/** The left and right of the panel's content box: the view's h2 spans it. */
+/** The left and right of the panel's content box: 24px in from the panel on each side, where the scrollbar has its own room. */
 async function contentEdges(sidebar: Locator) {
-  const heading = await box(sidebar.getByRole('heading', { level: 2 }).first())
-  return { left: heading.left, right: heading.right }
+  const panel = await box(sidebar)
+  const border = await sidebar.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderLeftWidth))
+  return { left: panel.left + border + 24, right: panel.right - 24 }
 }
 
 test.describe('the inspector Connections list', () => {
@@ -160,25 +168,6 @@ test.describe('the inspector Connections list', () => {
 })
 
 test.describe('the sidebar edges', () => {
-  test('the eyebrow puts 4px on each side of its dot', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    for (const [file, id] of [
-      [EXAMPLE, 'permission-check'],
-      [WORST, 'long-nospace'],
-      [REFUND, 'refund-request'],
-    ] as const) {
-      await open(page, file)
-      await pickPart(page, id)
-      await fontsReady(page)
-      const eyebrow = page.getByRole('complementary', { name: 'Sidebar' }).locator('p').filter({ hasText: /^Part/ }).first()
-      const part = await textRight(eyebrow.locator('span').first())
-      const dot = await textBox(eyebrow.locator('span[aria-hidden="true"]'))
-      const group = await textLeft(eyebrow.getByRole('button').locator('span'))
-      expectNear(dot.left - part, 4, `${file}: "Part" to the dot`)
-      expectNear(group - dot.right, 4, `${file}: the dot to the group`)
-    }
-  })
-
   test('the note field sits on the content edges of the panel', async ({ page }) => {
     for (const size of WIDTHS) {
       for (const file of [EXAMPLE, WORST]) {
@@ -227,7 +216,7 @@ test.describe('the sidebar edges', () => {
 })
 
 /*
- * A new revision starts the panel at the top on both tabs, where the view says what changed, unless the user is writing
+ * A new revision starts the panel at the top in both views, where the view says what changed, unless the user is writing
  * in it. A change to the user's own items is not a new revision, so it leaves the panel where it is.
  */
 test.describe('the panel scroll across revisions', () => {
@@ -246,7 +235,7 @@ test.describe('the panel scroll across revisions', () => {
 
   /**
    * The agent writes the next revision, with the words of a part no note is on changed. It has arrived when the banner
-   * says so, or, with the Review tab open (which takes the banner's place), when the tab lists what changed.
+   * says so, or, with Review open (which takes the banner's place), when it lists what changed.
    */
   async function nextRevision(page: Page, board: Awaited<ReturnType<typeof openStates>>) {
     const next = structuredClone(board)
@@ -262,10 +251,10 @@ test.describe('the panel scroll across revisions', () => {
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
   }
 
-  test('a new revision opens the Review tab at the top', async ({ page }) => {
+  test('a new revision opens Review at the top', async ({ page }) => {
     const board = await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('tab', { name: /^Review/ }).click()
+    await showReview(page)
     const scroller = sidebar.locator('[data-scroll]')
     await scrollDown(scroller)
     await nextRevision(page, board)

@@ -165,7 +165,7 @@ test('the composer stays in reach, C focuses it, and a closed group is remembere
   await expect(field).toBeFocused()
   await page.keyboard.press('Escape')
 
-  const startHere = inspector.getByRole('button', { name: /^Start here/ })
+  const startHere = inspector.getByRole('button', { name: /^Walkthroughs/ })
   await expect(startHere).toHaveAttribute('aria-expanded', 'true')
   await startHere.click()
   await expect(startHere).toHaveAttribute('aria-expanded', 'false')

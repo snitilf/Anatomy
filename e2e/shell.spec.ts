@@ -206,15 +206,15 @@ test('the walkthrough bar steps with the arrow keys and closes with Escape', asy
   await expect(bar).toBeHidden()
 })
 
-test('the top bar is 48px high with 32px controls and 28px icon buttons, in two zones and three right-side groups', async ({ page }) => {
+test('the top bar is 48px high with 32px controls and 32px icon buttons, in two zones and three right-side groups', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const bar = page.getByRole('banner')
   const box = async (name: string | RegExp) => (await bar.getByRole('button', { name }).boundingBox())!
   const gap = (a: { x: number; width: number }, b: { x: number }) => Math.round(b.x - (a.x + a.width))
   // On the start screen there is no Send group: Search, then the shortcuts and the settings.
-  expect(gap(await box('Search'), await box('Keyboard shortcuts'))).toBe(12)
-  expect(gap(await box('Keyboard shortcuts'), await box('Settings'))).toBe(2)
+  expect(gap(await box('Search'), await box('Keyboard shortcuts'))).toBe(16)
+  expect(gap(await box('Keyboard shortcuts'), await box('Settings'))).toBe(4)
 
   await open(page, REFUND)
   const barBox = (await bar.boundingBox())!
@@ -228,16 +228,17 @@ test('the top bar is 48px high with 32px controls and 28px icon buttons, in two 
   const settings = await box('Settings')
   for (const control of [name, places, search, send]) expect(control.height).toBe(32)
   for (const control of [toggle, keys, settings]) {
-    expect(control.height).toBe(28)
-    expect(control.width).toBe(28)
+    expect(control.height).toBe(32)
+    expect(control.width).toBe(32)
   }
   // Two zones: the name and the places at the left, then Search, Send and the three icon buttons at the right.
+  // Groups of controls are 16px apart, and the buttons of one cluster 4px.
   expect(gap(name, places)).toBe(12)
   expect(places.x + places.width).toBeLessThan(search.x)
-  expect(gap(search, send)).toBe(12)
-  expect(gap(send, toggle)).toBe(12)
-  expect(gap(toggle, keys)).toBe(2)
-  expect(gap(keys, settings)).toBe(2)
+  expect(gap(search, send)).toBe(16)
+  expect(gap(send, toggle)).toBe(16)
+  expect(gap(toggle, keys)).toBe(4)
+  expect(gap(keys, settings)).toBe(4)
   // The search trigger says what it is.
   await expect(bar.getByRole('button', { name: 'Search' })).toContainText('Search')
 })
@@ -272,7 +273,9 @@ test('the Map place stays where it is across selections, views and the Send coun
   expect(await mapLeft()).toBe(baseline)
 })
 
-test('Search, Send, and Settings keep their left edges when a note is added and when the view changes', async ({ page }) => {
+test('Settings keeps its place when a note is added, Search and Send move left by exactly the room of the count, and nothing moves when the view changes', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
   const bar = page.getByRole('banner')
@@ -289,15 +292,20 @@ test('Search, Send, and Settings keep their left edges when a note is added and 
   await composer.fill('Keep controls still')
   await composer.press('ControlOrMeta+Enter')
   await expect(bar.getByRole('button', { name: /^Send to agent, 1 new/ })).toBeVisible()
-  expect(await xs()).toEqual(before)
+  // Send is only as wide as its words, so the count widens it to the left: Search moves with it, the rest stays.
+  const counted = await xs()
+  const room = before.send - counted.send
+  expect(room).toBeGreaterThan(0)
+  expect(room).toBeLessThanOrEqual(32)
+  expect(counted).toEqual({ search: before.search - room, send: before.send - room, settings: before.settings })
 
   // Switch to Overview (where the sidebar toggle stays) and back to Map.
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
   await expect(page.getByTestId('overview')).toBeVisible()
-  expect(await xs()).toEqual(before)
+  expect(await xs()).toEqual(counted)
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   await expect(page.getByTestId('overview')).toHaveCount(0)
-  expect(await xs()).toEqual(before)
+  expect(await xs()).toEqual(counted)
 })
 
 test('the mark stays visible with a board open, opens the Open menu, and Start screen returns with focus on its first action', async ({ page }) => {

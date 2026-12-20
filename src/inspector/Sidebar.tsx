@@ -1,20 +1,15 @@
 import { clsx } from 'clsx'
-import { ChevronLeft } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import buttons from '../app/buttons.module.css'
 import { forgetOpener, takeQuiet } from '../app/drawerFocus'
-import { Segmented, type SegmentedOption } from '../app/Segmented'
 import type { Selection } from '../app/state'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
-import { dockedOpen, SIDEBAR, useUi, useUiApi } from '../app/ui'
+import { dockedOpen, SIDEBAR, useSidebarWidth, useUi, useUiApi } from '../app/ui'
 import { useMid } from '../app/useMid'
 import { findItem } from '../layer/edits'
 import type { Layer, StepTarget, Target } from '../layer/model'
 import { currentTargetOf } from '../layer/steps'
 import type { Board } from '../board/schema'
-import { useDrafts } from '../app/drafts'
-import { reviewCounts } from '../notes/review'
 import { BundleView } from './BundleView'
 import { ConnectionView } from './ConnectionView'
 import { BoardView } from './BoardView'
@@ -22,6 +17,7 @@ import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
 import { Composer } from './notes'
 import { Review, ReviewFooter } from './Review'
+import { ViewSwap } from './ViewSwap'
 import { useSpotlightReset } from './spotlight'
 import styles from './Sidebar.module.css'
 import { usePlayingStepTarget } from './walkthroughStep'
@@ -71,18 +67,15 @@ function Details() {
   return <BoardView board={board} />
 }
 
-/** The pinned header row (40px), the scrollable content, and the pinned composer or review footer. */
+/** The scrollable content, with its change of view, and the pinned composer or review footer. */
 function Body() {
   const dispatch = useAppDispatch()
   const store = useAppStoreApi()
   const ui = useUiApi()
   const tab = useUi((u) => u.tab)
-  const { board, layer, changes, selection } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, changes: s.changes, selection: s.selection })))
-  const counts = useMemo(() => reviewCounts(board, layer, changes), [board, layer, changes])
-  // A draft waits in Review too, so the tab is there for one. It asks for no decision, so the badge does not count it.
-  const { drafts } = useDrafts()
-  const hasReview = counts.total > 0 || drafts.length > 0
-  const reviewing = hasReview && tab === 'review'
+  const { board, layer, selection } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, selection: s.selection })))
+  // The button in the bar is there while something is in Review. Review stays up until the user closes it.
+  const reviewing = tab === 'review'
   const scrollRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const focusNext = useRef(false)
@@ -130,12 +123,12 @@ function Body() {
     else ui.setTab('details')
   }, [key, ui])
 
-  // A new selection or a new board starts the details at the top of the panel.
+  // A new board starts at the top of the panel. A new view does so itself.
   useEffect(() => {
-    if (!reviewing) scrollRef.current?.scrollTo?.({ top: 0 })
-  }, [key, board?.id, reviewing])
+    scrollRef.current?.scrollTo?.({ top: 0 })
+  }, [board?.id])
 
-  // A new revision starts either tab at the top, where the view says what changed, unless the user is writing in the
+  // A new revision starts either view at the top, where the view says what changed, unless the user is writing in the
   // panel: then the field stays where it is. A change to the user's own items keeps the revision, so it never moves.
   const revision = board?.revision
   useEffect(() => {
@@ -154,55 +147,28 @@ function Body() {
     setAnnounced(text ? `${KIND_WORD[selection?.type ?? 'board']}, ${text}` : '')
   }, [key, selection?.type])
 
-  const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded }), [choose, recentNoteId, noteAdded])
+  const canBack = !reviewing && selection !== undefined && selection.type !== 'board'
+  const back = useMemo(
+    () =>
+      reviewing
+        ? { label: 'Close review', go: () => ui.setTab('details') }
+        : canBack
+          ? { label: 'Back to board', go: () => choose({ type: 'board' }) }
+          : undefined,
+    [reviewing, canBack, ui, choose],
+  )
+  const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded, back }), [choose, recentNoteId, noteAdded, back])
   const content = reviewing ? <Review /> : <Details />
   // A new revision ends the walkthrough. While the user writes on a step, the field stays on that step.
   const playing = usePlayingStepTarget()
   const [writingOn, setWritingOn] = useState<StepTarget>()
   const step = playing ?? (writingOn && board ? currentTargetOf(board, writingOn) : undefined)
   const target = composerTarget(board, layer, selection, step)
-  const canBack = !reviewing && selection !== undefined && selection.type !== 'board'
-  const tabOptions: readonly SegmentedOption<'details' | 'review'>[] = useMemo(
-    () => [
-      { value: 'details', label: 'Details' },
-      { value: 'review', label: 'Review', ...(counts.decisions > 0 ? { count: counts.decisions } : {}) },
-    ],
-    [counts.decisions],
-  )
   return (
     <PanelContext.Provider value={panel}>
-      <div className={styles.top}>
-        <div className={styles.where}>
-          {canBack ? (
-            <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small, styles.back)} onClick={() => choose({ type: 'board' })}>
-              <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
-              Board
-            </button>
-          ) : reviewing ? (
-            // The Review panel's title, so its groups sit under an h2 like those of every other view.
-            <h2 className={styles.here} tabIndex={-1}>
-              Review
-            </h2>
-          ) : (
-            <span className={styles.here}>Board</span>
-          )}
-        </div>
-        {hasReview && (
-          <Segmented
-            kind="tabs"
-            size="sm"
-            label="Sidebar"
-            value={reviewing ? 'review' : 'details'}
-            options={tabOptions}
-            onChange={(value) => ui.setTab(value)}
-          />
-        )}
-      </div>
-      <div ref={scrollRef} className={styles.scroll} data-scroll="">
-        <div key={reviewing ? 'review' : key} className={styles.content}>
-          {content}
-        </div>
-      </div>
+      <ViewSwap viewKey={reviewing ? 'review' : key} depth={reviewing || key !== 'board' ? 1 : 0} scrollRef={scrollRef}>
+        {content}
+      </ViewSwap>
       {reviewing ? (
         <ReviewFooter />
       ) : (
@@ -224,7 +190,7 @@ function Body() {
 /** The left edge of the sidebar: drag to resize, double-click to reset, or use the arrow keys. */
 function ResizeHandle() {
   const ui = useUiApi()
-  const width = useUi((u) => u.sidebar.width)
+  const width = useSidebarWidth()
   const drag = useRef<{ x: number; width: number; main: HTMLElement | null; last: number } | undefined>(undefined)
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -244,7 +210,8 @@ function ResizeHandle() {
   const onPointerUp = () => {
     const d = drag.current
     drag.current = undefined
-    if (d) ui.setSidebarWidth(d.last)
+    // A press that did not move the edge sets nothing, so the width keeps following the window.
+    if (d && d.last !== d.width) ui.setSidebarWidth(d.last)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 64 : 16
@@ -269,7 +236,7 @@ function ResizeHandle() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onDoubleClick={() => ui.setSidebarWidth(SIDEBAR.width)}
+      onDoubleClick={() => ui.resetSidebarWidth()}
       onKeyDown={onKeyDown}
     />
   )

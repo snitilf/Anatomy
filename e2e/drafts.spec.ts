@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, openStandInFolder, pickPart, walkStart, writeStandInFile, type FolderFile } from './helpers.ts'
+import { open, openStandInFolder, pickPart, showReview, walkStart, writeStandInFile, type FolderFile } from './helpers.ts'
 
 const BOARD = 'e2e/fixtures/refund-approval.board.json'
 const WORDS = 'half a thought about this'
@@ -47,10 +47,8 @@ test('the words stay when Review is opened', async ({ page }) => {
   await expect(page.getByRole('status', { name: 'Revision update' })).toBeVisible({ timeout: 15_000 })
   await pickPart(page, 'policy-check')
   await field(page).fill(WORDS)
-  await sidebar(page)
-    .getByRole('tab', { name: /^Review/ })
-    .click()
-  await sidebar(page).getByRole('tab', { name: 'Details' }).click()
+  await showReview(page)
+  await sidebar(page).getByRole('button', { name: 'Close review' }).click()
   await expect(field(page)).toHaveValue(WORDS)
 })
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
-import { settleMap } from './helpers.ts'
+import { settleMap, showReview } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -101,7 +101,7 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
   )
 
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${board.revision + 1}:`, { timeout: 15_000 })
-  await page.getByRole('tab', { name: /^Review/ }).click()
+  await showReview(page)
   const answers = panel.getByRole('region', { name: 'Answers' })
   await expect(answers.getByText('It is on disk too now.')).toBeVisible()
 

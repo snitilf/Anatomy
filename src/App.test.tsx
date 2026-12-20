@@ -62,11 +62,11 @@ describe('App', () => {
     await screen.findByTestId('inspector')
     const panel = within(screen.getByTestId('inspector'))
     expect(panel.getByRole('heading', { name: 'How the Claude Code harness works' })).toBeInTheDocument()
-    // The board is a navigator: its parts by group, then its scope.
-    expect(panel.getByRole('region', { name: 'Parts' })).toBeInTheDocument()
-    expect(panel.getByText('Covers')).toBeInTheDocument()
+    // The first view holds what waits for the user and the walkthroughs, and no outline of the parts or scope.
+    expect(panel.queryByRole('region', { name: 'Parts' })).not.toBeInTheDocument()
+    expect(panel.queryByText('Covers')).not.toBeInTheDocument()
     expect(panel.queryByText('Open items')).not.toBeInTheDocument()
-    expect(panel.getByRole('region', { name: 'Start here' })).toBeInTheDocument()
+    expect(panel.getByRole('region', { name: 'Walkthroughs' })).toBeInTheDocument()
     // The name of the board says where it came from.
     expect(boardMenu()).toHaveAttribute('aria-description', 'From Example')
   })
@@ -267,6 +267,7 @@ describe('the sidebar', () => {
   it('resizes from its edge with the keyboard and keeps the width', async () => {
     await renderRefund()
     const edge = screen.getByRole('separator', { name: 'Sidebar width' })
+    // The window of jsdom is 1024 wide, a drawer, which keeps 320 until the user sets a width.
     expect(edge).toHaveAttribute('aria-valuenow', '320')
     fireEvent.keyDown(edge, { key: 'ArrowLeft' })
     expect(edge).toHaveAttribute('aria-valuenow', '336')
@@ -274,5 +275,6 @@ describe('the sidebar', () => {
     expect(edge).toHaveAttribute('aria-valuenow', '520')
     fireEvent.doubleClick(edge)
     expect(edge).toHaveAttribute('aria-valuenow', '320')
+    expect(JSON.parse(localStorage.getItem('anatomy:sidebar') ?? '{}').width).toBeUndefined()
   })
 })

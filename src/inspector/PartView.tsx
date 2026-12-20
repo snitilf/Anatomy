@@ -48,20 +48,17 @@ export function PartView({ board, component }: { board: Board; component: BoardP
   return (
     <div className={styles.view}>
       <div className={styles.head}>
-        <p className={styles.eyebrow}>
-          <span>Part</span>
-          {group && (
-            <>
-              <span aria-hidden="true"> · </span>
-              <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.eyebrowGroup)} title={group.label} onClick={frame}>
-                <span className={styles.clip}>{group.label}</span>
-              </button>
-            </>
-          )}
-        </p>
         <Heading>{component.label}</Heading>
         <p className={styles.lead}>{component.summary}</p>
         <SourceLine source={component.source} className={styles.partSource} />
+        {group && (
+          <p className={clsx(styles.partSource, styles.inLine)}>
+            In
+            <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.inGroup)} title={group.label} onClick={frame}>
+              <span className={styles.clip}>{group.label}</span>
+            </button>
+          </p>
+        )}
       </div>
       <RevisionChange target={{ type: 'component', id: component.id }} />
       {(component.explanation || hasPlain) && <Explanation source={component.explanation ?? ''} extra={<Takes plain={plain} />} />}

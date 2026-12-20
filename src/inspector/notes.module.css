@@ -6,30 +6,53 @@
   list-style: none;
 }
 
-/* Inside .list and .feed (which start at 8px from the panel edge), edge A is 8px in (16px) and edge B is one lead
-   further in (16px + 20px = 36px). */
-.note,
-.stateLine,
-.answerHead > span {
-  /* The size of the icon that leads each of these lines. The icon and the gap after it make one lead. */
-  --glyph: 14px;
+/* A thread: the word "You" or "Agent" at the left, in one column, so the words of every message start on one edge.
+   The lists reach 8px past the content edge, and each message steps back in by the same 8px. */
+.item,
+.feedItem,
+.answer {
+  --who: 48px;
+  /* Where the words of a message start, from the edge of the list that holds it. */
+  --text-edge: calc(var(--space-2) + var(--who) + var(--space-3));
 }
 
 .item {
-  --indent: calc(var(--space-2) + var(--row-lead));
   display: grid;
   gap: var(--space-1);
 }
 
-/* A note is the user's: a block in their tint, no border. Icon at edge A (16px), text at edge B (36px). */
+.note,
+.answer {
+  display: grid;
+  grid-template-columns: var(--who) minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: baseline;
+}
+
 .note {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: calc(var(--row-lead) - var(--glyph));
   padding: var(--space-2);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--yours-tint) 55%, transparent);
+}
+
+.who {
+  color: var(--fg-3);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.who[data-from='you'] {
+  color: var(--yours-text);
+}
+
+.answer {
+  padding: 2px var(--bleed, var(--space-2)) 0;
+}
+
+.messageBody {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -46,14 +69,8 @@
     background: var(--yours-tint);
   }
   100% {
-    background: color-mix(in srgb, var(--yours-tint) 55%, transparent);
+    background: transparent;
   }
-}
-
-.icon {
-  flex: none;
-  margin-top: 3px;
-  color: var(--yours);
 }
 
 .body {
@@ -129,11 +146,11 @@
 }
 
 .stateActions {
-  padding-left: var(--indent, calc(var(--space-2) + var(--row-lead)));
+  padding-left: var(--text-edge);
 }
 
-/* Where the note stands against this revision: glyph on edge A (16px), text and buttons on edge B (36px). The list it
-   sits in reaches 8px past both edges of the panel, so the right padding brings its lines back to the right edge. */
+/* Where the note stands against this revision: the words and the buttons start on the edge of the words of the message.
+   The list it sits in reaches 8px past both edges of the panel, so the right padding brings its lines back to the right edge. */
 .state {
   display: grid;
   gap: var(--space-2);
@@ -143,18 +160,13 @@
 .stateLine {
   display: flex;
   align-items: flex-start;
-  /* The words start on edge B. */
-  gap: calc(var(--row-lead) - var(--glyph));
+  gap: var(--space-2);
   margin: 0;
-  padding-left: var(--space-2);
+  padding-left: var(--text-edge);
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   text-wrap: pretty;
-}
-
-.stateLine[data-plain] {
-  padding-left: var(--indent, calc(var(--space-2) + var(--row-lead)));
 }
 
 .stateLine svg {
@@ -162,44 +174,14 @@
   margin-top: 1px;
 }
 
-/* The agent's answer: neutral and flat, text and actions aligned on edge B (36px), lines ending on the right edge. */
-.answer {
-  display: grid;
-  gap: 2px;
-  padding: 2px var(--space-2) 0 var(--indent, calc(var(--space-2) + var(--row-lead)));
-}
-
-.answerHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 0 calc(var(--space-2) - var(--indent, calc(var(--space-2) + var(--row-lead))));
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
-}
-
-/* The status word starts on edge B, with the answer under it. */
-.answerHead > span {
-  gap: calc(var(--row-lead) - var(--glyph));
-}
-
 /* The answer is what the user reads to decide, so it is body text; its place under the status and --fg-2 still tell it
    apart from the user's own words. What it changed is a meta line. */
-.answerText,
-.answerChanged {
+.answerText {
   margin: 0;
   color: var(--fg-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
   text-wrap: pretty;
-}
-
-.answerChanged {
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
 }
 
 .answerActions {
@@ -243,8 +225,6 @@
 
 /* The review feed: one card per item, 16 apart. Its actions are always in view, quiet until the pointer is on one. */
 .feed {
-  /* Inside .feed (which starts at 8px), edge A is 8px (16px) and edge B is one lead in (36px). */
-  --indent: calc(var(--space-2) + var(--row-lead));
   display: grid;
   gap: var(--space-4);
   margin: 0 calc(var(--space-2) * -1);
@@ -261,13 +241,13 @@
 .feedRow {
   width: calc(100% + var(--space-2));
   margin-inline: calc(var(--space-1) * -1);
+  align-items: baseline;
+  gap: var(--space-3);
 }
 
-/* The kind of the user's item, in their color, beside the first line of their words. */
-.yoursGlyph {
-  align-self: flex-start;
-  margin-top: 3px;
-  color: var(--yours);
+.feedRow .who {
+  flex: none;
+  width: var(--who);
 }
 
 /* The note field that takes the place of the words in a card spans the panel's content edges, as the words did. */
@@ -279,7 +259,7 @@
 .feedActions {
   display: flex;
   gap: var(--space-1);
-  padding-left: calc(var(--indent) - var(--space-1));
+  padding-left: calc(var(--text-edge) - var(--space-1));
 }
 
 .textarea {
@@ -319,7 +299,7 @@
   display: grid;
   gap: var(--space-2);
   /* The panel's content edges, so the field lines up with everything above it. */
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-6);
   padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--panel);
@@ -419,7 +399,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-6);
   padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--panel);
@@ -438,4 +418,28 @@
 /* The wrapper that hears a click on the choice takes no box of its own. */
 .kind {
   display: contents;
+}
+
+/* In a narrow panel, the drawer at mid width or a panel the user made narrow, the column for who spoke would take a fifth
+   of the width: the word goes above the words of the message, and the words take the whole width. */
+@container panel (max-width: 340px) {
+  .item,
+  .feedItem,
+  .answer {
+    --text-edge: var(--space-2);
+  }
+
+  .note,
+  .answer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feedRow {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .feedRow .who {
+    width: 100%;
+  }
 }

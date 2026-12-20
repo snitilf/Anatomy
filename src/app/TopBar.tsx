@@ -7,10 +7,10 @@ import { BAR_COMMANDS } from './barCommands'
 import { foldStage } from './barFold'
 import { BrandMark } from './BrandMark'
 import buttons from './buttons.module.css'
-import { Kbd } from './Kbd'
 import { OpenMenu } from './OpenMenu'
 import { SaveStatus } from './SaveStatus'
 import { SelectionTrail } from './SelectionTrail'
+import { ReviewButton } from '../inspector/ReviewButton'
 import { SendMenu } from './SendMenu'
 import { SettingsButton } from './SettingsButton'
 import { useAppStore } from './store'
@@ -204,7 +204,7 @@ export function TopBar() {
         <Tip label="Command menu" keys={menu.shortcut}>
           <button
             type="button"
-            className={clsx(buttons.button, styles.search)}
+            className={clsx(buttons.button, buttons.quiet, styles.search)}
             onClick={menu.run}
             aria-description="Opens the command menu"
             aria-keyshortcuts={ariaShortcut(menu.command.keys?.[0])}
@@ -213,12 +213,13 @@ export function TopBar() {
             <Search size={14} strokeWidth={1.5} aria-hidden="true" />
             <span className={styles.searchWord}>Search</span>
             {menu.shortcut && (
-              <Kbd className={styles.keys} hidden>
+              <span className={styles.keys} aria-hidden="true">
                 {menu.shortcut}
-              </Kbd>
+              </span>
             )}
           </button>
         </Tip>
+        {hasBoard && <ReviewButton />}
         {hasBoard && <SendMenu className={styles.send} />}
         <div className={styles.cluster}>
           {hasBoard && (

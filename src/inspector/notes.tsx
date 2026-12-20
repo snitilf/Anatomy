@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { CircleHelp, Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -23,12 +23,11 @@ import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
-import { noteState } from '../status/state'
+import { noteState, STATE_WORD } from '../status/state'
 import { answerFor, pickedTarget, targetItems } from './answers'
 import { formatKeys } from '../commands/keys'
 import { Group, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
-import { NOTE_ICON } from './markIcons'
 import { partName, shortDate } from './names'
 import styles from './notes.module.css'
 import { usePanel } from './panelContext'
@@ -52,30 +51,40 @@ export function AgentAnswer({
 }) {
   return (
     <div className={styles.answer}>
-      {!bare && (
-        <p className={styles.answerHead}>
-          <StatusWord state={answer.status} />
-        </p>
-      )}
-      {answer.text !== '' && <p className={styles.answerText}>{answer.text}</p>}
-      {answer.status === 'adopted' && answer.changed.length > 0 && (
-        <p className={styles.answerChanged}>
-          Changed:{' '}
-          {answer.changed.map((id, i) => (
-            <span key={id}>
-              {i > 0 && ', '}
-              <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />
-            </span>
-          ))}
-        </p>
-      )}
-      {onDismiss && (
-        <div className={styles.answerActions}>
-          <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.textAction)} onClick={onDismiss}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      {/* Plain words say who wrote it, so it never rests on color: the agent's answer is the grey word. */}
+      <span className={styles.who} data-from="agent">
+        Agent<span className="sr-only">{bare ? ':' : `, ${STATE_WORD[answer.status].toLowerCase()}:`} </span>
+      </span>
+      <div className={styles.messageBody}>
+        {answer.text !== '' && <p className={styles.answerText}>{answer.text}</p>}
+        {(!bare || (answer.status === 'adopted' && answer.changed.length > 0)) && (
+          <p className={styles.meta}>
+            {!bare && (
+              <span aria-hidden="true">
+                <StatusWord state={answer.status} />
+              </span>
+            )}
+            {answer.status === 'adopted' && answer.changed.length > 0 && (
+              <span>
+                Changed:{' '}
+                {answer.changed.map((id, i) => (
+                  <span key={id}>
+                    {i > 0 && ', '}
+                    <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />
+                  </span>
+                ))}
+              </span>
+            )}
+          </p>
+        )}
+        {onDismiss && (
+          <div className={styles.answerActions}>
+            <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.textAction)} onClick={onDismiss}>
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -282,7 +291,6 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   const { editing, asked, setEditing } = useEditing(note.id)
   const goToStep = useGoToStep()
   const status = noteStatus(board, note)
-  const Icon = note.kind === 'note' ? NOTE_ICON : CircleHelp
   const kind = note.kind === 'note' ? 'Note' : 'Question'
   const isRecent = recentNoteId === note.id
   const flashing = isRecent && !prefersStillness()
@@ -333,8 +341,9 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
   return (
     <li ref={itemRef} className={styles.item} data-status={status} data-yours="" data-flash={flashing ? '' : undefined}>
       <div className={styles.note}>
-        <Icon className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
-        <span className="sr-only">{kind}: </span>
+        <span className={styles.who} data-from="you">
+          You<span className="sr-only">{note.kind === 'note' ? ':' : ', question:'} </span>
+        </span>
         <div className={styles.body}>
           {editing ? (
             <NoteEditor
@@ -367,6 +376,12 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
                     <span aria-hidden="true">·</span>
                   </>
                 )}
+            {note.kind === 'question' && (
+              <>
+                <span>Question</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span>{shortDate(note.updatedAt)}</span>
             {(state === 'unsent' || state === 'sent') && (
               <>

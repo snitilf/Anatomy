@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createUi, sidebarShown } from './ui'
+import { createUi, defaultSidebarWidth, followedSidebarWidth, sidebarShown } from './ui'
 import { MID } from './useMid'
 import { stubMatchMedia } from '../test/matchMedia'
 
@@ -29,6 +29,52 @@ describe('sidebar groups', () => {
   it('ignores a stored value that is not a choice', () => {
     window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 360, groups: { parts: 'no', notes: false } }))
     expect(createUi().store.getState().groups).toEqual({ notes: false })
+  })
+})
+
+describe('the width of the sidebar', () => {
+  beforeEach(() => window.localStorage.clear())
+
+  it('follows the window until the user sets one', () => {
+    expect(defaultSidebarWidth(1440)).toBe(439)
+    expect(defaultSidebarWidth(1211)).toBe(384)
+    expect(defaultSidebarWidth(2400)).toBe(480)
+    const ui = createUi()
+    expect(ui.store.getState().sidebar.width).toBeUndefined()
+    ui.setSidebarOpen(false)
+    expect(window.localStorage.getItem('anatomy:sidebar')).not.toContain('width')
+  })
+
+  it('keeps the old 320 for the drawer below 1100, and follows the window from there', () => {
+    expect(followedSidebarWidth(1099)).toBe(320)
+    expect(followedSidebarWidth(640)).toBe(320)
+    expect(followedSidebarWidth(1100)).toBe(384)
+    expect(followedSidebarWidth(1440)).toBe(439)
+  })
+
+  it('keeps the width the user set across a reload', () => {
+    createUi().setSidebarWidth(420)
+    expect(createUi().store.getState().sidebar.width).toBe(420)
+    createUi().setSidebarWidth(9000)
+    expect(createUi().store.getState().sidebar.width).toBe(520)
+  })
+
+  it('reads the old default of 320 as not set, and keeps any other stored width', () => {
+    window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 320, groups: {} }))
+    expect(createUi().store.getState().sidebar).toEqual({ open: true })
+    window.localStorage.setItem('anatomy:sidebar', JSON.stringify({ open: true, width: 321, groups: {} }))
+    expect(createUi().store.getState().sidebar.width).toBe(321)
+  })
+
+  it('forgets the width on reset, in the store and in storage', () => {
+    const ui = createUi()
+    ui.setGroup('notes', false)
+    ui.setSidebarWidth(450)
+    ui.resetSidebarWidth()
+    expect(ui.store.getState().sidebar.width).toBeUndefined()
+    const again = createUi().store.getState()
+    expect(again.sidebar.width).toBeUndefined()
+    expect(again.groups).toEqual({ notes: false })
   })
 })
 

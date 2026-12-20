@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, pickConnection, pickPart, showSidebar } from './helpers.ts'
+import { open, pickConnection, pickPart, reviewButton, showReview, showSidebar } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const WORST = 'e2e/fixtures/worst-text.board.json'
@@ -66,7 +66,12 @@ async function textLeftEdges(sidebar: Locator): Promise<number[]> {
       range.selectNodeContents(node)
       for (const rect of range.getClientRects()) {
         if (rect.width < 1 || rect.height < 1) continue
-        const left = Math.round((boxLeft !== undefined ? Math.min(boxLeft, rect.left) : rect.left) - panelLeft)
+        // A line that starts with a glyph starts at the glyph: the glyph is the first thing the eye lands on.
+        const glyph = [...(el.closest('p, li, button, div')?.querySelectorAll('svg') ?? [])]
+          .map((svg) => svg.getBoundingClientRect())
+          .find((r) => r.width > 0 && r.right <= rect.left + 1 && rect.left - r.right <= 8 && r.top < rect.bottom && r.bottom > rect.top)
+        const start = glyph ? Math.min(glyph.left, rect.left) : rect.left
+        const left = Math.round((boxLeft !== undefined ? Math.min(boxLeft, start) : start) - panelLeft)
         const existing = lines.find((line) => rect.top < line.bottom && rect.bottom > line.top)
         if (existing) {
           existing.left = Math.min(existing.left, left)
@@ -85,16 +90,22 @@ async function textLeftEdges(sidebar: Locator): Promise<number[]> {
   })
 }
 
-test.describe('sidebar header and Review switch', () => {
+/** At most `most` distinct text left edges in the panel, and the edges in the message. */
+async function expectEdges(sidebar: Locator, most: number, where = 'the panel') {
+  const edges = await textLeftEdges(sidebar)
+  expect(edges.length, `${where}: the left edges are ${edges.join(', ')}`).toBeLessThanOrEqual(most)
+}
+
+test.describe('the Review button and the way back', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   for (const title of EXAMPLES) {
-    test(`"${title}" has no disabled control and no Review tab in the sidebar`, async ({ page }) => {
+    test(`"${title}" has no disabled control and no Review button in the bar`, async ({ page }) => {
       await openExample(page, title)
       const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await expect(sidebar.getByRole('tab', { name: /^Review/ })).toHaveCount(0)
+      await expect(reviewButton(page)).toHaveCount(0)
       const disabled = await sidebar
-        .locator('button:visible, [role="tab"]:visible')
+        .locator('button:visible')
         .evaluateAll((els) =>
           els
             .filter((el) => (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
@@ -104,76 +115,38 @@ test.describe('sidebar header and Review switch', () => {
     })
   }
 
-  test('every-state fixture shows the Segmented switch and Review 5 works', async ({ page }) => {
+  test('every-state fixture shows the Review 5 button in the bar, and it shows Review in the panel and takes it away again', async ({ page }) => {
     await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    const tablist = sidebar.getByRole('tablist', { name: 'Sidebar' })
-    await expect(tablist).toBeVisible()
-    const reviewTab = tablist.getByRole('tab', { name: 'Review 5' })
-    await expect(reviewTab).toBeVisible()
-    await expect(reviewTab).toBeEnabled()
-    await reviewTab.click()
-    await expect(reviewTab).toHaveAttribute('aria-selected', 'true')
+    await expect(sidebar.getByRole('tablist')).toHaveCount(0)
+    await expect(reviewButton(page)).toBeEnabled()
+    await expect(reviewButton(page)).toHaveAccessibleName('Review 5')
+    await expect(reviewButton(page)).toHaveAttribute('aria-pressed', 'false')
+    await showReview(page)
     await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
+    await reviewButton(page).click()
+    await expect(reviewButton(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(sidebar.getByRole('region', { name: 'Answers' })).toHaveCount(0)
   })
 
-  test('with a part selected at 1440 px, a Board button clears the selection', async ({ page }) => {
+  test('with a part selected at 1440 px, the X, named Back to board, clears the selection', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await pickPart(page, 'permission-check')
     await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
-    const back = sidebar.getByRole('button', { name: 'Board', exact: true })
+    const back = sidebar.getByRole('button', { name: 'Back to board', exact: true })
     await expect(back).toBeVisible()
     await back.click()
-    await expect(sidebar.getByRole('heading', { level: 2, name: EXAMPLES[0] })).toBeVisible()
+    await expect(sidebar.getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
     await expect(back).toHaveCount(0)
   })
 
-  test('the sidebar board view has Start here section with the walkthroughs of the Claude Code example', async ({ page }) => {
+  test('the sidebar board view has a Walkthroughs section with the walkthroughs of the Claude Code example', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    const startHere = sidebar.getByRole('region', { name: 'Start here' })
+    const startHere = sidebar.getByRole('region', { name: 'Walkthroughs' })
     await expect(startHere).toBeVisible()
     await expect(startHere.locator('[data-row^="walk:"]')).toHaveCount(4)
-  })
-})
-
-test.describe('the board view as a navigator', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  for (const title of EXAMPLES) {
-    test(`"${title}" leaves under 120 px between the last section and the note field`, async ({ page }) => {
-      await openExample(page, title)
-      const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-      await expect(sidebar.getByRole('region', { name: 'Parts' })).toBeVisible()
-      const gap = await sidebar.evaluate((panel) => {
-        const scroller = panel.querySelector('[data-scroll]')!
-        const form = panel.querySelector('form')!
-        const last = [...scroller.querySelectorAll('section[aria-label]')].at(-1)!
-        return Math.round(form.getBoundingClientRect().top - last.getBoundingClientRect().bottom)
-      })
-      expect(gap).toBeLessThan(120)
-    })
-  }
-
-  test('a click on an outline row selects that part on the map', async ({ page }) => {
-    await openExample(page, EXAMPLES[0])
-    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    const outline = sidebar.getByRole('region', { name: 'Parts' })
-    await outline.getByRole('button', { name: /^Permission check/ }).click()
-    await expect(sidebar.getByRole('heading', { level: 2, name: 'Permission check' })).toBeVisible()
-    await expect(page.locator('.react-flow__node[data-id="permission-check"]')).toHaveClass(/selected/)
-  })
-
-  test('the outline follows the order of the groups on the board', async ({ page }) => {
-    await openExample(page, EXAMPLES[0])
-    const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    const hues = await sidebar
-      .getByRole('region', { name: 'Parts' })
-      .locator('[data-hue]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-hue')))
-    expect(hues.length).toBeGreaterThan(1)
-    hues.forEach((hue, i) => expect(hue).toBe(String((i % 4) + 1)))
   })
 })
 
@@ -323,26 +296,26 @@ test.describe('new note visibility and reduced motion', () => {
 test.describe('two left edges across sidebar views', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('part, connection, and Review each use at most two distinct text left edges, and the board view four', async ({ page }) => {
+  test('the first view, a connection and Review each use at most two distinct text left edges, and a part with a note three', async ({ page }) => {
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
 
-    // Board view: the panel edge, the value column of the facts, and the names that stand after the marker of a group (one edge for the
-    // name of a group and for the names of its parts). The marker is a tiny map, wider than the square it replaced, so the names moved in.
-    expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(4)
+    // First view: every heading, row and line starts on the one edge of the panel.
+    await expectEdges(sidebar, 2, 'the first view')
 
     // Part view (with explanation, connections, open items, notes)
     await pickPart(page, 'permission-check')
     await sidebar.getByRole('textbox', { name: 'Add a note' }).fill('Alignment check')
     await sidebar.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(sidebar.getByRole('region', { name: 'Notes' })).toBeVisible()
-    expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(2)
+    // The words of a thread start one column in, past the word of who spoke, so a part with a note has that edge besides the two of its rows.
+    await expectEdges(sidebar, 3, 'the part view')
 
     // Connection view
     await open(page, REFUND)
     await pickConnection(page, 'proposes a payout')
     await expect(sidebar.getByRole('heading', { level: 2, name: 'proposes a payout' })).toBeVisible()
-    expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(2)
+    await expectEdges(sidebar, 2, 'the connection view')
     // All four property values (From, Kind, To, Source) share one left edge.
     const ddLefts = await sidebar.locator('dl dd').evaluateAll((els) =>
       els.map((dd) => {
@@ -371,9 +344,9 @@ test.describe('two left edges across sidebar views', () => {
   test('Review on every-state uses at most two distinct text left edges', async ({ page }) => {
     await openStates(page)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
-    await sidebar.getByRole('tab', { name: 'Review 5' }).click()
+    await showReview(page)
     await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()
-    expect((await textLeftEdges(sidebar)).length).toBeLessThanOrEqual(2)
+    await expectEdges(sidebar, 2)
   })
 })
 

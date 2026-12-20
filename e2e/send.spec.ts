@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './test.ts'
-import { cards, dragLine, sendButton, settleMap, standInFileText, writeStandInFile } from './helpers.ts'
+import { cards, dragLine, reviewButton, sendButton, settleMap, showReview, standInFileText, writeStandInFile } from './helpers.ts'
 import type { Page } from '@playwright/test'
 
 // The key src/workspace/testFolder.ts reads: a stand-in repository folder kept in localStorage.
@@ -67,7 +67,7 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
 
   // The header row is always there, with no Review switch while there is nothing to review.
   const panelTop = async () => (await page.getByRole('complementary').locator('[data-scroll]').boundingBox())!.y
-  await expect(page.getByRole('tab', { name: /^Review/ })).toHaveCount(0)
+  await expect(reviewButton(page)).toHaveCount(0)
   const scrollTopBefore = await panelTop()
 
   // A question about the board.
@@ -176,11 +176,11 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await expect(page.locator(`[data-label][data-edge="${line.id}"]`)).toHaveAttribute('data-ends', `${line.ends[0]} ${other.id}`)
 
   // Nothing in the panel moved when the review became available.
-  await expect(page.getByRole('tab', { name: /^Review/ })).toBeEnabled()
+  await expect(reviewButton(page)).toBeEnabled()
   expect(await panelTop()).toBe(scrollTopBefore)
 
   // Review shows each answer.
-  await page.getByRole('tab', { name: /^Review/ }).click()
+  await showReview(page)
   const review = page.getByRole('complementary')
   const answers = review.getByRole('region', { name: 'Answers' })
   await expect(answers.getByText('In the link store.')).toBeVisible()

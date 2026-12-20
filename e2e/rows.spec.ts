@@ -8,7 +8,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { nextFrame, open, openKept, pointAt, showSidebar, tagRows } from './helpers.ts'
+import { nextFrame, open, openKept, pointAt, showReview, showSidebar, tagRows } from './helpers.ts'
 import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
@@ -44,14 +44,15 @@ async function toOverview(page: Page) {
 
 const KINDS: Kind[] = [
   {
-    name: 'side panel parts',
+    name: 'what waits in the panel',
     size: 'content',
     setup: async (page) => {
-      await openRefund(page)
-      return inspector(page)
-        .locator('section, [data-group]')
-        .filter({ has: page.getByRole('heading', { name: /^Parts/ }) })
-        .first()
+      const { text, layer } = await everyState()
+      await seedFolder(page, text, layer)
+      await page.goto('/')
+      await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
+      await showSidebar(page)
+      return inspector(page).getByRole('region', { name: 'Waiting for you' })
     },
   },
   {
@@ -86,9 +87,7 @@ const KINDS: Kind[] = [
       await page.goto('/')
       await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
       await showSidebar(page)
-      await inspector(page)
-        .getByRole('tab', { name: /^Review/ })
-        .click()
+      await showReview(page)
       return inspector(page)
     },
   },
@@ -131,9 +130,7 @@ const KINDS: Kind[] = [
       await page.goto('/')
       await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
       await showSidebar(page)
-      await inspector(page)
-        .getByRole('tab', { name: /^Review/ })
-        .click()
+      await showReview(page)
       await inspector(page)
         .getByRole('button', { name: /^Attach to/ })
         .first()
@@ -379,8 +376,9 @@ for (const kind of KINDS) {
 
 test('a list that scrolls under a still pointer lights no row, and the pointer moving lights one', async ({ page }) => {
   await open(page, FORTY)
-  await showSidebar(page)
-  const panel = inspector(page)
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+  await expect(overview(page)).toBeVisible()
+  const panel = overview(page).locator('[data-table]').first()
   await expect.poll(() => tagRows(panel)).toBeGreaterThan(10)
   const rows = page.locator('[data-t-row]')
   await pointAt(page, rows.nth(2))

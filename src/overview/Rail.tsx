@@ -2,7 +2,7 @@ import { Menu } from '@base-ui/react/menu'
 import { clsx } from 'clsx'
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
-import { GroupMarker } from '../app/GroupMarker'
+import { GroupDot } from '../app/GroupDot'
 import menu from '../app/menu.module.css'
 import rowStyles from '../app/rows.module.css'
 import { sectionEntries, type GroupBlock, type SectionId } from './brief'
@@ -93,7 +93,11 @@ export function Rail({ brief, nav, onGroup }: { brief: Brief; nav: Sections; onG
               {groups.map((g) => (
                 <li key={g.key}>
                   <Item
-                    icon={<GroupMarker target={g.marker} className={styles.navMarker} />}
+                    icon={
+                      <span className={styles.navMarker}>
+                        <GroupDot target={g.marker} />
+                      </span>
+                    }
                     label={g.label}
                     count={g.rows.length}
                     title={g.label}
@@ -153,7 +157,9 @@ export function SectionRow({ brief, nav, onGroup }: { brief: Brief; nav: Section
               <Menu.Popup className={clsx(menu.popup, styles.groupsMenu)} data-dismissible>
                 {groups.map((g) => (
                   <Menu.Item key={g.key} className={clsx(rowStyles.row, rowStyles.nav)} onClick={() => onGroup(g.key)}>
-                    <GroupMarker target={g.marker} className={styles.navMarker} />
+                    <span className={styles.navMarker}>
+                      <GroupDot target={g.marker} />
+                    </span>
                     <span className={styles.menuName} dir="auto">
                       {g.label}
                     </span>
