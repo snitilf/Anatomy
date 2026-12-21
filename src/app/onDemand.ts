@@ -1,5 +1,7 @@
 import { createElement, useEffect, useEffectEvent, useSyncExternalStore, type FunctionComponent } from 'react'
 import type { PickerListProps } from '../inspector/PickerList'
+import type { OpenMenuListsProps } from './OpenMenuLists'
+import type { SendPanelProps } from './SendPanel'
 import type { SettingsMenuProps } from './SettingsMenu'
 import type { ShortcutsDialogProps } from './ShortcutsDialog'
 
@@ -78,6 +80,12 @@ export const shortcutsScript = onDemand<ShortcutsDialogProps>(() => import('./Sh
 /** The Settings menu and the menu library under it. A plain button stands in for it until it loads (`SettingsButton`). */
 export const settingsMenuScript = onDemand<SettingsMenuProps>(() => import('./SettingsMenu').then((m) => m.SettingsMenu))
 
+/** The lists of the Open menu. */
+export const openMenuScript = onDemand<OpenMenuListsProps>(() => import('./OpenMenuLists').then((m) => m.OpenMenuLists))
+
+/** What the Send popover holds. */
+export const sendPanelScript = onDemand<SendPanelProps>(() => import('./SendPanel').then((m) => m.SendPanel))
+
 /** Fetches the scripts once the page is idle, so the first Cmd+K, picker, shortcut sheet, or Settings menu shows its content in the same frame. */
 export function preloadWhenIdle(): () => void {
   const load = () => {
@@ -85,6 +93,8 @@ export function preloadWhenIdle(): () => void {
     void pickerListScript.load()
     void shortcutsScript.load()
     void settingsMenuScript.load()
+    void openMenuScript.load()
+    void sendPanelScript.load()
   }
   if (typeof window.requestIdleCallback === 'function') {
     const id = window.requestIdleCallback(load)
