@@ -189,8 +189,19 @@
   box-shadow: var(--ring);
 }
 
+/* The dot of a group, and its column. The column is as wide as the dot, so a name with no dot starts where the others do. */
+.about {
+  display: flex;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.slot {
+  flex: none;
+  width: 8px;
+}
+
 .dot {
-  margin-right: var(--space-2);
   vertical-align: 0.05em;
 }
 

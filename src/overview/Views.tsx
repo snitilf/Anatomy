@@ -1,3 +1,4 @@
+import { clsx } from 'clsx'
 import { Fragment, useContext, useMemo, type ReactNode } from 'react'
 import { GroupDot } from '../app/GroupDot'
 import { ITEM_LABEL, ITEM_MEANING } from '../app/labels'
@@ -147,10 +148,11 @@ export function OpenView({ board }: { board: Board }) {
       {groups.length === 0 && <p className={styles.quiet}>Nothing is open.</p>}
       {groups.map((g) => (
         <section key={g.key} className={styles.pair} data-open-group={g.key} aria-label={g.name}>
-          <h3 className={styles.name} dir="auto">
+          <h3 className={clsx(styles.name, styles.about)} dir="auto">
+            {/* Every name has the dot's column, empty when it has no dot, so all names start at one left edge. */}
+            <span className={styles.slot}>{g.marker && <GroupDot target={g.marker} className={styles.dot} />}</span>
             {g.target ? (
               <About id={g.key} target={g.target} actions={actions}>
-                {g.marker && <GroupDot target={g.marker} className={styles.dot} />}
                 {g.name}
               </About>
             ) : (
