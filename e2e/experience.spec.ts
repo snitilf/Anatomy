@@ -78,8 +78,11 @@ test('a card dropped under the inspector is brought back into view', async ({ pa
   // Out past the right edge of the map, over the inspector.
   await page.mouse.move(map.x + map.width + 120, spot.y, { steps: 12 })
   await page.mouse.up()
+  // The view glides back after the drop, and on a slow machine the glide can start after a quiet window, so the edge is polled.
+  const where = async () => (await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).boundingBox())!
+  await expect.poll(async () => (await where()).x + (await where()).width, { timeout: 5000 }).toBeLessThanOrEqual(map.x + map.width + 1)
   await settleMap(page)
-  const card = (await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).boundingBox())!
+  const card = await where()
   expect(card.x).toBeGreaterThanOrEqual(map.x)
   expect(card.x + card.width).toBeLessThanOrEqual(map.x + map.width + 1)
 })
