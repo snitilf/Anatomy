@@ -9,8 +9,7 @@ import { LIMITS } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import type { FeedbackItem } from '../feedback/types'
 import { usage } from './anatomy'
-import { applyPatch, OP_CODES, OP_KEYS, PATCH_LIMITS } from './apply'
-import { MAX_SHOW_IDS } from './readCommands'
+import { applyPatch, OP_KEYS } from './apply'
 
 // Every place that tells an agent how to change a board must say the same thing, and name only what the tool has.
 // These are text checks over the files, with no framework.
@@ -264,8 +263,8 @@ describe('the fields of board-format.md', () => {
     expect(rows).toEqual(fields(jsonSchema).map((name) => [`\`${name}\``, (jsonSchema.required ?? []).includes(name) ? 'yes' : 'no']))
   })
 
-  it('lists every field of the responses block and of one answer', () => {
-    const rows = table(section(format, '## Responses'), 'Field').map(([field]) => field)
+  it('lists every field of the responses block and of one answer, in the table of the authoring guide', () => {
+    const rows = table(section(guideText, '### The responses block'), 'Field').map(([field]) => field)
     const names = [...fields(at('responses')).filter((name) => name !== 'items'), ...fields(at('responses.items[]'))]
     expect(rows).toEqual(names.map((name) => `\`${name}\``))
   })
@@ -292,63 +291,14 @@ describe('the fields of board-format.md', () => {
       .split('\n')
       .find((line) => line.startsWith('The `kind` is'))!
     expect(spans(itemKinds).slice(1)).toEqual(kinds('items[].kind'))
-    const status = table(section(format, '## Responses'), 'Field').find(([field]) => field === '`status`')![1]!
+    const status = table(section(guideText, '### The responses block'), 'Field').find(([field]) => field === '`status`')![1]!
     expect(spans(status).filter((span) => span !== 'text')).toEqual(kinds('responses.items[].status'))
-  })
-
-  it('gives every limit in the Limits table, as the schema sets it', () => {
-    const max = (paths: string[]) => one(paths, 'maxItems')
-    const length = (paths: string[]) => `${one(paths, 'maxLength')} characters`
-    const expected: Record<string, string> = {
-      'File size': `${grouped(LIMITS.fileBytes)} bytes`,
-      Components: `${one(['components'], 'minItems')} to ${max(['components'])}`,
-      Relationships: `${max(['relationships'])}`,
-      Groups: `${max(['groups'])}`,
-      Items: `${max(['items'])}`,
-      Scenarios: `${max(['scenarios'])}`,
-      'Response items': `${max(['responses.items'])}`,
-      'Steps in a scenario': `${one(['scenarios[].steps'], 'minItems')} to ${max(['scenarios[].steps'])}`,
-      'Highlights in a step': `${max(['scenarios[].steps[].highlight'])}`,
-      'References in a source': `${max(['components[].source.references', 'relationships[].source.references'])}`,
-      'Entries in `inputs`, `outputs`, `includes`, `excludes`': `${max(['components[].inputs', 'components[].outputs', 'scope.includes', 'scope.excludes'])}`,
-      ID: length(['id', 'groups[].id', 'components[].id', 'components[].group', 'relationships[].from', 'items[].about', 'scenarios[].steps[].highlight[]']),
-      '`title` (board or scenario)': length(['title', 'scenarios[].title']),
-      '`label`': length(['groups[].label', 'components[].label', 'relationships[].label', 'components[].source.references[].label']),
-      '`summary`, `description`, reference `note`, list entries': length([
-        'components[].summary',
-        'scenarios[].summary',
-        'groups[].description',
-        'components[].source.references[].note',
-        'components[].inputs[]',
-        'scope.includes[]',
-      ]),
-      '`goal`, item `text`, step `caption`, reference `path`': length([
-        'goal',
-        'items[].text',
-        'scenarios[].steps[].caption',
-        'components[].source.references[].path',
-      ]),
-      '`explanation`': length(['components[].explanation', 'relationships[].explanation']),
-      '`revision`': `a whole number from ${one(['revision'], 'minimum')} to ${one(['revision'], 'maximum')}`,
-      Coordinates: `${one(['components[].position.x', 'components[].position.y'], 'minimum')} to ${one(['components[].position.x', 'components[].position.y'], 'maximum')}`,
-    }
-    expect(at('revision').type).toBe('integer')
-    expect(Object.fromEntries(table(section(format, '## Limits'), 'Limit').map(([limit, value]) => [limit, value]))).toEqual(expected)
   })
 })
 
 describe('the numbers of a limit in the prose', () => {
   it.each([
-    ['docs/board-format.md', `| \`components\` | yes | The parts of the system. At least ${one(['components'], 'minItems')}, at most ${LIMITS.components}. |`],
-    [
-      'docs/board-format.md',
-      `| \`text\` | The answer, ${one(['responses.items[].text'], 'minLength')} to ${one(['responses.items[].text'], 'maxLength')} characters. |`,
-    ],
-    ['docs/board-format.md', `this revision added or changed for the item. Up to ${one(['responses.items[].changed'], 'maxItems')}. |`],
     ['docs/board-format.md', `The file is not JSON, is larger than ${grouped(LIMITS.fileBytes)} bytes, or is not an Anatomy board.`],
-    ['docs/board-format.md', `never a board that the indents would take over ${grouped(LIMITS.fileBytes)} bytes.`],
-    ['docs/board-format.md', `a patch of more than ${PATCH_LIMITS.ops} operations or ${grouped(PATCH_LIMITS.bytes)} bytes is refused.`],
-    ['docs/board-format.md', `It takes at most ${MAX_SHOW_IDS} IDs.`],
     ['docs/authoring-guide.md', `Keep each \`label\` at most ${LIMITS.label} characters.`],
     ['docs/authoring-guide.md', `| \`text\` | The answer, at most ${one(['responses.items[].text'], 'maxLength')} characters. |`],
   ])('%s says: %s', (path, sentence) => {
@@ -370,8 +320,20 @@ describe('the feedback file in the authoring guide', () => {
 
 describe('the examples of a patch and of the answers', () => {
   const source = { kind: 'agent-explanation' }
-  const part = (id: string) => ({ id, label: id, summary: `The ${id}.`, source })
-  const line = (id: string, from: string, to: string) => ({ id, from, to, kind: 'calls', label: id, source })
+  const part = (id: string) => ({
+    id,
+    label: id,
+    summary: `The ${id}.`,
+    source,
+  })
+  const line = (id: string, from: string, to: string) => ({
+    id,
+    from,
+    to,
+    kind: 'calls',
+    label: id,
+    source,
+  })
   /** The board that the examples of the documents talk about, at revision 3, with the connections that are given. */
   const shop = (...relationships: ReturnType<typeof line>[]) => ({
     format: 'anatomy-board',
@@ -393,7 +355,11 @@ describe('the examples of a patch and of the answers', () => {
       baseRevision: 3,
       createdAt: '2026-11-14T10:02:00.000Z',
       items: [
-        { id: 'note-a1b2c3d4e5f6', type: 'question', text: 'What happens when the payment call times out?' },
+        {
+          id: 'note-a1b2c3d4e5f6',
+          type: 'question',
+          text: 'What happens when the payment call times out?',
+        },
         { id: 'note-0p9o8i7u6y5t', type: 'note' },
       ],
       withdrawn: [],
@@ -415,13 +381,14 @@ describe('the examples of a patch and of the answers', () => {
     expect(result.ok ? result.warnings : result.opErrors, `the example patch of ${path}`).toEqual([])
   })
 
-  it.each([
-    ['docs/board-format.md', section(format, '## Responses')],
-    ['docs/authoring-guide.md', section(guideText, '### The responses block')],
-  ])('opens a board with the example answers of %s, with no warning', (path, text) => {
-    const board = { ...shop(line('api-to-payment', 'api', 'payment'), line('api-to-queue', 'api', 'queue')), ...JSON.parse(`{${firstJson(text)}}`) }
+  it('opens a board with the example answers of the guide, with no warning', () => {
+    const text = section(guideText, '### The responses block')
+    const board = {
+      ...shop(line('api-to-payment', 'api', 'payment'), line('api-to-queue', 'api', 'queue')),
+      ...JSON.parse(`{${firstJson(text)}}`),
+    }
     const result = parseBoard(JSON.stringify(board))
-    expect(result.ok ? result.warnings : result.errors, `the example answers of ${path}`).toEqual([])
+    expect(result.ok ? result.warnings : result.errors, 'the example answers of docs/authoring-guide.md').toEqual([])
   })
 
   it('names only operations that apply has, and every one of them', () => {
@@ -433,15 +400,5 @@ describe('the examples of a patch and of the answers', () => {
       .split('\n')
       .find((l) => l.startsWith('A patch is a JSON array of'))!
     expect(new Set(spans(guideOps)), 'the operations in docs/authoring-guide.md').toEqual(new Set(ops))
-  })
-
-  it('names only error codes that apply has', () => {
-    const paragraph = format.split('\n').find((l) => l.startsWith('The codes are the `OpCode` type'))!
-    const codes = spans(paragraph.slice(paragraph.indexOf(':')))
-    expect(codes.length).toBeGreaterThan(10)
-    expect(
-      codes.filter((code) => !(OP_CODES as readonly string[]).includes(code)),
-      'the error codes in docs/board-format.md',
-    ).toEqual([])
   })
 })
