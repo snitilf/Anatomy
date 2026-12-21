@@ -154,16 +154,19 @@ async function textOf(folder: Folder, file: typeof FILES.board | typeof FILES.la
   return (await folder.read(file))?.text
 }
 
-/** The picture of one folder, asking nothing that writes: two stamps, and the two files only when a stamp differs from the cached one. */
+/**
+ * The picture of one folder, asking nothing that writes: two stamps, and the two files only when a stamp differs from the cached one.
+ * The entry goes under the path of the row, which is what the next visit looks it up by: the server can spell the same folder another way.
+ */
 async function folderPreview(
   folder: Folder,
+  path: string,
   cached: CacheEntry | undefined,
   options: PreviewOptions,
 ): Promise<{ entry: CacheEntry } | { unread: true } | 'same'> {
   const [board, layer] = await Promise.all([folder.stat(FILES.board), folder.stat(FILES.layer)])
   const stamp = stampOf(board, layer)
   if (cached && cached.stamp.every((n, i) => n === stamp[i])) return 'same'
-  const path = folder.path
   const made = (preview: MapPreview) => ({ entry: { path, stamp, preview } })
   if (!board) return made({ kind: 'none' })
   let boardText: string | undefined
@@ -209,7 +212,7 @@ export async function loadMapPreviews(
     try {
       const folder = await folderOf(key)
       if (!folder) continue
-      const made = await folderPreview(folder, kept.get(path), work)
+      const made = await folderPreview(folder, path, kept.get(path), work)
       if (made === 'same') continue
       if ('unread' in made) {
         show(key, { kind: 'broken' })

@@ -134,6 +134,21 @@ describe('the cache of previews', () => {
     expect(broken.get(`path:${a.folder.path}`)).toEqual({ kind: 'broken' })
   })
 
+  it('finds its entry again when the server spells the path of the folder another way than the row', async () => {
+    const a = folderWith('a')
+    const row = { key: 'path:/var/a', path: '/var/a' }
+    const spelled = { ...a.folder, path: '/private/var/a' }
+    const first = sources({ folders: [], folderOf: async () => spelled })
+    const s = { ...first.sources, folders: [row] }
+    const shown = await run(s)
+    const reads = a.read.mock.calls.length
+    const written = first.store.setPreviews.mock.calls[0]![0] as { entries: { path: string }[] }
+    expect(written.entries.map((e) => e.path)).toEqual(['/var/a'])
+    expect((await run(s)).get(row.key)).toEqual(shown.get(row.key))
+    expect(a.read).toHaveBeenCalledTimes(reads)
+    expect(first.store.setPreviews).toHaveBeenCalledTimes(1)
+  })
+
   it('draws what is cached at once, before the folder answers', async () => {
     const a = folderWith('a')
     const first = sources({ folders: [a.folder] })
