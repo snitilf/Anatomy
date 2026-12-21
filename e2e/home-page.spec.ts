@@ -70,8 +70,26 @@ async function launch(page: Page, path: string, shows: 'map' | 'none' | 'broken'
   await page.goto(`${origin}/#open=${await issue(path)}`)
   if (shows === 'map') await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   else await expect(title(page, shows === 'none' ? `${name(path)} has no board yet.` : `The board of ${name(path)} cannot be read.`)).toBeVisible()
+  // The list is written beside the load, so a page that leaves at once may not be on it.
+  await expect.poll(() => listed(page)).toContain(JSON.stringify(path))
   await page.goto('about:blank')
 }
+
+/** The list of recent folders, as the browser keeps it. */
+const listed = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const request = indexedDB.open('anatomy')
+        request.onsuccess = () => {
+          const read = request.result.transaction('meta').objectStore('meta').get('recentFolders')
+          read.onsuccess = () => {
+            request.result.close()
+            resolve(JSON.stringify(read.result ?? []))
+          }
+        }
+      }),
+  )
 
 const name = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
@@ -276,7 +294,7 @@ test('a browser that blocks storage is said right under the title', async ({ pag
   await expect(title(page, WELCOME)).toBeVisible()
   const problem = main(page).getByRole('status').filter({ hasText: 'This browser blocks storage here' })
   await expect(problem).toBeVisible()
-  const under = await page.evaluate(() => document.querySelector('main h1')?.parentElement?.nextElementSibling?.textContent)
+  const under = await page.evaluate(() => document.querySelector('main h1')?.nextElementSibling?.textContent)
   expect(under).toContain('This browser blocks storage here')
   await fitsEverySize(page)
 })
@@ -375,9 +393,9 @@ test('a picture shows a part where the user moved it', async ({ page }) => {
   const at = [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }))
   expect(at).toHaveLength(parts.length)
   const picture = (part: string) => at[parts.indexOf(part)]!
-  // The picture is the map moved to its own corner, so the two parts stand as far apart as they do on the map.
-  expect(picture(still).x - picture(moved).x).toBeCloseTo(other.x - to.x, -1)
-  expect(picture(still).y - picture(moved).y).toBeCloseTo(other.y - to.y, -1)
+  // The picture is the map moved to its own corner, in units of 4 px, so the two parts stand as far apart as they do on the map.
+  expect((picture(still).x - picture(moved).x) * 4).toBeCloseTo(other.x - to.x, -1)
+  expect((picture(still).y - picture(moved).y) * 4).toBeCloseTo(other.y - to.y, -1)
 })
 
 /** Every file of a folder with its text and the time it was written. */
