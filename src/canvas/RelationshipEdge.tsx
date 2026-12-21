@@ -7,7 +7,7 @@ import type { EdgeData, TabSide } from './buildGraph'
 import { prefersStillness } from './cameraContext'
 import { drawMs } from './drawTiming'
 import { nextFar } from './far'
-import { KIND_STYLE, SELECTED_WIDTH, LINE_INK } from './kinds'
+import { LINE_INK, LINE_WIDTH, PLANNED_DASH, SELECTED_WIDTH } from './kinds'
 import { LabelCutout } from './LabelCutout'
 import { pillHeight } from './labelPlacement'
 import styles from './RelationshipEdge.module.css'
@@ -58,7 +58,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   const highlighted = data?.highlighted === true
   // The line's own dash now, which the draw hands the line back to, even when a new revision changed its kind meanwhile.
   // Kept before any passive effect runs, so the end of a draw in the same commit already reads the new one.
-  const dash = data ? KIND_STYLE[data.kind].dash : ''
+  const dash = data?.planned ? PLANNED_DASH : ''
   const ownDash = useRef(dash)
   useLayoutEffect(() => {
     ownDash.current = dash
@@ -106,7 +106,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
         path.dataset.drawn = 'done'
         return
       }
-      // The dash the line rests in: its kind's, or solid in the far view, which draws the agent's lines solid. It is set
+      // The dash the line rests in: its own, or solid in the far view, which draws the agent's lines solid. It is set
       // as important for the draw, so the far view's own solid rule does not hide the draw.
       const far = nextFar(path.closest('[data-far]') !== null, zoom)
       const { pattern, hidden } = drawPattern(far ? '' : ownDash.current, length)
@@ -150,7 +150,6 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
   if (!data) return null
   const unknown = data.kind === 'unknown'
   const text = unknown ? `Meaning unknown: ${data.label}` : data.label
-  const style = KIND_STYLE[data.kind]
   const ends = `${source} ${target}`
   const emphasized = selected || data.active || data.highlighted
   const ink = `var(--line-ink, ${LINE_INK})`
@@ -176,9 +175,8 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           interactionWidth={interactionWidth ?? 28}
           style={{
             stroke: emphasized ? 'var(--lit)' : ink,
-            strokeWidth: emphasized ? Math.max(SELECTED_WIDTH, style.width) : style.width,
-            strokeDasharray: style.dash || undefined,
-            strokeLinecap: style.dash.startsWith('1.5') ? 'round' : 'butt',
+            strokeWidth: emphasized ? SELECTED_WIDTH : LINE_WIDTH,
+            strokeDasharray: dash || undefined,
           }}
         />
       </g>
@@ -212,7 +210,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
         >
           <LabelCutout tint={data.tint}>
             {unknown && <CircleHelp className={styles.unknown} size={12} strokeWidth={1.5} aria-hidden="true" />}
-            {data.label}
+            {data.shown || data.label}
           </LabelCutout>
         </div>
         {/*

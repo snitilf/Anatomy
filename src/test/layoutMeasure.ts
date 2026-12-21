@@ -2,6 +2,7 @@ import type { Board } from '../board/schema'
 import { computeGeometry } from '../canvas/mapGeometry'
 import { contentBounds } from '../canvas/camera'
 import { pillHeight, wrap } from '../canvas/labelPlacement'
+import { lineWords } from '../canvas/lineWords'
 import { groupAreas, placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
 
@@ -112,9 +113,11 @@ export function lines(board: Board, laid: Laid): Lines {
 
   const problems: string[] = []
   const pills: { id: string; box: Rect }[] = []
+  const words = lineWords(board)
   for (const r of board.relationships) {
-    // A label too long for the widest pill is held back by design, until its line is hovered.
-    if (r.label.trim() === '' || !wrap(r.kind === 'unknown' ? `?? ${r.label}` : r.label)) continue
+    // A label too long for the widest pill is held back by design, until its line is hovered. A line that shares a label draws none.
+    const said = words.get(r.id) ?? ''
+    if (said.trim() === '' || !wrap(r.kind === 'unknown' ? `?? ${said}` : said)) continue
     const shape = geometry.edges.get(r.id)
     if (!shape) {
       problems.push(`${r.id}: not drawn`)

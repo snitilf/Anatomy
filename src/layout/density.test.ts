@@ -100,7 +100,6 @@ const EXAMPLES = ['anatomy.board.json', 'claude-code-harness.board.json', 'how-a
  * line's cards, and the cards no longer reach as far as the frame that Fit shows, which no label may leave.
  */
 const UNPLACED: Record<string, string[]> = {
-  'worst-text.board.json': ['r9: label not placed', 'r9: label outside the board'],
   'rp-ring3.board.json': ['r2: label not placed'],
   'six-parts.board.json': ['approval-to-payout: label not placed'],
 }

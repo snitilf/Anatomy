@@ -5,7 +5,7 @@ import { type BundleWords } from './bundleWords'
 import { middleOf, nearestBundle, visibleArrows, type Bundle } from './bundleRoutes'
 import { spotlight } from './emphasis'
 import { farLabelScale, nameLines } from './far'
-import { farNames, placeCounts, tagRect, type FarName } from './farLabels'
+import { farNames, placeLabels, tagRect, type FarName } from './farLabels'
 import { declutterTags } from './tagDeclutter'
 import { clampTip, TIP_SETTLE } from './useTipClamp'
 import styles from './FarLayer.module.css'
@@ -86,11 +86,14 @@ export const FarLayer = memo(function FarLayer({
   }, [groups, tiles, lit, tagged, bundles, scale])
   // The names on the map, which the counts keep clear of. A name left off the map takes no room.
   const shownNames = useMemo(() => [...names.values()].filter((n) => !n.hidden).map((n) => n.rect), [names])
-  const placed = useMemo(() => placeCounts(bundles, [...tiles, ...shownNames], scale), [bundles, tiles, scale, shownNames])
+  const said = useMemo(() => new Map(bundles.map((b) => [b.id, words(b)])), [bundles, words])
+  const placed = useMemo(
+    () => placeLabels(bundles, new Map([...said].map(([id, w]) => [id, w.label])), [...tiles, ...shownNames], scale),
+    [bundles, said, tiles, scale, shownNames],
+  )
   // Heads that would pile into a ladder at a block's edge are dropped. This follows the quantized scale, so it runs on a
   // threshold crossing and never per frame.
   const heads = useMemo(() => visibleArrows(bundles, scale), [bundles, scale])
-  const said = useMemo(() => new Map(bundles.map((b) => [b.id, words(b)])), [bundles, words])
   const byId = useMemo(() => new Map(bundles.map((b) => [b.id, b])), [bundles])
 
   // The name tags that stay up leave one another room, and the group names and the map's edge. Each tag finds its own place
@@ -262,7 +265,14 @@ export const FarLayer = memo(function FarLayer({
           return (
             <div key={b.id} className={styles.unit} data-unit={b.id} data-on={on}>
               <svg className={styles.lines} width="1" height="1" aria-hidden="true">
-                <path d={b.d} className={styles.bundle} data-bundle="" data-on={on} style={{ '--w': b.width } as CSSProperties} />
+                <path
+                  d={b.d}
+                  className={styles.bundle}
+                  data-bundle=""
+                  data-on={on}
+                  data-planned={say?.planned || undefined}
+                  style={{ '--w': b.width } as CSSProperties}
+                />
                 <path d={b.d} className={styles.hit} data-hit="" />
               </svg>
               {head && (
@@ -281,7 +291,7 @@ export const FarLayer = memo(function FarLayer({
               )}
               {at ? (
                 <button type="button" className={styles.count} data-bundle="" data-on={on} aria-label={label} style={{ left: at.x, top: at.y }}>
-                  {b.count}
+                  {say?.label}
                 </button>
               ) : (
                 <button type="button" className={styles.reach} aria-label={label} style={{ left: middleOf(b.points).x, top: middleOf(b.points).y }} />

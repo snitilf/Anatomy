@@ -37,6 +37,11 @@
   transition: opacity var(--dur-hover) var(--ease-out);
 }
 
+/* Dashes mean planned: a bundle of planned connections only, in dashes that keep their size on screen. */
+.bundle[data-planned] {
+  stroke-dasharray: calc(6px * var(--label-scale, 1)) calc(4px * var(--label-scale, 1));
+}
+
 /* The pointer's room: a stroke 12px wide on screen, whatever the zoom, which draws nothing. */
 .hit {
   fill: none;
@@ -124,6 +129,7 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
+  white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(var(--label-scale, 1));

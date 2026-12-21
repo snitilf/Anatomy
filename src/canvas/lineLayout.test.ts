@@ -69,8 +69,9 @@ describe.each(boards)('lines and labels on $title', ({ board, measured }) => {
   })
 
   it('shows most labels, and holds back only the ones that have no free place', () => {
+    // Connections between the same two parts share one label, so there is one for each pair of parts.
     const labelled = measured.edges.filter((e) => e.labelWidth > 0 || e.labelHidden).length
-    expect(labelled).toBe(board.relationships.length)
+    expect(labelled).toBe(new Set(board.relationships.map((r) => (r.from < r.to ? `${r.from}|${r.to}` : `${r.to}|${r.from}`))).size)
     expect(shown(measured.edges).length / labelled).toBeGreaterThanOrEqual(0.75)
   })
 

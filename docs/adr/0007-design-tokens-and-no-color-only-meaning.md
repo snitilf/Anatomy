@@ -20,7 +20,7 @@ Styles that each choose their own values drift apart and break contrast in one t
   Neither carries meaning alone.
 - Meaning is never carried by color alone.
   The user's marks differ from the agent's by shape and place as well as by amber, for example a link glyph.
-  Kinds of line differ by dash and width, never by tone.
+  A planned line is dashed and every other line is solid, never a different tone.
   A status has its own glyph.
 - Controls come from shared classes.
   `src/styles/controls.test.ts` counts hand-written control styles and does not let the count grow.

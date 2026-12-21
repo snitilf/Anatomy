@@ -36,7 +36,7 @@ const DRAWER = new Set(['1024x768', '900x700'])
 
 interface RawBoard {
   components: { id: string; label: string }[]
-  relationships: { id: string; label?: string }[]
+  relationships: { id: string; from: string; to: string; label?: string }[]
 }
 
 const BOARDS = [
@@ -111,7 +111,7 @@ interface FirstView {
 /** Reads the first view from the page in one pass. */
 function readFirstView(page: Page, raw: RawBoard): Promise<FirstView> {
   const parts = raw.components.map((c) => ({ id: c.id, label: c.label }))
-  const lines = raw.relationships.map((r) => ({ id: r.id, labelled: (r.label ?? '').trim() !== '' }))
+  const lines = raw.relationships.map((r) => ({ id: r.id, ends: [r.from, r.to].sort().join('|'), labelled: (r.label ?? '').trim() !== '' }))
   return page.evaluate(
     ({ parts, lines }) => {
       const flow = document.querySelector<HTMLElement>('.react-flow')
@@ -198,6 +198,8 @@ function readFirstView(page: Page, raw: RawBoard): Promise<FirstView> {
       const hiddenLines: string[] = []
       const hiddenLabels: string[] = []
       const labelFonts: Record<string, number> = {}
+      const unshown: typeof lines = []
+      const pairShown = new Set<string>()
       for (const line of lines) {
         const id = CSS.escape(line.id)
         const g = document.querySelector(`g[data-edge="${id}"]`)
@@ -207,8 +209,17 @@ function readFirstView(page: Page, raw: RawBoard): Promise<FirstView> {
         const r = label?.getBoundingClientRect()
         const middle = r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }
         const inMap = middle && middle.x >= map.left && middle.x <= map.right && middle.y >= map.top && middle.y <= map.bottom
-        if (!label || label.hasAttribute('data-hidden') || shown(label) === 0 || !inMap) hiddenLabels.push(line.id)
-        else labelFonts[line.id] = textFont(label)
+        if (!label || label.hasAttribute('data-hidden') || shown(label) === 0 || !inMap) unshown.push(line)
+        else {
+          labelFonts[line.id] = textFont(label)
+          pairShown.add(line.ends)
+        }
+      }
+      // Connections between the same two parts share one label, so a pair is left out when none of its lines shows one.
+      for (const line of unshown) {
+        if (pairShown.has(line.ends)) continue
+        pairShown.add(line.ends)
+        hiddenLabels.push(line.id)
       }
 
       const hidden = document.querySelector('[data-testid="hidden-detail"]')

@@ -1,5 +1,6 @@
 import type { Edge, EdgeMarker, Node } from '@xyflow/react'
 import { hueOf, litInk } from '../board/hue'
+import { plannedConnections } from '../board/planned'
 import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
@@ -11,6 +12,7 @@ import { LABEL_GROWTH, LABEL_ROOM, pillHeight } from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
 import { computeGeometry, type EdgeShape, type Geometry } from './mapGeometry'
 import { LINE_INK } from './kinds'
+import { lineWords } from './lineWords'
 import { noteBadgeLabel, type ItemState } from '../status/state'
 import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
 
@@ -78,6 +80,10 @@ export interface EdgeData extends Record<string, unknown> {
   relationshipId: string
   label: string
   kind: BoardConnection['kind']
+  /** The words the label draws: its name, ` +n` for the others of its pair. Empty on a line whose pair shares another's label, which names itself on hover. */
+  shown: string
+  /** The connection is planned, not built: its line is dashed. */
+  planned: boolean
   active: boolean
   highlighted: boolean
   /**
@@ -381,6 +387,8 @@ export function assembleGraph(
   const hueOfGroup = new Map(board.groups.map((g, i) => [g.id, hueOf(i)] as const))
   const hueOfPart = new Map(board.components.map((c) => [c.id, c.group === undefined ? undefined : hueOfGroup.get(c.group)] as const))
   const edges: Edge[] = []
+  const words = lineWords(board)
+  const planned = plannedConnections(board)
   for (const r of board.relationships) {
     const shape = geometry.edges.get(r.id)
     if (!shape) continue
@@ -393,6 +401,7 @@ export function assembleGraph(
     const lit = highlighted ? 'var(--line-strong)' : litInk(hueOfPart.get(to === selectedPart ? from : to))
     const color = active || highlighted ? lit : LINE_INK
     const marked = revision.lines.get(r.id)
+    const shown = words.get(r.id) ?? ''
     edges.push(
       stable(cache.edges, {
         id: r.id,
@@ -412,6 +421,8 @@ export function assembleGraph(
           relationshipId: r.id,
           label: r.label,
           kind: r.kind,
+          shown,
+          planned: planned.has(r.id),
           active,
           highlighted,
           lit,
@@ -422,9 +433,17 @@ export function assembleGraph(
           labelY: shape.labelY,
           labelWidth: shape.labelWidth,
           labelLines: shape.labelLines,
-          labelHidden: shape.labelHidden === true,
+          labelHidden: shape.labelHidden === true || shown === '',
           moving: shape.cheap === true && shape.carried !== 'whole',
-          tint: labelTint(geometry.groups, shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, shape.labelHidden === true, far && selected),
+          tint: labelTint(
+            geometry.groups,
+            shape.labelX,
+            shape.labelY,
+            shape.labelWidth,
+            shape.labelLines,
+            shape.labelHidden === true || shown === '',
+            far && selected,
+          ),
           noRoom: geometry.noRoom?.get(shape.id) ?? '',
           ...(marked
             ? {

@@ -1059,7 +1059,8 @@ export function Canvas() {
   }, [selection, board, step])
   /** How a bundle reads, for its tag and its button. */
   const describeBundle = useCallback(
-    (b: Bundle): BundleWords => (board ? bundleWords(board, b) : { first: '', second: '', way: 'both', title: '', tag: '', spoken: '' }),
+    (b: Bundle): BundleWords =>
+      board ? bundleWords(board, b) : { first: '', second: '', way: 'both', label: '', planned: false, title: '', tag: '', spoken: '' },
     [board],
   )
   // A walkthrough shows the map as it is.

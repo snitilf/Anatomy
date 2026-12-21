@@ -3,6 +3,7 @@ import type { Point, Rect } from '../layout/geometry'
 import { groupAreas } from '../layout/groupArea'
 import { groupBand, groupNameRect } from './bands'
 import { labelScale } from './far'
+import { lineWords } from './lineWords'
 import {
   LABEL_CLEAR,
   LABEL_GROWTH,
@@ -136,11 +137,13 @@ export function checkLines(board: Board, rects: Readonly<Record<string, Rect>>, 
   const needed = labelScale(Math.min(FITTED.width / frame.width, FITTED.height / frame.height), false)
   // The cards and the group names as large as they are drawn at that zoom: what a label needs room from.
   const near = [...boxes, ...groups.map((g) => groupNameRect(g, needed))]
+  const words = lineWords(board)
   const unplaced: string[] = []
   const cramped: LineCheck['cramped'] = []
   drawnLines.forEach((e, i) => {
     const r = board.relationships.find((x) => x.id === e.id)
-    const text = r ? (r.kind === 'unknown' ? `?? ${r.label}` : r.label) : ''
+    const said = words.get(e.id) ?? ''
+    const text = r?.kind === 'unknown' && said !== '' ? `?? ${said}` : said
     if (text.trim() === '' || !wrap(text)) return
     const spot = placeLabel(routes.get(e.id)?.runs ?? [], text, { ...context, own: i })
     if (spot.hidden) {

@@ -200,19 +200,23 @@ export function tagRect(tile: Rect, label: string, scale: number): Rect {
   return { x: tile.x + tile.width / 2 - width / 2, y: tile.y - TAG_LIFT * scale - height, width, height }
 }
 
-/** The width of a count on the board at scale 1: its digits and its padding. */
-export const countWidth = (b: Pick<Bundle, 'count'>) => String(b.count).length * 7 + 12
+/** The widest a bundle's words get on the board at scale 1. Words longer than this have no room, and the tag on hover tells them. */
+const LABEL_MAX = 240
+
+/** The width of a bundle's words on the board at scale 1: the words and the padding of the chip. */
+export const labelWidth = (words: string) => Math.ceil(textWidth(words, 'title')) + 12
 
 /**
- * Where the count of each bundle sits: on a straight run of its line, nearest the middle of the longest run, sliding
- * along it when a name or another count is in the way. A count with no free place is left out.
+ * Where the words of each bundle sit: on a straight run of its line, nearest the middle of the longest run, sliding
+ * along it when a name or other words are in the way. Words with no free place are left out.
  */
-export function placeCounts(bundles: readonly Bundle[], avoid: readonly Rect[], scale: number): Map<string, Point> {
+export function placeLabels(bundles: readonly Bundle[], words: ReadonlyMap<string, string>, avoid: readonly Rect[], scale: number): Map<string, Point> {
   const taken: Rect[] = [...avoid]
   const out = new Map<string, Point>()
   for (const b of bundles) {
-    if (b.count < 2) continue
-    const width = countWidth(b) * scale
+    const said = words.get(b.id) ?? ''
+    if (b.count < 2 || said === '' || labelWidth(said) > LABEL_MAX) continue
+    const width = labelWidth(said) * scale
     const height = CHIP_HEIGHT * scale
     const runs = b.points
       .slice(1)
@@ -221,7 +225,7 @@ export function placeCounts(bundles: readonly Bundle[], avoid: readonly Rect[], 
       .sort((r, s) => s.length - r.length)
     let found: Point | undefined
     for (const run of runs) {
-      if (run.length < Math.min(width, height) * 1.2) continue
+      if (run.length < (Math.abs(run.q.x - run.p.x) >= Math.abs(run.q.y - run.p.y) ? width : height) * 1.2) continue
       for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
         const at = { x: run.p.x + (run.q.x - run.p.x) * t, y: run.p.y + (run.q.y - run.p.y) * t }
         const box = { x: at.x - width / 2, y: at.y - height / 2, width, height }
