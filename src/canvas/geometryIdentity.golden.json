@@ -300,6 +300,23 @@
     },
     "checked": "a7de5a0ae233"
   },
+  "e2e/fixtures/one-part.board.json": {
+    "solved": {
+      "edges": {},
+      "groups": "4f53cda18c2b",
+      "ends": "4f53cda18c2b",
+      "solved": "51c5162ca246",
+      "noRoom": "4f53cda18c2b"
+    },
+    "movedOnce": {
+      "edges": {},
+      "groups": "4f53cda18c2b",
+      "ends": "4f53cda18c2b",
+      "solved": "57155b707311",
+      "noRoom": "4f53cda18c2b"
+    },
+    "checked": "60ec11e7981f"
+  },
   "e2e/fixtures/refund-approval.board.json": {
     "solved": {
       "edges": {
@@ -334,6 +351,35 @@
       "noRoom": "661785b238f4"
     },
     "checked": "266b056ce243"
+  },
+  "e2e/fixtures/six-parts.board.json": {
+    "solved": {
+      "edges": {
+        "request-to-policy-check": "5b5b3aa9dd2f",
+        "limit-to-policy-check": "9bc58274a65a",
+        "policy-check-to-preview": "3df0351879ff",
+        "preview-to-approval": "44855f2f3d9e",
+        "approval-to-payout": "9b8a32579b26"
+      },
+      "groups": "4f53cda18c2b",
+      "ends": "a0d8c5e7456b",
+      "solved": "32a0a54e9bf4",
+      "noRoom": "53e020f89a5d"
+    },
+    "movedOnce": {
+      "edges": {
+        "policy-check-to-preview": "3df0351879ff",
+        "preview-to-approval": "44855f2f3d9e",
+        "approval-to-payout": "9b8a32579b26",
+        "request-to-policy-check": "5f9a189ac8c6",
+        "limit-to-policy-check": "e9b75ede03e9"
+      },
+      "groups": "4f53cda18c2b",
+      "ends": "a0d8c5e7456b",
+      "solved": "b300df6b8036",
+      "noRoom": "2922510e2330"
+    },
+    "checked": "60ec11e7981f"
   },
   "e2e/fixtures/sixteen-parts.board.json": {
     "solved": {

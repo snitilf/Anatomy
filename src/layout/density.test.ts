@@ -102,6 +102,18 @@ const RECORDED: Record<string, Recorded> = {
     backward: 2,
     crossings: 6,
   },
+  'one-part.board.json': {
+    coverage: 1,
+    fit: { '1440x900': 4.325, '1280x800': 3.658, '1024x768': 2.592 },
+    backward: 0,
+    crossings: 0,
+  },
+  'six-parts.board.json': {
+    coverage: 0.378,
+    fit: { '1440x900': 1.281, '1280x800': 1.108, '1024x768': 1.006 },
+    backward: 1,
+    crossings: 0,
+  },
   'sixteen-parts.board.json': {
     coverage: 0.155,
     fit: { '1440x900': 0.453, '1280x800': 0.391, '1024x768': 0.342 },
