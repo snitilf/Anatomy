@@ -68,13 +68,16 @@ export function MapKeys({ board, rects, far }: { board: Board; rects: () => Read
       if (to !== undefined) part(to)?.focus()
     }
     const onFocus = (event: FocusEvent) => {
+      // The Tab moves the focus before any other focus can land, so only the first focus after it is the Tab's. A later one,
+      // such as a part or a line focused from code, is left where it was put.
+      const way = coming
+      coming = undefined
       const at = event.target instanceof Element ? event.target.closest<HTMLElement>(STOP) : null
-      if (!coming || !at || !root.contains(at)) return
+      if (!way || !at || !root.contains(at)) return
       const from = event.relatedTarget instanceof Element ? event.relatedTarget.closest(STOP) : null
       if (from && root.contains(from)) return
       const list = sequence()
-      const first = coming === 'back' ? list.at(-1) : coming === 'rest' && at !== stops()[0] ? at : list[0]
-      coming = undefined
+      const first = way === 'back' ? list.at(-1) : way === 'rest' && at !== stops()[0] ? at : list[0]
       if (first && first !== at) first.focus()
     }
     document.addEventListener('keydown', onTab, true)
