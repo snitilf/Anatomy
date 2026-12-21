@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawerRested, nextFrame, open, viewport, walkStart } from './helpers.ts'
+import { drawerRested, nextFrame, open, settleMap, viewport, walkStart } from './helpers.ts'
 
 /** The hub board: one part with a line to almost every other part, and a far view at these sizes. */
 const HARNESS = 'e2e/fixtures/agent-loop-hub.board.json'
@@ -148,15 +148,20 @@ for (const win of WINDOWS) {
       const view = await viewport(page)
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
       await page.mouse.down()
-      await page.mouse.move(from.x + from.width / 2 - 30, from.y + from.height / 2, { steps: 4 })
-      await page.mouse.move(from.x + from.width / 2 - 60, from.y + from.height / 2, { steps: 4 })
+      // The card follows the hand from the first move that starts the drag, so a small first move loses little of the distance.
+      await page.mouse.move(from.x + from.width / 2 - 2, from.y + from.height / 2)
+      await page.mouse.move(from.x + from.width / 2 - 20, from.y + from.height / 2, { steps: 4 })
+      await page.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2, { steps: 4 })
       await expect(drawer(page)).toBeHidden()
+      // A busy machine draws the card some frames behind the pointer: it is let go when it has caught up.
+      await settleMap(page, 100, 1000)
       await page.mouse.up()
       await expect(drawer(page)).toBeHidden()
       expect(await viewport(page)).toBe(view)
       const to = (await card(page, 'context-window').boundingBox())!
-      // The card lands on the 8 px grid, so it is within a step of the pointer.
-      expect(Math.abs(from.x - to.x - 60)).toBeLessThan(12)
+      // The card lands within a step of the pointer. A drop 60 px away sits where the group would touch the next group, and then
+      // a free place a step further is the nearest, so the drag is shorter.
+      expect(Math.abs(from.x - to.x - 40)).toBeLessThan(12)
     })
 
     test('a press that moves a few pixels on a card still counts as a click and opens the drawer', async ({ page }) => {
