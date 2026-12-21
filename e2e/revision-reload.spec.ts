@@ -58,7 +58,7 @@ test('the tags and the change list of a revision survive a reload, until the cha
 
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await menu.getByRole('combobox').fill('Mark changes seen')
+  await menu.getByRole('combobox').fill('Approve changes')
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-revision], [data-edge-revision]')).toHaveCount(0)
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()

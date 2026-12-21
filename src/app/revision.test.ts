@@ -7,6 +7,7 @@ import { serializeLayer, type Mark } from '../layer/model'
 import { readLayer } from '../layer/upgrade'
 import { clone } from '../layer/testBoards'
 import { boardSources, fileName, generatedBoard, GENERATED_BOARDS } from '../test/boards'
+import { mergeLayers } from '../layer/merge'
 import { initialState, reducer, type AppState } from './state'
 
 /** Every valid board the tests know with room to add, remove, and change a part: the examples and the browser fixtures. */
@@ -389,30 +390,71 @@ describe('the places of removed parts', () => {
   const strays = (s: AppState) => Object.keys(s.layer!.placed ?? {}).filter((id) => !s.board!.components.some((c) => c.id === id))
 
   it('go once the revision is marked seen', () => {
-    expect(strays(reducer(settled(), { type: 'changesDismissed' }))).toEqual([])
+    expect(strays(reducer(settled(), { type: 'roundApproved' }))).toEqual([])
   })
 
   it('stay when the board opens again before the revision is marked seen, and go once it is', () => {
     const second = settled()
     const again = reducer(initialState, { type: 'boardOpened', board: second.board!, layer: second.layer!, warnings: [] })
     expect(strays(again)).toEqual(strays(second))
-    expect(strays(reducer(again, { type: 'changesDismissed' }))).toEqual([])
+    expect(strays(reducer(again, { type: 'roundApproved' }))).toEqual([])
   })
 
   it('go when the board opens again after the revision was marked seen', () => {
-    const seen = reducer(settled(), { type: 'changesDismissed' })
+    const seen = reducer(settled(), { type: 'roundApproved' })
     expect(strays(reducer(initialState, { type: 'boardOpened', board: seen.board!, layer: seen.layer!, warnings: [] }))).toEqual([])
   })
 
-  it('do not come back with an undo after Mark changes seen', () => {
-    let state = reducer(settled(), { type: 'markAdded', mark: away })
-    state = reducer(state, { type: 'changesDismissed' })
-    expect(strays(reducer(state, { type: 'undo' }))).toEqual([])
+  it('come back with an undo after Approve changes, and go again with a redo', () => {
+    const before = settled()
+    const approved = reducer(before, { type: 'roundApproved' })
+    const undone = reducer(approved, { type: 'undo' })
+    expect(strays(undone)).toEqual(strays(before))
+    expect(strays(reducer(undone, { type: 'redo' }))).toEqual([])
   })
 
   it('leave nothing for Tidy layout to do once the board is tidy and reviewed', () => {
-    const tidied = reducer(reducer(settled(), { type: 'layoutTidied' }), { type: 'changesDismissed' })
+    const tidied = reducer(reducer(settled(), { type: 'layoutTidied' }), { type: 'roundApproved' })
     expect(reducer(tidied, { type: 'layoutTidied' })).toBe(tidied)
+  })
+})
+
+describe('Approve changes', () => {
+  const settled = () => checkRevision(boards[0]!.board).second
+
+  it('is one step of undo that brings back the changes and the revision to measure from, and redo approves again', () => {
+    const before = settled()
+    expect(before.changes).toBeDefined()
+    const approved = reducer(before, { type: 'roundApproved' })
+    expect(approved.changes).toBeUndefined()
+    expect(approved.layer?.reviewed).toBe(before.board)
+    const undone = reducer(approved, { type: 'undo' })
+    expect(undone.layer).toBe(before.layer)
+    expect(undone.layer?.reviewed).toBe(before.layer?.reviewed)
+    expect(undone.changes).toEqual(before.changes)
+    expect(undone.previousBoard).toBe(before.layer?.reviewed)
+    const redone = reducer(undone, { type: 'redo' })
+    expect(redone.changes).toBeUndefined()
+    expect(redone.layer?.reviewed).toBe(before.board)
+    expect(redone.layer?.placed).toEqual(approved.layer?.placed)
+  })
+
+  it('twice in a row is one step of undo', () => {
+    const before = settled()
+    const once = reducer(before, { type: 'roundApproved' })
+    const twice = reducer(once, { type: 'roundApproved' })
+    expect(twice.history).toBe(once.history)
+    expect(twice.layer).toBe(once.layer)
+    expect(once.history.past).toHaveLength(before.history.past.length + 1)
+  })
+
+  it('clears the changes in another window once its work is merged', () => {
+    const before = settled()
+    const mine = before.layer!
+    const theirs = reducer(before, { type: 'roundApproved' }).layer!
+    const merged = reducer(before, { type: 'layerMerged', base: mine, theirs, merge: mergeLayers })
+    expect(merged.layer?.reviewed).toEqual(before.board)
+    expect(merged.changes).toBeUndefined()
   })
 })
 

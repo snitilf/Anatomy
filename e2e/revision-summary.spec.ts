@@ -107,10 +107,10 @@ test('a changed part shows its words before and after in the details, until the 
   const goal = panel.getByRole('region', { name: 'Changed in revision 2, before and after' }).getByRole('group', { name: 'Goal' })
   await expect(goal.locator('ins')).toContainText('and count the visits')
 
-  // Mark changes seen clears it.
+  // Approve changes clears it.
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await menu.getByRole('combobox').fill('Mark changes seen')
+  await menu.getByRole('combobox').fill('Approve changes')
   await page.keyboard.press('Enter')
   await expect(panel.getByRole('region', { name: 'Changed in revision 2, before and after' })).toHaveCount(0)
   await expect(banner(page)).toHaveCount(0)

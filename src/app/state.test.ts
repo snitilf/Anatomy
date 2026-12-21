@@ -84,7 +84,7 @@ describe('reducer', () => {
       state = reload(state, revision(2))
       expect(state.previousBoard?.revision).toBe(1)
       expect(state.changes?.added.components).toEqual(['added-2'])
-      state = reducer(state, { type: 'changesDismissed' })
+      state = reducer(state, { type: 'roundApproved' })
       expect(state.changes).toBeUndefined()
       state = reload(state, revision(2))
       expect(state.changes?.added.components).toEqual([])

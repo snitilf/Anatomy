@@ -65,7 +65,7 @@ describe('the revision banner', () => {
     const store = arrived()
     mount(store)
     const banner = screen.getByRole('status', { name: 'Revision update' })
-    expect(banner).toHaveTextContent('Revision 2: 1 new part, 1 changed part.')
+    expect(banner).toHaveTextContent('2 changes')
     expect(within(banner).getByRole('button', { name: 'Review' })).toBeInTheDocument()
     expect(within(banner).getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
     act(() => {
@@ -118,7 +118,8 @@ describe('the revision banner', () => {
     expect(screen.getByRole('status', { name: 'Revision update' })).toBeInTheDocument()
     act(() => ui.setTab('review'))
     expect(screen.queryByRole('status', { name: 'Revision update' })).not.toBeInTheDocument()
-    expect(document.title).toBe('Anatomy')
+    // The count in the title is the round, and the banner is not.
+    expect(document.title).toBe('(2) Anatomy')
     // A newer revision that arrives while the tab is open does not repeat it either.
     const board = store.store.getState().board!
     act(() => store.dispatch({ type: 'boardOpened', board: revised(board), warnings: [], previous: board, now }))
@@ -135,11 +136,13 @@ describe('the revision banner', () => {
     expect(screen.getByRole('status', { name: 'Revision update' })).toBeInTheDocument()
   })
 
-  it('puts the count in the title of the tab while it waits', () => {
+  it('puts the count of the round in the title of the tab until the round is approved', () => {
     const store = arrived()
     mount(store)
     expect(document.title).toBe('(2) Anatomy')
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(document.title).toBe('(2) Anatomy')
+    act(() => store.dispatch({ type: 'roundApproved' }))
     expect(document.title).toBe('Anatomy')
   })
 

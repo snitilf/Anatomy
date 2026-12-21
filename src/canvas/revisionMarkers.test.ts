@@ -41,7 +41,7 @@ describe('revisionMarkers', () => {
 
   it('marks nothing once the revision is marked seen', () => {
     const { second } = revised()
-    const reviewed = reducer(second, { type: 'changesDismissed' })
+    const reviewed = reducer(second, { type: 'roundApproved' })
     expect(revisionMarkers(reviewed.board!, reviewed.previousBoard, reviewed.changes, reviewed.layer)).toBe(NO_MARKS)
   })
 

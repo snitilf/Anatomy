@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
-import { summaryLine } from '../layer/revisionSummary'
 import { clone, refundBoard } from '../layer/testBoards'
+import { roundCounts, roundLine } from '../layer/round'
 import { initialState, reducer, type Action, type AppState } from './state'
 import { tabTitle } from './tabTitle'
 
@@ -17,7 +17,7 @@ function next(board: Board, edit: (b: Board) => void = (b) => void (b.components
 }
 
 describe('the notice for a new revision', () => {
-  it('holds what the revision did, from the board that was open and what the user sent', () => {
+  it('shows for a revision that brings answers and changes, and says them in the words of the round', () => {
     const board = refundBoard()
     let state = run(open(board), { type: 'noteAdded', kind: 'question', text: 'Why?', target: { type: 'board' }, id: 'note-aaaaaa', now })
     state = run(state, {
@@ -29,23 +29,24 @@ describe('the notice for a new revision', () => {
       b.responses = { respondsTo: 'feedback-aaaaaa', items: [{ feedbackId: 'note-aaaaaa', status: 'answered', text: 'Because.', changed: [] }] }
     })
     state = run(state, { type: 'boardOpened', board: revised, warnings: [], previous: board, now })
-    expect(state.revisionNotice).toMatchObject({ revision: 2, answers: 1, parts: { added: 0, changed: 1, removed: 0 } })
-    expect(summaryLine(state.revisionNotice!)).toBe('Revision 2: 1 answer, 1 changed part.')
+    expect(state.revisionNotice).toBe(true)
+    expect(roundLine(roundCounts(state.board, state.layer, state.changes))).toBe('1 answer, 1 change')
   })
 
-  it('stays until the user acts: Dismiss, Mark changes seen, or the next board', () => {
+  it('stays until the user acts: Dismiss, Approve changes, or the next board', () => {
     const board = refundBoard()
     const revised = run(open(board), { type: 'boardOpened', board: next(board), warnings: [], previous: board, now })
     expect(revised.revisionNotice).toBeDefined()
     expect(run(revised, { type: 'revisionNoticeDismissed' }).revisionNotice).toBeUndefined()
     // The changes stay for the Review tab when only the banner is dismissed.
     expect(run(revised, { type: 'revisionNoticeDismissed' }).changes).toBeDefined()
-    expect(run(revised, { type: 'changesDismissed' }).revisionNotice).toBeUndefined()
+    expect(run(revised, { type: 'roundApproved' }).revisionNotice).toBeUndefined()
     expect(run(revised, { type: 'closed' }).revisionNotice).toBeUndefined()
     expect(run(revised, { type: 'select', selection: { type: 'board' } }).revisionNotice).toBe(revised.revisionNotice)
     // A later revision replaces it.
     const later = run(revised, { type: 'boardOpened', board: next(next(board), (b) => void (b.goal = 'A new goal.')), warnings: [], now })
-    expect(later.revisionNotice).toMatchObject({ revision: 3, boardFields: ['goal'] })
+    expect(later.revisionNotice).toBe(true)
+    expect(roundLine(roundCounts(later.board, later.layer, later.changes))).toBe('2 changes')
   })
 
   it('is not made for a first open, or for a revision with nothing in it', () => {

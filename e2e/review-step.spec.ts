@@ -191,7 +191,7 @@ test('Keep leaves the item on the map with its answer, out of the review', async
   await group.locator('li').filter({ hasText: first.text }).getByRole('button', { name: 'Keep' }).click()
   await expect(group.locator('li')).toHaveCount(1)
   await expect(group).not.toContainText(first.text)
-  await expect(reviewButton(page)).toHaveAccessibleName(/Review 1/)
+  await expect(reviewButton(page)).toHaveAccessibleName('Review 1 (1 answer)')
 
   // The question is still on the map, with its answer next to it.
   await part(page, first.part.label).click()
@@ -201,7 +201,7 @@ test('Keep leaves the item on the map with its answer, out of the review', async
 
   // One undo brings the card back to the answers that wait.
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(reviewButton(page)).toHaveAccessibleName(/Review 2/)
+  await expect(reviewButton(page)).toHaveAccessibleName('Review 2 (2 answers)')
   await showReview(page)
   await expect(group.locator('li')).toHaveCount(2)
   await expect(group.getByText(second.text)).toBeVisible()

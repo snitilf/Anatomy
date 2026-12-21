@@ -7,7 +7,7 @@ import { shortDate } from '../inspector/names'
 import type { YoursRow as SidebarYoursRow } from '../inspector/yoursRows'
 import type { BoardDiff } from '../layer/diff'
 import type { Layer } from '../layer/model'
-import { hasChanges, reviewCounts } from '../notes/review'
+import { hasChanges, reviewGroups, roundCounts } from '../layer/round'
 import { STATE_WORD, type ItemState } from '../status/state'
 import { firstSentence, partGroups, plural, startEntries, type PartGroup, type StartEntry } from './model'
 export { firstSentence, startEntries, type StartEntry }
@@ -189,7 +189,9 @@ export interface BriefInput {
 }
 
 export function needsOf(board: Board, layer: Layer, changes: BoardDiff | undefined): Needs {
-  const counts = reviewCounts(board, layer, changes)
+  const round = roundCounts(board, layer, changes)
+  const groups = reviewGroups(board, layer)
+  const counts = { answers: round.answers, relinking: groups.needsRelinking.length, outdated: groups.outdated.length, total: round.total + round.archive }
   const lines: NeedLine[] = []
   if (counts.answers > 0) lines.push({ key: 'answers', state: 'answered', text: `${plural(counts.answers, 'answer', 'answers')} to read`, group: 'Answers' })
   if (counts.relinking > 0)

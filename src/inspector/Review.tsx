@@ -13,9 +13,9 @@ import { frontReviewCard, reviewRow } from '../commands/list'
 import type { Board } from '../board/schema'
 import type { BoardDiff } from '../layer/diff'
 import { type ArchiveEntry, type UserItem, type Layer, type Note } from '../layer/model'
-import { revisionSummary, summaryLine } from '../layer/revisionSummary'
 import { noteStatus } from '../layer/status'
-import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, reviewGroups, sameSelection, selectionOf } from '../notes/review'
+import { adoptedNow, hasChanges, approvedMessage, pendingAnswers, roundApproved, roundCounts, roundLine, reviewGroups } from '../layer/round'
+import { sameSelection, selectionOf } from '../notes/review'
 import { deletedToast } from '../notes/undoToast'
 import { answerFor } from './answers'
 import { Group, Heading, SubHead } from './bits'
@@ -384,14 +384,14 @@ export function Review() {
   const { drafts } = useDrafts()
   if (!board || !layer) return null
   const { outdated, needsRelinking } = reviewGroups(board, layer)
-  // The same sentence as the banner. Once the changes are marked seen, only the answers are left to count.
-  const line = summaryLine(revisionSummary(hasChanges(changes) ? previous : undefined, board, layer.sent)) ?? `Revision ${board.revision} is open.`
-  const empty = reviewCounts(board, layer, changes).total === 0 && drafts.length === 0
+  // The same sentence as the banner.
+  const line = roundLine(roundCounts(board, layer, changes))
+  const empty = line === undefined && drafts.length === 0
   return (
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading>Review</Heading>
-        <p className={styles.summary}>{empty ? 'Nothing left to review.' : line}</p>
+        {(line ?? empty) && <p className={styles.summary}>{line ?? 'Nothing left to review.'}</p>}
       </div>
       <Drafts board={board} layer={layer} />
       <Answers board={board} layer={layer} />
@@ -411,21 +411,31 @@ export function Review() {
   )
 }
 
-/** The pinned end of the review: how many items need a decision, and the one action that marks the changes as seen. */
+/**
+ * The pinned end of the review: the one action that approves the round. It shows while the round is open and has changes or
+ * adopted answers. A press approves at once, as one step of undo that the toast offers back, and the focus moves to the title.
+ */
 export function ReviewFooter() {
   const dispatch = useAppDispatch()
+  const store = useAppStoreApi()
+  const { headingRef } = usePanel()
   const { board, layer, changes } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, changes: s.changes })))
-  if (!hasChanges(changes)) return null
-  const { decisions } = reviewCounts(board, layer, changes)
+  if (!board || !layer || roundApproved(board, layer)) return null
+  const changed = roundCounts(board, layer, changes).changes
+  if (changed === 0 && adoptedNow(board, layer).length === 0) return null
+  const approve = () => {
+    // A second press before the button is gone does nothing: the round is approved already.
+    const now = store.getState()
+    if (!now.board || roundApproved(now.board, now.layer)) return
+    const message = approvedMessage(now.changes)
+    headingRef.current?.focus()
+    dispatch({ type: 'roundApproved' })
+    deletedToast(message, dispatch, store)
+  }
   return (
     <div className={notes.footer}>
-      {decisions > 0 && <span className={notes.footerText}>{decisions} to review</span>}
-      <button
-        type="button"
-        className={clsx(buttons.button, buttons.primary, buttons.small, notes.footerAction)}
-        onClick={() => dispatch({ type: 'changesDismissed' })}
-      >
-        Mark changes seen
+      <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, notes.footerAction)} onClick={approve}>
+        {changed > 0 ? `Approve ${changed} ${changed === 1 ? 'change' : 'changes'}` : 'Approve'}
       </button>
     </div>
   )

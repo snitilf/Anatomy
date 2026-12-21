@@ -10,7 +10,7 @@ import { CameraSlotContext } from '../canvas/cameraContext'
 import { useCommands } from '../commands/context'
 import { previewFeedback } from '../feedback/build'
 import type { Layer } from '../layer/model'
-import { reviewCounts } from '../notes/review'
+import { roundCounts } from '../layer/round'
 import { StatusKey } from '../status/StatusKey'
 import { StartHere } from '../overview/StartHere'
 import { Group, Heading } from './bits'
@@ -68,13 +68,12 @@ function Waiting({ board, layer }: { board: Board; layer: Layer }) {
   const goToStep = useGoToStep()
   const camera = useContext(CameraSlotContext)
   const changes = useAppStore((s) => s.changes)
-  const counts = useMemo(() => reviewCounts(board, layer, changes), [board, layer, changes])
+  const counts = useMemo(() => roundCounts(board, layer, changes), [board, layer, changes])
   const unsent = useMemo(() => {
     const skipped = new Map(previewFeedback(board, layer, camera.get()?.scene()).skipped.map((s) => [s.id, s.reason]))
     return yoursRows(board, layer, skipped).filter((r) => r.state === 'unsent')
   }, [board, layer, camera])
   const review = () => ui.setTab('review')
-  const toCheck = counts.relinking + counts.outdated
   const rows: ReactNode[] = []
   if (counts.answers > 0)
     rows.push(
@@ -85,13 +84,13 @@ function Waiting({ board, layer }: { board: Board; layer: Layer }) {
   if (counts.changes > 0)
     rows.push(
       <WaitingRow key="changes" who="Agent" line=" · in Review" onClick={review}>
-        <span className={styles.rowTitle}>{plural(counts.changes, 'change', 'changes')} in this revision</span>
+        <span className={styles.rowTitle}>{plural(counts.changes, 'change', 'changes')}</span>
       </WaitingRow>,
     )
-  if (toCheck > 0)
+  if (counts.notes > 0)
     rows.push(
       <WaitingRow key="check" who="You" mine line=" · in Review" onClick={review}>
-        <span className={styles.rowTitle}>{plural(toCheck, 'note', 'notes')} to check</span>
+        <span className={styles.rowTitle}>{plural(counts.notes, 'note', 'notes')} to check</span>
       </WaitingRow>,
     )
   const lead = rows.length

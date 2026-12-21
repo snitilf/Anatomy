@@ -163,7 +163,7 @@ async function play(seed: number) {
     const was = cardsOf(w.store.getState().layer)
     const before = workOf(w.store.getState().layer)
     w.do(action)
-    if (action.type === 'changesDismissed') needReviewed = reviewedOf(w.store.getState().layer)
+    if (action.type === 'roundApproved') needReviewed = reviewedOf(w.store.getState().layer)
     const after = workOf(w.store.getState().layer)
     // A window can give a card the place or size that the file already holds, as an undo and a redo of its own move do, and then the
     // merge sees no change of that window to keep. So a new place or size is contested while another window holds a change of its
@@ -290,7 +290,7 @@ async function play(seed: number) {
     } else if (choice === 24) {
       const answer = one(w.layer().answers.filter((a) => !w.layer().kept.includes(a.id)))
       if (answer) acts(i, { type: 'answerKept', id: answer.id })
-    } else if (choice === 25) acts(i, { type: 'changesDismissed' })
+    } else if (choice === 25) acts(i, { type: 'roundApproved' })
     else if (choice === 19) window.dispatchEvent(new Event('focus'))
     check()
     await pass(one([0, 5, 60, 260, 450, 900, 2300])!)

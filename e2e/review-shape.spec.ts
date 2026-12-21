@@ -64,7 +64,7 @@ test('an item whose answer waits is listed once, under Answers, with its outdate
   await expect(sidebar.getByRole('region', { name: 'Possibly outdated' }).locator('li')).toHaveCount(1)
   await expect(sidebar.getByRole('region', { name: 'Needs relinking' })).toHaveCount(0)
   // And the Review tab counts each decision once: four answers and one outdated note.
-  await expect(reviewButton(page)).toHaveAccessibleName(/Review 5/)
+  await expect(reviewButton(page)).toHaveAccessibleName('Review 5 (4 answers, 1 note to check)')
 })
 
 test('Keep, Dismiss, and Reply are in view on every answer with no hover, at once under reduced motion', async ({ page }) => {

@@ -3,7 +3,9 @@ import type { Board } from '../board/schema'
 import { addNote } from '../layer/edits'
 import { emptyLayer, layerSchema, type Layer, type Response } from '../layer/model'
 import { anatomyBoard } from '../layer/testBoards'
-import { pendingAnswers, reviewCounts, reviewGroups, stepAnswer } from './review'
+import { diffBoards } from '../layer/diff'
+import { adoptedNow, pendingAnswers, reviewGroups, roundCounts, roundLine } from '../layer/round'
+import { stepAnswer } from './review'
 
 const t0 = new Date('2026-01-01T00:00:00.000Z')
 
@@ -66,21 +68,20 @@ describe('stepAnswer', () => {
   })
 })
 
-describe('reviewCounts', () => {
+describe('roundCounts', () => {
   it('counts only the answers that still wait for a decision', () => {
     const board = anatomyBoard()
     const layer = answered(board, 2, ['note-quest0'])
-    const counts = reviewCounts(board, layer, undefined)
+    const counts = roundCounts(board, layer, undefined)
     expect(counts.answers).toBe(1)
-    expect(counts.decisions).toBe(1)
     expect(counts.total).toBe(1)
   })
 
   it('counts every answer while none is kept', () => {
     const board = anatomyBoard()
-    const counts = reviewCounts(board, answered(board, 2), undefined)
+    const counts = roundCounts(board, answered(board, 2), undefined)
     expect(counts.answers).toBe(2)
-    expect(counts.decisions).toBe(2)
+    expect(counts.total).toBe(2)
   })
 })
 
@@ -102,10 +103,9 @@ describe('one item, one place', () => {
 
   it('counts an answered note whose part changed once, as an answer, and not as possibly outdated', () => {
     const { board, layer } = outdatedAnswer(anatomyBoard())
-    const counts = reviewCounts(board, layer, undefined)
+    const counts = roundCounts(board, layer, undefined)
     expect(counts.answers).toBe(1)
-    expect(counts.outdated).toBe(0)
-    expect(counts.decisions).toBe(1)
+    expect(counts.notes).toBe(0)
     expect(counts.total).toBe(1)
     const groups = reviewGroups(board, layer)
     expect(groups.pending.map((e) => e.item.id)).toEqual(['note-quest0'])
@@ -122,10 +122,10 @@ describe('one item, one place', () => {
       components: board.components.filter((c) => c.id !== part.id),
       relationships: board.relationships.filter((r) => r.from !== part.id && r.to !== part.id),
     }
-    const counts = reviewCounts(next, layer, undefined)
+    const counts = roundCounts(next, layer, undefined)
     expect(counts.answers).toBe(1)
-    expect(counts.relinking).toBe(0)
-    expect(counts.decisions).toBe(1)
+    expect(counts.notes).toBe(0)
+    expect(counts.total).toBe(1)
     const groups = reviewGroups(next, layer)
     expect(groups.needsRelinking).toEqual([])
   })
@@ -133,9 +133,9 @@ describe('one item, one place', () => {
   it('lists an outdated note under Possibly outdated again once its answer is kept', () => {
     const { board, layer } = outdatedAnswer(anatomyBoard())
     const kept = { ...layer, kept: ['note-quest0'] }
-    const counts = reviewCounts(board, kept, undefined)
+    const counts = roundCounts(board, kept, undefined)
     expect(counts.answers).toBe(0)
-    expect(counts.outdated).toBe(1)
+    expect(counts.notes).toBe(1)
     expect(reviewGroups(board, kept).outdated.map((n) => n.id)).toEqual(['note-quest0'])
   })
 
@@ -149,9 +149,82 @@ describe('one item, one place', () => {
       components: board.components.filter((c) => c.id !== part.id),
       relationships: board.relationships.filter((r) => r.from !== part.id && r.to !== part.id),
     }
-    const counts = reviewCounts(next, layer, undefined)
+    const counts = roundCounts(next, layer, undefined)
     expect(counts.answers).toBe(0)
-    expect(counts.relinking).toBe(1)
+    expect(counts.notes).toBe(1)
     expect(reviewGroups(next, layer).needsRelinking.map((n) => n.id)).toEqual(['note-gone00'])
+  })
+})
+
+describe('the count of one round', () => {
+  /** A board whose first `n` parts changed since `before`, and the diff that says so. */
+  function changed(before: Board, n: number) {
+    const board = { ...before, components: before.components.map((c, i) => (i < n ? { ...c, summary: `${c.summary} Changed.` } : c)) }
+    return { board, diff: diffBoards(before, board) }
+  }
+
+  /** `count` adopted answers: the notes are archived with an adopted response, and the board says the same. */
+  function adopted(board: Board, count: number): { board: Board; layer: Layer } {
+    let layer = emptyLayer(board.id)
+    for (let i = 0; i < count; i++) layer = addNote(layer, board, { kind: 'question', text: `Question ${i}`, target: { type: 'board' } }, t0, `note-quest${i}`)
+    const archive = layer.notes.map((item) => ({
+      type: 'note' as const,
+      item,
+      response: { ...response('adopted'), changed: [] },
+      archivedAt: t0.toISOString(),
+    }))
+    layer = { ...layer, notes: [], archive }
+    const withResponses: Board = {
+      ...board,
+      responses: {
+        respondsTo: 'feedback-aaaaaa',
+        items: archive.map((e) => ({ feedbackId: e.item.id, status: 'adopted' as const, text: 'Because.', changed: [] })),
+      },
+    }
+    return { board: withResponses, layer }
+  }
+
+  it('is zero for an empty round, and has no words', () => {
+    const board = anatomyBoard()
+    const counts = roundCounts(board, emptyLayer(board.id), undefined)
+    expect(counts).toEqual({ answers: 0, changes: 0, notes: 0, archive: 0, total: 0 })
+    expect(roundLine(counts)).toBeUndefined()
+    expect(roundCounts(undefined, undefined, undefined).total).toBe(0)
+  })
+
+  it.each([1, 3, 40])('counts %i answers as the one number and says them once', (n) => {
+    const board = anatomyBoard()
+    const counts = roundCounts(board, answered(board, n), undefined)
+    expect(counts.total).toBe(n)
+    expect(roundLine(counts)).toBe(n === 1 ? '1 answer' : `${n} answers`)
+  })
+
+  it('sums answers, changes and notes to check, and the line says each with one word', () => {
+    const before = anatomyBoard()
+    const { board, diff } = changed(before, 3)
+    const part = board.components[5]!
+    let layer = answered(board, 2)
+    layer = addNote(layer, board, { kind: 'note', text: 'Lost.', target: { type: 'component', id: part.id } }, t0, 'note-lost00')
+    const gone = { ...board, components: board.components.filter((c) => c.id !== part.id), relationships: [] }
+    const counts = roundCounts(gone, layer, diff)
+    expect(counts).toMatchObject({ answers: 2, changes: 3, notes: 1, total: 6 })
+    expect(roundLine(counts)).toBe('2 answers, 3 changes, 1 note to check')
+  })
+
+  it('counts an adopted answer before the round is approved and not after, and still keeps it in the archive count apart', () => {
+    const { board, layer } = adopted(anatomyBoard(), 2)
+    expect(roundCounts(board, layer, undefined)).toMatchObject({ answers: 2, archive: 0, total: 2 })
+    const approved = roundCounts(board, { ...layer, reviewed: board }, undefined)
+    expect(approved).toMatchObject({ answers: 0, archive: 0, total: 0 })
+    expect(adoptedNow(board, layer)).toHaveLength(2)
+  })
+
+  it('counts a round once: an adopted answer that changed a part is one answer and its changes', () => {
+    const before = anatomyBoard()
+    const first = adopted(before, 1)
+    const { board, diff } = changed(first.board, 2)
+    const counts = roundCounts(board, first.layer, diff)
+    expect(counts).toMatchObject({ answers: 1, changes: 2, total: 3 })
+    expect(roundLine(counts)).toBe('1 answer, 2 changes')
   })
 })

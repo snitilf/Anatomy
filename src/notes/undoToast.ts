@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import type { AppStore, Dispatch } from '../app/store'
 
 /**
- * A delete happens at once. The toast offers the way back. With the store, it closes once history moves on, so its Undo
+ * An action happens at once, such as a delete or an approve. The toast offers the way back. With the store, it closes once history moves on, so its Undo
  * never reaches a step before the one it names. `onUndo` runs just before its undo.
  */
 export function deletedToast(message: string, dispatch: Dispatch, store?: AppStore, onUndo?: () => void) {
