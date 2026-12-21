@@ -1,0 +1,9 @@
+/* A word with a meaning: a dotted underline says so without a color, and the ring shows the focus. */
+.term {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--fg-3);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  border-radius: var(--radius-sm);
+  cursor: help;
+}

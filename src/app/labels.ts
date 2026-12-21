@@ -28,3 +28,6 @@ export const KIND_WORDS: Record<RelationshipKind, string> = {
 }
 
 export const ITEM_LABEL = { assumption: 'Assumption', unknown: 'Unknown', question: 'Question' } as const
+
+/** What the kinds of items mean, for the words that carry one. A question needs none. */
+export const ITEM_MEANING = { assumption: 'Taken as true, not checked.', unknown: 'Nobody knows this yet.' } as const
