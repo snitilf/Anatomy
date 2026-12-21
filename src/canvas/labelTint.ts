@@ -6,12 +6,7 @@ interface Box {
   y: number
   width: number
   height: number
-  /** The hue of the area, 1 to 4. An area with none takes {@link NO_HUE}. */
-  hue?: number
 }
-
-/** The hue of an area whose box has none: the last one, amber, which is also what `--group-ink` is without a `data-hue`. */
-const NO_HUE = 4
 
 /** A held-back label takes its own width on hover, up to this much. The same as `max-width` of `.pill[data-hidden]` in RelationshipEdge.module.css. */
 const HELD_BACK_WIDTH = 260
@@ -24,7 +19,7 @@ const SCALE_MAX = Math.max(labelScale(FAR_ENTER, false), farLabelScale(FAR_ENTER
 const MARGIN = 8
 
 /**
- * The group areas under a label, as text, each one placed from the middle of the label: `dx,dy,width,height,hue` in map units, areas joined with `;`.
+ * The group areas under a label, as text, each one placed from the middle of the label: `dx,dy,width,height` in map units, areas joined with `;`.
  * `anyZoom` takes every area: the selected label in the far view, which is drawn as large as the zoom makes it.
  * A text keeps the edge data equal from one build to the next when nothing moved.
  * The label paints these areas again under its words, so the cutout matches the map under it on every side of a group edge.
@@ -44,7 +39,7 @@ export function areaTint(groups: readonly Box[], x: number, y: number, reach: Bo
   const under: string[] = []
   for (const g of groups) {
     if (reach && (g.x >= reach.x + reach.width || g.x + g.width <= reach.x || g.y >= reach.y + reach.height || g.y + g.height <= reach.y)) continue
-    under.push([g.x - x, g.y - y, g.width, g.height, g.hue ?? NO_HUE].map((n) => Math.round(n * 10) / 10).join(','))
+    under.push([g.x - x, g.y - y, g.width, g.height].map((n) => Math.round(n * 10) / 10).join(','))
   }
   return under.join(';')
 }
@@ -54,14 +49,13 @@ export interface TintBox {
   top: number
   width: number
   height: number
-  hue: number
 }
 
 /** The areas of {@link labelTint}, read back. */
 export function readTint(tint: string): TintBox[] {
   if (tint === '') return []
   return tint.split(';').map((part) => {
-    const [left = 0, top = 0, width = 0, height = 0, hue = NO_HUE] = part.split(',').map(Number)
-    return { left, top, width, height, hue }
+    const [left = 0, top = 0, width = 0, height = 0] = part.split(',').map(Number)
+    return { left, top, width, height }
   })
 }

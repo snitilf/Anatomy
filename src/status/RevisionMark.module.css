@@ -1,0 +1,69 @@
+/*
+ * The bead of a revision: 16px round, amber for what is new or changed, grey for what is removed. The glyph tells which, so
+ * it reads without color. Its parent places it and sets its size (`--mark-scale`, so it holds a size on screen) and the way
+ * its word grows (`--mark-dir`: row-reverse grows to the left from the glyph, row grows to the right).
+ */
+.mark {
+  --mark-d: calc(16px * var(--mark-scale, 1));
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-direction: var(--mark-dir, row-reverse);
+  align-items: center;
+  height: var(--mark-d);
+  min-width: var(--mark-d);
+  border-radius: var(--mark-d);
+  background: var(--attention);
+  color: var(--on-attention);
+  /* A ring of the ground parts the bead from what lies under it. */
+  box-shadow: 0 0 0 calc(2px * var(--mark-scale, 1)) var(--mark-ring, var(--bg));
+  font-size: calc(var(--text-sm) * var(--mark-scale, 1));
+  line-height: 1;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mark[data-bead='removed'] {
+  background: var(--removed);
+  color: var(--bg);
+}
+
+.glyph {
+  flex: none;
+  width: calc(8px * var(--mark-scale, 1));
+  height: calc(8px * var(--mark-scale, 1));
+  margin: calc(var(--space-1) * var(--mark-scale, 1));
+}
+
+/* Shut at rest. It opens at once, with no animation of width. */
+.word {
+  display: none;
+  padding-inline: calc((var(--space-1) + 2px) * var(--mark-scale, 1)) 0;
+}
+
+/* The one place that says when it opens: its holder is hovered, focused with the keyboard, or selected. */
+:global([data-bead-host]:is(:hover, :focus-visible, .selected, [data-selected], [data-hover])) .word {
+  display: block;
+}
+
+/* The far view has no room for words: the name tag of the tile says it. */
+:global([data-far]) .word {
+  display: none !important;
+}
+
+/* A bead that arrives fades in, and does not with reduced motion. */
+:global([data-arriving]) > .mark {
+  animation: mark-in var(--dur-fade) var(--ease-out) both;
+}
+
+@keyframes mark-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-arriving]) > .mark {
+    animation: none;
+  }
+}

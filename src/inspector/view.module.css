@@ -251,7 +251,10 @@
 
 /* Semibold, so a sub-head steps up from the 12px text beside it by weight, as the group heads do. */
 .subHead {
+  /* A mark before the words sits on the panel, so its ring is the panel's own ground. */
+  --mark-ring: var(--panel);
   display: flex;
+  align-items: center;
   gap: var(--space-1);
   margin: 0;
   padding-top: var(--space-1);
@@ -259,6 +262,11 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-weight: var(--weight-medium);
+}
+
+/* The bead stands a little off the words. */
+.subHead [data-bead] {
+  margin-right: var(--space-1);
 }
 
 /* Lists of rows bleed by the 12px of a row's padding, so row text stands on the content edge. */

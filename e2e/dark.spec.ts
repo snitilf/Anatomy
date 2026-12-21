@@ -10,7 +10,7 @@ const look = (page: Page) =>
     ground: getComputedStyle(document.body).backgroundColor,
   }))
 
-const DARK = { scheme: 'dark', ground: 'oklch(0.225 0.004 85)' }
+const DARK = { scheme: 'dark', ground: 'oklch(0.19 0.004 270)' }
 
 // An older version could keep a choice of theme. It is ignored: there is one look.
 for (const saved of [null, 'light', 'system']) {

@@ -42,7 +42,7 @@ export function nameRoom(groups: readonly { id: string; area: Rect }[], scale: n
 export interface FarName {
   rect: Rect
   room: number
-  /** The name reaches into the top of its own block, so the part of it below the block's edge sits on the block's wash. */
+  /** The name reaches into the top of its own block, so the part of it below the block's edge sits on the block's ground. */
   inside: boolean
   /** How far down the name the block's top edge runs, at natural size: the name is on the map's ground above it. */
   edge: number

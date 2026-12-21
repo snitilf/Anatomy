@@ -92,7 +92,6 @@ export function LabelCutout({ tint, from = 'middle', children }: { tint: string;
               key={j}
               className={styles.tint}
               data-tint=""
-              data-hue={a.hue}
               style={{ left: centerX + a.left - line.left, top: centerY + a.top - line.top, width: a.width, height: a.height }}
             />
           ))}

@@ -18,6 +18,8 @@ import { adoptedNow, hasChanges, pendingAnswers, roundApproved, roundCounts, rou
 import { sameSelection, selectionOf } from '../notes/review'
 import { approveRound, deletedToast } from '../notes/undoToast'
 import { answerFor } from './answers'
+import { RevisionMark } from '../status/RevisionMark'
+import { REVISION_WORDS } from '../status/revisionWords'
 import { Group, Heading, SubHead } from './bits'
 import { useDrafts } from '../app/drafts'
 import { Drafts } from './Drafts'
@@ -310,17 +312,19 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
     </li>
   )
   const groups = [
-    { title: 'Added', parts: changes.added.components, lines: changes.added.relationships, removed: false },
-    { title: 'Changed', parts: changes.changed.components, lines: changes.changed.relationships, removed: false },
-    { title: 'Removed', parts: changes.removed.components, lines: changes.removed.relationships, removed: true },
-  ]
+    { kind: 'new', parts: changes.added.components, lines: changes.added.relationships, removed: false },
+    { kind: 'changed', parts: changes.changed.components, lines: changes.changed.relationships, removed: false },
+    { kind: 'removed', parts: changes.removed.components, lines: changes.removed.relationships, removed: true },
+  ] as const
   return (
     <Group name="changes" title={`Changed in revision ${board.revision}`}>
       {changes.boardChanged && <p className={styles.empty}>The title, goal, or scope changed.</p>}
       {groups.map((g) =>
         g.parts.length + g.lines.length === 0 ? null : (
-          <div key={g.title}>
-            <SubHead count={g.parts.length + g.lines.length}>{g.title}</SubHead>
+          <div key={g.kind}>
+            <SubHead count={g.parts.length + g.lines.length} lead={<RevisionMark kind={g.kind} />}>
+              {REVISION_WORDS[g.kind]}
+            </SubHead>
             {/* A list with no markers loses its list role in some browsers; the role keeps the number of entries read. */}
             <ul className={styles.rows} role="list">
               {g.parts.map((id) =>

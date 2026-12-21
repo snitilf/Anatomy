@@ -4,7 +4,7 @@ export type Rgba = { r: number; g: number; b: number; a: number }
 
 const encode = (v: number) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)))
 
-export function labToRgb(L: number, a: number, b: number, alpha = 1): Rgba {
+function labToRgb(L: number, a: number, b: number, alpha = 1): Rgba {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3

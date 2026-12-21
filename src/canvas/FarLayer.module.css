@@ -245,7 +245,7 @@
 
 /*
  * A name that reaches onto its block sits on the map's ground above the block's top edge (`--edge`, at natural size) and
- * on the block's own wash below it, which shows through, also while the block is lifted.
+ * on the block's own ground below it, which shows through, also while the block is lifted.
  */
 .name[data-inside] {
   background: linear-gradient(var(--bg) var(--edge), transparent var(--edge));

@@ -5,7 +5,7 @@ import { parseBoard } from '../board/validate'
 import { CARD_SIZE, placeCards } from '../layout/cards'
 import type { Point, Rect } from '../layout/geometry'
 import { anatomyBoard, refundBoard } from '../layer/testBoards'
-import { assembleGraph, buildGraph, type EdgeData, GraphCache, moveCard } from './buildGraph'
+import { assembleGraph, buildGraph, type EdgeData, GraphCache, moveCard, tabSide } from './buildGraph'
 import { computeGeometry } from './mapGeometry'
 import { FAR_ENTER, farLabelScale, labelScale } from './far'
 import { RunIndex } from './labelPlacement'
@@ -547,5 +547,34 @@ describe('moving every card of a group', () => {
     const now = after.groups.find((g) => g.id === group.id)!
     expect({ x: now.x - was.x, y: now.y - was.y, width: now.width, height: now.height }).toEqual({ x: 64, y: 32, width: was.width, height: was.height })
     for (const g of geometry.groups) if (g.id !== group.id) expect(after.groups.find((x) => x.id === g.id)).toBe(g)
+  })
+})
+
+describe('the bead of a revision on a line', () => {
+  const at = { x: 200, y: 100 }
+  const cardAt = (x: number, y: number): Rect => ({ x, y, width: 40, height: 40 })
+
+  it('takes the left of its label when nothing is in the way, level with its middle', () => {
+    expect(tabSide(at.x, at.y, 80, 1, [])).toBe('left')
+  })
+
+  it('moves to the first side that keeps off every card: left, right, above, below', () => {
+    const left = cardAt(at.x - 80, at.y - 20)
+    const right = cardAt(at.x + 60, at.y - 20)
+    const above = cardAt(at.x - 20, at.y - 60)
+    expect(tabSide(at.x, at.y, 80, 1, [left])).toBe('right')
+    expect(tabSide(at.x, at.y, 80, 1, [left, right])).toBe('above')
+    expect(tabSide(at.x, at.y, 80, 1, [left, right, above])).toBe('below')
+  })
+
+  it('keeps the removed parts of the revision in the far view as ghosts', () => {
+    const board = refundBoard()
+    const rects = placeCards(board, { positions: {}, sizes: {} })
+    const ghosts = [{ id: 'gone', label: 'Gone', rect: { x: 900, y: 900, width: 200, height: 80 } }]
+    const marks = { parts: new Map(), lines: new Map([[board.relationships[0]!.id, { kind: 'changed' as const, words: 'Changed in revision 2.' }]]), ghosts }
+    const build = (far: boolean) =>
+      assembleGraph(board, rects, computeGeometry(board, rects), undefined, undefined, new Map(), new GraphCache(), undefined, undefined, far, undefined, marks)
+    expect(build(true).nodes.some((n) => n.type === 'ghost')).toBe(true)
+    expect(build(false).nodes.some((n) => n.type === 'ghost')).toBe(true)
   })
 })
