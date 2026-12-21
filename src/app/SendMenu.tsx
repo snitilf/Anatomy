@@ -79,7 +79,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   const [busy, setBusy] = useState(false)
   const suppressReturnFocus = useRef(false)
   const sendRef = useRef<HTMLButtonElement>(null)
-  const sentRef = useRef<HTMLParagraphElement>(null)
+  const sentRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   const inFolder = origin === 'folder' && folder?.state === 'open'
@@ -193,13 +193,17 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   if (outcome?.kind === 'sent') {
     body = (
       <>
-        <p ref={sentRef} className={styles.sentHead} role="status" tabIndex={-1}>
-          <StatusGlyph state="sent" size={14} withWord />
-          {outcome.count === 1 ? 'Sent 1 item' : `Sent ${outcome.count} items`}
-        </p>
-        {outcome.downloaded ? <p className={styles.line}>Downloaded feedback.json.</p> : <p className={styles.path}>.anatomy/feedback.json</p>}
+        <div ref={sentRef} className={styles.sentHead} role="status" tabIndex={-1}>
+          <p className={styles.heading}>{outcome.copied ? 'Prompt copied. Paste it to your agent.' : 'Copy this prompt and give it to your agent.'}</p>
+          <p className={styles.sentLine}>
+            <StatusGlyph state="sent" />
+            <span className={styles.sentWhat}>
+              <span>{outcome.count === 1 ? 'Sent 1 item' : `Sent ${outcome.count} items`}</span>
+              {outcome.downloaded ? <span>Downloaded feedback.json.</span> : <span className={styles.path}>.anatomy/feedback.json</span>}
+            </span>
+          </p>
+        </div>
         <PromptBox prompt={outcome.prompt} />
-        <p className={styles.line}>{outcome.copied ? 'Prompt copied. Paste it to your agent.' : 'Could not copy. Select the prompt and copy it.'}</p>
       </>
     )
   } else if (outcome?.kind === 'failed') {
@@ -223,8 +227,17 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   } else if (count === 0) {
     body = (
       <>
-        <p className={styles.nothing}>Nothing new to send.</p>
-        {lastSent && <p className={styles.line}>Last sent {WHEN.format(new Date(lastSent))}.</p>}
+        {again > 0 ? (
+          <>
+            <p className={styles.heading}>Waiting for the agent.</p>
+            <p className={styles.line}>Give it this prompt if you have not yet.</p>
+          </>
+        ) : (
+          <>
+            <p className={styles.nothing}>Nothing new to send.</p>
+            {lastSent && <p className={styles.line}>Last sent {WHEN.format(new Date(lastSent))}.</p>}
+          </>
+        )}
         {lastSent && <PromptBox prompt={prompt} />}
         {again > 0 && (
           <div className={styles.foot}>

@@ -139,8 +139,8 @@ for (const size of SIZES) {
       await expect(reviewButton(page).locator('span').first()).toHaveText(String(c.count + 3))
       await expect(sidebar.getByText(line, { exact: true })).toBeVisible()
       await expect(sidebar.getByRole('button', { name: 'Approve 3 changes' })).toBeVisible()
-      // The head line is the one count of the answers: the group name has none.
-      if (c.count > 0) await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).not.toContainText(/\d/)
+      // The group shows the same count of answers.
+      if (c.count > 0) await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).toContainText(String(c.count))
       else await expect(sidebar.getByRole('region', { name: 'Answers' })).toHaveCount(0)
       // One thread for each answer.
       if (c.count > 0) await expect(sidebar.getByRole('region', { name: 'Answers' }).locator('[data-review-item]')).toHaveCount(c.count)

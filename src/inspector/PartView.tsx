@@ -53,7 +53,7 @@ export function PartView({ board, component }: { board: Board; component: BoardP
         <SourceLine source={component.source} className={styles.partSource} />
         {group && (
           <p className={clsx(styles.partSource, styles.inLine)}>
-            In
+            <span className={styles.inWord}>In</span>
             <button type="button" className={clsx(buttons.button, buttons.link, buttons.small, styles.inGroup)} title={group.label} onClick={frame}>
               <span className={styles.clip}>{group.label}</span>
             </button>

@@ -214,7 +214,8 @@ test('Review with nothing left says so in one line, and closes with its cross', 
   // The button in the bar goes when nothing is in Review; the cross in the panel is the way out.
   await expect(page.getByRole('banner').getByRole('button', { name: /^Review/ })).toHaveCount(0)
   await side.getByRole('button', { name: 'Close review' }).click()
-  await expect(side.getByRole('region', { name: 'Waiting for you' })).toBeVisible()
+  await expect(side.getByRole('region', { name: 'Walkthroughs' })).toBeVisible()
+  await expect(side.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0)
 })
 
 /** Samples the panel on every frame: where the title and the note field are, and how many pictures of an old view there are. */

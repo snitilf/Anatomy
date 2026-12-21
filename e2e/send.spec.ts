@@ -195,8 +195,8 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   const answers = review.getByRole('region', { name: 'Answers' })
   await expect(answers.getByText('In the link store.')).toBeVisible()
   await expect(answers.getByText('They are separate on purpose.')).toBeVisible()
-  await expect(answers.getByText('The call goes there now.')).toBeVisible()
-  const adopted = answers.getByRole('listitem').filter({ hasText: 'The call goes there now.' })
+  await expect(answers.getByText('The call goes there now.')).toHaveCount(0)
+  const adopted = review.getByRole('region', { name: 'Adopted' }).getByRole('listitem').filter({ hasText: 'The call goes there now.' })
   await expect(adopted.getByText('Adopted', { exact: true })).toBeVisible()
 
   // Dismiss the declined circle: it leaves the map and waits in the archive.
@@ -222,7 +222,9 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
 
   // Nothing new since the last send. The note with no answer stays sent, not new.
   await sendButton(page).click()
-  await expect(popover.getByText('Nothing new to send.')).toBeVisible()
+  await expect(popover.getByText('Waiting for the agent.', { exact: true })).toBeVisible()
+  await expect(popover.getByText('Give it this prompt if you have not yet.')).toBeVisible()
+  await expect(popover.getByText('Nothing new to send.')).toHaveCount(0)
   await expect(popover.getByText(PROMPT)).toBeVisible()
 
   // Send again writes the file once more with every item that has no answer.

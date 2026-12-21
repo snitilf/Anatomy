@@ -75,3 +75,8 @@
   line-height: var(--leading-lg);
   max-width: var(--measure);
 }
+
+/* The buttons set their own display, which would draw a hidden one. */
+.body > [hidden] {
+  display: none;
+}

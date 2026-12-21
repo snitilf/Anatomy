@@ -11,12 +11,18 @@
 }
 
 /* The group of a part, in ink: the name of a thing. */
-/* "In" and the group's name share one line box, so their words sit on one baseline. */
+/* "In" and the group's name share one line box, so their words sit on one baseline. The button in it is higher than the
+   words, so the line gives back what it would add above the first section under the title. */
 .inLine {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  margin-bottom: calc(var(--space-1) * -1);
+}
+
+.inWord {
+  flex: none;
 }
 
 .inGroup {
@@ -332,11 +338,6 @@
   color: var(--yours-text);
 }
 
-.nothing {
-  margin: 0;
-  color: var(--fg-3);
-}
-
 .wraps {
   white-space: normal;
   text-wrap: pretty;
@@ -396,10 +397,11 @@
   margin-bottom: 0;
 }
 
-/* Takes in and Gives out: a quiet label over the same bullet list as Scope. */
+/* Takes in and Gives out: a quiet label over the same bullet list as Scope, 12px under what stands above it. */
 .takes {
   display: grid;
   gap: var(--space-1);
+  margin-top: var(--space-1);
 }
 
 .takesLabel {
