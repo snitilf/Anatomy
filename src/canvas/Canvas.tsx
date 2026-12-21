@@ -115,6 +115,8 @@ interface View {
   geometry: Geometry
   /** What the map is doing: a card in hand, lines waiting for the full build, the build, a font refresh owed. */
   interaction: Interaction
+  /** The cards let go last, until the build that follows their drop has landed: their lines are drawn from it meanwhile. */
+  dropped?: Hold | undefined
 }
 
 const NO_PLACEMENT: CardPlacement = { positions: {}, sizes: {} }
@@ -163,12 +165,15 @@ function movedOnly(view: View, rects: Record<string, Rect>): boolean {
  * A resize, or a drop that moves cards, lands on the cheap path of a drag: the lines of every card that
  * changed are hidden, and the full build, which keeps the lines nothing touched, follows after the next paint.
  */
-function settling(view: View, base: CardPlacement | undefined, rects: Record<string, Rect>): View {
+function settling(view: View, base: CardPlacement | undefined, rects: Record<string, Rect>, dropped?: Hold): View {
   const moved = Object.entries(rects).flatMap(([id, rect]) => {
     const was = view.rects[id]
     return was && was.x === rect.x && was.y === rect.y && was.width === rect.width && was.height === rect.height ? [] : [id]
   })
-  const geometry = moved.length > 0 ? moveCard(view.board, view.geometry, rects, moved) : view.geometry
+  const cheap = moved.length > 0 ? moveCard(view.board, view.geometry, rects, moved) : view.geometry
+  // The lines of the cards that were just let go stay drawn, from the lines they had when the cards were picked up, at the
+  // place where the cards landed, until the full build lands. No line blinks out after a drop.
+  const geometry = dropped && moved.some((id) => dropped.ids.includes(id)) ? withCarried(view.board, cheap, dropped, rects) : cheap
   return { ...view, base, rects, geometry, interaction: next(view.interaction, { type: 'external', change: 'moved' }) }
 }
 
@@ -347,7 +352,7 @@ export function Canvas() {
     shown = sameRects(rects, view.rects)
       ? { ...view, base: stored, interaction: next(view.interaction, { type: 'external', change: 'same' }) }
       : movedOnly(view, rects)
-        ? settling(view, stored, rects)
+        ? settling(view, stored, rects, view.dropped)
         : fullView(
             view.board,
             stored,
@@ -1107,7 +1112,7 @@ export function Canvas() {
       setView((v) => {
         if (!v || v.rects !== current.rects || v.geometry !== current.geometry) return v
         const interaction = next(v.interaction, { type: 'solved' })
-        return interaction === v.interaction ? v : { ...v, geometry, interaction }
+        return interaction === v.interaction ? v : { ...v, geometry, interaction, dropped: undefined }
       }),
     )
   }, [interaction, solving])
@@ -1145,7 +1150,7 @@ export function Canvas() {
         ...(group ? { group } : {}),
       }
       if (hoverStyle.current) hoverStyle.current.textContent = ''
-      setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', ids, kind }) } : v))
+      setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'pickUp', ids, kind }), dropped: undefined } : v))
     },
     [camera],
   )
@@ -1155,8 +1160,9 @@ export function Canvas() {
     const held = hold.current
     hold.current = undefined
     guides.current?.hide()
-    setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'release' }) } : v))
-    return held && !held.cancelled ? held : undefined
+    const dropped = held && !held.cancelled ? held : undefined
+    setView((v) => (v ? { ...v, interaction: next(v.interaction, { type: 'release' }), dropped } : v))
+    return dropped
   }, [])
 
   // A card that went while it was in hand, such as a part that another window deleted, is in no hand any more.
@@ -1401,7 +1407,7 @@ export function Canvas() {
       if (held.ids.every((id) => stepOf(id).x === 0 && stepOf(id).y === 0)) {
         // Back where it started: the cards glide home and nothing is saved.
         const back = Object.fromEntries(held.ids.map((id) => [id, homeOf(id)]))
-        setView((v) => (v ? settling(v, v.base, { ...v.rects, ...back }) : v))
+        setView((v) => (v ? settling(v, v.base, { ...v.rects, ...back }, held) : v))
       } else dispatch({ type: 'cardsMoved', positions })
       showPushed(held.ids)
       const was = held.before.geometry.groups.find((g) => g.id === held.group)
