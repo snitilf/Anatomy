@@ -42,10 +42,13 @@ interface RowSources {
   forget(entry: unknown): Promise<void>
   /** When each entry was opened last, by the entry itself. */
   openedAt: ReadonlyMap<unknown, number>
+  /** The entries that are older than the list of recent folders. */
+  older?: ReadonlySet<unknown>
 }
 
 /** The row for a folder that a path names. The server tells whether the path leads to a folder, and whether it may be read. */
-function pathRow(entry: unknown, path: string, open: OpenPath, forget: RowSources['forget'], openedAt: number | undefined): RecentFolder {
+function pathRow(entry: unknown, path: string, { open, forget, openedAt, older }: RowSources): RecentFolder {
+  const opened = openedAt.get(entry)
   /** One question to the server, for the two things that the list asks about the folder. */
   let asked: ReturnType<OpenPath> | undefined
   const check = () => (asked ??= open(path))
@@ -53,7 +56,8 @@ function pathRow(entry: unknown, path: string, open: OpenPath, forget: RowSource
     key: `path:${path}`,
     name: folderName(path),
     path,
-    ...(openedAt === undefined ? {} : { openedAt }),
+    ...(opened === undefined ? {} : { openedAt: opened }),
+    ...(older?.has(entry) ? { older: true } : {}),
     async gone() {
       const found = await check()
       return typeof found === 'string' && found !== 'stopped' && found !== 'denied'
@@ -75,9 +79,9 @@ function pathRow(entry: unknown, path: string, open: OpenPath, forget: RowSource
 }
 
 /** The rows of the stored list, in its order. What is no path has no row, such as a folder that an earlier version picked. */
-export function recentRows(entries: readonly unknown[], { open, forget, openedAt }: RowSources): RecentFolder[] {
+export function recentRows(entries: readonly unknown[], sources: RowSources): RecentFolder[] {
   return entries.flatMap((entry) => {
     const path = bridgePath(entry)
-    return path === undefined ? [] : [pathRow(entry, path, open, forget, openedAt.get(entry))]
+    return path === undefined ? [] : [pathRow(entry, path, sources)]
   })
 }

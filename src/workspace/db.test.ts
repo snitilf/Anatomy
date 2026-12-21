@@ -188,14 +188,8 @@ describe('recent folders', () => {
 
   it(`keep at most ${MAX_RECENT_FOLDERS}, and drop the oldest`, async () => {
     const store = await open(new IDBFactory())
-    const all = Array.from({ length: MAX_RECENT_FOLDERS + 2 }, (_, n) => n + 1)
-    for (const n of all) await store.rememberRecentFolder(at(`/code/${n}`))
-    expect(await store.getRecentFolders()).toEqual(
-      all
-        .slice(2)
-        .reverse()
-        .map((n) => at(`/code/${n}`)),
-    )
+    for (const n of [1, 2, 3, 4, 5, 6, 7]) await store.rememberRecentFolder(at(`/code/${n}`))
+    expect(await store.getRecentFolders()).toEqual([7, 6, 5, 4, 3].map((n) => at(`/code/${n}`)))
   })
 
   it('hold one entry for one path, and keep what is not a path as it is', async () => {

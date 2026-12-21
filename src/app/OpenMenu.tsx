@@ -29,7 +29,7 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
       <Popover.Portal>
         <Popover.Positioner className={styles.positioner} side="bottom" align="start" sideOffset={4} collisionPadding={12}>
           <Popover.Popup className={styles.panel} aria-label="Open" data-dismissible initialFocus={focusOnKeyboard}>
-            {recentFolders.length > 0 && (
+            {recentFolders.some((row) => !row.older) && (
               <section className={styles.section} aria-labelledby="open-recent-folders">
                 <h2 className={styles.heading} id="open-recent-folders">
                   Recent folders

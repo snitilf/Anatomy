@@ -29,6 +29,8 @@ export interface RecentRow {
   path: string
   /** When it was opened last, in milliseconds. Absent when that is not known. */
   openedAt?: number
+  /** The folder is older than the list of recent folders: the home page shows it, and the Open menu does not. */
+  older?: true
   gone: boolean
   /** The folder is there but the system does not let Anatomy read it. */
   unreadable: boolean

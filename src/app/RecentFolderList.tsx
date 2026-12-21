@@ -9,9 +9,6 @@ import styles from './SavedBoards.module.css'
 import { useCutTitle } from './useCutTitle'
 import { useWorkspace } from './workspaceContext'
 
-/** The folders that the list shows. The browser keeps more of them, for the maps of the home page. */
-const SHOWN = 5
-
 /**
  * The folders opened before, each with Open. A folder that is not there says so in its own row, with the one thing to do about
  * it: take it out of the list. A folder that may not be read says so, and keeps Open to try again. `lead` gives the rows the lead of an icon row, as in `SavedBoardList`.
@@ -21,7 +18,9 @@ export function RecentFolderList({ onChosen, lead }: { onChosen?: () => void; le
   const id = useId()
   return (
     <ul className={clsx(styles.list, lead && styles.lead)}>
-      {recentFolders.slice(0, SHOWN).map((row) => {
+      {recentFolders.map((row) => {
+        // The older folders are for the maps of the home page.
+        if (row.older) return null
         const said = `${id}${row.key}`
         const when = openedAgo(row.openedAt)
         return (

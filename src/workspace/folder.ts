@@ -229,6 +229,8 @@ export interface RecentFolder {
   readonly path: string
   /** When the folder was opened last, in milliseconds. Absent for a folder that an older page listed. */
   readonly openedAt?: number
+  /** The folder is older than the list of recent folders: only the home page shows it. */
+  readonly older?: true
   /** Whether the folder is not there any more. False while that cannot be found out. */
   gone(): Promise<boolean>
   /** Whether the folder is there but the system does not let this app read it. */

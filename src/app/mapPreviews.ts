@@ -4,7 +4,7 @@ import { geometrySteps, type Geometry } from '../canvas/mapGeometry'
 import { placeCards } from '../layout/cards'
 import { readLayer } from '../layer/upgrade'
 import { roundCounts, roundLine } from '../layer/round'
-import { MAX_RECENT_FOLDERS, type BoardStore } from '../workspace/db'
+import { MAX_WALL_FOLDERS, type BoardStore } from '../workspace/db'
 import { FILES, type FileStamp, type Folder } from '../workspace/folder'
 import { initialState, reducer } from './state'
 import { buildOutline } from './mapOutline'
@@ -132,7 +132,7 @@ interface CacheEntry {
 function readCache(value: unknown): Map<string, CacheEntry> {
   if (!isObject(value) || !hasKeys(value, ['format', 'entries']) || value.format !== FORMAT) return new Map()
   const { entries } = value
-  if (!Array.isArray(entries) || entries.length > MAX_RECENT_FOLDERS || !entries.every(isEntry)) return new Map()
+  if (!Array.isArray(entries) || entries.length > MAX_WALL_FOLDERS || !entries.every(isEntry)) return new Map()
   return new Map(entries.map((entry: CacheEntry) => [entry.path, entry]))
 }
 

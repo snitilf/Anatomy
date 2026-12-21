@@ -181,7 +181,7 @@ export function folderAccess(bridge: BridgeAccess): FolderAccess {
       return lostPath()
     },
     async recent() {
-      let items = await withStore((store) => store.getRecentOpened())
+      let items = await withStore((store) => store.getAllOpened())
       // A path that an older page stored with a `~` is the full path once the server has spelled it out. It takes its place in the list.
       const typed = items.filter((item) => bridgePath(item.entry)?.startsWith('~'))
       if (typed.length > 0) {
@@ -191,13 +191,14 @@ export function folderAccess(bridge: BridgeAccess): FolderAccess {
             if (typeof found !== 'string') await withStore((store) => store.replaceRecentFolder(entry, { bridgePath: found.path }))
           }),
         ).catch(() => {})
-        items = await withStore((store) => store.getRecentOpened())
+        items = await withStore((store) => store.getAllOpened())
       }
       const openedAt = new Map(items.flatMap(({ entry, openedAt }) => (openedAt === undefined ? [] : [[entry, openedAt] as const])))
+      const older = new Set(items.flatMap((item) => (item.older ? [item.entry] : [])))
       const forget = (entry: unknown) => withStore((store) => store.forgetRecentFolder(entry))
       return recentRows(
         items.map((item) => item.entry),
-        { open, forget, openedAt },
+        { open, forget, openedAt, older },
       )
     },
     leave() {

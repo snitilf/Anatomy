@@ -26,13 +26,14 @@ export function useRecentFolders(access: FolderAccess | undefined) {
     if (turn !== load.current) return
     entries.current = new Map(list.map((entry) => [entry.key, entry]))
     setRows((before) =>
-      list.map(({ key, name, path, openedAt }) => {
+      list.map(({ key, name, path, openedAt, older }) => {
         const known = before.find((row) => row.key === key)
         return {
           key,
           name,
           path,
           ...(openedAt === undefined ? {} : { openedAt }),
+          ...(older ? { older } : {}),
           gone: known?.gone ?? false,
           unreadable: known?.unreadable ?? false,
         }
