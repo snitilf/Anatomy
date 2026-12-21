@@ -23,8 +23,12 @@ for (const file of BOARDS) {
         const column = root.querySelector('[data-overview-column]')!
         const frame = nav.parentElement!.getBoundingClientRect()
         const n = nav.getBoundingClientRect()
+        // The column of words: the scroller is wider by the room that an open row bleeds into.
         const c = column.getBoundingClientRect()
-        return { list: n.width, gap: c.x - (n.x + n.width), column: c.width, frame: frame.width }
+        const pad = getComputedStyle(column)
+        const left = c.x + Number.parseFloat(pad.paddingLeft)
+        const width = c.width - Number.parseFloat(pad.paddingLeft) - Number.parseFloat(pad.paddingRight)
+        return { list: n.width, gap: left - (n.x + n.width), column: width, frame: frame.width }
       })
       expect(m.list).toBeCloseTo(160, 0)
       expect(m.gap).toBeCloseTo(48, 0)
