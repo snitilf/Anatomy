@@ -80,7 +80,17 @@ test.describe('the far view of a crowded board', () => {
     await open(page, SIXTY)
     const area = page.locator('.react-flow__node-group-area').nth(1)
     const box = (await area.boundingBox())!
-    const at = { x: box.x + box.width - 6, y: box.y + box.height - 6 }
+    // A point of the block near its bottom-right corner that no card covers: a card can stand in the corner itself.
+    const at = await page.evaluate(
+      ([x, y, width]) => {
+        for (let dx = 6; dx < width!; dx += 2) {
+          const hit = document.elementFromPoint(x! + width! - dx, y!)
+          if (hit?.closest('.react-flow__node-group-area') && !hit.closest('.react-flow__node-card')) return { x: x! + width! - dx, y: y! }
+        }
+        return { x: x! + width! - 6, y: y! }
+      },
+      [box.x, box.y + box.height - 6, box.width],
+    )
     const before = await viewport(page)
     await page.mouse.move(at.x, at.y)
     await page.mouse.down()
@@ -92,7 +102,7 @@ test.describe('the far view of a crowded board', () => {
     expect(await viewport(page)).toBe(before)
     await expect(farOn(page)).toHaveCount(1)
     const moved = (await area.boundingBox())!
-    await page.mouse.click(moved.x + moved.width - 6, moved.y + moved.height - 6)
+    await page.mouse.click(at.x + (moved.x - box.x), at.y + (moved.y - box.y))
     await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
   })
 
@@ -151,18 +161,15 @@ test.describe('the far view of a crowded board', () => {
     await expect.poll(() => page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => getComputedStyle(g).opacity !== '0').length)).toBe(0)
   })
 
-  test('a part with a note from the user carries a blue dot on its tile', async ({ page }) => {
+  test('a part with a note from the user carries no dot on its tile', async ({ page }) => {
     await open(page, SIXTY)
     await page.locator('.react-flow__node-card').nth(20).click({ force: true })
     const panel = page.getByRole('complementary', { name: 'Sidebar' })
     await panel.getByRole('textbox', { name: /^Add a (note|question)$/ }).fill('Check this one')
     await panel.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(panel.getByText('Check this one').first()).toBeVisible()
-    const dots = page.locator('.react-flow__node-card [class*="dot"]')
-    await expect(dots).toHaveCount(1)
-    await expect(dots.first()).toBeVisible()
-    const color = await dots.first().evaluate((el) => getComputedStyle(el).backgroundColor)
-    expect(color).not.toBe('rgba(0, 0, 0, 0)')
+    await expect(page.locator('[data-card] [class*="dot"], [data-card] svg, [data-card] [role="img"]')).toHaveCount(0)
+    await expect(page.locator('.react-flow__node-card[aria-description*="from you"]')).toHaveCount(1)
   })
 
   test('a tile wide enough on screen names its part inside it, at about 12px, on one or two lines, and a narrower one does not', async ({ page }) => {

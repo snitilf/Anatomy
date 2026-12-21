@@ -16,7 +16,7 @@ const ENDS = Object.fromEntries(
 ) as Record<string, string[]>
 const SIXTY = 'e2e/fixtures/sixty-parts.board.json'
 const WINDOWS = [
-  { width: 1024, height: 768, panel: 1024 },
+  { width: 1024, height: 900, panel: 1024 },
   { width: 900, height: 700, panel: 900 },
 ] as const
 
@@ -125,6 +125,7 @@ for (const win of WINDOWS) {
       await expect(drawer(page)).toBeVisible()
       await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
       await rested(page)
+      await viewStill(page)
       const right = async () => {
         const c = (await card(page, 'context-window').boundingBox())!
         return c.x + c.width

@@ -655,7 +655,7 @@ test.describe('with motion', () => {
     for (const tile of await litTiles(page)) expect(tile.named !== tile.tag, `${tile.id} says its name once`).toBe(true)
   })
 
-  for (const height of [520, 576]) {
+  for (const height of [520, 470]) {
     test(`a walkthrough that ends glides back to the whole board, even as the bar leaves the map at 1024x${height}`, async ({ page }) => {
       // The Anatomy example at 1024: step 4 of "Open a board" frames in the far view near the edge of the limits, which
       // move when the walkthrough bar goes, so a pull back into the limits could cut the glide to the whole board short.

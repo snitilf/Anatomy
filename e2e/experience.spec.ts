@@ -24,7 +24,9 @@ test('a small board is framed larger than before, and cards hold a name and whol
   await open(page, REFUND)
   expect(await zoomOrZero(page)).toBeGreaterThan(0.6)
   const fits = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.react-flow__node-card > div')].every((card) => card.scrollHeight <= card.clientHeight + 1),
+    [...document.querySelectorAll<HTMLElement>('[data-card] > [class*="label"], [data-card] > p')].every(
+      (text) => text.scrollHeight <= text.clientHeight + 1 && text.scrollWidth <= text.clientWidth + 1,
+    ),
   )
   expect(fits).toBe(true)
 })

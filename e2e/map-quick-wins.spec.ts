@@ -245,9 +245,9 @@ test.describe('a card with a note', () => {
       const title = card.querySelector<HTMLElement>('[class*="label"]')!
       return {
         text: summary.textContent ?? '',
-        height: card.getBoundingClientRect().height,
+        height: card.querySelector<HTMLElement>('[data-card]')!.offsetHeight,
         clipped: summary.scrollHeight > summary.clientHeight + 1 || title.scrollHeight > title.clientHeight + 1,
-        marks: card.querySelectorAll('[role="img"], svg').length,
+        marks: card.querySelectorAll('[data-card] [role="img"], [data-card] svg').length,
       }
     }, WEB_FORM)
 

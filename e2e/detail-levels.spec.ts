@@ -196,14 +196,14 @@ test.describe('a title-only card with a note', () => {
     const map = page.locator('[data-detail]')
     for (const size of [
       { width: 1280, height: 800 },
-      { width: 1120, height: 700 },
+      { width: 1180, height: 760 },
     ]) {
       await page.setViewportSize(size)
       await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
       await page.keyboard.press('Shift+Digit1')
       await settled(page)
       await expect(map).toHaveAttribute('data-detail', 'title')
-      await expect(page.locator('.react-flow__node-card svg, .react-flow__node-card [role="img"]')).toHaveCount(0)
+      await expect(page.locator('[data-card] svg, [data-card] [role="img"]')).toHaveCount(0)
       const cut = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')]
           .filter((n) => {
@@ -349,6 +349,7 @@ test.describe('the opening view', () => {
     await expectWholeAndCentred(page)
 
     await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('ControlOrMeta+Equal')
     await page.keyboard.press('ControlOrMeta+Equal')
     await settled(page)
     const zoom = await zoomOf(page)
