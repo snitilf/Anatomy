@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { expect, test } from './test.ts'
-import { focusOf, nextFrame, open, play, raw, showSidebar, viewport, walkStart } from './helpers.ts'
+import { focusOf, open, play, raw, showSidebar, viewport, walkStart } from './helpers.ts'
 
 const BOARDS = [
   ['claude code harness', 'src/examples/claude-code-harness.board.json'],
@@ -26,13 +26,23 @@ test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 /** The view once the camera rests and nothing on the page moves it again. */
 async function rested(page: Page) {
   await expect(page.locator('.react-flow')).toHaveAttribute('data-camera', 'settled')
-  let last = ''
-  for (let same = 0; same < 4;) {
-    await nextFrame(page)
-    const now = await viewport(page)
-    same = now === last ? same + 1 : 0
-    last = now
-  }
+  // The frames are counted in the page, so a slow machine does not pay a round trip for each.
+  const last = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const now = () => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? ''
+        let last = ''
+        let same = 0
+        const frame = () => {
+          const at = now()
+          same = at === last ? same + 1 : 0
+          last = at
+          if (same >= 4) resolve(at)
+          else requestAnimationFrame(frame)
+        }
+        requestAnimationFrame(frame)
+      }),
+  )
   const [x, y, zoom] = last.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number) as [number, number, number]
   return { x: Math.round(x), y: Math.round(y), zoom: Math.round(zoom * 1000) / 1000 }
 }
