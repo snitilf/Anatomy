@@ -72,7 +72,8 @@ import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
 import { FAR_ENTER, FAR_EXIT, hiddenDetailText, labelStep, type DetailLevel } from './far'
 import { forgetOpener, selectQuietly } from '../app/drawerFocus'
-import { bundleSelection } from '../app/state'
+import { bundleSelection, type Selection } from '../app/state'
+import { showView } from '../app/viewActions'
 import { onMid } from '../app/useMid'
 import { blockRect, boundsOf, frameConnection } from './bundleFrame'
 import { bundleWords, type BundleWords } from './bundleWords'
@@ -476,6 +477,9 @@ export function Canvas() {
   // mounted, hidden, under the Overview, where a toast goes in the middle of the window, so they are only set on the map.
   const screen = useUi((u) => u.view)
   const screenRef = useRef(screen)
+  // The map in the Goal view of the Overview: it sits in a box of the page, fitted from the left edge of the box.
+  const goal = useUi((u) => u.view === 'overview' && u.overviewView === 'goal')
+  const goalRef = useRef(goal)
   const publishToast = useCallback(() => {
     const el = mapBox.current
     const root = document.documentElement
@@ -490,8 +494,9 @@ export function Canvas() {
   }, [])
   useLayoutEffect(() => {
     screenRef.current = screen
+    goalRef.current = goal
     publishToast()
-  }, [screen, publishToast])
+  }, [screen, goal, publishToast])
   const measureMap = useCallback(() => {
     const el = mapBox.current
     if (!el) return
@@ -526,10 +531,19 @@ export function Canvas() {
     const right = Math.max(covered, rightFloor.current)
     const zoom = 2 ** (Math.round(Math.log2(flowRef.current?.getViewport().zoom ?? 1) * 100) / 100)
     const bottomOpen = bottomOpenNow(el, bottom)
+    const flush = goalRef.current
     const same = (s: MapArea) =>
-      s.width === r.width && s.height === r.height && s.top === top && s.bottom === bottom && (s.right ?? 0) === right && s.playing === playing
+      s.width === r.width &&
+      s.height === r.height &&
+      s.top === top &&
+      s.bottom === bottom &&
+      (s.right ?? 0) === right &&
+      s.playing === playing &&
+      !s.flush === !flush
     setMapSize((s) =>
-      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom ? s : { width: r.width, height: r.height, top, bottom, right, bottomOpen, zoom, playing },
+      same(s) && s.bottomOpen === bottomOpen && s.zoom === zoom
+        ? s
+        : { width: r.width, height: r.height, top, bottom, right, bottomOpen, zoom, playing, flush },
     )
   }, [publishToast, bottomOpenNow])
   useLayoutEffect(() => {
@@ -575,7 +589,7 @@ export function Canvas() {
   const drawerOpen = useUi((u) => u.drawer)
   useLayoutEffect(() => {
     if (mapBox.current) measureMap()
-  }, [drawerOpen, measureMap])
+  }, [drawerOpen, goal, measureMap])
 
   // The limits follow what is on the map once it is solved, never a card in hand.
   const solved = shown?.geometry.solved
@@ -669,6 +683,7 @@ export function Canvas() {
         right: coveredRight(),
         bottomOpen: bottomOpenNow(el, bottom),
         playing,
+        flush: goalRef.current,
       }
     }
     // The room the zoom limits are worked out in: the map, with the most room the bottom controls have taken, and the room
@@ -865,6 +880,48 @@ export function Canvas() {
     }
   }, [measureMap, bottomOpenNow, store])
   const boardId = board?.id
+  // A part, a group, or a line picked on the map of the Overview is shown on the Map. `after` runs once the Map's view is back.
+  const afterOverview = useRef<(() => void) | undefined>(undefined)
+  const showMap = useCallback(
+    (after?: () => void) => {
+      afterOverview.current = after
+      showView(uiApi, boardId, 'map')
+    },
+    [uiApi, boardId],
+  )
+  const pickOnMap = useCallback(
+    (selection: Selection) => {
+      dispatch({ type: 'select', selection })
+      showMap(() => {
+        const box = camera.boxOf(selection)
+        if (box) camera.show(box)
+      })
+    },
+    [dispatch, camera, showMap],
+  )
+  // The Map's own view waits while the Goal view fits the board to its box, and is back when the Overview leaves.
+  const wasGoal = useRef(false)
+  const asLeft = useRef<{ board: string | undefined; viewport: Viewport | undefined }>({ board: undefined, viewport: undefined })
+  useLayoutEffect(() => {
+    if (goal === wasGoal.current) return
+    wasGoal.current = goal
+    const flow = flowRef.current
+    // Before the map has a view, the first frame of the camera fits the board in whatever box it has.
+    if (!flow) return
+    measureMap()
+    if (goal) {
+      asLeft.current = { board: boardId, viewport: framedBoard.current === boardId ? flow.getViewport() : undefined }
+      camera.frame({ readable: true })
+      return
+    }
+    const { board: was, viewport } = asLeft.current
+    asLeft.current = { board: undefined, viewport: undefined }
+    if (viewport && was === boardId) camera.move(viewport)
+    else camera.frame({ readable: true })
+    const after = afterOverview.current
+    afterOverview.current = undefined
+    after?.()
+  }, [goal, boardId, camera, measureMap])
   useLayoutEffect(() => {
     opening.current = { board, open: true }
     bottomFloor.current = 0
@@ -1051,9 +1108,12 @@ export function Canvas() {
       const area = current ? groupAreas(current.board, current.rects)[id] : undefined
       const first = current?.board.components.find((c) => c.group === id)
       if (first && farRef.current) focusAfterPick.current = first.id
-      if (area) frameArea(camera, area)
+      if (!area) return
+      // In the Overview the group is shown on the Map, framed there.
+      if (goalRef.current) showMap(() => frameArea(camera, area))
+      else frameArea(camera, area)
     },
-    [camera],
+    [camera, showMap],
   )
   /** The two ends of the selected bundle. One array for as long as the selection stands, so the far layer's memo holds. */
   const selectedEnds = useMemo(() => (selection?.type === 'bundle' ? [selection.a, selection.b] : undefined), [selection])
@@ -1079,14 +1139,12 @@ export function Canvas() {
     (b: Bundle) => {
       if (!board) return
       const only = b.count === 1 ? board.relationships.find((c) => c.id === b.connectionIds[0]) : undefined
-      if (!only) {
-        dispatch({ type: 'select', selection: bundleSelection(b.a, b.b) })
-        return
-      }
-      dispatch({ type: 'select', selection: { type: 'relationship', id: only.id } })
-      requestAnimationFrame(() => frameConnection(camera, camera.rectOf(only.from), camera.rectOf(only.to)))
+      const selection = only ? ({ type: 'relationship', id: only.id } as const) : bundleSelection(b.a, b.b)
+      if (goalRef.current) return pickOnMap(selection)
+      dispatch({ type: 'select', selection })
+      if (only) requestAnimationFrame(() => frameConnection(camera, camera.rectOf(only.from), camera.rectOf(only.to)))
     },
-    [board, dispatch, camera],
+    [board, dispatch, camera, pickOnMap],
   )
   const lineCount = board?.relationships.length ?? 0
   const crowded = lineCount > CROWDED_LINES || (board !== undefined && lineCount > board.components.length * CROWDED_RATIO)
@@ -1379,6 +1437,11 @@ export function Canvas() {
   // During a walkthrough a click on a part still opens it. Picking a part up does not.
   const onNodeClick = useCallback(
     (event: unknown, node: { id: string }) => {
+      if (goalRef.current) {
+        if (!node.id.startsWith('group:')) pickOnMap({ type: 'component', id: node.id })
+        else if (farRef.current) pickGroup(node.id.slice('group:'.length))
+        return
+      }
       if (node.id.startsWith('group:')) {
         // A drag that pans the map across a group ends in a click too. Only a press that stayed put picks the group.
         const e = event as MouseEvent
@@ -1394,7 +1457,7 @@ export function Canvas() {
       pickedOnMap.current = node.id
       dispatch({ type: 'select', selection: { type: 'component', id: node.id } })
     },
-    [dispatch, pickGroup, uiApi],
+    [dispatch, pickGroup, pickOnMap, uiApi],
   )
 
   /** A group is dragged by its name, or by its block in the far view. A drop makes one undo step, like a card's. */
@@ -1468,6 +1531,12 @@ export function Canvas() {
     if (hoverStyle.current) hoverStyle.current.textContent = ''
   }, [])
 
+  const onEdgeClick = useCallback(
+    (_: unknown, edge: { id: string }) => {
+      if (goalRef.current) pickOnMap({ type: 'relationship', id: edge.id })
+    },
+    [pickOnMap],
+  )
   const onEdgesChange = useCallback(
     (changes: EdgeChangeset) => {
       for (const change of changes) {
@@ -1554,6 +1623,7 @@ export function Canvas() {
           onNodeDragStart={onDragStart}
           onNodeDragStop={onDragStop}
           onNodeClick={onNodeClick}
+          onEdgeClick={onEdgeClick}
           onNodeMouseEnter={onNodeMouseEnter}
           onNodeMouseLeave={onNodeMouseLeave}
           autoPanOnNodeDrag={false}
@@ -1617,13 +1687,13 @@ export function Canvas() {
             onMoved={onInkMoved}
           ></InkLayer>
           {isDrawing(activeTool) && <DrawSurface tool={activeTool} onDrawn={onDrawn} />}
-          {!step && <Toolbar />}
+          {!step && !goal && <Toolbar />}
           <SpaceHand />
           <ZoomBar />
-          <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />
+          {!goal && <HiddenDetail detail={detail} quiet={quiet} heldBack={heldBackLabels} noRoomAt={noRoomAt} />}
           <WheelZoom />
           <LabelScale detail={detail} />
-          <MapHint mapWidth={mapSize.width} onChange={measureMap} />
+          {!goal && <MapHint mapWidth={mapSize.width} onChange={measureMap} />}
         </ReactFlow>
       </CameraContext.Provider>
       <div className={styles.live} role="status" aria-live="polite">

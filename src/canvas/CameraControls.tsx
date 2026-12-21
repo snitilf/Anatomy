@@ -178,6 +178,7 @@ export function Camera({
   const width = useViewportStore((s) => s.width)
   const height = useViewportStore((s) => s.height)
   const drawer = useUi((u) => u.drawer)
+  const goal = useUi((u) => u.view === 'overview' && u.overviewView === 'goal')
   const latest = useRef({ playing, focus })
   const shown = useRef<object | undefined>(undefined)
   /** Where the step that shows was framed. A view still there is the step's to move again, any other is the reader's. */
@@ -222,6 +223,12 @@ export function Camera({
     },
     [map],
   )
+
+  // The map moves between the Map and the Goal view of the Overview with a view of its own for each, so the change of its size
+  // is no reason to keep the middle of a view (`Canvas` puts each view in its place).
+  useEffect(() => {
+    framed.current = undefined
+  }, [goal])
 
   // The camera's heading goes when its glide lands or is taken over, and the step's glide is over with it.
   const ended = useCallback(() => {
@@ -365,7 +372,7 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
   const flow = useReactFlow()
   const camera = useCamera()
   // Behind the Overview the map takes the whole width, but nobody sees it: the view waits there, as the reader left it.
-  const hidden = useUi((u) => u.view === 'overview')
+  const hidden = useUi((u) => u.view === 'overview' && u.overviewView !== 'goal')
   const judged = useRef<{ width: number; height: number }>(undefined)
   useEffect(() => {
     if (hidden) return

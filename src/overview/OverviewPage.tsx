@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { BoardProblem } from '../app/RevisionBanner'
 import rowStyles from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
@@ -28,10 +28,36 @@ export function OverviewPage() {
     }
     ui.takeAbout()
   }, [about, view, ui])
+  // The map of the Goal view sits on its box. The place of the box, in the panel, goes to the shell as four custom properties.
+  const page = useRef<HTMLDivElement>(null)
+  const hasBoard = board !== undefined
+  useLayoutEffect(() => {
+    const root = page.current
+    const box = root?.querySelector<HTMLElement>('[data-overview-map]')
+    const host = root?.closest<HTMLElement>('main')
+    if (!root || !box || !host) return
+    const place = () => {
+      const at = box.getBoundingClientRect()
+      const from = root.getBoundingClientRect()
+      host.style.setProperty('--map-x', `${at.left - from.left}px`)
+      host.style.setProperty('--map-y', `${at.top - from.top}px`)
+      host.style.setProperty('--map-w', `${at.width}px`)
+      host.style.setProperty('--map-h', `${at.height}px`)
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(box)
+    observer.observe(root)
+    window.addEventListener('resize', place)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', place)
+    }
+  }, [view, hasBoard])
   if (!board) return null
   const counts = viewCounts(board)
   return (
-    <div className={styles.page} data-testid="overview" role="region" aria-label="Overview" tabIndex={-1} data-overview-page="">
+    <div ref={page} className={styles.page} data-testid="overview" role="region" aria-label="Overview" tabIndex={-1} data-overview-page="">
       <div className={styles.frame} data-view={view}>
         <nav className={styles.list} aria-label="Overview">
           {OVERVIEW_VIEWS.map(({ id, label }) => (
