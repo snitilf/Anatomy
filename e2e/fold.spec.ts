@@ -157,16 +157,18 @@ for (const where of WHERE) {
       await startLog(scope)
       await rows.nth(count - 1).click()
       // Halfway: a fold is opening and has grown to about half of its words.
-      await page.waitForFunction(
+      // The height is read in the same frame that finds the fold halfway: a slow machine can finish the opening before a second call.
+      const halfway = await page.waitForFunction(
         () => {
           const f = document.querySelector<HTMLElement>('[data-state="opening"]')
           const inner = f?.firstElementChild as HTMLElement | null
-          return f && inner && f.getBoundingClientRect().height > 0.4 * inner.scrollHeight
+          const height = f?.getBoundingClientRect().height ?? 0
+          return f && inner && height > 0.4 * inner.scrollHeight ? height : false
         },
         undefined,
         { polling: 'raf' },
       )
-      const at = await page.evaluate(() => document.querySelector('[data-state="opening"]')!.getBoundingClientRect().height)
+      const at = (await halfway.jsonValue()) as number
       await rows.nth(count - 1).click()
       await settled(scope)
       const frames = await stopLog(page)
