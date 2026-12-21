@@ -1,10 +1,12 @@
 import { clsx } from 'clsx'
 import { MessageSquare } from 'lucide-react'
+import { useEffect } from 'react'
 import buttons from '../app/buttons.module.css'
 import { useDrafts } from '../app/drafts'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
 import { anythingToReview, roundCounts, roundLine } from '../layer/round'
+import { loadReview } from './loadReview'
 
 /**
  * The way into Review, from the bar. It shows when something is in Review, and a press shows Review or goes back to the
@@ -18,7 +20,11 @@ export function ReviewButton() {
   const total = useAppStore((s) => roundCounts(s.board, s.layer, s.changes).total)
   const anything = useAppStore((s) => anythingToReview(s.board, s.layer, s.changes))
   const { drafts } = useDrafts()
-  if (!anything && drafts.length === 0) return null
+  const shown = anything || drafts.length > 0
+  useEffect(() => {
+    if (shown) void loadReview()
+  }, [shown])
+  if (!shown) return null
   const showing = tab === 'review'
   return (
     <button

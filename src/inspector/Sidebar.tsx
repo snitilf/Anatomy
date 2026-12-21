@@ -22,9 +22,11 @@ import styles from './Sidebar.module.css'
 import { usePlayingStepTarget } from './walkthroughStep'
 import { MarkView } from './YoursViews'
 
-/** Review loads when it is first opened: the first script does not carry it. */
-const Review = lazy(() => import('./Review').then((m) => ({ default: m.Review })))
-const ReviewFooter = lazy(() => import('./Review').then((m) => ({ default: m.ReviewFooter })))
+import { loadReview } from './loadReview'
+
+/** Review is not in the first script: it loads when the bar shows its button, or when it is first opened. */
+const Review = lazy(() => loadReview().then((m) => ({ default: m.Review })))
+const ReviewFooter = lazy(() => loadReview().then((m) => ({ default: m.ReviewFooter })))
 
 const selectionKey = (s: Selection | undefined) => (s && s.type !== 'board' ? `${s.type}:${s.id}` : 'board')
 
