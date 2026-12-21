@@ -24,6 +24,7 @@ type Folder =
   | 'commands'
   | 'examples'
   | 'feedback'
+  | 'icons'
   | 'inspector'
   | 'layer'
   | 'layout'
@@ -154,8 +155,8 @@ const MODULES: Record<Folder, Module> = {
   status: {
     owns: 'Where an item the user made stands in the round trip to the agent, and the glyph and the key that show it.',
     pure: false,
-    folders: ['app', 'board', 'layer', 'util'],
-    packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react'],
+    folders: ['app', 'board', 'icons', 'layer', 'util'],
+    packages: ['@base-ui/react', 'clsx', 'react'],
   },
   app: {
     owns: 'App state (one pure reducer in a zustand store, with undo history), the screen state, the workspace provider, shell, top bar, empty states, dialogs.',
@@ -167,6 +168,7 @@ const MODULES: Record<Folder, Module> = {
       'commands',
       'examples',
       'feedback',
+      'icons',
       'inspector',
       'layer',
       'layout',
@@ -178,20 +180,20 @@ const MODULES: Record<Folder, Module> = {
       'whiteboard',
       'workspace',
     ],
-    packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'sonner', 'virtual:anatomy-cli', 'zustand'],
+    packages: ['@base-ui/react', 'clsx', 'react', 'sonner', 'virtual:anatomy-cli', 'zustand'],
     files: ['docs/authoring-guide.md', 'schema/board.v1.schema.json'],
   },
   commands: {
     owns: 'The one list of commands, their keys, the command menu, and the single key listener.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'inspector', 'notes', 'overview', 'whiteboard'],
-    packages: ['cmdk', 'lucide-react', 'react'],
+    folders: ['app', 'board', 'canvas', 'icons', 'inspector', 'notes', 'overview', 'whiteboard'],
+    packages: ['cmdk', 'react'],
   },
   canvas: {
     owns: 'The React Flow map: cards, group areas, connections, user links, and the camera.',
     pure: false,
-    folders: ['app', 'board', 'commands', 'inspector', 'layer', 'layout', 'notes', 'scenarios', 'status', 'util', 'whiteboard'],
-    packages: ['@xyflow/react', 'clsx', 'lucide-react', 'react', 'sonner', 'zustand'],
+    folders: ['app', 'board', 'commands', 'icons', 'inspector', 'layer', 'layout', 'notes', 'scenarios', 'status', 'util', 'whiteboard'],
+    packages: ['@xyflow/react', 'clsx', 'react', 'sonner', 'zustand'],
   },
   whiteboard: {
     owns: 'The tool bar, the draw surface, and the ink layer.',
@@ -199,11 +201,17 @@ const MODULES: Record<Folder, Module> = {
     folders: ['app', 'commands', 'layer', 'layout'],
     packages: ['@xyflow/react', 'perfect-freehand', 'react'],
   },
+  icons: {
+    owns: 'The icons: the Icon base, one component for each Phosphor icon the app draws, and their generated paths.',
+    pure: false,
+    folders: [],
+    packages: ['clsx'],
+  },
   inspector: {
     owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the Review tab.",
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'layer', 'notes', 'overview', 'scenarios', 'status', 'text', 'util'],
-    packages: ['@base-ui/react', 'clsx', 'cmdk', 'lucide-react', 'react', 'zustand'],
+    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'icons', 'layer', 'notes', 'overview', 'scenarios', 'status', 'text', 'util'],
+    packages: ['@base-ui/react', 'clsx', 'cmdk', 'react', 'zustand'],
   },
   overview: {
     owns: 'The Overview page.',
@@ -214,8 +222,8 @@ const MODULES: Record<Folder, Module> = {
   scenarios: {
     owns: 'The walkthrough bar: step state, highlights, and captions.',
     pure: false,
-    folders: ['app', 'board', 'commands', 'layer'],
-    packages: ['clsx', 'lucide-react', 'react', 'zustand'],
+    folders: ['app', 'board', 'commands', 'icons', 'layer'],
+    packages: ['clsx', 'react', 'zustand'],
   },
   notes: {
     owns: 'Note targets in words, and the undo toast.',
@@ -354,7 +362,7 @@ describe('the modules of src/', () => {
   })
 
   it('keep the pure modules apart from React: a pure module lists only pure modules, and no React package', () => {
-    const ui = ['react', 'react-dom', 'zustand', '@xyflow/react', '@base-ui/react', 'lucide-react', 'sonner', 'cmdk']
+    const ui = ['react', 'react-dom', 'zustand', '@xyflow/react', '@base-ui/react', 'sonner', 'cmdk']
     const wrong: string[] = []
     for (const [from, row] of Object.entries(MODULES) as [Folder, Module][]) {
       if (!row.pure) continue

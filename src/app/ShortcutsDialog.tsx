@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Search, X } from 'lucide-react'
+import { MagnifyingGlass, X } from '../icons/icons'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useCommands } from '../commands/context'
 import { formatKeys, isMac } from '../commands/keys'
@@ -125,7 +125,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
           Keyboard shortcuts
         </h2>
         <label className={styles.filter}>
-          <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+          <MagnifyingGlass size={14} />
           <input
             ref={search}
             type="search"
@@ -138,7 +138,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
           />
         </label>
         <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
-          <X size={14} strokeWidth={1.5} aria-hidden="true" />
+          <X size={14} />
         </button>
       </div>
       {/* The list scrolls, so the keyboard needs a way in to scroll it. */}

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Settings2 } from 'lucide-react'
+import { SlidersHorizontal } from '../icons/icons'
 import { useState, useSyncExternalStore } from 'react'
 import { toast } from './toast'
 import buttons from './buttons.module.css'
@@ -42,7 +42,7 @@ export function SettingsButton({ className }: { className?: string | undefined }
           })
         }}
       >
-        <Settings2 size={14} strokeWidth={1.5} aria-hidden="true" />
+        <SlidersHorizontal size={14} />
       </button>
     </Tip>
   )

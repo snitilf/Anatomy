@@ -25,7 +25,7 @@ function ToolButton({ tool, active }: { tool: Tool; active: boolean }) {
         tabIndex={active ? 0 : -1}
         onClick={view.run}
       >
-        <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
+        <Icon size={14} />
       </button>
     </Tip>
   )

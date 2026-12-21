@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ChevronRight, Play } from 'lucide-react'
+import { CaretRight, Play } from '../icons/icons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -24,7 +24,7 @@ function IconStep({ view, label, disabled }: { view: CommandView; label: string;
         aria-disabled={disabled || undefined}
         onClick={() => !disabled && view.run()}
       >
-        <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
+        <Icon size={14} />
       </button>
     </Tip>
   )
@@ -117,7 +117,7 @@ export function WalkthroughBar() {
             className={clsx(buttons.button, buttons.quiet, buttons.small, styles.following)}
             onClick={() => context().shell.playWalkthrough(following.id, { next: true })}
           >
-            <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+            <Play size={12} />
             <span className={styles.followingText}>Play next: {following.title}</span>
           </button>
         ) : (
@@ -156,7 +156,7 @@ export function WalkthroughBar() {
             ) : (
               <>
                 Next
-                <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
+                <CaretRight size={14} />
               </>
             )}
           </button>

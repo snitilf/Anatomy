@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import type { IconComponent } from '../icons/Icon'
 import type { AppState } from '../app/state'
 import type { AppStore, Dispatch } from '../app/store'
 import type { UiApi, UiState } from '../app/ui'
@@ -47,7 +47,7 @@ export interface Command {
   label: string
   /** The label under the heading that names the selection, where the selection is already said. */
   contextLabel?: string
-  icon: LucideIcon
+  icon: IconComponent
   /** The first is shown in tooltips and in the menu. Every one of them runs the command. */
   keys?: readonly Keys[]
   /** Other words that find it in the menu. */

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Copy, Download, X } from 'lucide-react'
+import { Copy, DownloadSimple, X } from '../icons/icons'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from './toast'
 import { copyPromptAndFiles } from './agentFiles'
@@ -98,7 +98,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
           </h2>
           <Tip label="Close" container={dialog}>
             <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.icon)} onClick={onClose} aria-label="Close">
-              <X size={14} strokeWidth={1.5} aria-hidden="true" />
+              <X size={14} />
             </button>
           </Tip>
         </div>
@@ -124,11 +124,11 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
             </ol>
             <div className={styles.row}>
               <button type="button" className={buttons.button} onClick={() => download(guideText, 'authoring-guide.md', 'text/markdown')}>
-                <Download size={14} strokeWidth={1.5} aria-hidden="true" />
+                <DownloadSimple size={14} />
                 Download the guide
               </button>
               <button type="button" className={buttons.button} onClick={() => download(schemaText, 'board.v1.schema.json', 'application/json')}>
-                <Download size={14} strokeWidth={1.5} aria-hidden="true" />
+                <DownloadSimple size={14} />
                 Download JSON Schema
               </button>
             </div>
@@ -142,7 +142,7 @@ export function HowToDialog({ open, onClose }: { open: boolean; onClose: () => v
           <textarea id="agent-prompt" name="agent-prompt" ref={prompt} className={styles.prompt} readOnly rows={inFolder ? 2 : 15} value={text} />
           <div className={clsx(styles.row, styles.action)}>
             <button type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} onClick={() => void copy()}>
-              <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
+              <Copy size={14} />
               Copy prompt
             </button>
             <span role="status" className={styles.status}>

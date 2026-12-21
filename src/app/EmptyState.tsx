@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Copy, Play } from 'lucide-react'
+import { Copy, Play } from '../icons/icons'
 import { lazy, Suspense, useId, type ReactNode } from 'react'
 import { toast } from './toast'
 import { useCommand, useCommands } from '../commands/context'
@@ -30,7 +30,7 @@ function Command() {
     <div className={styles.command}>
       <code className={styles.path}>anatomy</code>
       <button type="button" className={clsx(buttons.button, buttons.small, buttons.quiet)} aria-label="Copy command" onClick={copy}>
-        <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
+        <Copy size={14} />
         Copy
       </button>
     </div>
@@ -204,7 +204,7 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
         aria-label={`Play the first walkthrough of ${example.title}`}
         onClick={() => open(true)}
       >
-        <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+        <Play size={12} />
         Play
       </button>
     </>

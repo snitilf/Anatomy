@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Keyboard, PanelRight, Search } from 'lucide-react'
+import { Keyboard, MagnifyingGlass, SidebarSimple } from '../icons/icons'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { useCommand } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
@@ -93,7 +93,7 @@ export function TopBar() {
             aria-keyshortcuts={ariaShortcut(menu.command.keys?.[0])}
             aria-haspopup="dialog"
           >
-            <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+            <MagnifyingGlass size={14} />
             <span className={styles.searchWord}>Search</span>
             {menu.shortcut && (
               <span className={styles.keys} aria-hidden="true">
@@ -115,7 +115,7 @@ export function TopBar() {
                 aria-pressed={open}
                 aria-controls={open ? 'sidebar' : undefined}
               >
-                <PanelRight size={14} strokeWidth={1.5} aria-hidden="true" />
+                <SidebarSimple size={14} />
               </button>
             </Tip>
           )}
@@ -128,7 +128,7 @@ export function TopBar() {
               aria-haspopup="dialog"
               aria-keyshortcuts={ariaShortcut(shortcuts.command.keys?.[0])}
             >
-              <Keyboard size={14} strokeWidth={1.5} aria-hidden="true" />
+              <Keyboard size={14} />
             </button>
           </Tip>
           <SettingsButton className={styles.iconButton} />

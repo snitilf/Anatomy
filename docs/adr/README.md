@@ -2,13 +2,13 @@
 
 Each record states one decision that is costly to reverse, the reason for it, and what follows from it.
 A record is not edited when the decision changes.
-A new record replaces it, and the old one gets the status `superseded`.
+A new record replaces it, and the old one gets the status `superseded by` and the number of the new one.
 
 | Record | Decision |
 | --- | --- |
 | [0001](0001-board-file-is-data-never-evaluated.md) | A board file is data and is never evaluated. |
 | [0002](0002-two-layers-board-and-user-layer.md) | The agent owns the board, and the user owns the layer. |
-| [0003](0003-schema-versioning.md) | Formats are versioned, and the Zod schema is the single source. |
+| [0003](0003-schema-versioning.md) | Formats are versioned, and the schema is the single source. |
 | [0004](0004-storage-in-project-folder-and-browser.md) | Work is kept in the project folder or in the browser. |
 | [0005](0005-local-only-no-ai-no-network-no-telemetry.md) | No AI calls, no network, no telemetry. |
 | [0006](0006-stable-ids-and-patch-revisions.md) | IDs never change, and revisions are made by patch. |
@@ -21,11 +21,11 @@ A new record replaces it, and the old one gets the status `superseded`.
 | [0013](0013-safety-copies-outside-the-project.md) | Safety copies outside the project are copies only. |
 | [0014](0014-neutral-surfaces-and-one-value-per-job.md) | Neutral surfaces, and one value for each job of a color. |
 | [0015](0015-lessons-are-removed.md) | Lessons are removed, and a board that names one still opens. |
-| [0016](0016-the-command-is-the-one-way-to-open-a-project.md) | The anatomy command is the one way to open a project. |
+| [0016](0016-the-command-is-the-one-way-to-open-a-project.md) | The `anatomy` command is the one way to open a project. |
 | [0017](0017-a-pen-a-circle-and-notes.md) | The user draws with a pen and a circle, and notes say the rest. |
 | [0018](0018-a-note-on-a-step-and-drafts.md) | A note can be on a walkthrough step, and a half-written note is a draft. |
 | [0019](0019-there-is-one-theme-and-it-is-dark.md) | There is one theme, and it is dark. |
-| [0020](0020-one-font-that-comes-with-the-app.md) | One font comes with the app, and every button has square corners (superseded by 0021). |
-| [0021](0021-the-system-font-and-square-buttons.md) | The system font is back, titles are semibold, and every button has square corners. |
+| [0020](0020-one-font-that-comes-with-the-app.md) | One font comes with the app (superseded by 0021). |
+| [0021](0021-the-system-font-and-square-buttons.md) | The system font is back, and every button has square corners. |
 
 The shape of a record: Status, Context, Decision, Alternatives, Consequences.

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from '../icons/icons'
 import { useId, useRef, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -341,7 +341,7 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
                         <s>
                           {names(was, before.from)} to {names(was, before.to)}
                         </s>
-                        <ArrowRight className={styles.inlineArrow} size={12} strokeWidth={1.5} aria-hidden="true" />
+                        <ArrowRight className={styles.inlineArrow} size={12} />
                         <span className="sr-only"> now </span>
                         {names(board, after.from)} to {names(board, after.to)}
                       </span>

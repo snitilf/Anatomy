@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
-import { ChevronDown, LayoutList, Map as MapIcon, type LucideIcon } from 'lucide-react'
+import { CaretDown, ListDashes, MapTrifold } from '../icons/icons'
+import type { IconComponent } from '../icons/Icon'
 import { forwardRef, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent } from 'react'
 import { useCommand } from '../commands/context'
 import { BAR_COMMANDS } from './barCommands'
@@ -45,7 +46,7 @@ const NameTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
         <span ref={name} className={styles.nameText} data-cut dir="auto">
           {boardTitle}
         </span>
-        <ChevronDown className={styles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
+        <CaretDown className={styles.chevron} size={12} />
       </button>
     </Tip>
   )
@@ -58,9 +59,9 @@ function BoardMenu({ title }: { title: string }) {
   return <OpenMenu trigger={<NameTrigger title={title} source={source} />} />
 }
 
-const PLACES: readonly { view: View; label: string; Icon: LucideIcon; command: 'view.map' | 'view.overview' }[] = [
-  { view: 'map', label: 'Map', Icon: MapIcon, command: BAR_COMMANDS.map },
-  { view: 'overview', label: 'Overview', Icon: LayoutList, command: BAR_COMMANDS.overview },
+const PLACES: readonly { view: View; label: string; Icon: IconComponent; command: 'view.map' | 'view.overview' }[] = [
+  { view: 'map', label: 'Map', Icon: MapTrifold, command: BAR_COMMANDS.map },
+  { view: 'overview', label: 'Overview', Icon: ListDashes, command: BAR_COMMANDS.overview },
 ]
 
 /**
@@ -110,7 +111,7 @@ function Places() {
             onClick={() => place !== view && showView(ui, boardId, place)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
-            <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
+            <Icon size={14} />
             <span className={styles.label} data-text={label}>
               <span>{label}</span>
             </span>
