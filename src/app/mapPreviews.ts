@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { LIMITS } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { geometrySteps, type Geometry } from '../canvas/mapGeometry'
@@ -79,42 +78,49 @@ const stampOf = (board: FileStamp | undefined, layer: FileStamp | undefined): nu
   layer?.size ?? -1,
 ]
 
-const unit = z.number().min(0).max(LIMITS.coordinate)
-const count = z.number().int().min(0).max(LIMITS.coordinate)
+// The checks are by hand and not by a schema: a schema of zod would pull its classes into the first script, which shares them with this one.
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** The keys of an object are exactly these, so a field that is not known fails. */
+const hasKeys = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).length === keys.length && keys.every((key) => key in value)
+/** A finite number from 0 to the limit of a coordinate, or an integer when asked. */
+const isUnit = (value: unknown, whole = false): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= LIMITS.coordinate && (!whole || Number.isInteger(value))
+const areUnits = (value: unknown, most: number): value is number[] => Array.isArray(value) && value.length <= most && value.every((n) => isUnit(n))
 
-const outlineSchema = z
-  .tuple([
-    unit,
-    unit,
-    count,
-    count,
-    count,
-    z.array(unit).max(5 * LIMITS.groups),
-    unit,
-    unit,
-    z.array(unit).max(4 * LIMITS.components),
-    // Text of lines is path data and nothing else: M H V L, digits, a point, a minus, a space, and the semicolon between lines.
-    z
-      .string()
-      .max(LIMITS.fileBytes)
-      .regex(/^[MHVL0-9.\- ;]*$/),
-  ])
-  .refine(
-    ([, , , , , groups, cardW, cardH, cards]) =>
-      groups.length % 5 === 0 &&
-      groups.every((n, i) => i % 5 !== 4 || (Number.isInteger(n) && n >= 1 && n <= 4)) &&
-      (cardW > 0 && cardH > 0 ? cards.length % 2 === 0 : cards.length % 4 === 0),
-    { message: 'is not an outline' },
+/** Path data and nothing else: M H V L, digits, a point, a minus, a space, and the semicolon between lines. */
+const PATH_TEXT = /^[MHVL0-9.\- ;]*$/
+
+function isOutline(value: unknown): value is PackedOutline {
+  if (!Array.isArray(value) || value.length !== 10) return false
+  const [width, height, parts, connections, walkthroughs, groups, cardW, cardH, cards, lines] = value as unknown[]
+  if (![width, height, cardW, cardH].every((n) => isUnit(n)) || ![parts, connections, walkthroughs].every((n) => isUnit(n, true))) return false
+  if (!areUnits(groups, 5 * LIMITS.groups) || groups.length % 5 !== 0 || !groups.every((n, i) => i % 5 !== 4 || (Number.isInteger(n) && n >= 1 && n <= 4)))
+    return false
+  if (!areUnits(cards, 4 * LIMITS.components) || cards.length % (Number(cardW) > 0 && Number(cardH) > 0 ? 2 : 4) !== 0) return false
+  return typeof lines === 'string' && lines.length <= LIMITS.fileBytes && PATH_TEXT.test(lines)
+}
+
+function isPreview(value: unknown): value is MapPreview {
+  if (!isObject(value)) return false
+  if (value.kind === 'none' || value.kind === 'broken') return hasKeys(value, ['kind'])
+  if (value.kind !== 'map' || !isOutline(value.outline)) return false
+  const { waiting } = value
+  return 'waiting' in value
+    ? hasKeys(value, ['kind', 'outline', 'waiting']) && typeof waiting === 'string' && waiting.length <= LIMITS.shortText
+    : hasKeys(value, ['kind', 'outline'])
+}
+
+function isEntry(value: unknown): value is CacheEntry {
+  return (
+    isObject(value) &&
+    hasKeys(value, ['path', 'stamp', 'preview']) &&
+    typeof value.path === 'string' &&
+    Array.isArray(value.stamp) &&
+    value.stamp.length === 5 &&
+    value.stamp.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+    isPreview(value.preview)
   )
-
-const previewSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('map'), outline: outlineSchema, waiting: z.string().max(LIMITS.label).optional() }),
-  z.strictObject({ kind: z.literal('none') }),
-  z.strictObject({ kind: z.literal('broken') }),
-])
-
-const entrySchema = z.strictObject({ path: z.string().max(LIMITS.coordinate), stamp: z.array(z.number()).length(5), preview: previewSchema })
-const cacheSchema = z.strictObject({ format: z.literal(FORMAT), entries: z.array(entrySchema).max(MAX_RECENT_FOLDERS) })
+}
 
 interface CacheEntry {
   path: string
@@ -122,10 +128,12 @@ interface CacheEntry {
   preview: MapPreview
 }
 
-/** The entries of a stored cache. It is untrusted: a value that fails the schema is dropped whole, and losing the cache loses nothing. */
+/** The entries of a stored cache. It is untrusted: a value that fails the checks is dropped whole, and losing the cache loses nothing. */
 function readCache(value: unknown): Map<string, CacheEntry> {
-  const parsed = cacheSchema.safeParse(value)
-  return new Map(parsed.success ? parsed.data.entries.map((entry) => [entry.path, entry as CacheEntry]) : [])
+  if (!isObject(value) || !hasKeys(value, ['format', 'entries']) || value.format !== FORMAT) return new Map()
+  const { entries } = value
+  if (!Array.isArray(entries) || entries.length > MAX_RECENT_FOLDERS || !entries.every(isEntry)) return new Map()
+  return new Map(entries.map((entry: CacheEntry) => [entry.path, entry]))
 }
 
 // ---- The work. ----

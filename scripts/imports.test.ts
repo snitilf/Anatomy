@@ -177,7 +177,7 @@ const MODULES: Record<Folder, Module> = {
       'whiteboard',
       'workspace',
     ],
-    packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'sonner', 'virtual:anatomy-cli', 'zod', 'zustand'],
+    packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'sonner', 'virtual:anatomy-cli', 'zustand'],
     files: ['docs/authoring-guide.md', 'schema/board.v1.schema.json'],
   },
   commands: {
