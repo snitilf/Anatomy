@@ -352,14 +352,25 @@ export const cardTransform = (page: Page, id: string) =>
 export const viewport = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
 
 /**
- * Opens a part the way a person does: the command menu, typing the name of the part. The map comes back with the part
- * selected and the sidebar on it.
+ * Opens a part the way a person does: the command menu, typing the name of the part, then Zoom to selection. The map
+ * comes back with the part selected, the camera on it and the sidebar on it.
  */
 export async function pickPart(page: Page, id: string) {
   if ((await page.getByTestId('overview').count()) > 0) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
   const label = (await page.locator(`.react-flow__node-card[data-id="${id}"] [class*="label"]`).first().textContent())!.trim()
-  await pickConnection(page, label)
+  await page.keyboard.press('ControlOrMeta+k')
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  await menu.getByRole('combobox').fill(label)
+  const options = menu.getByRole('option')
+  const exact = options.filter({ hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+  await ((await exact.count()) > 0 ? exact : options.filter({ hasText: new RegExp(`^${label}`) })).first().click()
+  await expect(menu).toBeHidden()
+  await expect(
+    page.locator(`.react-flow__node-card[data-id="${id}"] [data-selected], .react-flow__node-card[data-id="${id}"][data-selected]`).first(),
+  ).toBeAttached()
+  await page.keyboard.press('Shift+2')
   await drawerRested(page)
+  await settleMap(page)
 }
 
 /** Opens a connection from the command menu, where its row is titled by the connection and the two parts it joins

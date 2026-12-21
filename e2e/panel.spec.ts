@@ -98,7 +98,7 @@ for (const size of SIZES) {
       ]
       expect(first.length).toBeGreaterThan(2)
       for (const x of first) expectNear(x, edge, 'first view')
-      // A part: the title, the summary, the labels and the rows of its connections.
+      // A part: the title, the summary, the labels, the rows of its connections and the line of its counts.
       await card(page, 'create-endpoint').click()
       await expect(side.getByRole('heading', { level: 2 })).toHaveText('Create endpoint')
       await arrived(page)
@@ -106,6 +106,7 @@ for (const size of SIZES) {
         ...(await starts(side, '[data-scroll] h2')),
         ...(await starts(side, '[data-scroll] section > div:first-child h3 > button > span:first-child')),
         ...(await starts(side, '[data-scroll] section li button > span > span:first-child')),
+        ...(await starts(side, '[data-scroll] [data-overview-count]:first-child')),
       ]
       expect(part.length).toBeGreaterThan(3)
       for (const x of part) expectNear(x, edge, 'part')
