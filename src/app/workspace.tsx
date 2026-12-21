@@ -1,30 +1,25 @@
-import { toast } from 'sonner'
+import { toast } from './toast'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Board } from '../board/schema'
-import { parseBoard, type BoardProblem } from '../board/validate'
-import { makeExport, serializeExport } from '../layer/files'
+import type { BoardProblem } from '../board/validate'
 import { emptyLayer, hasUserWork, type Layer } from '../layer/model'
-import { share } from '../layer/share'
-import { diffBoards } from '../layer/diff'
-import { connectionLines } from '../feedback/build'
-import { provideConnectionLines, readLayer, upgradeNotice } from '../layer/upgrade'
 import { openStore, StorageError, type BoardStore, type BoardSummary } from '../workspace/db'
 import { detectFolderAccess, FILES, FileTooLargeError, type CopyFile, type FileStamp, type Folder, type FolderAccess } from '../workspace/folder'
 import type { BridgeEvents } from '../workspace/bridge'
-import type * as LayerFileModule from '../workspace/layerFile'
-import type * as SafetyCopiesModule from './safetyCopies'
+import type { LayerFileState } from '../workspace/layerFile'
 import { must } from '../util/must'
 import { createSaveQueue, type SaveQueue, type SaveStatus } from '../workspace/saveQueue'
 import { plain } from '../workspace/plain'
 import { goneMessage, lostMessage, saveFailure, unreadableMessage } from '../workspace/recent'
 import { untilReady } from '../workspace/untilReady'
-import { draftScope, dropDrafts } from '../workspace/drafts'
 import { folderKey, windowSaves, type SaveLog } from '../workspace/saveLog'
-import { watchBoard, watchLayer } from '../workspace/watch'
 import { writeAgentFiles } from './agentFiles'
+import { boardCode, loadBoardCode, loadedBoardCode, type BoardCode } from './boardCode'
 import { downloadText } from './download'
 import { wayFromLocalhost } from './localhost'
 import { useRecentFolders } from './recentFolders'
+import { loadForBoard } from './onDemand'
+import type { TabStore } from './safetyCopies'
 import { startSource } from './startup'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { isExampleBoard } from './examples'
@@ -41,13 +36,14 @@ interface Job {
   toKeep: readonly Layer[]
 }
 
-/** The rules of the layer file. They load with the first folder, so they are no part of the first script. */
-type LayerFileCode = typeof LayerFileModule
-/** The offer of a safety copy. It loads with the first board of a folder. */
-type SafetyCopiesCode = typeof SafetyCopiesModule
+/** The rules of the layer file. They are part of the board code, which loads before any board opens. */
+type LayerFileCode = BoardCode['layerFile']
+
+/** Said when the board code cannot load, for example because the local server stopped. The next try loads it again. */
+const CODE_FAILED = 'Anatomy could not load what opens a board. Try again.'
 
 /** The store of this tab, or one that keeps nothing where the browser blocks it. */
-function tabStore(): SafetyCopiesModule.TabStore {
+function tabStore(): TabStore {
   try {
     return window.sessionStorage
   } catch {
@@ -104,11 +100,8 @@ function bridgeNews(): BridgeEvents & { listen: (to: BridgeEvents) => () => void
 
 type Stored = { ok: true; board: Board; layer: Layer | undefined; warnings: BoardProblem[]; layerProblem: boolean; upgraded?: string } | { ok: false }
 
-// An arrow of an older layer ends on the line the map draws, which the layer cannot work out by itself.
-provideConnectionLines(connectionLines)
-
 /** Stored data is untrusted. It is checked here before the app uses any of it. */
-function checkStored(raw: { board: unknown; layer: unknown } | undefined): Stored {
+function checkStored({ parseBoard, readLayer, upgradeNotice }: BoardCode, raw: { board: unknown; layer: unknown } | undefined): Stored {
   if (!raw) return { ok: false }
   const parsed = parseBoard(JSON.stringify(raw.board))
   if (!parsed.ok) return { ok: false }
@@ -185,8 +178,7 @@ export function WorkspaceProvider({
   /** Safety copies that could not be merged whole and wait to be kept as files, with what the page says then. */
   const restoredCopies = useRef(new WeakMap<Layer, (copy: CopyFile) => string>())
   /** What each folder that work is saved in holds in `layer.json`, as far as the page knows. */
-  const layerFiles = useRef(new WeakMap<Sink, LayerFileModule.LayerFileState>())
-  const layerCode = useRef<LayerFileCode | undefined>(undefined)
+  const layerFiles = useRef(new WeakMap<Sink, LayerFileState>())
   /** Places that the page left while a save merged there. What still waits for them gets the merge first. */
   const adrift = useRef(new WeakMap<Sink, Adrift>())
   /** A folder whose next board waits until the notes of the open one are saved. */
@@ -254,7 +246,7 @@ export function WorkspaceProvider({
       const { board, layer, toKeep = [] } = appStore.getState()
       scheduledRef.current = board && { sink, board, json: JSON.stringify(layer) }
       if (!board || !layer) return theirs
-      if (toKeep.length === 0 && share(theirs, layer) === theirs) return layer
+      if (toKeep.length === 0 && boardCode().share(theirs, layer) === theirs) return layer
       queueRef.current?.schedule({ sink, board, layer, toKeep })
       return undefined
     },
@@ -266,7 +258,7 @@ export function WorkspaceProvider({
       if (job.sink.kind === 'folder') {
         const { sink } = job
         // It loaded before the folder became the place where work is saved.
-        const code = must(layerCode.current)
+        const code = boardCode().layerFile
         const { keepLayers, LayerSaveError, mergeLayers, saveLayerFile } = code
         const target = sink.folder
         const live = () => sinkRef.current === sink && appStore.getState().board?.id === job.board.id
@@ -514,6 +506,15 @@ export function WorkspaceProvider({
       const store = storeRef.current
       if (!store) return
       const gen = ++generation.current
+      // The code that reads a board loads first: after the loop below nothing may wait, or work typed meanwhile could be replaced.
+      let code: BoardCode
+      try {
+        code = await loadBoardCode()
+      } catch {
+        if (gen === generation.current) notice(CODE_FAILED)
+        return
+      }
+      if (gen !== generation.current) return
       const { clear, free, go } = leaveOpen(gen)
       let raw
       // The board may be the one that is open, so what is read before the last change was saved is read again.
@@ -527,7 +528,7 @@ export function WorkspaceProvider({
         }
         if (gen !== generation.current) return
       } while (!clear())
-      const stored = checkStored(raw)
+      const stored = checkStored(code, raw)
       if (!stored.ok) {
         if (raw !== undefined || !options.quiet) {
           notice(`The board "${id}" saved in this browser could not be read, so it was not opened. Download it under Recent to keep a copy.`)
@@ -574,17 +575,11 @@ export function WorkspaceProvider({
         return layer !== undefined && !hasUserWork(layer)
       }
       if (!empty()) return
+      const { layerFile: code, safetyCopies: offers } = boardCode()
       void (async () => {
-        let offers: SafetyCopiesCode
-        try {
-          offers = await import('./safetyCopies')
-        } catch {
-          return
-        }
         if (!current() || offers.wasDismissed(tab, opened.id, where)) return
         const found = await offers.findOffer(copies, opened)
-        const code = layerCode.current
-        if (!found || !code || !current() || !empty()) return
+        if (!found || !current() || !empty()) return
         const { message, label } = offers.offerNotice(found.copy)
         dispatch({
           type: 'noticeShown',
@@ -619,20 +614,27 @@ export function WorkspaceProvider({
       const gen = ++generation.current
       const waiting = pendingOpen.current
       pendingOpen.current = undefined
+      // The code that opens a board loads meanwhile. A failure is said below, where the code is needed.
+      const loading = loadBoardCode()
+      loading.catch(() => undefined)
       const { clear, free, go } = leaveOpen(gen, onlyWhenSaved ? () => (pendingOpen.current = target) : undefined)
       if (!(await free())) {
         // The user stays, so what waited for the notes to be saved waits on.
         if (gen === generation.current) pendingOpen.current ??= waiting
         return
       }
-      let code: LayerFileCode
+      // The board is read while the code still loads. A failure is said below, where the text is needed.
+      const reading = target.read(FILES.board)
+      reading.catch(() => undefined)
+      let script: BoardCode
       try {
-        code = layerCode.current ??= await import('../workspace/layerFile')
+        script = await loading
       } catch {
         if (gen === generation.current) notice(`Anatomy could not read the folder ${plain(target.name)}.`)
         return
       }
       if (gen !== generation.current) return
+      const { diffBoards, parseBoard, watchBoard, watchLayer, layerFile: code } = script
       let file: { text: string; stamp: FileStamp } | undefined
       let tooLarge: FileTooLargeError | undefined
       /** A folder that is not there cannot be read, and has no board: that is said as such, never as a missing board. */
@@ -650,7 +652,7 @@ export function WorkspaceProvider({
         return true
       }
       try {
-        file = await target.read(FILES.board)
+        file = await reading
       } catch (error) {
         if (error instanceof FileTooLargeError) tooLarge = error
         else {
@@ -712,7 +714,7 @@ export function WorkspaceProvider({
               return
             }
             const waits = scheduledRef.current?.sink === sink || statusRef.current === 'pending' || typeof statusRef.current === 'object'
-            const next: LayerFileModule.LayerFileState = { ...known, version, base: theirs, ...(place ? { place } : {}) }
+            const next: LayerFileState = { ...known, version, base: theirs, ...(place ? { place } : {}) }
             if (line === undefined) delete next.line
             else next.line = line
             layerFiles.current.set(sink, next)
@@ -910,7 +912,10 @@ export function WorkspaceProvider({
       const source = await startSource({
         async lastOpened() {
           const last = await store?.getLastOpened()
-          return untouched() ? last : undefined
+          if (!last || !untouched()) return undefined
+          // Something to open: what shows it loads while the board is read, so the map is ready when it opens.
+          loadForBoard()
+          return last
         },
         access,
       })
@@ -1021,26 +1026,30 @@ export function WorkspaceProvider({
 
   const writeFolderFile = useCallback<WorkspaceApi['writeFolderFile']>(
     async (file, text, options = {}) => {
-      if (!folder || folder.state === 'gone' || !layerCode.current) return false
-      return layerCode.current.writeKept(folder.folder, file, text, options)
+      // A folder is open only after the board code loaded.
+      if (!folder || folder.state === 'gone') return false
+      return boardCode().layerFile.writeKept(folder.folder, file, text, options)
     },
     [folder],
   )
 
+  /** Asks the browser to keep what it stores. It asks once, when a board is kept in the browser. Some browsers allow it only in the turn of a click. */
+  const askToKeep = useCallback(() => {
+    if (askedToKeep.current) return
+    askedToKeep.current = true
+    void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})
+  }, [])
+
   /** Opens the text of a bare board, as an example is. Its notes are kept in this browser. */
-  const openText = useCallback(
-    (fileName: string, text: string) => {
-      const parsed = parseBoard(text)
+  const openChecked = useCallback(
+    (code: BoardCode, fileName: string, text: string) => {
+      const parsed = code.parseBoard(text)
       if (!parsed.ok) {
         dispatch({ type: 'openFailed', fileName, errors: parsed.errors, ...(parsed.omitted === undefined ? {} : { omitted: parsed.omitted }) })
         return
       }
       const action = { type: 'boardOpened', board: parsed.board, warnings: parsed.warnings } as const
-      // The board is kept in this browser. Some browsers allow the request only in the turn of a click, so it is made before anything waits.
-      if (!askedToKeep.current) {
-        askedToKeep.current = true
-        void Promise.resolve(navigator.storage?.persist?.()).catch(() => {})
-      }
+      askToKeep()
       const gen = ++generation.current
       const { clear, free, go } = leaveOpen(gen)
       const { id } = action.board
@@ -1067,7 +1076,7 @@ export function WorkspaceProvider({
       const load = async (from: BoardStore) => {
         try {
           const raw = await from.loadBoard(id)
-          const stored = checkStored(raw)
+          const stored = checkStored(code, raw)
           // Notes under a board that no longer reads are not checked, so they count as unread.
           const unreadable = stored.ok ? stored.layerProblem : raw?.layer !== undefined
           if (!unreadable) return { raw, stored }
@@ -1101,7 +1110,29 @@ export function WorkspaceProvider({
         if (kept?.stored.ok && kept.stored.upgraded) alsoNotice(kept.stored.upgraded)
       })()
     },
-    [alsoNotice, appStore, dispatch, leaveOpen, leaveTab, notice],
+    [alsoNotice, appStore, askToKeep, dispatch, leaveOpen, leaveTab, notice],
+  )
+
+  const openText = useCallback(
+    (fileName: string, text: string) => {
+      const code = loadedBoardCode()
+      if (code) {
+        openChecked(code, fileName, text)
+        return
+      }
+      // The code of a board is not here yet, so the click asks to keep the board now, and the last click wins while it loads.
+      askToKeep()
+      const claimed = ++generation.current
+      loadBoardCode().then(
+        (loaded) => {
+          if (claimed === generation.current) openChecked(loaded, fileName, text)
+        },
+        () => {
+          if (claimed === generation.current) notice(CODE_FAILED)
+        },
+      )
+    },
+    [askToKeep, notice, openChecked],
   )
 
   const openSaved = useCallback((id: string) => void openStored(id), [openStored])
@@ -1113,6 +1144,7 @@ export function WorkspaceProvider({
         await queueRef.current?.flush()
         const raw = await storeRef.current?.loadBoard(id)
         if (!raw) throw new Error('not stored')
+        const { serializeExport } = await loadBoardCode()
         const now = new Date()
         const file = { format: 'anatomy-export', schemaVersion: 2, exportedAt: now.toISOString() } as const
         const layer = raw.layer ?? emptyLayer(id)
@@ -1139,7 +1171,10 @@ export function WorkspaceProvider({
       .deleteBoard(target.id)
       .then(() => {
         // The drafts of a board go with it, once it is gone.
-        dropDrafts(draftScope(undefined, target.id))
+        void loadBoardCode().then(
+          ({ draftScope, dropDrafts }) => dropDrafts(draftScope(undefined, target.id)),
+          () => undefined,
+        )
         return refreshList()
       })
       .catch((error: unknown) => notice(`The board could not be deleted. ${asStorageError(error).message}`))
@@ -1150,6 +1185,7 @@ export function WorkspaceProvider({
     if (!b || !l) return
     try {
       const now = new Date()
+      const { makeExport, serializeExport } = boardCode()
       downloadText(`anatomy-${b.id}-${stamp(now)}.json`, serializeExport(makeExport(b, l, now)))
       toast('Downloaded')
     } catch {

@@ -82,6 +82,9 @@ function setTabPath(path: string | undefined): void {
   }
 }
 
+/** Whether this page has a folder to open: a launch ticket that is not claimed yet, or the folder of the tab. It asks nobody, so it is known at once. */
+export const hasFolderToOpen = (): boolean => ticket !== undefined || tabPath() !== undefined
+
 let timer: ReturnType<typeof setInterval> | undefined
 
 /** Pings the server while the page lives, also when no folder is open. A background server stops when no page asks it for 5 minutes. */

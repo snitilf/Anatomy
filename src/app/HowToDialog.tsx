@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { Copy, DownloadSimple, X } from '../icons/icons'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { toast } from './toast'
 import { copyPromptAndFiles } from './agentFiles'
 import { AGENT_PROMPT, FIRST_BOARD_PROMPT } from './agentPrompts'
 import { AppToaster } from './AppToaster'

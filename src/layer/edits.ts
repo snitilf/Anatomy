@@ -2,10 +2,9 @@ import type { Board } from '../board/schema'
 import type { Point, Size } from '../layout/geometry'
 import { currentTargetOf } from './steps'
 import { fingerprintTarget } from './fingerprint'
+import { archiveEntry, mark as markSchema } from './schema'
 import {
-  archiveEntry,
   LAYER_LIMITS,
-  mark as markSchema,
   type ArchiveEntry,
   type IdPrefix,
   type UserItem,

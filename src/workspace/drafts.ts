@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { LAYER_LIMITS, target } from '../layer/model'
+import { LAYER_LIMITS } from '../layer/model'
+import { target } from '../layer/schema'
 
 // Words the user started and has not saved: a new note, or a change to a note or to the note of a drawing. A draft is not a
 // note: it is not sent, not counted as unsent, and not written into layer.json. Each one is an entry of its own in the

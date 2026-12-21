@@ -1,5 +1,3 @@
-// Must come first: it turns off the code generation of Zod before any schema loads. The Content Security Policy blocks `new Function`.
-import './board/jitless'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
@@ -8,14 +6,17 @@ import App from './App.tsx'
 import { preloadExamples } from './app/examples'
 import { whenIdle } from './app/idle'
 import { leaveLocalhost } from './app/localhost'
+import { commandMenuScript, loadForBoard, pickerListScript, settingsMenuScript, shortcutsScript } from './app/onDemand'
 import { loadOverviewPage } from './app/overviewPage'
 import { viewFromHash } from './app/view'
 import { must } from './util/must.ts'
-import { followTickets, takeTicket } from './workspace/access'
+import { followTickets, hasFolderToOpen, takeTicket } from './workspace/access'
 
 function start(): void {
   takeTicket()
   followTickets()
+  // A folder waits to be opened, so what shows it loads while the server is asked for it.
+  if (hasFolderToOpen()) loadForBoard()
 
   const render = () =>
     createRoot(must(document.getElementById('root'))).render(
@@ -28,13 +29,18 @@ function start(): void {
   if (viewFromHash(window.location.hash) === 'overview') void loadOverviewPage().then(render)
   else render()
 
-  // The map, the Overview page, and the examples load on their own scripts. They are fetched after the first paint, so they
-  // never compete with it. Then a board and its Overview open at once, and an example opens even if the local server has
-  // stopped.
+  // What opens a board, the map, the Overview page, the examples, and the command menu, the pickers, the shortcut sheet, and the
+  // Settings menu load on their own scripts. They are fetched after the first paint, so they never compete with it. Then a board
+  // and its Overview open at once, an example opens even if the local server has stopped, and the first Cmd+K, ?, picker, or
+  // Settings press shows its content in one frame. A script that fails here is tried again, and reported, when it is first used.
   whenIdle(() => {
-    void import('./canvas/Canvas').catch(() => undefined)
+    loadForBoard()
     void loadOverviewPage()
     preloadExamples()
+    void commandMenuScript.load()
+    void pickerListScript.load()
+    void shortcutsScript.load()
+    void settingsMenuScript.load()
   })
 }
 

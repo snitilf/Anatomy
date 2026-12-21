@@ -3,6 +3,9 @@ import type { MapDrawing } from './MapDrawing'
 import type { MapPreview } from './mapPreviews'
 import { useWorkspace } from './workspaceContext'
 
+/** On its own, as in `boardCode`: a chain on the `import()` itself would not see a stylesheet that fails. */
+const importPreviews = () => import('./mapPreviews')
+
 /** A picture, and `fresh` when it was not kept from before: the card fades it in. */
 export type DrawnPreview = MapPreview & { readonly fresh?: true }
 
@@ -24,7 +27,7 @@ export function useMapPreviews(boards: readonly { id: string }[]): { previews: R
     const stop = new AbortController()
     const show = (key: string, preview: MapPreview, cached?: true) =>
       setPreviews((before) => new Map(before).set(key, cached ? preview : { ...preview, fresh: true }))
-    void import('./mapPreviews')
+    void importPreviews()
       .then(({ MapDrawing, showMapPreviews }) => {
         setDrawing(() => MapDrawing)
         return showMapPreviews({ ...asked, folderOf: recentFolder }, show, stop.signal)

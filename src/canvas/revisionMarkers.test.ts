@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadBoardCode } from '../app/boardCode'
 import { placeCards } from '../layout/cards'
 import { clone, refundBoard } from '../layer/testBoards'
 import { initialState, reducer } from '../app/state'
@@ -20,6 +21,11 @@ function revised() {
   const second = reducer(first, { type: 'boardOpened', board: next, warnings: [] })
   return { board, next, first, second, changed: changed.id, removed: removed.id, line: line.id }
 }
+
+// The state works on an open board with the code of the board, which the app loads before a board opens.
+beforeAll(async () => {
+  await loadBoardCode()
+})
 
 describe('revisionMarkers', () => {
   it('marks new and changed parts and connections with words that do not need color', () => {

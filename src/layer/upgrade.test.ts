@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { v1Placement } from './v1Layout'
-import { emptyLayer, layerSchema, LAYER_LIMITS } from './model'
+import { emptyLayer, LAYER_LIMITS } from './model'
+import { layerSchema } from './schema'
 import { allBoards, clone, refundBoard } from './testBoards'
 import { readLayer } from './upgrade'
 

@@ -1,6 +1,4 @@
-import { LIMITS } from '../board/schema'
-import { boardTooLargeMessage } from '../board/validate'
-import { boardId as boardIdSchema } from '../layer/model'
+import { boardTooLargeMessage, isBoardId, LIMITS } from '../board/limits'
 import { openStore, StorageError, type BoardStore } from './db'
 import { must } from '../util/must.ts'
 import { folderAccess, stayAwake } from './access'
@@ -67,7 +65,7 @@ export interface WriteOptions {
 
 /** Throws for a board ID that the board schema does not take, so no text from a file becomes part of a path. */
 export function parkedFile(boardId: string): ParkedFile {
-  if (!boardIdSchema.safeParse(boardId).success) {
+  if (!isBoardId(boardId)) {
     throw new StorageError('folder', `Anatomy writes only inside .anatomy, so it refused the board ID "${boardId}".`)
   }
   return `${KEPT_DIR}/parked.${boardId}.json`
@@ -86,7 +84,7 @@ const PARKED_FILE = /^parked\.([^.]+)\.json$/
 const COPY_FILE = /^copy\.[0-9a-f]{16}\.json$/
 const isParked = (file: string): boolean => {
   const id = PARKED_FILE.exec(file)?.[1]
-  return id !== undefined && boardIdSchema.safeParse(id).success
+  return id !== undefined && isBoardId(id)
 }
 
 /**

@@ -1,4 +1,4 @@
-import { toast } from 'sonner'
+import { toast } from '../app/toast'
 import type { AppStore, Dispatch } from '../app/store'
 import { approvedMessage, roundApproved } from '../layer/round'
 

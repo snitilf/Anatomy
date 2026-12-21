@@ -52,7 +52,7 @@ describe('openExample', () => {
   })
 
   it('says only that the example could not load', async () => {
-    const { toast } = await import('sonner')
+    const { toast } = await import('./toast')
     const error = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
     const { openExample } = await import('./examples')
     const open = vi.fn()

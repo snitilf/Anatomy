@@ -1,27 +1,54 @@
 import { Popover } from '@base-ui/react/popover'
 import { clsx } from 'clsx'
+import { Copy } from '../icons/icons'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { CameraSlotContext } from '../canvas/cameraContext'
 import { useCommand } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
 import { buildFeedback, previewFeedback, serializeFeedback, unsentCount, type FeedbackDraft } from '../feedback/build'
+import { leftOutLine, summarize } from '../feedback/summary'
 import { waitingForAgent } from '../feedback/waiting'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { newId } from '../layer/edits'
+import { STOPPED_MESSAGE } from '../workspace/bridge'
 import { writeAgentFiles } from './agentFiles'
 import { downloadedPrompt, SEND_PROMPT } from './agentPrompts'
 import buttons from './buttons.module.css'
 import { copyText } from './clipboard'
 import { downloadText } from './download'
-import { sendPanelScript, useOnDemand } from './onDemand'
 import styles from './SendMenu.module.css'
-import type { Outcome } from './SendPanel'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { Tip } from './Tip'
 import { useUi, useUiApi } from './ui'
 import { useWorkspace } from './workspaceContext'
+
+const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** What the popover shows after the user pressed Send. */
+type Outcome = { kind: 'sent'; count: number; prompt: string; copied: boolean; downloaded: boolean } | { kind: 'failed'; draft: FeedbackDraft; prompt: string }
+
+/** The prompt box: read-only, so the user can still select it by hand when the copy fails, with a Copy button. */
+function PromptBox({ prompt }: { prompt: string }) {
+  const [copied, setCopied] = useState<boolean | undefined>()
+  return (
+    <div className={styles.promptBox}>
+      <p className={styles.prompt} aria-label="Prompt">
+        {prompt}
+      </p>
+      <Tip label={copied === false ? 'Could not copy' : copied ? 'Copied' : 'Copy prompt'}>
+        <button
+          type="button"
+          className={clsx(buttons.button, buttons.quiet, buttons.small, buttons.icon, styles.copy)}
+          aria-label="Copy prompt"
+          onClick={() => void copyText(prompt).then(setCopied)}
+        >
+          <Copy size={14} />
+        </button>
+      </Tip>
+    </div>
+  )
+}
 
 /**
  * Send to agent: the top bar's primary action. The first press shows what will go, because a drawing that says nothing
@@ -72,11 +99,6 @@ export function SendMenu({ className }: { className?: string | undefined }) {
   }, [items, scene, store, camera])
   const layer = store.getState().layer
   const count = draft ? unsentCount(draft) : 0
-
-  useOnDemand(sendPanelScript, open, () => {
-    toast.error('The Send to agent panel could not load.')
-    uiApi.setSendOpen(false)
-  })
 
   // After a send, focus moves to the result, so the Send button leaving does not drop focus to the page.
   useEffect(() => {
@@ -140,8 +162,111 @@ export function SendMenu({ className }: { className?: string | undefined }) {
     void deliver(outcome.draft, outcome.prompt, copying, download).finally(() => setBusy(false))
   }
 
+  const rows = draft ? summarize(draft.feedback) : []
+  const skipped = draft?.skipped ?? []
   const again = draft?.again.length ?? 0
   const lastSent = layer.sent?.at
+  const firstSkipped = skipped[0]?.id
+
+  const skippedLine = skipped.length > 0 && (
+    <div className={styles.skipped}>
+      <p className={styles.sentLine}>
+        <StatusGlyph state="skipped" withWord />
+        {leftOutLine(skipped.map((s) => s.reason))}
+      </p>
+      {firstSkipped && (
+        <button
+          type="button"
+          className={clsx(buttons.button, buttons.link, buttons.small)}
+          onClick={() => {
+            setOpen(false)
+            dispatch({ type: 'select', selection: { type: 'mark', id: firstSkipped } })
+          }}
+        >
+          Show
+        </button>
+      )}
+    </div>
+  )
+
+  let body
+  if (outcome?.kind === 'sent') {
+    body = (
+      <>
+        <p ref={sentRef} className={styles.sentHead} role="status" tabIndex={-1}>
+          <StatusGlyph state="sent" size={14} withWord />
+          {outcome.count === 1 ? 'Sent 1 item' : `Sent ${outcome.count} items`}
+        </p>
+        {outcome.downloaded ? <p className={styles.line}>Downloaded feedback.json.</p> : <p className={styles.path}>.anatomy/feedback.json</p>}
+        <PromptBox prompt={outcome.prompt} />
+        <p className={styles.line}>{outcome.copied ? 'Prompt copied. Paste it to your agent.' : 'Could not copy. Select the prompt and copy it.'}</p>
+      </>
+    )
+  } else if (outcome?.kind === 'failed') {
+    body = (
+      <>
+        <p className={styles.error} role="alert">
+          {inFolder ? (stopped ? STOPPED_MESSAGE : 'Could not write .anatomy/feedback.json.') : 'Could not download feedback.json.'}
+        </p>
+        <div className={styles.actions}>
+          <button type="button" className={clsx(buttons.button, buttons.small)} disabled={busy} onClick={() => retry(!inFolder)}>
+            Try again
+          </button>
+          {inFolder && (
+            <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small)} disabled={busy} onClick={() => retry(true)}>
+              Download instead
+            </button>
+          )}
+        </div>
+      </>
+    )
+  } else if (count === 0) {
+    body = (
+      <>
+        <p className={styles.nothing}>Nothing new to send.</p>
+        {lastSent && <p className={styles.line}>Last sent {WHEN.format(new Date(lastSent))}.</p>}
+        {lastSent && <PromptBox prompt={prompt} />}
+        {again > 0 && (
+          <div className={styles.foot}>
+            <p className={styles.sentLine}>
+              <StatusGlyph state="sent" />
+              {again === 1 ? '1 item has no answer yet.' : `${again} items have no answer yet.`}
+            </p>
+            <button type="button" className={clsx(buttons.button, buttons.small)} disabled={busy} onClick={() => send()}>
+              {inFolder ? 'Send again' : 'Download again'}
+            </button>
+          </div>
+        )}
+        {skippedLine}
+      </>
+    )
+  } else {
+    body = (
+      <>
+        <ul className={styles.rows} aria-label="What goes">
+          {rows.map((r) => (
+            <li key={r.label} className={styles.row}>
+              <span>{r.label}</span>
+              <span className={styles.count}>{r.count}</span>
+            </li>
+          ))}
+        </ul>
+        {again > 0 && (
+          <p className={styles.sentLine}>
+            <StatusGlyph state="sent" />
+            {again === 1 ? 'Includes 1 item sent before that has no answer yet.' : `Includes ${again} items sent before that have no answer yet.`}
+          </p>
+        )}
+        {skippedLine}
+        <div className={styles.foot}>
+          <p className={styles.line}>{inFolder ? 'Writes .anatomy/feedback.json and copies a prompt.' : 'Downloads feedback.json.'}</p>
+          <button ref={sendRef} type="button" className={clsx(buttons.button, buttons.primary, buttons.large)} disabled={busy} onClick={() => send()}>
+            {inFolder ? 'Send' : 'Download and copy'}
+          </button>
+        </div>
+      </>
+    )
+  }
 
   // Sent, and the agent has not written back: the button says so until it does, or until there is something new to send.
   const waiting = waitingForAgent({ sent: layer.sent, revision: board.revision, unanswered: again, unsent: count })
@@ -175,25 +300,7 @@ export function SendMenu({ className }: { className?: string | undefined }) {
                 Send to agent
               </h2>
             )}
-            <sendPanelScript.Component
-              outcome={outcome}
-              draft={draft}
-              count={count}
-              again={again}
-              lastSent={lastSent}
-              inFolder={inFolder}
-              stopped={stopped}
-              prompt={prompt}
-              busy={busy}
-              sendRef={sendRef}
-              sentRef={sentRef}
-              onSend={() => send()}
-              onRetry={retry}
-              onShow={(id) => {
-                setOpen(false)
-                dispatch({ type: 'select', selection: { type: 'mark', id } })
-              }}
-            />
+            {body}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

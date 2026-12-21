@@ -17,8 +17,10 @@ const root = process.cwd()
  * | after the command menu split  | 974,756            | 1,000,000 |
  * | React Flow out of first load  | 898,720            | 920,000   |
  * | Settings menu out of it       | 880,123            | 920,000   |
+ * | Board code, Zod, and the      | 442,669            | 448,000   |
+ * | toast library out of it       |                    |           |
  */
-const FIRST_SCRIPT_BUDGET = 920_000
+const FIRST_SCRIPT_BUDGET = 448_000
 
 let entry: Rolldown.OutputChunk
 let chunks: Rolldown.OutputChunk[]
@@ -188,6 +190,30 @@ describe('the first script', () => {
       'src/canvas/labelTint.ts',
       'src/canvas/revisionMarkers.ts',
       'src/whiteboard/geometry.ts',
+    ]
+    const { atStart, elsewhere } = modulesByLoad()
+    for (const module of late) {
+      expect(atStart.has(module), `${module} loads at start`).toBe(false)
+      expect(elsewhere.has(module), `${module} is in no script`).toBe(true)
+    }
+  })
+
+  it('has nothing in it that only an open board needs: the board code, Zod, the layout and routing code, and the toast library load on their own scripts', () => {
+    // The start screen shows the examples and the recent boards, and it opens a board through `boardCode`, which loads beside the map
+    // once the page is idle, or in the click that opens a board. A static import of one of these from a module of the first script
+    // brings it back in, whole.
+    const late = [
+      'node_modules/zod/v4/core/core.js',
+      'node_modules/@dagrejs/dagre/dist/dagre.esm.js',
+      'node_modules/sonner/dist/index.mjs',
+      'node_modules/@base-ui/react/popover/root/PopoverRoot.mjs',
+      'src/app/boardScript.ts',
+      'src/app/boardState.ts',
+      'src/board/schema.ts',
+      'src/board/validate.ts',
+      'src/canvas/routing.ts',
+      'src/inspector/Sidebar.tsx',
+      'src/layout/autoLayout.ts',
     ]
     const { atStart, elsewhere } = modulesByLoad()
     for (const module of late) {

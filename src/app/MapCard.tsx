@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { useId, type ReactNode } from 'react'
-import { STATE_TONE } from '../status/state'
+import { STATE_TONE } from '../status/tones'
 import { plainPath } from '../workspace/plain'
 import { goneMessage, unreadableMessage } from '../workspace/recent'
 import buttons from './buttons.module.css'

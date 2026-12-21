@@ -1,4 +1,4 @@
-import { toast } from 'sonner'
+import { toast } from './toast'
 
 /**
  * What the menus need to list an example, kept apart from the boards. A board is about 20 kB, and the start screen

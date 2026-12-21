@@ -1,11 +1,10 @@
-import { LIMITS } from '../board/schema'
-import { parseBoard } from '../board/validate'
+import { LIMITS } from '../board/limits'
 import { geometrySteps, type Geometry } from '../canvas/mapGeometry'
 import { placeCards } from '../layout/cards'
-import { readLayer } from '../layer/upgrade'
-import { roundCounts, roundLine } from '../layer/round'
+import { roundLine } from '../layer/round'
 import { MAX_WALL_FOLDERS, openStore, type BoardStore } from '../workspace/db'
 import { FILES, type FileStamp, type Folder } from '../workspace/folder'
+import { loadBoardCode } from './boardCode'
 import { initialState, reducer } from './state'
 import { buildOutline } from './mapOutline'
 import type { PackedOutline } from './outline'
@@ -54,6 +53,8 @@ async function solve(board: Parameters<typeof geometrySteps>[0], rects: Paramete
  * what the map shows. `waiting` is the line of Review. Pure: it reads text and writes nothing.
  */
 export async function previewOf(boardText: string, layerValue: unknown, options: PreviewOptions = {}): Promise<MapPreview> {
+  // The rules of a board are part of the board code, which the home page does not carry.
+  const { parseBoard, readLayer, roundCounts } = await loadBoardCode()
   const parsed = parseBoard(boardText)
   if (!parsed.ok) return { kind: 'broken' }
   const read = layerValue === undefined ? undefined : readLayer(layerValue, parsed.board)
