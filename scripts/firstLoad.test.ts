@@ -17,7 +17,7 @@ const root = process.cwd()
  * | after the command menu split  | 974,756            | 1,000,000 |
  * | React Flow out of first load  | 898,720            | 920,000   |
  * | Settings menu out of it       | 880,123            | 920,000   |
- * | Board code, Zod, and the      | 438,845            | 448,000   |
+ * | Board code, Zod, and the      | 442,669            | 448,000   |
  * | toast library out of it       |                    |           |
  */
 const FIRST_SCRIPT_BUDGET = 448_000
