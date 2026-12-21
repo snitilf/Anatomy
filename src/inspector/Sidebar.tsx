@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { forgetOpener, takeQuiet } from '../app/drawerFocus'
 import type { Selection } from '../app/state'
@@ -16,12 +16,15 @@ import { BoardView } from './BoardView'
 import { PanelContext } from './panelContext'
 import { PartView } from './PartView'
 import { Composer } from './notes'
-import { Review, ReviewFooter } from './Review'
 import { ViewSwap } from './ViewSwap'
 import { useSpotlightReset } from './spotlight'
 import styles from './Sidebar.module.css'
 import { usePlayingStepTarget } from './walkthroughStep'
 import { MarkView } from './YoursViews'
+
+/** Review loads when it is first opened: the first script does not carry it. */
+const Review = lazy(() => import('./Review').then((m) => ({ default: m.Review })))
+const ReviewFooter = lazy(() => import('./Review').then((m) => ({ default: m.ReviewFooter })))
 
 const selectionKey = (s: Selection | undefined) => (s && s.type !== 'board' ? `${s.type}:${s.id}` : 'board')
 
@@ -158,7 +161,7 @@ function Body() {
     [reviewing, canBack, ui, choose],
   )
   const panel = useMemo(() => ({ choose, headingRef, scrollRef, recentNoteId, noteAdded, back }), [choose, recentNoteId, noteAdded, back])
-  const content = reviewing ? <Review /> : <Details />
+  const content = <Suspense fallback={null}>{reviewing ? <Review /> : <Details />}</Suspense>
   // A new revision ends the walkthrough. While the user writes on a step, the field stays on that step.
   const playing = usePlayingStepTarget()
   const [writingOn, setWritingOn] = useState<StepTarget>()
@@ -170,7 +173,9 @@ function Body() {
         {content}
       </ViewSwap>
       {reviewing ? (
-        <ReviewFooter />
+        <Suspense fallback={null}>
+          <ReviewFooter />
+        </Suspense>
       ) : (
         target && (
           <Composer

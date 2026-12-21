@@ -343,7 +343,7 @@ describe('a new version of a board you already have', () => {
     expect(panel().getByRole('heading', { name: refund.title })).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('status', { name: 'Revision update' })).getByRole('button', { name: 'Review' }))
 
-    const changes = panel().getByRole('region', { name: 'Changed in revision 2' })
+    const changes = await panel().findByRole('region', { name: 'Changed in revision 2' })
     expect(within(changes).getByRole('button', { name: part('payout-preview').label })).toBeInTheDocument()
     expect(within(changes).getByText(part('spending-limit').label)).toBeInTheDocument()
 
