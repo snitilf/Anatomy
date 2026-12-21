@@ -199,17 +199,24 @@ test('a second click that lands on another row, because the page moved between t
   const row = rowOf(page, 'part:web-form')
   await row.scrollIntoViewIfNeeded()
   const box = (await row.boundingBox())!
+  // The two clicks of a double click are within half a second of the page's own clock, so the test holds that clock still: a slow machine cannot run out the wait between them.
+  await page.clock.install()
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
   const x = box.x + 40
   const y = box.y + box.height / 2
   await page.mouse.click(x, y)
+  await page.clock.runFor(100)
   await expect(row).toHaveAttribute('aria-expanded', 'true')
   // Only the reading position changes here, so no other rule of the page can hide a missing one.
   await overview.evaluate((el) => el.scrollBy(0, 120))
   // The second click alone, as the browser reports it: `click` with a count of 2 would send a new first click before it.
   await page.mouse.down({ clickCount: 2 })
   await page.mouse.up({ clickCount: 2 })
+  await page.clock.runFor(100)
   await expect(overview).toHaveCount(0)
   await expect(page.locator('.react-flow__node-card[data-id="web-form"]')).toHaveClass(/selected/)
+  // The checks that run when a test ends need a clock that moves.
+  await page.clock.resume()
 })
 
 test('after a click near the bottom of the window the page stands still while a double click is still possible', async ({ page }) => {

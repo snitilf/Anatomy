@@ -261,16 +261,44 @@ const stopOf = (page: Page) =>
     return el ? `${el.matches('.react-flow__edge') ? 'line' : 'part'}:${el.dataset.id}` : ''
   })
 
-/** Every stop of the map that Tab reaches from where focus is, until focus leaves the parts and the lines. */
-async function tabStops(page: Page, key: 'Tab' | 'Shift+Tab', max: number) {
-  const stops: string[] = []
-  for (let i = 0; i < max; i++) {
-    await page.keyboard.press(key)
-    const at = await stopOf(page)
-    if (at === '') break
-    stops.push(at)
+/**
+ * Every stop of the map that Tab reaches from where focus is, until focus leaves the parts and the lines.
+ * It presses `presses` times and reads where focus was after each press in one go, at the key up of the press,
+ * so a slow machine pays for the presses and not for a round trip after each. Every stop is still checked by the caller.
+ * The press is a real key down and key up of the browser, with no text.
+ */
+async function tabStops(page: Page, key: 'Tab' | 'Shift+Tab', presses: number) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __stops?: string[]; __recording?: boolean }
+    w.__stops = []
+    if (w.__recording) return
+    w.__recording = true
+    document.addEventListener(
+      'keyup',
+      (event) => {
+        // The key up of Shift comes after the key up of Tab and is not a press of its own.
+        if (event.key !== 'Tab') return
+        const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.react-flow__node-card, .react-flow__edge')
+        w.__stops?.push(el ? `${el.matches('.react-flow__edge') ? 'line' : 'part'}:${el.dataset.id}` : '')
+      },
+      true,
+    )
+  })
+  // The keys go straight to the browser: a press through `page.keyboard` also takes a snapshot of the page for the trace,
+  // which on a board of sixty parts costs more than the Tab itself, and is most of a slow machine's time.
+  const cdp = await page.context().newCDPSession(page)
+  const press = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: key === 'Shift+Tab' ? 8 : 0 }
+  // The browser takes the events of one session in the order they were sent, so the presses go out together, and the wait is once.
+  const sent: Promise<unknown>[] = []
+  for (let i = 0; i < presses; i++) {
+    sent.push(cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...press }))
+    sent.push(cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...press }))
   }
-  return stops
+  await Promise.all(sent)
+  await cdp.detach()
+  const seen = await page.evaluate(() => (window as unknown as { __stops: string[] }).__stops)
+  const left = seen.indexOf('')
+  return left < 0 ? seen : seen.slice(0, left)
 }
 
 /** The order that the brief gives, worked out from what is drawn: groups in reading order, rows of parts within 24 px, ungrouped parts in their own place. */
@@ -334,7 +362,7 @@ test.describe('Tab on the map', () => {
         const at = await stopOf(page)
         if (at !== '') forward.push(at)
       }
-      forward.push(...(await tabStops(page, 'Tab', want.length + 2)))
+      forward.push(...(await tabStops(page, 'Tab', want.length)))
       expect(forward).toEqual(want)
       // Past the last line, Tab leaves the parts and the lines, for the controls of the map.
       expect(await focusedId(page)).toBe('')
