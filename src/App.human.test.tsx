@@ -164,7 +164,7 @@ describe('your notes', () => {
     expect(panel().getByText('Ask legal and finance')).toBeInTheDocument()
   })
 
-  it('adds a question to a connection, and counts it on the card', async () => {
+  it('adds a question to a connection, and says the count of notes on the card in words, with no mark on the card', async () => {
     await renderRefund()
     const rel = refund.relationships.find((r) => r.id === 'approval-to-payout')!
     await openConnection(rel.label)
@@ -174,7 +174,9 @@ describe('your notes', () => {
 
     await selectPart('manager-approval')
     addNote('One more')
-    expect(screen.getByRole('img', { name: '1 note or question from you, not sent' })).toBeInTheDocument()
+    const label = refund.components.find((c) => c.id === 'manager-approval')!.label
+    expect(screen.getByRole('group', { name: new RegExp(`^${label}`) }).getAttribute('aria-description')).toContain('1 note or question from you, not sent')
+    expect(screen.queryByRole('img', { name: /from you/ })).not.toBeInTheDocument()
   })
 
   it('keeps the composer to one row until it is used', async () => {

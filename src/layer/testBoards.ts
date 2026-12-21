@@ -25,4 +25,18 @@ export const hubBoard = (): Board => load(hubText)
 /** Every example board and e2e fixture, for checks that must hold on any board. */
 export const allBoards = (): Board[] => [anatomyText, claudeCodeText, llmText, refundText, urlShortenerText, sixteenText, fortyText, hubText].map(load)
 
+/** Every board in `src/examples` and `e2e/fixtures` that is valid, by file name. A broken fixture is left out. */
+export function everyBoard(): [string, Board][] {
+  const files = import.meta.glob(['../examples/*.board.json', '../../e2e/fixtures/*.board.json'], { query: '?raw', import: 'default', eager: true }) as Record<
+    string,
+    string
+  >
+  const found: [string, Board][] = []
+  for (const [file, text] of Object.entries(files).sort(([a], [b]) => a.localeCompare(b))) {
+    const read = parseBoard(text)
+    if (read.ok) found.push([file.slice(file.lastIndexOf('/') + 1), read.board])
+  }
+  return found
+}
+
 export const clone = <T>(v: T): T => structuredClone(v)

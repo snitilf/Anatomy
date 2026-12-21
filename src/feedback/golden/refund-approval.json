@@ -190,13 +190,6 @@
             "label": "proposes a payout",
             "from": "policy-check",
             "to": "payout-preview"
-          },
-          {
-            "type": "relationship",
-            "id": "approval-to-payout",
-            "label": "approved payout version",
-            "from": "manager-approval",
-            "to": "simulated-payout"
           }
         ]
       },
@@ -252,19 +245,19 @@
       },
       {
         "id": "mark-ring01",
-        "fingerprint": "099132d64bf20a"
+        "fingerprint": "0f5f7df31108ac"
       },
       {
         "id": "mark-ring02",
-        "fingerprint": "0fb12b7413e641"
+        "fingerprint": "05708fce756cc3"
       },
       {
         "id": "mark-trace1",
-        "fingerprint": "04d176b569e990"
+        "fingerprint": "11866328b8c1f6"
       },
       {
         "id": "mark-loop01",
-        "fingerprint": "065a3207a2968b"
+        "fingerprint": "18aa8af089c5d3"
       },
       {
         "id": "mark-ring03",

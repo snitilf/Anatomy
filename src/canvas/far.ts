@@ -2,8 +2,8 @@ import { charWidth } from './textMeasure'
 
 /**
  * The three detail levels on the map:
- * - `full`: cards show title, summary, and badges; all lines and labels show.
- * - `title`: cards show their title alone and keep every line and label.
+ * - `full`: cards show their name and whole sentences; all lines and labels show.
+ * - `title`: cards show their name alone and keep every line and label.
  * - `far`: groups show as named blocks and lines bundle per pair of groups.
  */
 export type DetailLevel = 'full' | 'title' | 'far'
@@ -46,10 +46,6 @@ export function nextFar(was: boolean, zoom: number): boolean {
   return was ? zoom < FAR_EXIT : zoom < FAR_ENTER
 }
 
-/** The smallest a card title is drawn on screen, in CSS pixels. */
-const MIN_TITLE_PX = 11
-const TITLE_BASE_PX = 13
-
 /** Quarter steps of growth in the far view, so group and bundle labels hold 12 to 14px on screen. */
 const FAR_STEP = 4
 /** Tenth steps in full and title views, so text keeps its least size on screen with small discrete jumps. */
@@ -71,37 +67,6 @@ export function labelScale(zoom: number, far: boolean): number {
 /** The near-view label scale in tenths: the step `data-label-step` names and `stepsWithoutRoom` counts in. */
 export function labelStep(zoom: number): number {
   return Math.round(labelScale(zoom, false) * 10)
-}
-
-/**
- * How much card titles grow on the board so they never draw under `px` on screen: 11px on a full card, and
- * `TITLE_LEVEL_PX` on a title-only card.
- */
-export function titleScale(zoom: number, px = MIN_TITLE_PX): number {
-  const needed = px / (TITLE_BASE_PX * Math.max(zoom, 0.01))
-  if (needed <= 1) return 1
-  return Math.ceil(needed * NEAR_STEP - 1e-6) / NEAR_STEP
-}
-
-/** A title-only card draws its title at this size on screen: the size of the line labels around it, in medium and full ink. */
-export const TITLE_LEVEL_PX = 12
-/** The line height of a title-only card's title, as a share of its font size. Matches `CardNode.module.css`. */
-export const TITLE_LINE_HEIGHT = 17 / 13
-/** The padding above and below a title-only card's title, in board pixels: `--space-3`. */
-export const TITLE_PADDING = 12
-
-/**
- * The room a title-only card keeps under its title for its badge (the count of the reader's notes), in board
- * pixels before they grow with the title: a 16px row and 4px above it. Matches `CardNode.module.css`.
- */
-export const TITLE_FOOT = 20
-
-/** How many lines of title a title-only card of this height holds at this zoom, from one to three, above its badges if it has any. */
-export function titleLines(zoom: number, height: number, foot = false): number {
-  const scale = titleScale(zoom, TITLE_LEVEL_PX)
-  const line = TITLE_BASE_PX * TITLE_LINE_HEIGHT * scale
-  const room = height - 2 * TITLE_PADDING - (foot ? TITLE_FOOT * scale : 0)
-  return Math.max(1, Math.min(3, Math.floor(room / line)))
 }
 
 /**

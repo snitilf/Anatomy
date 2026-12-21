@@ -62,6 +62,17 @@ export function charWidth(char: string, style: TextStyle): number {
   return em * 0.6
 }
 
+/**
+ * The width of one character in the tables, as the layout counts it: never the browser, so a card is as tall on every
+ * machine and before the font has loaded. A little over what the font draws, by `SLACK`.
+ */
+export function ruledWidth(char: string, style: TextStyle): number {
+  const code = char.codePointAt(0) ?? 0
+  const em = EM[style]
+  const width = code >= 32 && code < 127 ? (TABLES[style][code - 32] as number) : code >= 0x2e80 || code >= 0x1f000 ? em : em * 0.6
+  return width * SLACK
+}
+
 /** The family that `--font-sans` resolves to. It names one family, because `document.fonts.check` would wait for Inter where it is not used. */
 const FAMILY = isMac ? 'system-ui' : '"Inter Variable"'
 const FONTS: Record<TextStyle, string> = { label: `400 12px ${FAMILY}`, title: `500 12px ${FAMILY}` }

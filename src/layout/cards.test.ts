@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from '../board/schema'
-import { allBoards, anatomyBoard, clone, refundBoard } from '../layer/testBoards'
+import { ruledWidth } from '../canvas/textMeasure'
+import { allBoards, anatomyBoard, clone, everyBoard, refundBoard } from '../layer/testBoards'
 import { autoLayout, layoutStats, resetLayoutStats } from './autoLayout'
-import { CARD_MAX, CARD_MIN, CARD_SIZE, CARD_WIDTH, clampSize, contentSize, groupAreas, lineCount, placeCards, summaryLinesFor, wrapLines } from './cards'
+import {
+  CARD_MAX,
+  CARD_MIN,
+  CARD_SIZE,
+  CARD_TEXT,
+  CARD_WIDTH,
+  cardText,
+  clampSize,
+  contentSize,
+  groupAreas,
+  nameLineCount,
+  placeCards,
+  sentenceLines,
+  summaryRoom,
+  wrapLines,
+} from './cards'
 import { overlaps, type Rect } from './geometry'
 
 const none = { positions: {}, sizes: {} }
+/** The height of a card with a name and two lines, which was the least a card had. */
+const USUAL_HEIGHT = 112
 
 /** The same board with every starting position removed, so the layout places every card. */
 function withoutPositions(b: Board): Board {
@@ -32,58 +50,83 @@ function bounds(rects: readonly Rect[]) {
 }
 
 describe('card sizes', () => {
-  it('counts the lines a text wraps to', () => {
-    expect(lineCount('short', 200, 6)).toBe(1)
-    expect(lineCount('a b c d e f g h i j', 60, 6)).toBe(2)
-    expect(lineCount('x'.repeat(70), 120, 6)).toBe(4)
-    expect(lineCount('', 120, 6)).toBe(1)
-  })
-
   it('makes a card as tall as its text, on the 8 px grid and within the limits', () => {
     const short = contentSize({ label: 'Clock', summary: 'Tells the time.' })
-    expect(short).toEqual({ width: CARD_WIDTH, height: CARD_MIN.height })
-    const long = contentSize({ label: 'A rather long title that needs two lines here', summary: 'word '.repeat(60) })
-    expect(long.height).toBeGreaterThan(CARD_MIN.height)
+    expect(short.width).toBe(CARD_WIDTH)
+    expect(short.height).toBe(CARD_MIN.height + 16)
+    const long = contentSize({
+      label: 'A rather long title that needs two lines here',
+      summary: 'word '.repeat(60),
+    })
     expect(long.height % 8).toBe(0)
     expect(long.height).toBeLessThanOrEqual(CARD_MAX.height)
   })
 
-  it('leaves no large gap under a two-line summary', () => {
-    const size = contentSize({ label: 'Policy check', summary: 'Compares the request with the policy and the spending limit.' })
-    expect(size.height).toBe(CARD_MIN.height)
-    expect(summaryLinesFor({ label: 'Policy check' }, size)).toBeGreaterThanOrEqual(2)
+  it('makes a card with no sentence that fits only as tall as its name', () => {
+    expect(contentSize({ label: 'Clock', summary: 'x'.repeat(400) })).toEqual({
+      width: CARD_WIDTH,
+      height: CARD_MIN.height,
+    })
+    expect(CARD_MIN.height).toBe(Math.ceil((CARD_TEXT.padY * 2 + CARD_TEXT.nameLine) / 8) * 8)
   })
 
-  it('shows more summary lines on a taller card', () => {
+  it('leaves room for more lines on a taller card, and for none on a card as tall as a name', () => {
     const card = { label: 'Policy check' }
-    expect(summaryLinesFor(card, { width: 240, height: 320 })).toBeGreaterThan(summaryLinesFor(card, { width: 240, height: 112 }))
-  })
-
-  it('keeps every summary line on a card with notes: the count sits beside the title, not in a row of its own', () => {
-    const size = { width: 240, height: 112 }
-    expect(summaryLinesFor({ label: 'Policy check' }, size, 2)).toBe(summaryLinesFor({ label: 'Policy check' }, size))
-  })
-
-  it('leaves room beside the title for the count, so a title that now wraps takes its line from the summary', () => {
-    const size = { width: 240, height: 112 }
-    // 28 letters fit one line of the 212 px inside the card, but not the line beside a count.
-    const label = 'Order and payment reconciler'
-    expect(lineCount(label, 212, 7.1)).toBe(1)
-    expect(summaryLinesFor({ label }, size, 1)).toBeLessThan(summaryLinesFor({ label }, size))
-  })
-
-  it('keeps every line for a title that still fits one line beside the count', () => {
-    const size = { width: 240, height: 112 }
-    // 25 letters fill one line beside the count (178 px of the 240), so the title does not wrap and the summary keeps its lines.
-    const label = 'Order payment reconcilers'
-    expect(label).toHaveLength(25)
-    expect(summaryLinesFor({ label }, size, 1)).toBe(summaryLinesFor({ label }, size))
+    expect(summaryRoom(card, { width: 240, height: 320 })).toBeGreaterThan(summaryRoom(card, { width: 240, height: 112 }))
+    expect(summaryRoom(card, { width: 240, height: CARD_MIN.height })).toBe(0)
   })
 
   it('clamps a size to the limits and snaps it to the grid', () => {
-    expect(clampSize({ width: 100, height: 50 })).toEqual(CARD_MIN)
+    expect(clampSize({ width: 100, height: 20 })).toEqual(CARD_MIN)
     expect(clampSize({ width: 900, height: 900 })).toEqual(CARD_MAX)
     expect(clampSize({ width: 301, height: 205 })).toEqual({ width: 304, height: 208 })
+  })
+})
+
+describe('what a card shows, on every example and fixture board', () => {
+  const parts = everyBoard().flatMap(([file, board]) => board.components.map((c) => ({ file, c })))
+  const ends = (text: string) => [...[...text.matchAll(/[.!?]+(?=\s|$)/g)].map((m) => m.index + m[0].length), text.trimEnd().length]
+
+  it('reads every board', () => {
+    expect(everyBoard().length).toBeGreaterThanOrEqual(10)
+  })
+
+  it('shows only whole sentences from the start of the summary, within the line cap, or nothing', () => {
+    for (const { file, c } of parts) {
+      for (const lines of [0, 1, 2, 3, 5, 12]) {
+        for (const width of [CARD_MIN.width, CARD_WIDTH, 320, CARD_MAX.width]) {
+          const text = cardText(c.summary, width, lines)
+          const where = `${file} ${c.id} at ${width} in ${lines} lines`
+          if (text === '') continue
+          expect(c.summary.startsWith(text), where).toBe(true)
+          expect(sentenceLines(text, width), where).toBeLessThanOrEqual(lines)
+          expect(ends(c.summary), where).toContain(text.length)
+        }
+      }
+    }
+  })
+
+  it('shows the longest run of sentences that fits, so the next sentence would not', () => {
+    for (const { file, c } of parts) {
+      const text = cardText(c.summary, CARD_WIDTH, CARD_TEXT.summaryLines)
+      const next = ends(c.summary).find((end) => end > text.length)
+      if (next !== undefined) expect(sentenceLines(c.summary.slice(0, next), CARD_WIDTH), `${file} ${c.id}`).toBeGreaterThan(CARD_TEXT.summaryLines)
+    }
+  })
+
+  it('makes a card exactly as tall as the text it draws, snapped up to the grid, and drops no line of the name', () => {
+    for (const { file, c } of parts) {
+      const size = contentSize(c)
+      const text = cardText(c.summary, CARD_WIDTH, CARD_TEXT.summaryLines)
+      const name = wrapLines(c.label, CARD_WIDTH - CARD_TEXT.padX * 2, (ch) => (ruledWidth(ch, 'title') * CARD_TEXT.nameSize) / 12)
+      expect(name.join('').replace(/\s/g, ''), `${file} ${c.id}: every letter of the name`).toBe(c.label.replace(/\s/g, ''))
+      expect(name.length).toBe(nameLineCount(c.label, CARD_WIDTH))
+      const drawn = CARD_TEXT.padY * 2 + name.length * CARD_TEXT.nameLine + (text ? CARD_TEXT.gap + sentenceLines(text, CARD_WIDTH) * CARD_TEXT.summaryLine : 0)
+      const wanted = Math.max(CARD_MIN.height, Math.ceil(drawn / 8) * 8)
+      expect(size.height, `${file} ${c.id}`).toBe(Math.min(CARD_MAX.height, wanted))
+      // The room under the name holds exactly the lines of the sentence that contentSize counted.
+      if (drawn <= CARD_MAX.height) expect(cardText(c.summary, size.width, summaryRoom(c, size)), `${file} ${c.id}`).toBe(text)
+    }
   })
 })
 
@@ -128,7 +171,9 @@ describe('autoLayout', () => {
       expect(size.width / size.height).toBeGreaterThan(0.5)
       expect(size.width / size.height).toBeLessThan(3)
       const area = rects.reduce((sum, r) => sum + r.width * r.height, 0)
-      expect(area / (size.width * size.height)).toBeGreaterThan(0.12)
+      // The share of the bounds that cards fill was 0.12 for cards of the usual 112 px. The gaps between cards do not shrink with them.
+      const meanHeight = rects.reduce((sum, r) => sum + r.height, 0) / rects.length
+      expect(area / (size.width * size.height)).toBeGreaterThan(0.12 * (meanHeight / USUAL_HEIGHT))
     }
   })
 
@@ -159,7 +204,7 @@ describe('autoLayout', () => {
     b.components = b.components.map(({ group: _g, ...c }) => c)
     const size = bounds(Object.values(placeCards(b, none)))
     expect(size.width).toBeLessThan(CARD_WIDTH * 7)
-    expect(size.height).toBeLessThan(CARD_MIN.height * 7)
+    expect(size.height).toBeLessThan(USUAL_HEIGHT * 7)
   })
 })
 
@@ -242,31 +287,37 @@ describe('wrapLines', () => {
     `emoji \u{1F642}\u{1F525} and ${'\u{1F600}'.repeat(30)} words`,
     'Authentication_and_Authorization_Gateway_Service_Orchestrat',
   ]
+  const even = () => 6
 
-  it('gives as many lines as lineCount, for every width and every character width', () => {
-    for (const text of samples) {
-      for (const width of [1, 6, 7, 40, 100, 212, 400]) {
-        for (const charWidth of [5.78, 6.3, 7.1]) {
-          expect(wrapLines(text, width, charWidth).length, `${text.slice(0, 20)} at ${width}/${charWidth}`).toBe(lineCount(text, width, charWidth))
-        }
-      }
-    }
+  it('fits a text in the lines that its width allows', () => {
+    expect(wrapLines('short', 200, even)).toHaveLength(1)
+    expect(wrapLines('a b c d e f g h i j', 60, even)).toHaveLength(2)
+    expect(wrapLines('x'.repeat(70), 120, even)).toHaveLength(4)
+    expect(wrapLines('', 120, even)).toHaveLength(1)
   })
 
   it('keeps every word in order and loses no character but the spaces', () => {
     for (const text of samples) {
-      expect(wrapLines(text, 100, 6.3).join('').replace(/\s/g, '')).toBe(text.replace(/\s/g, ''))
+      for (const width of [1, 6, 40, 100, 212, 400]) {
+        expect(wrapLines(text, width, even).join('').replace(/\s/g, '')).toBe(text.replace(/\s/g, ''))
+      }
+    }
+  })
+
+  it('never makes a line wider than the width, unless one character is', () => {
+    for (const text of samples) {
+      for (const line of wrapLines(text, 100, even)) expect(Array.from(line).length * 6).toBeLessThanOrEqual(100)
     }
   })
 
   it('weighs a wide character as more than one, when told to', () => {
-    const lines = wrapLines('\u{1F525}'.repeat(10), 60, 6, (c) => (c.codePointAt(0)! >= 0x1f000 ? 2 : 1))
+    const lines = wrapLines('\u{1F525}'.repeat(10), 60, (c) => (c.codePointAt(0)! >= 0x1f000 ? 12 : 6))
     expect(lines.every((l) => Array.from(l).length <= 5)).toBe(true)
   })
 
   it('wraps a very long unbroken word in linear time', () => {
     const start = performance.now()
-    expect(wrapLines('a'.repeat(200_000), 212, 6.3).length).toBeGreaterThan(1000)
+    expect(wrapLines('a'.repeat(200_000), 212, () => 6.3).length).toBeGreaterThan(1000)
     expect(performance.now() - start).toBeLessThan(1000)
   })
 })

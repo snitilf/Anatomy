@@ -162,10 +162,10 @@
           },
           {
             "type": "relationship",
-            "id": "r-12",
-            "label": "step 13 output",
-            "from": "c-13",
-            "to": "c-14"
+            "id": "r-13",
+            "label": "step 14 output",
+            "from": "c-14",
+            "to": "c-15"
           },
           {
             "type": "relationship",
@@ -190,24 +190,10 @@
           },
           {
             "type": "relationship",
-            "id": "r-34",
-            "label": "step 35 output",
-            "from": "c-35",
-            "to": "c-36"
-          },
-          {
-            "type": "relationship",
-            "id": "x-9",
-            "label": "skip 9",
-            "from": "c-10",
-            "to": "c-15"
-          },
-          {
-            "type": "relationship",
-            "id": "x-30",
-            "label": "skip 30",
-            "from": "c-31",
-            "to": "c-36"
+            "id": "x-21",
+            "label": "skip 21",
+            "from": "c-22",
+            "to": "c-27"
           }
         ],
         "touches": [
@@ -249,10 +235,10 @@
           },
           {
             "type": "relationship",
-            "id": "r-13",
-            "label": "step 14 output",
-            "from": "c-14",
-            "to": "c-15"
+            "id": "r-12",
+            "label": "step 13 output",
+            "from": "c-13",
+            "to": "c-14"
           },
           {
             "type": "relationship",
@@ -274,6 +260,13 @@
             "label": "step 28 output",
             "from": "c-28",
             "to": "c-29"
+          },
+          {
+            "type": "relationship",
+            "id": "r-34",
+            "label": "step 35 output",
+            "from": "c-35",
+            "to": "c-36"
           },
           {
             "type": "relationship",
@@ -323,6 +316,27 @@
             "label": "skip 0",
             "from": "c-1",
             "to": "c-6"
+          },
+          {
+            "type": "relationship",
+            "id": "x-6",
+            "label": "skip 6",
+            "from": "c-7",
+            "to": "c-12"
+          },
+          {
+            "type": "relationship",
+            "id": "x-18",
+            "label": "skip 18",
+            "from": "c-19",
+            "to": "c-24"
+          },
+          {
+            "type": "relationship",
+            "id": "x-30",
+            "label": "skip 30",
+            "from": "c-31",
+            "to": "c-36"
           }
         ]
       },
@@ -393,19 +407,19 @@
       },
       {
         "id": "mark-ring01",
-        "fingerprint": "099132d64bf20a"
+        "fingerprint": "0605942cbaf251"
       },
       {
         "id": "mark-ring02",
-        "fingerprint": "0d40074741aea6"
+        "fingerprint": "1daf3852eb4293"
       },
       {
         "id": "mark-trace1",
-        "fingerprint": "056b720a4173d0"
+        "fingerprint": "0864d688e1d7b8"
       },
       {
         "id": "mark-loop01",
-        "fingerprint": "17798a2ff18e52"
+        "fingerprint": "139155badc2272"
       },
       {
         "id": "mark-ring03",

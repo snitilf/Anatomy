@@ -1132,7 +1132,6 @@ describe('the type and the shapes', () => {
     'src/app/HowToDialog.module.css: 18px',
     'src/app/SendMenu.module.css: 16px',
     'src/canvas/CardNode.module.css: calc(17px * var(--title-scale, 1))',
-    'src/canvas/CardNode.module.css: 18px',
     'src/canvas/CardNode.module.css: calc(17px * var(--title-scale, 1))',
     'src/canvas/RelationshipEdge.module.css: calc(16px * var(--label-scale, 1))',
   ]

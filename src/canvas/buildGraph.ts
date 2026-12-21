@@ -3,7 +3,7 @@ import { hueOf, litInk } from '../board/hue'
 import type { Board, BoardConnection, SourceKind } from '../board/schema'
 import { KIND_WORDS } from '../app/labels'
 import type { Selection } from '../app/state'
-import { groupAreas, summaryLinesFor } from '../layout/cards'
+import { cardText, groupAreas, summaryRoom } from '../layout/cards'
 import { overlaps, type Rect } from '../layout/geometry'
 import { groupBand, NAME_CUT_X, NAME_LEFT, NAME_MIDDLE, nameRoom, nameScaleCap } from './bands'
 import { clusterOf, countPairs } from './bundles'
@@ -11,7 +11,7 @@ import { LABEL_GROWTH, LABEL_ROOM, pillHeight } from './labelPlacement'
 import { areaTint, labelTint } from './labelTint'
 import { computeGeometry, type EdgeShape, type Geometry } from './mapGeometry'
 import { LINE_INK } from './kinds'
-import type { ItemState } from '../status/state'
+import { noteBadgeLabel, type ItemState } from '../status/state'
 import { NO_MARKS, type RevisionKind, type RevisionMarkers } from './revisionMarkers'
 
 /** The end of a card's description: how many connections it has, and which way they run. Nothing for a card with none. */
@@ -46,17 +46,10 @@ export interface CardData extends Record<string, unknown> {
   height: number
   /** The map is in the far view: the card is a tile, which carries a name and a hover name. */
   far: boolean
-  /** How many of the user's notes and questions are attached to this part. */
-  noteCount: number
-  /** Where those notes stand in the round trip: the state that wins among them. */
-  noteState: ItemState
-  /** How many of those notes are in that state. */
-  noteStateCount: number
   label: string
+  /** The whole sentences of the summary that the card holds. It may be empty. */
   summary: string
   sourceKind: SourceKind
-  /** How many summary lines fit on the card at its size. */
-  summaryLines: number
   /** What the open revision did to this part, until it is marked seen. */
   revision?: RevisionKind | undefined
   /** The revision has just arrived: the card or its tab comes in. */
@@ -65,6 +58,8 @@ export interface CardData extends Record<string, unknown> {
 /** A part the open revision removed, drawn where it was. */
 export interface GhostData extends Record<string, unknown> {
   label: string
+  width: number
+  height: number
   arriving: boolean
 }
 export interface GroupData extends Record<string, unknown> {
@@ -313,6 +308,9 @@ export function assembleGraph(
   const cards = board.components.map((c) => {
     const rect = rects[c.id] ?? { x: 0, y: 0, width: 0, height: 0 }
     const marked = revision.parts.get(c.id)
+    // What the count of notes said on the card, in words for a screen reader.
+    const notes = noteCounts.get(c.id) ?? 0
+    const notesLabel = notes > 0 ? ` ${noteBadgeLabel(notes, noteStates.get(c.id)?.state ?? 'unsent', noteStates.get(c.id)?.count ?? notes)}.` : ''
     return stable(cache.nodes, {
       id: c.id,
       type: 'card',
@@ -330,13 +328,9 @@ export function assembleGraph(
         width: rect.width,
         height: rect.height,
         far,
-        noteCount: noteCounts.get(c.id) ?? 0,
-        noteState: noteStates.get(c.id)?.state ?? 'unsent',
-        noteStateCount: noteStates.get(c.id)?.count ?? noteCounts.get(c.id) ?? 0,
         label: c.label,
-        summary: c.summary,
+        summary: cardText(c.summary, rect.width, summaryRoom(c, rect)),
         sourceKind: c.source.kind,
-        summaryLines: summaryLinesFor(c, rect, noteCounts.get(c.id) ?? 0),
         ...(marked ? { revision: marked.kind, arriving: arriving.has(c.id) } : {}),
       },
       selected: c.id === selectedPart,
@@ -349,7 +343,7 @@ export function assembleGraph(
       ariaLabel: groupLabel.get(c.group ?? '') ? `${c.label}, in ${groupLabel.get(c.group ?? '')}` : c.label,
       // A revision marker comes first, so it is heard before the summary it may be about.
       domAttributes: {
-        'aria-description': `${marked ? `${marked.words} ` : ''}${c.summary}${connectionsLabel(counts.get(c.id))}`,
+        'aria-description': `${marked ? `${marked.words} ` : ''}${c.summary}${notesLabel}${connectionsLabel(counts.get(c.id))}`,
       } as NonNullable<Node['domAttributes']>,
     } satisfies Node<CardData>)
   })
@@ -364,7 +358,12 @@ export function assembleGraph(
           width: g.rect.width,
           height: g.rect.height,
           measured: { width: g.rect.width, height: g.rect.height },
-          data: { label: g.label, arriving: arriving.has(g.id) },
+          data: {
+            label: g.label,
+            width: g.rect.width,
+            height: g.rect.height,
+            arriving: arriving.has(g.id),
+          },
           selectable: false,
           draggable: false,
           focusable: false,

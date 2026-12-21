@@ -92,8 +92,8 @@ describe('a new revision keeps the map still', () => {
       for (const [id, r] of Object.entries(after)) if (id !== ADDED) expect(gap(added, r), `${ADDED} against ${id}`).toBeGreaterThanOrEqual(48)
       // The place the removed part had is left to its ghost.
       expect(gap(added, before[removed]!)).toBeGreaterThanOrEqual(48)
-      // Beside it, or one column step further along its row when the spot beside it is taken: a label's column gap, a card, and a gap.
-      expect(gap(added, after[anchor]!)).toBeLessThanOrEqual(432)
+      // Beside it, or one column step further along its row when the spot beside it is taken: a label's column gap, a card, and a gap. Cards are shorter now, so one more row of them (a row is 64 px high and a 64 px gap) can sit between the neighbor and the first free spot: 464 where it was 432.
+      expect(gap(added, after[anchor]!)).toBeLessThanOrEqual(464)
       const group = next.components.find((c) => c.id === ADDED)!.group
       const areas = groupAreas(next, after)
       const areasBefore = groupAreas(next, Object.fromEntries(Object.entries(after).filter(([id]) => id !== ADDED)))
