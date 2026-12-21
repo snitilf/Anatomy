@@ -1,6 +1,7 @@
 // Before Zod: the setting that keeps its parser compilation off must run first, wherever the bundler puts this file.
 import './jitless.ts'
 import { z } from 'zod'
+import { ID_PATTERN, LIMITS } from './limits.ts'
 
 /**
  * The board document, version 1.
@@ -16,31 +17,9 @@ import { z } from 'zod'
 export const BOARD_FORMAT = 'anatomy-board'
 export const SCHEMA_VERSION = 1
 
-export const LIMITS = {
-  fileBytes: 1_000_000,
-  components: 60,
-  relationships: 200,
-  groups: 12,
-  items: 100,
-  responses: 300,
-  scenarios: 20,
-  steps: 50,
-  highlights: 30,
-  references: 10,
-  listEntries: 20,
-  id: 64,
-  title: 120,
-  label: 60,
-  summary: 280,
-  shortText: 600,
-  markdown: 4000,
-  coordinate: 100_000,
-} as const
+export { LIMITS }
 
-const id = z
-  .string()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must use lowercase letters, digits, and single hyphens, for example "rule-check"')
-  .max(LIMITS.id)
+const id = z.string().regex(ID_PATTERN, 'must use lowercase letters, digits, and single hyphens, for example "rule-check"').max(LIMITS.id)
 
 const text = (max: number) => z.string().trim().min(1, 'must not be empty').max(max)
 

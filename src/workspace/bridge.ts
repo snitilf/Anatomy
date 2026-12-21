@@ -1,5 +1,5 @@
-import { z } from 'zod'
-import { boardId as boardIdSchema } from '../layer/model'
+import { isBoardId } from '../board/limits'
+import { readBridgePath, readChanged, readClaimed, readFailure, readListedCopy, readOpened, readStamp, readVersion, type Opened } from './answers'
 import { StorageError } from './db'
 import { normalPath } from './normalPath'
 import {
@@ -56,35 +56,10 @@ export function tokenInPage(html: string): string | undefined {
   return /<meta\s+name="anatomy-bridge"\s+content="([0-9a-f]{64})"\s*\/?>/.exec(html)?.[1]
 }
 
-/** `folder` names the folder that the path led to. A server of 0.2.0 does not tell it. */
-// oxlint-disable-next-line no-restricted-properties -- a server of a later version may answer with more, and the page reads only these fields
-const opened = z.object({ root: z.string(), name: z.string(), folder: z.string().optional(), path: z.string().optional() })
-type Opened = z.infer<typeof opened>
-// oxlint-disable-next-line no-restricted-properties -- a server of a later version may answer with more, and the page reads only these fields
-const stamped = z.object({ lastModified: z.number(), size: z.number() })
-/** Any refusal of the bridge. It reads only the code, so it keeps a refusal that tells more, such as the version of a changed file. */
-// oxlint-disable-next-line no-restricted-properties -- a refusal may carry more than its code, and only the code is read here
-const failure = z.object({ error: z.string() })
-const fileVersion = z
-  .string()
-  .regex(/^[0-9a-f]{64}$/)
-  .transform((text) => text as FileVersion)
-/** One entry of the list of safety copies. An entry of another shape is left out. */
-// oxlint-disable-next-line no-restricted-properties -- a server of a later version may tell more about a copy, and the page reads only these fields
-const listedCopy = z.object({
-  id: z.string().regex(/^[0-9a-f]{32}$/),
-  folder: z.string(),
-  here: z.boolean(),
-  savedAt: z.iso.datetime({ offset: true }).transform((text) => new Date(text)),
-  items: z.number().int().nonnegative(),
-})
 const COPY_ID = /^[0-9a-f]{32}$/
-/** The answer to a write or a removal of a file that is another version. */
-// oxlint-disable-next-line no-restricted-properties -- a server of a later version may answer with more, and the page reads only these fields
-const changed = z.object({ error: z.literal('changed'), version: z.union([fileVersion, z.literal('none').transform(() => null)]) })
 
 /** The version the server told, or undefined when it told none, as a server of 0.2.0 does. */
-const toldVersion = (res: Response): FileVersion | undefined => fileVersion.safeParse(res.headers.get(VERSION_HEADER)).data
+const toldVersion = (res: Response): FileVersion | undefined => readVersion(res.headers.get(VERSION_HEADER))
 /** The line of `layer.json` that the server told, or undefined when it told none, as a server before the lines does not. */
 const toldLine = (res: Response): string | undefined => /^[0-9a-f]{32}$/.exec(res.headers.get(LINE_HEADER) ?? '')?.[0]
 const ifVersionHeader = (version: FileVersion | null) => ({ [IF_VERSION_HEADER]: version ?? 'none' })
@@ -92,8 +67,7 @@ const ifVersionHeader = (version: FileVersion | null) => ({ [IF_VERSION_HEADER]:
 /** The error code of a refused request, or undefined when the answer is not one of the bridge's. */
 async function codeOf(res: Response): Promise<string | undefined> {
   try {
-    const parsed = failure.safeParse(await res.json())
-    return parsed.success ? parsed.data.error : undefined
+    return readFailure(await res.json())
   } catch {
     return undefined
   }
@@ -121,8 +95,8 @@ async function refusal(res: Response, message: string): Promise<StorageError> {
 /** The error for a refused write or removal. A file that is another version has an error of its own, with the version on disk. */
 async function writeRefusal(res: Response, file: FileName): Promise<StorageError | FileChangedError> {
   if (res.status !== 412) return refusal(res, WRITE_FAILED)
-  const parsed = changed.safeParse(await res.json().catch(() => undefined))
-  return parsed.success ? new FileChangedError(file, parsed.data.version) : new StorageError('folder', WRITE_FAILED)
+  const parsed = readChanged(await res.json().catch(() => undefined))
+  return parsed ? new FileChangedError(file, parsed.version) : new StorageError('folder', WRITE_FAILED)
 }
 
 /** What the page is told about the server: once when it stops, and once when it answers again. */
@@ -250,13 +224,13 @@ export function bridgeServer(
         answered()
         throw new StorageError('folder', message)
       }
-      const parsed = opened.safeParse(await res.json().catch(() => undefined))
-      if (!parsed.success) throw stopped()
-      if (folder !== undefined && parsed.data.folder !== undefined && parsed.data.folder !== folder) {
+      const parsed = readOpened(await res.json().catch(() => undefined))
+      if (!parsed) throw stopped()
+      if (folder !== undefined && parsed.folder !== undefined && parsed.folder !== folder) {
         answered()
         throw new StorageError('folder', message)
       }
-      return parsed.data
+      return parsed
     },
     async ping() {
       const headers = { [TOKEN_HEADER]: current }
@@ -314,7 +288,7 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
 
   const copies: SafetyCopies = {
     async list(board) {
-      if (!boardIdSchema.safeParse(board).success) return []
+      if (!isBoardId(board)) return []
       const res = await askCopies('copies', { board })
       // The server tells this when the folder does not hold the board any more.
       if (res.status === 404 && (await codeOf(res.clone())) === 'no-board') return []
@@ -323,12 +297,12 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
       const entries = typeof found === 'object' && found !== null && 'copies' in found ? found.copies : undefined
       if (!Array.isArray(entries)) return []
       return entries.flatMap((entry) => {
-        const parsed = listedCopy.safeParse(entry)
-        return parsed.success ? [parsed.data] : []
+        const parsed = readListedCopy(entry)
+        return parsed ? [parsed] : []
       })
     },
     async read(board, id) {
-      if (!boardIdSchema.safeParse(board).success || !COPY_ID.test(id)) return undefined
+      if (!isBoardId(board) || !COPY_ID.test(id)) return undefined
       const res = await askCopies('copy', { board, id })
       if (!res.ok) return undefined
       // A copy that says it is over the limit is not read at all.
@@ -353,9 +327,9 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
       const res = await send('stat', file, READ_FAILED)
       if (res.status === 404 && (await codeOf(res.clone())) === 'missing') return undefined
       if (!res.ok) throw await refusal(res, READ_FAILED)
-      const parsed = stamped.safeParse(await res.json())
-      if (!parsed.success) throw new StorageError('folder', READ_FAILED)
-      return parsed.data
+      const parsed = readStamp(await res.json())
+      if (!parsed) throw new StorageError('folder', READ_FAILED)
+      return parsed
     },
     async read(file) {
       // The size comes first, so a file over its limit is never fetched.
@@ -398,13 +372,7 @@ export function bridgeFolder(server: BridgeServer, path: string, first: Opened):
   }
 }
 
-/** What is kept to open the same folder after a reload: its path. */
-// oxlint-disable-next-line no-restricted-properties -- a page of another version may have stored more, and this one reads only the path
-const remembered = z.object({ bridgePath: z.string() })
-// oxlint-disable-next-line no-restricted-properties -- a page of another version may have stored more, and this one reads only the path
-const claimed = z.object({ path: z.string() })
-
-export const bridgePath = (value: unknown): string | undefined => remembered.safeParse(value).data?.bridgePath
+export const bridgePath = readBridgePath
 
 export interface BridgeAccess extends FolderAccess {
   open: OpenPath
@@ -432,9 +400,9 @@ export function bridgeFolderAccess(token: string, fetcher?: Fetch, events?: Brid
       // Any other refusal is a path that leads to no folder: a loop of links, a name that is too long, a NUL byte.
       return code === 'not-a-folder' || code === 'not-absolute' || code === 'denied' ? code : 'missing'
     }
-    const parsed = opened.safeParse(await res.json().catch(() => undefined))
+    const parsed = readOpened(await res.json().catch(() => undefined))
     // The server writes the path out (`~`, the separators at its end). A server that does not tell leaves the path as given, trimmed here.
-    return parsed.success ? bridgeFolder(server, parsed.data.path ?? normalPath(path), parsed.data) : 'stopped'
+    return parsed ? bridgeFolder(server, parsed.path ?? normalPath(path), parsed) : 'stopped'
   }
 
   return {
@@ -442,7 +410,7 @@ export function bridgeFolderAccess(token: string, fetcher?: Fetch, events?: Brid
     ping: server.ping,
     async claim(ticket) {
       const res = await send('ticket', { ticket })
-      return res.ok ? claimed.safeParse(await res.json().catch(() => undefined)).data?.path : undefined
+      return res.ok ? readClaimed(await res.json().catch(() => undefined)) : undefined
     },
     async remember(folder) {
       await withStore((store) => store.setFolder(folder && { bridgePath: folder.path }))

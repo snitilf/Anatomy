@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import { BOARD_FORMAT, ITEM_KINDS, LIMITS, SCHEMA_VERSION, board as boardSchema, type Board } from './schema.ts'
+import { boardTooLargeMessage } from './limits.ts'
 import { withoutRetiredFields } from './retiredFields.ts'
 import { keysOf, schemaAt } from './shape.ts'
 import { freeId, nearest, slugify } from './suggest.ts'
@@ -455,13 +456,4 @@ function limit(shown: BoardProblem[], total: number): ParseResult {
   const omitted = total - shown.length
   if (omitted <= 0) return { ok: false, errors: shown }
   return { ok: false, errors: [...shown, { path: '', code: 'more-problems', message: `${omitted} more problems are not shown.` }], omitted }
-}
-
-/** What the app says about a board file over the size limit. Needs only the size, so a caller can say it before reading the file. */
-export function boardTooLargeMessage(bytes: number): string {
-  return `The file is ${formatBytes(bytes)}. The limit is ${formatBytes(LIMITS.fileBytes)}.`
-}
-
-function formatBytes(bytes: number): string {
-  return `${bytes.toLocaleString('en-US')} bytes`
 }
