@@ -296,9 +296,19 @@ test.describe('a group is dragged by its name', () => {
     const me = before.find((b) => b.id === spot.id)!
     const other = before.find((b) => b.id !== spot.id && b.left > 40 && b.top > 80 && b.bottom < 760)!
     await slowDrag(page, spot, { x: other.left + 30 + (spot.x - me.left), y: other.top + 20 + (spot.y - me.top) })
+    // The class `pushed` lives for a fraction of a second, so a poll can fall between its being set and removed. Watch the
+    // card from the page, from before the drop, and ask afterwards whether it ever had the class.
+    await page.evaluate((id) => {
+      const node = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!
+      const seen = { pushed: node.classList.contains('pushed') }
+      ;(window as unknown as { __pushed: typeof seen }).__pushed = seen
+      new MutationObserver(() => {
+        if (node.classList.contains('pushed')) seen.pushed = true
+      }).observe(node, { attributes: true, attributeFilter: ['class'] })
+    }, spot.id)
     await page.mouse.up()
     await nextFrame(page)
-    await expect(page.locator(`.react-flow__node-card[data-id="${spot.id}"]`)).toHaveClass(/pushed/)
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __pushed: { pushed: boolean } }).__pushed.pushed), 'the card glided').toBe(true)
     await settleMap(page)
     expect(overlaps(await cardBoxes(page))).toEqual([])
     expect(overlaps(await areaBoxes(page))).toEqual([])
