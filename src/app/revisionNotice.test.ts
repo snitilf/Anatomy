@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadBoardCode } from './boardCode'
 import type { Board } from '../board/schema'
 import { clone, refundBoard } from '../layer/testBoards'
 import { roundCounts, roundLine } from '../layer/round'
@@ -15,6 +16,11 @@ function next(board: Board, edit: (b: Board) => void = (b) => void (b.components
   edit(b)
   return b
 }
+
+// The state works on an open board with the code of the board, which the app loads before a board opens.
+beforeAll(async () => {
+  await loadBoardCode()
+})
 
 describe('the notice for a new revision', () => {
   it('shows for a revision that brings answers and changes, and says them in the words of the round', () => {

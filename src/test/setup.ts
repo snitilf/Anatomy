@@ -1,6 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
+import { loadBoardCode } from '../app/boardCode'
+
+// The code of an open board loads once for the whole file, so a test opens a board in one step. The tests of a start with no code loaded
+// yet are in `boardCode.test.tsx`, which loads its own copy of the module.
+await loadBoardCode()
 
 // findBy and waitFor give up after one second by default, which a busy machine can exceed without anything being wrong.
 configure({ asyncUtilTimeout: 5000 })

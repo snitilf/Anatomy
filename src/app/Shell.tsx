@@ -27,7 +27,7 @@ import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { lastInputWasKeyboard } from './inputMode'
 import { ChunkBoundary } from './ChunkBoundary'
-import { commandMenuScript, onDemand, preloadWhenIdle, shortcutsScript, useOnDemand } from './onDemand'
+import { canvasScript, commandMenuScript, preloadWhenIdle, shortcutsScript, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
 import { RevisionBanner } from './RevisionBanner'
@@ -41,12 +41,6 @@ import { useMid } from './useMid'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { showView } from './viewActions'
 import { useWorkspace } from './workspaceContext'
-
-/**
- * The map view, React Flow, and the whiteboard tools. The start screen needs none of them, so they load when a board opens.
- * It is not a `lazy` component, so that the first card shows as soon as the script is there (see `onDemand`).
- */
-const canvasScript = onDemand<object>(() => import('../canvas/Canvas').then((m) => m.Canvas))
 
 /** Stands where the map would be when its script cannot load, for example because the local server stopped. */
 function MapFailed() {

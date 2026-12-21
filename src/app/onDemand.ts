@@ -66,6 +66,12 @@ export function useOnDemand<T extends object>(script: OnDemand<T>, wanted: boole
   return ready
 }
 
+/**
+ * The map view, React Flow, and the whiteboard tools. The start screen needs none of them, so they load when a board opens.
+ * It is not a `lazy` component, so that the first card shows as soon as the script is there (see `onDemand`).
+ */
+export const canvasScript = onDemand<object>(() => import('../canvas/Canvas').then((m) => m.Canvas))
+
 /** The command menu and the search library under it. */
 export const commandMenuScript = onDemand<object>(() => import('../commands/CommandMenu').then((m) => m.CommandMenu))
 
