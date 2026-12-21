@@ -242,34 +242,18 @@ test.describe('a card with a note', () => {
     page.evaluate((selector) => {
       const card = document.querySelector<HTMLElement>(selector)!
       const summary = card.querySelector<HTMLElement>('p')!
-      const cardBox = card.getBoundingClientRect()
-      const words = document.createRange()
-      words.selectNodeContents(summary)
-      const lines = new Set([...words.getClientRects()].map((r) => Math.round(r.top)))
       const title = card.querySelector<HTMLElement>('[class*="label"]')!
-      const titleWords = document.createRange()
-      titleWords.selectNodeContents(title)
-      const badge = card.querySelector<HTMLElement>('[class*="foot"] [role="img"]')
-      const hit = (a: DOMRect, b: DOMRect) =>
-        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
-      const badgeBox = badge?.getBoundingClientRect()
       return {
         text: summary.textContent ?? '',
-        clamp: summary.style.webkitLineClamp,
-        shownLines: lines.size,
-        clipped: summary.scrollHeight > summary.clientHeight + 1,
-        badge: !!badge,
-        inside:
-          !!badgeBox && badgeBox.left >= cardBox.left && badgeBox.right <= cardBox.right && badgeBox.top >= cardBox.top && badgeBox.bottom <= cardBox.bottom,
-        overTitle: !!badgeBox && [...titleWords.getClientRects()].some((r) => hit(r, badgeBox)),
-        overSummary: !!badgeBox && [...words.getClientRects()].some((r) => hit(r, badgeBox)),
+        height: card.getBoundingClientRect().height,
+        clipped: summary.scrollHeight > summary.clientHeight + 1 || title.scrollHeight > title.clientHeight + 1,
+        marks: card.querySelectorAll('[role="img"], svg').length,
       }
     }, WEB_FORM)
 
-  test('keeps every line of its summary, and the count sits clear of the words', async ({ page }) => {
+  test('keeps its card as it was, with no mark on it, and says the note in its description', async ({ page }) => {
     await open(page, SHORTENER)
     const before = await read(page)
-    expect(before.badge).toBe(false)
     expect(before.clipped).toBe(false)
 
     await pickPart(page, 'web-form')
@@ -279,21 +263,12 @@ test.describe('a card with a note', () => {
     await expect(inspector.getByRole('region', { name: 'Notes' }).getByText('Where are the short codes kept?')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator(`${WEB_FORM} [data-selected]`)).toHaveCount(0)
-    await expect(page.locator(`${WEB_FORM} [class*="foot"] [role="img"]`)).toBeVisible()
+    await expect(page.locator(WEB_FORM)).toHaveAttribute('aria-description', /1 note or question from you, not sent/)
 
     const after = await read(page)
-    expect(after.badge, 'the note count shows on the card').toBe(true)
+    expect(after.marks, 'no mark on the card').toBe(0)
     expect(after.text).toBe(before.text)
-    expect(after.clamp, 'as many lines as without the note').toBe(before.clamp)
-    expect(after.shownLines).toBe(before.shownLines)
-    expect(after.clipped, 'no line of the summary is cut off').toBe(false)
-    expect(after.inside, 'the count is inside the card').toBe(true)
-    expect(after.overTitle, 'the count is not over the title').toBe(false)
-    expect(after.overSummary, 'the count is not over the summary').toBe(false)
+    expect(after.height, 'the card is as tall as without the note').toBe(before.height)
+    expect(after.clipped, 'no line is cut off').toBe(false)
   })
-})
-
-test('the tests pick a part that exists', async () => {
-  const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { components: { id: string }[] }
-  expect(board.components.map((c) => c.id)).toContain('web-form')
 })

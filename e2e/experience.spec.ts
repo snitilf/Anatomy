@@ -19,7 +19,7 @@ test('a board with many parts opens fitted whole, and Fit keeps showing the whol
   await expect.poll(() => zoomOrZero(page)).toBeCloseTo(opened, 2)
 })
 
-test('a small board is framed larger than before, and cards hold a title, three summary lines, and the badge row', async ({ page }) => {
+test('a small board is framed larger than before, and cards hold a name and whole sentences, cut nowhere', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
   expect(await zoomOrZero(page)).toBeGreaterThan(0.6)

@@ -1,0 +1,45 @@
+{
+  "format": "anatomy-board",
+  "schemaVersion": 1,
+  "id": "one-part",
+  "revision": 1,
+  "title": "one-part: a board of 1 part",
+  "goal": "Understand how a planned local tool turns a sample refund request into an approved, simulated payout, and why each safeguard is needed.",
+  "scope": {
+    "includes": [
+      "The planned journey from a refund request and policy to a simulated payout",
+      "The safeguards listed in the refund scope document"
+    ],
+    "excludes": [
+      "Any running code: none exists yet, so this board describes intentions, not verified behavior",
+      "Real payouts, real customer data, login, scheduling, and deployment"
+    ]
+  },
+  "components": [
+    {
+      "id": "refund-request",
+      "label": "Refund request",
+      "summary": "A sample $100 refund request and the policy that the user enters.",
+      "explanation": "Everything starts here. The request is a **sample**, and the policy comes from the user, not from built-in rules.",
+      "inputs": [
+        "Request details typed or loaded by the user",
+        "Refund policy typed by the user"
+      ],
+      "outputs": [
+        "Request and policy for the policy check"
+      ],
+      "source": {
+        "kind": "documented-intent",
+        "references": [
+          {
+            "label": "Refund scope",
+            "path": "docs/refund-scope.md"
+          }
+        ]
+      }
+    }
+  ],
+  "relationships": [],
+  "items": [],
+  "scenarios": []
+}
