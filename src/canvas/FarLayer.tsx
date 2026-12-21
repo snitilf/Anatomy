@@ -265,6 +265,8 @@ export const FarLayer = memo(function FarLayer({
                 onClick={() => onPick(g.id)}
               >
                 <span className={styles.text}>{g.label}</span>
+                {/* A space keeps the visible words in the accessible name; the flex row draws no gap for it. */}
+                {naming === 'count' && ' '}
                 {naming === 'count' && <span className={styles.number}>{partsOf(g.count)}</span>}
               </button>
             </div>
@@ -275,7 +277,8 @@ export const FarLayer = memo(function FarLayer({
           const on = selected === b.id || undefined
           const say = said.get(b.id)
           const hint = b.count === 1 ? 'Open it.' : 'Show them.'
-          const label = `${say?.spoken ?? ''}. ${hint}`
+          // A label that shows words starts with them, so the name the button says holds what the eye reads.
+          const label = `${at && say?.label ? `${say.label}: ` : ''}${say?.spoken ?? ''}. ${hint}`
           const head = b.arrow
           return (
             <div key={b.id} className={styles.unit} data-unit={b.id} data-on={on}>
