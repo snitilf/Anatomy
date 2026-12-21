@@ -1,25 +1,9 @@
 /// <reference lib="dom" />
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { open, settleMap } from './helpers.ts'
+import { DESKTOP_SIZES as sizes, MAP_BOARDS as boards, open, settleMap, toFar } from './helpers.ts'
 
-/** A board that is not valid opens on its problems and not on a map. */
-const NOT_A_MAP = ['many-errors.board.json']
-
-const boards = [
-  ...readdirSync('src/examples')
-    .filter((f) => f.endsWith('.board.json'))
-    .map((f) => `src/examples/${f}`),
-  ...readdirSync('e2e/fixtures')
-    .filter((f) => f.endsWith('.board.json') && !NOT_A_MAP.includes(f))
-    .map((f) => `e2e/fixtures/${f}`),
-]
-
-const sizes = [
-  { width: 1440, height: 900 },
-  { width: 1211, height: 800 },
-]
 /** A small window puts every board that fits there in the far view. */
 const SMALL = { width: 640, height: 480 }
 
@@ -64,18 +48,6 @@ function read(file: string) {
 /** A count or a bare number is never a label. */
 const COUNT = /\b\d+ (links?|connections?)\b|^\s*\d+\s*$/
 
-/** Zooms out until the map is in the far view. Returns false when the camera stops first: a small board has no far view in a big window. */
-const zoomOutToFar = async (page: Page) => {
-  const map = page.locator('[data-detail]')
-  const out = page.getByRole('button', { name: 'Zoom out' })
-  for (let i = 0; i < 12 && (await map.getAttribute('data-detail')) !== 'far' && (await out.isEnabled()); i++) {
-    await out.click()
-    await settleMap(page)
-  }
-  await settleMap(page)
-  return (await map.getAttribute('data-detail')) === 'far'
-}
-
 /** Boards that are always large enough to have a far view at the sizes of this spec. */
 const HAS_FAR = ['e2e/fixtures/sixty-parts.board.json']
 
@@ -119,7 +91,7 @@ for (const file of boards) {
 
       test('far: a bundle is dashed when all it holds is planned, and its words follow the rule', async ({ page }) => {
         await open(page, file)
-        const far = await zoomOutToFar(page)
+        const far = await toFar(page)
         if (HAS_FAR.includes(file)) expect(far, 'the far view of a large board').toBe(true)
         if (!far) return
         const bundles = await page.evaluate(() =>

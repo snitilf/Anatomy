@@ -1,25 +1,7 @@
 /// <reference lib="dom" />
-import { readdirSync } from 'node:fs'
 import { expect, test } from './test.ts'
-import { open, settleMap } from './helpers.ts'
+import { DESKTOP_SIZES as sizes, MAP_BOARDS as boards, open, settleMap } from './helpers.ts'
 import type { Page } from '@playwright/test'
-
-/** A board that is not valid opens on its problems and not on a map. */
-const NOT_A_MAP = ['many-errors.board.json']
-
-const boards = [
-  ...readdirSync('src/examples')
-    .filter((f) => f.endsWith('.board.json'))
-    .map((f) => `src/examples/${f}`),
-  ...readdirSync('e2e/fixtures')
-    .filter((f) => f.endsWith('.board.json') && !NOT_A_MAP.includes(f))
-    .map((f) => `e2e/fixtures/${f}`),
-]
-
-const sizes = [
-  { width: 1440, height: 900 },
-  { width: 1211, height: 800 },
-]
 
 /**
  * One grid step and the padding of a card, and one line of the sentence: the most room that may be left under its text.
