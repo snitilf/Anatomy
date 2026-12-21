@@ -62,7 +62,7 @@ const MODULES: Record<Folder, Module> = {
   '.': {
     owns: 'The entry: `main.tsx` starts the app, `App.tsx` picks the folder access, and `index.css` loads the tokens.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'styles', 'util', 'workspace'],
+    folders: ['app', 'styles', 'util', 'workspace'],
     packages: ['@fontsource-variable/inter', 'react', 'react-dom'],
   },
   board: {
@@ -170,6 +170,7 @@ const MODULES: Record<Folder, Module> = {
       'inspector',
       'layer',
       'layout',
+      'notes',
       'overview',
       'scenarios',
       'status',
@@ -183,8 +184,8 @@ const MODULES: Record<Folder, Module> = {
   commands: {
     owns: 'The one list of commands, their keys, the command menu, and the single key listener.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'inspector', 'layer', 'notes', 'overview', 'whiteboard'],
-    packages: ['cmdk', 'lucide-react', 'react', 'sonner'],
+    folders: ['app', 'board', 'canvas', 'inspector', 'notes', 'overview', 'whiteboard'],
+    packages: ['cmdk', 'lucide-react', 'react'],
   },
   canvas: {
     owns: 'The React Flow map: cards, group areas, connections, user links, and the camera.',
@@ -202,7 +203,7 @@ const MODULES: Record<Folder, Module> = {
     owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the Review tab.",
     pure: false,
     folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'layer', 'notes', 'overview', 'scenarios', 'status', 'text', 'util'],
-    packages: ['@base-ui/react', 'clsx', 'cmdk', 'lucide-react', 'react', 'sonner', 'zustand'],
+    packages: ['@base-ui/react', 'clsx', 'cmdk', 'lucide-react', 'react', 'zustand'],
   },
   overview: {
     owns: 'The Overview page.',
@@ -220,7 +221,7 @@ const MODULES: Record<Folder, Module> = {
     owns: 'Note targets in words, and the undo toast.',
     pure: false,
     folders: ['app', 'board', 'layer', 'util'],
-    packages: ['sonner'],
+    packages: [],
   },
   test: {
     owns: 'Helpers for the unit tests. Only test code imports it.',

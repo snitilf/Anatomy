@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { toast } from 'sonner'
+import { toast } from '../app/toast'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
 import { initialState } from '../app/state'
 import { createUi } from '../app/ui'
@@ -15,7 +15,7 @@ import type { CommandContext } from './types'
 import { stubMatchMedia } from '../test/matchMedia'
 import { MID } from '../app/useMid'
 
-vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }) }))
+vi.mock('../app/toast', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }) }))
 
 const realMatchMedia = window.matchMedia
 const parsed = parseBoard(refundRaw)

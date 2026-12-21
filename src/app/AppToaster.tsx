@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'react'
-import { Toaster } from 'sonner'
+import { useEffect, type CSSProperties } from 'react'
+import { toast as sonnerToast, Toaster } from 'sonner'
+import { toasterMounted } from './toast'
 
 /**
  * How far up from the bottom of the window a toast sits. The map sets `--toast-base`: right above its bottom controls, in the
@@ -21,6 +22,8 @@ const LOOK = {
  * Sonner takes the dark look of the app and skips its motion when the system asks for less.
  */
 export function AppToaster({ id }: { id?: string }) {
+  // The toasts that waited for this toaster show now (`toast`).
+  useEffect(() => toasterMounted(sonnerToast, id), [id])
   // A toaster in a dialog sits at a fixed height, since the map behind the dialog does not set where it goes.
   const offset = { bottom: id ? '72px' : FLOOR }
   return (

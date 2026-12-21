@@ -1,4 +1,5 @@
-import { toast, type ExternalToast } from 'sonner'
+import type { ExternalToast } from 'sonner'
+import { toast } from './toast'
 import { keepScript } from '../cli/script'
 import type { WorkspaceApi } from './workspaceContext'
 

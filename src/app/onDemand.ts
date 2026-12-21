@@ -83,19 +83,3 @@ export const shortcutsScript = onDemand<ShortcutsDialogProps>(() => import('./Sh
 
 /** The Settings menu and the menu library under it. A plain button stands in for it until it loads (`SettingsButton`). */
 export const settingsMenuScript = onDemand<SettingsMenuProps>(() => import('./SettingsMenu').then((m) => m.SettingsMenu))
-
-/** Fetches the scripts once the page is idle, so the first Cmd+K, picker, shortcut sheet, or Settings menu shows its content in the same frame. */
-export function preloadWhenIdle(): () => void {
-  const load = () => {
-    void commandMenuScript.load()
-    void pickerListScript.load()
-    void shortcutsScript.load()
-    void settingsMenuScript.load()
-  }
-  if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(load)
-    return () => window.cancelIdleCallback(id)
-  }
-  const id = window.setTimeout(load, 2000)
-  return () => window.clearTimeout(id)
-}

@@ -40,20 +40,14 @@ import {
 } from 'lucide-react'
 import { EXAMPLES, openExample } from '../app/examples'
 import { copyText } from '../app/clipboard'
-import { trailOf } from '../app/crumbs'
-import { frameBundle } from '../canvas/bundleFrame'
 import { showView } from '../app/viewActions'
 import { OVERVIEW_VIEWS } from '../overview/lists'
-import { draftScope, readDrafts } from '../app/drafts'
-import { anythingToReview, hasChanges, pendingAnswers } from '../layer/round'
-import { stepAnswer } from '../notes/review'
-import { laidOutApart, tidyLayout } from '../layer/places'
 import { stepBack, stepForward } from '../app/history'
-import { toast } from 'sonner'
+import { toast } from '../app/toast'
 import { canRetrySave, storageProblem } from '../app/workspaceContext'
-import { currentTrail, rememberStep, walkStep, type Walk } from './walk'
-import { type Deleted, deletedMessage } from '../notes/deletedName'
-import { approveRound, deletedToast } from '../notes/undoToast'
+import type { Walk } from './walk'
+import type { Deleted } from '../notes/deletedName'
+import { boardCode } from '../app/boardCode'
 import { enterDrawer, leaveDrawer } from '../app/drawerFocus'
 import { dockedOpen, sidebarShown } from '../app/ui'
 import { onMid } from '../app/useMid'
@@ -62,7 +56,7 @@ import type { Command, CommandContext } from './types'
 
 const hasBoard = (c: CommandContext) => c.state.board !== undefined
 /** A part or a line is selected, so it has a name and a place on the map. */
-const onTrail = (c: CommandContext) => c.state.board !== undefined && trailOf(c.state.board, c.state.selection) !== undefined
+const onTrail = (c: CommandContext) => c.state.board !== undefined && boardCode().trailOf(c.state.board, c.state.selection) !== undefined
 const playing = (c: CommandContext) => c.state.walkthrough !== undefined
 /** The map is the view in front: the Overview page covers it and takes its own keys. */
 const onMap = (c: CommandContext) => c.ui.view === 'map'
@@ -90,7 +84,7 @@ const selectionBox = (c: CommandContext) => {
 const focusedPart = () => !!document.activeElement?.closest('.react-flow__node-card')
 
 /** The answers that wait for a decision, or nothing when the layer has none. */
-const pendingOf = (c: CommandContext) => (c.state.layer ? pendingAnswers(c.state.layer) : [])
+const pendingOf = (c: CommandContext) => (c.state.layer ? boardCode().pendingAnswers(c.state.layer) : [])
 
 /** The row of a pending answer's card in the Review tab, when it is mounted. */
 export const reviewRow = (id: string) => document.querySelector<HTMLElement>(`[data-review-item="${CSS.escape(id)}"]`)
@@ -122,8 +116,10 @@ export function frontReviewCard(c: CommandContext, id: string) {
 
 /** Steps through the answers that wait in the Review tab, from the card that holds the keyboard focus. */
 function stepReview(c: CommandContext, move: 1 | -1) {
-  const entry = stepAnswer(
-    pendingOf(c),
+  const pending = pendingOf(c)
+  if (pending.length === 0) return
+  const entry = boardCode().stepAnswer(
+    pending,
     document.activeElement?.closest('li')?.querySelector('[data-review-item]')?.getAttribute('data-review-item') ?? undefined,
     move,
   )
@@ -134,7 +130,7 @@ function stepReview(c: CommandContext, move: 1 | -1) {
 function step(c: CommandContext, direction: 'undo' | 'redo') {
   const { board, layer, history } = c.state
   const to = layer ? (direction === 'undo' ? stepBack(history, layer) : stepForward(history, layer))?.layer : undefined
-  if (board && layer && to && laidOutApart(board, layer, to)) c.camera?.fitAfterLayout()
+  if (board && layer && to && boardCode().laidOutApart(board, layer, to)) c.camera?.fitAfterLayout()
   c.dispatch({ type: direction })
 }
 
@@ -148,9 +144,11 @@ const walk = (move: Walk, id: string, label: string, icon: Command['icon'], key:
   keywords: ['walk', 'follow', ...keywords],
   visible: (c) => onMap(c) && !playing(c) && onTrail(c),
   // The key is always taken while a part or line is selected, so a step with nowhere to go never reaches the browser (Alt+arrow is Back and Forward on Windows and Linux). It does nothing, in silence.
-  available: (c) => !!c.state.board && walkStep(c.state.board, c.state.selection, currentTrail(), move) !== undefined,
+  available: (c) => !!c.state.board && boardCode().walkStep(c.state.board, c.state.selection, boardCode().currentTrail(), move) !== undefined,
   run: (c) => {
-    const step = c.state.board && walkStep(c.state.board, c.state.selection, currentTrail(), move)
+    if (!c.state.board) return
+    const { walkStep, currentTrail, rememberStep } = boardCode()
+    const step = walkStep(c.state.board, c.state.selection, currentTrail(), move)
     if (!step) return
     rememberStep(step)
     c.dispatch({ type: 'select', selection: step.selection })
@@ -267,6 +265,7 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => {
       const { board, layer } = c.state
       if (!board || !layer) return
+      const { tidyLayout, deletedToast } = boardCode()
       if (tidyLayout(layer, board) === layer) {
         toast('The layout is already tidy')
         return
@@ -283,8 +282,8 @@ export const COMMANDS: readonly Command[] = [
     label: 'Approve changes',
     icon: CheckCheck,
     keywords: ['revision', 'changes', 'markers', 'seen', 'mark'],
-    visible: (c) => hasChanges(c.state.changes),
-    run: (c) => c.store && approveRound(c.dispatch, c.store),
+    visible: (c) => hasBoard(c) && boardCode().hasChanges(c.state.changes),
+    run: (c) => c.store && boardCode().approveRound(c.dispatch, c.store),
   },
   {
     id: 'copy.prompt',
@@ -395,9 +394,11 @@ export const COMMANDS: readonly Command[] = [
     group: 'Go to',
     label: 'Go to Review',
     icon: Inbox,
-    visible: (c) =>
-      anythingToReview(c.state.board, c.state.layer, c.state.changes) ||
-      (c.state.board !== undefined && readDrafts(draftScope(c.state.place, c.state.board.id)).length > 0),
+    visible: (c) => {
+      if (!c.state.board) return false
+      const { anythingToReview, draftScope, readDrafts } = boardCode()
+      return anythingToReview(c.state.board, c.state.layer, c.state.changes) || readDrafts(draftScope(c.state.place, c.state.board.id)).length > 0
+    },
     run: (c) => {
       showView(c.uiApi, c.state.board?.id, 'map')
       c.uiApi.setSidebarOpen(true)
@@ -479,7 +480,7 @@ export const COMMANDS: readonly Command[] = [
     keywords: ['label', 'title'],
     visible: (c) => onMap(c) && !playing(c) && onTrail(c),
     run: (c) => {
-      const name = c.state.board && trailOf(c.state.board, c.state.selection)?.last.label
+      const name = c.state.board && boardCode().trailOf(c.state.board, c.state.selection)?.last.label
       if (name === undefined) return
       void copyText(name).then((ok) => (ok ? toast('Name copied') : toast.error('Could not copy the name')))
     },
@@ -513,6 +514,7 @@ export const COMMANDS: readonly Command[] = [
       const deleted = markDeleted(c, s.id)
       if (!deleted) return
       c.dispatch({ type: 'markDeleted', id: s.id })
+      const { deletedToast, deletedMessage } = boardCode()
       deletedToast(deletedMessage(deleted), c.dispatch)
     },
   },
@@ -585,7 +587,7 @@ export const COMMANDS: readonly Command[] = [
     visible: (c) => onMap(c) && !playing(c) && selected(c)?.type === 'bundle',
     run: (c) => {
       const s = selected(c)
-      if (c.camera && c.state.board && s?.type === 'bundle') frameBundle(c.camera, c.state.board, s.a, s.b)
+      if (c.camera && c.state.board && s?.type === 'bundle') boardCode().frameBundle(c.camera, c.state.board, s.a, s.b)
     },
   },
   {

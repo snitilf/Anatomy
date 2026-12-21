@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { CircleHelp } from 'lucide-react'
 import { createElement } from 'react'
-import { toast } from 'sonner'
+import { toast } from '../app/toast'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
 import { useAppDispatch, useAppStore } from '../app/store'

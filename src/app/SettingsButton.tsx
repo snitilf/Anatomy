@@ -1,14 +1,14 @@
 import { clsx } from 'clsx'
 import { Settings2 } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
-import { toast } from 'sonner'
+import { toast } from './toast'
 import buttons from './buttons.module.css'
 import { settingsMenuScript } from './onDemand'
 import { Tip } from './Tip'
 
 /**
  * The Settings button of the top bar. The menu and the menu library under it are about 40 KB, so they have a script of
- * their own that loads once the page is idle (`preloadWhenIdle`). Until then a plain button that looks the same stands
+ * their own that loads once the page is idle (`main.tsx`). Until then a plain button that looks the same stands
  * in, and a press on it opens the menu as soon as the script is there. The real menu takes over only while the pointer
  * and the focus are elsewhere, so a tooltip that shows or a focused button never changes under the user.
  */

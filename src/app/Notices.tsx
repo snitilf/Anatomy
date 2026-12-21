@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { CircleAlert, Copy, Info } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from './toast'
 import { useShallow } from 'zustand/react/shallow'
 import { copyText } from './clipboard'
 import { focusInstead } from './drawerFocus'

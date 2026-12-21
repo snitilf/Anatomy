@@ -37,12 +37,13 @@ export default defineConfig({
   // localhost origin, and the bridge must never send an `Access-Control-*` header (see scripts/release/bridge.mjs).
   server: { host: '127.0.0.1', strictPort: true, cors: false },
   preview: { host: '127.0.0.1', strictPort: true, cors: false },
-  // The first script and the shared script beside it hold React, Base UI, Zod, and the layout and routing code.
-  // The map view with React Flow, the Overview page, the example boards, the how-to dialog, the text of
+  // The first script holds React, Base UI, and the start screen with the shell around it.
+  // The board code (the board and layer rules, Zod, the sidebar, and the board half of the top bar), the layout and routing code,
+  // the toast library, the map view with React Flow, the Overview page, the example boards, the how-to dialog, the text of
   // the files written into `.anatomy/`, and the command line tool load on their own scripts.
   // `scripts/firstLoad.test.ts` holds the same line in bytes.
   // The license of every bundled package, the font included, ships beside the build, because each one asks for its notice.
-  build: { chunkSizeWarningLimit: 980, license: { fileName: 'THIRD-PARTY-NOTICES.md' } },
+  build: { chunkSizeWarningLimit: 448, license: { fileName: 'THIRD-PARTY-NOTICES.md' } },
   test: {
     exclude: [...configDefaults.exclude, 'e2e/**'],
     // Tests that solve a sixty part board or drive the whole app are CPU bound. A busy machine must not fail them on the default 5 seconds.
