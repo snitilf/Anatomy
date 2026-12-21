@@ -4,7 +4,7 @@ import { Joined } from './bits'
 
 const names = (n: number) => Array.from({ length: n }, (_, i) => `name ${i + 1}`)
 const show = (items: string[], limit?: number) =>
-  render(<Joined items={items} keyOf={(s) => s} render={(s) => <button type="button">{s}</button>} {...(limit === undefined ? {} : { limit })} />)
+  render(<Joined items={items} render={(s) => <button type="button">{s}</button>} {...(limit === undefined ? {} : { limit })} />)
 
 describe('names joined in a sentence', () => {
   it('keeps each separator in the no-wrap span of the name before it, so a line never starts with one', () => {

@@ -72,7 +72,6 @@ export function AgentAnswer({
                 Changed:{' '}
                 <Joined
                   items={answer.changed}
-                  keyOf={(id) => id}
                   render={(id) => <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />}
                 />
               </span>

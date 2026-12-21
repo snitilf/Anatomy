@@ -128,17 +128,7 @@ export function SubHead({ children, count }: { children: ReactNode; count?: numb
  * only break after a separator, never before one, and a name that is long by itself still wraps inside its own span.
  * With `limit`, a longer list shows that many and a button for the rest.
  */
-export function Joined<T>({
-  items,
-  keyOf,
-  render,
-  limit = Infinity,
-}: {
-  items: readonly T[]
-  keyOf: (item: T) => string
-  render: (item: T) => ReactNode
-  limit?: number
-}) {
+export function Joined<T>({ items, render, limit = Infinity }: { items: readonly T[]; render: (item: T) => ReactNode; limit?: number }) {
   const [open, setOpen] = useState(false)
   const cut = items.length > limit + 1
   const clamped = cut && !open
@@ -151,7 +141,7 @@ export function Joined<T>({
           // The space after a separator stays outside the no-wrap span: it is the one place a line may break.
           const sep = last ? '' : i === shown.length - 2 && !clamped ? ' and' : ','
           return (
-            <Fragment key={keyOf(item)}>
+            <Fragment key={i}>
               <span className={styles.joined}>
                 <span className={styles.joinedItem}>{render(item)}</span>
                 {sep}

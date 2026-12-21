@@ -39,10 +39,10 @@ export function ReviewButton() {
       <MessageSquare size={14} strokeWidth={1.5} aria-hidden="true" />
       Review
       {total > 0 && (
-        <>
+        <span>
           {' '}
-          <span>{total}</span> <span className="sr-only">({line})</span>
-        </>
+          {total} <span className="sr-only">({line})</span>
+        </span>
       )}
     </button>
   )

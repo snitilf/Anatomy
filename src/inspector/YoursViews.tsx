@@ -156,7 +156,7 @@ function RefName({ target }: { target: Ref | MissingRef }) {
 const NAMES_SHOWN = 4
 
 function RefNames({ refs }: { refs: readonly Ref[] }) {
-  return <Joined items={refs} keyOf={(ref) => ref.id} render={(ref) => <RefName target={ref} />} limit={NAMES_SHOWN} />
+  return <Joined items={refs} render={(ref) => <RefName target={ref} />} limit={NAMES_SHOWN} />
 }
 
 /** Something drawn on the whiteboard, and what the agent will be told about it. */
