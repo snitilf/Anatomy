@@ -1,6 +1,6 @@
 # 0019. There is one theme, and it is dark
 
-Status: accepted. Amends 0007 and 0014.
+Status: accepted. Amends 0007 and 0014. Amended by 0022.
 
 ## Context
 
