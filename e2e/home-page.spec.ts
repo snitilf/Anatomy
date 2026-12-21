@@ -217,6 +217,9 @@ test('thirty maps stand on one wall, newest first, and the Open menu keeps its f
   await page.setViewportSize({ width: 2200, height: 1200 })
   await expect.poll(() => widthOf(main(page).locator('[data-card]').locator('..').first())).toBe(1600)
   await fitsEverySize(page)
+  // The Open menu stands on a board, so one of the maps is opened first.
+  await card(page, 'project-30').click()
+  await expect(page.locator('.react-flow__node-card').first()).toBeVisible()
   await page.locator('[data-board-menu]').click()
   await expect(page.getByRole('dialog', { name: 'Open' }).getByRole('button', { name: /^Open project-/ })).toHaveCount(5)
 })
