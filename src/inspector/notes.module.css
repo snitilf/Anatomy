@@ -84,7 +84,6 @@
   margin: 0;
   color: var(--fg);
   white-space: pre-wrap;
-  text-wrap: pretty;
 }
 
 .meta {
@@ -166,7 +165,6 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  text-wrap: pretty;
 }
 
 .stateLine svg {
@@ -181,7 +179,6 @@
   color: var(--fg-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  text-wrap: pretty;
 }
 
 .answerActions {
@@ -194,12 +191,11 @@
   color: var(--fg-3);
 }
 
-/* The name that heads a thread: ink, as every name is. */
 .aboutName {
   font-weight: var(--weight-medium);
 }
 
-/* Beside the three actions of an answer that asks the user back: a word, in the plain text color, so the word does not lean on a hue. */
+/* Beside the actions of an answer that asks the user back: a plain word. */
 .yourTurn {
   align-self: center;
   padding-inline: var(--space-1);
@@ -256,11 +252,6 @@
   margin-inline: calc(var(--space-1) * -1);
   align-items: baseline;
   gap: var(--space-3);
-}
-
-.feedRow .who {
-  flex: none;
-  width: var(--who);
 }
 
 /* The note field that takes the place of the words in a card spans the panel's content edges, as the words did. */
@@ -437,14 +428,5 @@
   .note,
   .answer {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .feedRow {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .feedRow .who {
-    width: 100%;
   }
 }

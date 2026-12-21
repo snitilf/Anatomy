@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { Excerpt } from '../app/Fold'
@@ -15,7 +15,8 @@ import type { Board } from '../board/schema'
 import { prefersStillness } from '../canvas/cameraContext'
 import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
-import { LAYER_LIMITS, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
+import { markTitle } from '../layer/markWords'
+import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
 import { noteStatus } from '../layer/status'
 import { isDraft, isNewDraft, useEditing, useFieldDraft } from '../app/drafts'
 import { noteWhere, sameTarget, targetName } from '../notes/targets'
@@ -90,19 +91,17 @@ export function AgentAnswer({
   )
 }
 
-/**
- * What the user wrote, as the first message of a thread: the word "You" in the first column, and the words cut to two lines
- * with the number of lines that stay hidden, so the user can read all they wrote.
- */
-export function YouLine({ words, question = false, id }: { words: string; question?: boolean; id?: string | undefined }) {
+/** What the user wrote, as the first message of a thread: cut to two lines, with the number of lines that stay hidden. */
+export function YouLine({ entry, id, ...rest }: { entry: UserItem; id?: string | undefined } & HTMLAttributes<HTMLDivElement>) {
+  const question = entry.type === 'note' && entry.item.kind === 'question'
   return (
-    <div className={styles.note}>
+    <div className={styles.note} {...rest}>
       <span className={styles.who} data-from="you">
         You<span className="sr-only">{question ? ', question:' : ':'} </span>
       </span>
       <Excerpt className={styles.body} lines={2} more={(n) => `See ${n} more ${n === 1 ? 'line' : 'lines'}`}>
         <p id={id} className={styles.text}>
-          {words}
+          {entry.type === 'note' ? entry.item.text : markTitle(entry.item)}
         </p>
       </Excerpt>
     </div>
@@ -622,8 +621,7 @@ export function NotesSection({ target }: { target: Target }) {
   const { board, notes, archive } = useAppStore(useShallow((s) => ({ board: s.board, notes: s.layer?.notes, archive: s.layer?.archive })))
   if (!board || !notes || !archive) return null
   const mine = notes.filter((n) => sameTarget(board, n.target, target))
-  // A note that the agent adopted left the map for the archive, and it stays with its part, read only. One that the user
-  // dismissed is gone from the part, as Dismiss says.
+  // An adopted note left the map for the archive and stays with its part, read only. A dismissed one is gone from it.
   const answered = archive.flatMap((e) =>
     e.type === 'note' && e.response.status === 'adopted' && sameTarget(board, e.item.target, target) ? [{ note: e.item, response: e.response }] : [],
   )
@@ -641,7 +639,7 @@ export function NotesSection({ target }: { target: Target }) {
         ))}
         {answered.map(({ note, response }) => (
           <li key={note.id} className={styles.item} data-yours="" data-answered="">
-            <YouLine words={note.text} question={note.kind === 'question'} />
+            <YouLine entry={{ type: 'note', item: note }} />
             <AgentAnswer board={board} answer={response} />
           </li>
         ))}
