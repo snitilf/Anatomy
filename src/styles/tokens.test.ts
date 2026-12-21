@@ -841,7 +841,7 @@ describe('group hues', () => {
   it('puts the hue on the area, on each piece of a label cutout that paints it again, and on the preview', () => {
     expect(readSource('src/canvas/GroupNode.tsx')).toContain('data-hue={data.hue}')
     expect(readSource('src/canvas/LabelCutout.tsx')).toContain('data-hue={a.hue}')
-    expect(readSource('src/app/ExamplePreview.tsx')).toContain('data-hue={g.hue}')
+    expect(readSource('src/app/MapDrawing.tsx')).toContain('data-hue={g.hue}')
   })
 })
 

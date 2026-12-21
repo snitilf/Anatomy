@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import App from '../App'
 import { EXAMPLES } from './examples'
 
-vi.mock('./ExamplePreview', () => {
+vi.mock('./ExampleMap', () => {
   throw new Error('The script could not load.')
 })
 

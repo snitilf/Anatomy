@@ -87,9 +87,13 @@ describe('the empty screen', () => {
       // The outlines load on a script of their own, right after the screen first paints.
       await waitFor(() => expect(preview.querySelector('svg'), `${example.id} renders an SVG preview`).not.toBeNull())
       const svg = preview.querySelector('svg')
-      expect(svg!.querySelectorAll('[data-outline-card]')).toHaveLength(outline!.cards.length)
-      expect(svg!.querySelectorAll('[data-outline-line]')).toHaveLength(outline!.lines.length)
+      // A map is a few nodes: a rect for each group, one path for all lines, one for all cards, and one for the bars of the names.
+      const subpaths = (selector: string) => (svg!.querySelector(selector)?.getAttribute('d') ?? '').split('M').length - 1
+      expect(subpaths('[data-outline-cards]')).toBe(outline!.cards.length)
+      expect(subpaths('[data-outline-lines]')).toBe(outline!.lines.length)
       expect(svg!.querySelectorAll('[data-outline-group]')).toHaveLength(outline!.groups.length)
+      expect(svg!.querySelectorAll('path')).toHaveLength(2 + (svg!.querySelector('[data-outline-bars]') ? 1 : 0))
+      expect(svg!.children.length).toBeLessThanOrEqual(outline!.groups.length + 3)
     }
   })
 

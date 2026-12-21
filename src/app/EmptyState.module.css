@@ -187,8 +187,8 @@
 }
 
 .map [data-outline-group],
-.map [data-outline-line],
-.map [data-outline-card] > rect:first-child {
+.map [data-outline-lines],
+.map [data-outline-cards] {
   vector-effect: non-scaling-stroke;
 }
 
@@ -198,38 +198,37 @@
   stroke-width: 1px;
 }
 
-.map [data-outline-line] {
+/* The lines are orthogonal, so crisp edges keep them sharp. A big map sets a smaller share of the ink in the style of the picture. */
+.map [data-outline-lines] {
   fill: none;
   stroke: var(--line);
-  stroke-width: 1.15px;
-  stroke-linecap: round;
+  stroke-width: 1px;
+  stroke-opacity: var(--outline-line-share, 1);
   stroke-linejoin: round;
+  shape-rendering: crispEdges;
 }
 
-.map [data-outline-card] > rect:first-child {
-  fill: var(--raised);
+.map [data-outline-cards] {
+  fill: var(--tile);
   stroke: var(--card-edge);
   stroke-width: 1px;
+  stroke-opacity: 0.6;
 }
 
-.map [data-outline-card] > rect:nth-child(2) {
+.map [data-outline-bars] {
   fill: var(--fg);
-  opacity: 0.34;
+  opacity: 0.3;
 }
 
-.map [data-outline-card] > rect:nth-child(3) {
-  fill: var(--fg);
-  opacity: 0.14;
-}
-
-.card:hover [data-outline-line],
-.card:focus-visible [data-outline-line] {
+.card:hover [data-outline-lines],
+.card:focus-visible [data-outline-lines] {
   stroke: var(--line-strong);
 }
 
-.card:hover [data-outline-card] > rect:first-child,
-.card:focus-visible [data-outline-card] > rect:first-child {
+.card:hover [data-outline-cards],
+.card:focus-visible [data-outline-cards] {
   stroke: var(--fg-2);
+  stroke-opacity: 1;
 }
 
 .cardBody {
@@ -338,22 +337,18 @@
     transform: none;
   }
 
-  .card:hover [data-outline-line] {
+  .card:hover [data-outline-lines] {
     stroke: var(--line);
   }
 
-  .card:hover [data-outline-card] > rect:first-child {
+  .card:hover [data-outline-cards] {
     stroke: var(--card-edge);
+    stroke-opacity: 0.6;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .map [data-outline-line],
-  .map [data-outline-card] > rect:first-child {
-    transition: none;
-  }
-
   .card:hover,
   .card:active {
     transform: none;

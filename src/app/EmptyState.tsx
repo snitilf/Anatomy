@@ -17,8 +17,8 @@ import { WatchBadge } from './WatchBadge'
 import { useWorkspace } from './workspaceContext'
 
 // The outlines and the code that draw them load on their own script, right after the start screen first paints. A card still works without them.
-const MapPreview = lazy(() => import('./ExamplePreview').then((m) => ({ default: m.MapPreview })))
-const MapCounts = lazy(() => import('./ExamplePreview').then((m) => ({ default: m.MapCounts })))
+const ExampleDrawing = lazy(() => import('./ExampleMap').then((m) => ({ default: m.ExampleDrawing })))
+const MapCounts = lazy(() => import('./ExampleMap').then((m) => ({ default: m.MapCounts })))
 
 /** Whether the example has a walkthrough to play. The count is in the index of examples, so the button never appears late. */
 const hasWalkthrough = (example: Example) => example.walkthroughs > 0
@@ -177,7 +177,7 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
       <span className={styles.preview} data-testid={`example-preview-${example.id}`} aria-hidden="true">
         <ChunkBoundary fallback={null}>
           <Suspense fallback={null}>
-            <MapPreview example={example} className={styles.map} />
+            <ExampleDrawing example={example} className={styles.map} />
           </Suspense>
         </ChunkBoundary>
       </span>
