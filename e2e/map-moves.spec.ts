@@ -48,6 +48,8 @@ const BOARDS = [
     name: '60 parts',
     file: async () => 'e2e/fixtures/sixty-parts.board.json',
     loose: true,
+    // Every step reads every part of the board, so the big one is held at three places, as the 200 percent window is.
+    places: 3,
   },
 ]
 
@@ -55,6 +57,8 @@ interface View {
   x: number
   y: number
   zoom: number
+  /** The transform as the page has it, to tell when it changed. */
+  transform: string
   width: number
   height: number
   /** The box of all the parts and groups, in the pixels of the map. */
@@ -82,6 +86,7 @@ const view = (page: Page): Promise<View> =>
       x: Number(m[1]),
       y: Number(m[2]),
       zoom: Number(m[3]),
+      transform: document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform,
       width: flow.width,
       height: flow.height,
       content,
@@ -93,16 +98,35 @@ const isMac = (page: Page) => page.evaluate(() => /Mac/i.test(navigator.platform
 
 type Kind = 'notch' | 'pinch' | 'cmd'
 
-/** One wheel event of a kind, at the pointer, in or out. */
+/** The key that a kind of wheel holds down, if any. */
+const keyOf = (kind: Kind) => (kind === 'pinch' ? 'Control' : kind === 'cmd' ? 'Meta' : undefined)
+
+/** One wheel event of a kind, at the pointer, in or out. The key of a pinch or of Cmd is held by the caller. */
 async function wheel(page: Page, kind: Kind, direction: 1 | -1, mac: boolean) {
   if (kind === 'notch') return page.mouse.wheel(0, -120 * direction)
-  const key = kind === 'pinch' ? 'Control' : 'Meta'
   // A pinch on a Mac and Cmd with the wheel send small deltas that the map amplifies. Elsewhere a pinch is larger.
   const delta = kind === 'pinch' && !mac ? 40 : 6
-  await page.keyboard.down(key)
   await page.mouse.wheel(0, -delta * direction)
-  await page.keyboard.up(key)
 }
+
+/**
+ * Waits for the view to show what a wheel event did: the transform changes, and one frame later it is drawn. At a limit it does
+ * not change, and the wait ends after a quarter of a second. A busy machine needs more than one frame for it.
+ */
+const afterWheel = (page: Page, was: string) =>
+  page.evaluate(
+    (previous) =>
+      new Promise<void>((resolve) => {
+        const start = performance.now()
+        const tick = () => {
+          if (document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform !== previous) requestAnimationFrame(() => resolve())
+          else if (performance.now() - start > 250) resolve()
+          else requestAnimationFrame(tick)
+        }
+        tick()
+      }),
+    was,
+  )
 
 const PLACES = [
   [0.5, 0.5],
@@ -131,22 +155,26 @@ for (const board of BOARDS) {
         const first = await view(page)
         let checked = 0
         let zoomed = false
-        for (const [fx, fy] of PLACES) {
+        for (const [fx, fy] of PLACES.slice(0, board.places ?? PLACES.length)) {
           const px = box.width * fx
           const py = box.height * fy
           await page.mouse.move(box.x + px, box.y + py)
           for (const direction of [1, -1] as const) {
+            const key = keyOf(kind)
+            if (key) await page.keyboard.down(key)
+            let before = await view(page)
             for (let i = 0; i < 60; i++) {
-              const before = await view(page)
               const bx = (px - before.x) / before.zoom
               const by = (py - before.y) / before.zoom
               await wheel(page, kind, direction, mac)
-              await nextFrame(page)
+              await afterWheel(page, before.transform)
               const after = await view(page)
-              if (Math.abs(after.zoom - before.zoom) < 1e-6) break
+              const was = before
+              before = after
+              if (Math.abs(after.zoom - was.zoom) < 1e-6) break
               zoomed = true
               for (const axis of ['x', 'y'] as const) {
-                if (!free(after, axis) || !free(before, axis)) continue
+                if (!free(after, axis) || !free(was, axis)) continue
                 const at = axis === 'x' ? bx * after.zoom + after.x : by * after.zoom + after.y
                 expect(
                   Math.abs(at - (axis === 'x' ? px : py)),
@@ -155,6 +183,7 @@ for (const board of BOARDS) {
                 checked++
               }
             }
+            if (key) await page.keyboard.up(key)
           }
           await page.getByRole('button', { name: 'Fit board' }).click()
           await settleMap(page, 250, 3000)
@@ -353,21 +382,26 @@ async function holdsPointer(page: Page, kind: Kind) {
     const px = box.width * fx
     const py = box.height * fy
     await page.mouse.move(box.x + px, box.y + py)
+    const key = keyOf(kind)
+    if (key) await page.keyboard.down(key)
+    let before = await view(page)
     for (let i = 0; i < 30; i++) {
-      const before = await view(page)
       const bx = (px - before.x) / before.zoom
       const by = (py - before.y) / before.zoom
       await wheel(page, kind, 1, mac)
-      await nextFrame(page)
+      await afterWheel(page, before.transform)
       const after = await view(page)
-      if (Math.abs(after.zoom - before.zoom) < 1e-6) break
+      const was = before
+      before = after
+      if (Math.abs(after.zoom - was.zoom) < 1e-6) break
       for (const axis of ['x', 'y'] as const) {
-        if (!free(after, axis) || !free(before, axis)) continue
+        if (!free(after, axis) || !free(was, axis)) continue
         const at = axis === 'x' ? bx * after.zoom + after.x : by * after.zoom + after.y
         expect(Math.abs(at - (axis === 'x' ? px : py)), `${kind} at ${fx},${fy} on ${axis}, zoom ${after.zoom}`).toBeLessThanOrEqual(1)
         checked++
       }
     }
+    if (key) await page.keyboard.up(key)
     await page.getByRole('button', { name: 'Fit board' }).click()
     await settleMap(page, 250, 3000)
   }
