@@ -33,6 +33,8 @@ const key = (k: string, mods: { meta?: boolean; shift?: boolean } = {}, target: 
 // Each test starts with a browser that keeps nothing.
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory()
+  window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
 })
 
 describe('App', () => {
@@ -88,6 +90,34 @@ describe('App', () => {
     expect(page.getByText(/^Revision 1, not sent yet/)).toBeInTheDocument()
     expect(page.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
     expect(list.getByRole('button', { name: 'On this board' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('lists the open items under what they are about, and a name shows that part on the map', async () => {
+    await renderRefund()
+    press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
+    const page = within(await screen.findByTestId('overview'))
+    fireEvent.click(within(page.getByRole('navigation', { name: 'Overview' })).getByRole('button', { name: /^Open items/ }))
+    const group = page.getByRole('region', { name: 'Payout ledger' })
+    // A question has no prefix. An unknown starts with its kind as a word with a meaning, which a key can reach.
+    const items = within(group).getAllByRole('listitem')
+    expect(items.map((i) => i.dataset.itemKind)).toEqual(['question', 'unknown'])
+    expect(items[0]!.textContent).not.toMatch(/^(Question|Unknown|Assumption)/)
+    const word = within(items[1]!).getByText('Unknown')
+    expect(word).toHaveAttribute('data-term')
+    fireEvent.click(within(group).getByRole('button', { name: 'Payout ledger' }))
+    await waitFor(() => expect(screen.queryByTestId('overview')).not.toBeInTheDocument())
+    expect(within(screen.getByTestId('inspector')).getByRole('heading', { name: 'Payout ledger' })).toBeInTheDocument()
+  })
+
+  it('says the counts of a part in the panel, and a count takes the reader to its place on the Overview', async () => {
+    await renderRefund()
+    await openOnMap('Payout ledger')
+    const panel = within(screen.getByTestId('inspector'))
+    expect(panel.getByRole('button', { name: '2 open items' })).toBeInTheDocument()
+    fireEvent.click(panel.getByRole('button', { name: '1 reference' }))
+    const page = within(await screen.findByTestId('overview'))
+    expect(page.getByRole('heading', { level: 2, name: 'References' })).toBeInTheDocument()
+    await waitFor(() => expect(page.getAllByRole('button', { name: 'Payout ledger' })[0]).toHaveFocus())
   })
 
   it('shows a part with its explanation and source label', async () => {

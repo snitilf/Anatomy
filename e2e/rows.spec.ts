@@ -12,7 +12,6 @@ import { nextFrame, open, openKept, pointAt, showReview, showSidebar, tagRows } 
 import { everyState, seedFolder } from './states.ts'
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
-const FORTY = 'e2e/fixtures/forty-parts.board.json'
 
 interface Kind {
   name: string
@@ -28,18 +27,11 @@ interface Kind {
   limit?: number
 }
 
-const overview = (page: Page) => page.getByTestId('overview')
 const inspector = (page: Page) => page.getByTestId('inspector')
 
 async function openRefund(page: Page) {
   await open(page, REFUND)
   await showSidebar(page)
-}
-
-async function toOverview(page: Page) {
-  await openRefund(page)
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(overview(page)).toBeVisible()
 }
 
 const KINDS: Kind[] = [
@@ -91,23 +83,7 @@ const KINDS: Kind[] = [
       return inspector(page)
     },
   },
-  {
-    name: 'Overview parts',
-    size: 'content',
-    setup: async (page) => {
-      await toOverview(page)
-      return overview(page).locator('[data-table]').first()
-    },
-  },
-  {
-    name: 'rail of the Overview',
-    size: 'nav',
-    chosen: true,
-    setup: async (page) => {
-      await toOverview(page)
-      return overview(page).getByRole('navigation', { name: 'Overview' }).first()
-    },
-  },
+
   {
     name: 'title menu',
     size: 'nav',
@@ -374,27 +350,6 @@ for (const kind of KINDS) {
     }
   })
 }
-
-test('a list that scrolls under a still pointer lights no row, and the pointer moving lights one', async ({ page }) => {
-  await open(page, FORTY)
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(overview(page)).toBeVisible()
-  const panel = overview(page).locator('[data-table]').first()
-  await expect.poll(() => tagRows(panel)).toBeGreaterThan(10)
-  const rows = page.locator('[data-t-row]')
-  await pointAt(page, rows.nth(2))
-  const lit = async () => (await seen(panel)).filter((r) => !clear(r.fill) && !r.chosen).length
-  await expect.poll(lit).toBe(1)
-  const box = (await rows.nth(2).boundingBox())!
-  await page.mouse.wheel(0, 240)
-  await nextFrame(page)
-  await nextFrame(page)
-  await expect(page.locator(':root')).toHaveAttribute('data-scrolled-under', '')
-  expect(await lit(), 'a row is lit while the list scrolls under a still pointer').toBe(0)
-  // A real movement brings the hover back, on the row that is now under the pointer.
-  await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 2, { steps: 2 })
-  await expect.poll(lit).toBe(1)
-})
 
 test('the board of a test has walkthroughs to point at', async ({ page }) => {
   // Guards the table above: a board without a scenario would make the list of walkthroughs an empty loop.

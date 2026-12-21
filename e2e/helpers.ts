@@ -352,14 +352,13 @@ export const cardTransform = (page: Page, id: string) =>
 export const viewport = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
 
 /**
- * Opens a part the way a person does: the Overview tab, then a double click on the part's row, which a single click
- * only selects. The map comes back with the part selected and the sidebar on it.
+ * Opens a part the way a person does: the command menu, typing the name of the part. The map comes back with the part
+ * selected and the sidebar on it.
  */
 export async function pickPart(page: Page, id: string) {
-  const overview = page.getByTestId('overview')
-  if ((await overview.count()) === 0) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await overview.locator(`[data-row="part:${id}"]`).dblclick()
-  await expect(overview).toHaveCount(0)
+  if ((await page.getByTestId('overview').count()) > 0) await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
+  const label = (await page.locator(`.react-flow__node-card[data-id="${id}"] [class*="label"]`).first().textContent())!.trim()
+  await pickConnection(page, label)
   await drawerRested(page)
 }
 

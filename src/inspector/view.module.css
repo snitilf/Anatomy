@@ -416,7 +416,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
-  margin: 0;
+  /* A link has a pad of its own, so the margin lands its words on the edge of the panel. */
+  margin: 0 0 0 calc(-1 * var(--space-1));
   color: var(--fg-2);
 }
 

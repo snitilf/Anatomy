@@ -32,6 +32,7 @@ async function show(page: Page, where: Where, text?: string): Promise<Locator> {
     return inspector(page)
   }
   await expect(overview(page)).toBeVisible()
+  await overview(page).getByRole('navigation', { name: 'Overview' }).getByRole('button', { name: 'Walkthroughs' }).click()
   return overview(page)
 }
 

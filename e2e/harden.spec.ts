@@ -36,14 +36,16 @@ for (const width of [1440, 640]) {
       expect(await pastRight(page, '[data-testid="inspector"]')).toEqual([])
     })
 
-    test('rows of the Overview page end in an ellipsis instead of running past the page', async ({ page }) => {
+    test('the views of the Overview page do not run past the page', async ({ page }) => {
       await open(page, WORST)
       await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
       const overview = page.getByTestId('overview')
       // The page loads on its own script, so wait for its content before walking its rows.
       await expect(overview).toBeVisible()
-      await overview.locator('nav [data-rail="connections"]').click()
-      await expect(overview.locator('[data-row^="conn:"]').first()).toBeVisible()
+      for (const name of ['Open items', 'References']) {
+        await overview.getByRole('navigation', { name: 'Overview' }).getByRole('button', { name }).click()
+        expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
+      }
       expect(await pastRight(page, '[data-testid="overview"]')).toEqual([])
     })
 

@@ -153,12 +153,11 @@ test('the panel starts at the top for every new selection', async ({ page }) => 
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0)
 })
 
-test('a part opens on its summary and flow, with the citations closed', async ({ page }) => {
+test('a part opens on its summary and flow', async ({ page }) => {
   await open(page, REFUND)
   const inspector = page.getByRole('complementary', { name: 'Sidebar' })
   await pickPart(page, 'manager-approval')
   await expect(inspector.getByRole('region', { name: 'Connections' })).toBeVisible()
-  await expect(inspector.getByRole('button', { name: /^Cited, not checked/ })).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('the composer stays in reach, C focuses it, and a closed group is remembered', async ({ page }) => {

@@ -57,7 +57,7 @@ const AT = '2026-11-14T00:00:00.000Z'
 type Status = 'answered' | 'adopted' | 'declined'
 
 /** One note per state, each on its own part, so the map badge of a part is the state of its note. */
-export const NOTE_STATES = [
+const NOTE_STATES = [
   { part: 'web-form', state: 'unsent', text: 'Note that has not been sent' },
   { part: 'visitor-browser', state: 'sent', text: 'Note that was sent' },
   { part: 'create-endpoint', state: 'answered', text: 'Question the agent answered' },
