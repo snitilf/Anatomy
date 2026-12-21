@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { folderAccess, followTickets, REFUSED_TICKET, stayAwake, takeTicket } from './access'
+import { folderAccess, followTickets, hasFolderToOpen, REFUSED_TICKET, stayAwake, takeTicket } from './access'
 import { bridgeFolderAccess } from './bridge'
 import { withStore, type Folder, type FolderAccess } from './folder'
 
@@ -73,6 +73,18 @@ const openAt = async (from: ReturnType<typeof server>, path = '/code/typed') => 
 /** What an earlier version stored for a folder that was picked in the browser. */
 const HANDLE = { kind: 'directory', name: 'picked' }
 const launch = async (access: FolderAccess) => (await access.launched?.()) as { folder?: Folder; notice?: string } | undefined
+
+it('knows at once whether a folder waits to be opened: one of a ticket or of the tab', () => {
+  expect(hasFolderToOpen()).toBe(false)
+  arrive('#open=/etc/passwd')
+  expect(hasFolderToOpen()).toBe(false)
+  arrive(`#open=${TICKET}`)
+  expect(hasFolderToOpen()).toBe(true)
+  arrive('#open=')
+  expect(hasFolderToOpen()).toBe(false)
+  sessionStorage.setItem(TAB, JSON.stringify({ bridgePath: '/code/shop' }))
+  expect(hasFolderToOpen()).toBe(true)
+})
 
 describe('the launch ticket in the address', () => {
   it.each([

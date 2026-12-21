@@ -7,6 +7,9 @@ import type * as Script from './boardScript'
  */
 export type BoardCode = typeof Script
 
+/** On its own, because the build puts a chain on an import inside its preload step, where a stylesheet that fails is never seen by the chain. */
+const importScript = () => import('./boardScript')
+
 let loaded: BoardCode | undefined
 let loading: Promise<BoardCode> | undefined
 
@@ -15,7 +18,7 @@ let loading: Promise<BoardCode> | undefined
  * A board is never in the state before this has resolved, so what the screen shows with a board may call `boardCode()`.
  */
 export function loadBoardCode(): Promise<BoardCode> {
-  return (loading ??= import('./boardScript').then(
+  return (loading ??= importScript().then(
     (script) => (loaded = script),
     (error: unknown) => {
       loading = undefined

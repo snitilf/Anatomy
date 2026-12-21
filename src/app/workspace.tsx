@@ -18,7 +18,7 @@ import { boardCode, loadBoardCode, loadedBoardCode, type BoardCode } from './boa
 import { downloadText } from './download'
 import { wayFromLocalhost } from './localhost'
 import { useRecentFolders } from './recentFolders'
-import { canvasScript } from './onDemand'
+import { loadForBoard } from './onDemand'
 import type { TabStore } from './safetyCopies'
 import { startSource } from './startup'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
@@ -612,7 +612,7 @@ export function WorkspaceProvider({
       const gen = ++generation.current
       const waiting = pendingOpen.current
       pendingOpen.current = undefined
-      // The code that opens a board loads while the folder is read. A failure is said below, where the code is needed.
+      // The code that opens a board loads meanwhile. A failure is said below, where the code is needed.
       const loading = loadBoardCode()
       loading.catch(() => undefined)
       const { clear, free, go } = leaveOpen(gen, onlyWhenSaved ? () => (pendingOpen.current = target) : undefined)
@@ -621,6 +621,9 @@ export function WorkspaceProvider({
         if (gen === generation.current) pendingOpen.current ??= waiting
         return
       }
+      // The board is read while the code still loads. A failure is said below, where the text is needed.
+      const reading = target.read(FILES.board)
+      reading.catch(() => undefined)
       let script: BoardCode
       try {
         script = await loading
@@ -647,7 +650,7 @@ export function WorkspaceProvider({
         return true
       }
       try {
-        file = await target.read(FILES.board)
+        file = await reading
       } catch (error) {
         if (error instanceof FileTooLargeError) tooLarge = error
         else {
@@ -907,15 +910,13 @@ export function WorkspaceProvider({
       const source = await startSource({
         async lastOpened() {
           const last = await store?.getLastOpened()
-          return untouched() ? last : undefined
+          if (!last || !untouched()) return undefined
+          // Something to open: what shows it loads while the board is read, so the map is ready when it opens.
+          loadForBoard()
+          return last
         },
         access,
       })
-      // Something to open: the board code and the map load side by side while the board is read, so the map is ready when it opens.
-      if (untouched() && (source.kind === 'file' || source.kind === 'folder')) {
-        void loadBoardCode().catch(() => undefined)
-        void canvasScript.load()
-      }
       if (untouched()) {
         if (source.kind === 'file') await openStored(source.id, { quiet: true })
         else if (source.kind === 'folder') await openFolderNow(source.folder)

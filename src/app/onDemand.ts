@@ -1,5 +1,6 @@
 import { createElement, useEffect, useEffectEvent, useSyncExternalStore, type FunctionComponent } from 'react'
 import type { PickerListProps } from '../inspector/PickerList'
+import { loadBoardCode } from './boardCode'
 import type { SettingsMenuProps } from './SettingsMenu'
 import type { ShortcutsDialogProps } from './ShortcutsDialog'
 
@@ -71,6 +72,12 @@ export function useOnDemand<T extends object>(script: OnDemand<T>, wanted: boole
  * It is not a `lazy` component, so that the first card shows as soon as the script is there (see `onDemand`).
  */
 export const canvasScript = onDemand<object>(() => import('../canvas/Canvas').then((m) => m.Canvas))
+
+/** What an open board needs, its code and its map, side by side. A load that fails is tried again, and reported, by what opens the board. */
+export function loadForBoard(): void {
+  void loadBoardCode().catch(() => undefined)
+  void canvasScript.load()
+}
 
 /** The command menu and the search library under it. */
 export const commandMenuScript = onDemand<object>(() => import('../commands/CommandMenu').then((m) => m.CommandMenu))
