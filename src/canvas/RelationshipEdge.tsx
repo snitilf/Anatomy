@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { CircleHelp } from 'lucide-react'
+import { Question } from '../icons/icons'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { BaseEdge, EdgeLabelRenderer, useReactFlowStoreApi, type Edge, type EdgeProps } from '@xyflow/react'
 import { useAppDispatch } from '../app/store'
@@ -214,7 +214,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
           onClick={() => dispatch({ type: 'select', selection: { type: 'relationship', id: data.relationshipId } })}
         >
           <LabelCutout tint={data.tint}>
-            {unknown && <CircleHelp className={styles.unknown} size={12} strokeWidth={1.5} aria-hidden="true" />}
+            {unknown && <Question className={styles.unknown} size={12} />}
             {data.shown || data.label}
           </LabelCutout>
         </div>

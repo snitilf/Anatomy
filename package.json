@@ -30,6 +30,7 @@
     "check": "npm run typecheck && npm run format:check && npm run lint && npm run unused && npm run test",
     "schema": "node scripts/generate-schema.ts",
     "outlines": "node scripts/generate-outlines.ts",
+    "icons": "node scripts/generate-icons.ts",
     "tokens": "node scripts/tokens.ts",
     "eval": "node eval/run.ts",
     "agent-files": "node scripts/agent-files.ts",
@@ -45,7 +46,6 @@
     "@xyflow/react": "13.1.0",
     "clsx": "2.1.1",
     "cmdk": "1.1.1",
-    "lucide-react": "1.90.0",
     "perfect-freehand": "1.2.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -58,6 +58,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@phosphor-icons/core": "2.1.1",
     "@playwright/test": "1.66.0",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",

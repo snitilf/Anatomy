@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { MessageSquare } from 'lucide-react'
+import { Chats } from '../icons/icons'
 import { useEffect } from 'react'
 import buttons from '../app/buttons.module.css'
 import { useDrafts } from '../app/drafts'
@@ -36,7 +36,7 @@ export function ReviewButton() {
         if (!showing) ui.setSidebarOpen(true)
       }}
     >
-      <MessageSquare size={14} strokeWidth={1.5} aria-hidden="true" />
+      <Chats size={14} />
       Review
       {total > 0 && (
         <>

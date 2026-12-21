@@ -1,0 +1,9 @@
+/* At 14px on a screen of one device pixel to the pixel, a line of the 256 grid is 0.875px, so lines that are one line
+ * apart run together into gray. This draws the icon 8/7 as large, which puts each line of the grid on one whole pixel.
+ * A denser screen has the pixels to keep them apart at their own size. */
+@media (max-resolution: 1.5dppx) {
+  .dense {
+    transform: translate(-1px, -0.5px) scale(calc(8 / 7));
+    transform-origin: 0 0;
+  }
+}

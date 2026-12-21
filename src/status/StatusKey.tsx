@@ -1,6 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { clsx } from 'clsx'
-import { KeyRound } from 'lucide-react'
+import { Key } from '../icons/icons'
 import buttons from '../app/buttons.module.css'
 import { StatusGlyph } from './StatusGlyph'
 import { ITEM_STATES, STATE_MEANING, STATE_WORD, stateTextColor } from './state'
@@ -11,7 +11,7 @@ export function StatusKey() {
   return (
     <Popover.Root>
       <Popover.Trigger className={clsx(buttons.button, buttons.quiet, buttons.small, styles.trigger)}>
-        <KeyRound size={14} strokeWidth={1.5} aria-hidden="true" />
+        <Key size={14} />
         Status key
       </Popover.Trigger>
       <Popover.Portal>

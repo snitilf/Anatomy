@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { BookOpen } from 'lucide-react'
+import { BookOpen } from '../icons/icons'
 import { EXAMPLES, openExample } from './examples'
 import rows from './rows.module.css'
 import styles from './ExamplesMenu.module.css'
@@ -21,7 +21,7 @@ export function ExampleList({ onChosen }: { onChosen?: () => void }) {
               void openExample(example, (fileName, text) => openText(fileName, text))
             }}
           >
-            <BookOpen className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+            <BookOpen className={rows.icon} size={14} />
             <ExampleTitle title={example.title} />
           </button>
         </li>

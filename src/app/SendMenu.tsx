@@ -1,6 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { clsx } from 'clsx'
-import { Copy } from 'lucide-react'
+import { Copy } from '../icons/icons'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { CameraSlotContext } from '../canvas/cameraContext'
@@ -43,7 +43,7 @@ function PromptBox({ prompt }: { prompt: string }) {
           aria-label="Copy prompt"
           onClick={() => void copyText(prompt).then(setCopied)}
         >
-          <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
+          <Copy size={14} />
         </button>
       </Tip>
     </div>

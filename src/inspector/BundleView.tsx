@@ -1,4 +1,4 @@
-import { MoveRight } from 'lucide-react'
+import { ArrowRight } from '../icons/icons'
 import { useMemo } from 'react'
 import rowsCss from '../app/rows.module.css'
 import type { Board } from '../board/schema'
@@ -55,7 +55,7 @@ export function BundleView({ board, a, b }: { board: Board; a: string; b: string
         {rows.map((row) => (
           <li key={row.id} {...spotProps({ parts: [row.from, row.to], edges: [row.id] })}>
             <button type="button" className={rowsCss.row} data-row={`conn:${row.id}`} onClick={() => open(row)}>
-              <MoveRight className={styles.rowIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
+              <ArrowRight className={styles.rowIcon} size={14} />
               <span className={styles.rowMain}>
                 <span className={styles.rowTitle}>{row.label}</span>
                 <span className={`${styles.rowMeta} ${styles.rowMetaWrap}`}>
