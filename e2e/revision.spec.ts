@@ -1,12 +1,12 @@
 /// <reference lib="dom" />
 /**
  * A new revision keeps the map still: surviving cards hold their places, a new part lands beside a neighbor, what
- * changed carries a marker in words, a removed part leaves a ghost, and "Tidy layout" lays the board out again with undo.
+ * changed carries a bead that opens to its word, a removed part leaves a ghost, and "Tidy layout" lays the board out again with undo.
  */
 import { readFile, writeFile } from 'node:fs/promises'
-import type { Page, TestInfo } from '@playwright/test'
+import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { openStandInFolder, writeStandInFile } from './helpers.ts'
+import { openStandInFolder, settle, toFar, writeStandInFile } from './helpers.ts'
 
 const BOARDS = ['e2e/fixtures/refund-approval.board.json', 'e2e/fixtures/url-shortener.board.json', 'src/examples/claude-code-harness.board.json']
 
@@ -62,7 +62,7 @@ async function revise(file: string, testInfo: TestInfo, extra = 0) {
   next.scenarios = scrub(next.scenarios ?? [], gone) as unknown[]
   const anchor = next.components.find((c) => next.relationships.some((r) => r.from === c.id))!
   const line = next.relationships.find((r) => r.from !== anchor.id && r.to !== anchor.id) ?? next.relationships[0]!
-  // One short word: it has room on the map at the zoom the board opens at, so its tab shows with it.
+  // One short word: it has room on the map at the zoom the board opens at, so its bead shows with it.
   line.label = 'renamed'
   const summarized = next.components.find((c) => c !== anchor && c.id !== line.from && c.id !== line.to)!
   summarized.summary = `${summarized.summary} Now with a second step.`
@@ -111,6 +111,35 @@ async function command(page: Page, name: string) {
 
 const part = (page: Page, label: string) => page.getByRole('group', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`) })
 
+/** The bead of a revision inside a part or beside a line, and the word it opens to. */
+const bead = (holder: Locator, kind: 'new' | 'changed' | 'removed') => holder.locator(`[data-bead="${kind}"]`)
+const word = (holder: Locator) => holder.locator('[data-bead-word]')
+
+/** At rest the bead shows and its word does not. */
+async function expectShut(holder: Locator, kind: 'new' | 'changed' | 'removed') {
+  await expect(bead(holder, kind)).toBeVisible()
+  await expect(word(holder)).toBeHidden()
+}
+
+/** The marked parts whose bead lies over a word of their card, measured on the text itself. */
+const coveredWords = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.react-flow__node-card, .react-flow__node-ghost')].flatMap((node) => {
+      const mark = node.querySelector('[data-bead]')
+      const card = node.querySelector('[data-card], [data-ghost]')
+      if (!mark || !card) return []
+      const m = mark.getBoundingClientRect()
+      const covered = [...card.children].some((line) => {
+        // The sentence of a title-only card is kept for a screen reader alone, clipped to a point.
+        if (line.getBoundingClientRect().width <= 1) return false
+        const range = document.createRange()
+        range.selectNodeContents(line)
+        return [...range.getClientRects()].some((r) => m.left < r.right && m.right > r.left && m.top < r.bottom && m.bottom > r.top)
+      })
+      return covered ? [node.dataset.id] : []
+    }),
+  )
+
 test.use({ viewport: { width: 1440, height: 900 } })
 
 for (const file of BOARDS) {
@@ -125,26 +154,26 @@ for (const file of BOARDS) {
     const after = await places(page)
     for (const [id, at] of Object.entries(before)) if (id !== removed.id) expect(after[id], id).toEqual(at)
 
-    // The new part is marked in words, on the card and for a screen reader.
+    // The new part is marked on the card with a bead, and in words for a screen reader.
     const added = part(page, 'Added in revision')
     await expect(added).toBeVisible()
-    await expect(added.getByText('New', { exact: true })).toBeVisible()
+    await expectShut(added, 'new')
     await expect(added).toHaveAttribute('aria-description', new RegExp(`^New in revision ${revision}\\.`))
     const changed = part(page, summarized.label)
-    await expect(changed.getByText('Changed', { exact: true })).toBeVisible()
+    await expectShut(changed, 'changed')
     await expect(changed).toHaveAttribute('aria-description', new RegExp(`^Changed in revision ${revision}: summary\\.`))
 
     // So are the connections.
     await expect(page.getByTestId('rf__edge-added-line')).toHaveAttribute('aria-label', new RegExp(`New in revision ${revision}\\.$`))
-    await expect(page.locator('[data-edge-revision][data-edge="added-line"]').getByText('New', { exact: true })).toBeVisible()
+    await expectShut(page.locator('[data-edge-revision][data-edge="added-line"]'), 'new')
     await expect(page.getByTestId(`rf__edge-${line.id}`)).toHaveAttribute('aria-label', new RegExp(`Changed in revision ${revision}: label\\.$`))
-    await expect(page.locator(`[data-edge-revision][data-edge="${line.id}"]`).getByText('Changed', { exact: true })).toBeVisible()
-    // A connection's tab never sits on a card.
+    await expectShut(page.locator(`[data-edge-revision][data-edge="${line.id}"]`), 'changed')
+    // A connection's bead never sits on a card.
     const onCards = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.react-flow__node-card, .react-flow__node-ghost')].map((n) => n.getBoundingClientRect())
-      return [...document.querySelectorAll<HTMLElement>('[data-edge-revision]')].flatMap((tab) => {
-        const t = tab.getBoundingClientRect()
-        return cards.some((c) => t.left < c.right && t.right > c.left && t.top < c.bottom && t.bottom > c.top) ? [tab.dataset.edge] : []
+      return [...document.querySelectorAll<HTMLElement>('[data-edge-revision]')].flatMap((mark) => {
+        const t = mark.getBoundingClientRect()
+        return cards.some((c) => t.left < c.right && t.right > c.left && t.top < c.bottom && t.bottom > c.top) ? [mark.dataset.edge] : []
       })
     })
     expect(onCards).toEqual([])
@@ -152,13 +181,10 @@ for (const file of BOARDS) {
     // The removed part is a faint ghost where it was.
     const ghost = page.getByRole('img', { name: `${removed.label}, removed in revision ${revision}` })
     await expect(ghost).toBeVisible()
-    await expect(ghost.getByText('Removed', { exact: true })).toBeVisible()
-    const look = await ghost.evaluate((n) => ({
-      opacity: Number(getComputedStyle(n.querySelector('[data-ghost]')!).opacity),
-      at: (n as HTMLElement).style.transform,
-    }))
-    expect(look.opacity).toBeLessThan(0.7)
-    expect(look.at).toBe(`translate(${before[removed.id]!.x}px, ${before[removed.id]!.y}px)`)
+    await expectShut(ghost, 'removed')
+    // It fades from a card into its ghost, so its look is read at the end of the fade.
+    await expect.poll(() => ghost.evaluate((n) => Number(getComputedStyle(n.querySelector('[data-ghost]')!).opacity))).toBeLessThan(0.7)
+    expect(await ghost.evaluate((n) => (n as HTMLElement).style.transform)).toBe(`translate(${before[removed.id]!.x}px, ${before[removed.id]!.y}px)`)
 
     // Approve changes clears every marker and the ghost, and moves nothing.
     await command(page, 'Approve changes')
@@ -166,6 +192,84 @@ for (const file of BOARDS) {
     await expect(ghost).toHaveCount(0)
     await expect(added).not.toHaveAttribute('aria-description', /^New in revision/)
     expect(await places(page)).toEqual(after)
+  })
+}
+
+test('the bead of a revision opens to its word on hover, keyboard focus and selection, on a part and on a line', async ({ page }, testInfo) => {
+  const file = BOARDS[0]!
+  await openStandInFolder(page, file)
+  const { path, summarized, line } = await revise(file, testInfo)
+  await openRevision(page, path)
+  const changed = part(page, summarized.label)
+  const open = word(changed).getByText('Changed', { exact: true })
+  const away = async () => {
+    await page.mouse.move(2, 2)
+    await expect(word(changed)).toBeHidden()
+  }
+
+  await changed.hover()
+  await expect(open).toBeVisible()
+  await away()
+
+  // A key on the focused part makes its ring a keyboard ring, however the focus got there.
+  await changed.focus()
+  await page.keyboard.press('F2')
+  await expect(open).toBeVisible()
+  await changed.blur()
+  await away()
+
+  await changed.click()
+  await page.mouse.move(2, 2)
+  await expect(open).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  const mark = page.locator(`[data-edge-revision][data-edge="${line.id}"]`)
+  const label = page.locator(`[data-label][data-edge="${line.id}"]`)
+  await label.hover()
+  await expect(word(mark)).toBeVisible()
+  await page.mouse.move(2, 2)
+  await expect(word(mark)).toBeHidden()
+  await label.click()
+  await page.mouse.move(2, 2)
+  await expect(word(mark)).toBeVisible()
+})
+
+for (const file of BOARDS) {
+  test(`the beads of ${file.split('/').pop()} stay off the words of their cards`, async ({ page }, testInfo) => {
+    await openStandInFolder(page, file)
+    const { path } = await revise(file, testInfo, 3)
+    await openRevision(page, path)
+    const map = page.locator('[data-detail]')
+
+    // Whole cards at 100% and 80%, then names alone at 67% and 50%.
+    await page.keyboard.press('Shift+Digit0')
+    for (const level of ['full', 'full', 'title', 'title']) {
+      await expect(map).toHaveAttribute('data-detail', level)
+      await settle(page)
+      expect(await coveredWords(page), `covered at the ${level} level`).toEqual([])
+      await page.keyboard.press('ControlOrMeta+Minus')
+    }
+  })
+}
+
+// Boards that are large enough to reach the far view.
+for (const file of ['e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/sixty-parts.board.json']) {
+  test(`the beads of ${file.split('/').pop()} stay on the map far out`, async ({ page }, testInfo) => {
+    await openStandInFolder(page, file)
+    const { path, removed } = await revise(file, testInfo)
+    await openRevision(page, path)
+    expect(await toFar(page)).toBe(true)
+    const added = part(page, 'Added in revision')
+    await expectShut(added, 'new')
+    const ghost = page.locator('.react-flow__node-ghost')
+    await expect(ghost).toHaveCount(1)
+    await expectShut(ghost, 'removed')
+    await expect(ghost.getByText(removed.label, { exact: true })).toBeHidden()
+    // The word is in the name tag of the tile, and the bead stays shut under the pointer.
+    await added.hover()
+    await expect(added.locator('[data-name-tag]')).toHaveText('Added in revision, New')
+    await expect(added.locator('[data-name-tag]')).toBeVisible()
+    await expect(word(added)).toBeHidden()
   })
 }
 
@@ -253,7 +357,8 @@ test('a circle on a card stays on it through a new revision and Tidy layout', as
   await page.mouse.move(target.box.right - 10, target.box.bottom - 8, { steps: 4 })
   await page.mouse.up()
   await page.keyboard.press('Escape')
-  await expect(page.locator('[data-mark]')).toHaveCount(1)
+  const circle = page.locator('[data-mark]')
+  await expect(circle).toHaveCount(1)
   // The circle's corner from the card's, in board units, so a change of zoom leaves it the same. Not rounded: a value near half a
   // unit would round one way at one zoom and the other way at another.
   const offset = () =>
@@ -285,7 +390,7 @@ test.describe('with reduced motion', () => {
     const { path, board, removed } = await revise(file, testInfo)
     await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
     const added = part(page, 'Added in revision')
-    await expect(added.getByText('New', { exact: true })).toBeVisible()
+    await expectShut(added, 'new')
     const state = await page.evaluate(() => ({
       running: document.getAnimations().filter((a) => a.playState === 'running' && a instanceof CSSAnimation).length,
       card: Number(getComputedStyle(document.querySelector('.react-flow__node-card[data-id="added-in-revision"] [data-card]')!).opacity),

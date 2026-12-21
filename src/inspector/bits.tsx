@@ -113,10 +113,11 @@ export function Group({
   )
 }
 
-/** A small heading inside a group. Its count is shown, not read: the list under it says how many it holds. */
-export function SubHead({ children, count }: { children: ReactNode; count?: number | undefined }) {
+/** A small heading inside a group, with an optional mark before its words. Its count is shown, not read: the list under it says how many it holds. */
+export function SubHead({ children, count, lead }: { children: ReactNode; count?: number | undefined; lead?: ReactNode }) {
   return (
     <h4 className={styles.subHead}>
+      {lead}
       {children}
       {count !== undefined && (
         <span className={styles.count} aria-hidden="true">

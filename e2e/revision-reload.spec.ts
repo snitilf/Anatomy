@@ -28,10 +28,10 @@ function revise(board: FolderFile) {
   return { next, gone, summarized: summarized! }
 }
 
-/** What the reader still sees of the revision: the tags on the map, the banner, and the list of changes. */
+/** What the reader still sees of the revision: the beads on the map, the banner, and the list of changes. */
 async function expectMarked(page: Page, gone: { label: string }, summarized: { label: string }) {
-  await expect(part(page, 'Rate limiter').getByText('New', { exact: true })).toBeVisible()
-  await expect(part(page, summarized.label).getByText('Changed', { exact: true })).toBeVisible()
+  await expect(part(page, 'Rate limiter').locator('[data-bead="new"]')).toBeVisible()
+  await expect(part(page, summarized.label).locator('[data-bead="changed"]')).toBeVisible()
   await expect(banner(page)).toContainText('4 changes')
   await banner(page).getByRole('button', { name: 'Review' }).click()
   const list = page.getByRole('complementary').getByRole('region', { name: 'Changed in revision 2' })
@@ -42,7 +42,7 @@ async function expectMarked(page: Page, gone: { label: string }, summarized: { l
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('the tags and the change list of a revision survive a reload, until the changes are marked seen', async ({ page }) => {
+test('the beads and the change list of a revision survive a reload, until the changes are marked seen', async ({ page }) => {
   const board = await openStandInFolder(page, BOARD)
   const { next, gone, summarized } = revise(board)
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
@@ -54,7 +54,7 @@ test('the tags and the change list of a revision survive a reload, until the cha
   await expectMarked(page, gone, { label: summarized.label })
 
   await page.reload()
-  await expect(part(page, 'Rate limiter').getByText('New', { exact: true })).toBeVisible()
+  await expect(part(page, 'Rate limiter').locator('[data-bead="new"]')).toBeVisible()
 
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
@@ -69,7 +69,7 @@ test('the tags and the change list of a revision survive a reload, until the cha
   await expect(banner(page)).toHaveCount(0)
 })
 
-test('a revision written while the app was closed opens with its banner, tags, and change list', async ({ page }) => {
+test('a revision written while the app was closed opens with its banner, beads, and change list', async ({ page }) => {
   const board = await openStandInFolder(page, BOARD)
   // The first open saves the board the reader has seen next to the layer.
   await expect.poll(() => standInFileText(page, 'layer.json')).toContain('"reviewed"')

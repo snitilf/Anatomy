@@ -3,6 +3,8 @@ import { memo, type CSSProperties } from 'react'
 import { CARD_MAX, CARD_MIN } from '../layout/cards'
 import { isPlanned } from '../board/planned'
 import { nameScale, titleScale } from './titleScale'
+import { RevisionMark } from '../status/RevisionMark'
+import { REVISION_WORDS } from '../status/revisionWords'
 import { useTipClamp } from './useTipClamp'
 import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData } from './buildGraph'
 import styles from './CardNode.module.css'
@@ -25,6 +27,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         data-dimmed={data.dimmed ? 'true' : undefined}
         data-faded={data.faded ? 'true' : undefined}
         data-bare={!data.summary || undefined}
+        data-marked={data.revision || undefined}
         data-proposal={isPlanned(data.sourceKind) || undefined}
         data-arriving={data.arriving && data.revision === 'new' ? '' : undefined}
         style={{ '--title-scale': grown, '--name-scale': lifted } as CSSProperties}
@@ -37,16 +40,16 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         <div className={styles.label}>{data.label}</div>
         {data.summary && <p className={styles.summary}>{data.summary}</p>}
       </div>
-      {/* What the open revision did to this part, in a word on a tab across the top edge. The card clips its own paint, so the tab sits beside it. The description says it to a screen reader. */}
+      {/* What the open revision did to this part: a bead on the top right corner, which opens to its word. The card clips its own paint, so the bead sits beside it. The description says it to a screen reader. */}
       {data.revision && (
         <span className={styles.revision} data-revision={data.revision} data-arriving={data.arriving || undefined} aria-hidden="true">
-          {data.revision === 'new' ? 'New' : 'Changed'}
+          <RevisionMark kind={data.revision} />
         </span>
       )}
       {/* The name of the part in the far view, where the tile has no text. The card clips its own paint, so it sits beside it. */}
       {data.far && (
         <div ref={tip} className={styles.tip} data-name-tag="" aria-hidden="true">
-          {data.label}
+          {data.revision ? `${data.label}, ${REVISION_WORDS[data.revision]}` : data.label}
         </div>
       )}
       <NodeResizeControl
@@ -68,14 +71,14 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
 /** A part the open revision removed: a faint, hollow card with its name struck through, where it was, until the revision is marked seen. */
 export const GhostNode = memo(function GhostNode({ data }: NodeProps<Node<GhostData>>) {
   const grown = useViewportStore((s) => titleScale(s.transform[2], data.label, data))
-  // The tab stays at full strength, so its word reads as well as the others. Only the card fades.
+  // The bead stays at full strength. Only the card fades.
   return (
     <>
       <div className={styles.ghost} data-ghost="" data-arriving={data.arriving || undefined} style={{ '--title-scale': grown } as CSSProperties}>
         <span className={styles.ghostName}>{data.label}</span>
       </div>
-      <span className={styles.revision} data-revision="removed" data-arriving={data.arriving || undefined}>
-        Removed
+      <span className={styles.revision} data-revision="removed" data-arriving={data.arriving || undefined} aria-hidden="true">
+        <RevisionMark kind="removed" />
       </span>
     </>
   )

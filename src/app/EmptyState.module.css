@@ -193,8 +193,8 @@
 }
 
 .map [data-outline-group] {
-  fill: color-mix(in srgb, var(--group-ink) var(--wash-share), transparent);
-  stroke: var(--group-edge);
+  fill: var(--area);
+  stroke: var(--group-line);
   stroke-width: 1px;
 }
 
