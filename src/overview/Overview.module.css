@@ -32,12 +32,14 @@
   width: min(100% - 2 * var(--space-6), 1280px);
   height: 100%;
   margin-inline: auto;
-  padding-block: var(--space-8) var(--space-6);
+  padding-block: max(var(--space-8), var(--notice-room, 0px)) var(--space-6);
 }
 
-/* The first view is the whole window: the head, then the map in what is left. */
+/* The first view is the head, then the map. The map is as tall as its board needs at its width (`--map-need`, from the map), and
+ * the page scrolls when that is more than the window has. */
 .frame[data-view='goal'] {
-  grid-template-rows: auto minmax(240px, 1fr);
+  --map-row: max(240px, var(--map-need, 0px));
+  grid-template-rows: auto minmax(var(--map-row), 1fr);
   height: auto;
   min-height: 100%;
 }
@@ -47,11 +49,11 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     row-gap: var(--space-4);
-    padding-block: var(--space-4);
+    padding-block: max(var(--space-4), var(--notice-room, 0px)) var(--space-4);
   }
 
   .frame[data-view='goal'] {
-    grid-template-rows: auto auto minmax(240px, 1fr);
+    grid-template-rows: auto auto minmax(var(--map-row), 1fr);
   }
 }
 

@@ -54,6 +54,20 @@ export function OverviewPage() {
       window.removeEventListener('resize', place)
     }
   }, [view, hasBoard])
+  // The notices float over the top of the window. The frame starts below them while any shows, so none covers a heading.
+  useLayoutEffect(() => {
+    const root = page.current
+    const notices = root?.closest('main')?.querySelector<HTMLElement>('[data-notices]')
+    if (!root || !notices) return
+    const room = () => {
+      const at = notices.getBoundingClientRect()
+      root.style.setProperty('--notice-room', at.height > 0 ? `${Math.ceil(at.bottom - root.getBoundingClientRect().top) + 8}px` : '0px')
+    }
+    room()
+    const observer = new ResizeObserver(room)
+    observer.observe(notices)
+    return () => observer.disconnect()
+  }, [hasBoard])
   if (!board) return null
   const counts = viewCounts(board)
   return (

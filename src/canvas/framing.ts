@@ -65,10 +65,11 @@ export function uncoveredArea(map: MapArea): Rect {
   return { x: 0, y: top, width: Math.max(LEAST_ROOM, map.width - (map.right ?? 0)), height: Math.max(LEAST_ROOM, map.height - top - bottom) }
 }
 
-/** Room around a fitted board in the Overview, in screen pixels. Smaller than `FIT_ROOM`, because the board sits at the left edge. */
-const FLUSH_ROOM = 16
-
-const fitRoom = (map: MapArea) => (map.flush ? { x: FLUSH_ROOM, y: FLUSH_ROOM } : { x: FIT_ROOM, y: FIT_ROOM })
+/**
+ * The zoom of a fit in the Overview: the whole width of the map, whatever the height. The map is as tall as the board needs
+ * at that zoom, and the page scrolls.
+ */
+export const widthZoom = (bounds: Rect, map: MapArea) => uncoveredArea(map).width / Math.max(1, bounds.width)
 
 const fitArea = (map: MapArea): Size => {
   const { width, height } = uncoveredArea(map)
@@ -93,8 +94,9 @@ export function fitZoomFor(bounds: Rect, area: Size, room = { x: FIT_ROOM, y: FI
  */
 export function boardFitZoom(bounds: Rect, map: MapArea, below = FAR_ENTER): number {
   const area = fitArea(map)
-  const roomy = fitZoomFor(bounds, area, fitRoom(map))
-  if (roomy >= FAR_ENTER || below > FAR_ENTER || map.flush) return roomy
+  if (map.flush) return widthZoom(bounds, map)
+  const roomy = fitZoomFor(bounds, area)
+  if (roomy >= FAR_ENTER || below > FAR_ENTER) return roomy
   const open = fitZoomFor(bounds, fitArea({ ...map, top: 0, right: 0, ...(map.bottomOpen === undefined ? {} : { bottom: map.bottomOpen }) }))
   return open >= FAR_ENTER && fitZoomFor(bounds, area, { x: FIT_ROOM_LEAST, y: 0 }) >= FAR_ENTER ? FAR_ENTER : roomy
 }
@@ -150,14 +152,18 @@ export function frameViewport(limits: Limits, map: Size & { top: number; bottom?
     width: box.width * (1 + padding * 2),
     height: box.height * (1 + padding * 2),
   }
-  let zoom = Math.max(minZoom, Math.min(maxZoom, options.holdNear ? boardFitZoom(inflated, map) : fitZoomFor(inflated, area, fitRoom(map))))
+  const flush = map.flush && (!options.box || options.readable)
+  let zoom = Math.max(
+    minZoom,
+    Math.min(maxZoom, flush ? widthZoom(inflated, map) : options.holdNear ? boardFitZoom(inflated, map) : fitZoomFor(inflated, area)),
+  )
   zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, zoom))
   if (floorZoom !== undefined && zoom < floorZoom) {
     zoom = Math.min(limits.maxZoom, Math.max(limits.minZoom, floorZoom))
     return clampViewport({ x: area.x + EDGE_ROOM - inflated.x * zoom, y: area.y + EDGE_ROOM - inflated.y * zoom, zoom }, limits, map)
   }
   // A fit of the whole board in the Overview starts at the left edge, where the list of views ends.
-  const x = map.flush && (!options.box || options.readable) ? area.x - inflated.x * zoom : area.x + (area.width - inflated.width * zoom) / 2 - inflated.x * zoom
+  const x = flush ? area.x - inflated.x * zoom : area.x + (area.width - inflated.width * zoom) / 2 - inflated.x * zoom
   const y = area.y + (area.height - inflated.height * zoom) / 2 - inflated.y * zoom
   return clampViewport({ x, y, zoom }, limits, map)
 }

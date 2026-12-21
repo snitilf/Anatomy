@@ -67,6 +67,7 @@ import {
   type Limits,
   type MapArea,
 } from './camera'
+import { FIT_MAX_ZOOM, widthZoom } from './framing'
 import { CameraContext, CameraSlotContext, GLIDE_MS, prefersStillness, type Camera as CameraApi } from './cameraContext'
 import { DIRECTIONS } from './focusOrder'
 import { Camera, DetailMode, KeepInLimits, KeepSelectionInView, LabelMode, LabelScale, StepFocus, WheelZoom, StepOffScreen } from './CameraControls'
@@ -899,6 +900,21 @@ export function Canvas() {
     },
     [dispatch, camera, showMap],
   )
+  // In the Goal view the map is as tall as its board needs at the width of its box, and the page scrolls. The page reads the
+  // height from here.
+  useLayoutEffect(() => {
+    const host = mapBox.current?.closest('main')
+    if (!goal || !host) return
+    const room = camera.size()
+    const box = fitBounds(basePartsBounds, resolveNowRef.current, room, FAR_ENTER)
+    if (box && room.width > 0) {
+      const zoom = Math.min(FIT_MAX_ZOOM, widthZoom(box, room))
+      host.style.setProperty('--map-need', `${Math.ceil(box.height * zoom + room.top + (room.bottom ?? 0)) + 1}px`)
+    }
+    return () => {
+      host.style.removeProperty('--map-need')
+    }
+  }, [goal, mapSize, basePartsBounds, camera])
   // The Map's own view waits while the Goal view fits the board to its box, and is back when the Overview leaves.
   const wasGoal = useRef(false)
   const asLeft = useRef<{ board: string | undefined; viewport: Viewport | undefined }>({ board: undefined, viewport: undefined })
@@ -911,13 +927,13 @@ export function Canvas() {
     measureMap()
     if (goal) {
       asLeft.current = { board: boardId, viewport: framedBoard.current === boardId ? flow.getViewport() : undefined }
-      camera.frame({ readable: true })
+      camera.frame({ readable: true, fromNear: true })
       return
     }
     const { board: was, viewport } = asLeft.current
     asLeft.current = { board: undefined, viewport: undefined }
     if (viewport && was === boardId) camera.move(viewport)
-    else camera.frame({ readable: true })
+    else camera.frame({ readable: true, fromNear: true })
     const after = afterOverview.current
     afterOverview.current = undefined
     after?.()

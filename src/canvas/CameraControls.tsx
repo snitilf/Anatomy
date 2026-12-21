@@ -426,6 +426,7 @@ function swipes(event: WheelEvent): boolean {
 export function WheelZoom() {
   const flow = useReactFlow()
   const camera = useCamera()
+  const ui = useUiApi()
   const map = useOptionsStore((s) => s.domNode)
   useEffect(() => {
     if (!map) return
@@ -436,6 +437,13 @@ export function WheelZoom() {
       if ((event.target as Element | null)?.closest('.nowheel')) return
       event.preventDefault()
       event.stopImmediatePropagation()
+      // On the Overview, a page that scrolls keeps the wheel until the map is clicked or has the focus. A pinch still zooms.
+      const page = ui.store.getState().view === 'overview' ? map.closest('main')?.querySelector<HTMLElement>('[data-overview-page]') : null
+      if (page && !event.ctrlKey && !event.metaKey && page.scrollHeight > page.clientHeight + 1 && !map.contains(document.activeElement)) {
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? page.clientHeight : 1
+        page.scrollBy(event.deltaX * unit, event.deltaY * unit)
+        return
+      }
       // The view does not move under a group in hand.
       if (map.closest('[data-carrying]')) return
       if (swipes(event) || (!event.ctrlKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
@@ -465,7 +473,7 @@ export function WheelZoom() {
     }
     map.addEventListener('wheel', onWheel, { capture: true, passive: false })
     return () => map.removeEventListener('wheel', onWheel, { capture: true })
-  }, [map, flow, camera])
+  }, [map, flow, camera, ui])
   return null
 }
 

@@ -202,7 +202,7 @@ describe('framing', () => {
     expect((board.x + board.width) * big.zoom + big.x).toBeLessThanOrEqual(map.width)
   })
 
-  it('starts a fit in the Overview at the left edge, whatever the shape of the board', () => {
+  it('fits a board in the Overview by its width and starts it at the left edge, whatever its height', () => {
     const flush = { ...map, top: 0, flush: true }
     for (const shape of [
       { x: 30, y: 10, width: 900, height: 500 },
@@ -212,7 +212,7 @@ describe('framing', () => {
       const view = frameViewport(zoomLimits(shape, flush), flush, { readable: true })
       expect(shape.x * view.zoom + view.x).toBeCloseTo(0, 6)
       expect((shape.x + shape.width) * view.zoom + view.x).toBeLessThanOrEqual(map.width)
-      expect(shape.y * view.zoom + view.y).toBeGreaterThanOrEqual(0)
+      expect(view.zoom).toBeCloseTo(Math.min(1, map.width / shape.width), 2)
     }
   })
 })
