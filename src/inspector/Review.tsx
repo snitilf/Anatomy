@@ -196,6 +196,7 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
         <YouLine
           entry={entry}
           id={titleId}
+          whole
           // A press on the words shows the item as a press on the name does, unless it is on a button or ends a selection.
           onClick={(e) => !(e.target as Element).closest('button') && window.getSelection()?.isCollapsed !== false && show()}
           {...spotProps(spotOf(selectionOf(entry)))}

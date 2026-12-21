@@ -146,16 +146,11 @@ for (const size of SIZES) {
       if (c.count > 0) await expect(sidebar.getByRole('region', { name: 'Answers' }).locator('[data-review-item]')).toHaveCount(c.count)
       expect(await overflow(page), 'nothing runs past the right edge of the panel').toEqual({ wide: [], sideways: [] })
       if ('long' in c && c.long) {
-        // What the user wrote is cut to two lines, with the number of lines that are hidden, and a press shows all of it.
-        const more = sidebar.getByRole('button', { name: /^See \d+ more lines$/ })
-        await expect(more).toBeVisible()
+        // The question an answer waits on is shown whole, with nothing to open, and it still fits the panel.
+        await expect(sidebar.getByRole('button', { name: /^See \d+ more lines?$/ })).toHaveCount(0)
         const words = sidebar.locator('p[id]').first()
-        expect((await words.boundingBox())!.height, 'cut to two lines of 20px').toBeLessThan(44)
-        await more.click()
-        await expect(sidebar.getByRole('button', { name: 'Show less' }).first()).toHaveAttribute('aria-expanded', 'true')
-        await expect.poll(async () => (await words.boundingBox())!.height).toBeGreaterThan(100)
-        expect(await overflow(page), 'opened, it still fits').toEqual({ wide: [], sideways: [] })
-        await sidebar.getByRole('button', { name: 'Show less' }).first().click()
+        await expect(words).toBeVisible()
+        expect((await words.boundingBox())!.height, 'all of its lines are shown').toBeGreaterThan(100)
       }
       // The footer is pinned under the list and as wide as the panel's content.
       const footer = await sidebar.getByRole('button', { name: 'Approve 3 changes' }).boundingBox()

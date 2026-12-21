@@ -90,15 +90,15 @@ export function AgentAnswer({
   )
 }
 
-/** What the user wrote, as the first message of a thread: cut to two lines, with the number of lines that stay hidden. */
-export function YouLine({ entry, id, ...rest }: { entry: UserItem; id?: string | undefined } & HTMLAttributes<HTMLDivElement>) {
+/** What the user wrote, as the first message of a thread: cut to two lines, or `whole` for the question that an answer in Review waits on. */
+export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem; id?: string | undefined; whole?: boolean } & HTMLAttributes<HTMLDivElement>) {
   const question = entry.type === 'note' && entry.item.kind === 'question'
   return (
     <div className={styles.note} {...rest}>
       <span className={styles.who} data-from="you">
         You<span className="sr-only">{question ? ', question:' : ':'} </span>
       </span>
-      <Excerpt className={styles.body} lines={2} more={(n) => `See ${n} more ${n === 1 ? 'line' : 'lines'}`}>
+      <Excerpt className={styles.body} lines={whole ? undefined : 2} more={(n) => `See ${n} more ${n === 1 ? 'line' : 'lines'}`}>
         <p id={id} className={styles.text}>
           {entry.type === 'note' ? entry.item.text : markTitle(entry.item)}
         </p>

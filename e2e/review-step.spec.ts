@@ -400,9 +400,10 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
   await expect(row('Web form')).toBeFocused()
   await page.keyboard.press('j')
   await expect(row('Link store')).toBeFocused()
-  // The card in front names its part, and its question is all there: cut to two lines at most, with the rest a press away.
+  // The card in front names its part and shows its whole question, with nothing to open.
   const words = cardOf('Link store').getByText(long, { exact: true })
   await expect(words).toHaveText(long)
+  await expect(cardOf('Link store').getByRole('button', { name: /^See \d+ more/ })).toHaveCount(0)
   expect(await words.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   // Each action says which question it settles.
   for (const name of ['Keep', 'Dismiss', 'Reply']) await expect(cardOf('Link store').getByRole('button', { name })).toHaveAccessibleDescription(long)

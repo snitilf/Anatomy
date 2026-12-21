@@ -323,7 +323,7 @@ export function reducer(state: AppState, action: Action): AppState {
             ? { layer: received }
             : // Otherwise no ghost is drawn, so the places of removed parts go.
               { layer: dropRemovedPlaces(received, board) }
-      // Until the reader marks the changes seen, the layer keeps the board they are measured from.
+      // Until the reader approves the round, the layer keeps the board they are measured from.
       const baseline = moves || changes?.boardChanged ? was : board
       const layer =
         placed.layer.reviewed === baseline && placed.layer.laidOut === stamp ? placed.layer : { ...placed.layer, reviewed: baseline, laidOut: stamp }
