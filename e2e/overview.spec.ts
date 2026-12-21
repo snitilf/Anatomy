@@ -392,7 +392,18 @@ test('a long view scrolls inside its column and the list stays', async ({ page }
   expect((await nav.boundingBox())!.y).toBe(before.y)
 })
 
-for (const file of BOARDS) {
+const MAP_BOARDS = [...BOARDS, 'e2e/fixtures/one-part.board.json', 'e2e/fixtures/worst-text.board.json']
+
+/** Every card and group block that the map draws, in the pixels of the window. */
+const drawn = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.react-flow__node')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })),
+  )
+
+for (const file of MAP_BOARDS) {
   for (const [width, height] of [
     [1211, 800],
     [1440, 900],
@@ -400,16 +411,96 @@ for (const file of BOARDS) {
     [2200, 1000],
     [720, 450],
   ] as const) {
-    test(`the map box starts at the left edge of the list and well below it: ${file} at ${width}px`, async ({ page }) => {
+    test(`the map of the Goal view starts at the left edge of the list, well below it, and shows the whole board: ${file} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await open(page, file)
       await tab(page, 'Overview').click()
+      await settleMap(page, 250, 3000)
       const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
-      const map = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
-      expect(Math.abs(map.x - list.x)).toBeLessThanOrEqual(1)
-      expect(map.y).toBeGreaterThanOrEqual(list.y + list.height + 31)
+      const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
+      expect(Math.abs(box.x - list.x)).toBeLessThanOrEqual(1)
+      expect(box.y).toBeGreaterThanOrEqual(list.y + list.height + 31)
+      const nodes = await drawn(page)
+      expect(nodes.length).toBeGreaterThan(0)
+      expect(Math.abs(Math.min(...nodes.map((n) => n.left)) - list.x)).toBeLessThanOrEqual(1)
+      expect(Math.min(...nodes.map((n) => n.top))).toBeGreaterThanOrEqual(list.y + list.height + 31)
+      for (const n of nodes) {
+        expect(n.left).toBeGreaterThanOrEqual(box.x - 1)
+        expect(n.top).toBeGreaterThanOrEqual(box.y - 1)
+        expect(n.right).toBeLessThanOrEqual(box.x + box.width + 1)
+        expect(n.bottom).toBeLessThanOrEqual(box.y + box.height + 1)
+      }
     })
   }
+}
+
+test('the map of the Overview fits again when the window changes size', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, EXAMPLES[0].file)
+  await tab(page, 'Overview').click()
+  await settleMap(page, 250, 3000)
+  await page.setViewportSize({ width: 1211, height: 800 })
+  await settleMap(page, 400, 4000)
+  const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
+  const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
+  const nodes = await drawn(page)
+  expect(Math.abs(Math.min(...nodes.map((n) => n.left)) - list.x)).toBeLessThanOrEqual(1)
+  expect(Math.max(...nodes.map((n) => n.right))).toBeLessThanOrEqual(box.x + box.width + 1)
+  expect(Math.max(...nodes.map((n) => n.bottom))).toBeLessThanOrEqual(box.y + box.height + 1)
+})
+
+test('only the zoom buttons of the map show on the Overview', async ({ page }) => {
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  await settleMap(page, 250, 3000)
+  const zoom = page.getByRole('toolbar', { name: 'Zoom' })
+  await expect(zoom.getByRole('button', { name: 'Zoom in' })).toBeVisible()
+  await expect(zoom.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Select' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Tidy layout/ })).toHaveCount(0)
+  await expect(page.getByRole('note')).toHaveCount(0)
+})
+
+test('the map comes back from the Overview as it was left', async ({ page }) => {
+  await open(page, EXAMPLES[0].file)
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await settleMap(page, 400, 4000)
+  const before = await viewport(page)
+  await tab(page, 'Overview').click()
+  await settleMap(page, 400, 4000)
+  expect(await viewport(page)).not.toBe(before)
+  await tab(page, 'Map').click()
+  await settleMap(page, 600, 4000)
+  expect(await viewport(page)).toBe(before)
+})
+
+test('a card picked on the map of the Overview is open on the Map', async ({ page }) => {
+  await page.setViewportSize({ width: 1750, height: 900 })
+  await open(page, SHORTENER)
+  await tab(page, 'Overview').click()
+  await settleMap(page, 250, 3000)
+  await page.locator('.react-flow__node-card').first().click()
+  await expect(page.getByTestId('overview')).toHaveCount(0)
+  await expect(tab(page, 'Map')).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.react-flow__node-card.selected')).toHaveCount(1)
+})
+
+for (const { name, file } of [EXAMPLES[0], EXAMPLES[2]]) {
+  test(`in the Open items of ${name} every name starts at one left edge, with or without a dot`, async ({ page }) => {
+    await open(page, file)
+    await goTo(page, 'Open items')
+    const lefts = await page.getByTestId('overview').evaluate((root) =>
+      [...root.querySelectorAll<HTMLElement>('[data-open-group] h3')].map((h) => {
+        const range = document.createRange()
+        range.selectNodeContents(h.querySelector('[data-about-link]') ?? h)
+        return { left: range.getBoundingClientRect().left, dot: h.querySelector('[data-group-dot]') !== null }
+      }),
+    )
+    expect(lefts.some((l) => l.dot)).toBe(true)
+    expect(lefts.some((l) => !l.dot)).toBe(true)
+    for (const l of lefts) expect(Math.abs(l.left - lefts[0]!.left)).toBeLessThanOrEqual(1)
+  })
 }
 
 test('under 900px the list is a wrapping row', async ({ page }) => {
