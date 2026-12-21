@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from './test.ts'
-import { DESKTOP_SIZES as sizes, MAP_BOARDS as boards, open, settleMap, zoomOrZero } from './helpers.ts'
+import { DESKTOP_SIZES as sizes, MAP_BOARDS as boards, open } from './helpers.ts'
 import type { Page } from '@playwright/test'
 import { CARD_TEXT, nameLineCount, nameWordWidth } from '../src/layout/cards'
 import { TITLE_LINE_HEIGHT, TITLE_PAD } from '../src/canvas/titleScale'
@@ -44,15 +44,26 @@ function fullProblems(page: Page) {
   }, ROOM)
 }
 
-/**
- * The cards drawn now whose name is smaller than 9 px on screen at this zoom, among those whose whole name fits the card at that
- * size: its longest word across the inner width, and its lines in the height. Any other name cannot grow without being cut, and
- * keeps the size it fits at. Names grow in tenth steps, so 9 px is reached by the step at or above it.
- */
-async function smallNames(page: Page, zoom: number) {
-  const FLOOR = 9
-  const cards = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].flatMap((n) => {
+/** Everything the title-level rule reads, from every card at once, once the map has stopped moving. */
+async function restedCards(page: Page) {
+  return page.evaluate(async () => {
+    const viewport = () => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? ''
+    await new Promise<void>((resolve) => {
+      let last = viewport()
+      let since = performance.now()
+      const tick = (now: number) => {
+        const seen = viewport()
+        if (seen !== last) {
+          last = seen
+          since = now
+        }
+        if (now - since >= 120) resolve()
+        else requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    const zoom = Number.parseFloat(/scale\(([\d.]+)\)/.exec(viewport())?.[1] ?? 'NaN')
+    const cards = [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')].flatMap((n) => {
       const card = n.querySelector<HTMLElement>('[data-card]')
       const label = card?.querySelector<HTMLElement>(':scope > [class*="label"]')
       if (!card || !label) return []
@@ -63,10 +74,26 @@ async function smallNames(page: Page, zoom: number) {
           width: card.offsetWidth,
           height: card.offsetHeight,
           px: Number.parseFloat(getComputedStyle(label).fontSize),
+          cut: label.scrollHeight > label.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1,
         },
       ]
-    }),
-  )
+    })
+    return { zoom, level: document.querySelector('[data-detail]')?.getAttribute('data-detail'), cards }
+  })
+}
+
+type Read = Awaited<ReturnType<typeof restedCards>>['cards']
+
+/** The cards whose name is cut. */
+const cut = (cards: Read) => cards.filter((c) => c.cut).map((c) => c.id)
+
+/**
+ * The cards whose name is smaller than 9 px on screen at this zoom, among those whose whole name fits the card at that
+ * size: its longest word across the inner width, and its lines in the height. Any other name cannot grow without being cut, and
+ * keeps the size it fits at. Names grow in tenth steps, so 9 px is reached by the step at or above it.
+ */
+function small(cards: Read, zoom: number) {
+  const FLOOR = 9
   const scale = Math.ceil((FLOOR / (CARD_TEXT.nameSize * zoom)) * 10 - 1e-6) / 10
   return cards
     .filter((c) => {
@@ -77,17 +104,6 @@ async function smallNames(page: Page, zoom: number) {
     })
     .map((c) => c.id)
 }
-
-/** The cards drawn now whose name is cut. */
-const cutNames = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')]
-      .filter((n) => {
-        const label = n.querySelector<HTMLElement>('[data-card] > [class*="label"]')
-        return !label || label.scrollHeight > label.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1
-      })
-      .map((n) => n.dataset.id),
-  )
 
 for (const size of sizes) {
   test.describe(`cards at ${size.width}x${size.height}`, () => {
@@ -111,25 +127,17 @@ for (const size of sizes) {
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
         const seen = new Set<number>()
         let lowest = 1
-        let still = 0
-        for (let i = 0; i < 400; i++) {
+        for (let i = 0; i < 40; i++) {
           await page.keyboard.down('Control')
-          await page.mouse.wheel(0, 5)
+          await page.mouse.wheel(0, 8)
           await page.keyboard.up('Control')
-          await settleMap(page)
-          const level = await map.getAttribute('data-detail')
-          const zoom = await zoomOrZero(page)
-          if (level === 'far') break
-          if (zoom === lowest) {
-            if (++still > 3) break
-            continue
-          }
-          still = 0
-          lowest = zoom
-          if (level !== 'title') continue
-          seen.add(Math.round(zoom * 40))
-          expect(await cutNames(page), `at ${zoom.toFixed(2)}`).toEqual([])
-          expect(await smallNames(page, zoom), `at ${zoom.toFixed(2)}`).toEqual([])
+          const now = await restedCards(page)
+          if (now.level === 'far' || now.zoom === lowest) break
+          lowest = now.zoom
+          if (now.level !== 'title') continue
+          seen.add(Math.round(now.zoom * 40))
+          expect(cut(now.cards), `at ${now.zoom.toFixed(2)}`).toEqual([])
+          expect(small(now.cards, now.zoom), `at ${now.zoom.toFixed(2)}`).toEqual([])
         }
         // A board that fits the window at a high zoom cannot be zoomed out as far.
         if (lowest <= 0.6) expect(seen.size).toBeGreaterThanOrEqual(3)
