@@ -196,7 +196,7 @@ test.describe('a title-only card with a note', () => {
     const map = page.locator('[data-detail]')
     for (const size of [
       { width: 1280, height: 800 },
-      { width: 1180, height: 760 },
+      { width: 1120, height: 700 },
     ]) {
       await page.setViewportSize(size)
       await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
@@ -344,7 +344,7 @@ test.describe('the opening view', () => {
     await open(page, HUB)
     await settled(page)
     await expectWholeAndCentred(page)
-    await page.setViewportSize({ width: 1180, height: 760 })
+    await page.setViewportSize({ width: 1120, height: 700 })
     await settled(page)
     await expectWholeAndCentred(page)
 

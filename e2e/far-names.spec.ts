@@ -181,7 +181,7 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
 
   test('during a walkthrough at 1024 px, no name covers a tile, a count, or a bundle, and no tag of a lit tile covers a name', async ({ page }) => {
     // Short, so the board fits in the far view on a map that has the whole panel.
-    await page.setViewportSize({ width: 1024, height: 470 })
+    await page.setViewportSize({ width: 1024, height: 576 })
     await open(page, 'src/examples/claude-code-harness.board.json')
     await showSidebar(page)
     await (await walkStart(page, 'Fix a failing test')).click()
@@ -196,8 +196,8 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
   })
 
   test('keyboard: a name left off the map shows while it has focus, and Enter zooms into its group', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 480 })
-    // At this size one group of this board has no free place for its name.
+    // At this size one group of this board has no free place for its name. Cards are drawn as tall as their text, so the board fits larger and the window is shorter than it was (560), and 440 is the tallest window that still leaves a name out.
+    await page.setViewportSize({ width: 1024, height: 440 })
     await open(page, 'e2e/fixtures/sixty-parts.board.json')
     const map = page.locator('[data-detail]')
     await expect(map).toHaveAttribute('data-detail', 'far')

@@ -12,7 +12,7 @@ test.use({ reducedMotion: 'reduce' })
 // In a 900x700 window the loop board fits in the title level, and in a 640x480 one in the far view, whose lines route around the cards.
 for (const size of [
   { width: 900, height: 700, far: false },
-  { width: 520, height: 390, far: true },
+  { width: 640, height: 480, far: true },
   { width: 1440, height: 900, far: false },
 ]) {
   test(`Fit keeps every drawn line and card of the loop board inside the map at ${size.width}x${size.height}`, async ({ page }) => {
@@ -105,10 +105,10 @@ async function farWithLinesInside(page: Page) {
 const THIRTEEN = 'e2e/fixtures/thirteen-parts.board.json'
 
 test('Fit after the window grew keeps the far view with its lines inside the map, where the cards alone fit above the far-view zoom', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 560 })
+  await page.setViewportSize({ width: 1024, height: 700 })
   await open(page, THIRTEEN)
   expect((await insideMap(page)).far).toBe(true)
-  await page.setViewportSize({ width: 820, height: 614 })
+  await page.setViewportSize({ width: 1024, height: 768 })
   await still(page)
   await farWithLinesInside(page)
   await page.keyboard.press('Shift+1')
@@ -117,7 +117,7 @@ test('Fit after the window grew keeps the far view with its lines inside the map
 })
 
 test('Fit after a revision keeps the far view with its lines inside the map, where the cards alone fit above the far-view zoom', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 560 })
+  await page.setViewportSize({ width: 1024, height: 700 })
   const board = await openStandInFolder(page, THIRTEEN)
   expect((await insideMap(page)).far).toBe(true)
   const next = structuredClone(board)
@@ -125,7 +125,7 @@ test('Fit after a revision keeps the far view with its lines inside the map, whe
   next.components[0]!.summary = `${next.components[0]!.summary} Changed in this revision.`
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
   await expect(page.getByRole('status', { name: 'Revision update' })).toContainText('1 change', { timeout: 15_000 })
-  await page.setViewportSize({ width: 820, height: 664 })
+  await page.setViewportSize({ width: 1024, height: 830 })
   await settleMap(page)
   await page.keyboard.press('Shift+1')
   await still(page)
@@ -135,7 +135,7 @@ test('Fit after a revision keeps the far view with its lines inside the map, whe
 const zoomNow = async (page: Page) => Number.parseFloat(/scale\(([\d.]+)\)/.exec(await viewport(page))?.[1] ?? 'NaN')
 
 test('a revision banner leaves thirteen parts in the near view at 0.45, below the banner, and Dismiss leaves it there', async ({ page }) => {
-  await page.setViewportSize({ width: 880, height: 670 })
+  await page.setViewportSize({ width: 1024, height: 768 })
   const board = await openStandInFolder(page, THIRTEEN)
   await settleMap(page)
   expect((await insideMap(page)).far).toBe(false)
@@ -176,7 +176,7 @@ test('Fit board beside the open drawer holds the harness example at 0.45 in the 
 // The open drawer lifts the tool bar above the zoom bar, which takes 44px more at the bottom. Thirteen parts fit the map with no
 // drawer at 0.452, and beside the drawer 547px of their height fit the 570 that are left.
 test('Fit board beside the open drawer holds thirteen parts at 0.45 in the near view, clear of the drawer and the tool bar', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 660 })
+  await page.setViewportSize({ width: 1024, height: 768 })
   await open(page, THIRTEEN)
   await settleMap(page)
   await showSidebar(page)

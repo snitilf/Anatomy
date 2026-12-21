@@ -193,7 +193,7 @@
       "from": "manager-approval",
       "to": "simulated-payout",
       "kind": "triggers",
-      "label": "approved",
+      "label": "approved payout version",
       "explanation": "Only an approval of the current version can start a simulated payout.",
       "source": {
         "kind": "agent-explanation"

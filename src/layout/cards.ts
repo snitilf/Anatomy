@@ -153,6 +153,75 @@ export function contentSize(c: { label: string; summary: string }): Size {
   return size
 }
 
+/**
+ * The layout keeps its own ruler: the size a card had before cards were drawn as tall as their text. Every place the layout
+ * decides (the layered layout, pushing apart, placing beside, free place, tidy) uses it, so a card sits where it always sat and
+ * is only drawn shorter. A wider font moves no card.
+ */
+const LAYOUT = { titleLine: 20, titleChar: 7.1, summaryLine: 18, summaryChar: 6.3, titleLines: 2, min: 112 } as const
+
+/** Lines a text takes in a width at an average character width, words filling a line and long words breaking where they must. */
+function layoutLines(text: string, width: number, charWidth: number): number {
+  const perLine = Math.max(1, Math.floor(width / charWidth))
+  let lines = 1
+  let used = 0
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const size = Array.from(word).length
+    if (used > 0 && used + 1 + size <= perLine) {
+      used += 1 + size
+      continue
+    }
+    if (used > 0) lines++
+    // A long word breaks into full lines, and its last piece starts the next.
+    lines += Math.floor((size - 1) / perLine)
+    used = size - Math.floor((size - 1) / perLine) * perLine
+  }
+  return lines
+}
+
+const laid = new Map<string, Size>()
+
+/** The size the layout gives a card that the user has not resized. */
+export function layoutSize(c: { label: string; summary: string }): Size {
+  const key = `${c.label}\u0000${c.summary}`
+  const known = laid.get(key)
+  if (known) return known
+  const inner = CARD_WIDTH - CARD_TEXT.padX * 2
+  const title = Math.min(LAYOUT.titleLines, layoutLines(c.label, inner, LAYOUT.titleChar))
+  const summary = Math.min(CARD_TEXT.summaryLines, layoutLines(c.summary, inner, LAYOUT.summaryChar))
+  const height = CARD_TEXT.padY * 2 + title * LAYOUT.titleLine + CARD_TEXT.gap + summary * LAYOUT.summaryLine
+  const size = { width: CARD_WIDTH, height: clamp(Math.ceil(height / GRID) * GRID, LAYOUT.min, CARD_MAX.height) }
+  if (laid.size > 2000) laid.clear()
+  laid.set(key, size)
+  return size
+}
+
+/**
+ * How far below the top of the box the layout gave it a card is drawn: a card that is shorter than its box sits in the middle of
+ * it, so the cards of a row keep one middle line and the lines that join them stay level. A card the user resized has no offset.
+ */
+function middle(c: { label: string; summary: string }, sizes: Readonly<Record<string, Size>>, id: string): number {
+  return own(sizes, id) ? 0 : (layoutSize(c).height - contentSize(c).height) / 2
+}
+
+/**
+ * The rects with every card the user has not resized at the size the layout gives it. A card the layout placed (centered)
+ * is drawn in the middle of its box, so the box has the same middle line, and the others keep their top left corner.
+ */
+export function laidRects(
+  board: Board,
+  rects: Readonly<Record<string, Rect>>,
+  sizes: Readonly<Record<string, Size>>,
+  centered: (id: string) => boolean,
+): Record<string, Rect> {
+  const out = { ...rects }
+  for (const c of board.components) {
+    const r = out[c.id]
+    if (r && !own(sizes, c.id)) out[c.id] = { ...r, ...layoutSize(c), y: centered(c.id) ? r.y - middle(c, sizes, c.id) : r.y }
+  }
+  return out
+}
+
 /** How many lines of sentences fit under the whole name on a card of this size. A card the user made small may hold none. */
 export function summaryRoom(c: { label: string }, size: Size): number {
   const room = size.height - CARD_TEXT.padY * 2 - nameLineCount(c.label, size.width) * CARD_TEXT.nameLine - CARD_TEXT.gap
@@ -196,7 +265,7 @@ export function placeCards(board: Board, placement: CardPlacement): Record<strin
   const boardPlaced: Rect[] = []
   const pending = new Set<string>()
   for (const c of board.components) {
-    if (c.position) boardPlaced.push({ ...c.position, ...sizeOf(c.id) })
+    if (c.position) boardPlaced.push({ ...c.position, ...(own(placement.sizes, c.id) ?? layoutSize(c)) })
     if (!c.position && !own(placement.positions, c.id)) pending.add(c.id)
   }
 
@@ -205,7 +274,7 @@ export function placeCards(board: Board, placement: CardPlacement): Record<strin
     // Every card without a board position takes part in the layout, so a card the user moved keeps its neighbors in flow.
     // It uses the size each card has before the user resizes it, so a resize never moves the other cards around.
     const unplaced = new Set(board.components.filter((c) => !c.position).map((c) => c.id))
-    const natural = new Map(board.components.map((c) => [c.id, contentSize(c)]))
+    const natural = new Map(board.components.map((c) => [c.id, layoutSize(c)]))
     auto = layered(board, natural, unplaced)
     if (boardPlaced.length > 0) {
       const right = Math.max(...boardPlaced.map((r) => r.x + r.width))
@@ -216,17 +285,19 @@ export function placeCards(board: Board, placement: CardPlacement): Record<strin
 
   for (const c of board.components) {
     const at = own(placement.positions, c.id) ?? c.position ?? auto[c.id] ?? { x: 0, y: 0 }
-    out[c.id] = { x: at.x, y: at.y, ...sizeOf(c.id) }
+    out[c.id] = { x: at.x, y: at.y + (pending.has(c.id) ? middle(c, placement.sizes, c.id) : 0), ...sizeOf(c.id) }
     if (!pending.has(c.id)) fixed.add(c.id)
   }
   if (pending.size === 0 || fixed.size === 0) return out
 
   // Only the auto-placed cards move, so the fixed ones are the obstacles.
   const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
-  const pushed = pushApart(out, fixed, { groupOf: (id) => groupOf.get(id), areas: groupAreas(board, out) })
-  for (const [id, p] of Object.entries(pushed)) {
-    const r = out[id]
-    if (r && pending.has(id)) out[id] = { ...r, x: p.x, y: p.y }
+  const ruled = laidRects(board, out, placement.sizes, (id) => pending.has(id))
+  const pushed = pushApart(ruled, fixed, { groupOf: (id) => groupOf.get(id), areas: groupAreas(board, ruled) })
+  for (const c of board.components) {
+    const r = out[c.id]
+    const p = pushed[c.id]
+    if (r && p && pending.has(c.id)) out[c.id] = { ...r, x: p.x, y: p.y + middle(c, placement.sizes, c.id) }
   }
   return out
 }
@@ -278,8 +349,22 @@ function placeHeld(
   const ghosts = Object.entries(held)
     .filter(([id]) => !ids.has(id))
     .map(([, r]) => r)
-  const beside = placeBeside(board, out, pending, sizeOf, ghosts)
-  for (const [id, p] of Object.entries(beside.at)) out[id] = { x: p.x, y: p.y, ...sizeOf(id) }
+  const byId = new Map(board.components.map((c) => [c.id, c]))
+  const boxOf = (id: string) => {
+    const c = byId.get(id)
+    return own(placement.sizes, id) ?? (c ? layoutSize(c) : sizeOf(id))
+  }
+  const beside = placeBeside(
+    board,
+    laidRects(board, out, placement.sizes, () => false),
+    pending,
+    boxOf,
+    ghosts,
+  )
+  for (const [id, p] of Object.entries(beside.at)) {
+    const c = byId.get(id)
+    out[id] = { x: p.x, y: p.y + (c ? middle(c, placement.sizes, id) : 0), ...sizeOf(id) }
+  }
   return { rects: out, crowded: beside.crowded }
 }
 

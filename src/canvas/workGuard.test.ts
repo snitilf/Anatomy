@@ -35,26 +35,13 @@ function measure(board: Board) {
  * pairs; 60 parts: 78 connections, 32 block pairs). They are exact for a given build, so a drift of a quarter either way is
  * allowed for honest changes to the router. Quadratic growth in the hot paths, or a retry loop that stops converging, goes
  * far past them. No clock is read.
- * Recorded again when a card became exactly as tall as its text: the cards are shorter, so the layout and its lines are another one.
+ * Recorded again where cards drawn as tall as their text leave more open room to search: forty parts 9830 expansions (7966), and the
+ * far bundles of sixty parts 21762 (15504) with 29 searches (27). The far bundles of forty parts are 2541 (3195).
  */
 const HEADROOM = 1.25
 const RECORDED = {
-  forty: {
-    searches: 97,
-    expansions: 10593,
-    placements: 51,
-    candidates: 37262,
-    bundleSearches: 19,
-    bundleExpansions: 24786,
-  },
-  sixty: {
-    searches: 152,
-    expansions: 24346,
-    placements: 78,
-    candidates: 63165,
-    bundleSearches: 43,
-    bundleExpansions: 34178,
-  },
+  forty: { searches: 48, expansions: 9830, placements: 51, candidates: 37382, bundleSearches: 15, bundleExpansions: 2541 },
+  sixty: { searches: 158, expansions: 68736, placements: 78, candidates: 63011, bundleSearches: 29, bundleExpansions: 21762 },
 }
 const within = (value: number, recorded: number) => {
   expect(value).toBeLessThanOrEqual(Math.ceil(recorded * HEADROOM))

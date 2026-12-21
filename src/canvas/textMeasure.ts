@@ -69,7 +69,9 @@ export function charWidth(char: string, style: TextStyle): number {
 export function ruledWidth(char: string, style: TextStyle): number {
   const code = char.codePointAt(0) ?? 0
   const em = EM[style]
-  const width = code >= 32 && code < 127 ? (TABLES[style][code - 32] as number) : code >= 0x2e80 || code >= 0x1f000 ? em : em * 0.6
+  // Arabic letters join and draw narrower than the average of other scripts.
+  const arabic = code >= 0x600 && code <= 0x6ff
+  const width = code >= 32 && code < 127 ? (TABLES[style][code - 32] as number) : code >= 0x2e80 || code >= 0x1f000 ? em : em * (arabic ? 0.5 : 0.6)
   return width * SLACK
 }
 

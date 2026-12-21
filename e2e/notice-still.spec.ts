@@ -22,11 +22,15 @@ test.use({ reducedMotion: 'reduce' })
 
 const banner = (page: Page) => page.getByRole('status', { name: 'Revision update' })
 
-/** The screen box of the last card, a part that the revision leaves as it is: it must not move by a pixel. The first part grows a line with its new sentence. */
-const lastCard = (page: Page) =>
+/** The screen box of the first card and of the last: neither may move by a pixel. */
+const cardBoxes = (page: Page) =>
   page.evaluate(() => {
-    const r = [...document.querySelectorAll('.react-flow__node-card')].at(-1)!.getBoundingClientRect()
-    return { x: r.x, y: r.y, width: r.width, height: r.height }
+    const cards = [...document.querySelectorAll('.react-flow__node-card')]
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    }
+    return { first: box(cards[0]!), last: box(cards.at(-1)!) }
   })
 
 /** A revision that changes one summary and nothing else, written as the agent would. */
@@ -39,10 +43,13 @@ async function reviseSummary(page: Page, board: FolderFile) {
   await settleMap(page, 400, 4000)
 }
 
-async function expectStill(page: Page, before: { view: string; card: Awaited<ReturnType<typeof lastCard>> }) {
+async function expectStill(page: Page, before: { view: string; card: Awaited<ReturnType<typeof cardBoxes>> }) {
   expect(await viewport(page)).toBe(before.view)
-  const card = await lastCard(page)
-  for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(card[key] - before.card[key]), key).toBeLessThanOrEqual(0.5)
+  const { first, last } = await cardBoxes(page)
+  for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(last[key] - before.card.last[key]), key).toBeLessThanOrEqual(0.5)
+  // The first card holds the revised sentence and is as tall as its text, so it may grow, but it does not move or get narrower.
+  for (const key of ['x', 'y', 'width'] as const) expect(Math.abs(first[key] - before.card.first[key]), key).toBeLessThanOrEqual(0.5)
+  expect(first.height).toBeGreaterThanOrEqual(before.card.first.height - 0.5)
 }
 
 const pan = async (page: Page) => {
@@ -56,7 +63,7 @@ const pan = async (page: Page) => {
 async function expectBannerStill(page: Page, file: string, prepare?: () => Promise<void>) {
   const board = await openStandInFolder(page, file)
   await prepare?.()
-  const before = { view: await viewport(page), card: await lastCard(page) }
+  const before = { view: await viewport(page), card: await cardBoxes(page) }
   await reviseSummary(page, board)
   await expectStill(page, before)
   await banner(page).getByRole('button', { name: 'Dismiss' }).click()
@@ -78,8 +85,8 @@ test('url-shortener at 1440x900 stays still after a key press', async ({ page })
 })
 
 for (const [name, file] of Object.entries(BOARDS)) {
-  test(`${name} at 900x700 stays still after a pan`, async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 700 })
+  test(`${name} at 1024x768 stays still after a pan`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
     await expectBannerStill(page, file, () => pan(page))
   })
 }
@@ -102,9 +109,9 @@ test('a board file with many problems over a fitted board leaves the zoom and th
 })
 
 test('a banner over thirteen parts frames them once at 0.45 below it, and Dismiss leaves 0.45', async ({ page }) => {
-  await page.setViewportSize({ width: 880, height: 670 })
+  await page.setViewportSize({ width: 1024, height: 768 })
   const board = await openStandInFolder(page, BOARDS['thirteen-parts'])
-  expect(await zoomOf(page)).toBeCloseTo(0.4641, 3)
+  expect(await zoomOf(page)).toBeCloseTo(0.4654, 3)
   await reviseSummary(page, board)
   expect(await zoomOf(page)).toBeCloseTo(0.45, 3)
   const shown = await page.evaluate(() => {

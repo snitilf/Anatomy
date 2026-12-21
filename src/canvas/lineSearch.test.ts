@@ -8,11 +8,14 @@ import type { Point, Rect } from '../layout/geometry'
 import { computeGeometry } from './mapGeometry'
 import { Drawn, LaneRuns, Obstacles, resetRouteStats, routeConnection, routeConnectionSteps, routeStats, TRACK, type Plan } from './routing'
 
-/** What the search of each board does, counted before the search read its runs by lane. Less work or more work is another search. */
+/**
+ * What the search of each board does, counted before the search read its runs by lane. Less work or more work is another search.
+ * Cards are drawn as tall as their text and stay where they were placed, so there is more open room between them to search.
+ */
 const WORK = {
-  'sixteen-parts': { searches: 11, expansions: 865 },
-  'forty-parts': { searches: 97, expansions: 10_593 },
-  'sixty-parts': { searches: 152, expansions: 24_346 },
+  'sixteen-parts': { searches: 11, expansions: 3_352 },
+  'forty-parts': { searches: 47, expansions: 9_830 },
+  'sixty-parts': { searches: 154, expansions: 68_219 },
 }
 
 /** A fixed row of numbers from 0 up to 1, the same on every machine. */

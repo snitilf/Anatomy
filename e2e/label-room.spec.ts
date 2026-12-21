@@ -12,21 +12,18 @@ const EXAMPLES = ['src/examples/anatomy.board.json', 'src/examples/claude-code-h
 /** The hub board: a line runs into the first card of a group under the name of the group. */
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const CROWDED = ['e2e/fixtures/forty-parts.board.json', 'e2e/fixtures/sixty-parts.board.json']
-/** A board that leaves a label out of its first view in the `SMALL` window. */
+/** A board that leaves a label out of its first view at 1024x768. Of the examples, only the one about language models does: one label there. */
 const LEFT_OUT = 'e2e/fixtures/thirteen-parts.board.json'
 // At 1440x900 the line into the first card of a group on the hub board passes 1px beside the end of the name, so the wide size is a little smaller.
 const SIZES = [
   { width: 1400, height: 880 },
   { width: 1024, height: 768 },
 ]
-/** The labels the first view leaves out, by board and window width. A board and width not listed leaves none out. */
-const LEFT_OUT_AT_FIT: Record<string, number> = {
-  'claude-code-harness.board.json@1400': 1,
-  'agent-loop-hub.board.json@1400': 1,
-  'agent-loop-hub.board.json@1024': 3,
-}
-/** The window in which `LEFT_OUT` leaves a label out of its first view. */
-const SMALL = { width: 920, height: 690 }
+/**
+ * The one label of the harness board that its first view leaves out since cards are drawn as tall as their text: "outside tool calls"
+ * would sit beside its line past the lowest card, and Fit frames the cards, so a label there would be cut off.
+ */
+const HARNESS_LEFT_OUT = '1 label hidden'
 /** The room a label keeps on screen, less half a pixel for the cutout, which is measured to the half pixel. */
 const CLEAR = 3.5
 
@@ -126,10 +123,15 @@ test.describe('labels and group names at every zoom', () => {
         await page.setViewportSize(size)
         await open(page, file)
         await settle(page)
-        // Cards are shorter now, so a few lines have less room for a label at the fit. The labels left out are pinned, and none may be added.
-        const out = LEFT_OUT_AT_FIT[`${file.split('/').pop()}@${size.width}`] ?? 0
-        if (out === 0) await expect(page.getByText(/\d+ labels? hidden/)).toHaveCount(0)
-        else await expect(page.getByTestId('hidden-detail')).toHaveText(out === 1 ? '1 label hidden' : `${out} labels hidden`)
+        // Every label of an example and of the hub board shows in its first view, but for one label of one example in the smaller window.
+        if (file.includes('claude-code-harness')) await expect(page.getByTestId('hidden-detail')).toHaveText(HARNESS_LEFT_OUT)
+        else if (!(file.includes('how-an-llm') && size.width < 1100)) await expect(page.getByText(/\d+ labels? hidden/)).toHaveCount(0)
+        else {
+          // The note has the corners and the side padding of a button, not those of the floating bars, which make one line a pill.
+          const note = page.getByTestId('hidden-detail')
+          await expect(note).toHaveCSS('border-radius', '8px')
+          await expect(note).toHaveCSS('padding', '4px 12px')
+        }
         let crossed = 0
         // The fit, then two steps in, which cover the label scales from the fit up to full size.
         for (let step = 0; step < 3; step++) {
@@ -164,7 +166,7 @@ test.describe('labels and group names at every zoom', () => {
   }
 
   test('a label with no room comes back when a card at one of its ends is hovered or selected', async ({ page }) => {
-    await page.setViewportSize(SMALL)
+    await page.setViewportSize(SIZES[1]!)
     await open(page, LEFT_OUT)
     await settle(page)
     const step = await page.locator('.react-flow').getAttribute('data-label-step')
@@ -188,7 +190,7 @@ test.describe('labels and group names at every zoom', () => {
   })
 
   test('a label with no room stays while the pointer is on it, and comes back on keyboard focus', async ({ page }) => {
-    await page.setViewportSize(SMALL)
+    await page.setViewportSize(SIZES[1]!)
     await open(page, LEFT_OUT)
     await settle(page)
     const step = await page.locator('.react-flow').getAttribute('data-label-step')
@@ -238,15 +240,12 @@ test.describe('labels and group names at every zoom', () => {
   })
 
   test('the line that says what the view hides counts the labels left out', async ({ page }) => {
-    await page.setViewportSize(SMALL)
+    await page.setViewportSize(SIZES[1]!)
     await open(page, LEFT_OUT)
     await settle(page)
     const step = await page.locator('.react-flow').getAttribute('data-label-step')
     const left = await page.locator(`[data-label][data-no-room~="${step}"]:not([data-hidden])`).count()
     expect(left).toBeGreaterThan(0)
-    // The note has the corners and the side padding of a button, not those of the floating bars, which make one line a pill.
-    await expect(page.getByTestId('hidden-detail')).toHaveCSS('border-radius', '8px')
-    await expect(page.getByTestId('hidden-detail')).toHaveCSS('padding', '4px 12px')
     await expect(page.getByTestId('hidden-detail')).toHaveText(left === 1 ? '1 label hidden' : `${left} labels hidden`)
     // Full size has room for every label, and nothing is hidden.
     await page.keyboard.press('Shift+Digit0')

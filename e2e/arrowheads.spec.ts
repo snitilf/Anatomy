@@ -74,7 +74,7 @@ test.describe('arrowheads', () => {
   })
 
   test('stay readable at the title level, where a board opens fitted and where the keys fit it again', async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 700 })
+    await page.setViewportSize({ width: 1024, height: 768 })
     await open(page, REFUND)
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'title')
     const fit = await zoomOf(page)

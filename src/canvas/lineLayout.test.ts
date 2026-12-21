@@ -77,8 +77,7 @@ describe.each(boards)('lines and labels on $title', ({ board, measured }) => {
   it('lays the cards out in a shape that fills the map', () => {
     const aspect = layoutAspect(measured)
     expect(aspect).toBeGreaterThanOrEqual(1)
-    // Cards are as tall as their text, a third shorter than the 112 px they had, so the same shape is wider: 2.4 where it was 1.8.
-    expect(aspect).toBeLessThanOrEqual(2.4)
+    expect(aspect).toBeLessThanOrEqual(1.8)
   })
 })
 
@@ -105,11 +104,9 @@ describe('a line keeps out of the lane along the border of a group it does not b
 })
 
 describe('a line keeps out of the lane 8px outside a group it does not belong to (D256)', () => {
-  // Runs, not lines. Forty parts keeps two (seven before), and sixty parts one, where a run cannot move without a new crossing or a taken lane.
-  const LEFT: Record<string, number> = {
-    'forty-parts.board.json': 2,
-    'sixty-parts.board.json': 1,
-  }
+  // Runs, not lines. Forty parts keeps three (seven before), where a run cannot move without a new crossing or a taken lane.
+  // Forty parts keeps one now that the cards are drawn shorter, with the same places.
+  const LEFT: Record<string, number> = { 'forty-parts.board.json': 1 }
   const found = (name: string) => {
     const entry = Object.entries(boardSources).find(([path]) => fileName(path) === name)
     const parsed = parseBoard(entry![1])
@@ -117,12 +114,12 @@ describe('a line keeps out of the lane 8px outside a group it does not belong to
     return lineGroupOuterRuns(measureBoard(parsed.board), parsed.board)
   }
 
-  it.each(['thirteen-parts.board.json', 'sixteen-parts.board.json', 'rp-loop.board.json'])('has none on %s', (name) => {
+  it.each(['thirteen-parts.board.json', 'sixteen-parts.board.json', 'sixty-parts.board.json', 'rp-loop.board.json'])('has none on %s', (name) => {
     expect(found(name)).toEqual([])
   })
 
-  it.each(['forty-parts.board.json', 'sixty-parts.board.json'])('has the few that are left on %s', (name) => {
-    expect(found(name)).toHaveLength(LEFT[name] as number)
+  it('has one on forty parts', () => {
+    expect(found('forty-parts.board.json')).toHaveLength(LEFT['forty-parts.board.json'] as number)
   })
 })
 
