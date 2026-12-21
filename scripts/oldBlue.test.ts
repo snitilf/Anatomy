@@ -129,7 +129,6 @@ const CORAL = /(?<![\w-])--(attention|line-strong|guide)(?![\w-])|(?<![\w-])--at
 const CORAL_FILES: Record<string, string> = {
   'src/app/EmptyState.module.css': 'the path line of the example map under the pointer',
   'src/canvas/CardNode.module.css': 'the edge of a card on the path of a walkthrough',
-  'src/canvas/Legend.tsx': 'the path line in the legend',
   'src/canvas/RelationshipEdge.module.css': 'the path line, and the word of a Changed tab on a line',
   'src/canvas/SnapGuides.module.css': 'the guides that show while a card is dragged',
   'src/canvas/buildGraph.ts': 'the ink of a line on the path',

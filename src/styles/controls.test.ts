@@ -167,7 +167,6 @@ describe('surfaces that open at once', () => {
     'src/app/SendMenu.module.css',
     'src/inspector/Picker.module.css',
     'src/status/StatusKey.module.css',
-    'src/canvas/Legend.module.css',
   ])('gives %s no open or close animation', (file) => {
     expect(read(file)).not.toMatch(/transition|starting-style|ending-style/)
   })

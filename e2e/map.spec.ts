@@ -138,22 +138,6 @@ test.describe('zoom bar', () => {
       expect(Math.max(width / pane.width, height / pane.height)).toBeGreaterThan(0.6)
     })
   }
-
-  test('the line key opens from the button beside the zoom bar', async ({ page }) => {
-    await open(page, SHORTENER)
-    await page.getByRole('button', { name: 'Line key' }).click()
-    const key = page.getByRole('dialog', { name: 'Line key' })
-    await expect(key).toContainText('Stores or reads data')
-    // One row for each way a line is drawn, then the proposal's edge and the walkthrough step.
-    await expect(key.getByRole('listitem')).toHaveText([
-      'Calls, triggers, sends data',
-      'Stores or reads data',
-      'Depends on, not known',
-      'Proposal, not decided',
-      'Walkthrough step',
-    ])
-    await expect(key.getByRole('listitem').nth(1)).toHaveAttribute('title', 'stores data in; reads data from')
-  })
 })
 
 test.describe('moving and resizing cards', () => {

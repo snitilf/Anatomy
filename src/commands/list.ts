@@ -687,15 +687,6 @@ export const COMMANDS: readonly Command[] = [
     visible: (c) => hasBoard(c) && onMap(c),
     run: (c) => c.camera?.zoom('out'),
   },
-  {
-    id: 'linekey',
-    group: 'View',
-    label: 'Line key',
-    icon: Spline,
-    keywords: ['legend'],
-    visible: (c) => hasBoard(c) && onMap(c),
-    run: (c) => c.uiApi.setLineKeyOpen(true),
-  },
   ...TOOLS,
   {
     id: 'shortcuts',

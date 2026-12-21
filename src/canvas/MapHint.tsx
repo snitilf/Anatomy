@@ -23,7 +23,7 @@ function remember() {
   }
 }
 
-/** The hint sits between the line key and the zoom buttons. A map narrower than this leaves no room between them. */
+/** The hint sits beside the zoom bar. A map narrower than this leaves no room between them. */
 const ROOMY_MAP = 600
 
 /** Tells a first-time visitor that cards move and that the tools below draw. Gone for good after the first use. */

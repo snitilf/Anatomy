@@ -1,4 +1,4 @@
-/* Bottom left of the map: zoom, fit, and the line key in one floating bar. */
+/* Bottom left of the map: zoom and fit in one floating bar. */
 .dock {
   position: absolute;
   left: var(--float-inset);
@@ -39,8 +39,7 @@
 }
 
 .history,
-.steps,
-.key {
+.steps {
   display: contents;
 }
 

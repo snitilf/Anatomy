@@ -190,7 +190,7 @@ const MODULES: Record<Folder, Module> = {
     owns: 'The React Flow map: cards, group areas, connections, user links, and the camera.',
     pure: false,
     folders: ['app', 'board', 'commands', 'inspector', 'layer', 'layout', 'notes', 'scenarios', 'status', 'util', 'whiteboard'],
-    packages: ['@base-ui/react', '@xyflow/react', 'clsx', 'lucide-react', 'react', 'sonner', 'zustand'],
+    packages: ['@xyflow/react', 'clsx', 'lucide-react', 'react', 'sonner', 'zustand'],
   },
   whiteboard: {
     owns: 'The tool bar, the draw surface, and the ink layer.',

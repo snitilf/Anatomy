@@ -3,7 +3,6 @@ import { useCommand, type CommandView } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
 import { Tip } from '../app/Tip'
 import { useCamera, type ZoomCommand } from './cameraContext'
-import { LineKey } from './Legend'
 import styles from './ZoomBar.module.css'
 
 /** Undo or redo: the first controls of the bar. They keep their tooltip, their shortcut, and their disabled state. */
@@ -38,7 +37,7 @@ function ZoomButton({ view, zoom, disabled }: { view: CommandView; zoom: ZoomCom
   )
 }
 
-/** Undo and redo, then zoom out, the zoom level (a click resets it to 100%), zoom in, and fit, with the line key beside them. */
+/** Undo and redo, then zoom out, the zoom level (a click resets it to 100%), zoom in, and fit. */
 export function ZoomBar() {
   const camera = useCamera()
   const minZoom = useOptionsStore((s) => s.minZoom)
@@ -72,9 +71,6 @@ export function ZoomBar() {
           <span className={styles.divider} aria-hidden="true" />
         </span>
         <ZoomButton view={fit} zoom="fit" />
-        <span className={styles.key}>
-          <LineKey />
-        </span>
       </div>
     </div>
   )
