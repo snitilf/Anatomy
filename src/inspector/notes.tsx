@@ -90,6 +90,25 @@ export function AgentAnswer({
   )
 }
 
+/**
+ * What the user wrote, as the first message of a thread: the word "You" in the first column, and the words cut to two lines
+ * with the number of lines that stay hidden, so the user can read all they wrote.
+ */
+export function YouLine({ words, question = false, id }: { words: string; question?: boolean; id?: string | undefined }) {
+  return (
+    <div className={styles.note}>
+      <span className={styles.who} data-from="you">
+        You<span className="sr-only">{question ? ', question:' : ':'} </span>
+      </span>
+      <Excerpt className={styles.body} lines={2} more={(n) => `See ${n} more ${n === 1 ? 'line' : 'lines'}`}>
+        <p id={id} className={styles.text}>
+          {words}
+        </p>
+      </Excerpt>
+    </div>
+  )
+}
+
 /** The answer to an item still on the map, with Dismiss. Nothing when the agent has not answered it. */
 export function ItemAnswer({ board, id, bare = false }: { board: Board; id: string; bare?: boolean }) {
   const dispatch = useAppDispatch()
@@ -600,20 +619,31 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
 
 /** The notes on one target. The composer is pinned under the panel. A walkthrough step has its own group. */
 export function NotesSection({ target }: { target: Target }) {
-  const { board, notes } = useAppStore(useShallow((s) => ({ board: s.board, notes: s.layer?.notes })))
-  if (!board || !notes) return null
+  const { board, notes, archive } = useAppStore(useShallow((s) => ({ board: s.board, notes: s.layer?.notes, archive: s.layer?.archive })))
+  if (!board || !notes || !archive) return null
   const mine = notes.filter((n) => sameTarget(board, n.target, target))
+  // A note that the agent adopted left the map for the archive, and it stays with its part, read only. One that the user
+  // dismissed is gone from the part, as Dismiss says.
+  const answered = archive.flatMap((e) =>
+    e.type === 'note' && e.response.status === 'adopted' && sameTarget(board, e.item.target, target) ? [{ note: e.item, response: e.response }] : [],
+  )
   // The note field at the bottom of the panel is the way to add one, so an empty list takes no room.
-  if (mine.length === 0) return null
+  if (mine.length + answered.length === 0) return null
   return (
     <Group
       name={target.type === 'step' ? 'step-notes' : 'notes'}
       title={target.type === 'step' ? `Notes on step ${target.step + 1}` : 'Notes'}
-      count={mine.length}
+      count={mine.length + answered.length}
     >
       <ul className={styles.list}>
         {mine.map((note) => (
           <NoteBlock key={note.id} note={note} board={board} />
+        ))}
+        {answered.map(({ note, response }) => (
+          <li key={note.id} className={styles.item} data-yours="" data-answered="">
+            <YouLine words={note.text} question={note.kind === 'question'} />
+            <AgentAnswer board={board} answer={response} />
+          </li>
         ))}
       </ul>
     </Group>

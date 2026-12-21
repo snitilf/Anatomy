@@ -21,8 +21,9 @@ import { answerFor } from './answers'
 import { Group, Heading, SubHead } from './bits'
 import { useDrafts } from '../app/drafts'
 import { Drafts } from './Drafts'
-import { markTitle } from '../layer/markWords'
-import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
+import { MARK_WORDS, markTitle } from '../layer/markWords'
+import { targetName } from '../notes/targets'
+import { AgentAnswer, NoteBlock, NoteEditor, StatusLine, YouLine } from './notes'
 import notes from './notes.module.css'
 import { usePanel } from './panelContext'
 import { spotOf, spotProps } from './spotlight'
@@ -39,54 +40,38 @@ function itemWords(entry: UserItem): string {
   }
 }
 
+/** What the item is about, in words: the part, the connection, the whole board, the step, or the kind of mark. */
+function aboutName(board: Board, entry: UserItem): string {
+  return entry.type === 'note' ? targetName(board, entry.item.target) : MARK_WORDS[entry.item.kind]
+}
+
 /**
- * The user's words, as the first line of a card: the word "You" in the first column and the words after it, to the right
- * edge, and a press shows the item on the map. The word tells the user's words from the agent's answer without color
- * (see docs/adr/0007-design-tokens-and-no-color-only-meaning.md).
+ * The start of a thread: the name of what the item is about, and a press shows the item on the map. The user's words and
+ * the answer follow it, each led by a plain word ("You", "Agent") so that who spoke never rests on color.
  */
-function ItemRow({
-  entry,
-  live = true,
-  reviewId,
-  titleId,
-  wrap = reviewId !== undefined,
-}: {
-  entry: UserItem
-  live?: boolean
-  reviewId?: string
-  titleId?: string
-  /** The whole of the words shows, over as many lines as it takes, not one line ending in an ellipsis. */
-  wrap?: boolean
-}) {
+function ThreadHead({ board, entry, reviewId }: { board: Board; entry: UserItem; reviewId?: string }) {
   const { choose } = usePanel()
   const goToStep = useGoToStep()
+  const previous = useAppStore((s) => s.previousBoard)
   const step = entry.type === 'note' && entry.item.target.type === 'step' ? entry.item.target : undefined
-  const content = (
-    <>
-      <span className={notes.who} data-from="you">
-        You<span className="sr-only">{entry.type === 'note' && entry.item.kind === 'question' ? ', question:' : ':'} </span>
-      </span>
-      <span className={styles.rowMain}>
-        {/* A card that waits for a decision shows the whole of what the user wrote. */}
-        <span id={titleId} className={clsx(styles.rowTitle, wrap && styles.wraps)}>
-          {itemWords(entry)}
-        </span>
-      </span>
-    </>
-  )
-  if (!live) return <p className={clsx(rowsCss.row, notes.feedRow, styles.staticRow)}>{content}</p>
+  // A part that left the board is named as it was.
+  const gone = entry.type === 'note' && noteStatus(board, entry.item) === 'needs-relinking'
+  const name = <span className={clsx(styles.rowTitle, styles.wraps, notes.aboutName)}>{aboutName(gone ? (previous ?? board) : board, entry)}</span>
+  if (reviewId === undefined) return <p className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow, styles.staticRow)}>{name}</p>
   return (
     <button
       type="button"
-      className={clsx(rowsCss.row, notes.feedRow)}
+      className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow)}
       data-review-item={reviewId}
       onClick={() => (step ? goToStep(step, choose) : choose(selectionOf(entry)))}
       {...spotProps(spotOf(selectionOf(entry)))}
     >
-      {content}
+      {name}
     </button>
   )
 }
+
+const isQuestion = (entry: UserItem) => entry.type === 'note' && entry.item.kind === 'question'
 
 /** The quiet text actions under a card: Restore and Delete, Keep, Dismiss, and Reply. */
 const textAction = clsx(buttons.button, buttons.link, buttons.small, notes.textAction)
@@ -98,7 +83,8 @@ function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry
   const item = { type: entry.type, item: entry.item } as UserItem
   return (
     <li className={notes.feedItem}>
-      <ItemRow entry={item} live={false} />
+      <ThreadHead board={board} entry={item} />
+      <YouLine words={itemWords(item)} question={isQuestion(item)} />
       <AgentAnswer board={board} answer={entry.response} />
       <div className={notes.feedActions}>
         <button type="button" className={textAction} onClick={() => dispatch({ type: 'archiveRestored', id: entry.item.id })}>
@@ -221,14 +207,16 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
 
   return (
     <li className={notes.feedItem}>
+      <ThreadHead board={board} entry={entry} reviewId={entry.item.id} />
       {editingNote ? (
         <NoteEditor note={entry.item} focus={asked} onClose={closeEditor} />
       ) : (
-        <ItemRow entry={entry} reviewId={entry.item.id} titleId={titleId} />
+        <YouLine words={itemWords(entry)} question={isQuestion(entry)} id={titleId} />
       )}
       <AgentAnswer board={board} answer={answer} />
       <TargetState board={board} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
       <div className={notes.feedActions}>
+        {answer.status === 'answered' && <span className={notes.yourTurn}>Your turn</span>}
         <button
           type="button"
           ref={keepRef}
@@ -382,6 +370,7 @@ export function Review() {
     useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })),
   )
   const { drafts } = useDrafts()
+  const ui = useUiApi()
   if (!board || !layer) return null
   const { outdated, needsRelinking } = reviewGroups(board, layer)
   // The same sentence as the banner.
@@ -391,7 +380,15 @@ export function Review() {
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading>Review</Heading>
-        {(line ?? empty) && <p className={styles.summary}>{line ?? 'Nothing left to review.'}</p>}
+        {line !== undefined && <p className={styles.summary}>{line}</p>}
+        {empty && (
+          <p className={styles.summary}>
+            Nothing left to review.{' '}
+            <button type="button" className={clsx(buttons.button, buttons.link, buttons.small)} onClick={() => ui.setTab('details')}>
+              Back to the map
+            </button>
+          </p>
+        )}
       </div>
       <Drafts board={board} layer={layer} />
       <Answers board={board} layer={layer} />
@@ -434,7 +431,7 @@ export function ReviewFooter() {
   }
   return (
     <div className={notes.footer}>
-      <button type="button" className={clsx(buttons.button, buttons.primary, buttons.small, notes.footerAction)} onClick={approve}>
+      <button type="button" className={clsx(buttons.button, buttons.primary, notes.footerAction)} onClick={approve}>
         {changed > 0 ? `Approve ${changed} ${changed === 1 ? 'change' : 'changes'}` : 'Approve'}
       </button>
     </div>
