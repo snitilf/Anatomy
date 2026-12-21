@@ -15,6 +15,8 @@ export interface Camera {
    * follows a drop before the map has drawn the new layout: the pan limits then reach past it.
    */
   move(viewport: Viewport, duration?: number, within?: Rect): Viewport
+  /** Moves the view back inside new limits. Unlike `move`, it leaves a fitted view fitted, so the board is still framed again when the map changes. */
+  pull(viewport: Viewport, duration?: number): Viewport
   /** Frames the whole content, or a box of it. */
   frame(options?: Frame, duration?: number): Viewport
   /** Where `frame` would take the camera with these options, without moving it. */
@@ -47,6 +49,8 @@ export interface Camera {
    * for the board.
    */
   boxOf(selection: Selection): Rect | undefined
+  /** Picks up the part in focus, or the selected one, to move with the keys: arrows move it, Enter or M drops it, Escape puts it back. */
+  moveMode(): void
   /** Every card and every drawn line, as the map shows them now. */
   scene(): Scene
 }

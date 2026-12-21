@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { drawerRested, nextFrame, open, viewport, walkStart } from './helpers.ts'
+import { drawerRested, nextFrame, open, settleMap, viewport, walkStart } from './helpers.ts'
 
 /** The hub board: one part with a line to almost every other part, and a far view at these sizes. */
 const HARNESS = 'e2e/fixtures/agent-loop-hub.board.json'
@@ -130,15 +130,16 @@ for (const win of WINDOWS) {
         return c.x + c.width
       }
       const before = await right()
-      const at = await emptyPoint(page, 'right')
+      const at = await emptyPoint(page)
       if (!at) throw new Error('no empty point on the map')
       await page.mouse.move(at.x, at.y)
       await page.mouse.down()
-      await page.mouse.move(at.x - 20, at.y, { steps: 4 })
-      await page.mouse.move(at.x - 40, at.y, { steps: 4 })
+      // The part stands as far left of the drawer as the limits take the board (its edge 32 px clear of the drawer), so the drag goes the other way.
+      await page.mouse.move(at.x + 20, at.y, { steps: 4 })
+      await page.mouse.move(at.x + 40, at.y, { steps: 4 })
       await page.mouse.up()
       await expect(drawer(page)).toBeVisible()
-      expect(Math.abs(before - (await right()) - 40)).toBeLessThan(3)
+      expect(Math.abs((await right()) - before - 40)).toBeLessThan(3)
     })
 
     test('picking a card up to drag it does not open the drawer or move the map', async ({ page }) => {
@@ -147,15 +148,20 @@ for (const win of WINDOWS) {
       const view = await viewport(page)
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
       await page.mouse.down()
-      await page.mouse.move(from.x + from.width / 2 - 30, from.y + from.height / 2, { steps: 4 })
-      await page.mouse.move(from.x + from.width / 2 - 60, from.y + from.height / 2, { steps: 4 })
+      // The card follows the hand from the first move that starts the drag, so a small first move loses little of the distance.
+      await page.mouse.move(from.x + from.width / 2 - 2, from.y + from.height / 2)
+      await page.mouse.move(from.x + from.width / 2 - 20, from.y + from.height / 2, { steps: 4 })
+      await page.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2, { steps: 4 })
       await expect(drawer(page)).toBeHidden()
+      // A busy machine draws the card some frames behind the pointer: it is let go when it has caught up.
+      await settleMap(page, 100, 1000)
       await page.mouse.up()
       await expect(drawer(page)).toBeHidden()
       expect(await viewport(page)).toBe(view)
       const to = (await card(page, 'context-window').boundingBox())!
-      // The card lands on the 8 px grid, so it is within a step of the pointer.
-      expect(Math.abs(from.x - to.x - 60)).toBeLessThan(12)
+      // The card lands within a step of the pointer. A drop 60 px away sits where the group would touch the next group, and then
+      // a free place a step further is the nearest, so the drag is shorter.
+      expect(Math.abs(from.x - to.x - 40)).toBeLessThan(12)
     })
 
     test('a press that moves a few pixels on a card still counts as a click and opens the drawer', async ({ page }) => {
@@ -444,8 +450,11 @@ for (const win of WINDOWS) {
           const c = (await card(page, id).boundingBox())!
           const d = (await drawer(page).boundingBox())!
           const map = await mapBox(page)
-          // Whole, left of the drawer, and in the middle of the room it leaves.
-          return c.x >= map.left && c.x + c.width <= d.x && Math.abs(c.x + c.width / 2 - (map.left + d.x) / 2) < 2
+          // Whole, left of the drawer, and in the middle of the room it leaves, or as near the middle as the limits let it: the board's right
+          // edge (the part is the rightmost) stands 32 px clear of the drawer and no nearer.
+          const edge = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect().right)))
+          const centered = Math.abs(c.x + c.width / 2 - (map.left + d.x) / 2) < 2
+          return c.x >= map.left && c.x + c.width <= d.x && (centered || Math.abs(d.x - edge - 32) < 2)
         })
         .toBe(true)
     })
@@ -485,15 +494,34 @@ for (const win of WINDOWS) {
         const ratio = b.zoom / a.zoom
         return { x: (b.x - ratio * a.x) / (1 - ratio), y: (b.y - ratio * a.y) / (1 - ratio) }
       }
+      /** Whether the board is wider (or taller) than the map on both sides of an axis. On an axis where it is not, the limits center it, and no point stays. */
+      const spans = () =>
+        page.evaluate(() => {
+          const m = document.querySelector('.react-flow')!.getBoundingClientRect()
+          const r = [...document.querySelectorAll('.react-flow__node')].map((n) => n.getBoundingClientRect())
+          return {
+            x: Math.min(...r.map((b) => b.left)) < m.left - 2 && Math.max(...r.map((b) => b.right)) > m.right + 2,
+            y: Math.min(...r.map((b) => b.top)) < m.top - 2 && Math.max(...r.map((b) => b.bottom)) > m.bottom + 2,
+          }
+        })
+      // In to a zoom where the board is larger than the map on both axes, then a step in, a step out, and a step in.
+      while (!(await spans()).x || !(await spans()).y) {
+        await page.getByRole('button', { name: /zoom in/i }).click()
+        await viewStill(page)
+      }
       const points: { x: number; y: number }[] = []
-      for (const name of [/zoom in/i, /zoom in/i, /zoom out/i]) {
+      for (const name of [/zoom out/i, /zoom in/i, /zoom in/i]) {
         const before = viewOf(await viewport(page))
+        const wasSpans = await spans()
         await page.getByRole('button', { name }).click()
         await viewStill(page)
         const after = viewOf(await viewport(page))
+        const nowSpans = await spans()
         expect(Math.abs(after.zoom - before.zoom)).toBeGreaterThan(0.01)
-        points.push(fixedPoint(before, after))
+        // A step out can reach the limits, which hold the view; only a step the limits do not touch keeps the point.
+        if (wasSpans.x && wasSpans.y && nowSpans.x && nowSpans.y) points.push(fixedPoint(before, after))
       }
+      expect(points.length).toBeGreaterThan(0)
       for (const point of points) {
         expect(Math.abs(point.x - middleX)).toBeLessThan(1)
         expect(Math.abs(point.y - points[0]!.y)).toBeLessThan(1)

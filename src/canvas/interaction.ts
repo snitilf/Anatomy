@@ -2,13 +2,12 @@
  * The life of the map while cards are moved, as one pure state machine.
  *
  *   idle ---- pickUp ----------------------------> holding (a card is in hand: drag or resize)
- *   idle ---- keyMove ---------------------------> settling (wait 250 ms, moves are coalesced)
  *   holding - move ------------------------------> holding, and the work below becomes settling (wait 0)
  *   holding - release ---------------------------> the work below: idle or settling
  *   holding - escape ----------------------------> the work as it was at pickUp; the card stays cancelled until release
- *   settling - settleDue (timer) ----------------> solving (the unsaved key moves are saved by the caller first)
+ *   settling - settleDue (after the next paint) -> solving
  *   solving - solved (last slice) ---------------> idle
- *   solving - pickUp / keyMove / external -------> settling (the slices are cancelled and start again)
+ *   solving - pickUp / external -------> settling (the slices are cancelled and start again)
  *   any busy state - fontsLoaded ----------------> same state, with a font refresh owed (`stale`)
  *   any - external { same | moved } -------------> settling (wait 0) unless idle
  *   any - rebuilt (a full build ran) ------------> idle, refresh no longer owed
@@ -17,19 +16,16 @@
  * A font refresh owed is data on the state, not a phase. It is paid by the next full build.
  */
 
-/** Arrow keys repeat quickly. The full build and the save wait until they stop. */
-export const KEY_SETTLE_MS = 250
-
 export type Work =
   | { readonly mode: 'idle' }
-  /** The lines of moved cards are hidden. The full build starts after `wait` ms (0: after the next paint). */
-  | { readonly mode: 'settling'; readonly wait: number; readonly moves: readonly string[] }
+  /** The lines of moved cards are hidden. The full build starts after the next paint. */
+  | { readonly mode: 'settling' }
   /** The full build runs in slices, one per frame. */
   | { readonly mode: 'solving' }
 
-/** A card in hand. After Escape it stays `cancelled` until the pointer is released, and moves are ignored. */
+/** The cards in hand: one card, or every card of a group. After Escape they stay `cancelled` until the pointer is released, and moves are ignored. */
 export interface Held {
-  readonly id: string
+  readonly ids: readonly string[]
   readonly kind: 'drag' | 'resize'
   readonly cancelled: boolean
   /** The work as it was at pickup. Escape puts it back. */
@@ -44,10 +40,9 @@ export interface Interaction {
 }
 
 export type Event =
-  | { readonly type: 'pickUp'; readonly id: string; readonly kind: Held['kind'] }
+  | { readonly type: 'pickUp'; readonly ids: readonly string[]; readonly kind: Held['kind'] }
   | { readonly type: 'move' }
   | { readonly type: 'release' }
-  | { readonly type: 'keyMove'; readonly id: string }
   | { readonly type: 'settleDue' }
   | { readonly type: 'solved' }
   | { readonly type: 'fontsLoaded' }
@@ -66,35 +61,24 @@ export const phaseOf = (s: Interaction): 'idle' | 'holding' | 'settling' | 'solv
 /** Something is in motion or unsaved. */
 export const isBusy = (s: Interaction): boolean => isHolding(s) || s.work.mode !== 'idle'
 
-/** The card the map draws as held. */
-export const heldId = (s: Interaction): string | undefined => (s.held && !s.held.cancelled ? s.held.id : undefined)
-
-/** Keyboard moves that wait to be saved. */
-export const pendingMoves = (s: Interaction): readonly string[] => (s.work.mode === 'settling' ? s.work.moves : [])
+/** The cards the map draws as held. */
+export const heldIds = (s: Interaction): readonly string[] | undefined => (s.held && !s.held.cancelled ? s.held.ids : undefined)
 
 /** The full build reuses the lines that nothing touched, unless a font refresh is owed. */
 export const reusesLines = (s: Interaction): boolean => !s.stale
 
-const settlingNow = (work: Work): Work => ({ mode: 'settling', wait: 0, moves: work.mode === 'settling' ? work.moves : [] })
+const SETTLING: Work = { mode: 'settling' }
 
 export function next(s: Interaction, event: Event): Interaction {
   switch (event.type) {
     case 'pickUp': {
-      const work = s.work.mode === 'solving' ? settlingNow(s.work) : s.work
-      return { ...s, work, held: { id: event.id, kind: event.kind, cancelled: false, resume: work } }
+      const work = s.work.mode === 'solving' ? SETTLING : s.work
+      return { ...s, work, held: { ids: event.ids, kind: event.kind, cancelled: false, resume: work } }
     }
     case 'move':
-      return s.held?.cancelled ? s : { ...s, work: settlingNow(s.work) }
-    case 'keyMove': {
-      const moves = pendingMoves(s)
-      return { ...s, work: { mode: 'settling', wait: KEY_SETTLE_MS, moves: moves.includes(event.id) ? moves : [...moves, event.id] } }
-    }
+      return s.held?.cancelled ? s : { ...s, work: SETTLING }
     case 'release': {
-      const { held } = s
-      if (!held) return s
-      const { work } = s
-      const forgotten = !held.cancelled && held.kind === 'drag' && work.mode === 'settling' && work.moves.includes(held.id)
-      return { ...s, work: forgotten ? { ...work, moves: work.moves.filter((id) => id !== held.id) } : work, held: undefined }
+      return s.held ? { ...s, held: undefined } : s
     }
     case 'settleDue':
       return s.work.mode === 'settling' && !isHolding(s) ? { ...s, work: { mode: 'solving' } } : s
@@ -105,7 +89,7 @@ export function next(s: Interaction, event: Event): Interaction {
     case 'escape':
       return s.held && !s.held.cancelled ? { ...s, work: s.held.resume, held: { ...s.held, cancelled: true } } : s
     case 'external':
-      return event.change === 'same' && s.work.mode === 'idle' ? s : { ...s, work: settlingNow(s.work) }
+      return event.change === 'same' && s.work.mode === 'idle' ? s : { ...s, work: SETTLING }
     case 'rebuilt':
       return { work: { mode: 'idle' }, held: s.held, stale: false }
   }

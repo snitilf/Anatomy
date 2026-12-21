@@ -8,17 +8,20 @@ import styles from './GroupNode.module.css'
 /**
  * A group area, and its name. The area lies under the lines. The name is drawn in the layer of the line labels, above the
  * lines and under the cards, on the same cutout a line label has, so a line that passes under it breaks there (D240).
+ * The name is the handle that a group is dragged by (`useGroupDrag`), and the block is the handle in the far view. Neither
+ * pans the map: `nopan` keeps the map's own drag away from them.
  */
-export const GroupNode = memo(function GroupNode({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Node<GroupData>>) {
+export const GroupNode = memo(function GroupNode({ id, data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Node<GroupData>>) {
   const x = positionAbsoluteX + NAME_LEFT - NAME_CUT_X
   const y = positionAbsoluteY + NAME_MIDDLE
   return (
     <>
-      <div className={styles.area} data-hue={data.hue} aria-hidden="true" />
+      <div className={`${styles.area} nopan`} data-hue={data.hue} aria-hidden="true" />
       <EdgeLabelRenderer>
         <div
-          className={styles.name}
-          data-group-name=""
+          className={`${styles.name} nopan`}
+          data-group-name={id.slice('group:'.length)}
+          data-gliding={data.gliding || undefined}
           style={
             {
               transform: `translate(${x}px, ${y}px) translateY(-50%)`,

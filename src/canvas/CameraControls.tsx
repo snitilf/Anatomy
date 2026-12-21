@@ -366,6 +366,7 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
   const camera = useCamera()
   // Behind the Overview the map takes the whole width, but nobody sees it: the view waits there, as the reader left it.
   const hidden = useUi((u) => u.view === 'overview')
+  const judged = useRef<{ width: number; height: number }>(undefined)
   useEffect(() => {
     if (hidden) return
     // A fitted view in a new room, or while the board is still opening, is fitted again. A view fitted before a card
@@ -376,8 +377,13 @@ export function KeepInLimits({ limits, opening }: { limits: Limits; opening: () 
     const now = camera.heading() ?? flow.getViewport()
     const size = camera.size()
     if (size.width === 0 || size.height === 0) return
+    // A new size of the map keeps the middle of the view where it was (`keepMiddle`), and that move lands inside the limits.
+    // Pulling the old view in first would make it start from the wrong place. A later change of the limits is judged.
+    const resized = judged.current !== undefined && (judged.current.width !== size.width || judged.current.height !== size.height)
+    judged.current = { width: size.width, height: size.height }
+    if (resized) return
     const next = backInLimits(now, limits, size)
-    if (next) camera.move(next, prefersStillness() ? 0 : GLIDE_MS)
+    if (next) camera.pull(next, prefersStillness() ? 0 : GLIDE_MS)
   }, [limits, flow, camera, opening, hidden])
   return null
 }
@@ -423,6 +429,8 @@ export function WheelZoom() {
       if ((event.target as Element | null)?.closest('.nowheel')) return
       event.preventDefault()
       event.stopImmediatePropagation()
+      // The view does not move under a group in hand.
+      if (map.closest('[data-carrying]')) return
       if (swipes(event) || (!event.ctrlKey && event.deltaMode === 0 && event.timeStamp - swiped < SWIPE_MS)) {
         swiped = event.timeStamp
         const at: Viewport = flow.getViewport()

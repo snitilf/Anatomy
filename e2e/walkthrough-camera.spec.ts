@@ -43,18 +43,25 @@ async function wander(page: Page, way: 'in' | 'out') {
   const map = (await page.locator('.react-flow').boundingBox())!
   await page.mouse.move(map.x + map.width / 4, map.y + map.height / 4)
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, way === 'in' ? -120 : 120)
+  // A map at its fit cannot be zoomed out or panned (it keeps 32 px around the board), so it is zoomed in a little before it is panned.
+  if (way === 'out') for (let i = 0; i < 2; i++) await page.mouse.wheel(0, -120)
   await page.mouse.wheel(233, 171)
   await expect.poll(() => viewport(page)).not.toBe(before)
   await rested(page)
 }
 
+/** The board open and its walkthrough playing on the first step: the view that every later start must come back to. */
+async function begin(page: Page, file: string) {
+  const walk = raw(file).scenarios[0]!
+  await open(page, file)
+  const bar = await play(page, walk.title)
+  return { walk, bar, first: await rested(page) }
+}
+
+// Two tests for a board, so that a board of sixty parts on a slow machine does not need one test for all of it.
 for (const [name, file] of BOARDS) {
-  test(`Play starts on the same view however the map was left: ${name}`, async ({ page }) => {
-    const board = raw(file)
-    const walk = board.scenarios[0]!
-    await open(page, file)
-    const bar = await play(page, walk.title)
-    const first = await rested(page)
+  test(`Play starts on the same view after it was finished or closed halfway: ${name}`, async ({ page }) => {
+    const { walk, bar, first } = await begin(page, file)
 
     for (let i = 1; i < walk.steps.length; i++) await page.keyboard.press('ArrowRight')
     await bar.getByRole('button', { name: 'Done' }).click()
@@ -71,6 +78,10 @@ for (const [name, file] of BOARDS) {
     await wander(page, 'in')
     await play(page, walk.title)
     expect(await rested(page), 'played again after it was closed halfway').toEqual(first)
+  })
+
+  test(`Play starts on the same view when it is restarted while it runs: ${name}`, async ({ page }) => {
+    const { walk, bar, first } = await begin(page, file)
 
     await page.keyboard.press('ArrowRight')
     await rested(page)

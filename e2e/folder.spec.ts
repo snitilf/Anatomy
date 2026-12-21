@@ -35,7 +35,7 @@ test('folder mode: open the repository, move a card, reload, the place is kept, 
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
   // The name of the board says which folder it came from.
   await expect(page.locator('[data-board-menu]')).toHaveAttribute('aria-description', 'From shortener')
-  // A card the drop covered steps aside and is saved with it.
+  // The dropped card is saved at its place.
   await expect.poll(async () => Object.keys((await storedLayer(page))?.positions ?? {})).toContain(spot.id)
 
   await page.reload()

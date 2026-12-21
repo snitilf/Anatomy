@@ -123,7 +123,10 @@ test('a card in hand stays in hand while a note and the move of another card com
   const other = (await others.evaluateAll((all, id) => all.map((n) => n.getAttribute('data-id')!).find((x) => x !== id), spot.id))!
   const was = await cardTransform(second, other)
   await first.locator(`.react-flow__node-card[data-id="${other}"]`).click()
-  for (let i = 0; i < 4; i++) await first.keyboard.press('ArrowDown')
+  // Move mode: M picks the part up, the arrows move it, and Enter drops it and saves it.
+  await first.keyboard.press('m')
+  for (let i = 0; i < 4; i++) await first.keyboard.press('Shift+ArrowDown')
+  await first.keyboard.press('Enter')
   await addNote(first, 'The note that comes in')
   await expect.poll(() => cardTransform(second, other), SEEN).not.toBe(was)
   expect({ card: await cardTransform(second, spot.id), view: await viewport(second) }).toEqual(held)
@@ -139,9 +142,11 @@ test('a window that nobody has touched yet keeps its view when the other window 
   const before = await viewport(second)
   await addNote(first, 'The note that comes in')
   await bothShow([second], ['The note that comes in'])
+  // The card lands in view of the other window, so the content it shows is still all in view. A card that lands out of its view
+  // is another case: the view then comes back inside the limits (32 px past the content), as any view does.
   const spot = await grabbable(first, { dx: -60, dy: 60 })
   const was = await cardTransform(second, spot.id)
-  await drag(first, spot, -400, 300)
+  await drag(first, spot, -60, 60)
   await expect.poll(() => cardTransform(second, spot.id), SEEN).not.toBe(was)
   await settleMap(second)
   expect(await viewport(second)).toBe(before)

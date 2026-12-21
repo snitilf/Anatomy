@@ -74,6 +74,8 @@ export interface GroupData extends Record<string, unknown> {
   nameCap: number
   /** The widest the words of the name may be, in map units. */
   nameRoom: number
+  /** The area glides with its cards after a drop, and so does the name. */
+  gliding: boolean
   /** The group areas under the name, placed from the start of its cutout, so the cutout matches the map. See `areaTint`. */
   nameTint: string
 }
@@ -142,23 +144,26 @@ export function tabSide(x: number, y: number, width: number, lines: number, kind
 export const GHOST_PREFIX = 'ghost:'
 
 /**
- * The cheap update while a card moves. The connections of that card are marked as moving and drawn by nobody: the map
- * hides them until the full build after the drop, so no line is redrawn per frame. Only the group area around the
- * card follows it. Every other shape keeps its object.
+ * The cheap update while cards move: one card, or every card of a group. Their connections are marked as moving and drawn
+ * by nobody: the map hides them until the full build after the drop, so no line is redrawn per frame. Only the group areas
+ * around the cards follow them. Every other shape keeps its object. A caller that draws the lines of cards in hand
+ * (`carryLines`) puts them back after this.
  */
-export function moveCard(board: Board, geometry: Geometry, rects: Readonly<Record<string, Rect>>, id: string): Geometry {
+export function moveCard(board: Board, geometry: Geometry, rects: Readonly<Record<string, Rect>>, id: string | readonly string[]): Geometry {
+  const ids = new Set(typeof id === 'string' ? [id] : id)
   let edges: Map<string, EdgeShape> | undefined
   for (const [edgeId, shape] of geometry.edges) {
-    if ((shape.from !== id && shape.to !== id) || shape.cheap) continue
+    if ((!ids.has(shape.from) && !ids.has(shape.to)) || (shape.cheap && !shape.carried)) continue
     edges ??= new Map(geometry.edges)
-    edges.set(edgeId, { ...shape, cheap: true })
+    const { carried: _carried, ...stale } = shape
+    edges.set(edgeId, { ...stale, cheap: true })
   }
-  const group = board.components.find((c) => c.id === id)?.group
+  const around = new Set(board.components.flatMap((c) => (ids.has(c.id) && c.group !== undefined ? [c.group] : [])))
   let groups = geometry.groups
-  if (group !== undefined) {
-    const members = board.components.filter((c) => c.group === group)
-    const area = groupAreas({ ...board, groups: board.groups.filter((g) => g.id === group), components: members }, rects)[group]
-    if (area) groups = geometry.groups.map((g) => (g.id === group ? { ...g, ...area } : g))
+  if (around.size > 0) {
+    // The whole board is kept, so the padding is the one of the full build, which a large board makes wider.
+    const areas = groupAreas({ ...board, groups: board.groups.filter((g) => around.has(g.id)) }, rects)
+    groups = geometry.groups.map((g) => (areas[g.id] ? { ...g, ...areas[g.id] } : g))
   }
   return { edges: edges ?? geometry.edges, groups, ends: geometry.ends, solved: geometry.solved, ...(geometry.noRoom ? { noRoom: geometry.noRoom } : {}) }
 }
@@ -217,8 +222,8 @@ export function assembleGraph(
   highlight: ReadonlySet<string> | undefined,
   noteCounts: ReadonlyMap<string, number>,
   cache: GraphCache,
-  /** The card being dragged. It is never dimmed. */
-  held?: string,
+  /** The cards being dragged. They are never dimmed. */
+  held?: readonly string[],
   /** Cards a drop just pushed aside. They glide to their new place. */
   pushed?: ReadonlySet<string>,
   /** The far view: the lines are out of the picture, so they leave the tab order. They stay in the page. */
@@ -279,6 +284,7 @@ export function assembleGraph(
         hue: g.hue,
         nameCap: nameScaleCap(g),
         nameRoom: nameRoom(g),
+        gliding: movedGroups.has(g.id),
         nameTint: areaTint(geometry.groups, g.x + NAME_LEFT - NAME_CUT_X, g.y + NAME_MIDDLE, groupBand(g)),
       },
       selectable: false,
@@ -319,7 +325,7 @@ export function assembleGraph(
       data: {
         componentId: c.id,
         highlighted: playing && highlight.has(c.id),
-        dimmed: playing && !highlight.has(c.id) && c.id !== selectedPart && c.id !== held,
+        dimmed: playing && !highlight.has(c.id) && c.id !== selectedPart && !held?.includes(c.id),
         faded: softening && !touching.has(c.id),
         width: rect.width,
         height: rect.height,
@@ -334,7 +340,7 @@ export function assembleGraph(
         ...(marked ? { revision: marked.kind, arriving: arriving.has(c.id) } : {}),
       },
       selected: c.id === selectedPart,
-      ...(c.id === held ? { className: 'held' } : pushed?.has(c.id) ? { className: 'pushed' } : {}),
+      ...(held?.includes(c.id) ? { className: 'held' } : pushed?.has(c.id) ? { className: 'pushed' } : {}),
       connectable: false,
       deletable: false,
       // A part keeps its role when the map takes it out of the tab order, as the far view does.
@@ -399,7 +405,7 @@ export function assembleGraph(
         selected,
         focusable: !far,
         deletable: false,
-        hidden: shape.cheap === true,
+        hidden: shape.cheap === true && shape.carried === undefined,
         interactionWidth: 28,
         markerEnd: markerFor(color),
         ariaLabel: `${names.get(from) ?? from} ${r.kind === 'unknown' ? 'connects to' : KIND_WORDS[r.kind]} ${names.get(to) ?? to}: ${r.label}${marked ? `. ${marked.words}` : ''}`,
@@ -418,7 +424,7 @@ export function assembleGraph(
           labelWidth: shape.labelWidth,
           labelLines: shape.labelLines,
           labelHidden: shape.labelHidden === true,
-          moving: shape.cheap === true,
+          moving: shape.cheap === true && shape.carried !== 'whole',
           tint: labelTint(geometry.groups, shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, shape.labelHidden === true, far && selected),
           noRoom: geometry.noRoom?.get(shape.id) ?? '',
           ...(marked

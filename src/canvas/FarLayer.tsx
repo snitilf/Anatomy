@@ -240,7 +240,7 @@ export const FarLayer = memo(function FarLayer({
                 style={{ maxWidth: name.room, '--edge': `${name.edge}px` } as CSSProperties}
                 data-inside={name.inside || undefined}
                 data-hidden={name.hidden || undefined}
-                data-far-label=""
+                data-far-label={g.id}
                 data-quiet={selectedEnds && !selectedEnds.includes(`group:${g.id}`) ? '' : undefined}
                 title={g.label}
                 aria-label={`${g.label}, ${g.count} ${g.count === 1 ? 'part' : 'parts'}. Zoom to this group.`}

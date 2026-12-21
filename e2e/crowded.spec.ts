@@ -76,7 +76,7 @@ test.describe('the far view of a crowded board', () => {
     await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
   })
 
-  test('clicking the area of a group frames it, and dragging the map across it does not', async ({ page }) => {
+  test('clicking the area of a group frames it, and dragging its block moves the group and does not frame it', async ({ page }) => {
     await open(page, SIXTY)
     const area = page.locator('.react-flow__node-group-area').nth(1)
     const box = (await area.boundingBox())!
@@ -86,8 +86,10 @@ test.describe('the far view of a crowded board', () => {
     await page.mouse.down()
     await page.mouse.move(at.x - 40, at.y - 20, { steps: 5 })
     await page.mouse.up()
-    await expect.poll(() => viewport(page)).not.toBe(before)
+    // The block is the handle of its group: the group moves, and the view and the far view stay.
+    await expect.poll(async () => (await area.boundingBox())!.x).not.toBe(box.x)
     await settleMap(page)
+    expect(await viewport(page)).toBe(before)
     await expect(farOn(page)).toHaveCount(1)
     const moved = (await area.boundingBox())!
     await page.mouse.click(moved.x + moved.width - 6, moved.y + moved.height - 6)

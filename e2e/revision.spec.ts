@@ -254,20 +254,26 @@ test('a circle on a card stays on it through a new revision and Tidy layout', as
   await page.mouse.up()
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-mark]')).toHaveCount(1)
-  // The circle's corner from the card's, in board units, so a change of zoom leaves it the same.
+  // The circle's corner from the card's, in board units, so a change of zoom leaves it the same. Not rounded: a value near half a
+  // unit would round one way at one zoom and the other way at another.
   const offset = () =>
     page.evaluate((id) => {
       const zoom = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform).a
       const m = document.querySelector('[data-mark]')!.getBoundingClientRect()
       const c = document.querySelector(`.react-flow__node-card[data-id="${id}"]`)!.getBoundingClientRect()
-      return { x: Math.round((m.left - c.left) / zoom), y: Math.round((m.top - c.top) / zoom) }
+      return { x: (m.left - c.left) / zoom, y: (m.top - c.top) / zoom }
     }, target.id)
   const on = await offset()
+  // How far the circle is from where it was on the card, in board units: under one.
+  const moved = async () => {
+    const now = await offset()
+    return Math.max(Math.abs(now.x - on.x), Math.abs(now.y - on.y))
+  }
   await openRevision(page, path, board.revision + 1)
-  await expect.poll(offset).toEqual(on)
+  await expect.poll(moved).toBeLessThan(1)
   await command(page, 'Tidy layout')
   await expect(page.getByText('Layout tidied')).toBeVisible()
-  await expect.poll(offset).toEqual(on)
+  await expect.poll(moved).toBeLessThan(1)
 })
 
 test.describe('with reduced motion', () => {

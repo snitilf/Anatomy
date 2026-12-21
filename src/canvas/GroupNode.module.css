@@ -26,6 +26,16 @@
   pointer-events: none;
 }
 
+/* The name is a handle: a group is dragged by it (its hand is in Canvas.module.css, with the others). After a drop the name glides with the area. */
+:global([data-group-drag]) .name {
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.name[data-gliding] {
+  transition: transform var(--dur-open) var(--ease-out);
+}
+
 /*
  * A group area can be taller than the screen and it is resized on every frame of a drag.
  * Without a paint boundary Chrome leaves stale bands of its old top edge behind. Containment gives it its own paint scope.

@@ -203,7 +203,7 @@ export async function showSidebar(page: Page) {
 
 /**
  * A card whose middle is not covered by a label or another card, so a press there grabs it.
- * With `move`, also a card that has clear room at the place it is about to be dragged to, so the drop is not pushed aside.
+ * With `move`, also a card that has clear room at the place it is about to be dragged to, so the drop lands where it is let go.
  */
 export async function grabbable(page: Page, move?: { dx: number; dy: number }): Promise<Spot> {
   const spot = await page.evaluate((move) => {
@@ -215,14 +215,68 @@ export async function grabbable(page: Page, move?: { dx: number; dy: number }): 
       const y = r.top + r.height / 2
       if (!map || x < map.left + 20 || x > map.right - 120 || y < map.top + 20 || y > map.bottom - 120) continue
       if (move) {
-        const room = 14
+        // A drop lands free: no part within the gap of another part, and its group area, grown around it, clear of the other areas.
+        // The gaps are board units (PUSH_GAP 40, GROUP_GAP 24), so on screen they are as wide as the zoom makes them.
+        const zoom = Number(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')?.[1] ?? 1)
+        const room = 40 * zoom + 4
+        const grown = 24 * zoom + 4
+        const areas = [...document.querySelectorAll<HTMLElement>('.react-flow__node-group-area')].map((a) => a.getBoundingClientRect())
+        const mine = (a: DOMRect) => a.left < x && a.right > x && a.top < y && a.bottom > y
+        const toGrown = {
+          left: r.left + move.dx - grown,
+          right: r.right + move.dx + grown,
+          top: r.top + move.dy - grown,
+          bottom: r.bottom + move.dy + grown,
+        }
         const to = { left: r.left + move.dx - room, right: r.right + move.dx + room, top: r.top + move.dy - room, bottom: r.bottom + move.dy + room }
         const crowded = all.some((other) => {
           if (other === node) return false
           const o = other.getBoundingClientRect()
           return o.left < to.right && o.right > to.left && o.top < to.bottom && o.bottom > to.top
         })
-        if (crowded || x + move.dx > map.right - 120 || y + move.dy > map.bottom - 120 || x + move.dx < map.left + 20 || y + move.dy < map.top + 20) continue
+        // The area of its group grows to hold it, so it must not reach another area, or a card outside every group.
+        const own = areas.find(mine)
+        let grownTo = toGrown
+        if (own) {
+          // The area grows around the card by the room it keeps around its cards now.
+          const inside = all
+            .map((c) => c.getBoundingClientRect())
+            .filter((c) => c.left >= own.left && c.right <= own.right && c.top >= own.top && c.bottom <= own.bottom)
+          const side = Math.min(...inside.map((c) => c.left - own.left), ...inside.map((c) => own.right - c.right))
+          const top = Math.min(...inside.map((c) => c.top - own.top))
+          const bottom = Math.min(...inside.map((c) => own.bottom - c.bottom))
+          grownTo = {
+            left: Math.min(own.left, r.left + move.dx - side),
+            right: Math.max(own.right, r.right + move.dx + side),
+            top: Math.min(own.top, r.top + move.dy - top),
+            bottom: Math.max(own.bottom, r.bottom + move.dy + bottom),
+          }
+        }
+        const within = (a: DOMRect, c: typeof grownTo) =>
+          a.left < c.right + grown && a.right > c.left - grown && a.top < c.bottom + grown && a.bottom > c.top - grown
+        const loose = all.filter((other) => {
+          const o = other.getBoundingClientRect()
+          return (
+            other !== node &&
+            !areas.some(
+              (a) => a.left < o.left + o.width / 2 && a.right > o.left + o.width / 2 && a.top < o.top + o.height / 2 && a.bottom > o.top + o.height / 2,
+            )
+          )
+        })
+        const crossing = areas.some((a) => !mine(a) && within(a, grownTo)) || loose.some((other) => within(other.getBoundingClientRect(), grownTo))
+        // The whole card lands in view: a drop keeps the part of it that fits there on screen.
+        const outside =
+          r.left + move.dx < map.left + 16 || r.right + move.dx > map.right - 16 || r.top + move.dy < map.top + 16 || r.bottom + move.dy > map.bottom - 16
+        if (
+          outside ||
+          crowded ||
+          crossing ||
+          x + move.dx > map.right - 120 ||
+          y + move.dy > map.bottom - 120 ||
+          x + move.dx < map.left + 20 ||
+          y + move.dy < map.top + 20
+        )
+          continue
       }
       const hit = document.elementFromPoint(x, y)
       if (hit && node.contains(hit)) return { id: node.dataset.id ?? '', x, y }

@@ -24,7 +24,8 @@ function setup(board: Board) {
   const geometry = computeGeometry(board, positions)
   const cache = new GraphCache()
   const noCounts = new Map<string, number>()
-  const build = (pos: Record<string, Rect>, geo = geometry, held?: string) => assembleGraph(board, pos, geo, undefined, undefined, noCounts, cache, held)
+  const build = (pos: Record<string, Rect>, geo = geometry, held?: string) =>
+    assembleGraph(board, pos, geo, undefined, undefined, noCounts, cache, held === undefined ? undefined : [held])
   return { positions, geometry, build }
 }
 
@@ -129,7 +130,7 @@ describe('a walkthrough', () => {
     const geometry = computeGeometry(board, positions)
     const highlight = new Set([a!.id])
     const build = (selection: Parameters<typeof assembleGraph>[3], held?: string) =>
-      assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache(), held)
+      assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache(), held === undefined ? undefined : [held])
     const dimmed = (graph: ReturnType<typeof build>, id: string) => (graph.nodes.find((n) => n.id === id)!.data as { dimmed: boolean }).dimmed
     const plain = build(undefined)
     expect(dimmed(plain, a!.id)).toBe(false)
@@ -146,7 +147,7 @@ describe('softening the lines while a part is selected', () => {
   const geometry = computeGeometry(board, positions)
   const part = board.components.find((c) => board.relationships.some((r) => r.from === c.id || r.to === c.id))!
   const build = (selection: Parameters<typeof assembleGraph>[3], held?: string, highlight?: ReadonlySet<string>) =>
-    assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache(), held)
+    assembleGraph(board, positions, geometry, selection, highlight, new Map(), new GraphCache(), held === undefined ? undefined : [held])
   const faded = (graph: ReturnType<typeof build>) => new Map(graph.edges.map((e) => [e.id, (e.data as { faded: boolean }).faded]))
 
   it('keeps the lines of the selected part strong and softens the rest', () => {
@@ -345,7 +346,7 @@ describe.each([
     const { positions, solved } = start()
     const away = { ...positions, [id]: { ...positions[id]!, x: positions[id]!.x + 40, y: positions[id]!.y + 30 } }
     const cheap = moveCard(board, solved, away, id)
-    const build = (geometry: typeof cheap) => assembleGraph(board, away, geometry, undefined, undefined, new Map(), new GraphCache(), id).edges
+    const build = (geometry: typeof cheap) => assembleGraph(board, away, geometry, undefined, undefined, new Map(), new GraphCache(), [id]).edges
     for (const edge of build(cheap)) expect((edge.data as { moving: boolean }).moving).toBe(mine.has(edge.id))
     for (const edge of build(computeGeometry(board, away, cheap))) expect((edge.data as { moving: boolean }).moving).toBe(false)
   })
@@ -526,5 +527,25 @@ describe('the ink of a lit line', () => {
     const { board, a, b, one } = litBoard()
     b.group = 'g4'
     expect(litOf(draw(board, { type: 'component', id: a.id }).get(one.id))).toBe('var(--group-line-1)')
+  })
+})
+
+describe('moving every card of a group', () => {
+  it('hides the lines of all its cards at once, and the group area moves with them', () => {
+    const board = forty()
+    const group = board.groups[0]!
+    const ids = board.components.filter((c) => c.group === group.id).map((c) => c.id)
+    const positions = placeCards(board, { positions: {}, sizes: {} })
+    const geometry = computeGeometry(board, positions)
+    const next = { ...positions }
+    for (const id of ids) next[id] = { ...positions[id]!, x: positions[id]!.x + 64, y: positions[id]!.y + 32 }
+    const after = moveCard(board, geometry, next, ids)
+    const mine = board.relationships.filter((r) => ids.includes(r.from) || ids.includes(r.to))
+    expect(mine.length).toBeGreaterThan(0)
+    for (const r of mine) expect(after.edges.get(r.id)!.cheap).toBe(true)
+    const was = geometry.groups.find((g) => g.id === group.id)!
+    const now = after.groups.find((g) => g.id === group.id)!
+    expect({ x: now.x - was.x, y: now.y - was.y, width: now.width, height: now.height }).toEqual({ x: 64, y: 32, width: was.width, height: was.height })
+    for (const g of geometry.groups) if (g.id !== group.id) expect(after.groups.find((x) => x.id === g.id)).toBe(g)
   })
 })

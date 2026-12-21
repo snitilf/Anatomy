@@ -22,6 +22,7 @@ import {
   Map as MapIcon,
   Maximize,
   Minus,
+  Move,
   MousePointer2,
   PanelRight,
   Pen,
@@ -92,6 +93,9 @@ function overviewRow(): Selection | undefined {
   const { type, id } = row?.dataset ?? {}
   return id && type === 'component' ? { type, id } : undefined
 }
+
+/** The part on the map that has focus. */
+const focusedPart = () => !!document.activeElement?.closest('.react-flow__node-card')
 
 /** The answers that wait for a decision, or nothing when the layer has none. */
 const pendingOf = (c: CommandContext) => (c.state.layer ? pendingAnswers(c.state.layer) : [])
@@ -550,6 +554,17 @@ export const COMMANDS: readonly Command[] = [
       if (name === undefined) return
       void copyText(name).then((ok) => (ok ? toast('Name copied') : toast.error('Could not copy the name')))
     },
+  },
+  {
+    id: 'selection.move',
+    group: 'Selection',
+    label: 'Move part',
+    icon: Move,
+    keys: ['M'],
+    keywords: ['drag', 'keyboard', 'arrange', 'place'],
+    // A part in focus, or the part that is selected. In move mode the arrow keys move it, Enter or M drops it, and Escape puts it back.
+    visible: (c) => onMap(c) && !playing(c) && (selected(c)?.type === 'component' || focusedPart()),
+    run: (c) => c.camera?.moveMode(),
   },
   walk('target', 'target', 'Go to target', ArrowRight, 'Alt+ArrowRight', ['next', 'outgoing', 'forward']),
   walk('source', 'source', 'Go to source', ArrowLeft, 'Alt+ArrowLeft', ['previous', 'incoming', 'back']),

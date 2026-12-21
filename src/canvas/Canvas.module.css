@@ -86,7 +86,30 @@
   z-index: 1200 !important;
 }
 
-/* Cards a drop pushed aside glide to their new place. Nothing else on the map animates its position. */
+/* Said to a screen reader only: what move mode does. */
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The handles of a group: its name, and in the far view its block (a click frames the group, a drag moves it). */
+.canvas[data-group-drag] :global([data-group-name]),
+.canvas[data-far][data-group-drag] :global(.react-flow__node-group-area) > div {
+  cursor: grab;
+}
+
+/* A group in hand: the hand closes everywhere, and nothing under it is selected by the drag. */
+.canvas[data-carrying],
+.canvas[data-carrying] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Cards and groups a drop moved glide to their place. Nothing else on the map animates its position. */
 .canvas :global(.react-flow__node.pushed) {
   transition: transform var(--dur-open) var(--ease-out);
 }
