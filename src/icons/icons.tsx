@@ -22,6 +22,7 @@ import {
   copy,
   cornersOut,
   cursor,
+  dot,
   downloadSimple,
   eye,
   fileText,
@@ -75,6 +76,7 @@ export const ClockCounterClockwise: IconComponent = (props) => <Icon d={clockCou
 export const Copy: IconComponent = (props) => <Icon d={copy} {...props} />
 export const CornersOut: IconComponent = (props) => <Icon d={cornersOut} {...props} />
 export const Cursor: IconComponent = (props) => <Icon d={cursor} {...props} />
+export const Dot: IconComponent = (props) => <Icon d={dot} {...props} />
 export const DownloadSimple: IconComponent = (props) => <Icon d={downloadSimple} {...props} />
 export const Eye: IconComponent = (props) => <Icon d={eye} {...props} />
 export const FileText: IconComponent = (props) => <Icon d={fileText} {...props} />

@@ -38,27 +38,28 @@
 }
 
 /*
- * The palette is Desk. Every neutral is warm and nearly grey: one hue, with a trace of color, from the canvas to the ink.
+ * The palette is one cool grey, hue 270, from the canvas to the ink.
  * A surface is told from the one under it by a step of lightness, one hairline (--border) separates regions, and no surface at rest wears a shadow.
  * Ink comes first: buttons, selection and the walkthrough path are the text color, and most of a screen is neutral.
- * Color is rare, so it carries meaning: blue is what the user made and where the keyboard is, amber waits for the user or asks for a check,
- * green is done, and red is danger. Four hues tell the groups apart: blue, violet, green and amber.
+ * Color is rare, so it carries meaning: blue is only the user, amber is only "look here" (it waits for you, or it changed),
+ * green is done, and red is danger. Four other hues tell the groups apart: violet, teal, pink and lime.
+ * A hue is never the fill of an area: a group box is a neutral ground with its hue in a clean line around it.
  */
 :root {
   /* Surfaces: the canvas, then the bar and the sidebar a step up, then the cards and what floats. A hairline or an edge does the rest. */
-  --bg: oklch(0.225 0.004 85);
-  --panel: oklch(0.253 0.004 85);
+  --bg: oklch(0.19 0.004 270);
+  --panel: oklch(0.215 0.004 270);
   /* The ground of the top bar. It is the ground of the sidebar, and a hairline parts it from the map. */
-  --frame: oklch(0.253 0.004 85);
-  --raised: oklch(0.285 0.005 85);
+  --frame: oklch(0.215 0.004 270);
+  --raised: oklch(0.262 0.004 270);
   --hover: oklch(1 0 0 / 0.035);
   --active: oklch(1 0 0 / 0.06);
   /* The hairlines are a share of white, so each one is a step above the ground it is painted on. */
   --border: oklch(1 0 0 / 0.07);
   --border-strong: oklch(1 0 0 / 0.12);
-  /* The outline of a card and of a text field: a real edge, 3 to 1 on the canvas and on the area of every group. */
-  --card-edge: oklch(0.58 0.006 85);
-  /* How much of the label color a faded label keeps. A faded label still passes 4.5 to 1 on the ground and on one or two group washes, and stays well behind a lit label in --fg. */
+  /* The outline of a card and of a text field: a real edge, 3 to 1 on the canvas and on every group box. */
+  --card-edge: oklch(0.56 0.004 270);
+  /* How much of the label color a faded label keeps. A faded label still passes 4.5 to 1 on the ground and on a group box, and stays well behind a lit label in --fg. */
   --faded-label: 78%;
   /* How much of a line is left when it steps back (a part is selected, a card is hovered, a walkthrough plays). Every agent line has one ink, so one share serves them all. */
   --fade-line: 0.54;
@@ -67,85 +68,73 @@
   --spot-label: 0.38;
   --spot-card: 0.45;
   /* Connection ink: a quiet grey, never a hue. */
-  --line: oklch(0.56 0.006 85);
+  --line: oklch(0.58 0.004 270);
 
   /*
-   * The four group hues. Each one has its own value per job, so a color chosen for a thin line never fills a shape.
-   * --group-mark-N fills the circle of a group, and --group-mark-tint-N is the ground that the outline of an area mixes with.
-   * --group-N is the ink of the wash of a group area, at --wash-N, and --wash-N-2 is the wash where two areas of the hue overlap.
-   * One wash over the canvas is the tint of the hue.
-   * --group-line-N is for lines only: 3 to 1 on the canvas and on every wash.
-   * The outline of an area is its tint with --mark-edge-share of the mark.
+   * The four group hues, never a fill of an area.
+   * --group-mark-N fills the circle of a group (GroupDot). --group-line-N is the same color, for the edge of its box and for a lit line:
+   * 3 to 1 on the canvas and on the box, so box, circle and line read as one.
+   * The ground of every box is the same neutral, --area, so a hue cannot turn muddy.
    */
-  --group-mark-1: oklch(0.75 0.095 252);
-  --group-mark-2: oklch(0.75 0.112 302);
-  --group-mark-3: oklch(0.75 0.142 152);
-  --group-mark-4: oklch(0.75 0.116 72);
-  --group-mark-tint-1: oklch(0.29 0.042 252);
-  --group-mark-tint-2: oklch(0.29 0.048 302);
-  --group-mark-tint-3: oklch(0.29 0.037 152);
-  --group-mark-tint-4: oklch(0.29 0.03 72);
-  --group-1: oklch(0.492 0.148 255.4);
-  --group-2: oklch(0.484 0.167 295.9);
-  --group-3: oklch(0.483 0.114 151.3);
-  --group-4: oklch(0.475 0.089 66.7);
-  --group-line-1: oklch(0.75 0.095 252);
-  --group-line-2: oklch(0.75 0.112 302);
-  --group-line-3: oklch(0.75 0.142 152);
-  --group-line-4: oklch(0.75 0.116 72);
-  --wash-1: 25%;
-  --wash-1-2: 43.75%;
-  --wash-2: 25%;
-  --wash-2-2: 43.75%;
-  --wash-3: 25%;
-  --wash-3-2: 43.75%;
-  --wash-4: 25%;
-  --wash-4-2: 43.75%;
-  --mark-edge-share: 14%;
+  --group-mark-1: oklch(0.72 0.125 293);
+  --group-mark-2: oklch(0.8 0.105 185);
+  --group-mark-3: oklch(0.72 0.14 350);
+  --group-mark-4: oklch(0.82 0.13 130);
+  --group-line-1: oklch(0.72 0.125 293);
+  --group-line-2: oklch(0.8 0.105 185);
+  --group-line-3: oklch(0.72 0.14 350);
+  --group-line-4: oklch(0.82 0.13 130);
+  /* The ground of every group box, over the canvas, and the box under the pointer in the far view. */
+  --area: oklch(1 0 0 / 0.03);
+  --area-lift: oklch(1 0 0 / 0.06);
 
   /* Text. The first three tiers pass 4.5 to 1 on every surface they sit on, with the fill or the tint of that surface on it. The name of a thing is --fg. */
-  --fg: oklch(0.935 0.004 85);
-  --fg-2: oklch(0.815 0.007 85);
-  --fg-3: oklch(0.775 0.008 85);
+  --fg: oklch(0.94 0.002 270);
+  --fg-2: oklch(0.82 0.004 270);
+  --fg-3: oklch(0.76 0.004 270);
   /* The fourth tier: a placeholder, a disabled word, and glyphs with no words. 3 to 1 is enough, so it is never the only carrier of a fact. */
-  --fg-4: oklch(0.62 0.006 85);
-  --icon: oklch(0.775 0.008 85);
+  --fg-4: oklch(0.62 0.004 270);
+  --icon: oklch(0.76 0.004 270);
 
   /* The accent is ink: selection and the primary action are the text color, never a hue. */
-  --accent: oklch(0.935 0.004 85);
-  --accent-fill: oklch(0.935 0.004 85);
-  --accent-text: oklch(0.935 0.004 85);
+  --accent: oklch(0.94 0.002 270);
+  --accent-fill: oklch(0.94 0.002 270);
+  --accent-text: oklch(0.94 0.002 270);
   /* The ink of the walkthrough path: its lines, its arrowheads and the edge of its cards. */
-  --line-strong: oklch(0.935 0.004 85);
+  --line-strong: oklch(0.94 0.002 270);
   /* The fill of a selected row: over twice the hover fill. */
   --accent-tint: oklch(1 0 0 / 0.085);
-  --on-accent: oklch(0.225 0.004 85);
+  --on-accent: oklch(0.19 0.004 270);
 
   /* The alignment guides while a card moves. They show only during a drag. */
-  --guide: oklch(0.82 0.11 72 / 0.85);
+  --guide: oklch(0.84 0.13 78 / 0.85);
 
   /* Yours: everything the user made. */
-  --yours: oklch(0.81 0.075 245);
-  --yours-text: oklch(0.81 0.075 245);
+  --yours: oklch(0.78 0.11 245);
+  --yours-text: oklch(0.78 0.11 245);
   /* The blue of a line or a mark: the user's links, edges, dots and drawings on the map, and the not-sent glyph. */
-  --yours-ink: oklch(0.81 0.075 245);
-  --yours-tint: oklch(0.81 0.075 245 / 0.11);
+  --yours-ink: oklch(0.78 0.11 245);
+  --yours-tint: oklch(0.78 0.11 245 / 0.12);
 
-  --danger: oklch(0.79 0.11 25);
-  --danger-tint: oklch(0.79 0.11 25 / 0.1);
-  --danger-fill: oklch(0.52 0.15 27);
+  --danger: oklch(0.77 0.13 22);
+  --danger-tint: oklch(0.77 0.13 22 / 0.1);
+  --danger-fill: oklch(0.52 0.16 25);
   --on-danger: oklch(1 0 0);
 
   /* Signals: one hue per meaning, on a glyph, a dot or a count, always next to a word. The -text step is for words. */
-  --attention: oklch(0.82 0.11 72); /* Amber: something waits for the user */
-  --attention-text: oklch(0.82 0.11 72);
-  --success: oklch(0.72 0.11 152); /* Green: done, used by the agent */
-  --success-text: oklch(0.79 0.11 152);
-  --warning: oklch(0.82 0.1 98); /* Straw: check this, it may be out of date */
-  --warning-text: oklch(0.82 0.1 98);
+  --attention: oklch(0.84 0.13 78); /* Amber: something waits for the user, or changed */
+  --attention-text: oklch(0.84 0.13 78);
+  /* The glyph and the word on an amber fill. */
+  --on-attention: oklch(0.22 0.03 78);
+  /* The fill of the bead of a part that a revision removed. The glyph on it is --bg. */
+  --removed: oklch(0.62 0.004 270);
+  --success: oklch(0.76 0.14 152); /* Green: done, used by the agent */
+  --success-text: oklch(0.79 0.13 152);
+  --warning: oklch(0.86 0.13 100); /* Straw: check this, it may be out of date */
+  --warning-text: oklch(0.86 0.13 100);
 
   /* The keyboard focus ring. */
-  --focus: oklch(0.81 0.075 245);
+  --focus: oklch(0.78 0.11 245);
   --scrim: oklch(0 0 0 / 0.55);
   --shadow-float: 0 0 0 1px oklch(0 0 0 / 0.5), 0 2px 4px oklch(0 0 0 / 0.3), 0 16px 36px -8px oklch(0 0 0 / 0.5);
 
@@ -158,13 +147,9 @@
 }
 
 :root {
-  /* The hue of a group area. `data-hue` on the area, or on anything that paints its wash again, picks one of the four. */
-  --group-ink: var(--group-4);
+  /* The hue of a group box. `data-hue` on the box, or on anything that draws its edge again, picks one of the four. */
   --group-line: var(--group-line-4);
   --group-mark: var(--group-mark-4);
-  --group-mark-tint: var(--group-mark-tint-4);
-  --wash-share: var(--wash-4);
-  --wash-share-2: var(--wash-4-2);
   /* The far view: a part is a filled tile, and its group a named block. */
   --tile: color-mix(in srgb, var(--fg) 17%, var(--bg));
   /* SF Pro on Apple devices, which is their system font. Inter comes with the app for the others. */
@@ -262,40 +247,18 @@
 }
 
 [data-hue='1'] {
-  --group-ink: var(--group-1);
   --group-line: var(--group-line-1);
   --group-mark: var(--group-mark-1);
-  --group-mark-tint: var(--group-mark-tint-1);
-  --wash-share: var(--wash-1);
-  --wash-share-2: var(--wash-1-2);
 }
 [data-hue='2'] {
-  --group-ink: var(--group-2);
   --group-line: var(--group-line-2);
   --group-mark: var(--group-mark-2);
-  --group-mark-tint: var(--group-mark-tint-2);
-  --wash-share: var(--wash-2);
-  --wash-share-2: var(--wash-2-2);
 }
 [data-hue='3'] {
-  --group-ink: var(--group-3);
   --group-line: var(--group-line-3);
   --group-mark: var(--group-mark-3);
-  --group-mark-tint: var(--group-mark-tint-3);
-  --wash-share: var(--wash-3);
-  --wash-share-2: var(--wash-3-2);
 }
 [data-hue='4'] {
-  --group-ink: var(--group-4);
   --group-line: var(--group-line-4);
   --group-mark: var(--group-mark-4);
-  --group-mark-tint: var(--group-mark-tint-4);
-  --wash-share: var(--wash-4);
-  --wash-share-2: var(--wash-4-2);
-}
-
-/* The outline of a group area takes its hue. It is set where the hue is set, so each area mixes its own. */
-:root,
-[data-hue] {
-  --group-edge: color-mix(in oklab, var(--group-mark) var(--mark-edge-share), var(--group-mark-tint));
 }

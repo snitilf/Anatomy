@@ -97,6 +97,7 @@ import { MapKeys } from './MapKeys'
 import { partRules, stepBackRules } from './emphasis'
 import { ZoomBar } from './ZoomBar'
 import { partStates, type ItemState } from '../status/state'
+import { REVISION_WORDS } from '../status/revisionWords'
 
 const nodeTypes: NodeTypes = {
   card: CardNode,
@@ -1111,11 +1112,14 @@ export function Canvas() {
             const rect = rectsNow[c.id]
             const step = stepParts?.has(c.id) === true
             const selected = c.id === selectedPart
+            // The tag of a part that the revision marked says the word too, so its room is measured with it.
+            const mark = revision.parts.get(c.id)
+            const label = mark ? `${c.label}, ${REVISION_WORDS[mark.kind]}` : c.label
             // A selected tile shows its tag even where the step lights it, so the group names keep clear of it.
-            return rect && (selected || step) ? [{ rect, label: c.label, step: step && !selected }] : []
+            return rect && (selected || step) ? [{ rect, label, step: step && !selected }] : []
           })
         : [],
-    [far, board, rectsNow, selectedPart, stepParts],
+    [far, board, rectsNow, selectedPart, stepParts, revision],
   )
   const spotlit = !step && held === undefined && (selection?.type === 'component' || selection?.type === 'relationship' || selection?.type === 'bundle')
   /** Frames a group, at a zoom where its cards show their text. */

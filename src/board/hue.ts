@@ -1,8 +1,8 @@
-/** How many hues a group area takes: `--group-1` to `--group-4` in the tokens. */
+/** How many hues a group box takes: `--group-line-1` to `--group-line-4` in the tokens. */
 export const GROUP_HUES = 4
 
 /**
- * The hue of the group at this place in `board.groups`, 1 to {@link GROUP_HUES}: blue, violet, green, amber, then the same again.
+ * The hue of the group at this place in `board.groups`, 1 to {@link GROUP_HUES}: violet, teal, pink, lime, then the same again.
  * The hue is paint only. It comes from the order of the groups and is never stored in a board file.
  */
 export const hueOf = (index: number) => (index % GROUP_HUES) + 1
