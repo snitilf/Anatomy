@@ -14,6 +14,7 @@ import { lostMessage, GONE_HINT, UNREADABLE_HINT } from '../workspace/recent'
 import { RecentFolderList } from './RecentFolderList'
 import { SavedBoardList } from './SavedBoards'
 import { WatchBadge } from './WatchBadge'
+import { useMapPreviews } from './useMapPreviews'
 import { useWorkspace } from './workspaceContext'
 
 // The outlines and the code that draw them load on their own script, right after the start screen first paints. A card still works without them.
@@ -213,8 +214,10 @@ function ExampleCard({ example, offer = false }: { example: Example; offer?: boo
 
 export function EmptyState() {
   const { saved, unavailable, folder, recentFolders } = useWorkspace()
+  // The pictures of the maps start to load here. The page of maps draws them; until then the count is all that shows.
+  const previews = useMapPreviews()
   return (
-    <div className={styles.empty}>
+    <div className={styles.empty} data-map-previews={previews.size}>
       <div className={styles.column}>
         <Lead />
         {unavailable && (

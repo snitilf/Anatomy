@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { openStore } from '../workspace/db'
 import type { MapPreview } from './mapPreviews'
 import { useWorkspace } from './workspaceContext'
@@ -11,12 +11,12 @@ import { useWorkspace } from './workspaceContext'
 export function useMapPreviews(): ReadonlyMap<string, MapPreview> {
   const { recentFolders, saved, recentFolder } = useWorkspace()
   const [previews, setPreviews] = useState<ReadonlyMap<string, MapPreview>>(new Map())
-  const folders = recentFolders.map(({ key, path }) => ({ key, path }))
-  const ids = saved.map((board) => board.id)
-  // Whether a folder is gone changes the rows, and does not change the list.
-  const list = JSON.stringify([folders, ids])
+  // Whether a folder is gone changes the rows, and does not change the list: the work starts once for one list.
+  const list = JSON.stringify([recentFolders.map(({ key, path }) => [key, path]), saved.map((board) => board.id)])
+  // eslint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps -- the list is the trigger: the rows change as each folder is found to be there
+  const asked = useMemo(() => ({ folders: recentFolders.map(({ key, path }) => ({ key, path })), saved: saved.map((board) => board.id) }), [list])
   useEffect(() => {
-    const [paths, kept] = JSON.parse(list) as [typeof folders, string[]]
+    const { folders: paths, saved: kept } = asked
     if (paths.length + kept.length === 0) return
     const stop = new AbortController()
     const show = (key: string, preview: MapPreview) => setPreviews((before) => new Map(before).set(key, preview))
@@ -30,7 +30,6 @@ export function useMapPreviews(): ReadonlyMap<string, MapPreview> {
       }
     })().catch(() => {})
     return () => stop.abort()
-    // The list is the trigger: the rows change as each folder is found to be there, and the work asks for them by key.
-  }, [list, recentFolder])
+  }, [asked, recentFolder])
   return previews
 }
