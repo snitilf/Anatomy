@@ -50,13 +50,18 @@ async function wander(page: Page, way: 'in' | 'out') {
   await rested(page)
 }
 
+/** The board open and its walkthrough playing on the first step: the view that every later start must come back to. */
+async function begin(page: Page, file: string) {
+  const walk = raw(file).scenarios[0]!
+  await open(page, file)
+  const bar = await play(page, walk.title)
+  return { walk, bar, first: await rested(page) }
+}
+
+// Two tests for a board, so that a board of sixty parts on a slow machine does not need one test for all of it.
 for (const [name, file] of BOARDS) {
-  test(`Play starts on the same view however the map was left: ${name}`, async ({ page }) => {
-    const board = raw(file)
-    const walk = board.scenarios[0]!
-    await open(page, file)
-    const bar = await play(page, walk.title)
-    const first = await rested(page)
+  test(`Play starts on the same view after it was finished or closed halfway: ${name}`, async ({ page }) => {
+    const { walk, bar, first } = await begin(page, file)
 
     for (let i = 1; i < walk.steps.length; i++) await page.keyboard.press('ArrowRight')
     await bar.getByRole('button', { name: 'Done' }).click()
@@ -73,6 +78,10 @@ for (const [name, file] of BOARDS) {
     await wander(page, 'in')
     await play(page, walk.title)
     expect(await rested(page), 'played again after it was closed halfway').toEqual(first)
+  })
+
+  test(`Play starts on the same view when it is restarted while it runs: ${name}`, async ({ page }) => {
+    const { walk, bar, first } = await begin(page, file)
 
     await page.keyboard.press('ArrowRight')
     await rested(page)
