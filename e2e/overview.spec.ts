@@ -420,6 +420,9 @@ for (const file of MAP_BOARDS) {
       const list = (await page.getByTestId('overview').getByRole('navigation', { name: 'Overview' }).boundingBox())!
       const box = (await page.getByTestId('overview').locator('[data-overview-map]').boundingBox())!
       expect(Math.abs(box.x - list.x)).toBeLessThanOrEqual(1)
+      // The box spans the whole frame: it ends as far from the page's right edge (its scrollbar left out) as the list starts from its left.
+      const pageBox = await page.getByTestId('overview').evaluate((el) => ({ left: el.getBoundingClientRect().left, inner: el.clientWidth }))
+      expect(Math.abs(pageBox.left + pageBox.inner - (box.x + box.width) - (list.x - pageBox.left))).toBeLessThanOrEqual(1)
       expect(box.y).toBeGreaterThanOrEqual(list.y + list.height + 31)
       const nodes = await drawn(page)
       expect(nodes.length).toBeGreaterThan(0)

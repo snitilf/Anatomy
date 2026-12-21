@@ -24,7 +24,8 @@
 .frame {
   --list: 160px;
   display: grid;
-  grid-template-columns: var(--list) minmax(0, 720px);
+  /* The second track takes the rest of the frame, so the map of the Goal view spans it; the text holds its own measure. */
+  grid-template-columns: var(--list) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   column-gap: var(--space-12);
   row-gap: var(--space-8);
@@ -90,6 +91,8 @@
 /* ----- A view ----- */
 
 .view {
+  width: 100%;
+  max-width: 720px;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
