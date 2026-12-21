@@ -2,7 +2,7 @@ import type { Point, Rect } from '../layout/geometry'
 import { drawnPoints, type Bundle } from './bundleRoutes'
 import { textWidth } from './textMeasure'
 
-/** Natural sizes, before the scale: a group name is 13px medium on a 20px line, a count chip 12px on 18px, a tile name 12px on 16px. */
+/** Natural sizes, before the scale: a group name is 13px medium on a 20px line, a count chip 12px on 18px. */
 const NAME_LINE = 20
 const NAME_LIFT = 5
 const NAME_MAX = 260
@@ -10,8 +10,8 @@ const CHIP_HEIGHT = 18
 
 const touches = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 
-/** The width of a group's name and count at natural size, before any cut. */
-const naturalWidth = (label: string, count: number) => (textWidth(label, 'title') * 13) / 12 + 6 + String(count).length * 8 + 4
+/** The width of a group's name and its note ("3 parts", or nothing) at natural size, before any cut. */
+const naturalWidth = (label: string, note: string) => ((textWidth(label, 'title') + (note ? textWidth(note, 'title') : 0)) * 13) / 12 + (note ? 6 : 0) + 4
 
 /** A name stops this far short of the name of the next group to its right, at natural size. */
 const NAME_GAP = 8
@@ -56,8 +56,9 @@ export interface FarName {
  */
 const CLEAR_X = 4
 const CLEAR_Y = 1
-/** A name cut short keeps at least this much room at natural size: its count and a few letters. */
+/** A name cut short keeps at least this much room at natural size: a few letters (`NAME_LETTERS`) and its note, and never less than `NAME_MIN`. */
 const NAME_MIN = 64
+const NAME_LETTERS = 28
 /** The step, at natural size, by which a name moves down from above its block into its top. */
 const NAME_STEP = 2
 
@@ -118,11 +119,11 @@ function freeNear(
  * and never runs past the right edge of the frame, so it never runs off a fitted map. A name sits just above its block
  * when that is free. When it is not, the name moves along the block's width, then down onto the block's top edge and into
  * its top, and last just below the block. At least half of it lies over the block, so it reads as the block's. A place where
- * the whole name fits wins over one where it must be cut short; a cut name keeps its count and a few letters. A name
+ * the whole name fits wins over one where it must be cut short; a cut name keeps its note and a few letters. A name
  * with no free place at all is left off the map, the way a count with no free place is.
  */
 export function farNames(
-  groups: readonly { id: string; area: Rect; label: string; count: number }[],
+  groups: readonly { id: string; area: Rect; label: string; note: string }[],
   tiles: readonly Rect[],
   frame: Rect,
   scale: number,
@@ -137,7 +138,7 @@ export function farNames(
   const out = new Map<string, FarName>()
   for (const g of groups) {
     const { x, y, width, height } = g.area
-    const whole = naturalWidth(g.label, g.count)
+    const whole = naturalWidth(g.label, g.note)
     const blocks = [...groups.filter((h) => h !== g).map((h) => h.area), ...tiles, ...placed]
     // From just above the block down onto its edge and into its top, and then just below it.
     const above = y - (NAME_LIFT + NAME_LINE) * scale
@@ -166,7 +167,8 @@ export function farNames(
       }
       return undefined
     }
-    const spot = find(whole) ?? find(NAME_MIN)
+    const least = Math.min(whole, Math.max(NAME_MIN, NAME_LETTERS + naturalWidth('', g.note)))
+    const spot = find(whole) ?? find(least)
     if (spot) {
       const rect = { x: spot.x, y: spot.top, width: spot.width, height: line }
       const edge = Math.max(0, (y - spot.top) / scale)
@@ -175,7 +177,7 @@ export function farNames(
     } else {
       // Where it shows while it has focus: just above the block, from its left edge, as wide as a cut name at least.
       // It moves left, where it can, to end at the right edge of the frame.
-      const fits = Math.min(whole, NAME_MAX, Math.max(NAME_MIN, (right - x) / scale))
+      const fits = Math.min(whole, NAME_MAX, Math.max(least, (right - x) / scale))
       const at = Math.max(frame.x, Math.min(x, right - fits * scale))
       out.set(g.id, { rect: { x: at, y: above, width: fits * scale, height: line }, room: fits, inside: false, edge: NAME_LINE, hidden: true })
     }
@@ -200,19 +202,23 @@ export function tagRect(tile: Rect, label: string, scale: number): Rect {
   return { x: tile.x + tile.width / 2 - width / 2, y: tile.y - TAG_LIFT * scale - height, width, height }
 }
 
-/** The width of a count on the board at scale 1: its digits and its padding. */
-export const countWidth = (b: Pick<Bundle, 'count'>) => String(b.count).length * 7 + 12
+/** The widest a bundle's words get on the board at scale 1. Words longer than this have no room, and the tag on hover tells them. */
+const LABEL_MAX = 240
+
+/** The width of a bundle's words on the board at scale 1: the words and the padding of the chip. */
+export const labelWidth = (words: string) => Math.ceil(textWidth(words, 'title')) + 12
 
 /**
- * Where the count of each bundle sits: on a straight run of its line, nearest the middle of the longest run, sliding
- * along it when a name or another count is in the way. A count with no free place is left out.
+ * Where the words of each bundle sit: on a straight run of its line, nearest the middle of the longest run, sliding
+ * along it when a name or other words are in the way. Words with no free place are left out.
  */
-export function placeCounts(bundles: readonly Bundle[], avoid: readonly Rect[], scale: number): Map<string, Point> {
+export function placeLabels(bundles: readonly Bundle[], words: ReadonlyMap<string, string>, avoid: readonly Rect[], scale: number): Map<string, Point> {
   const taken: Rect[] = [...avoid]
   const out = new Map<string, Point>()
   for (const b of bundles) {
-    if (b.count < 2) continue
-    const width = countWidth(b) * scale
+    const said = words.get(b.id) ?? ''
+    if (b.count < 2 || said === '' || labelWidth(said) > LABEL_MAX) continue
+    const width = labelWidth(said) * scale
     const height = CHIP_HEIGHT * scale
     const runs = b.points
       .slice(1)
@@ -221,7 +227,7 @@ export function placeCounts(bundles: readonly Bundle[], avoid: readonly Rect[], 
       .sort((r, s) => s.length - r.length)
     let found: Point | undefined
     for (const run of runs) {
-      if (run.length < Math.min(width, height) * 1.2) continue
+      if (run.length < (Math.abs(run.q.x - run.p.x) >= Math.abs(run.q.y - run.p.y) ? width : height) * 1.2) continue
       for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
         const at = { x: run.p.x + (run.q.x - run.p.x) * t, y: run.p.y + (run.q.y - run.p.y) * t }
         const box = { x: at.x - width / 2, y: at.y - height / 2, width, height }

@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import { ITEM_LABEL } from '../app/labels'
 import { markerTarget, type MarkerTarget } from '../app/markerTarget'
 import type { Selection } from '../app/state'
+import { isPlanned } from '../board/planned'
 import type { Board } from '../board/schema'
 import { shortDate } from '../inspector/names'
 import type { YoursRow as SidebarYoursRow } from '../inspector/yoursRows'
@@ -240,7 +241,7 @@ export function briefBase(input: BriefInput): BriefBase {
       open: r.open,
       yours: r.notes,
       ...(r.state ? { yoursState: r.state } : {}),
-      planned: r.source === 'agent-proposal',
+      planned: isPlanned(r.source),
       changed: changedParts.has(r.id),
       flowText: partRowFlowText(r),
     }

@@ -1016,7 +1016,16 @@ export function Canvas() {
         : [],
     [far, board, geometryNow],
   )
-  const farTiles = useMemo<Rect[]>(() => (far && rectsNow ? Object.values(rectsNow) : []), [far, rectsNow])
+  const farTiles = useMemo(
+    () =>
+      far && board && rectsNow
+        ? board.components.flatMap((c) => {
+            const rect = rectsNow[c.id]
+            return rect ? [{ ...rect, label: c.label }] : []
+          })
+        : [],
+    [far, board, rectsNow],
+  )
   const selectedPart = selection?.type === 'component' ? selection.id : undefined
   // What the step lights: the parts it names and both ends of the connections it follows. The far layer and the card lighting agree on it.
   const stepParts = step?.lit
@@ -1059,7 +1068,8 @@ export function Canvas() {
   }, [selection, board, step])
   /** How a bundle reads, for its tag and its button. */
   const describeBundle = useCallback(
-    (b: Bundle): BundleWords => (board ? bundleWords(board, b) : { first: '', second: '', way: 'both', title: '', tag: '', spoken: '' }),
+    (b: Bundle): BundleWords =>
+      board ? bundleWords(board, b) : { first: '', second: '', way: 'both', label: '', planned: false, title: '', tag: '', spoken: '' },
     [board],
   )
   // A walkthrough shows the map as it is.
@@ -1170,6 +1180,9 @@ export function Canvas() {
     if (shown && hold.current && !hold.current.ids.every((id) => shown.rects[id])) letGo()
   }, [shown, letGo])
 
+  /** A card just dropped, whose view must show it once the pan limits include it. */
+  const dropShown = useRef<{ id: string; at: Point } | undefined>(undefined)
+
   const onNodesChange = useCallback(
     (changes: NodeChangeset) => {
       for (const change of changes) {
@@ -1263,9 +1276,25 @@ export function Canvas() {
       const landed = { ...rect, ...at }
       const next = flow ? viewportShowing(flow.getViewport(), camera.size(), landed) : undefined
       if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS, landed)
+      // The map's pan limits follow the card once the view has committed, so the pan is asked once more then (`dropShown`).
+      dropShown.current = { id: node.id, at }
     },
     [dispatch, letGo, showPushed, camera, openIfClicked],
   )
+
+  // A card dropped out of sight is panned back. On a slow machine the glide starts before the pan limits of the map include
+  // the card, and the limits pull the view back short of it, so once they include it, the card is brought into view again.
+  useEffect(() => {
+    const drop = dropShown.current
+    const rect = drop ? shown?.rects[drop.id] : undefined
+    const flow = flowRef.current
+    if (!drop || !rect || !flow || rect.x !== drop.at.x || rect.y !== drop.at.y) return
+    const [[left, top], [right, bottom]] = limits.extent
+    if (rect.x < left || rect.y < top || rect.x + rect.width > right || rect.y + rect.height > bottom) return
+    dropShown.current = undefined
+    const next = viewportShowing(camera.heading() ?? flow.getViewport(), camera.size(), rect)
+    if (next) camera.move(next, prefersStillness() ? 0 : DROP_PAN_MS, rect)
+  }, [shown, limits, camera])
 
   /** The part in move mode, and how far the keys have taken it from where it was picked up. */
   const moving = useRef<{ id: string; dx: number; dy: number } | undefined>(undefined)

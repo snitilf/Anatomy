@@ -69,8 +69,9 @@ describe.each(boards)('lines and labels on $title', ({ board, measured }) => {
   })
 
   it('shows most labels, and holds back only the ones that have no free place', () => {
+    // Connections between the same two parts share one label, so there is one for each pair of parts.
     const labelled = measured.edges.filter((e) => e.labelWidth > 0 || e.labelHidden).length
-    expect(labelled).toBe(board.relationships.length)
+    expect(labelled).toBe(new Set(board.relationships.map((r) => (r.from < r.to ? `${r.from}|${r.to}` : `${r.to}|${r.from}`))).size)
     expect(shown(measured.edges).length / labelled).toBeGreaterThanOrEqual(0.75)
   })
 
@@ -105,7 +106,8 @@ describe('a line keeps out of the lane along the border of a group it does not b
 
 describe('a line keeps out of the lane 8px outside a group it does not belong to (D256)', () => {
   // Runs, not lines. Forty parts keeps three (seven before), where a run cannot move without a new crossing or a taken lane.
-  const LEFT: Record<string, number> = { 'forty-parts.board.json': 3 }
+  // Forty parts keeps one now that the cards are drawn shorter, with the same places.
+  const LEFT: Record<string, number> = { 'forty-parts.board.json': 1 }
   const found = (name: string) => {
     const entry = Object.entries(boardSources).find(([path]) => fileName(path) === name)
     const parsed = parseBoard(entry![1])
@@ -117,7 +119,7 @@ describe('a line keeps out of the lane 8px outside a group it does not belong to
     expect(found(name)).toEqual([])
   })
 
-  it('has three on forty parts', () => {
+  it('has one on forty parts', () => {
     expect(found('forty-parts.board.json')).toHaveLength(LEFT['forty-parts.board.json'] as number)
   })
 })

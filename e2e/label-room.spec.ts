@@ -19,6 +19,11 @@ const SIZES = [
   { width: 1400, height: 880 },
   { width: 1024, height: 768 },
 ]
+/**
+ * The one label of the harness board that its first view leaves out since cards are drawn as tall as their text: "outside tool calls"
+ * would sit beside its line past the lowest card, and Fit frames the cards, so a label there would be cut off.
+ */
+const HARNESS_LEFT_OUT = '1 label hidden'
 /** The room a label keeps on screen, less half a pixel for the cutout, which is measured to the half pixel. */
 const CLEAR = 3.5
 
@@ -119,7 +124,8 @@ test.describe('labels and group names at every zoom', () => {
         await open(page, file)
         await settle(page)
         // Every label of an example and of the hub board shows in its first view, but for one label of one example in the smaller window.
-        if (!(file.includes('how-an-llm') && size.width < 1100)) await expect(page.getByText(/\d+ labels? hidden/)).toHaveCount(0)
+        if (file.includes('claude-code-harness')) await expect(page.getByTestId('hidden-detail')).toHaveText(HARNESS_LEFT_OUT)
+        else if (!(file.includes('how-an-llm') && size.width < 1100)) await expect(page.getByText(/\d+ labels? hidden/)).toHaveCount(0)
         else {
           // The note has the corners and the side padding of a button, not those of the floating bars, which make one line a pill.
           const note = page.getByTestId('hidden-detail')

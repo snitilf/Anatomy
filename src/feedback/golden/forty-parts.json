@@ -190,24 +190,10 @@
           },
           {
             "type": "relationship",
-            "id": "r-34",
-            "label": "step 35 output",
-            "from": "c-35",
-            "to": "c-36"
-          },
-          {
-            "type": "relationship",
             "id": "x-9",
             "label": "skip 9",
             "from": "c-10",
             "to": "c-15"
-          },
-          {
-            "type": "relationship",
-            "id": "x-30",
-            "label": "skip 30",
-            "from": "c-31",
-            "to": "c-36"
           }
         ],
         "touches": [
@@ -277,10 +263,24 @@
           },
           {
             "type": "relationship",
+            "id": "r-34",
+            "label": "step 35 output",
+            "from": "c-35",
+            "to": "c-36"
+          },
+          {
+            "type": "relationship",
             "id": "x-0",
             "label": "skip 0",
             "from": "c-1",
             "to": "c-6"
+          },
+          {
+            "type": "relationship",
+            "id": "x-30",
+            "label": "skip 30",
+            "from": "c-31",
+            "to": "c-36"
           }
         ]
       },
@@ -393,19 +393,19 @@
       },
       {
         "id": "mark-ring01",
-        "fingerprint": "099132d64bf20a"
+        "fingerprint": "0605942cbaf251"
       },
       {
         "id": "mark-ring02",
-        "fingerprint": "0d40074741aea6"
+        "fingerprint": "0df748b2883290"
       },
       {
         "id": "mark-trace1",
-        "fingerprint": "056b720a4173d0"
+        "fingerprint": "04262c80ff67a8"
       },
       {
         "id": "mark-loop01",
-        "fingerprint": "17798a2ff18e52"
+        "fingerprint": "1487234982b01c"
       },
       {
         "id": "mark-ring03",

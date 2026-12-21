@@ -11,7 +11,7 @@ import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
 import { blockRect } from './bundleFrame'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
-import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, TITLE_LEVEL_PX, titleScale, type DetailLevel } from './far'
+import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step. */
 const STEP_MS = 300
@@ -466,9 +466,8 @@ export function WheelZoom() {
 export const LABELS_ZOOM = 0.9
 
 /**
- * Sets `--label-scale` and `--title-scale` on the map so card titles never draw under 11 px on screen and line labels under 12 px
- * at any detail level, and the title of a title-only card at `TITLE_LEVEL_PX`, and `data-label-step` to the label
- * scale in tenths. Writes only when the quantized step changes, so zooming never triggers redundant style recalculations.
+ * Sets `--label-scale` on the map so line labels never draw under 12 px on screen at any detail level, and `data-label-step`
+ * to the label scale in tenths. Writes only when the quantized step changes, so zooming never triggers redundant style recalculations.
  */
 export function LabelScale({ detail }: { detail: DetailLevel }) {
   const map = useOptionsStore((s) => s.domNode)
@@ -476,7 +475,6 @@ export function LabelScale({ detail }: { detail: DetailLevel }) {
   useLayoutEffect(() => {
     if (!map) return
     let lastLabel = ''
-    let lastTitle = ''
     const far = detail === 'far'
     const apply = (zoom: number) => {
       const scale = labelScale(zoom, far)
@@ -487,11 +485,6 @@ export function LabelScale({ detail }: { detail: DetailLevel }) {
         // The scale in tenths, which says which labels have no room (see `stepsWithoutRoom`). The far view draws no labels.
         if (far) map.removeAttribute('data-label-step')
         else map.setAttribute('data-label-step', String(labelStep(zoom)))
-      }
-      const nextTitle = (detail === 'title' ? titleScale(zoom, TITLE_LEVEL_PX) : titleScale(zoom)).toFixed(1)
-      if (nextTitle !== lastTitle) {
-        lastTitle = nextTitle
-        map.style.setProperty('--title-scale', nextTitle)
       }
     }
     apply(viewportStore.getState().transform[2])

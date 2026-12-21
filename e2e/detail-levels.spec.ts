@@ -137,7 +137,7 @@ test.describe('detail levels with keyboard and reduced motion', () => {
 })
 
 test.describe('the title level', () => {
-  test('a card shows its title alone, centred in the card with its badges under it, and larger than a line label', async ({ page }) => {
+  test('a card shows its name alone, centred in the card, whole, and no larger than 12 px on screen', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, HUB)
     await expect(page.locator('[data-detail]')).toHaveAttribute('data-detail', 'title')
@@ -148,7 +148,7 @@ test.describe('the title level', () => {
         const t = title.getBoundingClientRect()
         const words = document.createRange()
         words.selectNodeContents(title)
-        // The painted lines of the title, and the badges under it when the card has any, are centred as one block.
+        // The painted lines of the name are centred as one block.
         const parts = [...words.getClientRects()]
           .map((r) => ({
             left: Math.max(r.left, t.left),
@@ -158,15 +158,15 @@ test.describe('the title level', () => {
           }))
           .filter((r) => r.right - r.left > 0.5 && r.bottom - r.top > 0.5)
         const lines = { left: Math.min(...parts.map((r) => r.left)), right: Math.max(...parts.map((r) => r.right)) }
-        const foot = node.querySelector('[data-card] > [class*="foot"]')?.getBoundingClientRect()
         const top = Math.min(...parts.map((r) => r.top))
-        const bottom = Math.max(foot?.bottom ?? -Infinity, ...parts.map((r) => r.bottom))
+        const bottom = Math.max(...parts.map((r) => r.bottom))
         const zoom = Number.parseFloat(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform)![1]!)
         return {
           id: node.dataset.id,
           dx: Math.abs((lines.left + lines.right) / 2 - (card.left + card.width / 2)),
           dy: Math.abs((top + bottom) / 2 - (card.top + card.height / 2)),
           px: Number.parseFloat(getComputedStyle(title).fontSize) * zoom,
+          cut: title.scrollHeight > title.clientHeight + 1 || title.scrollWidth > title.clientWidth + 1,
         }
       }),
     )
@@ -174,49 +174,18 @@ test.describe('the title level', () => {
     for (const c of cards) {
       expect(c.dx, `${c.id} is centred across`).toBeLessThanOrEqual(2)
       expect(c.dy, `${c.id} is centred down`).toBeLessThanOrEqual(2)
-      // A line label holds 11 px on screen; the title of a card stays a step above it.
-      expect(c.px, `${c.id} title size on screen`).toBeGreaterThanOrEqual(12)
+      expect(c.px, `${c.id} name size on screen`).toBeLessThanOrEqual(12.05)
+      expect(c.cut, `${c.id} name is whole`).toBe(false)
     }
   })
 })
 
-test.describe('a title-only card with badges', () => {
-  /** Every card whose badges overlap a line of its title, or stick out of the card. */
-  const clashes = (page: Page) =>
-    page.evaluate(() => {
-      const out: string[] = []
-      for (const node of document.querySelectorAll<HTMLElement>('.react-flow__node-card')) {
-        const card = node.querySelector('[data-card]')
-        const foot = card?.querySelector('[class*="foot"]')
-        const title = card?.querySelector('[class*="label"]')
-        if (!card || !foot || !title) continue
-        const c = card.getBoundingClientRect()
-        const f = foot.getBoundingClientRect()
-        // The lines of the title that are painted: a line past the clamp is laid out but clipped by the title's box.
-        const t = title.getBoundingClientRect()
-        const words = document.createRange()
-        words.selectNodeContents(title)
-        const lines = [...words.getClientRects()]
-          .map((r) => ({
-            left: Math.max(r.left, t.left),
-            right: Math.min(r.right, t.right),
-            top: Math.max(r.top, t.top),
-            bottom: Math.min(r.bottom, t.bottom),
-          }))
-          .filter((r) => r.right - r.left > 0.5 && r.bottom - r.top > 0.5)
-        if (lines.some((l) => Math.min(l.right, f.right) - Math.max(l.left, f.left) > 0.5 && Math.min(l.bottom, f.bottom) - Math.max(l.top, f.top) > 0.5))
-          out.push(`${node.dataset.id}: badges over the title`)
-        if (f.left < c.left || f.right > c.right || f.top < c.top || f.bottom > c.bottom) out.push(`${node.dataset.id}: badges out of the card`)
-        for (const l of lines) if (l.top < c.top - 0.5 || l.bottom > c.bottom + 0.5) out.push(`${node.dataset.id}: title out of the card`)
-      }
-      return out
-    })
-
-  test('keeps its badges clear of a two-line title, down near the far view', async ({ page }) => {
+test.describe('a title-only card with a note', () => {
+  test('keeps its name whole and inside the card with no mark, down near the far view', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page, HUB)
     const inspector = page.getByRole('complementary', { name: 'Sidebar' })
-    // Two cards with a two-line title and a note.
+    // Two cards with a note.
     for (const id of ['your-files', 'permission-check']) {
       await pickPart(page, id)
       await inspector.getByRole('textbox', { name: 'Add a note' }).fill(`A note on ${id}`)
@@ -234,8 +203,16 @@ test.describe('a title-only card with badges', () => {
       await page.keyboard.press('Shift+Digit1')
       await settled(page)
       await expect(map).toHaveAttribute('data-detail', 'title')
-      await expect(page.locator('.react-flow__node-card [class*="foot"]')).toHaveCount(2)
-      expect(await clashes(page), `at ${size.width}x${size.height}, zoom ${await zoomOf(page)}`).toEqual([])
+      await expect(page.locator('[data-card] svg, [data-card] [role="img"]')).toHaveCount(0)
+      const cut = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')]
+          .filter((n) => {
+            const t = n.querySelector<HTMLElement>('[data-card] > [class*="label"]')!
+            return t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1
+          })
+          .map((n) => n.dataset.id),
+      )
+      expect(cut, `at ${size.width}x${size.height}, zoom ${await zoomOf(page)}`).toEqual([])
     }
   })
 })
@@ -367,11 +344,12 @@ test.describe('the opening view', () => {
     await open(page, HUB)
     await settled(page)
     await expectWholeAndCentred(page)
-    await page.setViewportSize({ width: 1180, height: 760 })
+    await page.setViewportSize({ width: 1120, height: 700 })
     await settled(page)
     await expectWholeAndCentred(page)
 
     await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('ControlOrMeta+Equal')
     await page.keyboard.press('ControlOrMeta+Equal')
     await settled(page)
     const zoom = await zoomOf(page)

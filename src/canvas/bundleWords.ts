@@ -1,6 +1,7 @@
 import type { Board } from '../board/schema'
 import { partName } from '../inspector/names'
 import type { Pair } from './bundles'
+import { bundleLabel, bundlePlanned } from './lineWords'
 
 /** The key of a bundle: its two ends, in the order `countPairs` gives them. It does not depend on where the line is drawn, so it holds across layouts and reimports. */
 export const bundleKey = (a: string, b: string): string => `${a}|${b}`
@@ -36,6 +37,10 @@ export interface BundleWords {
   way: Way
   /** "Frontend → Backend". */
   title: string
+  /** What the bundle's line says on the map: its most telling connection's name, then ` +n` for the n others. */
+  label: string
+  /** Every connection of the bundle is planned: its line is dashed. */
+  planned: boolean
   /** "Frontend → Backend, 14 connections". */
   tag: string
   /** "Frontend to Backend, 14 connections", for a screen reader. */
@@ -46,7 +51,7 @@ export interface BundleWords {
  * How a bundle reads: its ends in the order of the board's groups, with an arrow for the way its connections run
  * (→ from the first to the second, ← the other way, ↔ both ways).
  */
-export function bundleWords(board: Board, pair: Pick<Pair, 'a' | 'b' | 'ab' | 'ba' | 'count'>): BundleWords {
+export function bundleWords(board: Board, pair: Pick<Pair, 'a' | 'b' | 'ab' | 'ba' | 'count' | 'connectionIds'>): BundleWords {
   const swap = endRank(board, pair.a) > endRank(board, pair.b)
   const [one, two] = swap ? [pair.b, pair.a] : [pair.a, pair.b]
   const way = wayOf(swap ? pair.ba : pair.ab, swap ? pair.ab : pair.ba)
@@ -58,6 +63,8 @@ export function bundleWords(board: Board, pair: Pick<Pair, 'a' | 'b' | 'ab' | 'b
     first,
     second,
     way,
+    label: bundleLabel(board, pair.connectionIds),
+    planned: bundlePlanned(board, pair.connectionIds),
     title: `${first} ${ARROW_OF[way]} ${second}`,
     tag: `${first} ${ARROW_OF[way]} ${second}, ${count}`,
     spoken: `${spokenWay}, ${count}`,

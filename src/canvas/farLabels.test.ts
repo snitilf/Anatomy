@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bundle } from './bundleRoutes'
-import { farNames, nameRoom, placeCounts, tagRect } from './farLabels'
+import { farNames, nameRoom, placeLabels, tagRect } from './farLabels'
 
 const bundle = (id: string, count: number, points: { x: number; y: number }[]): Bundle => ({
   id,
@@ -17,23 +17,40 @@ const bundle = (id: string, count: number, points: { x: number; y: number }[]): 
 const hit = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 
-describe('counts on bundled lines', () => {
+describe('the words on bundled lines', () => {
   const line = [
     { x: 0, y: 0 },
     { x: 1000, y: 0 },
   ]
+  const said = (...ids: string[]) => new Map(ids.map((id) => [id, 'Checks the rule +4'] as const))
 
-  it('puts a count in the middle of the longest run', () => {
-    expect(placeCounts([bundle('x', 5, line)], [], 4).get('x')).toEqual({ x: 500, y: 0 })
+  it('puts the words in the middle of the longest run', () => {
+    expect(placeLabels([bundle('x', 5, line)], said('x'), [], 4).get('x')).toEqual({ x: 500, y: 0 })
   })
 
-  it('leaves out a count for one connection', () => {
-    expect(placeCounts([bundle('x', 1, line)], [], 4).size).toBe(0)
+  it('leaves out the words of one connection', () => {
+    expect(placeLabels([bundle('x', 1, line)], said('x'), [], 4).size).toBe(0)
+  })
+
+  it('leaves out words with no text, and words wider than a bundle may carry', () => {
+    expect(placeLabels([bundle('x', 5, line)], new Map([['x', '']]), [], 4).size).toBe(0)
+    expect(
+      placeLabels([bundle('x', 5, line)], new Map([['x', 'A name that runs on and on, past any room a line may give it on the far view of a map, +4']]), [], 4)
+        .size,
+    ).toBe(0)
+  })
+
+  it('leaves out words that are wider than the run they sit on', () => {
+    const short = [
+      { x: 0, y: 0 },
+      { x: 300, y: 0 },
+    ]
+    expect(placeLabels([bundle('x', 5, short)], said('x'), [], 4).size).toBe(0)
   })
 
   it('slides along the run to clear a group name', () => {
     const name = { x: 400, y: -50, width: 200, height: 100 }
-    const at = placeCounts([bundle('x', 12, line)], [name], 4).get('x')!
+    const at = placeLabels([bundle('x', 12, line)], said('x'), [name], 4).get('x')!
     expect(at).toBeDefined()
     const chip = { x: at.x - 40, y: at.y - 36, width: 80, height: 72 }
     expect(hit(chip, name)).toBe(false)
@@ -41,11 +58,11 @@ describe('counts on bundled lines', () => {
 
   it('is left out when every place on the line is taken', () => {
     const wall = { x: -100, y: -100, width: 1300, height: 200 }
-    expect(placeCounts([bundle('x', 12, line)], [wall], 4).has('x')).toBe(false)
+    expect(placeLabels([bundle('x', 12, line)], said('x'), [wall], 4).has('x')).toBe(false)
   })
 
-  it('keeps two counts apart', () => {
-    const at = placeCounts([bundle('x', 5, line), bundle('y', 5, line)], [], 4)
+  it('keeps two labels apart', () => {
+    const at = placeLabels([bundle('x', 5, line), bundle('y', 5, line)], said('x', 'y'), [], 4)
     expect(at.get('x')).not.toEqual(at.get('y'))
   })
 })
@@ -69,7 +86,7 @@ describe('the room for a group name', () => {
 })
 
 describe('where a group name goes in the far view', () => {
-  const group = (id: string, x: number, y: number, label = 'Group', width = 280) => ({ id, label, count: 3, area: { x, y, width, height: 300 } })
+  const group = (id: string, x: number, y: number, label = 'Group', width = 280) => ({ id, label, note: '3', area: { x, y, width, height: 300 } })
   const frameOf = (gs: ReturnType<typeof group>[]) => {
     const x = Math.min(...gs.map((g) => g.area.x))
     const y = Math.min(...gs.map((g) => g.area.y))
@@ -138,7 +155,7 @@ describe('where a group name goes in the far view', () => {
     expect(name.rect.y).toBeGreaterThanOrEqual(640)
   })
 
-  it('is cut short, but keeps its count and a few letters', () => {
+  it('is cut short, but keeps its note and a few letters', () => {
     // A block right below, tiles that fill the group, and a line that comes down 90 board pixels in, at a scale of 1:
     // above the group there is room for about 80 pixels of name, less than the whole.
     const groups = [group('g', 0, 200, 'A long name for a group of parts', 280), group('under', 0, 510)]
@@ -201,7 +218,7 @@ describe('where a group name goes in the far view', () => {
 
   it('never takes a place with no room for its name', () => {
     // The next group starts 40 board pixels to the right, its name on the same line: no room is left above.
-    const groups = [group('g1', 0, 200, 'Backend services', 600), { id: 'g2', label: 'Jobs', count: 1, area: { x: 40, y: 60, width: 272, height: 100 } }]
+    const groups = [group('g1', 0, 200, 'Backend services', 600), { id: 'g2', label: 'Jobs', note: '1', area: { x: 40, y: 60, width: 272, height: 100 } }]
     const name = farNames(groups, [], frameOf(groups), 6).get('g1')!
     expect(name.hidden).toBe(false)
     expect(name.room).toBeGreaterThanOrEqual(64)

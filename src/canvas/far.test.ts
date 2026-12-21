@@ -1,23 +1,20 @@
 import { describe, expect, it } from 'vitest'
+import { parseBoard } from '../board/validate'
+import { placeCards } from '../layout/cards'
+import { boardSources, fileName } from '../test/boards'
+import { textWidth } from './textMeasure'
 import {
   detailFor,
   FAR_ENTER,
   FAR_EXIT,
   farLabelScale,
+  farNaming,
   hiddenDetailText,
   labelScale,
-  nameLines,
-  NAMED_TILE_PX,
   nextDetail,
   nextFar,
   TITLE_ENTER,
   TITLE_EXIT,
-  TITLE_FOOT,
-  TITLE_LEVEL_PX,
-  TITLE_LINE_HEIGHT,
-  TITLE_PADDING,
-  titleLines,
-  titleScale,
   type DetailLevel,
 } from './far'
 
@@ -83,49 +80,6 @@ describe('the three detail levels and their thresholds', () => {
 })
 
 describe('readable text at every level', () => {
-  it('keeps card titles at least 11 px on screen across full and title zooms', () => {
-    for (const zoom of [0.45, 0.5, 0.55, 0.65, 0.75, 0.8, 0.85, 1, 1.5]) {
-      const onScreen = 13 * titleScale(zoom) * zoom
-      expect(onScreen).toBeGreaterThanOrEqual(11)
-      if (zoom >= 0.85) expect(titleScale(zoom)).toBe(1)
-    }
-  })
-
-  it('draws a title-only card at about 12 px on screen, the size of the line labels', () => {
-    for (const zoom of [FAR_ENTER, 0.5, 0.55, 0.6, 0.65, 0.7, TITLE_ENTER, TITLE_EXIT - 0.001]) {
-      const onScreen = 13 * titleScale(zoom, TITLE_LEVEL_PX) * zoom
-      expect(onScreen).toBeGreaterThanOrEqual(TITLE_LEVEL_PX)
-      expect(onScreen).toBeLessThan(TITLE_LEVEL_PX + 1)
-    }
-  })
-
-  it('gives a title-only card only the title lines that fit inside it, from one to three', () => {
-    for (const zoom of [FAR_ENTER, 0.5, 0.6, 0.7, TITLE_EXIT]) {
-      for (const height of [72, 96, 112, 140, 200, 400]) {
-        const lines = titleLines(zoom, height)
-        expect(lines).toBeGreaterThanOrEqual(1)
-        expect(lines).toBeLessThanOrEqual(3)
-        const lineHeight = 13 * TITLE_LINE_HEIGHT * titleScale(zoom, TITLE_LEVEL_PX)
-        if (lines > 1) expect(lines * lineHeight).toBeLessThanOrEqual(height - 2 * TITLE_PADDING)
-      }
-    }
-    // A usual card holds two lines just above the far view and three near the full cards.
-    expect(titleLines(FAR_ENTER, 112)).toBe(2)
-    expect(titleLines(0.7, 112)).toBe(3)
-  })
-
-  it('keeps room under the title for the badges of a card that has them', () => {
-    for (const zoom of [FAR_ENTER, 0.5, 0.6, 0.7, TITLE_EXIT]) {
-      for (const height of [96, 112, 140, 200]) {
-        const scale = titleScale(zoom, TITLE_LEVEL_PX)
-        const lines = titleLines(zoom, height, true)
-        expect(lines).toBeGreaterThanOrEqual(1)
-        expect(lines).toBeLessThanOrEqual(titleLines(zoom, height))
-        if (lines > 1) expect(lines * 13 * TITLE_LINE_HEIGHT * scale + TITLE_FOOT * scale).toBeLessThanOrEqual(height - 2 * TITLE_PADDING)
-      }
-    }
-  })
-
   it('keeps line labels at least 12 px on screen at every zoom', () => {
     for (const zoom of [0.45, 0.5, 0.55, 0.65, 0.75, 0.85, 1, 1.5]) {
       const onScreen = 12 * labelScale(zoom, false) * zoom
@@ -163,17 +117,34 @@ describe('saying what a view hides', () => {
   })
 })
 
-describe('names on tiles', () => {
-  it('derives the width from the font, enough for eight letters before the ellipsis', () => {
-    expect(NAMED_TILE_PX).toBeGreaterThanOrEqual(76)
-    expect(NAMED_TILE_PX).toBeLessThanOrEqual(95)
+describe('one rule per zoom for the names in the far view', () => {
+  const sources = Object.entries(boardSources).flatMap(([path, text]) => {
+    const parsed = parseBoard(text)
+    return parsed.ok ? [[fileName(path), parsed.board] as const] : []
   })
+  it('finds the boards', () => expect(sources.length).toBeGreaterThanOrEqual(15))
 
-  it('names nothing on a narrow tile, one line on a short one, and two on a tall wide one', () => {
-    expect(nameLines(0.18, 240, 112)).toBe(0)
-    expect(nameLines(0.3, 240, 80)).toBe(0)
-    expect(nameLines(0.45, 240, 40)).toBe(1)
-    expect(nameLines(0.45, 240, 112)).toBe(2)
-    expect(nameLines(0.38, 240, 112)).toBe(1)
+  for (const [name, board] of sources) {
+    it(`lists every whole name or none, from the fit down to the lowest zoom: ${name}`, () => {
+      const rects = placeCards(board, { positions: {}, sizes: {} })
+      const tiles = board.components.flatMap((c) => {
+        const rect = rects[c.id]
+        return rect ? [{ width: rect.width, label: c.label }] : []
+      })
+      for (let zoom = FAR_ENTER - 0.01; zoom >= 0.05; zoom -= 0.01) {
+        const scale = farLabelScale(zoom)
+        const fit = tiles.every((t) => (textWidth(t.label, 'label') + 12) * scale <= t.width)
+        expect(farNaming(zoom, tiles), `${name} at ${zoom.toFixed(2)}`).toBe(fit ? 'list' : 'count')
+      }
+    })
+  }
+
+  it('lists when every tile is wide enough, counts when one is not, and keeps its answer within a step', () => {
+    const short = [{ width: 240, label: 'Router' }]
+    const mixed = [...short, { width: 240, label: 'A name that is much too long to fit a small tile at all' }]
+    expect(farNaming(0.45, short)).toBe('list')
+    expect(farNaming(0.1, short)).toBe('count')
+    expect(farNaming(0.45, mixed)).toBe('count')
+    expect(farNaming(0.45, mixed)).toBe(farNaming(0.4499, mixed))
   })
 })

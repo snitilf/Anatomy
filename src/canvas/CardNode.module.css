@@ -18,6 +18,11 @@
     border-color var(--dur-hover) var(--ease-out);
 }
 
+/* A card with no sentence is its name, centred in the card. */
+.card[data-bare] {
+  justify-content: center;
+}
+
 /* A proposal is not decided yet. A dashed edge says so without a label. */
 .card[data-proposal] {
   border-style: dashed;
@@ -74,16 +79,16 @@
   box-shadow: none;
 }
 
-:global([data-far]) .card > *:not(.dot, .tileName) {
+:global([data-far]) .card > *:not(.tileName) {
   opacity: 0;
 }
 
-/* A tile wide enough on screen names its part, in one line at about 12px on screen, 6px in from the edge of the tile. */
+/* When every tile can hold its whole name (`farNaming`), each carries it, in one line at about 12px on screen, 6px in from the edge. */
 .tileName {
   display: none;
 }
 
-:global([data-far]) .tileName {
+:global([data-naming='list']) .tileName {
   display: block;
   position: absolute;
   left: calc((var(--space-1) + 2px) * var(--label-scale, 1));
@@ -95,23 +100,10 @@
   font-weight: var(--weight-medium);
   color: var(--fg);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-/* A tile tall and wide enough on screen wraps its name to two lines, at word breaks. */
-:global([data-far]) .tileName[data-lines='2'] {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: normal;
-  word-break: normal;
-  text-align: center;
-}
-
-:global([data-far]) .card[data-highlighted] .tileName,
-:global([data-far]) .card[data-selected] .tileName {
+:global([data-naming='list']) .card[data-highlighted] .tileName,
+:global([data-naming='list']) .card[data-selected] .tileName {
   color: var(--on-accent);
 }
 
@@ -130,23 +122,6 @@
   background: var(--line-strong);
   border-color: var(--line-strong);
   box-shadow: none;
-}
-
-/* The user's own work stays in view from far away: a part with notes or questions carries a blue dot. */
-.dot {
-  display: none;
-}
-
-:global([data-far]) .dot {
-  display: block;
-  position: absolute;
-  top: calc((var(--space-1) + 1px) * var(--label-scale, 1));
-  right: calc((var(--space-1) + 1px) * var(--label-scale, 1));
-  width: calc(8px * var(--label-scale, 1));
-  height: calc(8px * var(--label-scale, 1));
-  border-radius: 50%;
-  background: var(--yours-ink);
-  box-shadow: 0 0 0 calc(1.5px * var(--label-scale, 1)) var(--raised);
 }
 
 /* The name of a part in the far view: on the tile under the pointer, on the selected one, and on every tile a
@@ -210,7 +185,7 @@
  * A lit tile that already carries its own name never also gets a tag above it: a step tag never repeats a card name.
  * Hovered or selected, it shows its whole name like any other tile.
  */
-:global([data-far]) :global(.react-flow__node:not(:hover):not(.selected)):has(.card[data-highlighted][data-tile-name]) .tip {
+:global([data-naming='list']) :global(.react-flow__node:not(:hover):not(.selected)):has(.card[data-highlighted]) .tip {
   display: none;
 }
 
@@ -224,21 +199,18 @@
 
 .label {
   margin: 0;
-  font-size: calc(var(--text-md) * var(--title-scale, 1));
-  line-height: calc(var(--leading-md) * var(--title-scale, 1));
+  font-size: calc(var(--text-md) * var(--name-scale, 1));
+  line-height: calc(var(--leading-md) * var(--name-scale, 1));
   font-weight: var(--weight-medium);
   color: var(--fg);
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   flex: none;
 }
 
 /*
- * The title level: a card shows its title alone, centred, at 12px on screen. The summary stays in the page for screen
- * readers and drops out of the picture. `--title-lines` is how many lines of title the card holds at this zoom.
+ * The title level: a card shows its name alone, centred, as large as fits whole, up to 12px on screen. `--title-scale` is
+ * how much the name grows on the board at this zoom (`titleScale` in `far.ts`). The sentence stays in the page for screen
+ * readers and drops out of the picture.
  */
 :global([data-detail='title']) .summary {
   position: absolute;
@@ -252,73 +224,23 @@
 
 :global([data-detail='title']) .card {
   justify-content: center;
+  padding-block: var(--space-1);
   gap: 0;
   text-align: center;
 }
 
 :global([data-detail='title']) .label {
+  font-size: calc(var(--text-md) * var(--title-scale, 1));
   line-height: calc(17px * var(--title-scale, 1));
-  -webkit-line-clamp: var(--title-lines, 3);
   text-wrap: balance;
-}
-
-/*
- * The note badge sits centred under the title and grows with it, so it reads at the size the title does.
- * `zoom` grows the room it takes too, which `titleLines` in `far.ts` keeps free: a 16px row and 4px above it.
- */
-:global([data-detail='title']) .foot {
-  justify-content: center;
-  height: 16px;
-  margin-top: var(--space-1);
-  zoom: var(--title-scale, 1);
 }
 
 .summary {
   margin: 0;
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: var(--leading-sm);
   color: var(--fg-2);
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/*
- * The full level: the count of a card with notes sits in the top right corner, in line with the first line of
- * the title, so it takes no row from the summary. The title gives it room. `NOTE_BADGE_ROOM` in `layout/cards.ts` is the
- * same width. The title level puts the count back under the title, below.
- */
-:global([data-detail='full']) .card[data-count-corner] .label {
-  padding-right: calc(var(--space-12) - var(--space-3) - 2px);
-}
-
-:global([data-detail='full']) .card[data-count-corner] .foot {
-  position: absolute;
-  top: var(--space-3);
-  right: calc(var(--space-2) + 2px);
-  height: 20px;
-  margin: 0;
-}
-
-.foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
-  color: var(--fg-3);
-}
-
-/* How many of the user's own notes sit on this part. The count takes the -text tone of the state of the notes (`stateTextColor`). */
-.mine {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--yours-text);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
 }
 
 .handle {
@@ -434,13 +356,10 @@
 }
 
 .ghostName {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--fg-2);
-  font-size: calc(var(--text-md) * var(--title-scale, 1));
-  line-height: calc(var(--leading-md) * var(--title-scale, 1));
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
   font-weight: var(--weight-medium);
   text-decoration: line-through;
   overflow-wrap: anywhere;
@@ -452,6 +371,7 @@
 }
 
 :global([data-detail='title']) .ghostName {
+  font-size: calc(var(--text-md) * var(--title-scale, 1));
   line-height: calc(17px * var(--title-scale, 1));
 }
 

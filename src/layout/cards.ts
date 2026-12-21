@@ -1,4 +1,5 @@
 import type { Board } from '../board/schema'
+import { ruledWidth } from '../canvas/textMeasure'
 import { autoLayout } from './autoLayout'
 import { placeBeside } from './beside'
 import { overlaps, type Point, type Rect, type Size } from './geometry'
@@ -7,12 +8,13 @@ import { pushApart } from './push'
 
 export { groupAreas } from './groupArea'
 
-/** Card sizes, all on the 8 px grid. A card the user has not resized is as tall as its text needs, within these. */
+/** Card sizes, all on the 8 px grid. A card the user has not resized is exactly as tall as its text, within these. */
 export const CARD_WIDTH = 240
-export const CARD_MIN: Readonly<Size> = { width: 224, height: 112 }
+/** A card as tall as one line of a name: padding, a 20 px line, snapped up to the grid. */
+export const CARD_MIN: Readonly<Size> = { width: 224, height: 48 }
 export const CARD_MAX: Readonly<Size> = { width: 480, height: 320 }
-/** The size of a card with a one-line title and a two-line summary. */
-export const CARD_SIZE: Readonly<Size> = { width: CARD_WIDTH, height: CARD_MIN.height }
+/** The size a card has where its text is not known: a name and two lines under it. */
+export const CARD_SIZE: Readonly<Size> = { width: CARD_WIDTH, height: 112 }
 export const GRID = 8
 
 /** What a card shows, in pixels. The card styles use the same numbers. */
@@ -20,12 +22,12 @@ export const CARD_TEXT = {
   padX: 14,
   padY: 12,
   gap: 4,
-  titleLine: 20,
-  titleChar: 7.1,
-  summaryLine: 18,
-  summaryChar: 6.3,
-  titleLines: 2,
-  /** At most this many summary lines on a card that was not resized. */
+  /** The name: 13 px medium on a 20 px line. */
+  nameLine: 20,
+  nameSize: 13,
+  /** The sentence: 12 px regular on a 16 px line. */
+  summaryLine: 16,
+  /** At most this many lines of sentences on a card that was not resized. */
   summaryLines: 3,
 } as const
 
@@ -40,28 +42,28 @@ export interface CardPlacement {
 const own = <T>(record: Readonly<Record<string, T>>, id: string): T | undefined => (Object.hasOwn(record, id) ? record[id] : undefined)
 
 /**
- * The lines a text wraps to in a width, at an average character width: words fill a line, and a word wider than a line
- * breaks where it must. `weight` counts a character as more than one, such as a wide glyph. One pass over the text.
+ * The lines a text wraps to in a width: words fill a line, and a word wider than a line breaks where it must. `measure` is
+ * the width of a character. One pass over the text.
  */
-export function wrapLines(text: string, width: number, charWidth: number, weight: (char: string) => number = () => 1): string[] {
-  const perLine = Math.max(1, Math.floor(width / charWidth))
+export function wrapLines(text: string, width: number, measure: (char: string) => number): string[] {
+  const space = measure(' ')
   const lines: string[] = []
   let line = ''
   let used = 0
   for (const word of text.split(/\s+/).filter(Boolean)) {
     let size = 0
-    for (const char of word) size += weight(char)
-    if (used > 0 && used + 1 + size <= perLine) {
+    for (const char of word) size += measure(char)
+    if (used > 0 && used + space + size <= width) {
       line += ` ${word}`
-      used += 1 + size
+      used += space + size
       continue
     }
     if (used > 0) lines.push(line)
     line = ''
     used = 0
     for (const char of word) {
-      const w = weight(char)
-      if (used > 0 && used + w > perLine) {
+      const w = measure(char)
+      if (used > 0 && used + w > width) {
         lines.push(line)
         line = ''
         used = 0
@@ -74,9 +76,51 @@ export function wrapLines(text: string, width: number, charWidth: number, weight
   return lines
 }
 
-/** Rough count of lines a text wraps to in a width, at an average character width. Long words break anywhere. */
-export function lineCount(text: string, width: number, charWidth: number): number {
-  return wrapLines(text, width, charWidth).length
+/** The width of a character of a name: 13 px medium. */
+const nameWidth = (char: string) => (ruledWidth(char, 'title') * CARD_TEXT.nameSize) / 12
+/** The width of a character of a sentence: 12 px regular. */
+const sentenceWidth = (char: string) => ruledWidth(char, 'label')
+
+/** The width of a word of a name at its size. */
+export function nameWordWidth(word: string): number {
+  let width = 0
+  for (const char of word) width += nameWidth(char)
+  return width
+}
+
+/** The room for text across a card of this width. */
+const across = (width: number) => width - CARD_TEXT.padX * 2
+
+/** How many lines a name takes in a card of this width, with the name drawn `scale` times larger. */
+export function nameLineCount(label: string, width: number, scale = 1): number {
+  return wrapLines(label, across(width) / scale, nameWidth).length
+}
+
+/** How many lines a text takes in a card of this width. */
+export function sentenceLines(text: string, width: number): number {
+  return wrapLines(text, across(width), sentenceWidth).length
+}
+
+/** Where each sentence of a text ends: after `.`, `!` or `?` followed by a space or the end, or at the end of the text. */
+function sentenceEnds(text: string): number[] {
+  const ends = [...text.matchAll(/[.!?]+(?=\s|$)/g)].map((m) => m.index + m[0].length)
+  const last = text.trimEnd().length
+  if (last > (ends.at(-1) ?? 0)) ends.push(last)
+  return ends
+}
+
+/**
+ * The text a card shows under its name: the longest run of whole sentences from the start of the summary that fits in
+ * `lines` lines at the card's width. It is `''` when not even the first sentence fits. A sentence is never cut.
+ */
+export function cardText(summary: string, width: number, lines: number): string {
+  if (lines < 1) return ''
+  const ends = sentenceEnds(summary)
+  for (let i = ends.length - 1; i >= 0; i--) {
+    const text = summary.slice(0, ends[i])
+    if (sentenceLines(text, width) <= lines) return text
+  }
+  return ''
 }
 
 export const snap = (value: number, grid = GRID) => Math.round(value / grid) * grid
@@ -90,34 +134,106 @@ export function clampSize(size: Size): Size {
   }
 }
 
-/** The height of the text block of a card: title and summary. */
-function contentHeight(c: { label: string; summary: string }, width: number, summaryLines: number): number {
-  const inner = width - CARD_TEXT.padX * 2
-  const title = Math.min(CARD_TEXT.titleLines, lineCount(c.label, inner, CARD_TEXT.titleChar))
-  const summary = Math.min(summaryLines, lineCount(c.summary, inner, CARD_TEXT.summaryChar))
-  return CARD_TEXT.padY * 2 + title * CARD_TEXT.titleLine + CARD_TEXT.gap + summary * CARD_TEXT.summaryLine
-}
-
-/** The size of a card the user has not resized: the standard width, and as tall as its text, on the grid. */
-export function contentSize(c: { label: string; summary: string }): Size {
-  const height = contentHeight(c, CARD_WIDTH, CARD_TEXT.summaryLines)
-  return { width: CARD_WIDTH, height: clamp(Math.ceil(height / GRID) * GRID, CARD_MIN.height, CARD_MAX.height) }
-}
-
-/** The width from the card's right edge that the title leaves for the note count, with the card's own padding and room for two digits. Matches `CardNode.module.css`. */
-export const NOTE_BADGE_ROOM = 48
+const natural = new Map<string, Size>()
 
 /**
- * How many summary lines fit on a card of this size. The card clamps its summary to this.
- * The user's notes take no row: the count sits in the top right corner beside the title, so a note never costs a summary
- * line. Beside the corner, a title that no longer fits one line wraps to two, and takes its line from the summary.
+ * The size of a card the user has not resized: the standard width, and exactly as tall as its text, on the grid. A card with no
+ * sentence has no text to measure the height by: it takes its box from the layout, so its name has the room it needs at every zoom.
  */
-export function summaryLinesFor(c: { label: string }, size: Size, notes = 0): number {
-  // The room already counts the card's right padding, which `inner` has taken off.
-  const inner = size.width - CARD_TEXT.padX * 2 - (notes > 0 ? NOTE_BADGE_ROOM - CARD_TEXT.padX : 0)
-  const title = Math.min(CARD_TEXT.titleLines, lineCount(c.label, inner, CARD_TEXT.titleChar))
-  const room = size.height - CARD_TEXT.padY * 2 - title * CARD_TEXT.titleLine - CARD_TEXT.gap
-  return Math.max(1, Math.floor(room / CARD_TEXT.summaryLine))
+export function contentSize(c: { label: string; summary: string }): Size {
+  const key = `${c.label}\u0000${c.summary}`
+  const known = natural.get(key)
+  if (known) return known
+  const text = cardText(c.summary, CARD_WIDTH, CARD_TEXT.summaryLines)
+  if (!text) {
+    const box = layoutSize(c)
+    natural.set(key, box)
+    return box
+  }
+  const body = text ? CARD_TEXT.gap + sentenceLines(text, CARD_WIDTH) * CARD_TEXT.summaryLine : 0
+  const height = CARD_TEXT.padY * 2 + nameLineCount(c.label, CARD_WIDTH) * CARD_TEXT.nameLine + body
+  const size = {
+    width: CARD_WIDTH,
+    height: clamp(Math.ceil(height / GRID) * GRID, CARD_MIN.height, CARD_MAX.height),
+  }
+  if (natural.size > 2000) natural.clear()
+  natural.set(key, size)
+  return size
+}
+
+/**
+ * The layout keeps its own ruler: the size a card had before cards were drawn as tall as their text. Every place the layout
+ * decides (the layered layout, pushing apart, placing beside, free place, tidy) uses it, so a card sits where it always sat and
+ * is only drawn shorter. A wider font moves no card.
+ */
+const LAYOUT = { titleLine: 20, titleChar: 7.1, summaryLine: 18, summaryChar: 6.3, titleLines: 2, min: 112 } as const
+
+/** Lines a text takes in a width at an average character width, words filling a line and long words breaking where they must. */
+function layoutLines(text: string, width: number, charWidth: number): number {
+  const perLine = Math.max(1, Math.floor(width / charWidth))
+  let lines = 1
+  let used = 0
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const size = Array.from(word).length
+    if (used > 0 && used + 1 + size <= perLine) {
+      used += 1 + size
+      continue
+    }
+    if (used > 0) lines++
+    // A long word breaks into full lines, and its last piece starts the next.
+    lines += Math.floor((size - 1) / perLine)
+    used = size - Math.floor((size - 1) / perLine) * perLine
+  }
+  return lines
+}
+
+const laid = new Map<string, Size>()
+
+/** The size the layout gives a card that the user has not resized. */
+export function layoutSize(c: { label: string; summary: string }): Size {
+  const key = `${c.label}\u0000${c.summary}`
+  const known = laid.get(key)
+  if (known) return known
+  const inner = CARD_WIDTH - CARD_TEXT.padX * 2
+  const title = Math.min(LAYOUT.titleLines, layoutLines(c.label, inner, LAYOUT.titleChar))
+  const summary = Math.min(CARD_TEXT.summaryLines, layoutLines(c.summary, inner, LAYOUT.summaryChar))
+  const height = CARD_TEXT.padY * 2 + title * LAYOUT.titleLine + CARD_TEXT.gap + summary * LAYOUT.summaryLine
+  const size = { width: CARD_WIDTH, height: clamp(Math.ceil(height / GRID) * GRID, LAYOUT.min, CARD_MAX.height) }
+  if (laid.size > 2000) laid.clear()
+  laid.set(key, size)
+  return size
+}
+
+/**
+ * How far below the top of the box the layout gave it a card is drawn: a card that is shorter than its box sits in the middle of
+ * it, so the cards of a row keep one middle line and the lines that join them stay level. A card the user resized has no offset.
+ */
+function middle(c: { label: string; summary: string }, sizes: Readonly<Record<string, Size>>, id: string): number {
+  return own(sizes, id) ? 0 : (layoutSize(c).height - contentSize(c).height) / 2
+}
+
+/**
+ * The rects with every card the user has not resized at the size the layout gives it. A card the layout placed (centered)
+ * is drawn in the middle of its box, so the box has the same middle line, and the others keep their top left corner.
+ */
+export function laidRects(
+  board: Board,
+  rects: Readonly<Record<string, Rect>>,
+  sizes: Readonly<Record<string, Size>>,
+  centered: (id: string) => boolean,
+): Record<string, Rect> {
+  const out = { ...rects }
+  for (const c of board.components) {
+    const r = out[c.id]
+    if (r && !own(sizes, c.id)) out[c.id] = { ...r, ...layoutSize(c), y: centered(c.id) ? r.y - middle(c, sizes, c.id) : r.y }
+  }
+  return out
+}
+
+/** How many lines of sentences fit under the whole name on a card of this size. A card the user made small may hold none. */
+export function summaryRoom(c: { label: string }, size: Size): number {
+  const room = size.height - CARD_TEXT.padY * 2 - nameLineCount(c.label, size.width) * CARD_TEXT.nameLine - CARD_TEXT.gap
+  return Math.max(0, Math.floor(room / CARD_TEXT.summaryLine))
 }
 
 /** The last layered layout. It depends only on the board and the natural sizes, and a resize or a drop leaves both alone. */
@@ -157,7 +273,7 @@ export function placeCards(board: Board, placement: CardPlacement): Record<strin
   const boardPlaced: Rect[] = []
   const pending = new Set<string>()
   for (const c of board.components) {
-    if (c.position) boardPlaced.push({ ...c.position, ...sizeOf(c.id) })
+    if (c.position) boardPlaced.push({ ...c.position, ...(own(placement.sizes, c.id) ?? layoutSize(c)) })
     if (!c.position && !own(placement.positions, c.id)) pending.add(c.id)
   }
 
@@ -166,7 +282,7 @@ export function placeCards(board: Board, placement: CardPlacement): Record<strin
     // Every card without a board position takes part in the layout, so a card the user moved keeps its neighbors in flow.
     // It uses the size each card has before the user resizes it, so a resize never moves the other cards around.
     const unplaced = new Set(board.components.filter((c) => !c.position).map((c) => c.id))
-    const natural = new Map(board.components.map((c) => [c.id, contentSize(c)]))
+    const natural = new Map(board.components.map((c) => [c.id, layoutSize(c)]))
     auto = layered(board, natural, unplaced)
     if (boardPlaced.length > 0) {
       const right = Math.max(...boardPlaced.map((r) => r.x + r.width))
@@ -177,17 +293,19 @@ export function placeCards(board: Board, placement: CardPlacement): Record<strin
 
   for (const c of board.components) {
     const at = own(placement.positions, c.id) ?? c.position ?? auto[c.id] ?? { x: 0, y: 0 }
-    out[c.id] = { x: at.x, y: at.y, ...sizeOf(c.id) }
+    out[c.id] = { x: at.x, y: at.y + (pending.has(c.id) ? middle(c, placement.sizes, c.id) : 0), ...sizeOf(c.id) }
     if (!pending.has(c.id)) fixed.add(c.id)
   }
   if (pending.size === 0 || fixed.size === 0) return out
 
   // Only the auto-placed cards move, so the fixed ones are the obstacles.
   const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
-  const pushed = pushApart(out, fixed, { groupOf: (id) => groupOf.get(id), areas: groupAreas(board, out) })
-  for (const [id, p] of Object.entries(pushed)) {
-    const r = out[id]
-    if (r && pending.has(id)) out[id] = { ...r, x: p.x, y: p.y }
+  const ruled = laidRects(board, out, placement.sizes, (id) => pending.has(id))
+  const pushed = pushApart(ruled, fixed, { groupOf: (id) => groupOf.get(id), areas: groupAreas(board, ruled) })
+  for (const c of board.components) {
+    const r = out[c.id]
+    const p = pushed[c.id]
+    if (r && p && pending.has(c.id)) out[c.id] = { ...r, x: p.x, y: p.y + middle(c, placement.sizes, c.id) }
   }
   return out
 }
@@ -239,8 +357,22 @@ function placeHeld(
   const ghosts = Object.entries(held)
     .filter(([id]) => !ids.has(id))
     .map(([, r]) => r)
-  const beside = placeBeside(board, out, pending, sizeOf, ghosts)
-  for (const [id, p] of Object.entries(beside.at)) out[id] = { x: p.x, y: p.y, ...sizeOf(id) }
+  const byId = new Map(board.components.map((c) => [c.id, c]))
+  const boxOf = (id: string) => {
+    const c = byId.get(id)
+    return own(placement.sizes, id) ?? (c ? layoutSize(c) : sizeOf(id))
+  }
+  const beside = placeBeside(
+    board,
+    laidRects(board, out, placement.sizes, () => false),
+    pending,
+    boxOf,
+    ghosts,
+  )
+  for (const [id, p] of Object.entries(beside.at)) {
+    const c = byId.get(id)
+    out[id] = { x: p.x, y: p.y + (c ? middle(c, placement.sizes, id) : 0), ...sizeOf(id) }
+  }
   return { rects: out, crowded: beside.crowded }
 }
 

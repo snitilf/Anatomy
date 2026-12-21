@@ -1,11 +1,11 @@
 import { useReactFlowStoreApi, useViewportStore, ViewportPortal } from '@xyflow/react'
-import { memo, useCallback, useEffect, useMemo, useRef, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from 'react'
 import type { Point, Rect } from '../layout/geometry'
 import { type BundleWords } from './bundleWords'
 import { middleOf, nearestBundle, visibleArrows, type Bundle } from './bundleRoutes'
 import { spotlight } from './emphasis'
-import { farLabelScale, nameLines } from './far'
-import { farNames, placeCounts, tagRect, type FarName } from './farLabels'
+import { farLabelScale, farNaming } from './far'
+import { farNames, placeLabels, tagRect, type FarName } from './farLabels'
 import { declutterTags } from './tagDeclutter'
 import { clampTip, TIP_SETTLE } from './useTipClamp'
 import styles from './FarLayer.module.css'
@@ -21,7 +21,7 @@ export interface FarGroup {
 export interface FarLit {
   rect: Rect
   label: string
-  /** Lit by a walkthrough step and not selected. Such a tile shows no tag while it is wide enough to carry its own name. */
+  /** Lit by a walkthrough step and not selected. Such a tile shows no tag while every tile carries its own name. */
   step: boolean
 }
 
@@ -30,6 +30,9 @@ const CLICK_SLOP = 4
 
 /** How far from a line a tap still picks it, in screen pixels: half the width of its touch target. */
 const TOUCH_REACH = 12
+
+/** How a group says its size: "1 part", "15 parts". */
+const partsOf = (count: number) => `${count} ${count === 1 ? 'part' : 'parts'}`
 
 const unitOf = (target: EventTarget | null): HTMLElement | null => (target instanceof Element ? target.closest<HTMLElement>('[data-unit]') : null)
 
@@ -57,7 +60,7 @@ export const FarLayer = memo(function FarLayer({
   groups: readonly FarGroup[]
   bundles: readonly Bundle[]
   /** Every card, which a count keeps off. */
-  tiles: readonly Rect[]
+  tiles: readonly (Rect & { label: string })[]
   /** The tiles whose name tag stays up. The names of the groups keep clear of the tags that show. */
   lit: readonly FarLit[]
   /** The key of the selected bundle. */
@@ -71,9 +74,15 @@ export const FarLayer = memo(function FarLayer({
   onOpen: (bundle: Bundle) => void
 }) {
   const scale = useViewportStore((s) => farLabelScale(s.transform[2]))
-  // Which lit tiles carry a tag at this zoom, one flag per tile: a step-lit tile that names itself has none (CardNode).
-  const tagged = useViewportStore((s) => lit.map((t) => (t.step && nameLines(s.transform[2], t.rect.width, t.rect.height) > 0 ? '0' : '1')).join(''))
+  // One rule per zoom: every tile carries its name, or none does and each group counts its parts. It changes on a step crossing.
+  const naming = useViewportStore((s) => farNaming(s.transform[2], tiles))
   const { optionsStore, viewportStore } = useReactFlowStoreApi()
+  // The tiles take it from the map's attribute, so the tiles themselves never render on a crossing.
+  useLayoutEffect(() => {
+    const map = optionsStore.getState().domNode
+    map?.setAttribute('data-naming', naming)
+    return () => map?.removeAttribute('data-naming')
+  }, [optionsStore, naming])
   // The frame Fit shows: every group and every tile. A name never runs past its right edge, and keeps clear of the parts,
   // the lines, and the name tags that stay up.
   const names = useMemo(() => {
@@ -81,16 +90,25 @@ export const FarLayer = memo(function FarLayer({
     const x = Math.min(...boxes.map((b) => b.x))
     const y = Math.min(...boxes.map((b) => b.y))
     const frame = { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) - x, height: Math.max(...boxes.map((b) => b.y + b.height)) - y }
-    const tags = lit.flatMap((t, i) => (tagged[i] === '1' ? [tagRect(t.rect, t.label, scale)] : []))
-    return farNames(groups, [...tiles, ...tags], frame, scale, bundles)
-  }, [groups, tiles, lit, tagged, bundles, scale])
+    const tags = lit.flatMap((t) => (naming === 'list' && t.step ? [] : [tagRect(t.rect, t.label, scale)]))
+    return farNames(
+      groups.map((g) => ({ ...g, note: naming === 'count' ? partsOf(g.count) : '' })),
+      [...tiles, ...tags],
+      frame,
+      scale,
+      bundles,
+    )
+  }, [groups, tiles, lit, naming, bundles, scale])
   // The names on the map, which the counts keep clear of. A name left off the map takes no room.
   const shownNames = useMemo(() => [...names.values()].filter((n) => !n.hidden).map((n) => n.rect), [names])
-  const placed = useMemo(() => placeCounts(bundles, [...tiles, ...shownNames], scale), [bundles, tiles, scale, shownNames])
+  const said = useMemo(() => new Map(bundles.map((b) => [b.id, words(b)])), [bundles, words])
+  const placed = useMemo(
+    () => placeLabels(bundles, new Map([...said].map(([id, w]) => [id, w.label])), [...tiles, ...shownNames], scale),
+    [bundles, said, tiles, scale, shownNames],
+  )
   // Heads that would pile into a ladder at a block's edge are dropped. This follows the quantized scale, so it runs on a
   // threshold crossing and never per frame.
   const heads = useMemo(() => visibleArrows(bundles, scale), [bundles, scale])
-  const said = useMemo(() => new Map(bundles.map((b) => [b.id, words(b)])), [bundles, words])
   const byId = useMemo(() => new Map(bundles.map((b) => [b.id, b])), [bundles])
 
   // The name tags that stay up leave one another room, and the group names and the map's edge. Each tag finds its own place
@@ -120,7 +138,7 @@ export const FarLayer = memo(function FarLayer({
       window.clearTimeout(resting)
       off()
     }
-  }, [optionsStore, viewportStore, lit, tagged, names])
+  }, [optionsStore, viewportStore, lit, naming, names])
 
   const layer = useRef<HTMLDivElement>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -243,11 +261,11 @@ export const FarLayer = memo(function FarLayer({
                 data-far-label={g.id}
                 data-quiet={selectedEnds && !selectedEnds.includes(`group:${g.id}`) ? '' : undefined}
                 title={g.label}
-                aria-label={`${g.label}, ${g.count} ${g.count === 1 ? 'part' : 'parts'}. Zoom to this group.`}
+                aria-label={`${g.label}, ${partsOf(g.count)}. Zoom to this group.`}
                 onClick={() => onPick(g.id)}
               >
                 <span className={styles.text}>{g.label}</span>
-                <span className={styles.number}>{g.count}</span>
+                {naming === 'count' && <span className={styles.number}>{partsOf(g.count)}</span>}
               </button>
             </div>
           )
@@ -262,7 +280,14 @@ export const FarLayer = memo(function FarLayer({
           return (
             <div key={b.id} className={styles.unit} data-unit={b.id} data-on={on}>
               <svg className={styles.lines} width="1" height="1" aria-hidden="true">
-                <path d={b.d} className={styles.bundle} data-bundle="" data-on={on} style={{ '--w': b.width } as CSSProperties} />
+                <path
+                  d={b.d}
+                  className={styles.bundle}
+                  data-bundle=""
+                  data-on={on}
+                  data-planned={say?.planned || undefined}
+                  style={{ '--w': b.width } as CSSProperties}
+                />
                 <path d={b.d} className={styles.hit} data-hit="" />
               </svg>
               {head && (
@@ -281,7 +306,7 @@ export const FarLayer = memo(function FarLayer({
               )}
               {at ? (
                 <button type="button" className={styles.count} data-bundle="" data-on={on} aria-label={label} style={{ left: at.x, top: at.y }}>
-                  {b.count}
+                  {say?.label}
                 </button>
               ) : (
                 <button type="button" className={styles.reach} aria-label={label} style={{ left: middleOf(b.points).x, top: middleOf(b.points).y }} />

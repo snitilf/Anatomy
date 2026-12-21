@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { pixel } from './geometry.ts'
-import { nextFrame, open, settleMap, showSidebar, viewport, fitBoard, walkStart } from './helpers.ts'
+import { nextFrame, open, settleMap, showSidebar, toFar, viewport, fitBoard, walkStart } from './helpers.ts'
 import { expect, test } from './test.ts'
 
 const EXAMPLES = [
@@ -120,21 +120,6 @@ function inspectFarNames(page: Page): Promise<FarNameCheck> {
   })
 }
 
-/** Zooms out until the map is in the far view, or as far as the camera goes. Returns whether it got there. */
-async function toFar(page: Page): Promise<boolean> {
-  const map = page.locator('[data-detail]')
-  const out = page.getByRole('button', { name: 'Zoom out' })
-  for (let i = 0; i < 10 && (await map.getAttribute('data-detail')) !== 'far'; i++) {
-    if (!(await out.isVisible()) || !(await out.isEnabled())) break
-    await out.click()
-    await settleMap(page)
-  }
-  if ((await map.getAttribute('data-detail')) !== 'far') return false
-  // Let the zoom settle and the names find their places at its scale.
-  await settleMap(page)
-  return true
-}
-
 /** Checks that a name that reaches onto its block shows the block's wash under it, not the map's ground. */
 async function expectWash(page: Page, result: FarNameCheck, board: string) {
   for (const foot of result.feet) {
@@ -196,8 +181,8 @@ test.describe('far-view group names keep clear of tiles, tags, counts, and bundl
   })
 
   test('keyboard: a name left off the map shows while it has focus, and Enter zooms into its group', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 560 })
-    // At this size one group of this board has no free place for its name.
+    // At this size one group of this board has no free place for its name. Cards are drawn as tall as their text, so the board fits larger and the window is shorter than it was (560), and 440 is the tallest window that still leaves a name out.
+    await page.setViewportSize({ width: 1024, height: 440 })
     await open(page, 'e2e/fixtures/sixty-parts.board.json')
     const map = page.locator('[data-detail]')
     await expect(map).toHaveAttribute('data-detail', 'far')
@@ -356,3 +341,52 @@ test('far view: tapping a lit tile whose tag is left off shows its tag, and the 
   expect(after.labels).toContain((await tag.textContent()) ?? '')
   expect(after.problems).toEqual([])
 })
+
+/** What the far view says now: which tiles show their name, which groups show a count, and whether any name is cut. */
+const farSaying = (page: Page) =>
+  page.evaluate(() => {
+    const tileNames = [...document.querySelectorAll<HTMLElement>('.react-flow__node-card [class*="tileName"]')]
+    const shown = tileNames.filter((el) => getComputedStyle(el).display !== 'none')
+    const groups = [...document.querySelectorAll<HTMLElement>('button[data-far-label]')]
+    const counted = groups.filter((el) => /\d+ parts?$/.test(el.textContent ?? ''))
+    return {
+      tiles: tileNames.length,
+      shown: shown.length,
+      groups: groups.length,
+      counted: counted.length,
+      cut: shown.filter((el) => el.scrollWidth > el.clientWidth || el.getBoundingClientRect().width === 0).length,
+    }
+  })
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1211, height: 800 },
+  // Short enough that the Anatomy example reaches the far view where every tile can hold its name.
+  { width: 1100, height: 700 },
+]) {
+  for (const file of ['e2e/fixtures/sixty-parts.board.json', 'e2e/fixtures/forty-parts.board.json', ...EXAMPLES.map((e) => e.file)]) {
+    test(`far view: at each zoom step either every tile names itself and no group counts, or none does and every group counts: ${file.split('/').pop()} at ${size.width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size)
+      await open(page, file)
+      const out = page.getByRole('button', { name: 'Zoom out' })
+      let seen = 0
+      test.skip(!(await toFar(page)), 'the camera does not reach the far view at this size')
+      for (let step = 0; step < 30; step++) {
+        if ((await page.locator('[data-hover-scope][data-far]').count()) === 1) {
+          await settleMap(page)
+          const said = await farSaying(page)
+          const listed = said.shown === said.tiles && said.counted === 0
+          const counted = said.shown === 0 && said.counted === said.groups
+          expect(listed || counted, `step ${step}: ${JSON.stringify(said)}`).toBe(true)
+          expect(said.cut, `step ${step}: names cut`).toBe(0)
+          seen++
+        }
+        if (!(await out.isEnabled())) break
+        await out.click()
+      }
+      expect(seen).toBeGreaterThan(0)
+    })
+  }
+}

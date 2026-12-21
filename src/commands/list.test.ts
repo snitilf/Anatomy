@@ -105,7 +105,7 @@ describe('View commands', () => {
     setMid(mid)
     const map = makeContext({ hasBoard: true, view: 'map' }).ctx
 
-    for (const id of ['sidebar.toggle', 'zoom.in', 'zoom.out', 'zoom.reset', 'zoom.fit', 'linekey']) {
+    for (const id of ['sidebar.toggle', 'zoom.in', 'zoom.out', 'zoom.reset', 'zoom.fit']) {
       expect(isListed(commandById(id), map), `${id} should be listed`).toBe(true)
     }
   })

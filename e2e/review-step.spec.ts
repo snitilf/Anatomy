@@ -415,8 +415,8 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
   await expect(answers(page).locator('li')).toHaveCount(2)
   await expect(row('Domain and routing')).toBeFocused()
   await expect(card(page, 'edge-dns').locator('[data-card]')).toHaveAttribute('data-selected')
-  // The kept question no longer says its answer waits in Review.
-  await expect(card(page, 'link-store').locator('[role="img"][data-state]')).toHaveAttribute('data-state', 'kept')
+  // The kept question no longer says its answer waits in Review: the description of its card says kept.
+  await expect(card(page, 'link-store')).toHaveAttribute('aria-description', /from you, kept/)
 
   // J goes on from the card in front, around the end.
   await page.keyboard.press('j')

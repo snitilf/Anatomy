@@ -23,7 +23,7 @@ test.describe('the far view of a crowded board', () => {
       const button = page.getByRole('button', { name: new RegExp(`^${name}, 15 parts`) })
       await expect(button).toBeVisible()
       await expect(button).toContainText(name)
-      await expect(button).toContainText('15')
+      await expect(button).toContainText('15 parts')
       // The text is drawn larger on the board so it stays about 13px on screen.
       const box = (await button.locator('span').first().boundingBox())!
       expect(box.height).toBeGreaterThan(14)
@@ -80,7 +80,17 @@ test.describe('the far view of a crowded board', () => {
     await open(page, SIXTY)
     const area = page.locator('.react-flow__node-group-area').nth(1)
     const box = (await area.boundingBox())!
-    const at = { x: box.x + box.width - 6, y: box.y + box.height - 6 }
+    // A point of the block near its bottom-right corner that no card covers: a card can stand in the corner itself.
+    const at = await page.evaluate(
+      ([x, y, width]) => {
+        for (let dx = 6; dx < width!; dx += 2) {
+          const hit = document.elementFromPoint(x! + width! - dx, y!)
+          if (hit?.closest('.react-flow__node-group-area') && !hit.closest('.react-flow__node-card')) return { x: x! + width! - dx, y: y! }
+        }
+        return { x: x! + width! - 6, y: y! }
+      },
+      [box.x, box.y + box.height - 6, box.width],
+    )
     const before = await viewport(page)
     await page.mouse.move(at.x, at.y)
     await page.mouse.down()
@@ -92,7 +102,7 @@ test.describe('the far view of a crowded board', () => {
     expect(await viewport(page)).toBe(before)
     await expect(farOn(page)).toHaveCount(1)
     const moved = (await area.boundingBox())!
-    await page.mouse.click(moved.x + moved.width - 6, moved.y + moved.height - 6)
+    await page.mouse.click(at.x + (moved.x - box.x), at.y + (moved.y - box.y))
     await expect.poll(() => zoomOrZero(page)).toBeGreaterThanOrEqual(0.75)
   })
 
@@ -114,12 +124,7 @@ test.describe('the far view of a crowded board', () => {
     await expect.poll(() => opacityOf(page, 'path[data-bundle]')).toBeLessThan(0.3)
     const dashes = await page.locator('g[data-active] .react-flow__edge-path').evaluateAll((all) => all.map((p) => getComputedStyle(p).strokeDasharray))
     expect(dashes.every((d) => d === 'none')).toBe(true)
-    await expect(
-      page
-        .locator('.react-flow__node.selected')
-        .getByText(/^Component number \d+ label$/)
-        .first(),
-    ).toBeVisible()
+    await expect(page.locator('.react-flow__node.selected').locator('[data-name-tag]').first()).toBeVisible()
   })
 
   test('the pointer on a tile shows its name and its own lines, solid, and nothing else', async ({ page }) => {
@@ -151,61 +156,59 @@ test.describe('the far view of a crowded board', () => {
     await expect.poll(() => page.locator('g[data-ends]').evaluateAll((all) => all.filter((g) => getComputedStyle(g).opacity !== '0').length)).toBe(0)
   })
 
-  test('a part with a note from the user carries a blue dot on its tile', async ({ page }) => {
+  test('a part with a note from the user carries no dot on its tile', async ({ page }) => {
     await open(page, SIXTY)
     await page.locator('.react-flow__node-card').nth(20).click({ force: true })
     const panel = page.getByRole('complementary', { name: 'Sidebar' })
     await panel.getByRole('textbox', { name: /^Add a (note|question)$/ }).fill('Check this one')
     await panel.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(panel.getByText('Check this one').first()).toBeVisible()
-    const dots = page.locator('.react-flow__node-card [class*="dot"]')
-    await expect(dots).toHaveCount(1)
-    await expect(dots.first()).toBeVisible()
-    const color = await dots.first().evaluate((el) => getComputedStyle(el).backgroundColor)
-    expect(color).not.toBe('rgba(0, 0, 0, 0)')
+    await expect(page.locator('[data-card] [class*="dot"], [data-card] svg, [data-card] [role="img"]')).toHaveCount(0)
+    await expect(page.locator('.react-flow__node-card[aria-description*="from you"]')).toHaveCount(1)
   })
 
-  test('a tile wide enough on screen names its part inside it, at about 12px, on one or two lines, and a narrower one does not', async ({ page }) => {
-    await page.setViewportSize({ width: 1180, height: 768 })
-    await open(page, 'e2e/fixtures/sixteen-parts.board.json')
+  test('at one zoom every tile carries its whole name in one line and no group counts, or no tile does and every group counts', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 700 })
+    await open(page, 'src/examples/anatomy.board.json')
     await expect(farOn(page)).toHaveCount(1)
     const names = page.locator('.react-flow__node-card [class*="tileName"]')
-    expect(await names.count()).toBe(16)
+    expect(await names.count()).toBe(12)
     const found = await names.evaluateAll((all) =>
       all.map((el) => {
         const card = el.closest('.react-flow__node-card')!.getBoundingClientRect()
         const r = el.getBoundingClientRect()
         const scale = r.height / (el as HTMLElement).offsetHeight
         return {
+          shown: getComputedStyle(el).display !== 'none',
           inside: r.left >= card.left && r.right <= card.right && r.top >= card.top && r.bottom <= card.bottom,
           px: Number.parseFloat(getComputedStyle(el).fontSize) * scale,
           lines: Math.round(r.height / (Number.parseFloat(getComputedStyle(el).lineHeight) * scale)),
-          width: card.width,
+          cut: el.scrollWidth > el.clientWidth,
         }
       }),
     )
-    for (const n of found) {
-      expect(n.inside).toBe(true)
-      expect(n.px).toBeGreaterThan(10.5)
-      expect(n.px).toBeLessThan(14)
-      expect(n.lines).toBeLessThanOrEqual(2)
-      expect(n.width).toBeGreaterThanOrEqual(88)
-    }
-    // Nothing sits outside a tile.
-    await expect(page.locator('[data-far-label]:not(button)').filter({ hasText: /Component/ })).toHaveCount(0)
-    // Sixty (43px tiles) and forty (70px tiles) are too narrow to hold eight letters, so they carry no names.
-    for (const file of [SIXTY, FORTY]) {
+    for (const n of found) expect(n).toMatchObject({ shown: true, inside: true, lines: 1, cut: false })
+    for (const n of found) expect(n.px).toBeGreaterThan(10.5)
+    for (const n of found) expect(n.px).toBeLessThan(14)
+    await expect(page.locator('button[data-far-label]').filter({ hasText: /\d+ parts?/ })).toHaveCount(0)
+    // Sixteen, forty and sixty parts have names that no tile can hold whole, so no tile carries one and every group counts.
+    for (const file of ['e2e/fixtures/sixteen-parts.board.json', SIXTY, FORTY]) {
       await open(page, file)
       await expect(farOn(page)).toHaveCount(1)
-      await expect(page.locator('.react-flow__node-card [class*="tileName"]')).toHaveCount(0)
+      const shown = await page
+        .locator('.react-flow__node-card [class*="tileName"]')
+        .evaluateAll((all) => all.filter((el) => getComputedStyle(el).display !== 'none').length)
+      expect(shown).toBe(0)
+      const groups = page.locator('button[data-far-label]')
+      await expect(groups.filter({ hasText: /\d+ parts?/ })).toHaveCount(await groups.count())
     }
   })
 
   test('the name on a tile and the hover name exist only in the far view', async ({ page }) => {
-    await page.setViewportSize({ width: 1180, height: 768 })
-    await open(page, 'e2e/fixtures/sixteen-parts.board.json')
-    await expect(page.locator('.react-flow__node-card [class*="tileName"]')).toHaveCount(16)
-    await expect(page.locator('.react-flow__node [class*="tip"]')).toHaveCount(16)
+    await page.setViewportSize({ width: 1100, height: 700 })
+    await open(page, 'src/examples/anatomy.board.json')
+    await expect(page.locator('.react-flow__node-card [class*="tileName"]')).toHaveCount(12)
+    await expect(page.locator('.react-flow__node [class*="tip"]')).toHaveCount(12)
     await page.keyboard.press('Shift+Digit0')
     await expect(farOn(page)).toHaveCount(0)
     await expect(page.locator('.react-flow__node-card [class*="tileName"]')).toHaveCount(0)
@@ -240,7 +243,11 @@ async function farBoxes(page: Page) {
       const r = el.getBoundingClientRect()
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
     }
-    const labels = [...document.querySelectorAll('[data-far-label]')].map((el) => ({ text: (el.textContent ?? '').slice(0, 24), box: box(el) }))
+    const labels = [...document.querySelectorAll('[data-far-label]')].map((el) => ({
+      text: (el.textContent ?? '').slice(0, 24),
+      box: box(el),
+      left: getComputedStyle(el).opacity === '0',
+    }))
     const cards = [...document.querySelectorAll('.react-flow__node-card')].map((el) => ({ id: (el as HTMLElement).dataset.id ?? '', box: box(el) }))
     return { labels, cards }
   })
@@ -265,11 +272,13 @@ for (const size of [
         await expect(farOn(page)).toHaveCount(1)
         const found = await farBoxes(page)
         expect(found.labels.length, `${what}: labels`).toBeGreaterThan(2)
-        for (let i = 0; i < found.labels.length; i++) {
-          for (let j = i + 1; j < found.labels.length; j++)
-            expect(over(found.labels[i]!.box, found.labels[j]!.box), `${what}: "${found.labels[i]!.text}" covers "${found.labels[j]!.text}"`).toBe(false)
+        // A name left off the map takes no room on it.
+        const shown = found.labels.filter((l) => !l.left)
+        for (let i = 0; i < shown.length; i++) {
+          for (let j = i + 1; j < shown.length; j++)
+            expect(over(shown[i]!.box, shown[j]!.box), `${what}: "${shown[i]!.text}" covers "${shown[j]!.text}"`).toBe(false)
         }
-        for (const label of found.labels) {
+        for (const label of shown) {
           // A name sits off every tile. A count sits on a line, in a gap between tiles.
           for (const card of found.cards) expect(over(label.box, card.box), `${what}: "${label.text}" covers ${card.id}`).toBe(false)
         }

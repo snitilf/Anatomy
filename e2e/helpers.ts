@@ -1,9 +1,25 @@
 /// <reference lib="dom" />
 import { expect, type Locator, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
 const STEPS = 60
+
+/** Every example and fixture board that opens on a map: a board that is not valid opens on its problems instead. */
+export const MAP_BOARDS = [
+  ...readdirSync('src/examples')
+    .filter((f) => f.endsWith('.board.json'))
+    .map((f) => `src/examples/${f}`),
+  ...readdirSync('e2e/fixtures')
+    .filter((f) => f.endsWith('.board.json') && f !== 'many-errors.board.json')
+    .map((f) => `e2e/fixtures/${f}`),
+]
+
+/** The desktop windows the reading checks run at. */
+export const DESKTOP_SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1211, height: 800 },
+]
 
 /** The stand-in repository folder, as the e2e build writes it (see src/workspace/testFolder.ts). */
 const FOLDER_KEY = 'anatomy:test-folder'
@@ -541,4 +557,19 @@ export function viewArrived(page: Page) {
     const aside = document.querySelector('aside[data-testid="inspector"]')
     return !!aside && aside.getAnimations({ subtree: true }).length === 0 && aside.querySelectorAll('[class*="ghosts"] > *').length === 0
   })
+}
+
+/** Zooms out until the map is in the far view, or as far as the camera goes. Returns whether it got there. */
+export async function toFar(page: Page): Promise<boolean> {
+  const map = page.locator('[data-detail]')
+  const out = page.getByRole('button', { name: 'Zoom out' })
+  for (let i = 0; i < 10 && (await map.getAttribute('data-detail')) !== 'far'; i++) {
+    if (!(await out.isVisible()) || !(await out.isEnabled())) break
+    await out.click()
+    await settleMap(page)
+  }
+  if ((await map.getAttribute('data-detail')) !== 'far') return false
+  // Let the zoom settle and the names find their places at its scale.
+  await settleMap(page)
+  return true
 }

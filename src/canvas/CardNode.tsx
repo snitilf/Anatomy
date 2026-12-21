@@ -1,19 +1,17 @@
 import { Handle, NodeResizeControl, Position, useViewportStore, type Node, type NodeProps } from '@xyflow/react'
 import { memo, type CSSProperties } from 'react'
 import { CARD_MAX, CARD_MIN } from '../layout/cards'
-import { StatusGlyph } from '../status/StatusGlyph'
-import { noteBadgeLabel, stateTextColor } from '../status/state'
-import { nameLines, titleLines } from './far'
+import { isPlanned } from '../board/planned'
+import { nameScale, titleScale } from './titleScale'
 import { useTipClamp } from './useTipClamp'
 import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData } from './buildGraph'
 import styles from './CardNode.module.css'
 
 export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Node<CardData>>) {
-  const mine = data.noteCount
-  // A tile wide enough on screen carries the part's name in the far view. It renders on the crossing, not on every zoom.
-  const lines = useViewportStore((s) => (data.far ? nameLines(s.transform[2], data.width, data.height) : 0))
-  // How many title lines a title-only card holds. It changes only on a few zooms just above the far view.
-  const heading = useViewportStore((s) => (data.far ? 3 : titleLines(s.transform[2], data.height, mine > 0)))
+  // How large the name draws at the title level: the largest size that holds it whole. It changes only on a few zooms.
+  const grown = useViewportStore((s) => (data.far ? 1 : titleScale(s.transform[2], data.label, data)))
+  // How large it draws at the full level, so that it holds its least size on screen.
+  const lifted = useViewportStore((s) => (data.far ? 1 : nameScale(s.transform[2], data.label, data)))
   const tip = useTipClamp(data.far, selected || data.highlighted)
   return (
     <>
@@ -26,37 +24,18 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         data-highlighted={data.highlighted ? 'true' : undefined}
         data-dimmed={data.dimmed ? 'true' : undefined}
         data-faded={data.faded ? 'true' : undefined}
-        data-count-corner={mine > 0 || undefined}
-        data-proposal={data.sourceKind === 'agent-proposal' || undefined}
+        data-bare={!data.summary || undefined}
+        data-proposal={isPlanned(data.sourceKind) || undefined}
         data-arriving={data.arriving && data.revision === 'new' ? '' : undefined}
-        /* The tile carries its own name in the far view: a walkthrough step then leaves its tag off. */
-        data-tile-name={lines > 0 ? '' : undefined}
-        style={{ '--title-lines': heading } as CSSProperties}
+        style={{ '--title-scale': grown, '--name-scale': lifted } as CSSProperties}
       >
-        {data.far && mine > 0 && <span className={styles.dot} aria-hidden="true" />}
-        {lines > 0 && (
-          <div className={styles.tileName} data-lines={lines} aria-hidden="true">
+        {data.far && (
+          <div className={styles.tileName} aria-hidden="true">
             {data.label}
           </div>
         )}
         <div className={styles.label}>{data.label}</div>
-        <p className={styles.summary} style={{ WebkitLineClamp: data.summaryLines }}>
-          {data.summary}
-        </p>
-        {mine > 0 && (
-          <div className={styles.foot}>
-            <span
-              className={styles.mine}
-              data-state={data.noteState}
-              style={stateTextColor(data.noteState)}
-              role="img"
-              aria-label={noteBadgeLabel(mine, data.noteState, data.noteStateCount)}
-            >
-              <StatusGlyph state={data.noteState} withWord />
-              <span aria-hidden="true">{mine}</span>
-            </span>
-          </div>
-        )}
+        {data.summary && <p className={styles.summary}>{data.summary}</p>}
       </div>
       {/* What the open revision did to this part, in a word on a tab across the top edge. The card clips its own paint, so the tab sits beside it. The description says it to a screen reader. */}
       {data.revision && (
@@ -88,10 +67,11 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
 
 /** A part the open revision removed: a faint, hollow card with its name struck through, where it was, until the revision is marked seen. */
 export const GhostNode = memo(function GhostNode({ data }: NodeProps<Node<GhostData>>) {
+  const grown = useViewportStore((s) => titleScale(s.transform[2], data.label, data))
   // The tab stays at full strength, so its word reads as well as the others. Only the card fades.
   return (
     <>
-      <div className={styles.ghost} data-ghost="" data-arriving={data.arriving || undefined}>
+      <div className={styles.ghost} data-ghost="" data-arriving={data.arriving || undefined} style={{ '--title-scale': grown } as CSSProperties}>
         <span className={styles.ghostName}>{data.label}</span>
       </div>
       <span className={styles.revision} data-revision="removed" data-arriving={data.arriving || undefined}>

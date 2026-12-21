@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
 import { settleMap, showReview } from './helpers.ts'
 import type { Locator, Page } from '@playwright/test'
+import { STATE_WORD } from '../src/status/state.ts'
 import { everyState, fingerprintPart, NOTE_STATES, RELINK_TEXT, seedFolder } from './states.ts'
 
 async function openStates(page: Page) {
@@ -16,9 +17,10 @@ const glyphOf = (scope: Locator) => scope.locator('svg[data-state]').first()
 
 test('an item shows the same glyph on the map, in Send, and on the Overview', async ({ page }) => {
   await openStates(page)
-  // Sent: the part's badge on the map, the line in Send about items sent before, and the Overview part row.
-  const badge = page.locator('.react-flow__node-card[data-id="visitor-browser"]').getByRole('img', { name: /from you/ })
-  await expect(glyphOf(badge)).toHaveAttribute('data-state', 'sent')
+  // Sent: the card on the map says it in its description, with no mark on the card. Then the line in Send about items sent before, and the Overview part row.
+  const card = page.locator('.react-flow__node-card[data-id="visitor-browser"]')
+  await expect(card).toHaveAttribute('aria-description', /from you, sent/)
+  await expect(card.locator('svg[data-state]')).toHaveCount(0)
   await page
     .getByRole('banner')
     .getByRole('button', { name: /^Send to agent/ })
@@ -36,10 +38,11 @@ test('an item shows the same glyph on the map, in Send, and on the Overview', as
 })
 
 for (const { part, state } of NOTE_STATES) {
-  test(`a note that is ${state} has one glyph on its part's badge and its Overview row`, async ({ page }) => {
+  test(`a note that is ${state} is in its part's description on the map and has one glyph on its Overview row`, async ({ page }) => {
     await openStates(page)
-    const badge = page.locator(`.react-flow__node-card[data-id="${part}"]`).getByRole('img', { name: /from you/ })
-    await expect(glyphOf(badge)).toHaveAttribute('data-state', state)
+    const card = page.locator(`.react-flow__node-card[data-id="${part}"]`)
+    await expect(card).toHaveAttribute('aria-description', new RegExp(`from you, ${STATE_WORD[state].toLowerCase()}`))
+    await expect(card.locator('svg[data-state]')).toHaveCount(0)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     const label = page.getByTestId('overview').locator(`[data-row="part:${part}"]`)
     await expect(glyphOf(label)).toHaveAttribute('data-state', state)

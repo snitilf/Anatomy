@@ -148,11 +148,6 @@
         "encloses": [],
         "touches": [
           {
-            "type": "component",
-            "id": "visitor-browser",
-            "label": "Visitor browser"
-          },
-          {
             "type": "relationship",
             "id": "r-form-to-create",
             "label": "submit long URL",
@@ -165,13 +160,6 @@
             "label": "GET short code",
             "from": "visitor-browser",
             "to": "edge-dns"
-          },
-          {
-            "type": "relationship",
-            "id": "r-redirect-to-visitor",
-            "label": "redirect or not found",
-            "from": "redirect-handler",
-            "to": "visitor-browser"
           }
         ]
       },
@@ -250,15 +238,15 @@
       },
       {
         "id": "mark-ring01",
-        "fingerprint": "099132d64bf20a"
+        "fingerprint": "05ae92c208a907"
       },
       {
         "id": "mark-ring02",
-        "fingerprint": "1069c74e23d8ea"
+        "fingerprint": "1f78c58064f6e8"
       },
       {
         "id": "mark-trace1",
-        "fingerprint": "0809f275a08988"
+        "fingerprint": "03aff7488c7e82"
       },
       {
         "id": "mark-loop01",

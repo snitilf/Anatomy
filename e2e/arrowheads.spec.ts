@@ -58,7 +58,7 @@ function expectReadable(list: Head[], level: string) {
     // The marker's box would cut a head that is larger than the box.
     expect(h.overflow, `overflow of the marker of ${h.edge}`).toBe('visible')
   }
-  // The kind of a line is its dash and width only, so every head is the same size, solid or dashed.
+  // A planned line differs from a built one in its dash only, so every head is the same size, solid or dashed.
   const lengths = list.map((h) => h.length)
   expect(Math.max(...lengths) - Math.min(...lengths), `head sizes at ${level}`).toBeLessThanOrEqual(0.5)
 }

@@ -6,7 +6,6 @@ import { box, expectEdge, expectNear, fontsReady } from './geometry.ts'
 import { open, openStandInFolder, pickPart, quiet, settleMap, showReview, showSidebar, writeStandInFile } from './helpers.ts'
 import { everyState, openStates, seedFolder } from './states.ts'
 
-const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const STATES = ['Not sent', 'Left out', 'Sent', 'Answered', 'Kept', 'Adopted', 'Declined', 'Possibly outdated', 'Needs relinking']
 
@@ -28,15 +27,6 @@ test.describe('the Source row', () => {
       await expect(row).toContainText(words)
     })
   }
-})
-
-test.describe('the line key button', () => {
-  test('shows a key, not a question mark that reads as Help', async ({ page }) => {
-    await open(page, SHORTENER)
-    const button = page.getByRole('button', { name: 'Line key' })
-    await expect(button.locator('svg.lucide-key-round')).toHaveCount(1)
-    await expect(button.locator('svg.lucide-circle-help, svg.lucide-circle-question-mark')).toHaveCount(0)
-  })
 })
 
 /** The Overview draws the glyphs of the user's items, and its sidebar holds the key to them. */

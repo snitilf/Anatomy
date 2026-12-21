@@ -94,7 +94,8 @@ for (const board of BOARDS) {
         const r = el.getBoundingClientRect()
         return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
       }
-      const labels = [...document.querySelectorAll<HTMLElement>('[data-label]')]
+      // A label held back (data-hidden) is not shown; it fades out over a moment, so its opacity is not yet 0 right after a zoom.
+      const labels = [...document.querySelectorAll<HTMLElement>('[data-label]:not([data-hidden])')]
         .filter((el) => getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0')
         .map((el) => ({
           id: el.dataset.edge ?? '',

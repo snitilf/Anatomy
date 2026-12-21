@@ -3,6 +3,7 @@ import type { Board } from '../board/schema'
 import { groupAreas } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { groupBand, groupNameRect } from './bands'
+import { lineWords } from './lineWords'
 import {
   LABEL_GROWTH,
   LABEL_ROOM,
@@ -157,10 +158,12 @@ export function* geometrySteps(board: Board, rects: Readonly<Record<string, Rect
   const obstacles = new Obstacles(boxes, groups)
   const ends: EdgeEnds[] = []
   const texts = new Map<string, string>()
+  const words = lineWords(board)
   for (const r of board.relationships) {
     ends.push(r)
     // The question mark icon on an unknown connection is wider than the character, so the width is measured with two.
-    texts.set(r.id, r.kind === 'unknown' ? `?? ${r.label}` : r.label)
+    const said = words.get(r.id) ?? ''
+    texts.set(r.id, r.kind === 'unknown' && said !== '' ? `?? ${said}` : said)
   }
 
   // The cards that moved since the lines were last solved.

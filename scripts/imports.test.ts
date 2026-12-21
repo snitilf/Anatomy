@@ -84,6 +84,11 @@ const MODULES: Record<Folder, Module> = {
           'The layout measures labels and counts line crossings with the label placement, the text measure, and the router of the map. Those are pure, but they and their helpers are about 2,500 lines in src/canvas/, so moving them is its own change.',
       },
       {
+        file: 'src/layout/cards.ts',
+        imports: ['src/canvas/textMeasure.ts'],
+        reason: 'A card is as tall as its text, so its size counts the lines of a name and a sentence with the same table of widths as the labels.',
+      },
+      {
         file: 'src/layout/beside.ts',
         imports: ['src/canvas/labelPlacement.ts', 'src/canvas/textMeasure.ts'],
         reason: 'It sizes a label beside a card with the same label placement and text measure as autoLayout.ts.',
@@ -185,7 +190,7 @@ const MODULES: Record<Folder, Module> = {
     owns: 'The React Flow map: cards, group areas, connections, user links, and the camera.',
     pure: false,
     folders: ['app', 'board', 'commands', 'inspector', 'layer', 'layout', 'notes', 'scenarios', 'status', 'util', 'whiteboard'],
-    packages: ['@base-ui/react', '@xyflow/react', 'clsx', 'lucide-react', 'react', 'sonner', 'zustand'],
+    packages: ['@xyflow/react', 'clsx', 'lucide-react', 'react', 'sonner', 'zustand'],
   },
   whiteboard: {
     owns: 'The tool bar, the draw surface, and the ink layer.',

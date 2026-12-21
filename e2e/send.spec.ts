@@ -90,14 +90,24 @@ test('send to the agent, get answers in the next revision, dismiss, restore, and
   await page.keyboard.press('Escape')
 
   // A note on a connection, which asks for its end to move to another part.
-  const line = await page.evaluate(() => {
+  // Moving the end of a connection must leave its old end with another connection, or the board would end with a part joined to nothing.
+  const all = (JSON.parse(boardText) as { relationships: { id: string; from: string; to: string }[] }).relationships
+  const movable = all.filter((r) => all.filter((x) => x.from === r.to || x.to === r.to).length > 1).map((r) => r.id)
+  const line = await page.evaluate((movable) => {
     const map = document.querySelector('.react-flow')?.getBoundingClientRect()
-    const label = [...document.querySelectorAll<HTMLElement>('[data-label][data-edge]')].find((l) => {
+    const label = [...document.querySelectorAll<HTMLElement>('[data-label][data-edge]:not([data-hidden])')].find((l) => {
       const r = l.getBoundingClientRect()
-      return map && r.left > map.left + 20 && r.right < map.right - 20 && r.top > map.top + 20 && r.bottom < map.bottom - 120
+      return (
+        movable.includes(l.dataset.edge ?? '') &&
+        map &&
+        r.left > map.left + 20 &&
+        r.right < map.right - 20 &&
+        r.top > map.top + 20 &&
+        r.bottom < map.bottom - 120
+      )
     })
     return label ? { id: label.dataset.edge ?? '', ends: (label.dataset.ends ?? '').split(' ') } : undefined
-  })
+  }, movable)
   if (!line) throw new Error('no connection label in view')
   await page.locator(`[data-label][data-edge="${line.id}"]`).click()
   const other = (await cards(page)).find((c) => !line.ends.includes(c.id))

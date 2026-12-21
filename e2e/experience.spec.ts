@@ -19,12 +19,14 @@ test('a board with many parts opens fitted whole, and Fit keeps showing the whol
   await expect.poll(() => zoomOrZero(page)).toBeCloseTo(opened, 2)
 })
 
-test('a small board is framed larger than before, and cards hold a title, three summary lines, and the badge row', async ({ page }) => {
+test('a small board is framed larger than before, and cards hold a name and whole sentences, cut nowhere', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, REFUND)
   expect(await zoomOrZero(page)).toBeGreaterThan(0.6)
   const fits = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.react-flow__node-card > div')].every((card) => card.scrollHeight <= card.clientHeight + 1),
+    [...document.querySelectorAll<HTMLElement>('[data-card] > [class*="label"], [data-card] > p')].every(
+      (text) => text.scrollHeight <= text.clientHeight + 1 && text.scrollWidth <= text.clientWidth + 1,
+    ),
   )
   expect(fits).toBe(true)
 })
@@ -66,21 +68,28 @@ test('Ctrl and wheel changes the zoom by at most about 20 per cent per event', a
   expect(after / before).toBeGreaterThanOrEqual(1 / 1.21)
 })
 
-test('a card dropped under the inspector is brought back into view', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 })
-  await open(page, REFUND)
-  const spot = await grabbable(page)
-  const map = (await page.locator('.react-flow__pane').boundingBox())!
-  await page.mouse.move(spot.x, spot.y)
-  await page.mouse.down()
-  // Out past the right edge of the map, over the inspector.
-  await page.mouse.move(map.x + map.width + 120, spot.y, { steps: 12 })
-  await page.mouse.up()
-  await settleMap(page)
-  const card = (await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).boundingBox())!
-  expect(card.x).toBeGreaterThanOrEqual(map.x)
-  expect(card.x + card.width).toBeLessThanOrEqual(map.x + map.width + 1)
-})
+// A slow machine glides the view before the pan limits include the dropped card, and the limits pull it back short of the card.
+for (const slow of [1, 8]) {
+  test(`a card dropped under the inspector is brought back into view, at ${slow === 1 ? 'full' : 'a slow'} speed`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await open(page, REFUND)
+    const spot = await grabbable(page)
+    const map = (await page.locator('.react-flow__pane').boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow })
+    await page.mouse.move(spot.x, spot.y)
+    await page.mouse.down()
+    // Out past the right edge of the map, over the inspector.
+    await page.mouse.move(map.x + map.width + 120, spot.y, { steps: 12 })
+    await page.mouse.up()
+    await settleMap(page, 600)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await settleMap(page)
+    const card = (await page.locator(`.react-flow__node-card[data-id="${spot.id}"]`).boundingBox())!
+    expect(card.x).toBeGreaterThanOrEqual(map.x)
+    expect(card.x + card.width).toBeLessThanOrEqual(map.x + map.width + 1)
+  })
+}
 
 test('an example chosen from the start screen moves focus to the sidebar heading', async ({ page }) => {
   await page.goto('/')

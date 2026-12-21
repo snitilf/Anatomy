@@ -1,5 +1,5 @@
 import type { Board } from '../board/schema'
-import { groupAreas, placeCards, placeKept } from '../layout/cards'
+import { groupAreas, laidRects, placeCards, placeKept } from '../layout/cards'
 import { overlaps, type Point, type Rect } from '../layout/geometry'
 import { pushApart } from '../layout/push'
 import type { Layer, Mark } from './model'
@@ -116,9 +116,11 @@ export function tidyLayout(layer: Layer, board: Board): Layer {
   if (resized.size > 0) {
     const groupOf = new Map(board.components.map((c) => [c.id, c.group]))
     const pinned = new Set([...resized, ...board.components.filter((c) => c.position).map((c) => c.id)])
-    for (const [id, p] of Object.entries(pushApart(after, pinned, { groupOf: (id) => groupOf.get(id), areas: groupAreas(board, after) }))) {
+    const ruled = laidRects(board, after, layer.sizes, (id) => !pinned.has(id))
+    for (const [id, p] of Object.entries(pushApart(ruled, pinned, { groupOf: (id) => groupOf.get(id), areas: groupAreas(board, ruled) }))) {
       const r = after[id]
-      if (r) after[id] = { ...r, x: p.x, y: p.y }
+      const was = ruled[id]
+      if (r && was) after[id] = { ...r, x: r.x + (p.x - was.x), y: r.y + (p.y - was.y) }
     }
   }
   const ids = new Set(board.components.map((c) => c.id))

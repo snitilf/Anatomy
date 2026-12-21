@@ -93,13 +93,6 @@ describe('App', () => {
     expect(page.getByText(/^Revision 1, not sent yet/)).toBeInTheDocument()
   })
 
-  it('draws the line key button as a key, not a question mark', async () => {
-    await renderRefund()
-    const button = screen.getByRole('button', { name: 'Line key' })
-    expect(button.querySelector('.lucide-key-round')).not.toBeNull()
-    expect(button.querySelector('.lucide-circle-help, .lucide-circle-question-mark')).toBeNull()
-  })
-
   it('shows a part with its explanation and source label', async () => {
     await renderRefund()
     const part = refund.components.find((c) => c.explanation && c.source.kind !== 'agent-explanation')!

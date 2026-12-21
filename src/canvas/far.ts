@@ -1,9 +1,9 @@
-import { charWidth } from './textMeasure'
+import { textWidth } from './textMeasure'
 
 /**
  * The three detail levels on the map:
- * - `full`: cards show title, summary, and badges; all lines and labels show.
- * - `title`: cards show their title alone and keep every line and label.
+ * - `full`: cards show their name and whole sentences; all lines and labels show.
+ * - `title`: cards show their name alone and keep every line and label.
  * - `far`: groups show as named blocks and lines bundle per pair of groups.
  */
 export type DetailLevel = 'full' | 'title' | 'far'
@@ -46,10 +46,6 @@ export function nextFar(was: boolean, zoom: number): boolean {
   return was ? zoom < FAR_EXIT : zoom < FAR_ENTER
 }
 
-/** The smallest a card title is drawn on screen, in CSS pixels. */
-const MIN_TITLE_PX = 11
-const TITLE_BASE_PX = 13
-
 /** Quarter steps of growth in the far view, so group and bundle labels hold 12 to 14px on screen. */
 const FAR_STEP = 4
 /** Tenth steps in full and title views, so text keeps its least size on screen with small discrete jumps. */
@@ -74,37 +70,6 @@ export function labelStep(zoom: number): number {
 }
 
 /**
- * How much card titles grow on the board so they never draw under `px` on screen: 11px on a full card, and
- * `TITLE_LEVEL_PX` on a title-only card.
- */
-export function titleScale(zoom: number, px = MIN_TITLE_PX): number {
-  const needed = px / (TITLE_BASE_PX * Math.max(zoom, 0.01))
-  if (needed <= 1) return 1
-  return Math.ceil(needed * NEAR_STEP - 1e-6) / NEAR_STEP
-}
-
-/** A title-only card draws its title at this size on screen: the size of the line labels around it, in medium and full ink. */
-export const TITLE_LEVEL_PX = 12
-/** The line height of a title-only card's title, as a share of its font size. Matches `CardNode.module.css`. */
-export const TITLE_LINE_HEIGHT = 17 / 13
-/** The padding above and below a title-only card's title, in board pixels: `--space-3`. */
-export const TITLE_PADDING = 12
-
-/**
- * The room a title-only card keeps under its title for its badge (the count of the reader's notes), in board
- * pixels before they grow with the title: a 16px row and 4px above it. Matches `CardNode.module.css`.
- */
-export const TITLE_FOOT = 20
-
-/** How many lines of title a title-only card of this height holds at this zoom, from one to three, above its badges if it has any. */
-export function titleLines(zoom: number, height: number, foot = false): number {
-  const scale = titleScale(zoom, TITLE_LEVEL_PX)
-  const line = TITLE_BASE_PX * TITLE_LINE_HEIGHT * scale
-  const room = height - 2 * TITLE_PADDING - (foot ? TITLE_FOOT * scale : 0)
-  return Math.max(1, Math.min(3, Math.floor(room / line)))
-}
-
-/**
  * What the current view hides, in plain words, or undefined when all lines and labels are shown. `hiddenLabels` counts
  * the labels held back for want of a place and those with no room at the current zoom.
  */
@@ -118,24 +83,27 @@ export function hiddenDetailText(detail: DetailLevel, quiet: boolean, hiddenLabe
 /** The zoom a group is framed at, at least, when it is picked in the far view: cards show their text there. */
 export const GROUP_FRAME_ZOOM = 0.8
 
-/** The name on a tile is 12px medium, 6px in from each edge, and cut with an ellipsis. */
+/** What a tile needs to carry its whole name: the name and 6px of room on each side, at natural size, before the scale. */
 const NAME_PADDING = 12
-const NAME_ELLIPSIS = 10
-/** A name always shows at least this many characters before the ellipsis. */
-const NAME_CHARS = 8
 
-/** The width of eight typical letters of a name at 12px medium, from the interface font's own table. */
-const NAME_SAMPLE = Array.from('Componen').reduce((sum, c) => sum + charWidth(c, 'label'), 0) * 1.06
+/** What the far view says at one zoom: the part names on the tiles, or the count of parts under each group name. */
+export type FarNaming = 'list' | 'count'
 
-/** A tile at least this wide on screen carries its part's name in the far view. Narrower ones rely on the pointer. */
-export const NAMED_TILE_PX = Math.ceil(NAME_PADDING + NAME_ELLIPSIS + (NAME_SAMPLE * NAME_CHARS) / 8)
+const decided = new WeakMap<readonly unknown[], Map<number, FarNaming>>()
 
-/** A tile at least this tall and with at least this much room inside wraps its name to two lines. */
-export const WRAP_TILE_HEIGHT_PX = 30
-export const WRAP_TILE_INNER_PX = 80
-
-/** How many lines the name of a tile of this size takes on screen at this zoom: none, one, or two. */
-export function nameLines(zoom: number, width: number, height: number): 0 | 1 | 2 {
-  if (zoom * width < NAMED_TILE_PX) return 0
-  return zoom * height >= WRAP_TILE_HEIGHT_PX && zoom * width - NAME_PADDING >= WRAP_TILE_INNER_PX ? 2 : 1
+/**
+ * What the far view says at this zoom, for every tile and group at once. All tiles carry their whole name when each one
+ * is wide enough for its own; otherwise none does and each group says how many parts it has. The label scale is
+ * quantized, so a tile list is worked out once per step of it and not once per frame.
+ */
+export function farNaming(zoom: number, tiles: readonly { width: number; label: string }[]): FarNaming {
+  const scale = farLabelScale(zoom)
+  const steps = decided.get(tiles) ?? new Map<number, FarNaming>()
+  decided.set(tiles, steps)
+  let naming = steps.get(scale)
+  if (!naming) {
+    naming = tiles.every((t) => (textWidth(t.label, 'label') + NAME_PADDING) * scale <= t.width) ? 'list' : 'count'
+    steps.set(scale, naming)
+  }
+  return naming
 }

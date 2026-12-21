@@ -40,18 +40,18 @@ describe('naming a bundle', () => {
   })
 
   it('reads the arrow from the first group to the second, whichever order the pair stores its ends in', () => {
-    const forward = bundleWords(board, { a: one, b: two, ab: 3, ba: 0, count: 3 })
+    const forward = bundleWords(board, { a: one, b: two, ab: 3, ba: 0, count: 3, connectionIds: [] })
     expect(forward.tag).toBe(`${first!.label} → ${second!.label}, 3 connections`)
     expect(forward.spoken).toBe(`${first!.label} to ${second!.label}, 3 connections`)
     // The pair keeps its ends in the order of their ids. Its first end may come second on the board.
-    const swapped = bundleWords(board, { a: two, b: one, ab: 3, ba: 0, count: 3 })
+    const swapped = bundleWords(board, { a: two, b: one, ab: 3, ba: 0, count: 3, connectionIds: [] })
     expect(swapped.way).toBe('backward')
     expect(swapped.title).toBe(`${first!.label} ← ${second!.label}`)
     expect(swapped.spoken).toBe(`${second!.label} to ${first!.label}, 3 connections`)
-    const both = bundleWords(board, { a: one, b: two, ab: 1, ba: 1, count: 2 })
+    const both = bundleWords(board, { a: one, b: two, ab: 1, ba: 1, count: 2, connectionIds: [] })
     expect(both.title).toBe(`${first!.label} ↔ ${second!.label}`)
     expect(both.spoken).toBe(`${first!.label} and ${second!.label}, 2 connections`)
-    expect(bundleWords(board, { a: one, b: two, ab: 1, ba: 0, count: 1 }).tag).toMatch(/, 1 connection$/)
+    expect(bundleWords(board, { a: one, b: two, ab: 1, ba: 0, count: 1, connectionIds: [] }).tag).toMatch(/, 1 connection$/)
   })
 
   it('agrees with the connections that every pair of the board holds', () => {
