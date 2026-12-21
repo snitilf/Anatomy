@@ -5,8 +5,11 @@
   /* One neutral ground for every hue, so two boxes that overlap show a lighter patch and no hue is a fill. */
   background: var(--area);
   border: 1px solid var(--group-line);
-  /* The hue is a line, so the line holds 1px on screen at every zoom: at half size a line of half a pixel loses its hue. */
-  border-width: calc(1px * var(--label-scale, 1));
+  /*
+   * The hue is a line, so the line holds about 1px on screen at every zoom: at half size a line of half a pixel loses its hue.
+   * The browser rounds a border down to a whole pixel, which takes the growth away again, so it is rounded to the nearest one here.
+   */
+  border-width: round(nearest, calc(1px * var(--label-scale, 1)), 1px);
   box-sizing: border-box;
   pointer-events: none;
 }

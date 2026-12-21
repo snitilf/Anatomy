@@ -13,7 +13,7 @@ A part that a revision changed wore a tab with a word across its top edge, which
 
 - The neutrals are one cool grey, or white or black at an alpha.
 - A group box has one neutral ground, a hair lighter than the canvas, whatever its hue.
-  Its hue is a line around it, 1px on screen at every zoom, in exactly the color of the group's circle in the lists and of its lit lines.
+  Its hue is a line around it, about 1px on screen at every zoom, in exactly the color of the group's circle in the lists and of its lit lines.
 - The group hues are violet, teal, pink and lime.
   Blue is only the user, and amber is only "look here": something waits, or it changed.
 - What a revision did is one bead with a glyph: a plus for new, a dot for changed, a minus for removed.

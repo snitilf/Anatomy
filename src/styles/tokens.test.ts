@@ -800,7 +800,10 @@ describe('group hues', () => {
 
   it('edges a box with one pixel on screen, at every zoom, of exactly the color of its marker, at 3:1 on the canvas and on the box', () => {
     expect(readSource('src/canvas/GroupNode.module.css')).toContain('border: 1px solid var(--group-line);')
-    expect(readSource('src/canvas/GroupNode.module.css').match(/border-width:[^;]*;/g)).toEqual(['border-width: calc(1px * var(--label-scale, 1));'])
+    // `e2e/dark.spec.ts` measures the line that the browser draws from this.
+    expect(readSource('src/canvas/GroupNode.module.css').match(/border-width:[^;]*;/g)).toEqual([
+      'border-width: round(nearest, calc(1px * var(--label-scale, 1)), 1px);',
+    ])
     expect(paintedWith('src/app/EmptyState.module.css', '.map [data-outline-group] {', 'stroke')).toBe('--group-line')
     for (const [i, line] of groupLines.entries()) {
       expect(token(line), line).toBe(token(groupMarks[i]!))
