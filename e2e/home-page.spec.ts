@@ -353,20 +353,48 @@ const boxes = (page: Page) =>
 
 test('nothing moves when the pictures arrive', async ({ page }) => {
   for (const folder of ['one', 'two', 'three', 'four']) await launch(page, await project(folder))
-  let release = () => {}
-  const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route('**/assets/mapPreviews-*.js', async (route) => {
-    await held
-    await route.continue()
-  })
+  const release = await holdScripts(page)
   await homePage(page)
   await expect(cards(page)).toHaveCount(4)
+  await expect(cards(page).first()).toContainText('Opened just now')
   await expect(main(page).locator('[data-card] svg')).toHaveCount(0)
-  // The examples come with their own script, which must have landed before the boxes are compared.
   const before = await boxes(page)
   release()
   await expect(main(page).locator('[data-card] svg path[data-outline-cards]')).toHaveCount(4)
   expect(await boxes(page)).toEqual(before)
+})
+
+/** Holds back every script but the one that the page starts with, so no board code and no picture code arrives until it is let through. */
+async function holdScripts(page: Page) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/assets/*.js', async (route) => {
+    if (!/\/assets\/index-[^/]+\.js$/.test(route.request().url())) await held
+    await route.continue()
+  })
+  return () => release()
+}
+
+test('when the script of the pictures fails, each card still says which map it is, and opens it', async ({ page }) => {
+  await launch(page, await project('shop'))
+  await page.route('**/assets/mapPreviews-*.js', (route) => route.abort())
+  const failed = page.waitForEvent('requestfailed', (request) => request.url().includes('mapPreviews'))
+  await homePage(page)
+  await failed
+  await expect(cards(page)).toContainText('shop')
+  await expect(card(page, 'shop')).toHaveAccessibleDescription(`${join(code, 'shop')} Opened just now`)
+  await expect(main(page).locator('[data-card] svg')).toHaveCount(0)
+  await card(page, 'shop').click()
+  await expect(page.getByRole('heading', { level: 2, name: 'The map of shop' })).toBeVisible()
+})
+
+test('a click on a card before the board code has arrived opens the map when it does', async ({ page }) => {
+  await launch(page, await project('shop'))
+  const release = await holdScripts(page)
+  await homePage(page)
+  await card(page, 'shop').click()
+  release()
+  await expect(page.getByRole('heading', { level: 2, name: 'The map of shop' })).toBeVisible()
 })
 
 test('a picture shows a part where the user moved it', async ({ page }) => {
