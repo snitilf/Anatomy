@@ -99,7 +99,7 @@ describe('the bundled tool', () => {
     // about 6 KB, with its checks for references that two repairs could take. stale added about 1 KB of code and docs. Checking references on the parts that read, and writing the ID repairs when other errors remain, added about 1.6 KB. The limit keeps the file the app writes small, and it is not a product rule: raise it on purpose, with
     // the reason, when a command needs it.
     expect(Buffer.byteLength(script)).toBeLessThan(175_500)
-    expect(script).toContain('The decision tree')
+    expect(script).toContain('### The decisions')
     expect(script).toContain('anatomy-board')
   })
 

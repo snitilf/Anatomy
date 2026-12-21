@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { trackedFiles } from './lib/tracked.ts'
+import { trackedFiles, trackedText } from './lib/tracked.ts'
 
 const root = process.cwd()
 const readme = readFileSync(join(root, 'README.md'), 'utf8')
@@ -15,36 +15,75 @@ function slug(heading: string): string {
     .replace(/\s/g, '-')
 }
 
+/** The text without fenced code blocks, where a bracket and a hash are not a link or a heading. */
+function unfenced(markdown: string): string {
+  return markdown.replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, '')
+}
+
 function anchorsOf(markdown: string): Set<string> {
   const found = new Set<string>()
-  for (const line of markdown.split('\n')) {
+  for (const line of unfenced(markdown).split('\n')) {
     const match = /^#{1,6}\s+(.*)$/.exec(line)
     if (match) found.add(slug((match[1] ?? '').replace(/<[^>]*>/g, '').replace(/[*`]/g, '')))
   }
   return found
 }
 
-const links = [...readme.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)].map((m) => m[1] ?? '').filter((href) => !/^[a-z][a-z0-9+.-]*:/i.test(href))
+/** The relative targets of the links of a Markdown file: inline links and reference definitions. */
+function linksOf(markdown: string): string[] {
+  const text = unfenced(markdown).replace(/`[^`\n]*`/g, '')
+  const inline = [...text.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => m[1] ?? '')
+  const reference = [...text.matchAll(/^\[[^\]]+\]:\s*(\S+)/gm)].map((m) => m[1] ?? '')
+  return [...inline, ...reference].filter((href) => !/^[a-z][a-z0-9+.-]*:/i.test(href))
+}
 
-describe('README.md', () => {
-  it('has relative links and anchors that all resolve', () => {
-    expect(links.length).toBeGreaterThan(0)
-    for (const href of links) {
-      const [path = '', anchor] = href.split('#')
-      const target = path === '' ? join(root, 'README.md') : join(root, path)
-      expect(existsSync(target), `${href} points at a file that does not exist`).toBe(true)
-      if (anchor !== undefined && target.endsWith('.md')) {
-        expect(anchorsOf(readFileSync(target, 'utf8')).has(anchor), `${href} points at a heading that does not exist`).toBe(true)
+/** Every tracked Markdown file, with its text. The tasks of the evaluation set are prompts for an agent and hold no links of the repository. */
+const documents = trackedText(root).filter(({ path }) => path.endsWith('.md') && !path.startsWith('eval/tasks/'))
+
+/** The documents that tell a reader or an agent which source files to open. Records and release notes are history, and name files that may be gone. */
+const NAMING_SOURCE = [
+  'README.md',
+  'CLAUDE.md',
+  'docs/command.md',
+  'docs/board-format.md',
+  'docs/authoring-guide.md',
+  'docs/release-checklist.md',
+  'eval/README.md',
+]
+
+describe('every Markdown file of the repository', () => {
+  it('has relative links and anchors that all resolve, from the folder of the file that holds them', () => {
+    expect(documents.length).toBeGreaterThan(20)
+    for (const { path, text } of documents) {
+      for (const href of linksOf(text)) {
+        const [target = '', anchor] = decodeURI(href).split('#')
+        const file = target === '' ? join(root, path) : target.startsWith('/') ? join(root, target) : join(root, dirname(path), target)
+        expect(existsSync(file), `${path}: ${href} points at a file that does not exist`).toBe(true)
+        if (anchor !== undefined && anchor !== '' && file.endsWith('.md')) {
+          expect(anchorsOf(readFileSync(file, 'utf8')).has(anchor), `${path}: ${href} points at a heading that does not exist`).toBe(true)
+        }
       }
     }
   })
 
-  it('names only source files that exist', () => {
-    const paths = [...readme.matchAll(/`((?:src|bin|scripts|e2e|docs|schema)\/[A-Za-z0-9_./-]+\.[a-z]+)`/g)].map((m) => m[1] ?? '')
-    expect(paths.length).toBeGreaterThan(0)
-    for (const path of paths) expect(existsSync(join(root, path)), `${path} does not exist`).toBe(true)
+  it('include the README, which links to other documents', () => {
+    expect(linksOf(readme).length).toBeGreaterThan(0)
   })
 
+  it('name only source files that exist, in the documents that point a reader at the code', () => {
+    let found = 0
+    for (const path of NAMING_SOURCE) {
+      const text = documents.find((document) => document.path === path)?.text
+      expect(text, `${path} is not tracked`).toBeDefined()
+      const named = [...(text ?? '').matchAll(/`((?:\.github|src|bin|scripts|e2e|docs|schema|eval|skills)\/[A-Za-z0-9_./-]+\.[a-z]+)`/g)].map((m) => m[1] ?? '')
+      for (const file of named) expect(existsSync(join(root, file)), `${path} names ${file}, which does not exist`).toBe(true)
+      found += named.length
+    }
+    expect(found).toBeGreaterThan(0)
+  })
+})
+
+describe('README.md', () => {
   it('has the "Under the hood" section after "Quick start", and it cites existing source files', () => {
     const quick = readme.indexOf('\n## Quick start\n')
     const start = readme.indexOf('\n## Under the hood\n')
