@@ -47,7 +47,10 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
 
   useEffect(() => {
     if (!open || !roomy || playing) return
-    const done = () => {
+    // A press on the close button is its own click. Taking the hint away on the press would remove the button between the
+    // press and the release, and the click would never land.
+    const done = (event?: Event) => {
+      if (event?.target instanceof Element && event.target.closest('[data-hint-close]')) return
       remember()
       setOpen(false)
     }
@@ -70,6 +73,7 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
         type="button"
         className={styles.close}
         aria-label="Dismiss hint"
+        data-hint-close
         onClick={() => {
           remember()
           setOpen(false)
