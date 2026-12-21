@@ -49,8 +49,8 @@ export function leaveDrawer() {
 
 /**
  * Gives focus to a place that is never the page body, for a control that had it and is gone: the first button of another notice that
- * is still shown (when `notice`, the one being dismissed, is given), else the selected card, else the map, else the heading of the drawer beside the Overview,
- * else the Overview page. Nothing moves the view.
+ * is still shown (when `notice`, the one being dismissed, is given). On the Map: the selected card, else the map, else the heading of the
+ * drawer. On the Overview: the heading of the drawer, else the page. Nothing moves the view.
  */
 export function focusInstead(options: { notice?: Element | null; fromDrawer?: boolean } = {}) {
   const others = [...document.querySelectorAll<HTMLElement>('[data-notice]')].filter((n) => n !== options.notice && !n.closest('[inert]'))
@@ -58,7 +58,9 @@ export function focusInstead(options: { notice?: Element | null; fromDrawer?: bo
   const map = document.querySelector<HTMLElement>('[data-map-focus]')
   const heading = document.querySelector<HTMLElement>('[aria-label="Sidebar"]:not([inert]) h2[tabindex="-1"]')
   const page = document.querySelector<HTMLElement>('[data-testid="overview"]')
-  const target = [button ?? null, selectedCard(), reachable(map) ? map : null, options.fromDrawer ? heading : null, page].find(
+  const drawer = options.fromDrawer ? heading : null
+  // On the Overview the reader was on the page, so the map of its Goal view comes after it.
+  const target = (page ? [button ?? null, drawer, page] : [button ?? null, selectedCard(), reachable(map) ? map : null, drawer]).find(
     (el): el is HTMLElement => el !== null,
   )
   target?.focus({ preventScroll: true })
