@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CARD_TEXT, contentSize, nameLineCount, nameWordWidth } from '../layout/cards'
 import { everyBoard } from '../layer/testBoards'
 import { FAR_ENTER, TITLE_ENTER, TITLE_EXIT } from './far'
-import { TITLE_LEVEL_PX, TITLE_LINE_HEIGHT, titleScale } from './titleScale'
+import { NAME_FLOOR_PX, nameScale, TITLE_LEVEL_PX, TITLE_LINE_HEIGHT, TITLE_PAD, titleScale } from './titleScale'
 
 describe('the name of a title-only card', () => {
   const names = everyBoard().flatMap(([file, board]) => board.components.map((c) => ({ file, c, size: contentSize(c) })))
@@ -32,11 +32,25 @@ describe('the name of a title-only card', () => {
         const where = `${file} ${c.id} at ${zoom}`
         const lines = nameLineCount(c.label, size.width, scale)
         if (scale > 1) {
-          expect(lines * CARD_TEXT.nameSize * TITLE_LINE_HEIGHT * scale, where).toBeLessThanOrEqual(size.height - 2 * CARD_TEXT.padY)
+          expect(lines * CARD_TEXT.nameSize * TITLE_LINE_HEIGHT * scale, where).toBeLessThanOrEqual(size.height - 2 * TITLE_PAD)
           for (const word of c.label.split(/\s+/)) expect(nameWordWidth(word) * scale, where).toBeLessThanOrEqual(size.width - 2 * CARD_TEXT.padX)
         }
         // At its own size the card holds every line of the name, so a smaller zoom never needs a cut.
         expect(nameLineCount(c.label, size.width) * CARD_TEXT.nameLine, where).toBeLessThanOrEqual(size.height - 2 * CARD_TEXT.padY)
+      }
+    }
+  })
+
+  it('lifts a name at the full level to its least size on screen, without a new line', () => {
+    for (const zoom of [TITLE_ENTER, 0.8, 0.85, 1]) {
+      for (const { file, c, size } of names) {
+        const scale = nameScale(zoom, c.label, size)
+        const where = `${file} ${c.id} at ${zoom}`
+        if (CARD_TEXT.nameSize * zoom >= NAME_FLOOR_PX) expect(scale, where).toBe(1)
+        else if (scale > 1) {
+          expect(CARD_TEXT.nameSize * scale * zoom, where).toBeGreaterThanOrEqual(NAME_FLOOR_PX)
+          expect(nameLineCount(c.label, size.width, scale), where).toBe(nameLineCount(c.label, size.width))
+        }
       }
     }
   })

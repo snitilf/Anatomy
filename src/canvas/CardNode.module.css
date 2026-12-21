@@ -212,8 +212,8 @@
 
 .label {
   margin: 0;
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
+  font-size: calc(var(--text-md) * var(--name-scale, 1));
+  line-height: calc(var(--leading-md) * var(--name-scale, 1));
   font-weight: var(--weight-medium);
   color: var(--fg);
   overflow-wrap: anywhere;
@@ -237,6 +237,7 @@
 
 :global([data-detail='title']) .card {
   justify-content: center;
+  padding-block: var(--space-1);
   gap: 0;
   text-align: center;
 }
