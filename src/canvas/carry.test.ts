@@ -60,6 +60,17 @@ describe('bendCorners', () => {
         expect(onBorder(last, now), `${side} ${dx},${dy}`).toBe(true)
         expect(squareRuns(bent), `${side} ${dx},${dy} runs`).toBe(true)
         expect(bent[0], 'the fixed end stays').toEqual(fixed)
+        expect(bent[1], 'its first corner stays').toEqual(corners[1])
+        // The point where it leaves is on the side that faces the first corner, and it joins in at most two corners of its own.
+        const k = corners[1] as Point
+        const mid = { x: now.x + now.width / 2, y: now.y + now.height / 2 }
+        const horizontal = Math.abs(k.x - mid.x) / now.width >= Math.abs(k.y - mid.y) / now.height
+        const away = bent[bent.length - 2] as Point
+        expect(horizontal ? away.y === last.y : away.x === last.x, `${side} ${dx},${dy} leaves squarely`).toBe(true)
+        expect(
+          horizontal ? Math.abs(last.x - now.x) === 0 || Math.abs(last.x - now.x - now.width) === 0 : last.y === now.y || last.y === now.y + now.height,
+        ).toBe(true)
+        expect(bent.length, `${side} ${dx},${dy} corners`).toBeLessThanOrEqual(7)
       }
     }
   })

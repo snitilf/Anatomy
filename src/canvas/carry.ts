@@ -75,74 +75,89 @@ function squareBends(list: readonly Point[], arrive: Point, lead: Point | undefi
 }
 
 /**
- * The corners of a line whose last end moved to `end`, where it meets a card on `side`. `list` runs from the end that
- * stays to the old end. The line keeps its corners as far as it can: the last two are slid along, when the move allows it,
- * and else the corner before the card is joined to a point `stub` out from the card with the shortest elbow that never
- * doubles back.
+ * The corners of a line from the point `k`, its first corner on the end that stays, to a card that moved. `lead` is the
+ * way the line runs into `k`. The line leaves the card from `side` at `end`, runs `stub` straight out, and joins `k` with an
+ * L or a Z of at most two corners that never doubles back. Where none fits, a detour of more corners does.
  */
-function joinTo(list: readonly Point[], side: Side, end: Point, stub: number): Point[] {
+function joinTo(kept: readonly Point[], lead: Point | undefined, side: Side, end: Point, stub: number): Point[] {
   const out = DIRECTION[side]
   const arrive = { x: -out.x, y: -out.y }
-  const n = list.length
-  const horizontal = arrive.x !== 0
-  // The last run slides: its corner goes to the new level of the end, and the run before it grows or shrinks.
-  if (n >= 3) {
-    const q = list[n - 2] as Point
-    const r = list[n - 3] as Point
-    if (horizontal ? q.x === r.x : q.y === r.y) {
-      const slid = horizontal ? { x: q.x, y: end.y } : { x: end.x, y: q.y }
-      const room = horizontal ? (end.x - slid.x) * arrive.x : (end.y - slid.y) * arrive.y
-      const whole = [...list.slice(0, n - 2), slid, end]
-      if (room >= stub && squareBends(whole, arrive, undefined)) return whole
-    }
-  }
-  const kept = list.slice(0, n - 1)
-  const p = kept[kept.length - 1] as Point
-  const lead = kept.length >= 2 ? undefined : direction(list[0] as Point, list[n - 1] as Point)
-  const before = lead && (lead.x !== 0 || lead.y !== 0) ? { x: p.x - lead.x, y: p.y - lead.y } : undefined
-  const t = { x: end.x + out.x * stub, y: end.y + out.y * stub }
-  const mid = { x: (p.x + t.x) / 2, y: (p.y + t.y) / 2 }
+  const k = kept[kept.length - 1] as Point
+  const s = { x: end.x + out.x * stub, y: end.y + out.y * stub }
+  const before = kept.length === 1 && lead && (lead.x !== 0 || lead.y !== 0) ? { x: k.x - lead.x, y: k.y - lead.y } : undefined
+  const mid = { x: (k.x + s.x) / 2, y: (k.y + s.y) / 2 }
   const tries: Point[][] = [
     [],
-    [{ x: t.x, y: p.y }],
-    [{ x: p.x, y: t.y }],
+    [{ x: s.x, y: k.y }],
+    [{ x: k.x, y: s.y }],
     [
-      { x: mid.x, y: p.y },
-      { x: mid.x, y: t.y },
+      { x: mid.x, y: k.y },
+      { x: mid.x, y: s.y },
     ],
     [
-      { x: p.x, y: mid.y },
-      { x: t.x, y: mid.y },
+      { x: k.x, y: mid.y },
+      { x: s.x, y: mid.y },
     ],
   ]
-  for (const x of [p.x - DETOUR, p.x + DETOUR, t.x - DETOUR, t.x + DETOUR])
-    tries.push([
-      { x, y: p.y },
-      { x, y: t.y },
+  const detours: Point[][] = []
+  for (const x of [k.x - DETOUR, k.x + DETOUR, s.x - DETOUR, s.x + DETOUR])
+    detours.push([
+      { x, y: k.y },
+      { x, y: s.y },
     ])
-  for (const y of [p.y - DETOUR, p.y + DETOUR, t.y - DETOUR, t.y + DETOUR])
-    tries.push([
-      { x: p.x, y },
-      { x: t.x, y },
+  for (const y of [k.y - DETOUR, k.y + DETOUR, s.y - DETOUR, s.y + DETOUR])
+    detours.push([
+      { x: k.x, y },
+      { x: s.x, y },
     ])
-  let best: Point[] | undefined
-  for (const between of tries) {
-    const whole = [...kept, ...between, t, end]
-    if (!squareBends(whole, arrive, before)) continue
-    if (!best || lengthOf(whole) < lengthOf(best)) best = whole
+  for (const group of [tries, detours]) {
+    let best: Point[] | undefined
+    for (const between of group) {
+      const whole = [...kept, ...between, s, end]
+      if (!squareBends(whole, arrive, before)) continue
+      if (!best || lengthOf(whole) < lengthOf(best)) best = whole
+    }
+    if (best) return best
   }
-  return best ?? [...kept, t, end]
+  return [...kept, s, end]
+}
+
+/** The side of the box that faces a point: left or right when the point lies more to the side, else top or bottom. */
+function facing(r: Rect, p: Point): Side {
+  const dx = (p.x - (r.x + r.width / 2)) / Math.max(1, r.width)
+  const dy = (p.y - (r.y + r.height / 2)) / Math.max(1, r.height)
+  if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 'left' : 'right'
+  return dy < 0 ? 'top' : 'bottom'
+}
+
+/** A point on a side of a box, as near `at` as the corners allow. */
+function onSide(r: Rect, side: Side, at: Point): Point {
+  const inset = Math.min(16, r.width / 2, r.height / 2)
+  const x = clamp(at.x, r.x + inset, r.x + r.width - inset)
+  const y = clamp(at.y, r.y + inset, r.y + r.height - inset)
+  if (side === 'left') return { x: r.x, y }
+  if (side === 'right') return { x: r.x + r.width, y }
+  if (side === 'top') return { x, y: r.y }
+  return { x, y: r.y + r.height }
 }
 
 /**
- * The corners of a line, from `a` to `b`, with the end `which` moved from the box `was` to the box `now`. The line meets
- * the same side of the box as before.
+ * The corners of a line, from `a` to `b`, with the end `which` moved from the box `was` to the box `now`. The line keeps its
+ * route only from the end that stays to its first corner. It leaves the moved box from the side that faces that corner,
+ * at the place it had when that is still the side it met, and else as near the corner as the side allows.
  */
 export function bendCorners(corners: readonly Point[], which: 'a' | 'b', was: Rect, now: Rect, stub: number): Point[] {
   const list = which === 'b' ? [...corners] : [...corners].reverse()
   const old = list[list.length - 1] as Point
-  const side = sideNear(was, old)
-  const joined = joinTo(list, side, meetingOn(side, was, now, old), stub)
+  const first = list[0] as Point
+  const second = list[1] as Point
+  // The first corner, or the end that stays when the line was one straight run.
+  const kept = list.length >= 3 ? [first, second] : [first]
+  const k = kept[kept.length - 1] as Point
+  const lead = direction(first, second)
+  const side = facing(now, k)
+  const end = side === sideNear(was, old) ? meetingOn(side, was, now, old) : onSide(now, side, k)
+  const joined = joinTo(kept, lead, side, end, stub)
   return which === 'b' ? joined : joined.reverse()
 }
 
