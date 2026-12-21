@@ -10,7 +10,7 @@ import { CameraSlotContext } from '../canvas/cameraContext'
 import { useCommands } from '../commands/context'
 import { previewFeedback } from '../feedback/build'
 import type { Layer } from '../layer/model'
-import { roundCounts } from '../layer/round'
+import { plural, roundCounts } from '../layer/round'
 import { StatusKey } from '../status/StatusKey'
 import { StartHere } from '../overview/StartHere'
 import { Group, Heading } from './bits'
@@ -24,8 +24,6 @@ import styles from './view.module.css'
 
 /** How many of the user's own unsent items show before "Show all". */
 const UNSENT_SHOWN = 3
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** A row of two lines: what waits, and then who it waits on. */
 function WaitingRow({

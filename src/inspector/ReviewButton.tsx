@@ -8,7 +8,7 @@ import { anythingToReview, roundCounts, roundLine } from '../layer/round'
 
 /**
  * The way into Review, from the bar. It shows when something is in Review, and a press shows Review or goes back to the
- * details. A draft waits in Review too, but it asks for no decision, so the number does not count it. The number is the one of the round, and its words are in the name of the button.
+ * details. A draft waits in Review too, but it asks for no decision, so the number does not count it.
  */
 export function ReviewButton() {
   const ui = useUiApi()
@@ -16,7 +16,7 @@ export function ReviewButton() {
   // The words and not the layer, so a card that moves does not draw the bar again.
   const line = useAppStore((s) => roundLine(roundCounts(s.board, s.layer, s.changes)))
   const total = useAppStore((s) => roundCounts(s.board, s.layer, s.changes).total)
-  const anything = useAppStore((s) => anythingToReview(roundCounts(s.board, s.layer, s.changes)))
+  const anything = useAppStore((s) => anythingToReview(s.board, s.layer, s.changes))
   const { drafts } = useDrafts()
   if (!anything && drafts.length === 0) return null
   const showing = tab === 'review'

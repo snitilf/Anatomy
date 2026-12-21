@@ -243,28 +243,19 @@ function edit(state: AppState, action: LayerAction): AppState {
   return withValidSelection({ ...state, layer: next, history: remember(state.history, layer) })
 }
 
-/**
- * The changes follow the layer: when the board the user last approved differs from before, as after an undo, a redo or the
- * work of another window, the changes are measured from it again.
- */
+/** When the board the user last approved differs from before (an undo, a redo, another window), the changes are measured from it again. */
 function followReviewed(state: AppState, before: Layer | undefined): AppState {
   const { board, layer } = state
   const reviewed = layer?.reviewed
   if (!board || !reviewed || reviewed.id !== board.id) return state
-  const was = before?.reviewed
-  if (was === reviewed || (was?.id === reviewed.id && was.revision === reviewed.revision)) return state
+  if (before?.reviewed?.id === reviewed.id && before.reviewed.revision === reviewed.revision) return state
   const { changes: _c, previousBoard: _p, ...rest } = state
   const diff = diffBoards(reviewed, board)
   return hasChanges(diff) ? { ...rest, changes: diff, previousBoard: reviewed } : rest
 }
 
 /** Not a step of undo: the user's own steps stay, and each keeps what the other window wrote. */
-function takeMerged(state: AppState, action: Extract<Action, { type: 'layerMerged' }>): AppState {
-  const next = mergeIn(state, action)
-  return next === state ? state : followReviewed(next, state.layer)
-}
-
-function mergeIn(state: AppState, { base, theirs, merge }: Extract<Action, { type: 'layerMerged' }>): AppState {
+function takeMerged(state: AppState, { base, theirs, merge }: Extract<Action, { type: 'layerMerged' }>): AppState {
   const { layer } = state
   if (layer?.boardId !== theirs.boardId) return state
   // With no change since the save started, the layer is what the save wrote.
@@ -290,7 +281,7 @@ function takeRestored(state: AppState, { base, copy, merge, now }: Extract<Actio
   if (!board || copy.boardId !== board.id) return state
   const opened = reducer(initialState, { type: 'boardOpened', board, layer: copy, warnings: [], now })
   if (!opened.layer) return state
-  const next = takeMerged(state, { type: 'layerMerged', base, theirs: opened.layer, merge })
+  const next = followReviewed(takeMerged(state, { type: 'layerMerged', base, theirs: opened.layer, merge }), state.layer)
   // The revision the reader last reviewed came with the copy, so the changes since it show now, as they would on an open.
   const reviewed = opened.layer.reviewed
   if (next === state || !reviewed || !next.layer?.reviewed || share(reviewed, next.layer.reviewed) !== reviewed) return next
@@ -382,7 +373,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, warnings: [...others, shown] }
     }
     case 'layerMerged':
-      return takeMerged(state, action)
+      return followReviewed(takeMerged(state, action), state.layer)
     case 'copyRestored':
       return takeRestored(state, action)
     case 'presentKept':

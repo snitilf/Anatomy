@@ -17,16 +17,8 @@ export function pendingAnswers(layer: Layer): UserItem[] {
   return userItemsOf(layer).filter((e) => layer.answers.some((a) => a.id === e.item.id) && !kept.has(e.item.id))
 }
 
-/** What the Review tab lists, each item in one group. */
-export interface ReviewGroups {
-  /** The items whose answers wait for a decision. An outdated or removed target shows inside the item, not in a group of its own. */
-  pending: UserItem[]
-  outdated: Note[]
-  needsRelinking: Note[]
-}
-
 /** The groups of the Review tab. An item whose answer waits is listed only under Answers, so it is counted and decided once. */
-export function reviewGroups(board: Board, layer: Layer): ReviewGroups {
+export function reviewGroups(board: Board, layer: Layer): { pending: UserItem[]; outdated: Note[]; needsRelinking: Note[] } {
   const pending = pendingAnswers(layer)
   const waiting = new Set(pending.map((e) => e.item.id))
   const { outdated, needsRelinking } = summarizeLayer(board, layer)
@@ -34,29 +26,19 @@ export function reviewGroups(board: Board, layer: Layer): ReviewGroups {
   return { pending, outdated: own(outdated), needsRelinking: own(needsRelinking) }
 }
 
-export function hasChanges(changes: BoardDiff | undefined): changes is BoardDiff {
-  return changes !== undefined && changeCount(changes) > 0
-}
+const changeCount = (d: BoardDiff): number =>
+  (d.boardChanged ? 1 : 0) + [d.added, d.removed, d.changed].reduce((n, c) => n + c.components.length + c.relationships.length, 0)
 
-function changeCount(d: BoardDiff): number {
-  return (d.boardChanged ? 1 : 0) + [d.added, d.removed, d.changed].reduce((n, c) => n + c.components.length + c.relationships.length, 0)
-}
+export const hasChanges = (changes: BoardDiff | undefined): changes is BoardDiff => changes !== undefined && changeCount(changes) > 0
 
-/** The counts of one round of review. Every place that counts shows these numbers and nothing else. */
-export interface RoundCounts {
-  /** Answers that wait for the user: pending (answered, not kept) plus this round's adopted answers until the round is approved. */
-  answers: number
-  /** Parts, connections and board words changed since the last approve (changeCount of the diff). */
-  changes: number
-  /** The user's notes to check: needs relinking plus possibly outdated. */
-  notes: number
-  /** Archived items, restorable. Not counted in total. */
-  archive: number
-  /** answers + changes + notes: the one number of the round. */
-  total: number
-}
+/**
+ * The counts of one round of review. Every place that counts shows these numbers and nothing else.
+ * `answers` waiting (pending, plus this round's adopted ones until it is approved), `changes` since the last approve, and `notes` to check
+ * make `total`. `archive` (restorable, without this round's adopted ones) is not in it.
+ */
+export type RoundCounts = Record<'answers' | 'changes' | 'notes' | 'archive' | 'total', number>
 
-/** Whether the round of the open board is approved: the layer holds the open board as the one the user last approved. */
+/** Whether the layer holds the open board as the one the user last approved. */
 export function roundApproved(board: Board | undefined, layer: Layer | undefined): boolean {
   const reviewed = layer?.reviewed
   return board !== undefined && reviewed !== undefined && reviewed.id === board.id && reviewed.revision === board.revision
@@ -72,12 +54,12 @@ export function roundCounts(board: Board | undefined, layer: Layer | undefined, 
   return { answers, changes: changed, notes, archive: layer.archive.length - adopted, total: answers + changed + notes }
 }
 
-/** Whether Review has anything to show: the round, or archived items that can be restored. */
-export const anythingToReview = (c: RoundCounts): boolean => c.total > 0 || c.archive > 0
+/** Whether Review lists anything: the round, an adopted answer, or an archived item. */
+export const anythingToReview = (board: Board | undefined, layer: Layer | undefined, changes: BoardDiff | undefined): boolean =>
+  roundCounts(board, layer, changes).total > 0 || (layer?.archive.length ?? 0) > 0
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** What the toast of an approve says. */
 export function approvedMessage(changes: BoardDiff | undefined): string {
   return hasChanges(changes) ? `${plural(changeCount(changes), 'change', 'changes')} approved` : 'Approved'
 }

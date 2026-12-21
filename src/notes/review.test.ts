@@ -4,7 +4,7 @@ import { addNote } from '../layer/edits'
 import { emptyLayer, layerSchema, type Layer, type Response } from '../layer/model'
 import { anatomyBoard } from '../layer/testBoards'
 import { diffBoards } from '../layer/diff'
-import { adoptedNow, pendingAnswers, reviewGroups, roundCounts, roundLine } from '../layer/round'
+import { adoptedNow, anythingToReview, pendingAnswers, reviewGroups, roundCounts, roundLine } from '../layer/round'
 import { stepAnswer } from './review'
 
 const t0 = new Date('2026-01-01T00:00:00.000Z')
@@ -217,6 +217,15 @@ describe('the count of one round', () => {
     const approved = roundCounts(board, { ...layer, reviewed: board }, undefined)
     expect(approved).toMatchObject({ answers: 0, archive: 0, total: 0 })
     expect(adoptedNow(board, layer)).toHaveLength(2)
+  })
+
+  it('keeps Review reachable when adopted answers are all there is and the round is approved at open', () => {
+    const { board, layer } = adopted(anatomyBoard(), 3)
+    const counts = roundCounts(board, { ...layer, reviewed: board }, undefined)
+    expect(counts).toMatchObject({ total: 0, archive: 0 })
+    expect(roundLine(counts)).toBeUndefined()
+    expect(anythingToReview(board, { ...layer, reviewed: board }, undefined)).toBe(true)
+    expect(anythingToReview(board, emptyLayer(board.id), undefined)).toBe(false)
   })
 
   it('counts a round once: an adopted answer that changed a part is one answer and its changes', () => {

@@ -47,7 +47,7 @@ import { frameBundle } from '../canvas/bundleFrame'
 import { showView } from '../app/viewActions'
 import { revealRow, showOverviewTab, showPair } from '../overview/memory'
 import { draftScope, readDrafts } from '../app/drafts'
-import { anythingToReview, approvedMessage, hasChanges, pendingAnswers, roundCounts } from '../layer/round'
+import { anythingToReview, hasChanges, pendingAnswers } from '../layer/round'
 import { stepAnswer } from '../notes/review'
 import { laidOutApart, tidyLayout } from '../layer/places'
 import { stepBack, stepForward } from '../app/history'
@@ -55,7 +55,7 @@ import { toast } from 'sonner'
 import { canRetrySave, storageProblem } from '../app/workspaceContext'
 import { currentTrail, rememberStep, walkStep, type Walk } from './walk'
 import { type Deleted, deletedMessage } from '../notes/deletedName'
-import { deletedToast } from '../notes/undoToast'
+import { approveRound, deletedToast } from '../notes/undoToast'
 import { enterDrawer, leaveDrawer } from '../app/drawerFocus'
 import { dockedOpen, sidebarShown } from '../app/ui'
 import { onMid } from '../app/useMid'
@@ -293,10 +293,7 @@ export const COMMANDS: readonly Command[] = [
     icon: CheckCheck,
     keywords: ['revision', 'changes', 'markers', 'seen', 'mark'],
     visible: (c) => hasChanges(c.state.changes),
-    run: (c) => {
-      c.dispatch({ type: 'roundApproved' })
-      deletedToast(approvedMessage(c.state.changes), c.dispatch, c.store)
-    },
+    run: (c) => c.store && approveRound(c.dispatch, c.store),
   },
   {
     id: 'copy.prompt',
@@ -444,7 +441,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Go to Review',
     icon: Inbox,
     visible: (c) =>
-      anythingToReview(roundCounts(c.state.board, c.state.layer, c.state.changes)) ||
+      anythingToReview(c.state.board, c.state.layer, c.state.changes) ||
       (c.state.board !== undefined && readDrafts(draftScope(c.state.place, c.state.board.id)).length > 0),
     run: (c) => {
       showView(c.uiApi, c.state.board?.id, 'map')

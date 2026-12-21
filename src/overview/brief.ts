@@ -7,9 +7,9 @@ import { shortDate } from '../inspector/names'
 import type { YoursRow as SidebarYoursRow } from '../inspector/yoursRows'
 import type { BoardDiff } from '../layer/diff'
 import type { Layer } from '../layer/model'
-import { hasChanges, reviewGroups, roundCounts } from '../layer/round'
+import { anythingToReview, hasChanges, plural, reviewGroups, roundCounts } from '../layer/round'
 import { STATE_WORD, type ItemState } from '../status/state'
-import { firstSentence, partGroups, plural, startEntries, type PartGroup, type StartEntry } from './model'
+import { firstSentence, partGroups, startEntries, type PartGroup, type StartEntry } from './model'
 export { firstSentence, startEntries, type StartEntry }
 import type { OverviewTab } from './memory'
 import {
@@ -190,18 +190,13 @@ export interface BriefInput {
 
 export function needsOf(board: Board, layer: Layer, changes: BoardDiff | undefined): Needs {
   const round = roundCounts(board, layer, changes)
-  const groups = reviewGroups(board, layer)
-  const counts = { answers: round.answers, relinking: groups.needsRelinking.length, outdated: groups.outdated.length, total: round.total + round.archive }
+  const { needsRelinking, outdated } = reviewGroups(board, layer)
+  const relinking = needsRelinking.length
   const lines: NeedLine[] = []
-  if (counts.answers > 0) lines.push({ key: 'answers', state: 'answered', text: `${plural(counts.answers, 'answer', 'answers')} to read`, group: 'Answers' })
-  if (counts.relinking > 0)
-    lines.push({
-      key: 'relinking',
-      state: 'relinking',
-      text: `${counts.relinking} ${counts.relinking === 1 ? 'needs' : 'need'} relinking`,
-      group: 'Needs relinking',
-    })
-  if (counts.outdated > 0) lines.push({ key: 'outdated', state: 'outdated', text: `${counts.outdated} possibly outdated`, group: 'Possibly outdated' })
+  if (round.answers > 0) lines.push({ key: 'answers', state: 'answered', text: `${plural(round.answers, 'answer', 'answers')} to read`, group: 'Answers' })
+  if (relinking > 0)
+    lines.push({ key: 'relinking', state: 'relinking', text: `${relinking} ${relinking === 1 ? 'needs' : 'need'} relinking`, group: 'Needs relinking' })
+  if (outdated.length > 0) lines.push({ key: 'outdated', state: 'outdated', text: `${outdated.length} possibly outdated`, group: 'Possibly outdated' })
   const reviewing = hasChanges(changes)
   const diff = changeCounts(changes)
   const undecided =
@@ -213,7 +208,7 @@ export function needsOf(board: Board, layer: Layer, changes: BoardDiff | undefin
     undecided,
     changed: reviewing ? diff.parts + diff.connections : 0,
     reviewGroup: sentence ? `Changed in revision ${board.revision}` : lines[0]?.group,
-    review: counts.total > 0,
+    review: anythingToReview(board, layer, changes),
   }
 }
 

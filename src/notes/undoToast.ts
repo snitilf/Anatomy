@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import type { AppStore, Dispatch } from '../app/store'
+import { approvedMessage, roundApproved } from '../layer/round'
 
 /**
  * An action happens at once, such as a delete or an approve. The toast offers the way back. With the store, it closes once history moves on, so its Undo
@@ -29,4 +30,13 @@ export function deletedToast(message: string, dispatch: Dispatch, store?: AppSto
         unsubscribe()
       }
     })
+}
+
+/** Approves the round of the open board, with the toast that undoes it. A second approve of the same round does nothing. */
+export function approveRound(dispatch: Dispatch, store: AppStore) {
+  const { board, layer, changes } = store.getState()
+  if (!board || roundApproved(board, layer)) return
+  const message = approvedMessage(changes)
+  dispatch({ type: 'roundApproved' })
+  deletedToast(message, dispatch, store)
 }
