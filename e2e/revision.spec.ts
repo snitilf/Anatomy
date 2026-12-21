@@ -95,9 +95,9 @@ const places = (page: Page) =>
     ),
   )
 
-async function openRevision(page: Page, path: string, revision: number) {
+async function openRevision(page: Page, path: string) {
   await writeStandInFile(page, 'board.json', await readFile(path, 'utf8'))
-  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${revision}:`)
+  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(/\d+ (answers?|changes?)/)
 }
 
 async function command(page: Page, name: string) {
@@ -118,7 +118,7 @@ for (const file of BOARDS) {
     await openStandInFolder(page, file)
     const before = await places(page)
     const { path, board, removed, line, summarized } = await revise(file, testInfo)
-    await openRevision(page, path, board.revision + 1)
+    await openRevision(page, path)
     const revision = board.revision + 1
 
     // No card that survives moves on the board.
@@ -160,8 +160,8 @@ for (const file of BOARDS) {
     expect(look.opacity).toBeLessThan(0.7)
     expect(look.at).toBe(`translate(${before[removed.id]!.x}px, ${before[removed.id]!.y}px)`)
 
-    // Mark changes seen clears every marker and the ghost, and moves nothing.
-    await command(page, 'Mark changes seen')
+    // Approve changes clears every marker and the ghost, and moves nothing.
+    await command(page, 'Approve changes')
     await expect(page.locator('[data-revision], [data-edge-revision]')).toHaveCount(0)
     await expect(ghost).toHaveCount(0)
     await expect(added).not.toHaveAttribute('aria-description', /^New in revision/)
@@ -172,8 +172,8 @@ for (const file of BOARDS) {
 test('Tidy layout lays the board out again from the keyboard, and undo puts every card back', async ({ page }, testInfo) => {
   const file = BOARDS[2]!
   await openStandInFolder(page, file)
-  const { path, board } = await revise(file, testInfo, 3)
-  await openRevision(page, path, board.revision + 1)
+  const { path } = await revise(file, testInfo, 3)
+  await openRevision(page, path)
   const kept = await places(page)
   await command(page, 'Tidy layout')
   await expect(page.getByText('Layout tidied')).toBeVisible()
@@ -221,7 +221,7 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
   await expect(part(page, 'Stop check')).toBeVisible()
   // The banner and the toast say different things in different places: one toast, and the two never overlap.
   const banner = page.getByRole('status', { name: 'Revision update' })
-  await expect(banner).toContainText('Revision 2: 1 new part, 1 new connection.')
+  await expect(banner).toContainText('2 changes')
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(1)
   const [a, b] = await Promise.all([banner.boundingBox(), toast.boundingBox()])
   expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y)
@@ -238,7 +238,7 @@ test('a new part with no room in its group tidies the layout, says so, and Undo 
 test('a circle on a card stays on it through a new revision and Tidy layout', async ({ page }, testInfo) => {
   const file = BOARDS[0]!
   await openStandInFolder(page, file)
-  const { path, board, removed } = await revise(file, testInfo)
+  const { path, removed } = await revise(file, testInfo)
   const target = (await page.evaluate(
     (skip) =>
       [...document.querySelectorAll<HTMLElement>('.react-flow__node-card')]
@@ -269,7 +269,7 @@ test('a circle on a card stays on it through a new revision and Tidy layout', as
     const now = await offset()
     return Math.max(Math.abs(now.x - on.x), Math.abs(now.y - on.y))
   }
-  await openRevision(page, path, board.revision + 1)
+  await openRevision(page, path)
   await expect.poll(moved).toBeLessThan(1)
   await command(page, 'Tidy layout')
   await expect(page.getByText('Layout tidied')).toBeVisible()

@@ -1,10 +1,10 @@
 import { clsx } from 'clsx'
 import { ArrowRight } from 'lucide-react'
-import { useId, useRef } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import rowsCss from '../app/rows.module.css'
-import type { Action } from '../app/state'
+import type { Action, Selection } from '../app/state'
 import { useEditing } from '../app/drafts'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
 import { useUiApi } from '../app/ui'
@@ -13,77 +13,43 @@ import { frontReviewCard, reviewRow } from '../commands/list'
 import type { Board } from '../board/schema'
 import type { BoardDiff } from '../layer/diff'
 import { type ArchiveEntry, type UserItem, type Layer, type Note } from '../layer/model'
-import { revisionSummary, summaryLine } from '../layer/revisionSummary'
 import { noteStatus } from '../layer/status'
-import { adoptedNow, hasChanges, pendingAnswers, reviewCounts, reviewGroups, sameSelection, selectionOf } from '../notes/review'
-import { deletedToast } from '../notes/undoToast'
+import { adoptedNow, hasChanges, pendingAnswers, roundApproved, roundCounts, roundLine, reviewGroups } from '../layer/round'
+import { sameSelection, selectionOf } from '../notes/review'
+import { approveRound, deletedToast } from '../notes/undoToast'
 import { answerFor } from './answers'
 import { Group, Heading, SubHead } from './bits'
 import { useDrafts } from '../app/drafts'
 import { Drafts } from './Drafts'
-import { markTitle } from '../layer/markWords'
-import { AgentAnswer, NoteBlock, NoteEditor, StatusLine } from './notes'
+import { MARK_WORDS } from '../layer/markWords'
+import { targetName } from '../notes/targets'
+import { AgentAnswer, NoteBlock, NoteEditor, StatusLine, YouLine } from './notes'
 import notes from './notes.module.css'
 import { usePanel } from './panelContext'
 import { spotOf, spotProps } from './spotlight'
 import styles from './view.module.css'
 import { useGoToStep } from './walkthroughStep'
 
-/** The words of the user's item. */
-function itemWords(entry: UserItem): string {
-  switch (entry.type) {
-    case 'note':
-      return entry.item.text
-    case 'mark':
-      return markTitle(entry.item)
-  }
+function aboutName(board: Board, entry: UserItem): string {
+  return entry.type === 'note' ? targetName(board, entry.item.target) : MARK_WORDS[entry.item.kind]
 }
 
-/**
- * The user's words, as the first line of a card: the word "You" in the first column and the words after it, to the right
- * edge, and a press shows the item on the map. The word tells the user's words from the agent's answer without color
- * (see docs/adr/0007-design-tokens-and-no-color-only-meaning.md).
- */
-function ItemRow({
-  entry,
-  live = true,
-  reviewId,
-  titleId,
-  wrap = reviewId !== undefined,
-}: {
-  entry: UserItem
-  live?: boolean
-  reviewId?: string
-  titleId?: string
-  /** The whole of the words shows, over as many lines as it takes, not one line ending in an ellipsis. */
-  wrap?: boolean
-}) {
-  const { choose } = usePanel()
-  const goToStep = useGoToStep()
-  const step = entry.type === 'note' && entry.item.target.type === 'step' ? entry.item.target : undefined
-  const content = (
-    <>
-      <span className={notes.who} data-from="you">
-        You<span className="sr-only">{entry.type === 'note' && entry.item.kind === 'question' ? ', question:' : ':'} </span>
-      </span>
-      <span className={styles.rowMain}>
-        {/* A card that waits for a decision shows the whole of what the user wrote. */}
-        <span id={titleId} className={clsx(styles.rowTitle, wrap && styles.wraps)}>
-          {itemWords(entry)}
-        </span>
-      </span>
-    </>
-  )
-  if (!live) return <p className={clsx(rowsCss.row, notes.feedRow, styles.staticRow)}>{content}</p>
+/** The start of a thread: the name of what the item is about, and a press shows the item on the map. */
+function ThreadHead({ board, entry, onShow }: { board: Board; entry: UserItem; onShow?: () => void }) {
+  const previous = useAppStore((s) => s.previousBoard)
+  // A part that left the board is named as it was.
+  const gone = entry.type === 'note' && noteStatus(board, entry.item) === 'needs-relinking'
+  const name = <span className={clsx(styles.rowTitle, styles.wraps, notes.aboutName)}>{aboutName(gone ? (previous ?? board) : board, entry)}</span>
+  if (!onShow) return <p className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow, styles.staticRow)}>{name}</p>
   return (
     <button
       type="button"
-      className={clsx(rowsCss.row, notes.feedRow)}
-      data-review-item={reviewId}
-      onClick={() => (step ? goToStep(step, choose) : choose(selectionOf(entry)))}
+      className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow)}
+      data-review-item={entry.item.id}
+      onClick={onShow}
       {...spotProps(spotOf(selectionOf(entry)))}
     >
-      {content}
+      {name}
     </button>
   )
 }
@@ -98,7 +64,8 @@ function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry
   const item = { type: entry.type, item: entry.item } as UserItem
   return (
     <li className={notes.feedItem}>
-      <ItemRow entry={item} live={false} />
+      <ThreadHead board={board} entry={item} />
+      <YouLine entry={item} />
       <AgentAnswer board={board} answer={entry.response} />
       <div className={notes.feedActions}>
         <button type="button" className={textAction} onClick={() => dispatch({ type: 'archiveRestored', id: entry.item.id })}>
@@ -156,6 +123,7 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
   const { choose } = usePanel()
   const goToStep = useGoToStep()
   const titleId = useId()
+  const show = () => (entry.type === 'note' && entry.item.target.type === 'step' ? goToStep(entry.item.target, choose) : choose(selectionOf(entry)))
   const keepRef = useRef<HTMLButtonElement>(null)
   const { editing, asked, setEditing } = useEditing(entry.item.id)
   const answer = answerFor(layer, entry.item.id)
@@ -221,14 +189,23 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
 
   return (
     <li className={notes.feedItem}>
+      <ThreadHead board={board} entry={entry} onShow={show} />
       {editingNote ? (
         <NoteEditor note={entry.item} focus={asked} onClose={closeEditor} />
       ) : (
-        <ItemRow entry={entry} reviewId={entry.item.id} titleId={titleId} />
+        <YouLine
+          entry={entry}
+          id={titleId}
+          whole
+          // A press on the words shows the item as a press on the name does, unless it is on a button or ends a selection.
+          onClick={(e) => !(e.target as Element).closest('button') && window.getSelection()?.isCollapsed !== false && show()}
+          {...spotProps(spotOf(selectionOf(entry)))}
+        />
       )}
       <AgentAnswer board={board} answer={answer} />
       <TargetState board={board} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
       <div className={notes.feedActions}>
+        {answer.status === 'answered' && <span className={notes.yourTurn}>Your turn</span>}
         <button
           type="button"
           ref={keepRef}
@@ -259,7 +236,7 @@ function Answers({ board, layer }: { board: Board; layer: Layer }) {
   const adopted = adoptedNow(board, layer)
   if (pending.length + adopted.length === 0) return null
   return (
-    <Group name="answers" title="Answers" count={pending.length + adopted.length}>
+    <Group name="answers" title="Answers">
       <ul className={notes.feed}>
         {pending.map((entry) => (
           <PendingItem key={entry.item.id} board={board} layer={layer} entry={entry} />
@@ -288,13 +265,25 @@ function Archive({ board, layer }: { board: Board; layer: Layer }) {
   )
 }
 
-function NeedsRelinking({ board, needsRelinking }: { board: Board; needsRelinking: Note[] }) {
-  if (needsRelinking.length === 0) return null
+function NoteGroup({
+  board,
+  name,
+  title,
+  list,
+  showTarget = false,
+}: {
+  board: Board
+  name: string
+  title: string
+  list: Note[]
+  showTarget?: boolean | undefined
+}) {
+  if (list.length === 0) return null
   return (
-    <Group name="relinking" title="Needs relinking" count={needsRelinking.length}>
+    <Group name={name} title={title} count={list.length}>
       <ul className={notes.list}>
-        {needsRelinking.map((note) => (
-          <NoteBlock key={note.id} note={note} board={board} />
+        {list.map((note) => (
+          <NoteBlock key={note.id} note={note} board={board} showTarget={showTarget} />
         ))}
       </ul>
     </Group>
@@ -309,6 +298,17 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
     const r = b.relationships.find((x) => x.id === id)
     return r ? `${r.label}: ${names(b, r.from)} to ${names(b, r.to)}` : id
   }
+  const row = (key: string, gone: string | false, selection: Selection, inner: ReactNode) => (
+    <li key={key}>
+      {gone === false ? (
+        <button type="button" className={rowsCss.row} onClick={() => choose(selection)} {...spotProps(spotOf(selection))}>
+          {inner}
+        </button>
+      ) : (
+        <span className={clsx(rowsCss.row, styles.staticRow, styles.gone)}>{gone}</span>
+      )}
+    </li>
+  )
   const groups = [
     { title: 'Added', parts: changes.added.components, lines: changes.added.relationships, removed: false },
     { title: 'Changed', parts: changes.changed.components, lines: changes.changed.relationships, removed: false },
@@ -323,49 +323,36 @@ function Changes({ board, previous, changes }: { board: Board; previous: Board |
             <SubHead count={g.parts.length + g.lines.length}>{g.title}</SubHead>
             {/* A list with no markers loses its list role in some browsers; the role keeps the number of entries read. */}
             <ul className={styles.rows} role="list">
-              {g.parts.map((id) => (
-                <li key={`c-${id}`}>
-                  {g.removed ? (
-                    <span className={clsx(rowsCss.row, styles.staticRow, styles.gone)}>{names(was, id)}</span>
-                  ) : (
-                    <button type="button" className={rowsCss.row} onClick={() => choose({ type: 'component', id })} {...spotProps({ parts: [id] })}>
-                      <span className={styles.rowTitle}>{names(board, id)}</span>
-                    </button>
-                  )}
-                </li>
-              ))}
+              {g.parts.map((id) =>
+                row(`c-${id}`, g.removed && names(was, id), { type: 'component', id }, <span className={styles.rowTitle}>{names(board, id)}</span>),
+              )}
               {g.lines.map((id) => {
                 const before = was.relationships.find((r) => r.id === id)
                 const after = board.relationships.find((r) => r.id === id)
                 const moved = before && after && (before.from !== after.from || before.to !== after.to)
-                return (
-                  <li key={`r-${id}`}>
-                    {g.removed ? (
-                      <span className={clsx(rowsCss.row, styles.staticRow, styles.gone)}>{line(was, id)}</span>
+                return row(
+                  `r-${id}`,
+                  g.removed && line(was, id),
+                  { type: 'relationship', id },
+                  <span className={styles.rowMain}>
+                    <span className={styles.rowTitle}>{after?.label ?? id}</span>
+                    {moved && before && after ? (
+                      <span className={clsx(styles.rowMeta, styles.wraps)}>
+                        <s>
+                          {names(was, before.from)} to {names(was, before.to)}
+                        </s>
+                        <ArrowRight className={styles.inlineArrow} size={12} strokeWidth={1.5} aria-hidden="true" />
+                        <span className="sr-only"> now </span>
+                        {names(board, after.from)} to {names(board, after.to)}
+                      </span>
                     ) : (
-                      <button type="button" className={rowsCss.row} onClick={() => choose({ type: 'relationship', id })} {...spotProps({ edges: [id] })}>
-                        <span className={styles.rowMain}>
-                          <span className={styles.rowTitle}>{after?.label ?? id}</span>
-                          {moved && before && after ? (
-                            <span className={clsx(styles.rowMeta, styles.wraps)}>
-                              <s>
-                                {names(was, before.from)} to {names(was, before.to)}
-                              </s>
-                              <ArrowRight className={styles.inlineArrow} size={12} strokeWidth={1.5} aria-hidden="true" />
-                              <span className="sr-only"> now </span>
-                              {names(board, after.from)} to {names(board, after.to)}
-                            </span>
-                          ) : (
-                            after && (
-                              <span className={styles.rowMeta}>
-                                {names(board, after.from)} to {names(board, after.to)}
-                              </span>
-                            )
-                          )}
+                      after && (
+                        <span className={styles.rowMeta}>
+                          {names(board, after.from)} to {names(board, after.to)}
                         </span>
-                      </button>
+                      )
                     )}
-                  </li>
+                  </span>,
                 )
               })}
             </ul>
@@ -382,50 +369,52 @@ export function Review() {
     useShallow((s) => ({ board: s.board, layer: s.layer, previous: s.previousBoard, changes: s.changes })),
   )
   const { drafts } = useDrafts()
+  const ui = useUiApi()
   if (!board || !layer) return null
   const { outdated, needsRelinking } = reviewGroups(board, layer)
-  // The same sentence as the banner. Once the changes are marked seen, only the answers are left to count.
-  const line = summaryLine(revisionSummary(hasChanges(changes) ? previous : undefined, board, layer.sent)) ?? `Revision ${board.revision} is open.`
-  const empty = reviewCounts(board, layer, changes).total === 0 && drafts.length === 0
+  const line = roundLine(roundCounts(board, layer, changes))
+  const empty = line === undefined && drafts.length === 0
   return (
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading>Review</Heading>
-        <p className={styles.summary}>{empty ? 'Nothing left to review.' : line}</p>
+        {line !== undefined && <p className={styles.summary}>{line}</p>}
+        {empty && (
+          <p className={styles.summary}>
+            Nothing left to review.{' '}
+            <button type="button" className={clsx(buttons.button, buttons.link, buttons.small)} onClick={() => ui.setTab('details')}>
+              Back to the map
+            </button>
+          </p>
+        )}
       </div>
       <Drafts board={board} layer={layer} />
       <Answers board={board} layer={layer} />
-      <NeedsRelinking board={board} needsRelinking={needsRelinking} />
-      {outdated.length > 0 && (
-        <Group name="outdated" title="Possibly outdated" count={outdated.length}>
-          <ul className={notes.list}>
-            {outdated.map((note) => (
-              <NoteBlock key={note.id} note={note} board={board} showTarget />
-            ))}
-          </ul>
-        </Group>
-      )}
+      <NoteGroup board={board} name="relinking" title="Needs relinking" list={needsRelinking} />
+      <NoteGroup board={board} name="outdated" title="Possibly outdated" list={outdated} showTarget />
       {hasChanges(changes) && <Changes board={board} previous={previous} changes={changes} />}
       <Archive board={board} layer={layer} />
     </div>
   )
 }
 
-/** The pinned end of the review: how many items need a decision, and the one action that marks the changes as seen. */
+/** The pinned end of the review: one press approves the round, as one step of undo that the toast offers back. */
 export function ReviewFooter() {
   const dispatch = useAppDispatch()
+  const store = useAppStoreApi()
+  const { headingRef } = usePanel()
   const { board, layer, changes } = useAppStore(useShallow((s) => ({ board: s.board, layer: s.layer, changes: s.changes })))
-  if (!hasChanges(changes)) return null
-  const { decisions } = reviewCounts(board, layer, changes)
+  if (!board || !layer || roundApproved(board, layer)) return null
+  const changed = roundCounts(board, layer, changes).changes
+  if (changed === 0 && adoptedNow(board, layer).length === 0) return null
+  const approve = () => {
+    headingRef.current?.focus()
+    approveRound(dispatch, store)
+  }
   return (
     <div className={notes.footer}>
-      {decisions > 0 && <span className={notes.footerText}>{decisions} to review</span>}
-      <button
-        type="button"
-        className={clsx(buttons.button, buttons.primary, buttons.small, notes.footerAction)}
-        onClick={() => dispatch({ type: 'changesDismissed' })}
-      >
-        Mark changes seen
+      <button type="button" className={clsx(buttons.button, buttons.primary, notes.footerAction)} onClick={approve}>
+        {changed > 0 ? `Approve ${changed} ${changed === 1 ? 'change' : 'changes'}` : 'Approve'}
       </button>
     </div>
   )

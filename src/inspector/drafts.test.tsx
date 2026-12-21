@@ -145,11 +145,11 @@ describe('a new note that is not added', () => {
     expect(screen.getByRole('textbox', { name: 'Add a question' })).toHaveValue('why')
   })
 
-  it('shows in Review, marked Draft, and can be deleted and brought back', () => {
+  it('shows in Review, marked Draft, and can be deleted and brought back', async () => {
     sidebar()
     type('Add a note', 'half a thought')
     fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    const drafts = screen.getByRole('region', { name: 'Drafts' })
+    const drafts = await screen.findByRole('region', { name: 'Drafts' })
     expect(within(drafts).getByText('half a thought')).toBeVisible()
     expect(within(drafts).getByText('Draft · The whole board')).toBeVisible()
     fireEvent.click(within(drafts).getByRole('button', { name: 'Delete' }))
@@ -157,7 +157,7 @@ describe('a new note that is not added', () => {
     expect(screen.queryByRole('tab', { name: /^Review/ })).toBeNull()
   })
 
-  it('stays when its part is gone, and can be attached to another', () => {
+  it('stays when its part is gone, and can be attached to another', async () => {
     const t = sidebar()
     act(() =>
       t.dispatch({
@@ -177,13 +177,13 @@ describe('a new note that is not added', () => {
       }),
     )
     fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    const drafts = screen.getByRole('region', { name: 'Drafts' })
+    const drafts = await screen.findByRole('region', { name: 'Drafts' })
     expect(within(drafts).getByText(`${board.components[0]!.label} was removed.`)).toBeVisible()
     expect(within(drafts).getByRole('button', { name: 'Attach to' })).toBeVisible()
     expect(words()).toEqual(['half a thought'])
   })
 
-  it('on a step stays when the step is gone', () => {
+  it('on a step stays when the step is gone', async () => {
     const t = sidebar()
     const board = refundBoard()
     const walkthrough = board.scenarios[0]!
@@ -202,7 +202,7 @@ describe('a new note that is not added', () => {
       }),
     )
     fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    const drafts = screen.getByRole('region', { name: 'Drafts' })
+    const drafts = await screen.findByRole('region', { name: 'Drafts' })
     expect(within(drafts).getByText(/step 1.* was removed\.$/)).toBeVisible()
     expect(within(drafts).getByRole('button', { name: 'Attach to' })).toBeVisible()
     expect(words()).toEqual(['about this step'])
@@ -311,7 +311,7 @@ describe('a change to a note that is not saved', () => {
     expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
   })
 
-  it('is in Review when a new revision takes away the part of its note', () => {
+  it('is in Review when a new revision takes away the part of its note', async () => {
     const t = sidebar()
     act(() =>
       t.dispatch({
@@ -329,7 +329,7 @@ describe('a change to a note that is not saved', () => {
         now,
       }),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Edit note' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit note' }))
     type('Edit note', 'typed words')
     act(() =>
       t.dispatch({
@@ -341,7 +341,7 @@ describe('a change to a note that is not saved', () => {
       }),
     )
     fireEvent.click(screen.getByRole('button', { name: /^Review/ }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'Drafts' })).getByRole('button', { name: /typed words/ }))
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Drafts' })).getByRole('button', { name: /typed words/ }))
     expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveValue('typed words')
     expect(t.notes()).toEqual(['first words'])
   })
@@ -426,7 +426,7 @@ describe('a change to a note that is not saved', () => {
 })
 
 describe('a change that is not saved, when another window deletes what it changes', () => {
-  it('is a draft to attach elsewhere when the part of the note is gone', () => {
+  it('is a draft to attach elsewhere when the part of the note is gone', async () => {
     const t = sidebar()
     act(() => t.dispatch({ type: 'select', selection: { type: 'component', id: part } }))
     act(() => t.dispatch({ type: 'noteAdded', kind: 'note', text: 'first words', target: { type: 'component', id: part }, id: 'note-aaaaaa', now }))

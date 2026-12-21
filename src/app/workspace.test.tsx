@@ -758,7 +758,7 @@ describe('notes from a safety copy', () => {
     const notice = await screen.findByRole('status', { name: 'Notice' })
     expect(screen.queryByRole('status', { name: 'Revision update' })).toBeNull()
     fireEvent.click(within(notice).getByRole('button', { name: 'Bring them back' }))
-    expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/1 new part/)
+    expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/1 change/)
     await waitFor(() => expect(mine(folder)).toEqual(['Kept by the server']))
     expect((JSON.parse(folder.files.get(FILES.layer)!.text) as Layer).reviewed?.revision).toBe(1)
   })

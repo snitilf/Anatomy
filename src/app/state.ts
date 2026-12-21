@@ -23,14 +23,14 @@ import {
   restoreArchived,
   updateMark,
 } from '../layer/edits'
-import { revisionSummary, summaryTotal, type RevisionSummary } from '../layer/revisionSummary'
+import { hasChanges, roundApproved, roundCounts } from '../layer/round'
 import { layoutStamp } from '../layer/fingerprint'
 import { KEPT_DIR } from '../workspace/folder'
 import type { mergeLayers } from '../layer/merge'
 import { dropRemovedPlaces, holdPlaces, placeRevision, tidyLayout, type PlacedRevision } from '../layer/places'
 import { share } from '../layer/share'
 import { emptyLayer, type Layer, type Mark, type Note, type Response, type Sent, type Target } from '../layer/model'
-import { carryOver, emptyHistory, mapSteps, remember, stepBack, stepForward, type History } from './history'
+import { carryOver, emptyHistory, remember, stepBack, stepForward, type History } from './history'
 
 /**
  * What is selected. A bundle is the set of connections between two blocks of the far view. It is keyed by its two ends
@@ -76,8 +76,8 @@ export interface AppState {
   selection?: Selection
   /** The revision had no room for a new part in its group, so the layout was tidied. One undo puts the still layout back. */
   roomMade?: true
-  /** What the latest revision did. It stays until the user reviews or dismisses it. */
-  revisionNotice?: RevisionSummary
+  /** A revision brought something to review, so the banner shows. It stays until the user reviews or dismisses it. */
+  revisionNotice?: true
   /** The latest file the agent wrote could not be opened, so this board stays open. */
   boardProblem?: BoardProblemNotice
   /** The walkthrough that is playing, and the step it shows. */
@@ -134,7 +134,7 @@ export type Action =
   | { type: 'presentKept' }
   /** These layers are copies on the disk now. */
   | { type: 'copiesKept'; layers: readonly Layer[] }
-  | { type: 'changesDismissed' }
+  | { type: 'roundApproved' }
   /** The banner for the latest revision goes. The changes stay for the Review tab. */
   | { type: 'revisionNoticeDismissed' }
   /** The latest file could not be opened, or, with `undefined`, it is no longer a problem. */
@@ -243,6 +243,17 @@ function edit(state: AppState, action: LayerAction): AppState {
   return withValidSelection({ ...state, layer: next, history: remember(state.history, layer) })
 }
 
+/** When the board the user last approved differs from before (an undo, a redo, another window), the changes are measured from it again. */
+function followReviewed(state: AppState, before: Layer | undefined): AppState {
+  const { board, layer } = state
+  const reviewed = layer?.reviewed
+  if (!board || !reviewed || reviewed.id !== board.id) return state
+  if (before?.reviewed?.id === reviewed.id && before.reviewed.revision === reviewed.revision) return state
+  const { changes: _c, previousBoard: _p, ...rest } = state
+  const diff = diffBoards(reviewed, board)
+  return hasChanges(diff) ? { ...rest, changes: diff, previousBoard: reviewed } : rest
+}
+
 /** Not a step of undo: the user's own steps stay, and each keeps what the other window wrote. */
 function takeMerged(state: AppState, { base, theirs, merge }: Extract<Action, { type: 'layerMerged' }>): AppState {
   const { layer } = state
@@ -270,7 +281,7 @@ function takeRestored(state: AppState, { base, copy, merge, now }: Extract<Actio
   if (!board || copy.boardId !== board.id) return state
   const opened = reducer(initialState, { type: 'boardOpened', board, layer: copy, warnings: [], now })
   if (!opened.layer) return state
-  const next = takeMerged(state, { type: 'layerMerged', base, theirs: opened.layer, merge })
+  const next = followReviewed(takeMerged(state, { type: 'layerMerged', base, theirs: opened.layer, merge }), state.layer)
   // The revision the reader last reviewed came with the copy, so the changes since it show now, as they would on an open.
   const reviewed = opened.layer.reviewed
   if (next === state || !reviewed || !next.layer?.reviewed || share(reviewed, next.layer.reviewed) !== reviewed) return next
@@ -312,7 +323,7 @@ export function reducer(state: AppState, action: Action): AppState {
             ? { layer: received }
             : // Otherwise no ghost is drawn, so the places of removed parts go.
               { layer: dropRemovedPlaces(received, board) }
-      // Until the reader marks the changes seen, the layer keeps the board they are measured from.
+      // Until the reader approves the round, the layer keeps the board they are measured from.
       const baseline = moves || changes?.boardChanged ? was : board
       const layer =
         placed.layer.reviewed === baseline && placed.layer.laidOut === stamp ? placed.layer : { ...placed.layer, reviewed: baseline, laidOut: stamp }
@@ -331,8 +342,8 @@ export function reducer(state: AppState, action: Action): AppState {
       if (was && changes) {
         next.previousBoard = was
         next.changes = changes
-        const summary = revisionSummary(was, board, received.sent)
-        if (summaryTotal(summary) > 0) next.revisionNotice = summary
+        const round = roundCounts(board, layer, changes)
+        if (round.answers + round.changes > 0) next.revisionNotice = true
         if (selectionExists(board, layer, state.selection)) next.selection = state.selection as Selection
       }
       return next
@@ -354,7 +365,7 @@ export function reducer(state: AppState, action: Action): AppState {
       if (!step) return state
       // A step that cannot be made with the work of another window changes nothing, and leaves nothing to undo or redo.
       if (step.layer === state.layer) return { ...state, history: step.history }
-      return afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer)
+      return followReviewed(afterStep({ ...state, layer: step.layer, history: step.history }, state.layer, step.layer), state.layer)
     }
     case 'noticeShown': {
       const others = action.also ? state.warnings.filter((w) => w.message !== action.message) : []
@@ -362,7 +373,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, warnings: [...others, shown] }
     }
     case 'layerMerged':
-      return takeMerged(state, action)
+      return followReviewed(takeMerged(state, action), state.layer)
     case 'copyRestored':
       return takeRestored(state, action)
     case 'presentKept':
@@ -373,14 +384,15 @@ export function reducer(state: AppState, action: Action): AppState {
       if (left.length === toKeep.length) return state
       return left.length > 0 ? { ...rest, toKeep: left } : rest
     }
-    case 'changesDismissed': {
-      // The ghosts go, so the places they kept go too: they would hold new cards off, and leave Tidy layout work to do.
-      // Undo and redo must not bring them back either.
+    case 'roundApproved': {
       const { changes: _c, revisionNotice: _n, ...rest } = state
-      const board = state.board
-      if (!state.layer || !board) return rest
-      const clean = (l: Layer): Layer => ({ ...dropRemovedPlaces(l, board), reviewed: board })
-      return { ...rest, layer: clean(state.layer), history: mapSteps(state.history, clean) }
+      const { board, layer } = state
+      if (!layer || !board) return rest
+      // The ghosts go, so the places they kept go too: they would hold new cards off, and leave Tidy layout work to do.
+      const clean = dropRemovedPlaces(layer, board)
+      // A second approve of the same round changes nothing, so it is no second step of undo.
+      if (clean === layer && roundApproved(board, layer)) return rest
+      return { ...rest, layer: { ...clean, reviewed: board }, history: remember(state.history, layer) }
     }
     case 'revisionNoticeDismissed': {
       const { revisionNotice: _dropped, ...rest } = state

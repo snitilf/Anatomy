@@ -4,8 +4,9 @@ import { useRef, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { Excerpt } from '../app/Fold'
 import { Kbd } from '../app/Kbd'
+import { plainText } from '../text/markdown'
 import type { BriefBase } from './brief'
-import { plural } from './model'
+import { plural } from '../layer/round'
 import styles from './Overview.module.css'
 import { usePage } from './pageState'
 import { FILL_BUTTON } from './classes'
@@ -72,7 +73,7 @@ export function Goal({ text, lines = 2, className }: { text: string; lines?: num
   const { isMore, toggleMore } = usePage()
   return (
     <Excerpt lines={lines} className={className} open={isMore('goal')} onToggle={() => toggleMore('goal')}>
-      <p className={styles.goal}>{text}</p>
+      <p className={styles.goal}>{plainText(text)}</p>
     </Excerpt>
   )
 }

@@ -455,14 +455,14 @@
 }
 
 .partLink {
-  display: inline;
-  padding: 0;
-  border: 0;
-  background: none;
+  /* The button takes no box of its own: its words are plain inline text, so the separator after a name that wraps stays on
+     the line where the name ends. A button is atomic, and a line may break before whatever follows it. */
+  display: contents;
+}
+
+.partName {
   color: var(--fg);
-  font: inherit;
   font-weight: var(--weight-medium);
-  text-align: left;
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
   text-decoration-thickness: 1px;
@@ -471,10 +471,19 @@
   transition: text-decoration-color var(--dur-hover) var(--ease-out);
 }
 
-.partLink:focus-visible {
+.partLink:focus-visible > .partName {
   outline: none;
   box-shadow: var(--ring);
   border-radius: 2px;
+}
+
+/* One name and the separator after it stay together, so a line never starts with a comma. The name itself may wrap. */
+.joined {
+  white-space: nowrap;
+}
+
+.joinedItem {
+  white-space: normal;
 }
 
 .gone {
@@ -492,7 +501,7 @@
   text-wrap: pretty;
 }
 
-.factValue .partLink {
+.factValue .partName {
   font-weight: var(--weight-regular);
 }
 
@@ -575,7 +584,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .partLink:hover {
+  .partLink:hover > .partName {
     text-decoration-color: var(--fg);
   }
 

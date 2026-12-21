@@ -1001,7 +1001,7 @@ test('the revision banner shows on the map, stays away from the Overview, and co
   await openStandInFolder(page, SHORTENER)
   await revise(2)
   const banner = page.getByRole('status', { name: 'Revision update' })
-  await expect(banner).toContainText('Revision 2: 1 changed part.')
+  await expect(banner).toContainText('1 change')
   await tab(page, 'Overview').click()
   await expect(banner).toBeHidden()
   await expect(page.getByTestId('overview').getByRole('button', { name: /changed in revision 2/i })).toBeVisible()
@@ -1009,7 +1009,7 @@ test('the revision banner shows on the map, stays away from the Overview, and co
   await expect(page.getByTestId('overview').getByRole('button', { name: /changed in revision 3/i })).toBeVisible()
   await expect(banner).toHaveCount(0)
   await tab(page, 'Map').click()
-  await expect(banner).toContainText('Revision 3: 1 changed part.')
+  await expect(banner).toContainText('1 change')
 })
 
 test('a walkthrough step in the far view names the tiles it highlights', async ({ page }, testInfo) => {

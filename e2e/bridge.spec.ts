@@ -69,7 +69,7 @@ test('opens a new revision that the agent writes to board.json', async ({ page }
   next.components.push({ ...base, id: 'added-in-revision', label: 'Added in revision' })
   next.relationships.push({ ...structuredClone(next.relationships[0]!), id: 'added-line', from: anchor.id, to: 'added-in-revision', label: 'hands over to' })
   await writeFile(board, JSON.stringify(next))
-  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${next.revision}:`, { timeout: 15_000 })
+  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText('2 changes', { timeout: 15_000 })
 })
 
 test('a reload opens the same folder', async ({ page }, testInfo) => {

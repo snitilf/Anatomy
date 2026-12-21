@@ -32,7 +32,7 @@ function revise(board: FolderFile) {
 async function expectMarked(page: Page, gone: { label: string }, summarized: { label: string }) {
   await expect(part(page, 'Rate limiter').getByText('New', { exact: true })).toBeVisible()
   await expect(part(page, summarized.label).getByText('Changed', { exact: true })).toBeVisible()
-  await expect(banner(page)).toContainText('Revision 2:')
+  await expect(banner(page)).toContainText('4 changes')
   await banner(page).getByRole('button', { name: 'Review' }).click()
   const list = page.getByRole('complementary').getByRole('region', { name: 'Changed in revision 2' })
   await expect(list).toContainText('Rate limiter')
@@ -46,7 +46,7 @@ test('the tags and the change list of a revision survive a reload, until the cha
   const board = await openStandInFolder(page, BOARD)
   const { next, gone, summarized } = revise(board)
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
-  await expect(banner(page)).toContainText('Revision 2:', { timeout: 15_000 })
+  await expect(banner(page)).toContainText('4 changes', { timeout: 15_000 })
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()
 
   await page.reload()
@@ -58,7 +58,7 @@ test('the tags and the change list of a revision survive a reload, until the cha
 
   await page.keyboard.press('ControlOrMeta+k')
   const menu = page.getByRole('dialog', { name: 'Command menu' })
-  await menu.getByRole('combobox').fill('Mark changes seen')
+  await menu.getByRole('combobox').fill('Approve changes')
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-revision], [data-edge-revision]')).toHaveCount(0)
   await expect(page.locator('[data-save-state="saved"]')).toBeAttached()

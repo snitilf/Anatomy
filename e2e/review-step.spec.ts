@@ -82,7 +82,7 @@ async function reviewWithAnswers(page: Page, file: string, pending: Pending[]) {
     }),
   }
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
-  await expect(banner(page)).toHaveText(new RegExp(`Revision ${next.revision}: ${pending.length} answer${pending.length === 1 ? '' : 's'}\\.`), {
+  await expect(banner(page)).toHaveText(new RegExp(`^${pending.length} answer${pending.length === 1 ? '' : 's'}`), {
     timeout: 15_000,
   })
 
@@ -137,7 +137,7 @@ async function panAway(page: Page, id: string) {
 
 /** One step of the walkthrough asserts: the card in front holds the focus, and the map holds the part. */
 async function stepIs(page: Page, q: Pending) {
-  const row = answers(page).getByRole('button', { name: q.text })
+  const row = answers(page).getByRole('button', { name: q.part.label, exact: true })
   await expect(row).toBeFocused()
   await expect(answers(page).getByText(q.text)).toBeInViewport()
   await expect(answers(page).getByText(q.answer)).toBeInViewport()
@@ -191,7 +191,7 @@ test('Keep leaves the item on the map with its answer, out of the review', async
   await group.locator('li').filter({ hasText: first.text }).getByRole('button', { name: 'Keep' }).click()
   await expect(group.locator('li')).toHaveCount(1)
   await expect(group).not.toContainText(first.text)
-  await expect(reviewButton(page)).toHaveAccessibleName(/Review 1/)
+  await expect(reviewButton(page)).toHaveAccessibleName('Review 1 (1 answer)')
 
   // The question is still on the map, with its answer next to it.
   await part(page, first.part.label).click()
@@ -201,7 +201,7 @@ test('Keep leaves the item on the map with its answer, out of the review', async
 
   // One undo brings the card back to the answers that wait.
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(reviewButton(page)).toHaveAccessibleName(/Review 2/)
+  await expect(reviewButton(page)).toHaveAccessibleName('Review 2 (2 answers)')
   await showReview(page)
   await expect(group.locator('li')).toHaveCount(2)
   await expect(group.getByText(second.text)).toBeVisible()
@@ -360,9 +360,9 @@ test('J frames every kind of item with a place on the map: a connection, a drawi
   )
 
   const steps = [
-    { row: /Is this lookup cached\?/, show: [node('redirect-handler'), node('link-store')] },
-    { row: /Does the browser keep the redirect\?/, show: [node('visitor-browser')] },
-    { row: /Group these two/, show: ['[data-mark="mark-step00001"]'] },
+    { row: /^Redirect handler to Link store: lookup on cache miss$/, show: [node('redirect-handler'), node('link-store')] },
+    { row: /^Visitor browser$/, show: [node('visitor-browser')] },
+    { row: /^Circle$/, show: ['[data-mark="mark-step00001"]'] },
   ]
   let before: (typeof steps)[number] | undefined
   for (const step of steps) {
@@ -390,44 +390,47 @@ test('Keep and Dismiss hand the focus to the next card, and J goes on from there
     { notes },
     notes.map((n) => ({ id: n.id, text: `About ${n.text}` })),
   )
-  const row = (text: string) => answers(page).getByRole('button', { name: text })
-  const cardOf = (text: string) =>
+  const row = (name: string) => answers(page).getByRole('button', { name, exact: true })
+  const cardOf = (name: string) =>
     answers(page)
       .locator('li')
-      .filter({ has: page.getByRole('button', { name: text }) })
+      .filter({ has: page.getByRole('button', { name, exact: true }) })
 
   await page.keyboard.press('j')
-  await expect(row('Who owns the form?')).toBeFocused()
+  await expect(row('Web form')).toBeFocused()
   await page.keyboard.press('j')
-  await expect(row(long)).toBeFocused()
-  // The card in front shows its whole question, not one clipped line.
-  expect(await row(long).evaluate((el) => [...el.querySelectorAll('span:not(.sr-only)')].every((s) => s.scrollWidth <= s.clientWidth + 1))).toBe(true)
+  await expect(row('Link store')).toBeFocused()
+  // The card in front names its part and shows its whole question, with nothing to open.
+  const words = cardOf('Link store').getByText(long, { exact: true })
+  await expect(words).toHaveText(long)
+  await expect(cardOf('Link store').getByRole('button', { name: /^See \d+ more/ })).toHaveCount(0)
+  expect(await words.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   // Each action says which question it settles.
-  for (const name of ['Keep', 'Dismiss', 'Reply']) await expect(cardOf(long).getByRole('button', { name })).toHaveAccessibleDescription(long)
+  for (const name of ['Keep', 'Dismiss', 'Reply']) await expect(cardOf('Link store').getByRole('button', { name })).toHaveAccessibleDescription(long)
 
   // Keep from the keyboard: the next card comes to the front, on the map too.
   await page.keyboard.press('Tab')
-  await expect(cardOf(long).getByRole('button', { name: 'Keep' })).toBeFocused()
+  await expect(cardOf('Link store').getByRole('button', { name: 'Keep' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(answers(page).locator('li')).toHaveCount(2)
-  await expect(row('When does DNS change?')).toBeFocused()
+  await expect(row('Domain and routing')).toBeFocused()
   await expect(card(page, 'edge-dns').locator('[data-card]')).toHaveAttribute('data-selected')
   // The kept question no longer says its answer waits in Review.
   await expect(card(page, 'link-store').locator('[role="img"][data-state]')).toHaveAttribute('data-state', 'kept')
 
   // J goes on from the card in front, around the end.
   await page.keyboard.press('j')
-  await expect(row('Who owns the form?')).toBeFocused()
+  await expect(row('Web form')).toBeFocused()
   await page.keyboard.press('k')
-  await expect(row('When does DNS change?')).toBeFocused()
+  await expect(row('Domain and routing')).toBeFocused()
 
   // Dismiss on the last card: the one before it comes to the front.
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
-  await expect(cardOf('When does DNS change?').getByRole('button', { name: 'Dismiss' })).toBeFocused()
+  await expect(cardOf('Domain and routing').getByRole('button', { name: 'Dismiss' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(answers(page).locator('li')).toHaveCount(1)
-  await expect(row('Who owns the form?')).toBeFocused()
+  await expect(row('Web form')).toBeFocused()
 
   // The last one kept: nothing is left to step to, and the focus waits on the title of Review, not on the page.
   await page.keyboard.press('Tab')
@@ -446,7 +449,7 @@ test('J opens the Answers group when it was closed', async ({ page }) => {
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await page.keyboard.press('j')
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(answers(page).getByRole('button', { name: 'Who owns the form?' })).toBeFocused()
+  await expect(answers(page).getByRole('button', { name: 'Web form', exact: true })).toBeFocused()
 })
 
 test('a part brought in from below the map moves the camera once', async ({ page }) => {
@@ -486,7 +489,7 @@ test('a part brought in from below the map moves the camera once', async ({ page
     tick()
   })
   await page.keyboard.press('j')
-  await expect(answers(page).getByRole('button', { name: 'When does DNS change?' })).toBeFocused()
+  await expect(answers(page).getByRole('button', { name: 'Domain and routing', exact: true })).toBeFocused()
   await settleMap(page, 300)
   const moves = await page.evaluate(() => (window as unknown as { moves: string[] }).moves)
   expect(moves, 'the view before the step, and one move').toHaveLength(2)
@@ -504,7 +507,7 @@ test.describe('with reduced motion', () => {
     await panAway(page, first.part.id)
 
     await page.keyboard.press('j')
-    await expect(answers(page).getByRole('button', { name: first.text })).toBeFocused()
+    await expect(answers(page).getByRole('button', { name: first.part.label, exact: true })).toBeFocused()
     const state = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a instanceof CSSAnimation).length)
     expect(state).toBe(0)
     await expect(card(page, first.part.id)).toBeInViewport()

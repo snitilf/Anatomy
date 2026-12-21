@@ -64,7 +64,7 @@ test('an item whose answer waits is listed once, under Answers, with its outdate
   await expect(sidebar.getByRole('region', { name: 'Possibly outdated' }).locator('li')).toHaveCount(1)
   await expect(sidebar.getByRole('region', { name: 'Needs relinking' })).toHaveCount(0)
   // And the Review tab counts each decision once: four answers and one outdated note.
-  await expect(reviewButton(page)).toHaveAccessibleName(/Review 5/)
+  await expect(reviewButton(page)).toHaveAccessibleName('Review 5 (4 answers, 1 note to check)')
 })
 
 test('Keep, Dismiss, and Reply are in view on every answer with no hover, at once under reduced motion', async ({ page }) => {
@@ -101,13 +101,13 @@ for (const size of [
     for (let i = 0; i < count; i++) {
       const item = items.nth(i)
       const row = item.locator('[data-review-item]')
-      const words = row.locator('span[id]')
+      const words = item.locator('p[id]')
       const wordsBox = await box(words)
       const where = `${size.name}, item ${i + 1}`
       // A thread has one column for who spoke: the word You at the left of the user's words (above them in the drawer),
       // and the word Agent under it.
       // The words of every message start on one edge, and the user's words have the whole width to the right edge.
-      const you = row.locator('[data-from="you"]')
+      const you = item.locator('[data-from="you"]')
       const agent = item.locator('[data-from="agent"]')
       expectEdge(await textLeft(you), edge, `${where}: the word You`)
       expectEdge(await textLeft(agent), edge, `${where}: the word Agent`)
@@ -119,7 +119,12 @@ for (const size of [
       expectEdge((await box(item.locator('p svg[data-state]').first())).left, textEdge, `${where}: the status glyph`)
       const answer = item.getByText(/^(The agent \w+ it\.|Attach it to the store, .*)$/)
       expectEdge(await textLeft(answer), textEdge, `${where}: the answer`)
-      expectEdge(await textLeft(item.getByRole('button', { name: 'Keep' })), textEdge, `${where}: Keep`)
+      // An answer that asks the user back says "Your turn" first, on the same edge; the three actions follow on that line.
+      const turn = item.getByText('Your turn', { exact: true })
+      const first = (await turn.count()) > 0 ? turn : item.getByRole('button', { name: 'Keep' })
+      expectEdge(await textLeft(first), textEdge, `${where}: the first word of the actions`)
+      const line = await Promise.all(['Keep', 'Dismiss', 'Reply'].map(async (name) => (await box(item.getByRole('button', { name }))).top))
+      expect(new Set(line.map(Math.round)).size, `${where}: Keep, Dismiss and Reply on one line`).toBe(1)
       // The answer is the words the decision rests on, so it reads at the body size.
       expect(await answer.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]), `${where}: the answer's size`).toEqual([
         '13px',
@@ -170,8 +175,8 @@ test('the Review headings make an outline with no skipped level, and a count is 
   await expect(sidebar.getByRole('heading', { level: 2, name: 'Review', exact: true })).toBeVisible()
   await expect(sidebar.getByRole('heading', { level: 3, name: 'Possibly outdated', exact: true })).toBeVisible()
   await expect(sidebar.getByRole('heading', { level: 3, name: 'Answers', exact: true })).toBeVisible()
-  // The count is still shown beside the name.
-  await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).toContainText('4')
+  // The head line is the one count of the answers, so the group name has none.
+  await expect(sidebar.getByRole('region', { name: 'Answers' }).getByRole('button', { name: /^Answers/ })).not.toContainText(/\d/)
 })
 
 test('J moves to the next answer, and Keep is one Tab from it', async ({ page }) => {
@@ -357,3 +362,44 @@ test('the headings of what changed are h4s named by their words alone, each over
     await expect(heading.locator('xpath=following-sibling::ul[1]'), `${name}: the list under it`).toHaveAttribute('role', 'list')
   }
 })
+
+test('the user words wrap as late as the agent words do, at 1211 wide', async ({ page }) => {
+  const sidebar = await openReview(page, { width: 1211, height: 800 })
+  const words = answers(sidebar).locator('p[id]')
+  for (let i = 0; i < (await words.count()); i++) {
+    const wrap = await words.nth(i).evaluate((p) => {
+      const text = p.firstChild!
+      const right = p.getBoundingClientRect().right
+      // The lines of the paragraph, each as the right edge of its last word and the width of the first word after it.
+      const lines: { right: number; next: number }[] = []
+      const range = document.createRange()
+      const parts = [...(text.textContent ?? '').matchAll(/\S+/g)]
+      let top = -1
+      for (const part of parts) {
+        range.setStart(text, part.index)
+        range.setEnd(text, part.index + part[0].length)
+        const rect = range.getBoundingClientRect()
+        if (top >= 0 && Math.abs(rect.top - top) > 4 && lines.length > 0) lines[lines.length - 1]!.next = rect.width
+        if (Math.abs(rect.top - top) > 4) lines.push({ right: rect.right, next: 0 })
+        else lines[lines.length - 1]!.right = rect.right
+        top = rect.top
+      }
+      return { style: getComputedStyle(p).textWrapStyle, early: lines.slice(0, -1).filter((l) => l.right + 4 + l.next <= right).length }
+    })
+    expect(wrap.style, `words ${i + 1}: no balancing of the lines`).toBe('auto')
+    expect(wrap.early, `words ${i + 1}: lines that broke before the right edge`).toBe(0)
+  }
+})
+
+for (const press of ['the name of a thread', 'the words of the user'] as const) {
+  test(`a press on ${press} shows the part on the map`, async ({ page }) => {
+    const sidebar = await openReview(page)
+    const item = itemOf(sidebar, DECLINED)
+    const selected = page.locator('[data-card][data-selected]')
+    await expect(selected).toHaveCount(0)
+    await (press === 'the name of a thread' ? item.locator('[data-review-item]') : item.getByText(DECLINED, { exact: true })).click()
+    await expect(selected).toHaveCount(1)
+    // The panel stays in Review, as a press on the words did before.
+    await expect(sidebar.getByRole('heading', { level: 2, name: 'Review' })).toBeVisible()
+  })
+}

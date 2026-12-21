@@ -176,7 +176,7 @@ describe('two windows on one folder', () => {
     const d = desk()
     const [a, b] = [await d.open(), await d.open()]
     await pass(SEEN)
-    a.do({ type: 'cardsMoved', positions: { [card!.id]: { x: 11, y: 12 } } }, { type: 'changesDismissed' })
+    a.do({ type: 'cardsMoved', positions: { [card!.id]: { x: 11, y: 12 } } }, { type: 'roundApproved' })
     b.do({ type: 'cardsMoved', positions: { [card2!.id]: { x: 21, y: 22 } } })
     await pass(2 * SEEN)
     for (const layer of [a.layer(), b.layer(), d.file()!]) {

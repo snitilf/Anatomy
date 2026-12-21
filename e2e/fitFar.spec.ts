@@ -124,7 +124,7 @@ test('Fit after a revision keeps the far view with its lines inside the map, whe
   next.revision += 1
   next.components[0]!.summary = `${next.components[0]!.summary} Changed in this revision.`
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
-  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${next.revision}:`, { timeout: 15_000 })
+  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText('1 change', { timeout: 15_000 })
   await page.setViewportSize({ width: 1024, height: 830 })
   await settleMap(page)
   await page.keyboard.press('Shift+1')
@@ -144,7 +144,7 @@ test('a revision banner leaves thirteen parts in the near view at 0.45, below th
   next.components[0]!.summary = `${next.components[0]!.summary} Changed in this revision.`
   await writeStandInFile(page, 'board.json', JSON.stringify(next, null, 2))
   const banner = page.getByRole('status', { name: 'Revision update' })
-  await expect(banner).toContainText(`Revision ${next.revision}:`, { timeout: 15_000 })
+  await expect(banner).toContainText('1 change', { timeout: 15_000 })
   await settleMap(page)
   await page.keyboard.press('Shift+1')
   await still(page)

@@ -1,10 +1,12 @@
 import { clsx } from 'clsx'
 import { MessageSquare } from 'lucide-react'
+import { useEffect } from 'react'
 import buttons from '../app/buttons.module.css'
 import { useDrafts } from '../app/drafts'
 import { useAppStore } from '../app/store'
 import { useUi, useUiApi } from '../app/ui'
-import { reviewCounts } from '../notes/review'
+import { anythingToReview, roundCounts, roundLine } from '../layer/round'
+import { loadReview } from './loadReview'
 
 /**
  * The way into Review, from the bar. It shows when something is in Review, and a press shows Review or goes back to the
@@ -13,14 +15,16 @@ import { reviewCounts } from '../notes/review'
 export function ReviewButton() {
   const ui = useUiApi()
   const tab = useUi((u) => u.tab)
-  // Two numbers and not the layer, so a card that moves does not draw the bar again.
-  const key = useAppStore((s) => {
-    const c = reviewCounts(s.board, s.layer, s.changes)
-    return `${c.total}/${c.decisions}`
-  })
-  const [total, decisions] = key.split('/').map(Number) as [number, number]
+  // The words and not the layer, so a card that moves does not draw the bar again.
+  const line = useAppStore((s) => roundLine(roundCounts(s.board, s.layer, s.changes)))
+  const total = useAppStore((s) => roundCounts(s.board, s.layer, s.changes).total)
+  const anything = useAppStore((s) => anythingToReview(s.board, s.layer, s.changes))
   const { drafts } = useDrafts()
-  if (total === 0 && drafts.length === 0) return null
+  const shown = anything || drafts.length > 0
+  useEffect(() => {
+    if (shown) void loadReview()
+  }, [shown])
+  if (!shown) return null
   const showing = tab === 'review'
   return (
     <button
@@ -34,7 +38,12 @@ export function ReviewButton() {
     >
       <MessageSquare size={14} strokeWidth={1.5} aria-hidden="true" />
       Review
-      {decisions > 0 && <span>{decisions}</span>}
+      {total > 0 && (
+        <>
+          {' '}
+          <span>{total}</span> <span className="sr-only">({line})</span>
+        </>
+      )}
     </button>
   )
 }

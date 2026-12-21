@@ -3,7 +3,7 @@ import { FileClock, FileWarning } from 'lucide-react'
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { loadRevisionFields } from '../inspector/loadRevisionFields'
-import { summaryLine } from '../layer/revisionSummary'
+import { roundCounts, roundLine } from '../layer/round'
 import buttons from './buttons.module.css'
 import { focusInstead } from './drawerFocus'
 import styles from './RevisionBanner.module.css'
@@ -65,7 +65,11 @@ export function RevisionBanner() {
   const onMap = useUi((u) => u.view) === 'map'
   const shown = useSidebarShown()
   const reviewing = useUi((u) => u.tab === 'review') && shown
-  const { board, notice } = useAppStore(useShallow((s) => ({ board: s.board, notice: s.revisionNotice })))
+  const {
+    board,
+    notice,
+    line: words,
+  } = useAppStore(useShallow((s) => ({ board: s.board, notice: s.revisionNotice, line: roundLine(roundCounts(s.board, s.layer, s.changes)) })))
   // Review opens with the same sentence, so the banner would repeat it.
   const repeated = reviewing && notice !== undefined
   useEffect(() => {
@@ -76,7 +80,7 @@ export function RevisionBanner() {
     if (notice) void loadRevisionFields()
   }, [notice])
   if (!board) return null
-  const line = onMap && notice && !repeated ? summaryLine(notice) : undefined
+  const line = onMap && notice && !repeated ? words : undefined
   return (
     <>
       {line && notice && (

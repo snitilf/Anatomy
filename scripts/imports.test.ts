@@ -91,7 +91,7 @@ const MODULES: Record<Folder, Module> = {
     ],
   },
   layer: {
-    owns: 'User layer schema, every edit as a pure function, fingerprints, board comparison, note status, export files.',
+    owns: 'User layer schema, every edit as a pure function, fingerprints, board comparison, note status, the counts of a review round, export files.',
     pure: true,
     folders: ['board', 'layout'],
     packages: ['zod'],
@@ -202,7 +202,7 @@ const MODULES: Record<Folder, Module> = {
   overview: {
     owns: 'The Overview page.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'inspector', 'layer', 'notes', 'status', 'util'],
+    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'inspector', 'layer', 'status', 'text', 'util'],
     packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'zustand'],
   },
   scenarios: {
@@ -212,7 +212,7 @@ const MODULES: Record<Folder, Module> = {
     packages: ['clsx', 'lucide-react', 'react', 'zustand'],
   },
   notes: {
-    owns: 'Note targets in words, the review counts after an update, and the undo toast.',
+    owns: 'Note targets in words, and the undo toast.',
     pure: false,
     folders: ['app', 'board', 'layer', 'util'],
     packages: ['sonner'],

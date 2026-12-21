@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
 import { Excerpt } from '../app/Fold'
@@ -15,7 +15,8 @@ import type { Board } from '../board/schema'
 import { prefersStillness } from '../canvas/cameraContext'
 import { changedFields } from '../layer/diff'
 import { newId } from '../layer/edits'
-import { LAYER_LIMITS, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
+import { markTitle } from '../layer/markWords'
+import { LAYER_LIMITS, type UserItem, type Note, type NoteStatus, type Response, type StepTarget, type Target } from '../layer/model'
 import { noteStatus } from '../layer/status'
 import { isDraft, isNewDraft, useEditing, useFieldDraft } from '../app/drafts'
 import { noteWhere, sameTarget, targetName } from '../notes/targets'
@@ -23,13 +24,15 @@ import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
+import { Markdown, plainText } from '../text/markdown'
 import { noteState, STATE_WORD } from '../status/state'
 import { answerFor, pickedTarget, targetItems } from './answers'
 import { formatKeys } from '../commands/keys'
-import { Group, PartLink } from './bits'
+import { Group, Joined, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
 import { partName, shortDate } from './names'
 import styles from './notes.module.css'
+import view from './view.module.css'
 import { usePanel } from './panelContext'
 import { Picker } from './Picker'
 import { useGoToStep } from './walkthroughStep'
@@ -56,7 +59,7 @@ export function AgentAnswer({
         Agent<span className="sr-only">{bare ? ':' : `, ${STATE_WORD[answer.status].toLowerCase()}:`} </span>
       </span>
       <div className={styles.messageBody}>
-        {answer.text !== '' && <p className={styles.answerText}>{answer.text}</p>}
+        {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
         {(!bare || (answer.status === 'adopted' && answer.changed.length > 0)) && (
           <p className={styles.meta}>
             {!bare && (
@@ -67,12 +70,10 @@ export function AgentAnswer({
             {answer.status === 'adopted' && answer.changed.length > 0 && (
               <span>
                 Changed:{' '}
-                {answer.changed.map((id, i) => (
-                  <span key={id}>
-                    {i > 0 && ', '}
-                    <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />
-                  </span>
-                ))}
+                <Joined
+                  items={answer.changed}
+                  render={(id) => <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />}
+                />
               </span>
             )}
           </p>
@@ -85,6 +86,23 @@ export function AgentAnswer({
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** What the user wrote, as the first message of a thread: cut to two lines, or `whole` for the question that an answer in Review waits on. */
+export function YouLine({ entry, id, whole = false, ...rest }: { entry: UserItem; id?: string | undefined; whole?: boolean } & HTMLAttributes<HTMLDivElement>) {
+  const question = entry.type === 'note' && entry.item.kind === 'question'
+  return (
+    <div className={styles.note} {...rest}>
+      <span className={styles.who} data-from="you">
+        You<span className="sr-only">{question ? ', question:' : ':'} </span>
+      </span>
+      <Excerpt className={styles.body} lines={whole ? undefined : 2} more={(n) => `See ${n} more ${n === 1 ? 'line' : 'lines'}`}>
+        <p id={id} className={styles.text}>
+          {entry.type === 'note' ? entry.item.text : markTitle(entry.item)}
+        </p>
+      </Excerpt>
     </div>
   )
 }
@@ -139,7 +157,7 @@ export function StatusLine({
           <StatusGlyph state="outdated" withWord />
           <span>
             {targetName(board, note.target)} changed after you wrote this{fields.length > 0 ? `: ${fields.join(', ')}` : ''}.
-            {note.target.type === 'step' && fields.includes('caption') && ` It said: “${note.target.caption}”`}
+            {note.target.type === 'step' && fields.includes('caption') && ` It said: “${plainText(note.target.caption)}”`}
           </span>
         </p>
         <div className={styles.stateActions}>
@@ -599,20 +617,30 @@ export function Composer({ target, onFocusChange }: { target: Target; onFocusCha
 
 /** The notes on one target. The composer is pinned under the panel. A walkthrough step has its own group. */
 export function NotesSection({ target }: { target: Target }) {
-  const { board, notes } = useAppStore(useShallow((s) => ({ board: s.board, notes: s.layer?.notes })))
-  if (!board || !notes) return null
+  const { board, notes, archive } = useAppStore(useShallow((s) => ({ board: s.board, notes: s.layer?.notes, archive: s.layer?.archive })))
+  if (!board || !notes || !archive) return null
   const mine = notes.filter((n) => sameTarget(board, n.target, target))
+  // An adopted note left the map for the archive and stays with its part, read only. A dismissed one is gone from it.
+  const answered = archive.flatMap((e) =>
+    e.type === 'note' && e.response.status === 'adopted' && sameTarget(board, e.item.target, target) ? [{ note: e.item, response: e.response }] : [],
+  )
   // The note field at the bottom of the panel is the way to add one, so an empty list takes no room.
-  if (mine.length === 0) return null
+  if (mine.length + answered.length === 0) return null
   return (
     <Group
       name={target.type === 'step' ? 'step-notes' : 'notes'}
       title={target.type === 'step' ? `Notes on step ${target.step + 1}` : 'Notes'}
-      count={mine.length}
+      count={mine.length + answered.length}
     >
       <ul className={styles.list}>
         {mine.map((note) => (
           <NoteBlock key={note.id} note={note} board={board} />
+        ))}
+        {answered.map(({ note, response }) => (
+          <li key={note.id} className={styles.item} data-yours="" data-answered="">
+            <YouLine entry={{ type: 'note', item: note }} />
+            <AgentAnswer board={board} answer={response} />
+          </li>
         ))}
       </ul>
     </Group>

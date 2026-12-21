@@ -1,12 +1,12 @@
 import { clsx } from 'clsx'
 import { ChevronRight, X, type LucideIcon } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
-import { Excerpt, Fold } from '../app/Fold'
+import { Excerpt, Fold, MoreButton } from '../app/Fold'
 import { ITEM_LABEL } from '../app/labels'
 import { SourceNote } from '../app/SourceNote'
 import type { BoardItem, Source } from '../board/schema'
-import { Markdown } from '../text/markdown'
+import { Markdown, plainText } from '../text/markdown'
 import { explanationCut, type CutBlock } from './explanationClamp'
 import { useGroup } from './hooks'
 import { usePanel } from './panelContext'
@@ -123,13 +123,46 @@ export function SubHead({ children, count }: { children: ReactNode; count?: numb
   )
 }
 
+/**
+ * Names joined in a sentence: "a, b and c". Each item sits in one no-wrap span with the separator after it, so a line can
+ * only break after a separator, never before one, and a name that is long by itself still wraps inside its own span.
+ * With `limit`, a longer list shows that many and a button for the rest.
+ */
+export function Joined<T>({ items, render, limit = Infinity }: { items: readonly T[]; render: (item: T) => ReactNode; limit?: number }) {
+  const [open, setOpen] = useState(false)
+  const cut = items.length > limit + 1
+  const clamped = cut && !open
+  const shown = clamped ? items.slice(0, limit) : items
+  return (
+    <>
+      <span>
+        {shown.map((item, i) => {
+          const last = i === shown.length - 1
+          // The space after a separator stays outside the no-wrap span: it is the one place a line may break.
+          const sep = last ? '' : i === shown.length - 2 && !clamped ? ' and' : ','
+          return (
+            <Fragment key={i}>
+              <span className={styles.joined}>
+                <span className={styles.joinedItem}>{render(item)}</span>
+                {sep}
+              </span>
+              {last ? '' : ' '}
+            </Fragment>
+          )
+        })}
+      </span>
+      {cut && <MoreButton open={open} more={`Show ${items.length - limit} more`} onClick={() => setOpen(!open)} />}
+    </>
+  )
+}
+
 /** A part's name as an inline link button that selects it. A part that is gone is struck through. */
 export function PartLink({ id, name }: { id: string; name: string | undefined }) {
   const { choose } = usePanel()
   if (name === undefined) return <span className={styles.gone}>{id}</span>
   return (
     <button type="button" className={styles.partLink} onClick={() => choose({ type: 'component', id })}>
-      {name}
+      <span className={styles.partName}>{name}</span>
     </button>
   )
 }
@@ -201,7 +234,7 @@ export function OpenItems({ items }: { items: readonly BoardItem[] }) {
         {items.map((item) => (
           <li key={item.id}>
             <span className={styles.itemKind}>{ITEM_LABEL[item.kind]}</span>
-            {item.text}
+            {plainText(item.text)}
           </li>
         ))}
       </ul>

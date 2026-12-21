@@ -47,14 +47,15 @@ import { frameBundle } from '../canvas/bundleFrame'
 import { showView } from '../app/viewActions'
 import { revealRow, showOverviewTab, showPair } from '../overview/memory'
 import { draftScope, readDrafts } from '../app/drafts'
-import { hasChanges, pendingAnswers, reviewCounts, stepAnswer } from '../notes/review'
+import { anythingToReview, hasChanges, pendingAnswers } from '../layer/round'
+import { stepAnswer } from '../notes/review'
 import { laidOutApart, tidyLayout } from '../layer/places'
 import { stepBack, stepForward } from '../app/history'
 import { toast } from 'sonner'
 import { canRetrySave, storageProblem } from '../app/workspaceContext'
 import { currentTrail, rememberStep, walkStep, type Walk } from './walk'
 import { type Deleted, deletedMessage } from '../notes/deletedName'
-import { deletedToast } from '../notes/undoToast'
+import { approveRound, deletedToast } from '../notes/undoToast'
 import { enterDrawer, leaveDrawer } from '../app/drawerFocus'
 import { dockedOpen, sidebarShown } from '../app/ui'
 import { onMid } from '../app/useMid'
@@ -288,11 +289,11 @@ export const COMMANDS: readonly Command[] = [
   {
     id: 'review.done',
     group: 'Board',
-    label: 'Mark changes seen',
+    label: 'Approve changes',
     icon: CheckCheck,
-    keywords: ['revision', 'changes', 'markers', 'seen'],
+    keywords: ['revision', 'changes', 'markers', 'seen', 'mark'],
     visible: (c) => hasChanges(c.state.changes),
-    run: (c) => c.dispatch({ type: 'changesDismissed' }),
+    run: (c) => c.store && approveRound(c.dispatch, c.store),
   },
   {
     id: 'copy.prompt',
@@ -440,7 +441,7 @@ export const COMMANDS: readonly Command[] = [
     label: 'Go to Review',
     icon: Inbox,
     visible: (c) =>
-      reviewCounts(c.state.board, c.state.layer, c.state.changes).total > 0 ||
+      anythingToReview(c.state.board, c.state.layer, c.state.changes) ||
       (c.state.board !== undefined && readDrafts(draftScope(c.state.place, c.state.board.id)).length > 0),
     run: (c) => {
       showView(c.uiApi, c.state.board?.id, 'map')

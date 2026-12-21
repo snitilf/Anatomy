@@ -289,7 +289,7 @@
       "id": "update-review",
       "label": "Review",
       "summary": "Compares a new revision with the one you had. It shows the agent's answers next to your items and marks what changed.",
-      "explanation": "A banner names what came, for example \"Revision 2: 5 answers, 1 new part, 1 changed part.\" On the map, new and changed parts and connections carry a tab, and a removed part stays as a faint ghost. The marks stay until you click **Mark changes seen**, even after a reload. In the Review tab, each answer has **Keep**, **Dismiss**, and **Reply**, and **J** and **K** step through them.\n\nEach part and connection has a fingerprint, a short code made from what it says. A note whose part changed is marked possibly outdated. A note whose part left the board asks to be attached again.",
+      "explanation": "A banner names what came, for example \"5 answers, 2 changes.\" On the map, new and changed parts and connections carry a tab, and a removed part stays as a faint ghost. The marks stay until you click **Approve**, even after a reload, and **Undo** brings them back. In the Review tab, each answer has **Keep**, **Dismiss**, and **Reply**, and **J** and **K** step through them.\n\nEach part and connection has a fingerprint, a short code made from what it says. A note whose part changed is marked possibly outdated. A note whose part left the board asks to be attached again.",
       "group": "marking",
       "inputs": [
         "The old and new revision",

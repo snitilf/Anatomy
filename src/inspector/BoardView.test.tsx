@@ -85,7 +85,7 @@ describe('the first view of the panel', () => {
     const waiting = within(section('Waiting for you')!)
     const answers = waiting.getByRole('button', { name: /^1 answer/ })
     expect(answers).toHaveTextContent('Agent · in Review')
-    expect(waiting.getByRole('button', { name: /^1 change in this revision/ })).toHaveTextContent('Agent · in Review')
+    expect(waiting.getByRole('button', { name: /^1 change/ })).toHaveTextContent('Agent · in Review')
     expect(ui.store.getState().tab).toBe('details')
     fireEvent.click(answers)
     expect(ui.store.getState().tab).toBe('review')

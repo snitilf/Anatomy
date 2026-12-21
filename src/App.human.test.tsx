@@ -337,13 +337,13 @@ describe('a new version of a board you already have', () => {
 
     await write(modifiedRefund())
     // A new revision does not switch tabs. A banner says what arrived and offers the review.
-    expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/^Revision 2: /)
+    expect(await screen.findByRole('status', { name: 'Revision update' })).toHaveTextContent(/^\d+ (answers?|changes?)/)
     const reviewButton = await screen.findByRole('button', { name: /^Review/, pressed: false })
     expect(reviewButton).toHaveTextContent('2')
     expect(panel().getByRole('heading', { name: refund.title })).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('status', { name: 'Revision update' })).getByRole('button', { name: 'Review' }))
 
-    const changes = panel().getByRole('region', { name: 'Changed in revision 2' })
+    const changes = await panel().findByRole('region', { name: 'Changed in revision 2' })
     expect(within(changes).getByRole('button', { name: part('payout-preview').label })).toBeInTheDocument()
     expect(within(changes).getByText(part('spending-limit').label)).toBeInTheDocument()
 
@@ -361,7 +361,7 @@ describe('a new version of a board you already have', () => {
     await pick(/^Policy check/)
     expect(panel().queryByRole('region', { name: 'Needs relinking' })).not.toBeInTheDocument()
 
-    fireEvent.click(panel().getByRole('button', { name: 'Mark changes seen' }))
+    fireEvent.click(panel().getByRole('button', { name: /^Approve/ }))
     // With nothing left to review, the Review switch leaves the header and the details show.
     await waitFor(() => expect(panel().queryByRole('tab', { name: /Review/ })).not.toBeInTheDocument())
 
@@ -377,7 +377,7 @@ describe('a new version of a board you already have', () => {
     await saved()
     await write(modifiedRefund())
     fireEvent.click(await screen.findByRole('button', { name: /^Review/, pressed: false }))
-    fireEvent.click(await panel().findByRole('button', { name: 'Mark changes seen' }))
+    fireEvent.click(await panel().findByRole('button', { name: /^Approve/ }))
     const relinking = panel().getByRole('region', { name: 'Needs relinking' })
     expect(within(relinking).getByText('Orphan')).toBeInTheDocument()
   })

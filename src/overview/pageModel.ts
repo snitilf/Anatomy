@@ -4,7 +4,8 @@ import { clusterOf } from '../canvas/bundles'
 import type { BoardDiff } from '../layer/diff'
 import { partName } from '../inspector/names'
 import type { Layer } from '../layer/model'
-import { plural, type PartGroup, type PartRow } from './model'
+import { type PartGroup, type PartRow } from './model'
+import { plural } from '../layer/round'
 
 /**
  * What only the Overview page shows: the filters, the line under the title, and the Questions and Connections tabs. The

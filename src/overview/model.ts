@@ -1,5 +1,6 @@
 import type { Board, BoardPart } from '../board/schema'
 import type { Layer } from '../layer/model'
+import { plural } from '../layer/round'
 import { partStates, type ItemState } from '../status/state'
 import { must } from '../util/must.ts'
 
@@ -76,9 +77,6 @@ export function partGroups(board: Board, layer: Layer): PartGroup[] {
   if (other.length > 0) groups.push({ key: 'other', label: ungroupedLabel(board), rows: other })
   return groups.filter((g) => g.rows.length > 0)
 }
-
-/** A count with its noun. */
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** The source icon shows on a part row only when the part is an undecided agent proposal. */
 export function showRowSource(row: Pick<PartRow, 'source'>): boolean {

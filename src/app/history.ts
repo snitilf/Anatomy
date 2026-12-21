@@ -79,12 +79,3 @@ export function carryOver(history: History, from: Layer, to: Layer, merge: typeo
   const joins = last?.to === from && last.past === past.length && last.future === future.length
   return make(past, future, joins ? [...rebases.slice(0, -1), { ...last, to }] : [...rebases, { from, to, merge, past: past.length, future: future.length }])
 }
-
-/** Changes every step and the work that came in after it alike, such as when the places of removed parts go. */
-export function mapSteps(history: History, change: (layer: Layer) => Layer): History {
-  return make(
-    history.past.map(change),
-    history.future.map(change),
-    history.rebases?.map((r) => ({ ...r, from: change(r.from), to: change(r.to) })),
-  )
-}

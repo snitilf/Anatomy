@@ -158,7 +158,7 @@ describe('an older layer.json that undoes other work of the user (D314)', () => 
       async (a, d) => {
         await d.disk.write(FILES.board, JSON.stringify({ ...(JSON.parse(refundRaw) as object), revision: 2, title: 'Revision 2' }))
         await pass(SEEN)
-        a.do({ type: 'changesDismissed' })
+        a.do({ type: 'roundApproved' })
       },
       (l) => l.reviewed?.revision,
     ],

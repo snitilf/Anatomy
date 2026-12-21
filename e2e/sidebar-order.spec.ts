@@ -120,7 +120,7 @@ test.describe('the Review button and the way back', () => {
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await expect(sidebar.getByRole('tablist')).toHaveCount(0)
     await expect(reviewButton(page)).toBeEnabled()
-    await expect(reviewButton(page)).toHaveAccessibleName('Review 5')
+    await expect(reviewButton(page)).toHaveAccessibleName('Review 5 (3 answers, 2 notes to check)')
     await expect(reviewButton(page)).toHaveAttribute('aria-pressed', 'false')
     await showReview(page)
     await expect(sidebar.getByRole('region', { name: 'Answers' })).toBeVisible()

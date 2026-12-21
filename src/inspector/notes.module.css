@@ -84,7 +84,6 @@
   margin: 0;
   color: var(--fg);
   white-space: pre-wrap;
-  text-wrap: pretty;
 }
 
 .meta {
@@ -166,7 +165,6 @@
   color: var(--fg-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  text-wrap: pretty;
 }
 
 .stateLine svg {
@@ -181,7 +179,6 @@
   color: var(--fg-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  text-wrap: pretty;
 }
 
 .answerActions {
@@ -192,6 +189,18 @@
 
 .textAction {
   color: var(--fg-3);
+}
+
+.aboutName {
+  font-weight: var(--weight-medium);
+}
+
+/* Beside the actions of an answer that asks the user back: a plain word. */
+.yourTurn {
+  align-self: center;
+  padding-inline: var(--space-1);
+  color: var(--fg);
+  font-weight: var(--weight-medium);
 }
 
 /* On a touch screen the words keep their own width, so the first one stays on edge B and the gaps stay even. The hit
@@ -243,11 +252,6 @@
   margin-inline: calc(var(--space-1) * -1);
   align-items: baseline;
   gap: var(--space-3);
-}
-
-.feedRow .who {
-  flex: none;
-  width: var(--who);
 }
 
 /* The note field that takes the place of the words in a card spans the panel's content edges, as the words did. */
@@ -396,23 +400,15 @@
 
 /* The pinned end of the review. */
 .footer {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  display: grid;
   padding: var(--space-3) var(--space-6);
   padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--panel);
 }
 
-.footerText {
-  color: var(--fg-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
 .footerAction {
-  margin-left: auto;
+  width: 100%;
 }
 
 /* The wrapper that hears a click on the choice takes no box of its own. */
@@ -432,14 +428,5 @@
   .note,
   .answer {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .feedRow {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .feedRow .who {
-    width: 100%;
   }
 }

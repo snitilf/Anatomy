@@ -35,7 +35,7 @@ function cyrb53(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0')
 }
 
-const fingerprintValue = (value: unknown) => cyrb53(canonical(value))
+export const fingerprintValue = (value: unknown) => cyrb53(canonical(value))
 
 export function fingerprintPart(board: Board, id: string): string {
   const c = board.components.find((x) => x.id === id)!

@@ -1,3 +1,4 @@
+import { plainText } from '../text/markdown'
 import { diffText, type Piece } from './textDiff'
 import type { FieldChange } from './fieldChanges'
 import styles from './RevisionChange.module.css'
@@ -5,6 +6,9 @@ import styles from './RevisionChange.module.css'
 /** The connection's ends are named From and To everywhere else. */
 const FIELD_LABEL: Record<string, string> = { start: 'From', end: 'To' }
 const label = (field: string) => FIELD_LABEL[field] ?? field.charAt(0).toUpperCase() + field.slice(1)
+
+/** The fields that hold the agent's prose. They are compared as the words the user reads, never as Markdown source. */
+const PROSE = new Set(['summary', 'explanation', 'goal'])
 
 /** Long text that did not change is cut to about this many characters around each change. */
 const CONTEXT = 80
@@ -21,7 +25,8 @@ export default function RevisionFields({ fields }: { fields: readonly FieldChang
   return (
     <div className={styles.fields}>
       {fields.map((f) => {
-        const diff = diffText(f.before, f.after, { context: CONTEXT })
+        const words = PROSE.has(f.field) ? plainText : (text: string) => text
+        const diff = diffText(words(f.before), words(f.after), { context: CONTEXT })
         return (
           <div key={f.field} role="group" aria-label={label(f.field)} className={styles.field}>
             <p className={styles.name}>{label(f.field)}</p>

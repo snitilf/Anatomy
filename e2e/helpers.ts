@@ -530,6 +530,8 @@ export async function showReview(page: Page) {
   const button = reviewButton(page)
   if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
+  // Review loads on its first opening, so its title is what says it is there.
+  await expect(page.getByTestId('inspector').getByRole('heading', { level: 2, name: 'Review' })).toBeVisible()
   await viewArrived(page)
 }
 

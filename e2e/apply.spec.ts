@@ -100,7 +100,7 @@ test('a patch from anatomy apply opens in the app and the notes of the user stay
     [KEY, first.written['board.json']!] as const,
   )
 
-  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(`Revision ${board.revision + 1}:`, { timeout: 15_000 })
+  await expect(page.getByRole('status', { name: 'Revision update' })).toContainText(/\d+ (answers?|changes?)/, { timeout: 15_000 })
   await showReview(page)
   const answers = panel.getByRole('region', { name: 'Answers' })
   await expect(answers.getByText('It is on disk too now.')).toBeVisible()
