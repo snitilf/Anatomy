@@ -182,12 +182,9 @@ for (const file of BOARDS) {
     const ghost = page.getByRole('img', { name: `${removed.label}, removed in revision ${revision}` })
     await expect(ghost).toBeVisible()
     await expectShut(ghost, 'removed')
-    const look = await ghost.evaluate((n) => ({
-      opacity: Number(getComputedStyle(n.querySelector('[data-ghost]')!).opacity),
-      at: (n as HTMLElement).style.transform,
-    }))
-    expect(look.opacity).toBeLessThan(0.7)
-    expect(look.at).toBe(`translate(${before[removed.id]!.x}px, ${before[removed.id]!.y}px)`)
+    // It fades from a card into its ghost, so its look is read at the end of the fade.
+    await expect.poll(() => ghost.evaluate((n) => Number(getComputedStyle(n.querySelector('[data-ghost]')!).opacity))).toBeLessThan(0.7)
+    expect(await ghost.evaluate((n) => (n as HTMLElement).style.transform)).toBe(`translate(${before[removed.id]!.x}px, ${before[removed.id]!.y}px)`)
 
     // Approve changes clears every marker and the ghost, and moves nothing.
     await command(page, 'Approve changes')
