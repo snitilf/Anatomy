@@ -13,6 +13,9 @@ import styles from './HowToDialog.module.css'
 import { Tip } from './Tip'
 import { useWorkspace } from './workspaceContext'
 
+// The steps of the welcome are below its first screen, so they come with this script and not with the first one.
+export { Steps } from './Steps'
+
 const DIALOG_TOASTER = 'how-to'
 
 /**

@@ -127,6 +127,7 @@ function ruleBreak(declaration: Declaration): string | undefined {
 const CORAL = /(?<![\w-])--(attention|line-strong|guide)(?![\w-])|(?<![\w-])--attention-[a-z]+/
 const CORAL_FILES: Record<string, string> = {
   'src/app/EmptyState.module.css': 'the path line of the example map under the pointer',
+  'src/app/MapCard.module.css': 'the path line of a map under the pointer, and the dot of a map where something waits for the user',
   'src/canvas/CardNode.module.css': 'the edge of a card on the path of a walkthrough',
   'src/canvas/RelationshipEdge.module.css': 'the path line, and the word of a Changed tab on a line',
   'src/canvas/SnapGuides.module.css': 'the guides that show while a card is dragged',

@@ -8,6 +8,8 @@ import type { RecentRow } from './workspaceContext'
  */
 export function useRecentFolders(access: FolderAccess | undefined) {
   const [rows, setRows] = useState<readonly RecentRow[]>([])
+  /** False until the list has been read once. */
+  const [listed, setListed] = useState(!access?.recent)
   const entries = useRef(new Map<string, RecentFolder>())
   /** Counts the loads, so the answer of an older one is dropped. */
   const load = useRef(0)
@@ -21,10 +23,12 @@ export function useRecentFolders(access: FolderAccess | undefined) {
       list = await access.recent()
     } catch {
       // The list is a convenience. A failed read keeps the one that is shown.
+      setListed(true)
       return
     }
     if (turn !== load.current) return
     entries.current = new Map(list.map((entry) => [entry.key, entry]))
+    setListed(true)
     setRows((before) =>
       list.map(({ key, name, path, openedAt, older }) => {
         const known = before.find((row) => row.key === key)
@@ -68,5 +72,5 @@ export function useRecentFolders(access: FolderAccess | undefined) {
     [refresh],
   )
 
-  return { rows, refresh, open, folderOf, markGone, markUnreadable, forget, find: (key: string) => rows.find((row) => row.key === key) }
+  return { rows, listed, refresh, open, folderOf, markGone, markUnreadable, forget, find: (key: string) => rows.find((row) => row.key === key) }
 }

@@ -91,7 +91,7 @@ The folder `.anatomy/kept/` ignores itself, so it needs no line.
 
 [The command](docs/command.md) explains which folder `anatomy` opens, how to stop it, and where it keeps its files.
 To give your agent the steps as a skill, copy the [`skills/anatomy`](skills/anatomy) folder into the skills folder of your agent.
-With no agent at hand, open one of the built-in examples on the start screen.
+With no agent at hand, open one of the built-in examples on the home page.
 
 To try Anatomy with no install, open the [hosted copy](https://snitilf.github.io/Anatomy/).
 It is the same app without the local server, so it shows the built-in examples and cannot open your project.

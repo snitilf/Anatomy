@@ -4,11 +4,14 @@ import { geometrySteps, type Geometry } from '../canvas/mapGeometry'
 import { placeCards } from '../layout/cards'
 import { readLayer } from '../layer/upgrade'
 import { roundCounts, roundLine } from '../layer/round'
-import { MAX_WALL_FOLDERS, type BoardStore } from '../workspace/db'
+import { MAX_WALL_FOLDERS, openStore, type BoardStore } from '../workspace/db'
 import { FILES, type FileStamp, type Folder } from '../workspace/folder'
 import { initialState, reducer } from './state'
 import { buildOutline } from './mapOutline'
 import type { PackedOutline } from './outline'
+
+// The drawing comes with the pictures, so it is never in the first script.
+export { MapDrawing } from './MapDrawing'
 
 /**
  * What the home page draws for a map. `none`: the folder has no board.json. `broken`: the board does not pass `parseBoard`,
@@ -149,6 +152,8 @@ export interface PreviewSources {
   store: Pick<BoardStore, 'getPreviews' | 'setPreviews' | 'loadBoard'>
 }
 
+type Show = (key: string, preview: MapPreview, cached?: true) => void
+
 /** The text of a file of a folder, or undefined when it is not there or cannot be read. */
 async function textOf(folder: Folder, file: typeof FILES.board | typeof FILES.layer): Promise<string | undefined> {
   return (await folder.read(file))?.text
@@ -191,10 +196,11 @@ async function folderPreview(
  * Hands out the picture of each map, one at a time and newest first: the cached ones at once, then each folder that is asked for its
  * two stamps and read only when they differ, then the boards of this browser, which have no stamp and are worked out each time.
  * A failure in one map leaves the others. It never writes into a folder. It stops when `signal` aborts.
+ * `show` is told that a picture is `cached` when it is the one kept from before, which the page draws at once.
  */
 export async function loadMapPreviews(
   { folders, saved, folderOf, store }: PreviewSources,
-  show: (key: string, preview: MapPreview) => void,
+  show: Show,
   signal: AbortSignal,
   options: Pick<PreviewOptions, 'pause'> = {},
 ): Promise<void> {
@@ -203,7 +209,7 @@ export async function loadMapPreviews(
   signal.throwIfAborted()
   for (const { key, path } of folders) {
     const hit = cache.get(path)
-    if (hit) show(key, hit.preview)
+    if (hit) show(key, hit.preview, true)
   }
   const kept = new Map(folders.flatMap(({ path }) => (cache.has(path) ? [[path, cache.get(path) as CacheEntry] as const] : [])))
   let changed = kept.size !== cache.size
@@ -234,5 +240,15 @@ export async function loadMapPreviews(
     } catch (error) {
       if (signal.aborted) throw error
     }
+  }
+}
+
+/** `loadMapPreviews` with the store of this browser, which it opens and closes. */
+export async function showMapPreviews(sources: Omit<PreviewSources, 'store'>, show: Show, signal: AbortSignal): Promise<void> {
+  const store = await openStore()
+  try {
+    await loadMapPreviews({ ...sources, store }, show, signal)
+  } finally {
+    store.close()
   }
 }

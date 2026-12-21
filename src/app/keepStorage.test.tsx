@@ -43,19 +43,24 @@ function page(access = memoryFolderAccess(undefined)) {
   )
 }
 
+const REFUND = (JSON.parse(refundRaw) as Board).title
+
+// The page with no board has headings of its own, so a board is shown only once its own title is there.
+const boardShown = (title: string) => screen.findByRole('heading', { level: 2, name: title })
+
 describe('asking the browser to keep the store', () => {
   it('happens when an example is kept in the browser, once', async () => {
     page()
     const [first] = EXAMPLES
-    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: first!.title }))
-    await screen.findByRole('heading', { level: 2 })
+    fireEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: first!.title }))
+    await boardShown(first!.title)
     expect(persist).toHaveBeenCalledOnce()
   })
 
   it('happens when a file is opened, once for any number of boards', async () => {
     page()
     fireEvent.click(screen.getByRole('button', { name: 'Open the file' }))
-    await screen.findByRole('heading', { level: 2 })
+    await boardShown(REFUND)
     fireEvent.click(screen.getByRole('button', { name: 'Open the file' }))
     expect(persist).toHaveBeenCalledOnce()
   })
@@ -73,7 +78,7 @@ describe('asking the browser to keep the store', () => {
   it('does not happen when a folder opens, because its work is in its files', async () => {
     const folder = createMemoryFolder('shop', new Map([[FILES.board, { text: refundRaw, lastModified: 1 }]]))
     page(memoryFolderAccess(folder))
-    await screen.findByRole('heading', { level: 2 })
+    await boardShown(REFUND)
     expect(persist).not.toHaveBeenCalled()
   })
 
@@ -99,7 +104,7 @@ describe('asking the browser to keep the store', () => {
     Reflect.deleteProperty(navigator, 'storage')
     page()
     fireEvent.click(screen.getByRole('button', { name: 'Open the file' }))
-    await screen.findByRole('heading', { level: 2 })
+    await boardShown(REFUND)
     Object.defineProperty(navigator, 'storage', { value: { persist: () => Promise.reject(new Error('no')) }, configurable: true })
     expect(screen.queryByRole('alert')).toBeNull()
   })

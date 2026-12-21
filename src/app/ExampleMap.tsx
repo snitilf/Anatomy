@@ -5,9 +5,9 @@ import { MapDrawing } from './MapDrawing'
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 /** The map of an example, from the outline that `npm run outlines` writes from the board file. */
-export function ExampleDrawing({ example, className }: { example: Example; className?: string | undefined }) {
+export function ExampleDrawing({ example }: { example: Example }) {
   const outline = EXAMPLE_OUTLINES[example.fileName]
-  return outline ? <MapDrawing outline={outline} className={className} /> : null
+  return outline ? <MapDrawing outline={outline} /> : null
 }
 
 /** How many parts and walkthroughs the example has. */

@@ -1,4 +1,6 @@
+import { clsx } from 'clsx'
 import type { CSSProperties } from 'react'
+import styles from './MapDrawing.module.css'
 import { unpackOutline, type OutlineRect, type PackedOutline } from './outline'
 
 /** The size, in px, that a picture of a map has on a card. It decides whether the cards are big enough to hold their bars. */
@@ -28,7 +30,7 @@ const lineShare = (parts: number): number => Math.max(FAINTEST, Math.min(1, CALM
 /**
  * A miniature of the real map, in about ten nodes: a rect for each group, one path for all the lines, one path for all the
  * cards, and one for the bars that stand for their names. The bars are left out when the cards would be too small to hold them.
- * The styles are in `EmptyState.module.css`.
+ * It says nothing to a screen reader: the card that holds it says what it is.
  */
 export function MapDrawing({ outline, className }: { outline: PackedOutline; className?: string | undefined }) {
   const o = unpackOutline(outline)
@@ -40,7 +42,7 @@ export function MapDrawing({ outline, className }: { outline: PackedOutline; cla
   const room = o.cards.length > 0 && smallest.w * scale >= BAR_ROOM.width && smallest.h * scale >= BAR_ROOM.height
   const style = { '--outline-line-share': lineShare(o.parts) } as CSSProperties
   return (
-    <svg className={className} style={style} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
+    <svg className={clsx(styles.map, className)} style={style} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       {o.groups.map((g, i) => (
         <rect key={i} data-outline-group="" data-hue={g.hue} x={g.x} y={g.y} width={g.w} height={g.h} rx={2.5} />
       ))}
