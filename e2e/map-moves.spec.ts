@@ -148,15 +148,16 @@ for (const board of BOARDS) {
   test.describe(board.name, () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 
+    // One test for each place of the pointer, so a slow machine has no one test that walks every place within its time.
     for (const kind of ['notch', 'pinch', 'cmd'] as const) {
-      test(`${kind} zoom keeps the point under the pointer within 1 px, until a limit`, async ({ page }, testInfo) => {
-        await open(page, await board.file(testInfo))
-        const mac = await isMac(page)
-        const box = await mapBox(page)
-        const first = await view(page)
-        let checked = 0
-        let zoomed = false
-        for (const [fx, fy] of PLACES.slice(0, board.places ?? PLACES.length)) {
+      for (const [fx, fy] of PLACES.slice(0, board.places ?? PLACES.length)) {
+        test(`${kind} zoom keeps the point under the pointer within 1 px, until a limit, at ${fx},${fy}`, async ({ page }, testInfo) => {
+          await open(page, await board.file(testInfo))
+          const mac = await isMac(page)
+          const box = await mapBox(page)
+          const first = await view(page)
+          let checked = 0
+          let zoomed = false
           const px = box.width * fx
           const py = box.height * fy
           await page.mouse.move(box.x + px, box.y + py)
@@ -186,14 +187,12 @@ for (const board of BOARDS) {
             }
             if (key) await page.keyboard.up(key)
           }
-          await page.getByRole('button', { name: 'Fit board' }).click()
-          await settleMap(page, 250, 3000)
-        }
-        expect(zoomed, 'the wheel zoomed').toBe(true)
-        // A board that fits the map on an axis is centered there, so the pointer cannot hold on it: a board of one part has no free axis at all.
-        if (board.name !== '1 part') expect(checked, 'axes checked').toBeGreaterThan(5)
-        expect(first.zoom).toBeLessThanOrEqual(1 + 1e-6)
-      })
+          expect(zoomed, 'the wheel zoomed').toBe(true)
+          // A board that fits the map on an axis is centered there, so the pointer cannot hold on it: a board of one part has no free axis at all.
+          if (board.name !== '1 part') expect(checked, 'axes checked').toBeGreaterThanOrEqual(2)
+          expect(first.zoom).toBeLessThanOrEqual(1 + 1e-6)
+        })
+      }
     }
 
     test('a two-finger swipe pans and does not zoom', async ({ page }, testInfo) => {
