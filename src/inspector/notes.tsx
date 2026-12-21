@@ -23,13 +23,15 @@ import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
 import { selectionOfTarget } from '../notes/review'
 import { StatusGlyph, StatusWord } from '../status/StatusGlyph'
+import { Markdown, plainText } from '../text/markdown'
 import { noteState, STATE_WORD } from '../status/state'
 import { answerFor, pickedTarget, targetItems } from './answers'
 import { formatKeys } from '../commands/keys'
-import { Group, PartLink } from './bits'
+import { Group, Joined, PartLink } from './bits'
 import { useHandFocusOn } from './hooks'
 import { partName, shortDate } from './names'
 import styles from './notes.module.css'
+import view from './view.module.css'
 import { usePanel } from './panelContext'
 import { Picker } from './Picker'
 import { useGoToStep } from './walkthroughStep'
@@ -56,7 +58,7 @@ export function AgentAnswer({
         Agent<span className="sr-only">{bare ? ':' : `, ${STATE_WORD[answer.status].toLowerCase()}:`} </span>
       </span>
       <div className={styles.messageBody}>
-        {answer.text !== '' && <p className={styles.answerText}>{answer.text}</p>}
+        {answer.text !== '' && <Markdown source={answer.text} className={clsx(view.prose, styles.answerText)} />}
         {(!bare || (answer.status === 'adopted' && answer.changed.length > 0)) && (
           <p className={styles.meta}>
             {!bare && (
@@ -67,12 +69,11 @@ export function AgentAnswer({
             {answer.status === 'adopted' && answer.changed.length > 0 && (
               <span>
                 Changed:{' '}
-                {answer.changed.map((id, i) => (
-                  <span key={id}>
-                    {i > 0 && ', '}
-                    <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />
-                  </span>
-                ))}
+                <Joined
+                  items={answer.changed}
+                  keyOf={(id) => id}
+                  render={(id) => <PartLink id={id} name={partName(board, id) ?? board.relationships.find((r) => r.id === id)?.label} />}
+                />
               </span>
             )}
           </p>
@@ -139,7 +140,7 @@ export function StatusLine({
           <StatusGlyph state="outdated" withWord />
           <span>
             {targetName(board, note.target)} changed after you wrote this{fields.length > 0 ? `: ${fields.join(', ')}` : ''}.
-            {note.target.type === 'step' && fields.includes('caption') && ` It said: “${note.target.caption}”`}
+            {note.target.type === 'step' && fields.includes('caption') && ` It said: “${plainText(note.target.caption)}”`}
           </span>
         </p>
         <div className={styles.stateActions}>

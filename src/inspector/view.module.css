@@ -477,6 +477,15 @@
   border-radius: 2px;
 }
 
+/* One name and the separator after it stay together, so a line never starts with a comma. The name itself may wrap. */
+.joined {
+  white-space: nowrap;
+}
+
+.joinedItem {
+  white-space: normal;
+}
+
 .gone {
   color: var(--fg-3);
   text-decoration: line-through;

@@ -11,6 +11,7 @@ import { DOUBLE_CLICK } from './scroll'
 import { QUIET_BUTTON } from './classes'
 import detail from './Detail.module.css'
 import type { RowKeys } from './useRowKeys'
+import { plainText } from '../text/markdown'
 
 function Block({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -66,7 +67,7 @@ function PartDetail({ row, base }: { row: PartItem; base: BriefBase }) {
     <>
       {row.summary !== '' && (
         <p className={detail.prose} dir="auto">
-          {row.summary}
+          {plainText(row.summary)}
         </p>
       )}
       {about.conns.length > 0 && (
@@ -82,7 +83,7 @@ function PartDetail({ row, base }: { row: PartItem; base: BriefBase }) {
             <li key={q.key} className={detail.line}>
               <KindGlyph kind={q.kind} />
               <span className={detail.text} dir="auto">
-                {q.text}
+                {plainText(q.text)}
               </span>
             </li>
           ))}
@@ -116,7 +117,7 @@ function PartLines({ ids, label }: { ids: readonly string[]; label: string }) {
           <span aria-hidden="true" />
           <CutText text={c.label} className={detail.strong} />
           <span className={detail.text} dir="auto">
-            {c.summary}
+            {plainText(c.summary)}
           </span>
         </li>
       ))}

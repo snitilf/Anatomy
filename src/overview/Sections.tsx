@@ -7,6 +7,7 @@ import rowStyles from '../app/rows.module.css'
 import { useUiApi } from '../app/ui'
 import { useWatched } from '../app/watched'
 import { WatchedPath } from '../app/WatchBadge'
+import { plainText } from '../text/markdown'
 import { endName } from '../canvas/bundleWords'
 import { StatusGlyph } from '../status/StatusGlyph'
 import { stateTextColor } from '../status/state'
@@ -219,7 +220,7 @@ const renderPart = (r: PartItem, signals: unknown) => (
   <>
     <LeadBox changed={r.changed} planned={r.planned} />
     <ClampText name text={r.label} className={styles.name} />
-    <ClampText text={r.summary} className={styles.summary} />
+    <ClampText text={plainText(r.summary)} className={styles.summary} />
     <span className={styles.signals}>
       {(signals as readonly SignalKind[]).map((kind) => (
         <SignalCell key={kind} kind={kind} count={kind === 'open' ? r.open : r.yours} {...(kind === 'yours' && r.yoursState ? { state: r.yoursState } : {})} />
@@ -407,7 +408,7 @@ const renderQuestion = (r: QuestionItem) => (
     <LeadBox />
     <span className={styles.prose}>
       <span data-name="" dir="auto">
-        {r.text}
+        {plainText(r.text)}
       </span>
       {r.about && <span className={styles.about2}>{r.about}</span>}
     </span>

@@ -6,6 +6,7 @@ import { useCommands } from '../commands/context'
 import { Cited, Explanation, Heading, OpenItems, SourceLine } from './bits'
 import { ConnectionsBlock } from './ConnectionsBlock'
 import { usePlainInputsOutputs } from './hooks'
+import { plainText } from '../text/markdown'
 import { NotesSection } from './notes'
 import { RevisionChange } from './RevisionChange'
 import styles from './view.module.css'
@@ -49,7 +50,7 @@ export function PartView({ board, component }: { board: Board; component: BoardP
     <div className={styles.view}>
       <div className={styles.head}>
         <Heading>{component.label}</Heading>
-        <p className={styles.lead}>{component.summary}</p>
+        <p className={styles.lead}>{plainText(component.summary)}</p>
         <SourceLine source={component.source} className={styles.partSource} />
         {group && (
           <p className={clsx(styles.partSource, styles.inLine)}>

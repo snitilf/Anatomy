@@ -1,7 +1,6 @@
 import { Trash2 } from 'lucide-react'
-import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { MoreButton } from '../app/Fold'
 import { Tip } from '../app/Tip'
 import { useKeepTheirs, useWhenLost } from '../app/otherWindow'
 import { useAppDispatch, useAppStore, useAppStoreApi } from '../app/store'
@@ -19,7 +18,7 @@ import { MARK_WORDS } from '../layer/markWords'
 import { MARK_ICONS } from './markIcons'
 import { deletedMessage } from '../notes/deletedName'
 import { deletedToast } from '../notes/undoToast'
-import { DangerButton, Group, Heading, PartLink, Prop, Props } from './bits'
+import { DangerButton, Group, Heading, Joined, PartLink, Prop, Props } from './bits'
 import { answerFor } from './answers'
 import { ItemAnswer } from './notes'
 import { usePanel } from './panelContext'
@@ -156,24 +155,8 @@ function RefName({ target }: { target: Ref | MissingRef }) {
 /** Names in running text. A long list shows the first few, with a button for the rest. */
 const NAMES_SHOWN = 4
 
-function Joined({ refs }: { refs: readonly Ref[] }) {
-  const [open, setOpen] = useState(false)
-  const cut = refs.length > NAMES_SHOWN + 1
-  const clamped = cut && !open
-  const shown = clamped ? refs.slice(0, NAMES_SHOWN) : refs
-  return (
-    <>
-      <span>
-        {shown.map((ref, i) => (
-          <Fragment key={ref.id}>
-            {i > 0 && (i === shown.length - 1 && !clamped ? ' and ' : ', ')}
-            <RefName target={ref} />
-          </Fragment>
-        ))}
-      </span>
-      {cut && <MoreButton open={open} more={`Show ${refs.length - NAMES_SHOWN} more`} onClick={() => setOpen(!open)} />}
-    </>
-  )
+function RefNames({ refs }: { refs: readonly Ref[] }) {
+  return <Joined items={refs} keyOf={(ref) => ref.id} render={(ref) => <RefName target={ref} />} limit={NAMES_SHOWN} />
 }
 
 /** Something drawn on the whiteboard, and what the agent will be told about it. */
@@ -191,8 +174,8 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
   if (typeof told === 'string') {
     // Nothing the agent could use, so there are no facts to list.
   } else {
-    if (told.encloses.length > 0) facts.push({ label: 'Around', value: <Joined refs={told.encloses} /> })
-    if (told.touches.length > 0) facts.push({ label: 'Touches', value: <Joined refs={told.touches} /> })
+    if (told.encloses.length > 0) facts.push({ label: 'Around', value: <RefNames refs={told.encloses} /> })
+    if (told.touches.length > 0) facts.push({ label: 'Touches', value: <RefNames refs={told.touches} /> })
   }
   const remove = () => {
     dispatch({ type: 'markDeleted', id: mark.id })

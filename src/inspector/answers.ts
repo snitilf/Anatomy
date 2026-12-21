@@ -1,6 +1,7 @@
 import type { Board } from '../board/schema'
 import type { Layer, Response, Target } from '../layer/model'
 import { stepTargetAt } from '../layer/steps'
+import { plainText } from '../text/markdown'
 import type { PickerItem } from './pickerItems'
 
 /** The agent's latest answer to one of the user's items. Answers are kept in the layer, so a later revision does not lose them. */
@@ -14,7 +15,7 @@ export function targetItems(board: Board, { steps = false } = {}): PickerItem[] 
   return [
     { value: 'board', label: 'The whole board' },
     ...(steps ? board.scenarios : []).flatMap((s) =>
-      s.steps.map((step, i) => ({ value: `step:${s.id}:${i}`, label: `${s.title}, step ${i + 1}: ${step.caption}`, group: 'Steps' })),
+      s.steps.map((step, i) => ({ value: `step:${s.id}:${i}`, label: `${s.title}, step ${i + 1}: ${plainText(step.caption)}`, group: 'Steps' })),
     ),
     ...board.components.map((c) => ({ value: `component:${c.id}`, label: c.label, group: 'Parts' })),
     ...board.relationships.map((r) => ({
