@@ -5,7 +5,11 @@ import type { Note } from '../layer/model'
 import type { Tool } from '../whiteboard/tools'
 import { lastInputWasKeyboard } from './inputMode'
 import { onMid, useMid } from './useMid'
-import { viewFromHash, type View } from './view'
+import { entryBoard, viewFromHash, type View } from './view'
+import { showView } from './viewActions'
+
+/** The views of the Overview, in the order of its list. */
+export type OverviewView = 'goal' | 'scope' | 'walks' | 'open' | 'refs'
 
 /**
  * The state of the screen around the board: the sidebar, the open menus and dialogs.
@@ -24,6 +28,10 @@ export interface UiState {
   groups: Record<string, boolean>
   /** The map or the Overview page. The URL hash is its source; `useViewSync` keeps the two together. */
   view: View
+  /** The view of the Overview in front. The first one until the user picks, and again when another board opens. */
+  overviewView: OverviewView
+  /** A part or a connection that the Open items or the References view brings into view once, then forgets. */
+  overviewAbout?: string | undefined
   /** The walkthrough that is open in Start here, in the panel and on the Overview. Not kept. The first one until the user picks, null for none. */
   walkOpen?: string | null | undefined
   tab: 'details' | 'review'
@@ -128,6 +136,12 @@ export interface UiApi {
   setTab(tab: UiState['tab']): void
   /** Only the state. The address is written by the shell. */
   setViewState(view: View): void
+  /** Shows a view of the Overview, and the Overview itself when it is not in front. `about` is a part or connection that the view scrolls to. */
+  showOverview(view: OverviewView, about?: string): void
+  /** The first view of the Overview, for a board that was just opened. */
+  resetOverview(): void
+  /** The `about` of the view was used. */
+  takeAbout(): string | undefined
   setMenuOpen(open: boolean): void
   setSendOpen(open: boolean): void
   setHowToOpen(open: boolean): void
@@ -147,6 +161,7 @@ export function createUi(): UiApi {
     drawerInstant: false,
     groups: typeof window === 'undefined' ? {} : readGroups(),
     view: typeof window === 'undefined' ? 'map' : viewFromHash(window.location.hash),
+    overviewView: 'goal',
     tab: 'details',
     menuOpen: false,
     sendOpen: false,
@@ -161,7 +176,7 @@ export function createUi(): UiApi {
     writeSidebar(sidebar, store.getState().groups)
   }
   const setDrawer = (drawer: boolean) => store.setState({ drawer, drawerInstant: lastInputWasKeyboard() })
-  return {
+  const api: UiApi = {
     store,
     setSidebarOpen: (open) => {
       if (onMid()) return setDrawer(open)
@@ -188,6 +203,16 @@ export function createUi(): UiApi {
       // The Overview starts with the sidebar closed, docked or drawer. The Map gets its own stored choice back.
       store.setState(view === 'overview' ? { view, overviewSidebar: false, drawer: false, drawerInstant: true } : { view })
     },
+    showOverview: (overviewView, about) => {
+      store.setState({ overviewView, overviewAbout: about })
+      showView(api, entryBoard(window.history.state), 'overview')
+    },
+    resetOverview: () => store.setState({ overviewView: 'goal', overviewAbout: undefined }),
+    takeAbout: () => {
+      const about = store.getState().overviewAbout
+      if (about !== undefined) store.setState({ overviewAbout: undefined })
+      return about
+    },
     setMenuOpen: (menuOpen) => store.setState({ menuOpen }),
     setSendOpen: (sendOpen) => store.setState({ sendOpen }),
     setHowToOpen: (howToOpen) => store.setState({ howToOpen }),
@@ -197,6 +222,7 @@ export function createUi(): UiApi {
     setSpaceHand: (spaceHand) => store.setState({ spaceHand }),
     setOffScreen: (offScreen) => store.setState({ offScreen }),
   }
+  return api
 }
 
 export const UiContext = createContext<UiApi | undefined>(undefined)

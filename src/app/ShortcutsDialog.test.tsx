@@ -45,7 +45,7 @@ describe('the shortcut sheet', () => {
     expect(headings).toEqual(['General', 'Go to', 'Map', 'Selection', 'Tools', 'Walkthrough', 'Review', 'Overview', 'Mouse and trackpad'])
   })
 
-  it('puts J and K for the answers in Review, and the row keys in Overview', () => {
+  it('puts J and K for the answers in Review, and the keys 1 to 5 for the views in Overview', () => {
     const sheet = renderSheet()
     const section = (name: string) => sheet.getByRole('heading', { level: 3, name, hidden: true }).parentElement!
     const rows = (name: string) =>
@@ -54,7 +54,7 @@ describe('the shortcut sheet', () => {
         .map((row) => row.textContent)
     expect(rows('Review')).toEqual(['Next answerJ', 'Previous answerK'])
     expect(within(section('Go to')).queryByText('Next answer')).not.toBeInTheDocument()
-    expect(rows('Overview')).toEqual(expect.arrayContaining(['Next rowJor↓', 'Previous rowKor↑', 'Open on the map↵']))
+    expect(rows('Overview')).toEqual(['Goal1', 'On this board2', 'Walkthroughs3', 'Open items4', 'References5'])
   })
 
   it('says what the pointer does, with the platform key for zooming', () => {

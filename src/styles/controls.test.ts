@@ -252,7 +252,6 @@ describe('selection, tool switches and presses', () => {
   const EASED_STATES: Record<string, string> = {
     'src/canvas/CardNode.module.css .card[data-selected]': 'the edge of a card eases to the selected ink, with the hover of its edge',
     'src/canvas/RelationshipEdge.module.css .pill[data-selected]': 'the words of a line ease to the selected ink, with their hover',
-    'src/overview/Overview.module.css .fill:active': 'the filled button eases to its pressed fill, with its hover',
   }
 
   /** The properties a transition names, `all` included. */

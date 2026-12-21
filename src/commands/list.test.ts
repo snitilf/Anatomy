@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
-import { bundleSelection, initialState } from '../app/state'
+import { initialState } from '../app/state'
 import { createUi } from '../app/ui'
 import type { WorkspaceApi } from '../app/workspaceContext'
 import { parseBoard } from '../board/validate'
@@ -9,7 +9,6 @@ import { addNote } from '../layer/edits'
 import { emptyLayer, type Layer } from '../layer/model'
 import { refundBoard } from '../layer/testBoards'
 import { StorageError } from '../workspace/db'
-import { overviewMemory, showPair } from '../overview/memory'
 import { editsText, matches } from './keys'
 import { commandById, COMMANDS, isEnabled, isListed } from './list'
 import type { CommandContext } from './types'
@@ -232,7 +231,7 @@ describe('Keyboard shortcuts command', () => {
     expect(command.keys).toEqual(['?', 'Mod+/'])
     expect(command.keys?.some((k) => matches(k, event('?', { shift: true })))).toBe(true)
     expect(command.keys?.some((k) => matches(k, event('/', { meta: true })))).toBe(true)
-    // The slash alone is the Overview filter, and Cmd+? is nothing.
+    // The slash alone is the command menu on the map, and Cmd+? is nothing.
     expect(command.keys?.some((k) => matches(k, event('/')))).toBe(false)
     for (const hasBoard of [false, true]) {
       const { ctx } = makeContext({ hasBoard })
@@ -350,25 +349,6 @@ describe('Cmd+X and the Delete that explains itself', () => {
   })
 })
 
-describe('Show on Overview for a bundle', () => {
-  it('opens the Connections tab narrowed to the pair of ends', () => {
-    const { ctx } = makeContext({ hasBoard: true })
-    ctx.state = { ...ctx.state, selection: bundleSelection('group:a', 'group:b') }
-    commandById('selection.overview').run(ctx)
-    const memory = overviewMemory(board.id)
-    expect(memory.tab).toBe('connections')
-    expect(memory.between).toEqual({ a: 'group:a', b: 'group:b' })
-  })
-
-  it('drops the narrowing when another row is shown', () => {
-    const { ctx } = makeContext({ hasBoard: true, selectedPart: 'policy-check' })
-    showPair(board.id, 'group:a', 'group:b')
-    commandById('selection.overview').run(ctx)
-    expect(overviewMemory(board.id).between).toBeUndefined()
-    expect(overviewMemory(board.id).tab).toBe('parts')
-  })
-})
-
 describe('the key review', () => {
   const key = (k: string, extra: { meta?: boolean; shift?: boolean } = {}) => ({
     key: k,
@@ -449,20 +429,24 @@ describe('the key review', () => {
     expect(toast).toHaveBeenCalledWith('Anatomy saves every change.', { id: 'saved' })
   })
 
-  it('brings a table to the front with 1, 2 and 3 on the Overview only', () => {
+  it('brings a view to the front with 1 to 5 on the Overview only', () => {
     const overview = makeContext({ hasBoard: true, view: 'overview' }).ctx
     const map = makeContext({ hasBoard: true, view: 'map' }).ctx
-    const tabs = [
-      ['overview.tab.parts', '1', 'Parts'],
-      ['overview.tab.connections', '2', 'Connections'],
-      ['overview.tab.questions', '3', 'Questions'],
+    const views = [
+      ['overview.view.goal', '1', 'Goal'],
+      ['overview.view.scope', '2', 'On this board'],
+      ['overview.view.walks', '3', 'Walkthroughs'],
+      ['overview.view.open', '4', 'Open items'],
+      ['overview.view.refs', '5', 'References'],
     ] as const
-    for (const [id, k, label] of tabs) {
+    for (const [id, k, label] of views) {
       expect(commandById(id).label).toBe(label)
       expect(takes(id, k)).toBe(true)
       expect(isEnabled(commandById(id), overview)).toBe(true)
       expect(isEnabled(commandById(id), map)).toBe(false)
     }
+    commandById('overview.view.open').run(overview)
+    expect(overview.uiApi.store.getState().overviewView).toBe('open')
     // Shift+1 stays the fit key.
     expect(matches('1', key('1', { shift: true }))).toBe(false)
   })

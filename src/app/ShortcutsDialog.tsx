@@ -24,9 +24,7 @@ const BY_GROUP: Partial<Record<Command['group'], Section>> = {
   Walkthrough: 'Walkthrough',
 }
 
-/** Filtering parts is the one Overview command that belongs in General. Every other `overview.` command is in Overview. */
 function sectionOf(command: Command): Section | undefined {
-  if (command.id === 'overview.filter') return 'General'
   if (command.id.startsWith('overview.')) return 'Overview'
   if (command.id === 'review.next' || command.id === 'review.previous') return 'Review'
   return BY_GROUP[command.group]
@@ -40,12 +38,6 @@ interface Row {
 /** The rows that no command owns: Escape is taken by four commands that each act in their own state, so one row speaks for them. */
 const FIXED: Partial<Record<Section, readonly Row[]>> = {
   General: [{ label: 'Close or go back', keys: ['Esc'] }],
-  // The page's own keys: J, K and the arrows walk the rows of the tables, and Enter opens the row.
-  Overview: [
-    { label: 'Next row', keys: [formatKeys('J', isMac), formatKeys('ArrowDown', isMac)] },
-    { label: 'Previous row', keys: [formatKeys('K', isMac), formatKeys('ArrowUp', isMac)] },
-    { label: 'Open on the map', keys: [formatKeys('Enter', isMac)] },
-  ],
 }
 
 /** The keys of one command as printed for this platform. */

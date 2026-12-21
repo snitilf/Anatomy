@@ -47,11 +47,10 @@ const LINE_FILES = [
   'src/board/hue.ts',
 ]
 
-// The gradients that stay: the flat fill of the overview rows, and the veil of the far view.
-// Each one is a mask or a flat fill, never a wash of color.
+// The gradient that stays: the veil of the far view.
+// It is a mask, never a wash of color.
 const GRADIENT_OK: Record<string, (declaration: Declaration) => boolean> = {
   'src/canvas/FarLayer.module.css': ({ value }) => value.includes('linear-gradient(var(--bg) var(--edge), transparent var(--edge))'),
-  'src/overview/Overview.module.css': ({ value }) => value.includes('linear-gradient(var(--hover), var(--hover)), var(--bg)'),
 }
 
 // A color that is made for a thin line or for words. It is darkened (in light) to hold 3:1 or 4.5:1 there, and turns brown and black as a fill.
@@ -132,7 +131,6 @@ const CORAL_FILES: Record<string, string> = {
   'src/canvas/RelationshipEdge.module.css': 'the path line, and the word of a Changed tab on a line',
   'src/canvas/SnapGuides.module.css': 'the guides that show while a card is dragged',
   'src/canvas/buildGraph.ts': 'the ink of a line on the path',
-  'src/overview/Overview.module.css': 'the dot of a changed row',
   'src/status/state.ts': 'an answer, which waits for the user',
 }
 
@@ -142,8 +140,6 @@ const SKY_FILES: Record<string, string> = {
   'src/app/rows.module.css': "the mark of a row that is the user's",
   'src/inspector/notes.module.css': "the user's notes",
   'src/inspector/view.module.css': "the user's group and items in the sidebar",
-  'src/overview/Detail.module.css': "the user's items in a detail",
-  'src/overview/Overview.module.css': "the user's rows in the Overview",
   'src/status/state.ts': 'an item the user has not sent',
   'src/whiteboard/whiteboard.module.css': "the user's drawings",
 }

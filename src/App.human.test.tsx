@@ -8,7 +8,7 @@ import { StorageError, openStore } from './workspace/db'
 import { placeCards } from './layout/cards'
 import { refundBoard } from './layer/testBoards'
 import refundRaw from '../e2e/fixtures/refund-approval.board.json?raw'
-import { openConnection, openPart } from './test/openOnMap'
+import { openOnMap } from './test/openOnMap'
 import { keepAsLast } from './test/keptBoard'
 import { press } from './test/press'
 import { ITEM_STATES, STATE_MEANING, STATE_WORD } from './status/state'
@@ -96,7 +96,7 @@ async function pick(name: RegExp | string) {
 }
 
 async function selectPart(id: string) {
-  await openPart(part(id).label)
+  await openOnMap(part(id).label)
   expect(panel().getByRole('heading', { name: part(id).label })).toBeInTheDocument()
 }
 
@@ -167,7 +167,7 @@ describe('your notes', () => {
   it('adds a question to a connection, and says the count of notes on the card in words, with no mark on the card', async () => {
     await renderRefund()
     const rel = refund.relationships.find((r) => r.id === 'approval-to-payout')!
-    await openConnection(rel.label)
+    await openOnMap(rel.label)
     addNote('What if the version is stale?', 'Question')
     const item = panel().getByText('What if the version is stale?').closest('li')!
     expect(within(item).getByText(/^Question/)).toBeInTheDocument()

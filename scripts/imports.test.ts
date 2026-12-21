@@ -201,19 +201,19 @@ const MODULES: Record<Folder, Module> = {
   inspector: {
     owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the Review tab.",
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'layer', 'notes', 'overview', 'status', 'text', 'util'],
+    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'layer', 'notes', 'overview', 'scenarios', 'status', 'text', 'util'],
     packages: ['@base-ui/react', 'clsx', 'cmdk', 'lucide-react', 'react', 'sonner', 'zustand'],
   },
   overview: {
     owns: 'The Overview page.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'inspector', 'layer', 'status', 'text', 'util'],
-    packages: ['@base-ui/react', 'clsx', 'lucide-react', 'react', 'zustand'],
+    folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'inspector', 'layer', 'scenarios', 'text'],
+    packages: ['clsx', 'react'],
   },
   scenarios: {
     owns: 'The walkthrough bar: step state, highlights, and captions.',
     pure: false,
-    folders: ['app', 'board', 'commands'],
+    folders: ['app', 'board', 'commands', 'layer'],
     packages: ['clsx', 'lucide-react', 'react', 'zustand'],
   },
   notes: {

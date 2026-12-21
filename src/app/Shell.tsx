@@ -128,6 +128,7 @@ function useViewSync(boardId: string | undefined) {
     const view = rememberedView(boardId)
     writeHash(view, false, boardId)
     ui.setViewState(view)
+    ui.resetOverview()
   }, [boardId, ui])
 }
 

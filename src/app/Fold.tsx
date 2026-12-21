@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
-import { isGoalClamped } from '../overview/model'
+import { isGoalClamped } from './clamp'
 import styles from './Fold.module.css'
 import { lastInputWasKeyboard } from './inputMode'
 

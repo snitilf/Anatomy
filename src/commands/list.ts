@@ -18,7 +18,6 @@ import {
   Keyboard,
   LayoutGrid,
   LayoutList,
-  ListFilter,
   Map as MapIcon,
   Maximize,
   Minus,
@@ -40,12 +39,11 @@ import {
   X,
 } from 'lucide-react'
 import { EXAMPLES, openExample } from '../app/examples'
-import type { Selection } from '../app/state'
 import { copyText } from '../app/clipboard'
 import { trailOf } from '../app/crumbs'
 import { frameBundle } from '../canvas/bundleFrame'
 import { showView } from '../app/viewActions'
-import { revealRow, showOverviewTab, showPair } from '../overview/memory'
+import { OVERVIEW_VIEWS } from '../overview/lists'
 import { draftScope, readDrafts } from '../app/drafts'
 import { anythingToReview, hasChanges, pendingAnswers } from '../layer/round'
 import { stepAnswer } from '../notes/review'
@@ -86,13 +84,6 @@ const markDeleted = (c: CommandContext, id: string): Deleted | undefined => {
 const selectionBox = (c: CommandContext) => {
   const s = selected(c)
   return s && c.camera?.boxOf(s)
-}
-
-/** The part that has focus in the Overview's list, as a selection. */
-function overviewRow(): Selection | undefined {
-  const row = document.activeElement?.closest<HTMLElement>('[data-row][data-type]')
-  const { type, id } = row?.dataset ?? {}
-  return id && type === 'component' ? { type, id } : undefined
 }
 
 /** The part on the map that has focus. */
@@ -199,7 +190,7 @@ export const COMMANDS: readonly Command[] = [
     run: (c) => c.uiApi.setMenuOpen(!c.ui.menuOpen),
   },
   {
-    // On the map the slash opens the menu. The Overview keeps it for the filter, and a text field keeps it for typing.
+    // On the map the slash opens the menu, and a text field keeps it for typing.
     id: 'menu.slash',
     group: 'Help',
     label: 'Open command menu',
@@ -380,51 +371,15 @@ export const COMMANDS: readonly Command[] = [
     visible: (c) => hasBoard(c) && !playing(c) && c.ui.view !== 'overview',
     run: (c) => showView(c.uiApi, c.state.board?.id, 'overview'),
   },
-  {
-    id: 'overview.filter',
-    group: 'View',
-    label: 'Filter parts',
-    icon: ListFilter,
-    keys: ['/'],
-    visible: (c) => hasBoard(c) && c.ui.view === 'overview',
-    run: () => document.querySelector<HTMLInputElement>('[data-overview-filter]')?.focus(),
-  },
-  {
-    id: 'overview.tab.parts',
+  ...OVERVIEW_VIEWS.map(({ id, label }, i): Command => ({
+    id: `overview.view.${id}`,
     group: 'Go to',
-    label: 'Parts',
+    label,
     icon: LayoutList,
-    keys: ['1'],
+    keys: [String(i + 1)],
     visible: (c) => hasBoard(c) && c.ui.view === 'overview',
-    run: (c) => showOverviewTab(c.state.board?.id ?? '', 'parts'),
-  },
-  {
-    id: 'overview.tab.connections',
-    group: 'Go to',
-    label: 'Connections',
-    icon: LayoutList,
-    keys: ['2'],
-    visible: (c) => hasBoard(c) && c.ui.view === 'overview',
-    run: (c) => showOverviewTab(c.state.board?.id ?? '', 'connections'),
-  },
-  {
-    id: 'overview.tab.questions',
-    group: 'Go to',
-    label: 'Questions',
-    icon: LayoutList,
-    keys: ['3'],
-    visible: (c) => hasBoard(c) && c.ui.view === 'overview',
-    run: (c) => showOverviewTab(c.state.board?.id ?? '', 'questions'),
-  },
-  {
-    id: 'overview.tab.yours',
-    group: 'Go to',
-    label: 'Yours',
-    icon: LayoutList,
-    keys: ['4'],
-    visible: (c) => hasBoard(c) && c.ui.view === 'overview',
-    run: (c) => showOverviewTab(c.state.board?.id ?? '', 'yours'),
-  },
+    run: (c) => c.uiApi.showOverview(id),
+  })),
   {
     id: 'view.map',
     group: 'Go to',
@@ -506,41 +461,14 @@ export const COMMANDS: readonly Command[] = [
     keys: ['C'],
     keywords: ['question', 'comment'],
     visible: hasBoard,
-    // On the Overview a note belongs to the part under focus, so the key needs a part row.
-    enabled: (c) => (onMap(c) && selected(c)?.type !== 'bundle') || overviewRow() !== undefined,
+    enabled: (c) => onMap(c) && selected(c)?.type !== 'bundle',
     run: (c) => {
-      const row = c.ui.view === 'overview' ? overviewRow() : undefined
-      if (row) {
-        c.dispatch({ type: 'select', selection: row })
-        showView(c.uiApi, c.state.board?.id, 'map')
-      }
       // A sidebar that was shut, or on another tab, has no note field yet: the ask comes after it mounts.
       const ready = (onMid() ? c.ui.drawer : dockedOpen(c.ui)) && c.ui.tab === 'details'
       c.uiApi.setSidebarOpen(true)
       c.uiApi.setTab('details')
-      // After the map is in front and the note field is there for the part.
-      if (row || !ready) requestAnimationFrame(() => c.uiApi.askComposer())
+      if (!ready) requestAnimationFrame(() => c.uiApi.askComposer())
       else c.uiApi.askComposer()
-    },
-  },
-  {
-    id: 'selection.overview',
-    group: 'Selection',
-    label: 'Show on Overview',
-    icon: LayoutList,
-    keywords: ['list', 'page', 'parts'],
-    visible: (c) => onMap(c) && !playing(c) && onTrail(c),
-    run: (c) => {
-      const { board, selection } = c.state
-      if (!board || !selection || selection.type === 'board') return
-      if (selection.type === 'component') {
-        revealRow(board.id, `part:${selection.id}`, board.components.find((p) => p.id === selection.id)?.group ?? 'other')
-      } else if (selection.type === 'relationship') revealRow(board.id, `conn:${selection.id}`)
-      else if (selection.type === 'bundle') {
-        // The Connections table, narrowed to the connections between the two ends.
-        showPair(board.id, selection.a, selection.b)
-      }
-      showView(c.uiApi, board.id, 'overview')
     },
   },
   {

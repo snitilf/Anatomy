@@ -1,73 +1,62 @@
-import { useCallback, useRef } from 'react'
+import { clsx } from 'clsx'
+import { useEffect, useRef } from 'react'
 import { BoardProblem } from '../app/RevisionBanner'
-import { Rail, SectionRow } from './Rail'
-import {
-  About,
-  ConnectionsSection,
-  Footer,
-  NeedsSection,
-  NothingSection,
-  OpenSection,
-  PartsSection,
-  ScopeSection,
-  StartSection,
-  YoursSection,
-} from './Sections'
+import rowStyles from '../app/rows.module.css'
+import { useAppStore } from '../app/store'
+import { useUi, useUiApi } from '../app/ui'
+import { GoalView, OpenView, RefsView, ScopeView, WalksView } from './Views'
 import styles from './Overview.module.css'
-import { usePage } from './pageState'
-import { useBrief } from './useBrief'
-import { useNarrow } from './useNarrow'
-import { useRowKeys } from './useRowKeys'
-import { useSections } from './useSections'
+import { OVERVIEW_VIEWS, viewCounts } from './lists'
 
 /**
- * The Overview of a board: the left list and one column of sections whose rows open in place. Under 900px the list is a row above
- * the column. The sidebar beside it shows whatever a row selects.
+ * The Overview of a board: a list of views at the left and the chosen view beside it. Only one view shows at a time, and a view
+ * that is longer than the window scrolls inside its own column. Under 900px the list is a row above the view.
  */
 export function OverviewPage() {
-  const page = usePage()
-  const brief = useBrief(page)
-  const narrow = useNarrow()
-  const root = useRef<HTMLDivElement>(null)
-  const nav = useSections(root, page.boardId)
-  const keys = useRowKeys(root)
-  const { isClosed, toggleGroup } = page
-
-  // A group of the list: opens it when it is closed, scrolls to its head and puts focus there.
-  const jumpGroup = useCallback(
-    (key: string) => {
-      if (isClosed(key)) toggleGroup(key)
-      requestAnimationFrame(() => {
-        const head = root.current?.querySelector<HTMLElement>(`[data-section="parts"] [data-head="${CSS.escape(key)}"]`)
-        if (!head) return
-        nav.toGroup(head)
-        head.focus({ preventScroll: true })
-      })
-    },
-    [isClosed, toggleGroup, nav],
-  )
-
-  if (!brief) return null
+  const board = useAppStore((s) => s.board)
+  const ui = useUiApi()
+  const view = useUi((u) => u.overviewView)
+  const about = useUi((u) => u.overviewAbout)
+  const column = useRef<HTMLDivElement>(null)
+  // A link elsewhere asked for one entry of this view: it scrolls there and focuses its name, once.
+  useEffect(() => {
+    if (about === undefined) return
+    const name = column.current?.querySelector<HTMLElement>(`[data-about-link="${CSS.escape(about)}"]`)
+    if (name) {
+      name.scrollIntoView({ block: 'start' })
+      name.focus({ preventScroll: true })
+    }
+    ui.takeAbout()
+  }, [about, view, ui])
+  if (!board) return null
+  const counts = viewCounts(board)
   return (
-    <div ref={root} className={styles.page} data-testid="overview" role="region" aria-label="Overview" tabIndex={-1} data-overview-page="">
-      {narrow && <SectionRow brief={brief} nav={nav} onGroup={jumpGroup} />}
-      <div className={styles.grid} data-brief-grid="" data-narrow={narrow || undefined}>
-        {!narrow && <Rail brief={brief} nav={nav} onGroup={jumpGroup} />}
-        <div className={styles.doc}>
-          <div className={styles.column}>
-            <BoardProblem className={styles.problem} />
-            <About brief={brief} />
-            <NeedsSection brief={brief} />
-            <StartSection brief={brief} />
-            <NothingSection brief={brief} />
-            <PartsSection brief={brief} keys={keys} />
-            <ConnectionsSection brief={brief} keys={keys} />
-            <OpenSection brief={brief} keys={keys} />
-            <YoursSection brief={brief} keys={keys} />
-            <ScopeSection brief={brief} />
-            <Footer brief={brief} />
-          </div>
+    <div className={styles.page} data-testid="overview" role="region" aria-label="Overview" tabIndex={-1} data-overview-page="">
+      <div className={styles.frame} data-view={view}>
+        <nav className={styles.list} aria-label="Overview">
+          {OVERVIEW_VIEWS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              className={clsx(rowStyles.row, rowStyles.nav, styles.item)}
+              data-overview-view={id}
+              aria-current={id === view ? 'page' : undefined}
+              onClick={() => ui.showOverview(id)}
+            >
+              <span>{label}</span>
+              {counts[id] !== undefined && <span className={rowStyles.meta}>{counts[id]}</span>}
+            </button>
+          ))}
+        </nav>
+        <div ref={column} className={styles.view} data-overview-column="">
+          <BoardProblem className={styles.problem} />
+          {view === 'goal' && <GoalView board={board} />}
+          {view === 'scope' && <ScopeView board={board} />}
+          {view === 'walks' && <WalksView board={board} />}
+          {view === 'open' && <OpenView board={board} />}
+          {view === 'refs' && <RefsView board={board} />}
         </div>
+        {view === 'goal' && <div className={styles.map} data-overview-map="" />}
       </div>
     </div>
   )
