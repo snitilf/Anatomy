@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test'
 import { ticketStore } from '../scripts/release/tickets.mjs'
 import { expect, test } from './test.ts'
 
-// The folders that were opened before are listed on the start screen. A folder opened by the command `anatomy` is one of them.
+// The folders that were opened before are cards on the home page. A folder opened by the command `anatomy` is one of them.
 // The shared preview server takes no tickets, so this file starts one of its own, as launch.spec.ts does.
 const FIXTURE = 'e2e/fixtures/url-shortener.board.json'
 
@@ -75,7 +75,7 @@ async function shows(page: Page, title: string) {
 }
 
 const main = (page: Page) => page.getByRole('main')
-const recentList = (page: Page) => main(page).getByRole('region', { name: 'Recent folders' })
+const recentList = (page: Page) => main(page).getByRole('region', { name: 'Your maps' })
 
 /** The start screen of a board that is open. */
 async function toStart(page: Page) {
@@ -173,8 +173,7 @@ test('one folder that is named in two spellings is one entry', async ({ page }) 
   await shows(page, 'The shop')
   await toStart(page)
   await expect(recentList(page).getByRole('listitem')).toHaveCount(1)
-  await expect(recentList(page).getByRole('listitem')).toContainText(shop)
-  await expect(recentList(page).getByRole('listitem')).not.toContainText(`${shop}/`)
+  await expect(recentList(page).getByRole('button', { name: 'Open shop' })).toHaveAccessibleDescription(`${shop} Opened just now`)
 })
 
 // The folder that closes may be the project folder itself, or one above it.

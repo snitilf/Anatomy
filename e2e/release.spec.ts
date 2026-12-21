@@ -67,7 +67,7 @@ test('the folder holds the build, the server, the command, the instructions, and
 test('the page loads from the folder server, with its own files only', async ({ page }) => {
   const seen = watch(page)
   await page.goto(origin)
-  await expect(page.getByText('Anatomy is running.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'self'")
   expect(seen.errors).toEqual([])
