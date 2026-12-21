@@ -1,6 +1,6 @@
 import { createElement, useEffect, useEffectEvent, useSyncExternalStore, type FunctionComponent } from 'react'
 import type { PickerListProps } from '../inspector/PickerList'
-import type { SettingsMenuProps } from './SettingsMenu'
+import type { HelpMenuProps } from './HelpMenu'
 import type { ShortcutsDialogProps } from './ShortcutsDialog'
 
 /**
@@ -75,16 +75,16 @@ export const pickerListScript = onDemand<PickerListProps>(() => import('../inspe
 /** The keyboard shortcut sheet. */
 export const shortcutsScript = onDemand<ShortcutsDialogProps>(() => import('./ShortcutsDialog').then((m) => m.ShortcutsDialog))
 
-/** The Settings menu and the menu library under it. A plain button stands in for it until it loads (`SettingsButton`). */
-export const settingsMenuScript = onDemand<SettingsMenuProps>(() => import('./SettingsMenu').then((m) => m.SettingsMenu))
+/** The Help menu and the menu library under it. A plain button stands in for it until it loads (`HelpButton`). */
+export const helpMenuScript = onDemand<HelpMenuProps>(() => import('./HelpMenu').then((m) => m.HelpMenu))
 
-/** Fetches the scripts once the page is idle, so the first Cmd+K, picker, shortcut sheet, or Settings menu shows its content in the same frame. */
+/** Fetches the scripts once the page is idle, so the first Cmd+K, picker, shortcut sheet, or Help menu shows its content in the same frame. */
 export function preloadWhenIdle(): () => void {
   const load = () => {
     void commandMenuScript.load()
     void pickerListScript.load()
     void shortcutsScript.load()
-    void settingsMenuScript.load()
+    void helpMenuScript.load()
   }
   if (typeof window.requestIdleCallback === 'function') {
     const id = window.requestIdleCallback(load)

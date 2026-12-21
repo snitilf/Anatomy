@@ -550,7 +550,7 @@ test.describe('How to make a board', () => {
 
   test('keeps 16 between blocks, 8 from the label to the field, and 12 from the field to its action', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('button', { name: 'Help' }).click()
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
     const dialog = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(dialog).toBeVisible()

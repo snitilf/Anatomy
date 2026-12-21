@@ -647,6 +647,7 @@ export function boardCommands(c: CommandContext): Command[] {
     group: 'Board',
     label: `Open example: ${example.title}`,
     icon: BookOpen,
+    searchOnly: true,
     run: (ctx) => void openExample(example, (fileName, text) => ctx.workspace.openText(fileName, text)),
   }))
   if (!board) return out

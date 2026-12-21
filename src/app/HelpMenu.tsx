@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { clsx } from 'clsx'
-import { SlidersHorizontal } from '../icons/icons'
+import { Lifebuoy } from '../icons/icons'
 import { useCommand } from '../commands/context'
 import buttons from './buttons.module.css'
 import { Kbd } from './Kbd'
@@ -8,23 +8,23 @@ import menu from './menu.module.css'
 import rows from './rows.module.css'
 import { Tip } from './Tip'
 
-export interface SettingsMenuProps {
+export interface HelpMenuProps {
   className?: string | undefined
   /** Opens the menu as it mounts: the user pressed the button that stood in for it while its script loaded. */
   openAtMount?: boolean | undefined
 }
 
-/** The keyboard shortcuts, and the guide for making a board. It has a script of its own; `SettingsButton` stands in for it until it loads. */
-export function SettingsMenu({ className, openAtMount = false }: SettingsMenuProps) {
+/** The keyboard shortcuts, and the guide for making a board. It has a script of its own; `HelpButton` stands in for it until it loads. */
+export function HelpMenu({ className, openAtMount = false }: HelpMenuProps) {
   const shortcuts = useCommand('shortcuts')
   const ShortcutsIcon = shortcuts.command.icon
   const howTo = useCommand('howto')
   const HowToIcon = howTo.command.icon
   return (
     <Menu.Root defaultOpen={openAtMount}>
-      <Tip label="Settings">
-        <Menu.Trigger className={clsx(buttons.button, buttons.quiet, buttons.icon, className)} aria-label="Settings">
-          <SlidersHorizontal size={14} />
+      <Tip label="Help">
+        <Menu.Trigger className={clsx(buttons.button, buttons.quiet, buttons.icon, className)} aria-label="Help">
+          <Lifebuoy size={14} />
         </Menu.Trigger>
       </Tip>
       <Menu.Portal>

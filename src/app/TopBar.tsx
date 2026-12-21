@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { CaretDown, Keyboard, ListDashes, MagnifyingGlass, MapTrifold, SidebarSimple } from '../icons/icons'
+import { CaretDown, ListDashes, MagnifyingGlass, MapTrifold, SidebarSimple } from '../icons/icons'
 import type { IconComponent } from '../icons/Icon'
 import { forwardRef, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
 import { useCommand } from '../commands/context'
@@ -13,7 +13,7 @@ import { SaveStatus } from './SaveStatus'
 import { SelectionTrail } from './SelectionTrail'
 import { ReviewButton } from '../inspector/ReviewButton'
 import { SendMenu } from './SendMenu'
-import { SettingsButton } from './SettingsButton'
+import { HelpButton } from './HelpButton'
 import { useAppStore } from './store'
 import { Tip } from './Tip'
 import styles from './TopBar.module.css'
@@ -170,7 +170,7 @@ function useFold(bar: RefObject<HTMLElement | null>) {
   }, [bar])
 }
 
-/** 48px high in both views and in every state: the name of the board and its places at the left, then Search, Send to agent, and the sidebar, shortcuts and settings. */
+/** 48px high in both views and in every state: the name of the board and its places at the left, then Search, Send to agent, and the sidebar and Help. */
 export function TopBar() {
   const barRef = useRef<HTMLElement>(null)
   useFold(barRef)
@@ -179,7 +179,6 @@ export function TopBar() {
   const view = useUi((u) => u.view)
   const menu = useCommand(BAR_COMMANDS.search)
   const sidebar = useCommand(BAR_COMMANDS.sidebar)
-  const shortcuts = useCommand(BAR_COMMANDS.shortcuts)
   const hasBoard = title !== undefined
   return (
     <header ref={barRef} className={styles.bar} data-top-bar="">
@@ -237,19 +236,7 @@ export function TopBar() {
               </button>
             </Tip>
           )}
-          <Tip label="Keyboard shortcuts" keys={shortcuts.shortcut}>
-            <button
-              type="button"
-              className={clsx(buttons.button, buttons.quiet, buttons.icon, styles.iconButton)}
-              onClick={shortcuts.run}
-              aria-label="Keyboard shortcuts"
-              aria-haspopup="dialog"
-              aria-keyshortcuts={ariaShortcut(shortcuts.command.keys?.[0])}
-            >
-              <Keyboard size={14} />
-            </button>
-          </Tip>
-          <SettingsButton className={styles.iconButton} />
+          <HelpButton className={styles.iconButton} />
         </div>
       </div>
     </header>

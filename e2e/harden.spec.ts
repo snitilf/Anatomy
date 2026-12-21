@@ -150,11 +150,11 @@ const pressesButton = (page: Page, name: string, gap: number) =>
 test('the icon buttons of the bar answer the pointer on a 32px target, and not past it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'e2e/fixtures/refund-approval.board.json')
-  const settings = (await page.getByRole('banner').getByRole('button', { name: 'Settings' }).boundingBox())!
-  expect(settings.width).toBeGreaterThanOrEqual(32)
-  expect(settings.height).toBeGreaterThanOrEqual(32)
-  expect(await pressesButton(page, 'Settings', -1)).toBe(true)
-  expect(await pressesButton(page, 'Settings', 8)).toBe(false)
+  const help = (await page.getByRole('banner').getByRole('button', { name: 'Help' }).boundingBox())!
+  expect(help.width).toBeGreaterThanOrEqual(32)
+  expect(help.height).toBeGreaterThanOrEqual(32)
+  expect(await pressesButton(page, 'Help', -1)).toBe(true)
+  expect(await pressesButton(page, 'Help', 8)).toBe(false)
 })
 
 test('every form field has a name or an id', async ({ page }) => {
@@ -245,7 +245,7 @@ test('a tooltip shows with no fade, 8px from its control, and the next one opens
 test('a menu opens in one frame, with no fade and no scale', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'e2e/fixtures/refund-approval.board.json')
-  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Help' }).click()
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
   const style = await menu.evaluate((el) => {

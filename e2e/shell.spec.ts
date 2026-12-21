@@ -48,10 +48,11 @@ test('? opens the shortcut sheet to read, and Esc closes it and gives focus back
   await expect(card).toBeFocused()
 })
 
-test('the top bar button and Cmd+/ open the shortcut sheet, and the search narrows it', async ({ page }) => {
+test('the Help menu and Cmd+/ open the shortcut sheet, and the search narrows it', async ({ page }) => {
   await open(page, REFUND)
-  const button = page.getByRole('banner').getByRole('button', { name: 'Keyboard shortcuts' })
+  const button = page.getByRole('banner').getByRole('button', { name: 'Help' })
   await button.click()
+  await page.getByRole('menuitem', { name: /^Keyboard shortcuts/ }).click()
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
   await expect(sheet).toBeVisible()
   await page.keyboard.type('zoom')
@@ -212,9 +213,8 @@ test('the top bar is 48px high with 32px controls and 32px icon buttons, in two 
   const bar = page.getByRole('banner')
   const box = async (name: string | RegExp) => (await bar.getByRole('button', { name }).boundingBox())!
   const gap = (a: { x: number; width: number }, b: { x: number }) => Math.round(b.x - (a.x + a.width))
-  // On the start screen there is no Send group: Search, then the shortcuts and the settings.
-  expect(gap(await box('Search'), await box('Keyboard shortcuts'))).toBe(16)
-  expect(gap(await box('Keyboard shortcuts'), await box('Settings'))).toBe(4)
+  // On the start screen there is no Send group: Search, then Help.
+  expect(gap(await box('Search'), await box('Help'))).toBe(16)
 
   await open(page, REFUND)
   const barBox = (await bar.boundingBox())!
@@ -224,21 +224,19 @@ test('the top bar is 48px high with 32px controls and 32px icon buttons, in two 
   const search = await box('Search')
   const send = await box(/^Send to agent/)
   const toggle = await box(/sidebar$/)
-  const keys = await box('Keyboard shortcuts')
-  const settings = await box('Settings')
+  const help = await box('Help')
   for (const control of [name, places, search, send]) expect(control.height).toBe(32)
-  for (const control of [toggle, keys, settings]) {
+  for (const control of [toggle, help]) {
     expect(control.height).toBe(32)
     expect(control.width).toBe(32)
   }
-  // Two zones: the name and the places at the left, then Search, Send and the three icon buttons at the right.
+  // Two zones: the name and the places at the left, then Search, Send and the two icon buttons at the right.
   // Groups of controls are 16px apart, and the buttons of one cluster 4px.
   expect(gap(name, places)).toBe(12)
   expect(places.x + places.width).toBeLessThan(search.x)
   expect(gap(search, send)).toBe(16)
   expect(gap(send, toggle)).toBe(16)
-  expect(gap(toggle, keys)).toBe(4)
-  expect(gap(keys, settings)).toBe(4)
+  expect(gap(toggle, help)).toBe(4)
   // The search trigger says what it is.
   await expect(bar.getByRole('button', { name: 'Search' })).toContainText('Search')
 })
@@ -273,7 +271,7 @@ test('the Map place stays where it is across selections, views and the Send coun
   expect(await mapLeft()).toBe(baseline)
 })
 
-test('Settings keeps its place when a note is added, Search and Send move left by exactly the room of the count, and nothing moves when the view changes', async ({
+test('Help keeps its place when a note is added, Search and Send move left by exactly the room of the count, and nothing moves when the view changes', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -282,7 +280,7 @@ test('Settings keeps its place when a note is added, Search and Send move left b
   const xs = async () => ({
     search: Math.round((await bar.getByRole('button', { name: 'Search' }).boundingBox())!.x),
     send: Math.round((await bar.getByRole('button', { name: /^Send to agent/ }).boundingBox())!.x),
-    settings: Math.round((await bar.getByRole('button', { name: 'Settings' }).boundingBox())!.x),
+    help: Math.round((await bar.getByRole('button', { name: 'Help' }).boundingBox())!.x),
   })
   const before = await xs()
 
@@ -297,7 +295,7 @@ test('Settings keeps its place when a note is added, Search and Send move left b
   const room = before.send - counted.send
   expect(room).toBeGreaterThan(0)
   expect(room).toBeLessThanOrEqual(32)
-  expect(counted).toEqual({ search: before.search - room, send: before.send - room, settings: before.settings })
+  expect(counted).toEqual({ search: before.search - room, send: before.send - room, help: before.help })
 
   // Switch to Overview (where the sidebar toggle stays) and back to Map.
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()

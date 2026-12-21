@@ -8,5 +8,4 @@ export const BAR_COMMANDS = {
   overview: 'view.overview',
   send: 'send',
   sidebar: 'sidebar.toggle',
-  shortcuts: 'shortcuts',
 } as const

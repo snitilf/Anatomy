@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { press } from '../test/press'
 
 /**
- * Each test gets fresh app modules, so the Settings menu script has not loaded yet. Testing Library and React are packages,
+ * Each test gets fresh app modules, so the Help menu script has not loaded yet. Testing Library and React are packages,
  * which a module reset leaves alone, so the rendered tree still uses the one React.
  */
 async function mount() {
-  const [{ SettingsButton }, { Shellless }, { AppStoreProvider }, { settingsMenuScript }] = await Promise.all([
-    import('./SettingsButton'),
+  const [{ HelpButton }, { Shellless }, { AppStoreProvider }, { helpMenuScript }] = await Promise.all([
+    import('./HelpButton'),
     import('../test/Shellless'),
     import('./AppStoreProvider'),
     import('./onDemand'),
@@ -16,18 +16,18 @@ async function mount() {
   render(
     <AppStoreProvider>
       <Shellless>
-        <SettingsButton />
+        <HelpButton />
       </Shellless>
     </AppStoreProvider>,
   )
-  return { script: settingsMenuScript, button: () => screen.getByRole('button', { name: 'Settings' }) }
+  return { script: helpMenuScript, button: () => screen.getByRole('button', { name: 'Help' }) }
 }
 
 beforeEach(() => {
   vi.resetModules()
 })
 
-describe('the Settings button', () => {
+describe('the Help button', () => {
   it('opens the menu when it is pressed before the menu script has loaded', async () => {
     const { script, button } = await mount()
     expect(script.loaded()).toBe(false)

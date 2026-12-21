@@ -16,7 +16,7 @@ const root = process.cwd()
  * | before the command menu split | 1,027,042          | 1,030,000 |
  * | after the command menu split  | 974,756            | 1,000,000 |
  * | React Flow out of first load  | 898,720            | 920,000   |
- * | Settings menu out of it       | 880,123            | 920,000   |
+ * | Help menu out of it       | 880,123            | 920,000   |
  */
 const FIRST_SCRIPT_BUDGET = 920_000
 
@@ -196,10 +196,10 @@ describe('the first script', () => {
     }
   })
 
-  it('has no menu in it: the Settings menu and the menu library load when the page is idle', () => {
-    // The Settings menu is the only menu of the first view, and the menu of Base UI is about 40 KB of the first script.
+  it('has no menu in it: the Help menu and the menu library load when the page is idle', () => {
+    // The Help menu is the only menu of the first view, and the menu of Base UI is about 40 KB of the first script.
     // A plain button stands in for it until its script has loaded, so the first view looks and answers the same.
-    const late = ['src/app/SettingsMenu.tsx', 'node_modules/@base-ui/react/menu/root/MenuRoot.mjs']
+    const late = ['src/app/HelpMenu.tsx', 'node_modules/@base-ui/react/menu/root/MenuRoot.mjs']
     const { atStart, elsewhere } = modulesByLoad()
     for (const module of late) {
       expect(atStart.has(module), `${module} loads at start`).toBe(false)
