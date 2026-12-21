@@ -104,8 +104,9 @@ const keyOf = (kind: Kind) => (kind === 'pinch' ? 'Control' : kind === 'cmd' ? '
 /** One wheel event of a kind, at the pointer, in or out. The key of a pinch or of Cmd is held by the caller. */
 async function wheel(page: Page, kind: Kind, direction: 1 | -1, mac: boolean) {
   if (kind === 'notch') return page.mouse.wheel(0, -120 * direction)
-  // A pinch on a Mac and Cmd with the wheel send small deltas that the map amplifies. Elsewhere a pinch is larger.
-  const delta = kind === 'pinch' && !mac ? 40 : 6
+  // A pinch on a Mac and Cmd with the wheel send small deltas that the map amplifies. Elsewhere Ctrl and the wheel come a notch at a time.
+  // Each event is about one step of the wheel, so a big board reaches its limit in a few dozen events on a slow machine too.
+  const delta = kind === 'pinch' && !mac ? 120 : 12
   await page.mouse.wheel(0, -delta * direction)
 }
 
