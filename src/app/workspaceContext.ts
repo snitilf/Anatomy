@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import { hasUserWork, type Layer } from '../layer/model'
 import type { BoardSummary, StorageError } from '../workspace/db'
-import { FileChangedError, FILES, type FileName, type GuideFile } from '../workspace/folder'
+import { FileChangedError, FILES, type FileName, type Folder, type GuideFile } from '../workspace/folder'
 
 /** What the toolbar says about saving. It says "saved" only after the write was confirmed. */
 export type SaveState =
@@ -57,6 +57,8 @@ export interface WorkspaceApi {
   leave: (then: () => void) => void
   /** The folders opened before, newest first. */
   recentFolders: readonly RecentRow[]
+  /** The folder of a recent row, to read from, or undefined when it is gone or may not be read. */
+  recentFolder: (key: string) => Promise<Folder | undefined>
   /** Opens a recent folder. */
   openRecent: (key: string) => void
   /** Takes a recent folder out of the list. */
@@ -97,6 +99,7 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   resolveLeaving: nothing,
   leave: (then) => then(),
   recentFolders: [],
+  recentFolder: async () => undefined,
   openRecent: nothing,
   forgetRecent: nothing,
   writeFolderFile: async () => false,

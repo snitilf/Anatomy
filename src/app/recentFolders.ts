@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import type { FolderAccess, RecentFolder, RecentOpened } from '../workspace/folder'
+import type { Folder, FolderAccess, RecentFolder, RecentOpened } from '../workspace/folder'
 import type { RecentRow } from './workspaceContext'
 
 /**
@@ -49,6 +49,9 @@ export function useRecentFolders(access: FolderAccess | undefined) {
   /** Starts opening a folder. */
   const open = useCallback((key: string): Promise<RecentOpened> | undefined => entries.current.get(key)?.open(), [])
 
+  /** The folder of a row, from the check that asked whether it is there. Undefined when it is gone, or may not be read. */
+  const folderOf = useCallback((key: string): Promise<Folder | undefined> => entries.current.get(key)?.folder?.() ?? Promise.resolve(undefined), [])
+
   const markGone = useCallback(
     (key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, gone: true, unreadable: false } : row))),
     [],
@@ -64,5 +67,5 @@ export function useRecentFolders(access: FolderAccess | undefined) {
     [refresh],
   )
 
-  return { rows, refresh, open, markGone, markUnreadable, forget, find: (key: string) => rows.find((row) => row.key === key) }
+  return { rows, refresh, open, folderOf, markGone, markUnreadable, forget, find: (key: string) => rows.find((row) => row.key === key) }
 }

@@ -37,10 +37,11 @@ const META = 'meta'
 const layerBefore = (boardId: string) => `layerBefore:${boardId}`
 const LAST_OPENED = 'lastOpened'
 const FOLDER = 'folder'
+const PREVIEWS = 'mapPreviews'
 const RECENT_FOLDERS = 'recentFolders'
 
 /** The most folders the list of recent folders holds. */
-export const MAX_RECENT_FOLDERS = 5
+export const MAX_RECENT_FOLDERS = 30
 
 /** What to open again after a reload: a board saved in this browser, or the repository folder. */
 export type LastOpened = { mode: 'file'; boardId: string } | { mode: 'folder' }
@@ -83,6 +84,9 @@ export interface BoardStore {
   replaceRecentFolder(entry: unknown, next: unknown): Promise<void>
   /** Takes a folder out of the list, and out of the remembered folder when that is the same one. */
   forgetRecentFolder(entry: unknown): Promise<void>
+  /** The pictures of the maps of the recent folders, as stored. Untrusted: the caller checks what it is. Losing them loses nothing. */
+  getPreviews(): Promise<unknown>
+  setPreviews(value: unknown): Promise<void>
   close(): void
 }
 
@@ -398,6 +402,14 @@ function createStore(db: IDBDatabase): BoardStore {
         await writeItems(without(await readItems(), entry))
         if (sameFolder(entry, await getMeta(FOLDER))) await setMeta(FOLDER, undefined)
       })
+    },
+
+    getPreviews() {
+      return getMeta(PREVIEWS)
+    },
+
+    setPreviews(value) {
+      return setMeta(PREVIEWS, value)
     },
 
     close() {

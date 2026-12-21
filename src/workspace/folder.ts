@@ -233,6 +233,8 @@ export interface RecentFolder {
   gone(): Promise<boolean>
   /** Whether the folder is there but the system does not let this app read it. */
   unreadable(): Promise<boolean>
+  /** The folder that the check behind `gone` opened already, or undefined when it is gone or may not be read. It is no new way to read. */
+  folder?(): Promise<Folder | undefined>
   /** Opens the folder. */
   open(): Promise<RecentOpened>
   /** Takes the folder out of the list. */

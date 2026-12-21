@@ -61,6 +61,10 @@ function pathRow(entry: unknown, path: string, open: OpenPath, forget: RowSource
     async unreadable() {
       return (await check()) === 'denied'
     },
+    async folder() {
+      const found = await check()
+      return typeof found === 'string' ? undefined : found
+    },
     async open() {
       const found = await open(path)
       if (typeof found !== 'string') return { folder: found }
