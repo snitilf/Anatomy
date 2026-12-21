@@ -5,12 +5,12 @@ import { focusOf, nextFrame, open, openStandInFolder, pickPart, play, raw, type 
 
 const REFUND = 'e2e/fixtures/refund-approval.board.json'
 const SHORTENER = 'e2e/fixtures/url-shortener.board.json'
+const ANATOMY = 'src/examples/anatomy.board.json'
 const CLAUDE = 'src/examples/claude-code-harness.board.json'
 /** The hub board opens in the far view in a small window. */
 const HUB = 'e2e/fixtures/agent-loop-hub.board.json'
 const LLM = 'src/examples/how-an-llm-works.board.json'
 const SIXTY_WALK = 'e2e/fixtures/sixty-parts-walkthrough.board.json'
-const WORST = 'e2e/fixtures/worst-text.board.json'
 /** Under this zoom cards are tiles with no words of their own, so no step goes below it. */
 const STEP_SMALLEST = 0.49
 
@@ -109,7 +109,7 @@ const litTiles = (page: Page) =>
       .filter((n) => n.querySelector('[data-card][data-highlighted]'))
       .map((n) => ({
         id: n.getAttribute('data-id') ?? '',
-        named: n.querySelector('[data-card]')!.hasAttribute('data-tile-name'),
+        named: getComputedStyle(n.querySelector('[class*="tileName"]')!).display !== 'none',
         tag: !!n.querySelector('[data-name-tag]') && getComputedStyle(n.querySelector('[data-name-tag]')!).display !== 'none',
       })),
   )
@@ -588,10 +588,9 @@ test.describe('with motion', () => {
 
   test('a lit tile never carries both its own name and a tag above it', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
-    // The worst-text board: every card is wide, so just inside the far view its lit tiles name themselves, and further
-    // out they are too narrow to.
-    await open(page, WORST)
-    await play(page, raw(WORST).scenarios[0]!.title)
+    // Just inside the far view every tile of the Anatomy board names itself, and further out none does and a tag names each lit one.
+    await open(page, ANATOMY)
+    await play(page, raw(ANATOMY).scenarios[0]!.title)
     await settled(page)
     await zoomOutToFar(page)
     for (let out = 0; out < 3; out++) {
@@ -606,8 +605,8 @@ test.describe('with motion', () => {
 
   test('a lit tile that names itself still shows its full name on hover, like every other tile', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 576 })
-    const board = raw(WORST)
-    await open(page, WORST)
+    const board = raw(ANATOMY)
+    await open(page, ANATOMY)
     await play(page, board.scenarios[0]!.title)
     await settled(page)
     await zoomOutToFar(page)

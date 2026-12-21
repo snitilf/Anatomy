@@ -1016,7 +1016,16 @@ export function Canvas() {
         : [],
     [far, board, geometryNow],
   )
-  const farTiles = useMemo<Rect[]>(() => (far && rectsNow ? Object.values(rectsNow) : []), [far, rectsNow])
+  const farTiles = useMemo(
+    () =>
+      far && board && rectsNow
+        ? board.components.flatMap((c) => {
+            const rect = rectsNow[c.id]
+            return rect ? [{ ...rect, label: c.label }] : []
+          })
+        : [],
+    [far, board, rectsNow],
+  )
   const selectedPart = selection?.type === 'component' ? selection.id : undefined
   // What the step lights: the parts it names and both ends of the connections it follows. The far layer and the card lighting agree on it.
   const stepParts = step?.lit

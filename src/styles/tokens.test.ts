@@ -1013,7 +1013,7 @@ describe('the pairs that the redesign measured', () => {
 
   it('draws the name of a part in ink on its card, on its far tile and on its far name tag', () => {
     painted('src/canvas/CardNode.module.css', '.label {', 'color', '--fg')
-    painted('src/canvas/CardNode.module.css', ':global([data-far]) .tileName {', 'color', '--fg')
+    painted('src/canvas/CardNode.module.css', ":global([data-naming='list']) .tileName {", 'color', '--fg')
     painted('src/canvas/CardNode.module.css', ':global([data-far]) :global(.react-flow__node:hover) .tip,', 'color', '--fg')
   })
 

@@ -53,6 +53,9 @@
 }
 
 :global([data-far]) .area {
+  /* A block reads as 12px on screen at every zoom, with an edge of 1px. */
+  border-radius: calc(var(--radius-md) * var(--label-scale, 1));
+  border-width: calc(1px * var(--label-scale, 1));
   pointer-events: auto;
   cursor: zoom-in;
   transition: background-color var(--dur-hover) var(--ease-out);

@@ -2,15 +2,12 @@ import { Handle, NodeResizeControl, Position, useViewportStore, type Node, type 
 import { memo, type CSSProperties } from 'react'
 import { CARD_MAX, CARD_MIN } from '../layout/cards'
 import { isPlanned } from '../board/planned'
-import { nameLines } from './far'
 import { nameScale, titleScale } from './titleScale'
 import { useTipClamp } from './useTipClamp'
 import { EDGE_IN_HANDLE, EDGE_OUT_HANDLE, type CardData, type GhostData } from './buildGraph'
 import styles from './CardNode.module.css'
 
 export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Node<CardData>>) {
-  // A tile wide enough on screen carries the part's name in the far view. It renders on the crossing, not on every zoom.
-  const lines = useViewportStore((s) => (data.far ? nameLines(s.transform[2], data.width, data.height) : 0))
   // How large the name draws at the title level: the largest size that holds it whole. It changes only on a few zooms.
   const grown = useViewportStore((s) => (data.far ? 1 : titleScale(s.transform[2], data.label, data)))
   // How large it draws at the full level, so that it holds its least size on screen.
@@ -30,12 +27,10 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Nod
         data-bare={!data.summary || undefined}
         data-proposal={isPlanned(data.sourceKind) || undefined}
         data-arriving={data.arriving && data.revision === 'new' ? '' : undefined}
-        /* The tile carries its own name in the far view: a walkthrough step then leaves its tag off. */
-        data-tile-name={lines > 0 ? '' : undefined}
         style={{ '--title-scale': grown, '--name-scale': lifted } as CSSProperties}
       >
-        {lines > 0 && (
-          <div className={styles.tileName} data-lines={lines} aria-hidden="true">
+        {data.far && (
+          <div className={styles.tileName} aria-hidden="true">
             {data.label}
           </div>
         )}

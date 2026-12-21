@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { parseBoard } from '../board/validate'
+import { placeCards } from '../layout/cards'
+import { boardSources, fileName } from '../test/boards'
+import { textWidth } from './textMeasure'
 import {
   detailFor,
   FAR_ENTER,
   FAR_EXIT,
   farLabelScale,
+  farNaming,
   hiddenDetailText,
   labelScale,
-  nameLines,
-  NAMED_TILE_PX,
   nextDetail,
   nextFar,
   TITLE_ENTER,
@@ -114,17 +117,34 @@ describe('saying what a view hides', () => {
   })
 })
 
-describe('names on tiles', () => {
-  it('derives the width from the font, enough for eight letters before the ellipsis', () => {
-    expect(NAMED_TILE_PX).toBeGreaterThanOrEqual(76)
-    expect(NAMED_TILE_PX).toBeLessThanOrEqual(95)
+describe('one rule per zoom for the names in the far view', () => {
+  const sources = Object.entries(boardSources).flatMap(([path, text]) => {
+    const parsed = parseBoard(text)
+    return parsed.ok ? [[fileName(path), parsed.board] as const] : []
   })
+  it('finds the boards', () => expect(sources.length).toBeGreaterThanOrEqual(15))
 
-  it('names nothing on a narrow tile, one line on a short one, and two on a tall wide one', () => {
-    expect(nameLines(0.18, 240, 112)).toBe(0)
-    expect(nameLines(0.3, 240, 80)).toBe(0)
-    expect(nameLines(0.45, 240, 40)).toBe(1)
-    expect(nameLines(0.45, 240, 112)).toBe(2)
-    expect(nameLines(0.38, 240, 112)).toBe(1)
+  for (const [name, board] of sources) {
+    it(`lists every whole name or none, from the fit down to the lowest zoom: ${name}`, () => {
+      const rects = placeCards(board, { positions: {}, sizes: {} })
+      const tiles = board.components.flatMap((c) => {
+        const rect = rects[c.id]
+        return rect ? [{ width: rect.width, label: c.label }] : []
+      })
+      for (let zoom = FAR_ENTER - 0.01; zoom >= 0.05; zoom -= 0.01) {
+        const scale = farLabelScale(zoom)
+        const fit = tiles.every((t) => (textWidth(t.label, 'label') + 12) * scale <= t.width)
+        expect(farNaming(zoom, tiles), `${name} at ${zoom.toFixed(2)}`).toBe(fit ? 'list' : 'count')
+      }
+    })
+  }
+
+  it('lists when every tile is wide enough, counts when one is not, and keeps its answer within a step', () => {
+    const short = [{ width: 240, label: 'Router' }]
+    const mixed = [...short, { width: 240, label: 'A name that is much too long to fit a small tile at all' }]
+    expect(farNaming(0.45, short)).toBe('list')
+    expect(farNaming(0.1, short)).toBe('count')
+    expect(farNaming(0.45, mixed)).toBe('count')
+    expect(farNaming(0.45, mixed)).toBe(farNaming(0.4499, mixed))
   })
 })

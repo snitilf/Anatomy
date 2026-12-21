@@ -86,7 +86,7 @@ describe('the room for a group name', () => {
 })
 
 describe('where a group name goes in the far view', () => {
-  const group = (id: string, x: number, y: number, label = 'Group', width = 280) => ({ id, label, count: 3, area: { x, y, width, height: 300 } })
+  const group = (id: string, x: number, y: number, label = 'Group', width = 280) => ({ id, label, note: '3', area: { x, y, width, height: 300 } })
   const frameOf = (gs: ReturnType<typeof group>[]) => {
     const x = Math.min(...gs.map((g) => g.area.x))
     const y = Math.min(...gs.map((g) => g.area.y))
@@ -155,7 +155,7 @@ describe('where a group name goes in the far view', () => {
     expect(name.rect.y).toBeGreaterThanOrEqual(640)
   })
 
-  it('is cut short, but keeps its count and a few letters', () => {
+  it('is cut short, but keeps its note and a few letters', () => {
     // A block right below, tiles that fill the group, and a line that comes down 90 board pixels in, at a scale of 1:
     // above the group there is room for about 80 pixels of name, less than the whole.
     const groups = [group('g', 0, 200, 'A long name for a group of parts', 280), group('under', 0, 510)]
@@ -218,7 +218,7 @@ describe('where a group name goes in the far view', () => {
 
   it('never takes a place with no room for its name', () => {
     // The next group starts 40 board pixels to the right, its name on the same line: no room is left above.
-    const groups = [group('g1', 0, 200, 'Backend services', 600), { id: 'g2', label: 'Jobs', count: 1, area: { x: 40, y: 60, width: 272, height: 100 } }]
+    const groups = [group('g1', 0, 200, 'Backend services', 600), { id: 'g2', label: 'Jobs', note: '1', area: { x: 40, y: 60, width: 272, height: 100 } }]
     const name = farNames(groups, [], frameOf(groups), 6).get('g1')!
     expect(name.hidden).toBe(false)
     expect(name.room).toBeGreaterThanOrEqual(64)
