@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { FileClock, FileWarning } from 'lucide-react'
+import { ClockCounterClockwise, WarningCircle } from '../icons/icons'
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { loadRevisionFields } from '../inspector/loadRevisionFields'
@@ -33,7 +33,7 @@ export function BoardProblem({ className }: { className?: string | undefined }) 
   const why = problemWords(problem, board.revision)
   return (
     <section className={clsx(styles.banner, className)} role="status" aria-label="Board file problem" data-notice="">
-      <FileWarning className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+      <WarningCircle className={styles.icon} size={14} />
       <div className={styles.text}>
         <p className={styles.line}>{why.text}</p>
         {why.detail && <code className={styles.detail}>{why.detail}</code>}
@@ -85,7 +85,7 @@ export function RevisionBanner() {
     <>
       {line && notice && (
         <section className={styles.banner} role="status" aria-label="Revision update" data-notice="revision">
-          <FileClock className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+          <ClockCounterClockwise className={styles.icon} size={14} />
           <p className={styles.text}>{line}</p>
           <div className={styles.actions}>
             <button

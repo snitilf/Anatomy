@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
-import { ChevronRight, X, type LucideIcon } from 'lucide-react'
+import { CaretRight, X } from '../icons/icons'
+import type { IconComponent } from '../icons/Icon'
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { Excerpt, Fold, MoreButton } from '../app/Fold'
@@ -19,7 +20,7 @@ import styles from './view.module.css'
  * The title of a view, and beside it the way out of a view that is not the first. Focus moves to the title when the view
  * changes from inside the panel.
  */
-export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: LucideIcon | undefined }) {
+export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: IconComponent | undefined }) {
   const { headingRef, back } = usePanel()
   const heading = (
     <h2 className={styles.title} tabIndex={-1} ref={headingRef}>
@@ -28,7 +29,7 @@ export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: 
   )
   const title = Icon ? (
     <div className={styles.titleRow}>
-      <Icon className={styles.titleIcon} size={14} strokeWidth={1.5} aria-hidden="true" />
+      <Icon className={styles.titleIcon} size={14} />
       {heading}
     </div>
   ) : (
@@ -44,7 +45,7 @@ export function Heading({ children, icon: Icon }: { children: ReactNode; icon?: 
         aria-label={back.label}
         onClick={back.go}
       >
-        <X size={14} strokeWidth={1.5} aria-hidden="true" />
+        <X size={14} />
       </button>
     </div>
   )
@@ -100,7 +101,7 @@ export function Group({
               {title}
             </span>
             {count !== undefined && <span className={styles.count}>{count}</span>}
-            <ChevronRight className={styles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
+            <CaretRight className={styles.chevron} size={12} />
           </button>
         </h3>
         {action && <div className={styles.groupAction}>{action}</div>}
@@ -249,11 +250,11 @@ export function OverviewCounts({ id }: { id: string }) {
 }
 
 /** A destructive action at the end of a view: plain words in the danger color. */
-export function DangerButton({ icon: Icon, onClick, children }: { icon: LucideIcon; onClick: () => void; children: ReactNode }) {
+export function DangerButton({ icon: Icon, onClick, children }: { icon: IconComponent; onClick: () => void; children: ReactNode }) {
   return (
     <div className={styles.dangerRow}>
       <button type="button" className={clsx(buttons.button, buttons.quiet, buttons.small, styles.danger)} onClick={onClick}>
-        <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
+        <Icon size={14} />
         {children}
       </button>
     </div>

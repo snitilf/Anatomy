@@ -1,5 +1,5 @@
 import { Command as Cmdk } from 'cmdk'
-import { Check } from 'lucide-react'
+import { Check } from '../icons/icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { focusInstead } from '../app/drawerFocus'
 import { Kbd } from '../app/Kbd'
@@ -25,7 +25,7 @@ function Row({ command, ctx, onRun, inContext = false }: { command: Command; ctx
       disabled={!isEnabled(command, ctx)}
       onSelect={() => onRun(command)}
     >
-      <Icon className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+      <Icon className={rows.icon} size={14} />
       <span className={styles.label}>{inContext ? (command.contextLabel ?? command.label) : command.label}</span>
       {command.meta && (
         <span className={styles.meta} title={command.meta}>
@@ -34,7 +34,7 @@ function Row({ command, ctx, onRun, inContext = false }: { command: Command; ctx
       )}
       {checked && (
         <>
-          <Check className={styles.check} size={14} strokeWidth={1.5} aria-hidden="true" />
+          <Check className={styles.check} size={14} />
           <span className="sr-only">, in use</span>
         </>
       )}

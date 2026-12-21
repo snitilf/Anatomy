@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Eye } from 'lucide-react'
+import { Eye } from '../icons/icons'
 import styles from './WatchBadge.module.css'
 import { useWatched } from './watched'
 
@@ -25,7 +25,7 @@ export function WatchBadge({ className }: { className?: string | undefined }) {
   if (folder === undefined) return null
   return (
     <p className={clsx(styles.badge, className)} data-watching="">
-      <Eye className={styles.icon} size={12} strokeWidth={1.5} aria-hidden="true" />
+      <Eye className={styles.icon} size={12} />
       <WatchedPath folder={folder} lead="Watching " />
     </p>
   )

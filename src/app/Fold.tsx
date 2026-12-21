@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { CaretDown } from '../icons/icons'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 import { isGoalClamped } from './clamp'
 import styles from './Fold.module.css'
@@ -103,7 +103,7 @@ export function MoreButton({ open, more, onClick }: { open: boolean; more: strin
   return (
     <button type="button" className={styles.more} aria-expanded={open} onClick={onClick}>
       {open ? 'Show less' : more}
-      <ChevronDown className={styles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
+      <CaretDown className={styles.chevron} size={12} />
     </button>
   )
 }

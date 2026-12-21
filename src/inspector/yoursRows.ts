@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import type { IconComponent } from '../icons/Icon'
 import type { Selection } from '../app/state'
 import type { Board } from '../board/schema'
 import { SKIP_REASON_TEXT } from '../feedback/summary'
@@ -12,7 +12,7 @@ import { itemIcon } from './itemGlyph'
 
 export interface YoursRow {
   key: string
-  icon: LucideIcon
+  icon: IconComponent
   text: string
   where: string
   state: ItemState

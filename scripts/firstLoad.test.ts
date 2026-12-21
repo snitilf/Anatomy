@@ -274,6 +274,11 @@ describe('the license notices of the build', () => {
     expect(Object.entries(dependencies).filter(([name, version]) => !notices().includes(`## ${name} - ${version} (`))).toEqual([])
   })
 
+  it('hold the text of the icon license, whose paths are copied into the app', () => {
+    expect(notices()).toContain('## @phosphor-icons/core - ')
+    expect(notices()).toContain('Copyright (c) 2023 Phosphor Icons')
+  })
+
   it('hold the text of the font license, which the font files travel with', () => {
     expect(notices()).toContain('SIL OPEN FONT LICENSE Version 1.1')
     expect(notices()).toContain('The Inter Project Authors')
