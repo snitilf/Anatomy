@@ -18,8 +18,8 @@ interface Kind {
   name: string
   /** Opens the list and returns what holds its rows. */
   setup: (page: Page) => Promise<Locator>
-  /** `content`: 44 or 64 high. `nav`: 32 high. */
-  size: 'content' | 'nav'
+  /** `content`: 44 or 64 high. `nav`: 32 high. `both`: a list of content rows under the 32 high names that head its threads. */
+  size: 'content' | 'nav' | 'both'
   /** The list has a chosen row of its own once it is open. */
   chosen?: boolean
   /** The pointer moves the choice (cmdk): hover and chosen are one fill. */
@@ -80,7 +80,7 @@ const KINDS: Kind[] = [
   },
   {
     name: 'Review',
-    size: 'content',
+    size: 'both',
     setup: async (page) => {
       const { text, layer } = await everyState()
       await seedFolder(page, text, layer)
@@ -260,6 +260,7 @@ for (const kind of KINDS) {
     // Height: 44 or 64 for a content row, 32 for a row of a menu, a picker or the commands.
     for (const row of resting) {
       if (kind.size === 'content') expect([44, 64], `row ${row.i} is ${row.height} high`).toContainEqual(Math.round(row.height))
+      else if (kind.size === 'both') expect([32, 52, 44, 64], `row ${row.i} is ${row.height} high`).toContainEqual(Math.round(row.height))
       // A name that wraps adds whole lines of 20.
       else expect((Math.round(row.height) - 12) % 20, `row ${row.i} is ${row.height} high`).toBe(0)
       expect(row.duration, `row ${row.i} has a transition`).toMatch(/^0s(, 0s)*$/)

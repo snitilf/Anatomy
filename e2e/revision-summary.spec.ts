@@ -64,7 +64,7 @@ test('after Send the button waits for the agent, and the revision arrives as a b
   next.responses = { respondsTo: sent.id, items: [{ feedbackId: sent.items[0]!.id, status: 'answered', text: 'In the link store.', changed: [] }] }
   await writeFile(page, 'board.json', JSON.stringify(next, null, 2))
 
-  await expect(banner(page)).toHaveText(/Revision 2: 1 answer, 1 new part, 1 changed part, 1 new connection\./, { timeout: 15_000 })
+  await expect(banner(page)).toHaveText(/^1 answer, 3 changes/, { timeout: 15_000 })
   await expect(page).toHaveTitle('(4) Anatomy')
   // Nothing opened by itself, and the banner stays while the user looks around.
   await page.locator('.react-flow__node-card').first().click()
@@ -76,7 +76,8 @@ test('after Send the button waits for the agent, and the revision arrives as a b
   // Review opens the tab with the answer, and the banner and the count go.
   await banner(page).getByRole('button', { name: 'Review' }).click()
   await expect(banner(page)).toHaveCount(0)
-  await expect(page).toHaveTitle('Anatomy')
+  // The tab title keeps the count of the round until it is approved.
+  await expect(page).toHaveTitle('(4) Anatomy')
   const review = page.getByRole('complementary')
   await expect(review.getByRole('region', { name: 'Answers' }).getByText('In the link store.')).toBeVisible()
 })
@@ -90,7 +91,7 @@ test('a changed part shows its words before and after in the details, until the 
   part.summary = `${was} It also logs the request.`
   next.goal = 'Turn a long link into a short one, and count the visits.'
   await writeFile(page, 'board.json', JSON.stringify(next, null, 2))
-  await expect(banner(page)).toHaveText(/Revision 2: 1 changed part, goal changed\./, { timeout: 15_000 })
+  await expect(banner(page)).toHaveText(/^2 changes/, { timeout: 15_000 })
 
   await page.getByRole('group', { name: new RegExp(`^${part.label}(,|$)`) }).click()
   const panel = page.getByRole('complementary')
@@ -141,7 +142,7 @@ test('a board with a problem, or a revision that did not rise, keeps the open bo
   await problem(page).getByRole('button', { name: 'Dismiss' }).click()
   await expect(problem(page)).toHaveCount(0)
   await writeFile(page, 'board.json', JSON.stringify({ ...same, revision: 2 }))
-  await expect(banner(page)).toHaveText(/Revision 2: 1 changed part\./, { timeout: 15_000 })
+  await expect(banner(page)).toHaveText(/^1 change/, { timeout: 15_000 })
   await expect(problem(page)).toHaveCount(0)
 })
 

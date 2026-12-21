@@ -101,13 +101,13 @@ for (const size of [
     for (let i = 0; i < count; i++) {
       const item = items.nth(i)
       const row = item.locator('[data-review-item]')
-      const words = row.locator('span[id]')
+      const words = item.locator('p[id]')
       const wordsBox = await box(words)
       const where = `${size.name}, item ${i + 1}`
       // A thread has one column for who spoke: the word You at the left of the user's words (above them in the drawer),
       // and the word Agent under it.
       // The words of every message start on one edge, and the user's words have the whole width to the right edge.
-      const you = row.locator('[data-from="you"]')
+      const you = item.locator('[data-from="you"]')
       const agent = item.locator('[data-from="agent"]')
       expectEdge(await textLeft(you), edge, `${where}: the word You`)
       expectEdge(await textLeft(agent), edge, `${where}: the word Agent`)
@@ -119,7 +119,12 @@ for (const size of [
       expectEdge((await box(item.locator('p svg[data-state]').first())).left, textEdge, `${where}: the status glyph`)
       const answer = item.getByText(/^(The agent \w+ it\.|Attach it to the store, .*)$/)
       expectEdge(await textLeft(answer), textEdge, `${where}: the answer`)
-      expectEdge(await textLeft(item.getByRole('button', { name: 'Keep' })), textEdge, `${where}: Keep`)
+      // An answer that asks the user back says "Your turn" first, on the same edge; the three actions follow on that line.
+      const turn = item.getByText('Your turn', { exact: true })
+      const first = (await turn.count()) > 0 ? turn : item.getByRole('button', { name: 'Keep' })
+      expectEdge(await textLeft(first), textEdge, `${where}: the first word of the actions`)
+      const line = await Promise.all(['Keep', 'Dismiss', 'Reply'].map(async (name) => (await box(item.getByRole('button', { name }))).top))
+      expect(new Set(line.map(Math.round)).size, `${where}: Keep, Dismiss and Reply on one line`).toBe(1)
       // The answer is the words the decision rests on, so it reads at the body size.
       expect(await answer.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]), `${where}: the answer's size`).toEqual([
         '13px',
