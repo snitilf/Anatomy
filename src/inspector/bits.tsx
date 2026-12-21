@@ -172,7 +172,7 @@ export function PartLink({ id, name }: { id: string; name: string | undefined })
   if (name === undefined) return <span className={styles.gone}>{id}</span>
   return (
     <button type="button" className={styles.partLink} onClick={() => choose({ type: 'component', id })}>
-      {name}
+      <span className={styles.partName}>{name}</span>
     </button>
   )
 }

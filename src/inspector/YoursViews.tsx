@@ -146,7 +146,7 @@ function RefName({ target }: { target: Ref | MissingRef }) {
   if (target.type === 'relationship')
     return (
       <button type="button" className={styles.partLink} onClick={() => choose({ type: 'relationship', id: target.id })}>
-        {target.label}
+        <span className={styles.partName}>{target.label}</span>
       </button>
     )
   return <PartLink id={target.id} name={target.label} />
