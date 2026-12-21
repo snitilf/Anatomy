@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { dot, minus, plus } from '../icons/paths.generated'
 import { RevisionMark } from './RevisionMark'
 import { REVISION_WORDS, type MarkKind } from './revisionWords'
 
@@ -21,12 +22,8 @@ describe('RevisionMark', () => {
   it('draws a different glyph for each kind: a plus, a dot and a minus', () => {
     const glyph = (kind: MarkKind) => {
       const { container } = render(<RevisionMark kind={kind} />)
-      return container.querySelector('svg')!.innerHTML
+      return container.querySelector('svg path')!.getAttribute('d')
     }
-    const drawn = KINDS.map(glyph)
-    expect(new Set(drawn).size).toBe(3)
-    expect(drawn[0]).toContain('<path')
-    expect(drawn[1]).toContain('<circle')
-    expect(drawn[2]).toContain('<path')
+    expect(KINDS.map(glyph)).toEqual([plus, dot, minus])
   })
 })

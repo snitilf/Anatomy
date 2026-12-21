@@ -33,6 +33,14 @@
   width: calc(8px * var(--mark-scale, 1));
   height: calc(8px * var(--mark-scale, 1));
   margin: calc(var(--space-1) * var(--mark-scale, 1));
+  /* The line of an icon is half a pixel at this size. A stroke, in units of the icon's grid of 256, makes it 1.75px. */
+  stroke: currentColor;
+  stroke-width: 40;
+}
+
+/* The dot grows the same way, to 5px. */
+.mark[data-bead='changed'] .glyph {
+  stroke-width: 142;
 }
 
 /* Shut at rest. It opens at once, with no animation of width. */
