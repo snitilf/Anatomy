@@ -75,8 +75,13 @@ export interface EdgeShape {
   labelHidden?: true
   /** No path kept the wanted spacing to the other lines: some run lies closer to another than `TRACK`. */
   crowded?: true
-  /** Hidden while a card moves: the shape is stale until the full build. Never kept by a later build. */
+  /** Stale while a card moves: the line is hidden, or drawn as `carried` says, until the full build. Never kept by a later build. */
   cheap?: true
+  /**
+   * A line of cards in hand that is drawn anyway, from the line it had (see `carry.ts`). `whole`: both ends move, the line and
+   * its label are shifted. `bent`: one end moves, the line is joined to it with an elbow, and the label waits for the full build.
+   */
+  carried?: 'whole' | 'bent'
 }
 
 /** Everything the map draws that depends on where the cards are. The slow part of a build. */

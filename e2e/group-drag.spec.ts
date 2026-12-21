@@ -340,6 +340,157 @@ test.describe('on boards of 1, 6 and 60 parts', () => {
   })
 })
 
+/** How far an end of a line may lie from the border of the box it should touch, in screen pixels. */
+const TOUCH = 2
+
+interface Ends {
+  /** The line: its id for a connection, `a|b` for a bundle. */
+  id: string
+  /** Each end of the drawn path with the box it belongs to, or no box when the end is not one that a test names. */
+  ends: { at: { x: number; y: number }; box: Box | undefined; name: string }[]
+}
+
+/** How far a point is from the border of a box: zero on it, and more inside or outside. */
+function fromBorder(p: { x: number; y: number }, b: Box): number {
+  const dx = Math.max(b.left - p.x, 0, p.x - b.right)
+  const dy = Math.max(b.top - p.y, 0, p.y - b.bottom)
+  if (dx > 0 || dy > 0) return Math.hypot(dx, dy)
+  return Math.min(p.x - b.left, b.right - p.x, p.y - b.top, b.bottom - p.y)
+}
+
+/** The two ends of every drawn connection, in screen pixels, with the cards at its ends. */
+const connectionEnds = (page: Page): Promise<Ends[]> =>
+  page.evaluate(() => {
+    const cards = new Map<string, { id: string; left: number; top: number; right: number; bottom: number }>()
+    for (const n of document.querySelectorAll<HTMLElement>('.react-flow__node-card')) {
+      const r = n.getBoundingClientRect()
+      cards.set(n.dataset.id ?? '', { id: n.dataset.id ?? '', left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    }
+    const at = (path: SVGPathElement, length: number) => {
+      const p = path.getPointAtLength(length).matrixTransform(path.getScreenCTM() as DOMMatrix)
+      return { x: p.x, y: p.y }
+    }
+    return [...document.querySelectorAll<SVGGElement>('g[data-edge][data-ends]')].flatMap((g) => {
+      const path = g.querySelector<SVGPathElement>('.react-flow__edge-path')
+      if (!path) return []
+      const [from, to] = (g.dataset.ends ?? '').split(' ') as [string, string]
+      return [
+        {
+          id: g.dataset.edge ?? '',
+          ends: [
+            { at: at(path, 0), box: cards.get(from), name: from },
+            { at: at(path, path.getTotalLength()), box: cards.get(to), name: to },
+          ],
+        },
+      ]
+    })
+  })
+
+/** The two ends of every bundle of the far view, in screen pixels, with the group area at an end that is a group. */
+const bundleEnds = (page: Page): Promise<Ends[]> =>
+  page.evaluate(() => {
+    const areas = new Map<string, { id: string; left: number; top: number; right: number; bottom: number }>()
+    for (const n of document.querySelectorAll<HTMLElement>('.react-flow__node-group-area')) {
+      const r = n.getBoundingClientRect()
+      areas.set(n.dataset.id ?? '', { id: n.dataset.id ?? '', left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    }
+    const at = (path: SVGPathElement, length: number) => {
+      const p = path.getPointAtLength(length).matrixTransform(path.getScreenCTM() as DOMMatrix)
+      return { x: p.x, y: p.y }
+    }
+    return [...document.querySelectorAll<HTMLElement>('[data-unit]')].flatMap((unit) => {
+      const path = unit.querySelector<SVGPathElement>('path[data-bundle]')
+      if (!path) return []
+      const id = unit.dataset.unit ?? ''
+      const [a, b] = id.split('|') as [string, string]
+      return [
+        {
+          id,
+          ends: [
+            { at: at(path, 0), box: areas.get(a), name: a },
+            { at: at(path, path.getTotalLength()), box: areas.get(b), name: b },
+          ],
+        },
+      ]
+    })
+  })
+
+/** The lines with an end in the set, which must all touch what they join. Returns their ids. */
+function expectTouching(lines: readonly Ends[], names: ReadonlySet<string>): string[] {
+  const mine = lines.filter((l) => l.ends.some((e) => names.has(e.name)))
+  for (const line of mine)
+    for (const end of line.ends) {
+      if (!end.box) continue
+      const away = fromBorder(end.at, end.box)
+      expect(away, `${line.id}: its end at ${end.name} lies ${away.toFixed(1)} px from the border`).toBeLessThanOrEqual(TOUCH)
+    }
+  return mine.map((l) => l.id).sort()
+}
+
+test.describe('the lines of a group follow it while it is dragged', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  for (const file of [SIXTEEN, 'e2e/fixtures/refund-approval.board.json']) {
+    test(`near view, ${file.split('/').pop()}: every line of the group touches its cards, with the mouse down`, async ({ page }) => {
+      await open(page, file)
+      await page.getByRole('button', { name: 'Dismiss' }).first().click()
+      const groups = await groupsOf(file)
+      const raw = JSON.parse(await readFile(file, 'utf8')) as Board
+      // The group with the most lines at its parts.
+      const reach = (g: { members: string[] }) => raw.relationships.filter((r) => g.members.includes(r.from) || g.members.includes(r.to)).length
+      const mine = [...groups].sort((a, b) => reach(b) - reach(a))[0]!
+      const names = new Set(mine.members)
+      const rest = await connectionEnds(page)
+      const wanted = expectTouching(rest, names)
+      expect(wanted.length, 'the group has lines on the map').toBeGreaterThan(1)
+      const from = await handle(page, mine.id)
+      await slowDrag(page, from, { x: from.x + 120, y: from.y + 80 }, 12)
+      await nextFrame(page)
+      await nextFrame(page)
+      const held = await connectionEnds(page)
+      expect(expectTouching(held, names), 'every line of the group is drawn').toEqual(wanted)
+      await page.mouse.up()
+      await settleMap(page)
+      expect(expectTouching(await connectionEnds(page), names)).toEqual(wanted)
+    })
+  }
+
+  test('near view: a single part dragged keeps all its lines on it, with the mouse down', async ({ page }) => {
+    await open(page, SIXTEEN)
+    await page.getByRole('button', { name: 'Dismiss' }).first().click()
+    const spot = await grabbable(page)
+    const names = new Set([spot.id])
+    const wanted = expectTouching(await connectionEnds(page), names)
+    expect(wanted.length, 'the part has lines on the map').toBeGreaterThan(0)
+    await slowDrag(page, spot, { x: spot.x + 90, y: spot.y + 70 }, 12)
+    await nextFrame(page)
+    await nextFrame(page)
+    expect(expectTouching(await connectionEnds(page), names), 'every line of the part is drawn').toEqual(wanted)
+    await page.mouse.up()
+    await settleMap(page)
+  })
+
+  test('60 parts, far view: every bundle of the group touches the moved block, with the mouse down', async ({ page }) => {
+    await open(page, SIXTY)
+    const groups = await groupsOf(SIXTY)
+    const mine = groups[0]!
+    const names = new Set([`group:${mine.id}`])
+    const wanted = expectTouching(await bundleEnds(page), names)
+    expect(wanted.length, 'the block has bundles').toBeGreaterThan(0)
+    const was = (await areaBoxes(page)).find((b) => b.id === `group:${mine.id}`)!
+    const from = await handle(page, mine.id, 'block')
+    await slowDrag(page, from, { x: from.x + 90, y: from.y + 60 }, 12)
+    await nextFrame(page)
+    await nextFrame(page)
+    const now = (await areaBoxes(page)).find((b) => b.id === `group:${mine.id}`)!
+    expect(Math.abs(now.left - was.left) + Math.abs(now.top - was.top), 'the block moved').toBeGreaterThan(10)
+    expect(expectTouching(await bundleEnds(page), names), 'every bundle of the block is drawn').toEqual(wanted)
+    await page.mouse.up()
+    await settleMap(page)
+    expect(expectTouching(await bundleEnds(page), names)).toEqual(wanted)
+  })
+})
+
 test('the stored layer holds the positions of the group and nothing else changed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openStandInFolder(page, SIXTEEN)

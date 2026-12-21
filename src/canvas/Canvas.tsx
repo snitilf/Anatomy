@@ -37,6 +37,7 @@ import { isDrawing, mapProps, ONE_USE_TOOLS } from '../whiteboard/tools'
 import { heldIds as heldOf, IDLE, isBusy, isHolding, next, reusesLines, type Event, type Interaction } from './interaction'
 import { onTextMeasured } from './textMeasure'
 import { assembleGraph, GraphCache, moveCard, type Geometry } from './buildGraph'
+import { carryBundles, carryLines } from './carry'
 import {
   boxInView,
   clampViewport,
@@ -77,7 +78,7 @@ import { blockRect, boundsOf, frameConnection } from './bundleFrame'
 import { bundleWords, type BundleWords } from './bundleWords'
 import { bundleGroups } from './bundles'
 import { useRouteBox } from './useRouteBox'
-import { sharedBundles, type Bundle } from './bundleRoutes'
+import { blocksOf, ROUTE_SHRINK, sharedBundles, type Bundle } from './bundleRoutes'
 import { frameArea } from './groupFrame'
 import { FarLayer, type FarGroup, type FarLit } from './FarLayer'
 import { CardNode, GhostNode } from './CardNode'
@@ -130,12 +131,25 @@ function fullView(board: Board, base: CardPlacement | undefined, rects = placeAl
 }
 
 /** The cheap update for one card that moved or changed size: its lines are hidden and its group area follows. */
-function changed(view: View, id: string, rect: Rect, event: Event): View {
+function changed(view: View, id: string, rect: Rect, event: Event, carry?: Hold): View {
   const at = view.rects[id]
   if (!at || (at.x === rect.x && at.y === rect.y && at.width === rect.width && at.height === rect.height)) return view
   if (view.interaction.held?.cancelled) return view
   const rects = { ...view.rects, [id]: rect }
-  return { ...view, rects, geometry: moveCard(view.board, view.geometry, rects, id), interaction: next(view.interaction, event) }
+  const geometry = moveCard(view.board, view.geometry, rects, id)
+  return { ...view, rects, geometry: carry ? withCarried(view.board, geometry, carry, rects) : geometry, interaction: next(view.interaction, event) }
+}
+
+/**
+ * The map with the lines of the cards in hand drawn from the lines they had when they were picked up (`carryLines`), so
+ * the lines follow the cards. The full build after the drop replaces them.
+ */
+function withCarried(board: Board, geometry: Geometry, { ids, before }: Hold, rects: Readonly<Record<string, Rect>>): Geometry {
+  const lines = carryLines(board.relationships, before.geometry.edges, before.rects, rects, new Set(ids))
+  if (lines.size === 0) return geometry
+  const edges = new Map(geometry.edges)
+  for (const [id, shape] of lines) edges.set(id, shape)
+  return { ...geometry, edges }
 }
 
 /** Only cards that were already there moved or changed size. */
@@ -271,7 +285,8 @@ function landing(
 }
 
 /** The map with the cards of a group in hand moved by the same amount from where they were picked up. Its area follows exactly. */
-function carried(view: View, { ids, group, before }: Hold, dx: number, dy: number): View {
+function carried(view: View, hold: Hold, dx: number, dy: number): View {
+  const { ids, group, before } = hold
   if (view.interaction.held?.cancelled) return view
   const rects = { ...view.rects }
   for (const id of ids) {
@@ -279,7 +294,7 @@ function carried(view: View, { ids, group, before }: Hold, dx: number, dy: numbe
     rects[id] = { ...home, x: home.x + dx, y: home.y + dy }
   }
   const area = before.geometry.groups.find((g) => g.id === group)
-  const moved = moveCard(view.board, view.geometry, rects, ids)
+  const moved = withCarried(view.board, moveCard(view.board, view.geometry, rects, ids), hold, rects)
   const geometry = area ? { ...moved, groups: moved.groups.map((g) => (g.id === group ? { ...g, x: area.x + dx, y: area.y + dy } : g)) } : moved
   return { ...view, rects, geometry, interaction: next(view.interaction, { type: 'move' }) }
 }
@@ -982,7 +997,13 @@ export function Canvas() {
   // The bundled lines are solved once for each layout of the cards, and only while the far view shows. A card in hand
   // leaves the last ones where they are until the build that follows the drop.
   const solvedRects = geometryNow?.solved
-  const bundles = useMemo(() => (far && solvedRects ? bundlesFor(solvedRects) : []), [far, solvedRects, bundlesFor])
+  const solvedBundles = useMemo(() => (far && solvedRects ? bundlesFor(solvedRects) : []), [far, solvedRects, bundlesFor])
+  // While blocks are in hand, or the build after a drop has not landed, the lines that join a block that moved are joined to it
+  // where it is now. The lines of the other blocks are the same objects.
+  const bundles = useMemo(() => {
+    if (!board || !solvedRects || !rectsNow || solvedBundles.length === 0 || sameRects(solvedRects, rectsNow)) return solvedBundles
+    return carryBundles(solvedBundles, blocksOf(board, solvedRects), blocksOf(board, rectsNow), ROUTE_SHRINK)
+  }, [board, solvedBundles, solvedRects, rectsNow])
   const farGroups = useMemo<FarGroup[]>(
     () =>
       far && board && geometryNow
@@ -1158,7 +1179,7 @@ export function Canvas() {
             if (!rect) continue
             const lined = held.targets.move({ ...rect, ...position }, held.reach)
             guides.current?.show(lined.vertical, lined.horizontal)
-            setView((v) => (v ? changed(v, id, { ...rect, x: Math.round(lined.x), y: Math.round(lined.y) }, { type: 'move' }) : v))
+            setView((v) => (v ? changed(v, id, { ...rect, x: Math.round(lined.x), y: Math.round(lined.y) }, { type: 'move' }, held) : v))
           }
         } else if (change.type === 'dimensions' && change.resizing !== undefined && change.dimensions) {
           const { id } = change

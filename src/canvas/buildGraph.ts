@@ -146,15 +146,17 @@ export const GHOST_PREFIX = 'ghost:'
 /**
  * The cheap update while cards move: one card, or every card of a group. Their connections are marked as moving and drawn
  * by nobody: the map hides them until the full build after the drop, so no line is redrawn per frame. Only the group areas
- * around the cards follow them. Every other shape keeps its object.
+ * around the cards follow them. Every other shape keeps its object. A caller that draws the lines of cards in hand
+ * (`carryLines`) puts them back after this.
  */
 export function moveCard(board: Board, geometry: Geometry, rects: Readonly<Record<string, Rect>>, id: string | readonly string[]): Geometry {
   const ids = new Set(typeof id === 'string' ? [id] : id)
   let edges: Map<string, EdgeShape> | undefined
   for (const [edgeId, shape] of geometry.edges) {
-    if ((!ids.has(shape.from) && !ids.has(shape.to)) || shape.cheap) continue
+    if ((!ids.has(shape.from) && !ids.has(shape.to)) || (shape.cheap && !shape.carried)) continue
     edges ??= new Map(geometry.edges)
-    edges.set(edgeId, { ...shape, cheap: true })
+    const { carried: _carried, ...stale } = shape
+    edges.set(edgeId, { ...stale, cheap: true })
   }
   const around = new Set(board.components.flatMap((c) => (ids.has(c.id) && c.group !== undefined ? [c.group] : [])))
   let groups = geometry.groups
@@ -403,7 +405,7 @@ export function assembleGraph(
         selected,
         focusable: !far,
         deletable: false,
-        hidden: shape.cheap === true,
+        hidden: shape.cheap === true && shape.carried === undefined,
         interactionWidth: 28,
         markerEnd: markerFor(color),
         ariaLabel: `${names.get(from) ?? from} ${r.kind === 'unknown' ? 'connects to' : KIND_WORDS[r.kind]} ${names.get(to) ?? to}: ${r.label}${marked ? `. ${marked.words}` : ''}`,
@@ -422,7 +424,7 @@ export function assembleGraph(
           labelWidth: shape.labelWidth,
           labelLines: shape.labelLines,
           labelHidden: shape.labelHidden === true,
-          moving: shape.cheap === true,
+          moving: shape.cheap === true && shape.carried !== 'whole',
           tint: labelTint(geometry.groups, shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, shape.labelHidden === true, far && selected),
           noRoom: geometry.noRoom?.get(shape.id) ?? '',
           ...(marked
