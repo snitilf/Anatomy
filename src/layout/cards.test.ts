@@ -12,6 +12,7 @@ import {
   cardText,
   clampSize,
   contentSize,
+  layoutSize,
   groupAreas,
   nameLineCount,
   placeCards,
@@ -62,11 +63,9 @@ describe('card sizes', () => {
     expect(long.height).toBeLessThanOrEqual(CARD_MAX.height)
   })
 
-  it('makes a card with no sentence that fits only as tall as its name', () => {
-    expect(contentSize({ label: 'Clock', summary: 'x'.repeat(400) })).toEqual({
-      width: CARD_WIDTH,
-      height: CARD_MIN.height,
-    })
+  it('makes a card with no sentence that fits as tall as its layout box, which gives its name room at every zoom', () => {
+    expect(contentSize({ label: 'Clock', summary: 'x'.repeat(400) })).toEqual(layoutSize({ label: 'Clock', summary: 'x'.repeat(400) }))
+    expect(contentSize({ label: 'Clock', summary: '' }).height).toBe(112)
     expect(CARD_MIN.height).toBe(Math.ceil((CARD_TEXT.padY * 2 + CARD_TEXT.nameLine) / 8) * 8)
   })
 
@@ -114,7 +113,7 @@ describe('what a card shows, on every example and fixture board', () => {
     }
   })
 
-  it('makes a card exactly as tall as the text it draws, snapped up to the grid, and drops no line of the name', () => {
+  it('makes a card with a sentence exactly as tall as the text it draws, snapped up to the grid, and a card with none as tall as its layout box', () => {
     for (const { file, c } of parts) {
       const size = contentSize(c)
       const text = cardText(c.summary, CARD_WIDTH, CARD_TEXT.summaryLines)
@@ -123,6 +122,10 @@ describe('what a card shows, on every example and fixture board', () => {
       expect(name.length).toBe(nameLineCount(c.label, CARD_WIDTH))
       const drawn = CARD_TEXT.padY * 2 + name.length * CARD_TEXT.nameLine + (text ? CARD_TEXT.gap + sentenceLines(text, CARD_WIDTH) * CARD_TEXT.summaryLine : 0)
       const wanted = Math.max(CARD_MIN.height, Math.ceil(drawn / 8) * 8)
+      if (!text) {
+        expect(size, `${file} ${c.id}: no sentence`).toEqual(layoutSize(c))
+        continue
+      }
       expect(size.height, `${file} ${c.id}`).toBe(Math.min(CARD_MAX.height, wanted))
       // The room under the name holds exactly the lines of the sentence that contentSize counted.
       if (drawn <= CARD_MAX.height) expect(cardText(c.summary, size.width, summaryRoom(c, size)), `${file} ${c.id}`).toBe(text)

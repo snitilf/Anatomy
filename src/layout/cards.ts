@@ -136,12 +136,20 @@ export function clampSize(size: Size): Size {
 
 const natural = new Map<string, Size>()
 
-/** The size of a card the user has not resized: the standard width, and exactly as tall as its text, on the grid. */
+/**
+ * The size of a card the user has not resized: the standard width, and exactly as tall as its text, on the grid. A card with no
+ * sentence has no text to measure the height by: it takes its box from the layout, so its name has the room it needs at every zoom.
+ */
 export function contentSize(c: { label: string; summary: string }): Size {
   const key = `${c.label}\u0000${c.summary}`
   const known = natural.get(key)
   if (known) return known
   const text = cardText(c.summary, CARD_WIDTH, CARD_TEXT.summaryLines)
+  if (!text) {
+    const box = layoutSize(c)
+    natural.set(key, box)
+    return box
+  }
   const body = text ? CARD_TEXT.gap + sentenceLines(text, CARD_WIDTH) * CARD_TEXT.summaryLine : 0
   const height = CARD_TEXT.padY * 2 + nameLineCount(c.label, CARD_WIDTH) * CARD_TEXT.nameLine + body
   const size = {
