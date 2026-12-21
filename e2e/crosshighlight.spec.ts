@@ -81,6 +81,8 @@ test('a spotlight does not move the camera, even for a part out of view', async 
   await open(page, SIXTY)
   const first = await page.evaluate(() => document.querySelector('.react-flow__node-card')?.getAttribute('data-id') ?? '')
   await pickPart(page, first)
+  // The camera may still be gliding to the picked part, so it is read once it is still.
+  await settleMap(page)
   const before = await page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '')
   const row = await firstRow(page)
   await row!.hover()
