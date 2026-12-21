@@ -74,7 +74,7 @@ const EDGE_BOARDS = [
 ]
 
 for (const board of EDGE_BOARDS) {
-  test(`the lines of the held card are hidden while it moves and back, in place, after the drop: ${board.name}`, async ({ page }) => {
+  test(`the lines of the held card follow it, with their labels hidden, and are back, in place, after the drop: ${board.name}`, async ({ page }) => {
     await open(page, board.file)
     const edges = page.locator('.react-flow__edge')
     const total = await edges.count()
@@ -88,19 +88,39 @@ for (const board of EDGE_BOARDS) {
     expect(own).toBeGreaterThan(0)
     const pathsBefore = await page.evaluate(() => [...document.querySelectorAll('.react-flow__edge-path')].map((p) => p.getAttribute('d')))
 
+    const otherPaths = await page.evaluate(
+      (id) =>
+        Object.fromEntries(
+          [...document.querySelectorAll('g[data-edge]')]
+            .filter((g) => !(g.getAttribute('data-ends') ?? '').split(' ').includes(id))
+            .map((g) => [g.getAttribute('data-edge'), g.querySelector('.react-flow__edge-path')?.getAttribute('d')]),
+        ),
+      spot.id,
+    )
     await page.mouse.move(spot.x, spot.y)
     await page.mouse.down()
     await page.mouse.move(spot.x + 30, spot.y + 10, { steps: 3 })
-    await expect(ownEdges).toHaveCount(0)
-    // Sweep the card around: nothing of its own is drawn, and every other line stays.
+    // Sweep the card around: its lines stay drawn, its labels are hidden, and every other line stays where it was.
     for (let i = 1; i <= 40; i++) {
       const t = (i / 40) * Math.PI * 2
       await page.mouse.move(spot.x + Math.sin(t) * 200, spot.y + (1 - Math.cos(t)) * 90)
       await nextFrame(page)
-      expect(await ownEdges.count()).toBe(0)
-      expect(await edges.count()).toBe(total - own)
+      expect(await ownEdges.count()).toBe(own)
+      expect(await edges.count()).toBe(total)
     }
-    await expect(ownLabels).toHaveCount(0)
+    await expect(ownLabels).toHaveCount(labels)
+    for (let i = 0; i < labels; i++) await expect(ownLabels.nth(i)).toHaveAttribute('data-moving', 'true')
+    expect(
+      await page.evaluate(
+        (id) =>
+          Object.fromEntries(
+            [...document.querySelectorAll('g[data-edge]')]
+              .filter((g) => !(g.getAttribute('data-ends') ?? '').split(' ').includes(id))
+              .map((g) => [g.getAttribute('data-edge'), g.querySelector('.react-flow__edge-path')?.getAttribute('d')]),
+          ),
+        spot.id,
+      ),
+    ).toEqual(otherPaths)
     await page.mouse.up()
     await settleMap(page)
     await expect(edges).toHaveCount(total)
@@ -112,7 +132,7 @@ for (const board of EDGE_BOARDS) {
   })
 }
 
-test('Escape during a drag brings the hidden lines back where they were', async ({ page }) => {
+test('Escape during a drag puts the lines of the card back where they were', async ({ page }) => {
   await open(page, BOARD_FILE)
   const spot = await grabbable(page)
   const edges = page.locator('.react-flow__edge')
@@ -124,10 +144,12 @@ test('Escape during a drag brings the hidden lines back where they were', async 
     await page.mouse.move(spot.x + i * 10, spot.y + i * 6)
     await nextFrame(page)
   }
-  expect(await edges.count()).toBeLessThan(total)
+  expect(await edges.count()).toBe(total)
+  expect(await page.evaluate(() => [...document.querySelectorAll('.react-flow__edge-path')].map((p) => p.getAttribute('d')).sort())).not.toEqual(pathsBefore)
   await page.keyboard.press('Escape')
   await nextFrame(page)
   await expect(edges).toHaveCount(total)
+  expect(await page.evaluate(() => [...document.querySelectorAll('.react-flow__edge-path')].map((p) => p.getAttribute('d')).sort())).toEqual(pathsBefore)
   await page.mouse.up()
   await settleMap(page)
   await expect(edges).toHaveCount(total)
