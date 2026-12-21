@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadBoardCode } from './boardCode'
 import type { Board } from '../board/schema'
 import { parseBoard } from '../board/validate'
 import { groupAreas, placeCards } from '../layout/cards'
@@ -79,6 +80,11 @@ function checkRevision(board: Board) {
   const added = after[ADDED]!
   return { first, second, before, after, added, anchor, removed, next }
 }
+
+// The state works on an open board with the code of the board, which the app loads before a board opens.
+beforeAll(async () => {
+  await loadBoardCode()
+})
 
 describe('a new revision keeps the map still', () => {
   for (const { name, board } of boards) {

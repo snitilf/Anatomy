@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { placeCards } from '../layout/cards'
 import { fingerprintTarget, fingerprintValue } from './fingerprint'
-import { LAYER_LIMITS, layerSchema } from './model'
+import { LAYER_LIMITS } from './model'
+import { layerSchema } from './schema'
 import { refundBoard } from './testBoards'
 import { provideConnectionLines, readLayer } from './upgrade'
 

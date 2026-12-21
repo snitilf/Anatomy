@@ -3,7 +3,7 @@ import { allBoards, refundBoard } from '../layer/testBoards'
 import { bundleWords } from '../canvas/bundleWords'
 import { bundleGroups } from '../canvas/bundles'
 import { trailOf } from './crumbs'
-import { bundleSelection } from './state'
+import { bundleSelection } from './boardState'
 
 describe('trailOf', () => {
   it('names the group and the part of a selected part', () => {

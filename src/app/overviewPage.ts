@@ -14,6 +14,9 @@ export interface OverviewPageState {
   failed: boolean
 }
 
+/** On its own, for the reason in `boardCode`. */
+const importPage = () => import('../overview/OverviewPage')
+
 let state: OverviewPageState = { failed: false }
 let loading: Promise<void> | undefined
 const listeners = new Set<() => void>()
@@ -25,7 +28,7 @@ function set(next: OverviewPageState) {
 
 /** Loads the page's script, once. It never rejects: a failure is in the state, and a later call tries again. */
 export function loadOverviewPage(): Promise<void> {
-  loading ??= import('../overview/OverviewPage').then(
+  loading ??= importPage().then(
     (m) => set({ page: m.OverviewPage, failed: false }),
     () => {
       loading = undefined

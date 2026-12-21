@@ -1,4 +1,4 @@
-import { trailOf } from '../app/crumbs'
+import { boardCode } from '../app/boardCode'
 import type { CommandContext } from './types'
 
 /** The commands about the selected part or line, in the order the menu lists them under its name. */
@@ -17,5 +17,5 @@ export const SELECTION_COMMANDS = [
 /** The name of the selected part or line while the map is in front, which heads the menu's first group. */
 export function selectionName(ctx: CommandContext): string | undefined {
   const { board, selection } = ctx.state
-  return board && ctx.ui.view === 'map' && !ctx.state.walkthrough ? trailOf(board, selection)?.last.label : undefined
+  return board && ctx.ui.view === 'map' && !ctx.state.walkthrough ? boardCode().trailOf(board, selection)?.last.label : undefined
 }

@@ -100,6 +100,9 @@ async function visitAgain(page: Page, address: string, records: { store: 'boards
   await page.goto(address)
   // The page makes its database as it starts.
   await page.waitForFunction(async () => (await indexedDB.databases()).some((db) => db.name === 'anatomy' && db.version === 1))
+  // The app may still be opening the board of the visit before, and then writes that board as the last one, over the record below.
+  // A picture of the same address runs no script of the app, so nothing writes beside the test.
+  await page.goto('/favicon.svg')
   await page.evaluate(async (rows) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('anatomy')
@@ -116,7 +119,7 @@ async function visitAgain(page: Page, address: string, records: { store: 'boards
   }, records)
   // A query before the page's scripts run puts Playwright's event listeners on the window ahead of the app's, as on a page that a
   // test has already used. The map hint goes on the first pointer press, and a click on its close button is otherwise read as intercepted.
-  await page.reload({ waitUntil: 'commit' })
+  await page.goto(address, { waitUntil: 'commit' })
   await page.locator('html').waitFor({ state: 'attached' })
 }
 

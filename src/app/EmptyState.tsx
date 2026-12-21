@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { Copy, Play } from '../icons/icons'
 import { lazy, Suspense, useId, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { toast } from './toast'
 import { useCommand, useCommands } from '../commands/context'
 import buttons from './buttons.module.css'
 import { ChunkBoundary } from './ChunkBoundary'
