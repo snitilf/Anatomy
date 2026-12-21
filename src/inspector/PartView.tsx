@@ -3,7 +3,7 @@ import buttons from '../app/buttons.module.css'
 import type { Board, BoardPart } from '../board/schema'
 import { frameGroup } from '../canvas/groupFrame'
 import { useCommands } from '../commands/context'
-import { Cited, Explanation, Heading, OpenItems, SourceLine } from './bits'
+import { Explanation, Heading, OverviewCounts, SourceLine } from './bits'
 import { ConnectionsBlock } from './ConnectionsBlock'
 import { usePlainInputsOutputs } from './hooks'
 import { plainText } from '../text/markdown'
@@ -38,7 +38,6 @@ function Takes({ plain }: { plain: ReturnType<typeof usePlainInputsOutputs> }) {
 
 export function PartView({ board, component }: { board: Board; component: BoardPart }) {
   const { context } = useCommands()
-  const items = board.items.filter((i) => i.about === component.id)
   const group = board.groups.find((g) => g.id === component.group)
   const plain = usePlainInputsOutputs(component.id)
   const hasPlain = plain.in.length + plain.out.length > 0
@@ -64,8 +63,7 @@ export function PartView({ board, component }: { board: Board; component: BoardP
       <RevisionChange target={{ type: 'component', id: component.id }} />
       {(component.explanation || hasPlain) && <Explanation source={component.explanation ?? ''} extra={<Takes plain={plain} />} />}
       <ConnectionsBlock partId={component.id} />
-      <OpenItems items={items} />
-      <Cited source={component.source} />
+      <OverviewCounts id={component.id} />
       <NotesSection target={{ type: 'component', id: component.id }} />
     </div>
   )

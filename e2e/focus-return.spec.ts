@@ -67,7 +67,7 @@ test.describe('Escape in the note box', () => {
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
     await showSidebar(page)
     const overview = page.getByTestId('overview')
-    await overview.locator('[data-row^="part:"]').first().click()
+    await overview.getByRole('navigation', { name: 'Overview' }).getByRole('button', { name: 'Walkthroughs' }).click()
     await noteBox(page).click()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('complementary').getByRole('heading').first()).toBeFocused()

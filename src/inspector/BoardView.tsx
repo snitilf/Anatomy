@@ -12,7 +12,7 @@ import { previewFeedback } from '../feedback/build'
 import type { Layer } from '../layer/model'
 import { plural, roundCounts } from '../layer/round'
 import { StatusKey } from '../status/StatusKey'
-import { StartHere } from '../overview/StartHere'
+import { WalkList } from '../scenarios/WalkList'
 import { Group, Heading } from './bits'
 import { yoursRows } from './yoursRows'
 import { NotesSection } from './notes'
@@ -122,7 +122,7 @@ function Walkthroughs({ board }: { board: Board }) {
   if (count === 0) return null
   return (
     <Group name="start-here" title="Walkthroughs" count={count}>
-      <StartHere board={board} limit={5} onPlay={(id) => context().shell.playWalkthrough(id)} />
+      <WalkList board={board} limit={5} onPlay={(id) => context().shell.playWalkthrough(id)} />
     </Group>
   )
 }

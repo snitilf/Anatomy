@@ -128,6 +128,7 @@ function useViewSync(boardId: string | undefined) {
     const view = rememberedView(boardId)
     writeHash(view, false, boardId)
     ui.setViewState(view)
+    ui.resetOverview()
   }, [boardId, ui])
 }
 
@@ -139,6 +140,8 @@ function ShellBody() {
   // empty panel between the two.
   const { page: OverviewPage, failed: overviewFailed } = useOverviewPage(wantsOverview)
   const overview = wantsOverview && (OverviewPage !== undefined || overviewFailed)
+  // In the Goal view the map is in front, in a box of the page. In the other views it waits, hidden.
+  const goalView = useUi((u) => u.overviewView) === 'goal'
   useViewSync(boardId)
   useTabTitle()
   const store = useAppStoreApi()
@@ -354,7 +357,7 @@ function ShellBody() {
             </div>
             {hasBoard ? (
               <>
-                <div className={styles.canvas} inert={overview}>
+                <div className={styles.canvas} inert={overview && !goalView} data-on-page={overview && goalView ? '' : undefined}>
                   <ChunkBoundary fallback={<MapFailed />}>
                     <MapPane />
                   </ChunkBoundary>

@@ -1,6 +1,6 @@
 import { KIND_WORDS } from '../app/labels'
 import type { Board, BoardConnection } from '../board/schema'
-import { Cited, Explanation, GoToPart, Heading, OpenItems, Prop, Props, SourceLine } from './bits'
+import { Explanation, GoToPart, Heading, OverviewCounts, Prop, Props, SourceLine } from './bits'
 import { partName } from './names'
 import { NotesSection } from './notes'
 import { RevisionChange } from './RevisionChange'
@@ -9,7 +9,6 @@ import styles from './view.module.css'
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export function ConnectionView({ board, relationship: r }: { board: Board; relationship: BoardConnection }) {
-  const items = board.items.filter((i) => i.about === r.id)
   const unknown = r.kind === 'unknown'
   const end = (label: 'From' | 'To', id: string) => (
     <Prop label={label}>
@@ -32,8 +31,7 @@ export function ConnectionView({ board, relationship: r }: { board: Board; relat
         </Prop>
       </Props>
       {r.explanation && <Explanation source={r.explanation} />}
-      <OpenItems items={items} />
-      <Cited source={r.source} />
+      <OverviewCounts id={r.id} />
       <NotesSection target={{ type: 'relationship', id: r.id }} />
     </div>
   )

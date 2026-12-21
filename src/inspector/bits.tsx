@@ -3,10 +3,13 @@ import { ChevronRight, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import buttons from '../app/buttons.module.css'
 import { Excerpt, Fold, MoreButton } from '../app/Fold'
-import { ITEM_LABEL } from '../app/labels'
 import { SourceNote } from '../app/SourceNote'
-import type { BoardItem, Source } from '../board/schema'
-import { Markdown, plainText } from '../text/markdown'
+import { useAppStore } from '../app/store'
+import { useUiApi } from '../app/ui'
+import type { Source } from '../board/schema'
+import { plural } from '../layer/round'
+import { ownCounts } from '../overview/lists'
+import { Markdown } from '../text/markdown'
 import { explanationCut, type CutBlock } from './explanationClamp'
 import { useGroup } from './hooks'
 import { usePanel } from './panelContext'
@@ -225,38 +228,23 @@ export function Explanation({ source, extra }: { source: string; extra?: ReactNo
   )
 }
 
-/** Assumptions, unknowns, and questions, each with its kind above the text. */
-export function OpenItems({ items }: { items: readonly BoardItem[] }) {
-  if (items.length === 0) return null
-  return (
-    <Group name="open-items" title="Open items" count={items.length}>
-      <ul className={styles.items}>
-        {items.map((item) => (
-          <li key={item.id}>
-            <span className={styles.itemKind}>{ITEM_LABEL[item.kind]}</span>
-            {plainText(item.text)}
-          </li>
-        ))}
-      </ul>
-    </Group>
+/** One quiet line under a part or a connection: how many open items and references it has, each a link to its place on the Overview. */
+export function OverviewCounts({ id }: { id: string }) {
+  const board = useAppStore((s) => s.board)
+  const ui = useUiApi()
+  if (!board) return null
+  const { open, refs } = ownCounts(board, id)
+  if (open + refs === 0) return null
+  const link = (view: 'open' | 'refs', text: string) => (
+    <button type="button" className={clsx(buttons.button, buttons.link, buttons.small)} data-overview-count={view} onClick={() => ui.showOverview(view, id)}>
+      {text}
+    </button>
   )
-}
-
-/** What the source cites. The app does not check any of it, so it starts closed. */
-export function Cited({ source }: { source: Source }) {
-  if (source.references.length === 0) return null
   return (
-    <Group name="cited" title="Cited, not checked" count={source.references.length} defaultOpen={false}>
-      <ul className={styles.refs}>
-        {source.references.map((r, i) => (
-          <li key={i}>
-            <span>{r.label}</span>
-            {r.path && <code className={styles.path}>{r.path}</code>}
-            {r.note && <span className={styles.refNote}>{r.note}</span>}
-          </li>
-        ))}
-      </ul>
-    </Group>
+    <p className={styles.counts}>
+      {open > 0 && link('open', plural(open, 'open item', 'open items'))}
+      {refs > 0 && link('refs', plural(refs, 'reference', 'references'))}
+    </p>
   )
 }
 

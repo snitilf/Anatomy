@@ -393,11 +393,11 @@
           },
           {
             "label": "The rows and counts",
-            "path": "src/overview/model.ts"
+            "path": "src/overview/lists.ts"
           },
           {
             "label": "Start here",
-            "path": "src/overview/StartHere.tsx"
+            "path": "src/scenarios/WalkList.tsx"
           }
         ]
       }

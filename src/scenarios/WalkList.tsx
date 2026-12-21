@@ -5,10 +5,39 @@ import { CappedList, Fold } from '../app/Fold'
 import rowStyles from '../app/rows.module.css'
 import { useUi, useUiApi } from '../app/ui'
 import type { Board } from '../board/schema'
-import { startEntries, type StartEntry } from './model'
-import styles from './StartHere.module.css'
+import { plural } from '../layer/round'
+import styles from './WalkList.module.css'
 
-export interface StartHereProps {
+/** A walkthrough of the list. */
+interface StartEntry {
+  key: string
+  /** The scenario id. */
+  id: string
+  title: string
+  /** "5 steps". */
+  meta: string
+  /** What it is about, in one sentence. */
+  says: string
+}
+
+/** The first sentence of a text. */
+function firstSentence(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  const end = /[.!?](?=\s+[\p{Lu}\p{N}"'(])/u.exec(flat)
+  return end ? flat.slice(0, end.index + 1) : flat
+}
+
+function startEntries(board: Board): StartEntry[] {
+  return board.scenarios.map((s): StartEntry => ({
+    key: `walk:${s.id}`,
+    id: s.id,
+    title: s.title,
+    meta: plural(s.steps.length, 'step', 'steps'),
+    says: firstSentence(s.summary ?? s.steps[0]?.caption ?? ''),
+  }))
+}
+
+export interface WalkListProps {
   board: Board
   onPlay: (scenarioId: string, rowKey: string) => void
   /** Cap on the rows shown (5 in the panel), with a "Show all N" for the rest. */
@@ -22,7 +51,7 @@ export interface StartHereProps {
  * number of steps. Picking it opens it in place, around its sentence and a Start button, and Start plays it. One is open at
  * a time, the first from the start, and which one is kept in the ui store, so the panel and the Overview agree.
  */
-export function StartHere({ board, onPlay, limit, large = false }: StartHereProps) {
+export function WalkList({ board, onPlay, limit, large = false }: WalkListProps) {
   const ui = useUiApi()
   const stored = useUi((u) => u.walkOpen)
   const entries = startEntries(board)

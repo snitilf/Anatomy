@@ -1,9 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './test.ts'
-import { settleMap, showReview } from './helpers.ts'
+import { settleMap } from './helpers.ts'
 import type { Locator, Page } from '@playwright/test'
-import { STATE_WORD } from '../src/status/state.ts'
-import { everyState, fingerprintPart, NOTE_STATES, RELINK_TEXT, seedFolder } from './states.ts'
+import { everyState, fingerprintPart, seedFolder } from './states.ts'
 
 async function openStates(page: Page) {
   const { text, layer } = await everyState()
@@ -28,37 +27,6 @@ test('an item shows the same glyph on the map, in Send, and on the Overview', as
   const popover = page.getByRole('dialog', { name: 'Send to agent' })
   await expect(glyphOf(popover.getByText(/sent before that has no answer yet/))).toHaveAttribute('data-state', 'sent')
   await page.keyboard.press('Escape')
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  const overview = page.getByTestId('overview')
-  await expect(glyphOf(overview.locator('[data-row="part:visitor-browser"]'))).toHaveAttribute('data-state', 'sent')
-
-  // Not sent: the same on the map and on the Overview in the part row and in Needs you.
-  await expect(glyphOf(overview.locator('[data-row="part:web-form"]'))).toHaveAttribute('data-state', 'unsent')
-  await expect(glyphOf(overview.getByRole('listitem').filter({ hasText: /not sent/ }))).toHaveAttribute('data-state', 'unsent')
-})
-
-for (const { part, state } of NOTE_STATES) {
-  test(`a note that is ${state} is in its part's description on the map and has one glyph on its Overview row`, async ({ page }) => {
-    await openStates(page)
-    const card = page.locator(`.react-flow__node-card[data-id="${part}"]`)
-    await expect(card).toHaveAttribute('aria-description', new RegExp(`from you, ${STATE_WORD[state].toLowerCase()}`))
-    await expect(card.locator('svg[data-state]')).toHaveCount(0)
-    await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-    const label = page.getByTestId('overview').locator(`[data-row="part:${part}"]`)
-    await expect(glyphOf(label)).toHaveAttribute('data-state', state)
-  })
-}
-
-test('a note whose part was removed shows the relink glyph in Review and on the Overview', async ({ page }) => {
-  await openStates(page)
-  await showReview(page)
-  const card = page.getByRole('complementary').locator('li').filter({ hasText: RELINK_TEXT })
-  await expect(card.locator('svg[data-state="relinking"]')).toHaveCount(1)
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  const needs = page.getByTestId('overview').getByRole('region', { name: 'Needs you' }).or(page.getByTestId('overview').locator('[data-section="needs"]'))
-  await expect(needs.locator('svg[data-state="relinking"]')).toHaveCount(1)
-  await expect(needs.locator('svg[data-state="outdated"]')).toHaveCount(1)
-  await expect(needs.locator('svg[data-state="answered"]')).toHaveCount(1)
 })
 
 test('a mark that Send leaves out reads Left out, and the sidebar, Send and Overview numbers agree', async ({ page }) => {
@@ -118,7 +86,7 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   await expect(sidebar.locator('dl > div', { has: page.getByText('Status', { exact: true }) })).toContainText('Left out')
 
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(overview()).toContainText('2 not sent')
+  await expect(overview()).toContainText('2 notes of yours not sent')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Map' }).click()
 
   // A note on the stroke gives it a meaning, so it is sent: all three numbers read 3.
@@ -129,5 +97,5 @@ test('a mark that Send leaves out reads Left out, and the sidebar, Send and Over
   await expect(waiting.getByRole('listitem')).toHaveCount(3)
   await expect(waiting.getByRole('button', { name: /A sketch of a cache/ })).toContainText('Not sent')
   await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
-  await expect(overview()).toContainText('3 not sent')
+  await expect(overview()).toContainText('3 notes of yours not sent')
 })

@@ -5,7 +5,7 @@ import App from './App'
 import { SOURCE_LABEL } from './app/labels'
 import type { SourceKind } from './board/schema'
 import refundRaw from '../e2e/fixtures/refund-approval.board.json?raw'
-import { openConnection, openPart } from './test/openOnMap'
+import { openOnMap } from './test/openOnMap'
 import { keepAsLast } from './test/keptBoard'
 import { press } from './test/press'
 import { mapLoaded } from './test/mapLoaded'
@@ -33,6 +33,8 @@ const key = (k: string, mods: { meta?: boolean; shift?: boolean } = {}, target: 
 // Each test starts with a browser that keeps nothing.
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory()
+  window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
 })
 
 describe('App', () => {
@@ -71,32 +73,57 @@ describe('App', () => {
     expect(boardMenu()).toHaveAttribute('aria-description', 'From Example')
   })
 
-  it('opens the Overview page as one document: the title and goal, then its sections, with a left list that counts them', async () => {
+  it('opens the Overview page as one window: a list of views with counts and one view beside it', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: /^How the Claude Code harness works$/ }))
     await screen.findByTestId('inspector')
     press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
-    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    const title = page.getByRole('heading', { level: 1 })
-    expect(page.queryByRole('tablist')).not.toBeInTheDocument()
-    const sections = page.getAllByRole('heading', { level: 2 })
-    expect(sections.map((h) => h.textContent)).toEqual(expect.arrayContaining(['Parts12', 'Connections13', 'Open questions3']))
-    expect(sections.every((h) => before(title, h))).toBe(true)
-    const names = sections.map((h) => h.textContent ?? '')
-    expect(names.findIndex((n) => n.startsWith('Parts'))).toBeLessThan(names.findIndex((n) => n.startsWith('Connections')))
-    expect(names.findIndex((n) => n.startsWith('Connections'))).toBeLessThan(names.findIndex((n) => n.startsWith('Open questions')))
     const list = within(page.getByRole('navigation', { name: 'Overview' }))
-    expect(list.getByRole('button', { name: /^Parts/ })).toHaveTextContent('12')
-    expect(list.getByRole('button', { name: /^Connections/ })).toHaveTextContent('13')
-    expect(list.getByRole('button', { name: /^Open questions/ })).toHaveTextContent('3')
+    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'On this board', 'Walkthroughs4', 'Open items3', 'References11'])
+    expect(list.getByRole('button', { name: 'Goal' })).toHaveAttribute('aria-current', 'page')
+    expect(page.getByRole('heading', { level: 1, name: 'How the Claude Code harness works' })).toBeInTheDocument()
+    expect(page.getByText('Nothing is waiting for you.')).toBeInTheDocument()
+    // Only one view shows at a time.
+    expect(page.queryByText(/^Revision 1/)).not.toBeInTheDocument()
+    fireEvent.click(list.getByRole('button', { name: 'On this board' }))
     expect(page.getByText(/^Revision 1, not sent yet/)).toBeInTheDocument()
+    expect(page.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    expect(list.getByRole('button', { name: 'On this board' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('lists the open items under what they are about, and a name shows that part on the map', async () => {
+    await renderRefund()
+    press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
+    const page = within(await screen.findByTestId('overview'))
+    fireEvent.click(within(page.getByRole('navigation', { name: 'Overview' })).getByRole('button', { name: /^Open items/ }))
+    const group = page.getByRole('region', { name: 'Payout ledger' })
+    // A question has no prefix. An unknown starts with its kind as a word with a meaning, which a key can reach.
+    const items = within(group).getAllByRole('listitem')
+    expect(items.map((i) => i.dataset.itemKind)).toEqual(['question', 'unknown'])
+    expect(items[0]!.textContent).not.toMatch(/^(Question|Unknown|Assumption)/)
+    const word = within(items[1]!).getByText('Unknown')
+    expect(word).toHaveAttribute('data-term')
+    fireEvent.click(within(group).getByRole('button', { name: 'Payout ledger' }))
+    await waitFor(() => expect(screen.queryByTestId('overview')).not.toBeInTheDocument())
+    expect(within(screen.getByTestId('inspector')).getByRole('heading', { name: 'Payout ledger' })).toBeInTheDocument()
+  })
+
+  it('says the counts of a part in the panel, and a count takes the reader to its place on the Overview', async () => {
+    await renderRefund()
+    await openOnMap('Payout ledger')
+    const panel = within(screen.getByTestId('inspector'))
+    expect(panel.getByRole('button', { name: '2 open items' })).toBeInTheDocument()
+    fireEvent.click(panel.getByRole('button', { name: '1 reference' }))
+    const page = within(await screen.findByTestId('overview'))
+    expect(page.getByRole('heading', { level: 2, name: 'References' })).toBeInTheDocument()
+    await waitFor(() => expect(page.getAllByRole('button', { name: 'Payout ledger' })[0]).toHaveFocus())
   })
 
   it('shows a part with its explanation and source label', async () => {
     await renderRefund()
     const part = refund.components.find((c) => c.explanation && c.source.kind !== 'agent-explanation')!
-    await openPart(part.label)
+    await openOnMap(part.label)
     // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
     const panel = screen.getByTestId('inspector')
     expect(within(panel).getByRole('heading', { name: part.label })).toBeInTheDocument()
@@ -108,7 +135,7 @@ describe('App', () => {
   it('shows the source of a part even when it is the agent explanation', async () => {
     await renderRefund()
     const part = refund.components.find((c) => c.source.kind === 'agent-explanation')!
-    await openPart(part.label)
+    await openOnMap(part.label)
     // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
     const panel = screen.getByTestId('inspector')
     expect(within(panel).getByRole('heading', { name: part.label })).toBeInTheDocument()
@@ -121,7 +148,7 @@ describe('App', () => {
     await renderRefund()
     const rel = refund.relationships.find((r) => r.source.kind === kind)!
     const panel = screen.getByTestId('inspector')
-    await openConnection(rel.label)
+    await openOnMap(rel.label)
     expect(within(panel).getByRole('heading', { name: rel.label })).toBeInTheDocument()
     expect(within(panel).getByText('Source').closest('div')).toHaveTextContent(SOURCE_LABEL[kind])
   })
@@ -130,7 +157,7 @@ describe('App', () => {
     await renderRefund()
     const rel = refund.relationships.find((r) => r.kind === 'sends-data-to')!
     const panel = screen.getByTestId('inspector')
-    await openConnection(rel.label)
+    await openOnMap(rel.label)
     expect(within(panel).getByRole('heading', { name: rel.label })).toBeInTheDocument()
     expect(within(panel).getByText('Kind').closest('div')).toHaveTextContent('Sends data to')
   })
@@ -138,7 +165,7 @@ describe('App', () => {
   it('returns to the overview when Escape is pressed', async () => {
     await renderRefund()
     const first = refund.components[0]!
-    await openPart(first.label)
+    await openOnMap(first.label)
     // The sidebar is shut on the Overview, so this panel is the one that opens with the part.
     const panel = screen.getByTestId('inspector')
     expect(within(panel).getByRole('heading', { name: first.label })).toBeInTheDocument()

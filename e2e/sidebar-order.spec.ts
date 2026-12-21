@@ -151,18 +151,18 @@ test.describe('the Review button and the way back', () => {
 })
 
 test.describe('part reading order and above-the-fold visibility', () => {
-  test('part sections appear in order: Explanation, Connections, Open items, Cited, Notes', async ({ page }) => {
+  test('part sections appear in order: Explanation, Connections, Notes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openExample(page, EXAMPLES[0])
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await pickPart(page, 'permission-check')
-    // Add a note so Notes is present alongside the other four sections.
+    // Add a note so Notes is present alongside the other sections.
     await sidebar.getByRole('textbox', { name: 'Add a note' }).fill('Check this gate')
     await sidebar.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(sidebar.getByRole('region', { name: 'Notes' })).toBeVisible()
 
     const names = await sidebar.locator('[data-scroll] section[aria-label]').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
-    expect(names).toEqual(['Explanation', 'Connections', 'Open items', 'Cited, not checked', 'Notes'])
+    expect(names).toEqual(['Explanation', 'Connections', 'Notes'])
   })
 
   for (const [width, height] of [

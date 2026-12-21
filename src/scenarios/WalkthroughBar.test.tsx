@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import refundRaw from '../../e2e/fixtures/refund-approval.board.json?raw'
-import { openPart } from '../test/openOnMap'
+import { openOnMap } from '../test/openOnMap'
 import { keepAsLast } from '../test/keptBoard'
 import { mapLoaded } from '../test/mapLoaded'
 
@@ -296,7 +296,7 @@ describe('Escape on the map', () => {
     expect(card).not.toBeNull()
     card!.focus()
     fireEvent.focus(card!)
-    await openPart(/^Manager approval/)
+    await openOnMap('Manager approval')
     const panel = screen.getByTestId('inspector')
     const back = within(screen.getByRole('navigation', { name: 'Where you are' })).getByRole('button', { current: 'location' })
     back.focus()
@@ -308,7 +308,7 @@ describe('Escape on the map', () => {
 
   it('falls back to the panel heading when no map element had focus', async () => {
     await renderRefund()
-    await openPart(/^Manager approval/)
+    await openOnMap('Manager approval')
     const panel = screen.getByTestId('inspector')
     const back = within(screen.getByRole('navigation', { name: 'Where you are' })).getByRole('button', { current: 'location' })
     back.focus()

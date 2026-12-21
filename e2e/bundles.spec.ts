@@ -278,50 +278,6 @@ test.describe('bundles in the far view', () => {
   })
 })
 
-test('Show on Overview for a bundle shows Connections narrowed to that pair', async ({ page }) => {
-  await open(page, SIXTY)
-  const { unit, at } = await pickMany(page)
-  await page.mouse.click(at.x, at.y)
-  await expect(unit).toHaveAttribute('data-on', 'true')
-  const panel = page.getByTestId('inspector')
-  await expect(panel.locator('dl dt').first()).toHaveText('Connections')
-  const count = Number.parseInt((await panel.locator('dl dd').first().textContent()) ?? '0', 10)
-  await page.keyboard.press('ControlOrMeta+k')
-  await page.getByRole('option', { name: /^Show on Overview/ }).click()
-  const overview = page.getByTestId('overview')
-  await expect(overview.locator('nav [data-rail="connections"]')).toHaveAttribute('aria-current', 'true')
-  await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
-  const line = overview.locator('[data-between]')
-  await expect(line).toBeVisible()
-  await expect(line).toContainText('Between')
-  // Selecting a row never ends the narrowing.
-  await overview.locator('[data-row^="conn:"]').first().click()
-  await expect(line).toBeVisible()
-  await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
-  // Show all at the name of the section ends it.
-  await overview.locator('[data-section="connections"] h2').getByRole('button', { name: 'Show all' }).click()
-  await expect(line).toHaveCount(0)
-  expect(await overview.locator('[data-row^="conn:"]').count()).toBeGreaterThan(count)
-})
-
-test('the narrowed Connections section has a button that shows all connections', async ({ page }) => {
-  await open(page, SIXTY)
-  const { at } = await pickMany(page)
-  await page.mouse.click(at.x, at.y)
-  const panel = page.getByTestId('inspector')
-  await expect(panel.locator('dl dt').first()).toHaveText('Connections')
-  const count = Number.parseInt((await panel.locator('dl dd').first().textContent()) ?? '0', 10)
-  await page.keyboard.press('ControlOrMeta+k')
-  await page.getByRole('option', { name: /^Show on Overview/ }).click()
-  const overview = page.getByTestId('overview')
-  await expect(overview.locator('[data-row^="conn:"]')).toHaveCount(count)
-  const clear = overview.locator('[data-section="connections"] h2').getByRole('button', { name: 'Show all' })
-  await clear.focus()
-  await page.keyboard.press('Enter')
-  await expect(overview.locator('[data-between]')).toHaveCount(0)
-  expect(await overview.locator('[data-row^="conn:"]').count()).toBeGreaterThan(count)
-})
-
 test.describe('with a touch screen', () => {
   test.use({ viewport: { width: 1440, height: 900 }, hasTouch: true })
 

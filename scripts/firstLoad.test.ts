@@ -180,14 +180,13 @@ describe('the first script', () => {
 
   it('has none of the modules that only the map or the Overview page use', () => {
     // One import of one of these from a module of the first script brings the whole module back in, because the bundler puts a module in
-    // one script. Code that both need belongs in a module of its own: `mapGeometry.ts`, `framing.ts`, `overview/model.ts`, `nearLine.ts`.
+    // one script. Code that both need belongs in a module of its own: `mapGeometry.ts`, `framing.ts`, `nearLine.ts`.
     const late = [
       'src/canvas/buildGraph.ts',
       'src/canvas/camera.ts',
       'src/canvas/kinds.ts',
       'src/canvas/labelTint.ts',
       'src/canvas/revisionMarkers.ts',
-      'src/overview/pageModel.ts',
       'src/whiteboard/geometry.ts',
     ]
     const { atStart, elsewhere } = modulesByLoad()

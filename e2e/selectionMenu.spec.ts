@@ -14,7 +14,7 @@ test('with a part selected the menu opens with its actions, under its name', asy
   const first = menu(page).locator('[cmdk-group]').first()
   await expect(first.locator('[cmdk-group-heading]')).toHaveText('Policy check')
   const names = await first.getByRole('option').allTextContents()
-  const order = [/^Add note/, /^Zoom to/, /^Show on Overview/, /^Copy name/]
+  const order = [/^Add note/, /^Zoom to/, /^Copy name/]
   order.forEach((pattern, i) => expect(names[i]).toMatch(pattern))
   await expect(first.getByRole('option', { name: /^Go to target/ })).toBeVisible()
   // The first row is the one Enter runs.
@@ -63,27 +63,6 @@ test('Zoom to frames the selection', async ({ page }) => {
     .first()
     .click()
   await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform)).not.toBe(before)
-})
-
-test('Show on Overview opens the page at the part', async ({ page }) => {
-  await open(page, SIXTY)
-  await pickPart(page, 'c-2')
-  await page.keyboard.press('ControlOrMeta+k')
-  await menu(page)
-    .getByRole('option', { name: /^Show on Overview/ })
-    .click()
-  await expect(page.getByTestId('overview')).toBeVisible()
-  await expect(page.getByTestId('overview').locator('[data-row="part:c-2"]')).toBeFocused()
-  // And it sits in the middle of the page, not at its edge.
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const row = document.querySelector('[data-testid="overview"] [data-row="part:c-2"]')!.getBoundingClientRect()
-        const page = document.querySelector('[data-testid="overview"]')!.getBoundingClientRect()
-        return Math.abs(row.top + row.height / 2 - (page.top + page.height / 2))
-      }),
-    )
-    .toBeLessThan(80)
 })
 
 test('Copy name says it copied', async ({ page, context }) => {

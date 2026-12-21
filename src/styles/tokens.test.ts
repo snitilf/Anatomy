@@ -882,10 +882,9 @@ describe('Task C3: the colors of the states', () => {
     expect(blue).toBeLessThan(270)
   })
 
-  it('draws the word of the Changed tabs in amber and the changed-row dot of the Overview in --attention', () => {
+  it('draws the word of the Changed tabs in amber', () => {
     expect(readSource('src/canvas/CardNode.module.css')).toMatch(/\.revision\[data-revision='changed'\]\s*\{[^}]*var\(--attention-text\)/)
     expect(readSource('src/canvas/RelationshipEdge.module.css')).toMatch(/\.revision\[data-edge-revision='changed'\]\s*\{[^}]*var\(--attention-text\)/)
-    expect(readSource('src/overview/Overview.module.css')).toMatch(/\.dot\s*\{[^}]*border-radius: 50%;[^}]*var\(--attention\)/)
   })
 })
 
@@ -1024,14 +1023,11 @@ describe('the pairs that the redesign measured', () => {
     painted('src/app/TopBar.module.css', '.bar .crumb {', 'color', '--fg')
   })
 
-  it('draws the names of groups and parts in ink in the Overview and in the title of the sidebar, and their counts and summaries stay grey', () => {
+  it('draws the names in ink in the Overview and in the title of the sidebar, and its labels stay grey', () => {
     const overview = 'src/overview/Overview.module.css'
-    painted(overview, '.page {', '--name-ink', '--fg')
-    painted(overview, '.head[data-group] .headName {', 'color', '--name-ink')
-    painted(overview, '.headName {', 'color', '--fg')
     painted(overview, '.name {', 'color', '--fg')
-    painted(overview, '.headCount {', 'color', '--fg-3')
-    painted(overview, '.summary,', 'color', '--fg-2')
+    painted(overview, '.label {', 'color', '--fg-3')
+    painted(overview, '.note {', 'color', '--fg-2')
     painted('src/inspector/view.module.css', '.title {', 'color', '--fg')
   })
 })
@@ -1065,7 +1061,6 @@ describe('the type and the shapes', () => {
       'src/app/ShortcutsDialog.module.css .title {',
       'src/inspector/view.module.css .title {',
       'src/overview/Overview.module.css .title {',
-      'src/overview/Overview.module.css .section .h2 {',
     ]
     const strong: string[] = []
     for (const [path, source] of sources) {
@@ -1090,7 +1085,6 @@ describe('the type and the shapes', () => {
     expect(radius('src/commands/CommandMenu.module.css', '.root {')).toBe('--radius-lg')
     expect(radius('src/app/menu.module.css', '.popup {')).toBe('--radius-md')
     expect(radius('src/app/buttons.module.css', '.button {')).toBe('--radius-sm')
-    expect(radius('src/overview/Overview.module.css', '.fill {')).toBe('--radius-sm')
   })
 
   it('sets no radius on a button variant, so all take the 8px of .button', () => {

@@ -7,7 +7,6 @@ export const SELECTION_COMMANDS = [
   'note.add',
   'link.add',
   'zoom.selection',
-  'selection.overview',
   'selection.copyName',
   'walk.target',
   'walk.source',

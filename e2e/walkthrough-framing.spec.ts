@@ -520,6 +520,7 @@ test.describe('the watched folder', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openStandInFolder(page, REFUND)
     await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Overview' }).click()
+    await page.getByTestId('overview').getByRole('button', { name: 'On this board' }).click()
     await expect(page.getByTestId('overview').locator('p').getByText('project/.anatomy/board.json', { exact: true })).toBeVisible()
   })
 
