@@ -12,8 +12,8 @@
 }
 
 .map [data-outline-group] {
-  fill: color-mix(in srgb, var(--group-ink) var(--wash-share), transparent);
-  stroke: var(--group-edge);
+  fill: var(--area);
+  stroke: var(--group-line);
   stroke-width: 1px;
 }
 
@@ -28,7 +28,7 @@
 }
 
 .map [data-outline-cards] {
-  fill: var(--tile);
+  fill: var(--raised);
   stroke: var(--picture-edge, var(--card-edge));
   stroke-width: 1px;
   stroke-opacity: var(--picture-edge-share, 0.6);

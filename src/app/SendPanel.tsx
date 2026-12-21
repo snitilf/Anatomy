@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Copy } from 'lucide-react'
+import { Copy } from '../icons/icons'
 import { useState, type RefObject } from 'react'
 import type { FeedbackDraft } from '../feedback/build'
 import { leftOutLine, summarize } from '../feedback/summary'
@@ -32,7 +32,7 @@ function PromptBox({ prompt }: { prompt: string }) {
           aria-label="Copy prompt"
           onClick={() => void copyText(prompt).then(setCopied)}
         >
-          <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
+          <Copy size={14} />
         </button>
       </Tip>
     </div>

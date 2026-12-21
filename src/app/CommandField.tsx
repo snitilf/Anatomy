@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Copy } from 'lucide-react'
+import { Copy } from '../icons/icons'
 import { toast } from 'sonner'
 import buttons from './buttons.module.css'
 import { copyText } from './clipboard'
@@ -12,7 +12,7 @@ export function CommandField() {
     <span className={styles.command}>
       <code className={styles.path}>anatomy</code>
       <button type="button" className={clsx(buttons.button, buttons.small, buttons.quiet)} aria-label="Copy command" onClick={copy}>
-        <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
+        <Copy size={14} />
         Copy
       </button>
     </span>

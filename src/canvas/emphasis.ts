@@ -16,7 +16,7 @@ export function stepBackRules(keep: string): string {
 export interface Spot {
   parts?: readonly string[]
   edges?: readonly string[]
-  /** Group areas, by the id of their node (`group:<id>`), which take the wash of a hovered area in the far view. */
+  /** Group areas, by the id of their node (`group:<id>`), which take the lift of a hovered area in the far view. */
   groups?: readonly string[]
 }
 
@@ -33,10 +33,10 @@ export function partRules(parts: readonly string[]): string {
 ${nodes.join(',\n')} { border-color: color-mix(in srgb, var(--accent) 85%, transparent); border-style: solid; opacity: 1; }`
 }
 
-/** An area in the far view, lifted the way the pointer on it lifts it, with a firmer edge. */
+/** An area in the far view, lifted the way the pointer on it lifts it. Its edge keeps its hue. */
 function groupRules(groups: readonly string[]): string {
   const areas = groups.map((id) => `[data-hover-scope][data-far] .react-flow__node[data-id="${CSS.escape(id)}"] > div`)
-  return `${areas.join(',\n')} { background: color-mix(in srgb, var(--group-ink) var(--wash-share-2), transparent); border-color: var(--border-strong); }`
+  return `${areas.join(',\n')} { background: var(--area-lift); }`
 }
 
 function edgeRules(ids: readonly string[]): string {

@@ -216,15 +216,27 @@
   .item:has(.offer:hover) .card {
     border-color: var(--border-strong);
     box-shadow: var(--shadow-float);
-    --picture-line: var(--line-strong);
-    --picture-edge: var(--fg-2);
-    --picture-edge-share: 1;
   }
 }
 
 .card:focus-visible {
   border-color: var(--focus);
   box-shadow: var(--ring);
+}
+
+/* A card under the pointer, or with the keyboard on it, inks the picture of its map: an example's and a map's of the user. */
+@media (hover: hover) {
+  .card:hover,
+  .item:has(.offer:hover) .card,
+  button.inked:not([data-lost]):hover {
+    --picture-line: var(--line-strong);
+    --picture-edge: var(--fg-2);
+    --picture-edge-share: 1;
+  }
+}
+
+.card:focus-visible,
+.inked:focus-visible {
   --picture-line: var(--line-strong);
   --picture-edge: var(--fg-2);
   --picture-edge-share: 1;

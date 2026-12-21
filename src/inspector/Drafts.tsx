@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { CircleHelp } from 'lucide-react'
+import { Question } from '../icons/icons'
 import { createElement } from 'react'
 import { toast } from 'sonner'
 import buttons from '../app/buttons.module.css'
@@ -42,7 +42,7 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
   // Only a new one can have nowhere to go: a saved note is on this page, under Needs relinking.
   const gone = fresh && lost
   const where = mark ? MARK_WORDS[mark.kind] : noteWhere(board, target)
-  const icon = mark ? MARK_ICONS[mark.kind] : draft.kind === 'note' ? NOTE_ICON : CircleHelp
+  const icon = mark ? MARK_ICONS[mark.kind] : draft.kind === 'note' ? NOTE_ICON : Question
 
   function open() {
     // A saved note whose target left has its field here, in Review.
@@ -74,7 +74,7 @@ function DraftItem({ board, layer, draft }: { board: Board; layer: Layer; draft:
 
   const content = (
     <>
-      {createElement(icon, { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14, strokeWidth: 1.5, 'aria-hidden': true })}
+      {createElement(icon, { className: clsx(rowsCss.icon, notes.yoursGlyph), size: 14 })}
       <span className={styles.rowMain}>
         <span className={clsx(styles.rowTitle, styles.wraps)}>{draft.text}</span>
         <span className={clsx(styles.rowMeta, styles.wraps)}>{gone ? 'Draft' : `Draft · ${where}`}</span>

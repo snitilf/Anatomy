@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from '../icons/icons'
 import rowsCss from '../app/rows.module.css'
 import { useAppStore } from '../app/store'
 import { useCutTitle } from '../app/useCutTitle'
@@ -27,7 +27,7 @@ function Row({ row, names }: { row: ConnectionRow; names: (id: string) => string
       data-side={row.side}
       {...spotProps({ parts: [row.part], ...(row.edge ? { edges: [row.edge] } : {}) })}
     >
-      <Glyph className={styles.arrow} size={14} strokeWidth={1.5} aria-hidden="true" />
+      <Glyph className={styles.arrow} size={14} />
       {name === undefined ? (
         <span className={styles.name}>{row.part}</span>
       ) : (

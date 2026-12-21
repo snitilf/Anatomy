@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Play } from 'lucide-react'
+import { Play } from '../icons/icons'
 import { lazy, Suspense, useId } from 'react'
 import { useCommands } from '../commands/context'
 import buttons from './buttons.module.css'
@@ -60,7 +60,7 @@ function ExampleCard({ example }: { example: Example }) {
           aria-label={`Play the first walkthrough of ${example.title}`}
           onClick={() => open(true)}
         >
-          <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+          <Play size={12} />
           Play
         </button>
       )}

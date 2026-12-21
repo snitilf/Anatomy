@@ -349,16 +349,17 @@ test('the headings of what changed are h4s named by their words alone, each over
   expect(levels, 'the outline has h4s').toContain(4)
   for (let i = 1; i < levels.length; i++) expect(levels[i]! - levels[i - 1]!, `heading ${i + 1} after heading ${i}`).toBeLessThanOrEqual(1)
   const changes = sidebar.getByRole('region', { name: /^Changed in revision/ })
-  // Added: the new part. Changed: the part whose words changed. Removed: the part and its one connection.
+  // New: the added part. Changed: the part whose words changed. Removed: the part and its one connection.
   for (const [name, count] of [
-    ['Added', 1],
+    ['New', 1],
     ['Changed', 1],
     ['Removed', 2],
   ] as const) {
     const heading = changes.getByRole('heading', { level: 4, name, exact: true })
     await expect(heading, name).toBeVisible()
     // The count is shown beside the words, and the list under the heading keeps its list role for screen readers.
-    await expect(heading, `${name}: its count`).toHaveText(`${name}${count}`)
+    // The bead before the words holds its own copy of the word, which is not shown here, so the text ends in the word and the count.
+    await expect(heading, `${name}: its count`).toHaveText(new RegExp(`${name}${count}$`))
     await expect(heading.locator('xpath=following-sibling::ul[1]'), `${name}: the list under it`).toHaveAttribute('role', 'list')
   }
 })

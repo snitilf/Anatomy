@@ -29,7 +29,7 @@ const RGB_COLOR = /(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]/i
 const HUE = /var\(--(accent|yours|attention|line-strong|danger|warning|success|group)/
 // A token that names a state. A border says it only on a control that is named for danger, error or invalid.
 const STATE = /var\(--(attention|warning|success|danger)/
-// A line or a group area reads group tokens only, so Amber and Sage as a group hue can never be read as a state. Coral is left out: it is the word of a Changed tab on a line.
+// A line or a group area reads group tokens only, so Amber and Sage as a group hue can never be read as a state. Coral is left out: a line on the path of a walkthrough wears it.
 const GROUP_CLASH = /var\(--(warning|success|danger)/
 
 // The one file whose whole job is color.
@@ -59,7 +59,7 @@ const TEXT_INK = /var\(--(fg(-[234])?|[a-z]+-text|icon)\)/
 // The fills that may read a text token on its own: the 4px bullet of a list, which is a glyph.
 const TEXT_FILL_OK = (declaration: Declaration) => declaration.path === 'src/inspector/view.module.css' && declaration.selector === '.bullets li::before'
 
-/** A shape that is filled with a color made for lines or for words, or nothing. A marker has its own fills: --group-mark and --group-mark-tint. */
+/** A shape that is filled with a color made for lines or for words, or nothing. A marker has its own fill: --group-mark. */
 function fillBreak(declaration: Declaration): string | undefined {
   const { property, value } = declaration
   const fills = /^(background(-color|-image)?|fill)$/.test(property)
@@ -70,7 +70,7 @@ function fillBreak(declaration: Declaration): string | undefined {
   }
   // A token that a fill reads may not stand for a line color either.
   if (property.startsWith('--') && !/^--(group-line|lit)/.test(property) && LINE_INK.test(value)) return `a token stands for a line color: ${value}`
-  if (/^--group-(mark|ink)/.test(property) && /var\(--(fg|[a-z]+-text|line)/.test(value)) return `a mark takes a text color: ${value}`
+  if (/^--group-mark/.test(property) && /var\(--(fg|[a-z]+-text|line)/.test(value)) return `a mark takes a text color: ${value}`
   return undefined
 }
 
@@ -84,12 +84,21 @@ const TINT = /var\(--(yours|group-|line-strong)/
 const TINTED_EDGE_OK: Array<{ name: string; ok: (declaration: Declaration) => boolean }> = [
   {
     name: 'the outline of a group area, in its own hue',
-    ok: ({ path, value }) => path === 'src/canvas/GroupNode.module.css' && value === '1px solid var(--group-edge)',
+    ok: ({ path, value }) => path === 'src/canvas/GroupNode.module.css' && value === '1px solid var(--group-line)',
   },
   {
     name: 'the edge of a card on the path of a walkthrough, near and far',
     ok: ({ path, selector, value }) =>
       path === 'src/canvas/CardNode.module.css' && selector.endsWith('.card[data-highlighted]') && value === 'var(--line-strong)',
+  },
+]
+
+// The state edges that the design keeps, each by name. A test fails when an entry no longer matches a declaration, so the list can only shrink.
+const STATE_EDGE_OK: Array<{ name: string; ok: (declaration: Declaration) => boolean }> = [
+  {
+    name: 'the amber edge of a card that a revision added or changed',
+    ok: ({ path, selector, property, value }) =>
+      path === 'src/canvas/CardNode.module.css' && selector === '.card[data-marked]' && property === 'border-color' && value === 'var(--attention)',
   },
 ]
 
@@ -113,7 +122,8 @@ function ruleBreak(declaration: Declaration): string | undefined {
   if (/^(-webkit-)?filter$/.test(declaration.property) && /blur\(/.test(declaration.value)) return `a blur: ${declaration.value}`
   // A border in a state color belongs to a control that says danger, error or invalid in its own name.
   if (BORDER.test(declaration.property) && STATE.test(declaration.value)) {
-    if (!/danger|error|invalid/i.test(declaration.selector)) return `a border names a state: ${declaration.value}`
+    if (!/danger|error|invalid/i.test(declaration.selector) && !STATE_EDGE_OK.some(({ ok }) => ok(declaration)))
+      return `a border names a state: ${declaration.value}`
   }
   // No tinted border on a neutral surface: only the outline of a group has a hue, and the edge of a card on a walkthrough is coral.
   if ((BORDER.test(declaration.property) || OUTLINE.test(declaration.property)) && TINT.test(declaration.value)) {
@@ -127,11 +137,10 @@ function ruleBreak(declaration: Declaration): string | undefined {
 const CORAL = /(?<![\w-])--(attention|line-strong|guide)(?![\w-])|(?<![\w-])--attention-[a-z]+/
 const CORAL_FILES: Record<string, string> = {
   'src/app/EmptyState.module.css': 'the path line of the example map under the pointer',
-  'src/app/MapCard.module.css': 'the path line of a map under the pointer, and the dot of a map where something waits for the user',
-  'src/canvas/CardNode.module.css': 'the edge of a card on the path of a walkthrough',
-  'src/canvas/RelationshipEdge.module.css': 'the path line, and the word of a Changed tab on a line',
+  'src/canvas/CardNode.module.css': 'the edge of a card on the path of a walkthrough, and the edge of a card that a revision added or changed',
   'src/canvas/SnapGuides.module.css': 'the guides that show while a card is dragged',
   'src/canvas/buildGraph.ts': 'the ink of a line on the path',
+  'src/status/RevisionMark.module.css': 'the bead of a revision on a part, a line, and a list of changes',
   'src/status/state.ts': 'an answer, which waits for the user',
 }
 
@@ -229,6 +238,20 @@ describe('the palette of the redesign', () => {
     expect(sheets.some((path) => parse(path, readFileSync(join(root, path), 'utf8')).some(ok))).toBe(true)
   })
 
+  it.each(STATE_EDGE_OK.map(({ name, ok }) => [name, ok] as const))('still draws %s, so its entry in the list of state edges stays', (_, ok) => {
+    const sheets = filesUnder(['src']).filter((path) => path.endsWith('.css'))
+    expect(sheets.some((path) => parse(path, readFileSync(join(root, path), 'utf8')).some(ok))).toBe(true)
+  })
+
+  it.each([
+    ['another selector in the same file', 'src/canvas/CardNode.module.css', '.card[data-other] { border-color: var(--attention) }'],
+    ['the same selector in another file', 'src/canvas/GroupNode.module.css', '.card[data-marked] { border-color: var(--attention) }'],
+    ['another color on the same selector', 'src/canvas/CardNode.module.css', '.card[data-marked] { border: 1px solid var(--warning) }'],
+    ['a border in done green', 'src/x.module.css', '.row { border-left: 2px solid var(--success) }'],
+  ])('catches %s that edges a part in a state color', (_, path, css) => {
+    expect(parse(path, css).map(ruleBreak).filter(Boolean)).toEqual([expect.stringContaining('a border names a state')])
+  })
+
   it.each([
     ['a border in sky', '.note { border: 1px solid var(--yours) }'],
     ['an edge in the ink of the user', '.note { border-left-color: var(--yours-ink) }'],
@@ -273,7 +296,7 @@ describe('the palette of the redesign', () => {
 
   it.each([
     ['a marker with its own fill', '.swatch { background: var(--group-mark) }'],
-    ['a tile with its own tint', '.tile { background: var(--group-mark-tint) }'],
+    ['a box with its own ground', '.box { background: var(--area) }'],
     ['a line', '.line { stroke: var(--group-line); border-color: var(--group-line) }'],
     ['a wash of the text color', '.bar { background: color-mix(in srgb, var(--fg) 4%, var(--bg)) }'],
     ['a glyph', '.glyph { fill: var(--fg); color: var(--fg-2) }'],

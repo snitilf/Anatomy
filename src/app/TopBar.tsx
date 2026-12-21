@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
-import { ChevronDown, Keyboard, LayoutList, Map as MapIcon, PanelRight, Search, type LucideIcon } from 'lucide-react'
+import { CaretDown, Keyboard, ListDashes, MagnifyingGlass, MapTrifold, SidebarSimple } from '../icons/icons'
+import type { IconComponent } from '../icons/Icon'
 import { forwardRef, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
 import { useCommand } from '../commands/context'
 import { ariaShortcut } from '../commands/keys'
@@ -48,7 +49,7 @@ const NameTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
         <span ref={name} className={styles.nameText} data-cut dir="auto">
           {boardTitle}
         </span>
-        <ChevronDown className={styles.chevron} size={12} strokeWidth={1.5} aria-hidden="true" />
+        <CaretDown className={styles.chevron} size={12} />
       </button>
     </Tip>
   )
@@ -61,9 +62,9 @@ function BoardMenu({ title }: { title: string }) {
   return <OpenMenu trigger={<NameTrigger title={title} source={source} />} />
 }
 
-const PLACES: readonly { view: View; label: string; Icon: LucideIcon; command: 'view.map' | 'view.overview' }[] = [
-  { view: 'map', label: 'Map', Icon: MapIcon, command: BAR_COMMANDS.map },
-  { view: 'overview', label: 'Overview', Icon: LayoutList, command: BAR_COMMANDS.overview },
+const PLACES: readonly { view: View; label: string; Icon: IconComponent; command: 'view.map' | 'view.overview' }[] = [
+  { view: 'map', label: 'Map', Icon: MapTrifold, command: BAR_COMMANDS.map },
+  { view: 'overview', label: 'Overview', Icon: ListDashes, command: BAR_COMMANDS.overview },
 ]
 
 /**
@@ -113,7 +114,7 @@ function Places() {
             onClick={() => place !== view && showView(ui, boardId, place)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
-            <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
+            <Icon size={14} />
             <span className={styles.label} data-text={label}>
               <span>{label}</span>
             </span>
@@ -210,7 +211,7 @@ export function TopBar() {
             aria-keyshortcuts={ariaShortcut(menu.command.keys?.[0])}
             aria-haspopup="dialog"
           >
-            <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+            <MagnifyingGlass size={14} />
             <span className={styles.searchWord}>Search</span>
             {menu.shortcut && (
               <span className={styles.keys} aria-hidden="true">
@@ -232,7 +233,7 @@ export function TopBar() {
                 aria-pressed={open}
                 aria-controls={open ? 'sidebar' : undefined}
               >
-                <PanelRight size={14} strokeWidth={1.5} aria-hidden="true" />
+                <SidebarSimple size={14} />
               </button>
             </Tip>
           )}
@@ -245,7 +246,7 @@ export function TopBar() {
               aria-haspopup="dialog"
               aria-keyshortcuts={ariaShortcut(shortcuts.command.keys?.[0])}
             >
-              <Keyboard size={14} strokeWidth={1.5} aria-hidden="true" />
+              <Keyboard size={14} />
             </button>
           </Tip>
           <SettingsButton className={styles.iconButton} />

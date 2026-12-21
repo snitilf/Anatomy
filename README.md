@@ -148,6 +148,7 @@ In this repository, run it from the source with `npm run anatomy -- <command>`.
 | `npm run test:browsers` | Runs the journey and the folder bridge tests in WebKit and Firefox. Run `npx playwright install webkit firefox` once first. |
 | `npm run schema` | Writes `schema/board.v1.schema.json` and `schema/board.v1.fields.txt` from the Zod schema. Run it after a schema change. |
 | `npm run outlines` | Writes the start screen previews, `src/app/exampleOutlines.generated.ts`, from `src/examples/*.board.json`. |
+| `npm run icons` | Writes the icon paths, `src/icons/paths.generated.ts`, for the icons that `src/icons/icons.tsx` draws. |
 | `npm run tokens` | Prints the size of the agent README, each guide topic, each example board, and each output of the `anatomy` tool. |
 | `npm run agent-files -- <folder>` | Writes the agent files into `<folder>/.anatomy/`, the way **Copy prompt** does. |
 | `npm run eval` | Prints the evaluation tasks in `eval/` and scores a board file against them. |
@@ -179,7 +180,7 @@ The zip holds the built app, `serve.mjs` to run it with Node, `launch.mjs` for t
 | `cmdk` | 1.1.1 | The command menu and the searchable part pickers |
 | `sonner` | 2.0.8 | Short confirmations |
 | `clsx` | 2.1.1 | Conditional class names |
-| `lucide-react` | 1.90.0 | Icons |
+| `@phosphor-icons/core` | 2.1.1 | Icons: the paths the app draws, copied into `src/icons` |
 | `@dagrejs/dagre` | 3.1.3 | Layered layout of the cards |
 | `perfect-freehand` | 1.2.3 | Smooth outlines for pen lines on the whiteboard |
 | `@fontsource-variable/inter` | 5.3.1 | Inter, bundled with the app so no font loads from the network; Apple devices use SF Pro, their system font |
@@ -206,4 +207,5 @@ Anatomy is released under the [MIT License](LICENSE).
 
 The production dependencies use the MIT, ISC, BSD-3-Clause, and 0BSD licenses.
 The Inter font is under the SIL Open Font License 1.1.
+The icons are from [Phosphor](https://phosphoricons.com), under the MIT license.
 The build writes their license texts into `dist/THIRD-PARTY-NOTICES.md`, and a release holds that file.

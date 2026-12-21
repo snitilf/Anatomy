@@ -1,8 +1,10 @@
 import { clsx } from 'clsx'
 import { useId, type ReactNode } from 'react'
+import { STATE_TONE } from '../status/state'
 import { plainPath } from '../workspace/plain'
 import { goneMessage, unreadableMessage } from '../workspace/recent'
 import buttons from './buttons.module.css'
+import page from './EmptyState.module.css'
 import styles from './MapCard.module.css'
 import type { MapDrawing } from './MapDrawing'
 import { useCutTitle } from './useCutTitle'
@@ -102,7 +104,8 @@ export function MapCard({ name, path, preview, Drawing, last, lost, onOpen, onRe
         <CardName name={name} />
         {path !== undefined && <CardPath path={plainPath(path)} id={`${id}path`} />}
         <span className={styles.last} id={`${id}last`}>
-          {waiting !== undefined && <span className={styles.dot} aria-hidden="true" />}
+          {/* What waits is an answer or a change, so the dot has the color of an answer that waits. */}
+          {waiting !== undefined && <span className={styles.dot} style={{ background: `var(${STATE_TONE.answered.glyph})` }} aria-hidden="true" />}
           {said}
         </span>
       </span>
@@ -118,7 +121,7 @@ export function MapCard({ name, path, preview, Drawing, last, lost, onOpen, onRe
       ) : (
         <button
           type="button"
-          className={styles.card}
+          className={clsx(styles.card, page.inked)}
           data-lost={lost ? '' : undefined}
           aria-label={`Open ${name}`}
           aria-describedby={described}

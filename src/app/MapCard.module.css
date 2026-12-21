@@ -32,18 +32,12 @@ button.card {
   button.card:not([data-lost]):hover {
     border-color: var(--border-strong);
     box-shadow: var(--shadow-float);
-    --picture-line: var(--line-strong);
-    --picture-edge: var(--fg-2);
-    --picture-edge-share: 1;
   }
 }
 
 .card:focus-visible {
   border-color: var(--focus);
   box-shadow: var(--ring);
-  --picture-line: var(--line-strong);
-  --picture-edge: var(--fg-2);
-  --picture-edge-share: 1;
 }
 
 /* The picture has its shape before it is there. It lies over the area, so its own size never moves the card. */
@@ -163,7 +157,6 @@ button.card {
   width: var(--space-2);
   height: var(--space-2);
   border-radius: 50%;
-  background: var(--attention);
 }
 
 .actions {

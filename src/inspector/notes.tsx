@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Pencil, Trash2 } from 'lucide-react'
+import { NotePencil, Trash } from '../icons/icons'
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
@@ -416,7 +416,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
                     aria-label={`Edit ${kind.toLowerCase()}`}
                     onClick={() => setEditing(true)}
                   >
-                    <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <NotePencil size={14} />
                   </button>
                 </Tip>
                 <Tip label="Delete">
@@ -431,7 +431,7 @@ export function NoteBlock({ note, board, showTarget = false }: { note: Note; boa
                       after()
                     }}
                   >
-                    <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <Trash size={14} />
                   </button>
                 </Tip>
               </div>

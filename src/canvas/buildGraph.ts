@@ -54,7 +54,7 @@ export interface CardData extends Record<string, unknown> {
   sourceKind: SourceKind
   /** What the open revision did to this part, until it is marked seen. */
   revision?: RevisionKind | undefined
-  /** The revision has just arrived: the card or its tab comes in. */
+  /** The revision has just arrived: the card or its bead comes in. */
   arriving?: boolean | undefined
 }
 /** A part the open revision removed, drawn where it was. */
@@ -111,34 +111,38 @@ export interface EdgeData extends Record<string, unknown> {
   noRoom: string
   /** What the open revision did to this connection, until it is marked seen. */
   revision?: RevisionKind | undefined
-  /** Which side of the label the revision's tab sits on: the first that keeps off every card. */
+  /** Which side of the label the revision's bead sits on: the first that keeps off every card. */
   revisionAt?: TabSide | undefined
   arriving?: boolean | undefined
 }
 
-export type TabSide = 'above' | 'below' | 'left' | 'right'
-const TAB_SIDES: readonly TabSide[] = ['above', 'below', 'left', 'right']
-/** The tab of a connection, on the board at label scale 1: its height, its width for each word, and its gap from the label. */
-const TAB = { height: 16, gap: 2, width: { new: 34, changed: 60 } } as const
+export type TabSide = 'left' | 'right' | 'above' | 'below'
+const TAB_SIDES: readonly TabSide[] = ['left', 'right', 'above', 'below']
+/**
+ * The bead of a connection, on the board at label scale 1: its size, and its distance from the edge of the label's box.
+ * The box holds 10px of padding at the sides and 4px above and below around the words, so these put the bead 4px off the words.
+ */
+export const TAB = { size: 16, x: -6, y: 0 } as const
 
 /**
- * The side of a label that its revision tab takes: the first of above, below, left, and right that keeps off every card,
- * at the size the label grows to just above the far view, or else at its own size. Above when none is free.
+ * The side of a label that its revision bead takes: the first of left, right, above, and below that keeps off every card,
+ * at the size the label grows to just above the far view, or else at its own size. Left when none is free.
+ * Left and right are level with the middle of the label.
  */
-export function tabSide(x: number, y: number, width: number, lines: number, kind: RevisionKind, cards: readonly Rect[]): TabSide {
+export function tabSide(x: number, y: number, width: number, lines: number, cards: readonly Rect[]): TabSide {
   const h = pillHeight(lines)
-  const tw = TAB.width[kind]
+  const d = TAB.size
   const box = (side: TabSide, s: number): Rect => {
-    if (side === 'above') return { x: x - (tw * s) / 2, y: y - (h / 2 + TAB.gap + TAB.height) * s, width: tw * s, height: TAB.height * s }
-    if (side === 'below') return { x: x - (tw * s) / 2, y: y + (h / 2 + TAB.gap) * s, width: tw * s, height: TAB.height * s }
-    if (side === 'left') return { x: x - (width / 2 + TAB.gap + tw) * s, y: y - (TAB.height * s) / 2, width: tw * s, height: TAB.height * s }
-    return { x: x + (width / 2 + TAB.gap) * s, y: y - (TAB.height * s) / 2, width: tw * s, height: TAB.height * s }
+    if (side === 'left') return { x: x - (width / 2 + TAB.x + d) * s, y: y - (d * s) / 2, width: d * s, height: d * s }
+    if (side === 'right') return { x: x + (width / 2 + TAB.x) * s, y: y - (d * s) / 2, width: d * s, height: d * s }
+    if (side === 'above') return { x: x - (d * s) / 2, y: y - (h / 2 + TAB.y + d) * s, width: d * s, height: d * s }
+    return { x: x - (d * s) / 2, y: y + (h / 2 + TAB.y) * s, width: d * s, height: d * s }
   }
   for (const s of [LABEL_ROOM, LABEL_GROWTH, 1]) {
     const side = TAB_SIDES.find((t) => !cards.some((c) => overlaps(box(t, s), c)))
     if (side) return side
   }
-  return 'above'
+  return 'left'
 }
 
 /** The node of a removed part's ghost is named apart from the parts, so it never takes the place of one that comes back. */
@@ -350,37 +354,37 @@ export function assembleGraph(
       // A revision marker comes first, so it is heard before the summary it may be about.
       domAttributes: {
         'aria-description': `${marked ? `${marked.words} ` : ''}${c.summary}${notesLabel}${connectionsLabel(counts.get(c.id))}`,
+        // The bead of a revision opens its word while its part is hovered, focused or selected (see `RevisionMark`).
+        ...(marked ? { 'data-bead-host': '' } : {}),
       } as NonNullable<Node['domAttributes']>,
     } satisfies Node<CardData>)
   })
 
-  const ghosts = far
-    ? []
-    : revision.ghosts.map((g) =>
-        stable(cache.nodes, {
-          id: `${GHOST_PREFIX}${g.id}`,
-          type: 'ghost',
-          position: { x: g.rect.x, y: g.rect.y },
-          width: g.rect.width,
-          height: g.rect.height,
-          measured: { width: g.rect.width, height: g.rect.height },
-          data: {
-            label: g.label,
-            width: g.rect.width,
-            height: g.rect.height,
-            arriving: arriving.has(g.id),
-          },
-          selectable: false,
-          draggable: false,
-          focusable: false,
-          connectable: false,
-          deletable: false,
-          ariaRole: 'img',
-          ariaLabel: `${g.label}, removed in revision ${board.revision}`,
-        } satisfies Node<GhostData>),
-      )
+  const ghosts = revision.ghosts.map((g) =>
+    stable(cache.nodes, {
+      id: `${GHOST_PREFIX}${g.id}`,
+      type: 'ghost',
+      position: { x: g.rect.x, y: g.rect.y },
+      width: g.rect.width,
+      height: g.rect.height,
+      measured: { width: g.rect.width, height: g.rect.height },
+      data: {
+        label: g.label,
+        width: g.rect.width,
+        height: g.rect.height,
+        arriving: arriving.has(g.id),
+      },
+      selectable: false,
+      draggable: false,
+      focusable: false,
+      connectable: false,
+      deletable: false,
+      ariaRole: 'img',
+      ariaLabel: `${g.label}, removed in revision ${board.revision}`,
+    } satisfies Node<GhostData>),
+  )
 
-  // What a connection's revision tab keeps off: every card and every ghost. Worked out on the first marked connection.
+  // What a connection's revision bead keeps off: every card and every ghost. Worked out on the first marked connection.
   let obstacles: Rect[] | undefined
   const tabObstacles = () => (obstacles ??= [...Object.values(rects), ...revision.ghosts.map((g) => g.rect)])
   // The hue of each part's group, by the place of the group on the board. A part with no group has none.
@@ -448,7 +452,7 @@ export function assembleGraph(
           ...(marked
             ? {
                 revision: marked.kind,
-                revisionAt: tabSide(shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, marked.kind, tabObstacles()),
+                revisionAt: tabSide(shape.labelX, shape.labelY, shape.labelWidth, shape.labelLines, tabObstacles()),
                 arriving: arriving.has(r.id),
               }
             : {}),

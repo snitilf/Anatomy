@@ -51,7 +51,7 @@ export function OpenMenuLists({ onChosen }: OpenMenuListsProps) {
               start.run()
             }}
           >
-            <StartIcon className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+            <StartIcon className={rows.icon} size={14} />
             {start.label}
           </button>
         </div>

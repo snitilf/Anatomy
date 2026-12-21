@@ -146,7 +146,7 @@
   visibility: hidden;
 }
 
-/* The far view reads groups: the tabs of a revision leave it with the labels. */
+/* The far view reads groups: the beads of a revision on the lines leave it with the labels. */
 .canvas[data-far] [data-edge-revision] {
   display: none;
 }
