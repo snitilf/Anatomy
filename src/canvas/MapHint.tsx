@@ -1,5 +1,5 @@
 import { useViewportStore } from '@xyflow/react'
-import { X } from 'lucide-react'
+import { X } from '../icons/icons'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { useSonner } from 'sonner'
 import { useAppStore } from '../app/store'
@@ -79,7 +79,7 @@ export function MapHint({ mapWidth, onChange }: { mapWidth?: number; onChange?: 
           setOpen(false)
         }}
       >
-        <X size={14} strokeWidth={1.5} aria-hidden="true" />
+        <X size={14} />
       </button>
     </div>
   )

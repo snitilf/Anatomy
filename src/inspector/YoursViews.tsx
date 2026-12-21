@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Trash } from '../icons/icons'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Tip } from '../app/Tip'
@@ -207,7 +207,7 @@ export function MarkView({ board, mark }: { board: Board; mark: Mark }) {
         {skip && <p className={styles.notice}>Add a note, or draw it around a part.</p>}
       </Group>
       <Answer board={board} id={mark.id} />
-      <DangerButton icon={Trash2} onClick={remove}>
+      <DangerButton icon={Trash} onClick={remove}>
         Delete
       </DangerButton>
     </div>

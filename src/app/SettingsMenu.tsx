@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { clsx } from 'clsx'
-import { Settings2 } from 'lucide-react'
+import { SlidersHorizontal } from '../icons/icons'
 import { useCommand } from '../commands/context'
 import buttons from './buttons.module.css'
 import { Kbd } from './Kbd'
@@ -24,7 +24,7 @@ export function SettingsMenu({ className, openAtMount = false }: SettingsMenuPro
     <Menu.Root defaultOpen={openAtMount}>
       <Tip label="Settings">
         <Menu.Trigger className={clsx(buttons.button, buttons.quiet, buttons.icon, className)} aria-label="Settings">
-          <Settings2 size={14} strokeWidth={1.5} aria-hidden="true" />
+          <SlidersHorizontal size={14} />
         </Menu.Trigger>
       </Tip>
       <Menu.Portal>
@@ -33,12 +33,12 @@ export function SettingsMenu({ className, openAtMount = false }: SettingsMenuPro
             {/* Rows in one group touch, as in the other menus. */}
             <Menu.Group>
               <Menu.Item className={clsx(rows.row, rows.nav)} onClick={shortcuts.run}>
-                <ShortcutsIcon className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                <ShortcutsIcon className={rows.icon} size={14} />
                 <span>{shortcuts.label}</span>
                 {shortcuts.shortcut && <Kbd className={rows.meta}>{shortcuts.shortcut}</Kbd>}
               </Menu.Item>
               <Menu.Item className={clsx(rows.row, rows.nav)} onClick={howTo.run}>
-                <HowToIcon className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                <HowToIcon className={rows.icon} size={14} />
                 <span>{howTo.label}</span>
               </Menu.Item>
             </Menu.Group>

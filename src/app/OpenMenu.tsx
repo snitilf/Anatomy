@@ -61,7 +61,7 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
                     start.run()
                   }}
                 >
-                  <StartIcon className={rows.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <StartIcon className={rows.icon} size={14} />
                   {start.label}
                 </button>
               </div>

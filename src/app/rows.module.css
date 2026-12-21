@@ -103,8 +103,8 @@
 }
 
 /* The leading glyph slot: 12px, in the quiet color.
- * The icon is drawn at 14px, the size of every row icon, so its stroke keeps the weight of the others. Its 24-unit
- * grid leaves about 1.2px empty on each side at that size, so a 1px overhang on each side puts the ink on the slot. */
+ * The icon is drawn at 14px, the size of every row icon, so its line keeps the weight of the others. Its 256-unit
+ * grid leaves about 1.3px empty on each side at that size, so a 1px overhang on each side puts the ink on the slot. */
 .icon {
   --glyph: 14px;
   flex: none;

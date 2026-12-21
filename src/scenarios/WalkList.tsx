@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ChevronRight } from 'lucide-react'
+import { CaretRight } from '../icons/icons'
 import buttons from '../app/buttons.module.css'
 import { CappedList, Fold } from '../app/Fold'
 import rowStyles from '../app/rows.module.css'
@@ -77,7 +77,7 @@ export function WalkList({ board, onPlay, limit, large = false }: WalkListProps)
               onClick={() => onPlay(entry.id, entry.key)}
             >
               Start
-              <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
+              <CaretRight size={14} />
             </button>
           </div>
         </Fold>
