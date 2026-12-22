@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import type { Page } from '@playwright/test'
 import { open, settleMap } from './helpers.ts'
-import { look, start } from './interaction.ts'
+import { look, rested, start } from './interaction.ts'
 import { expect, test } from './test.ts'
 
 /** Walks per board, and presses per walk. `ANY_KEYS_WALKS=80` makes a long run, and `ANY_KEYS_SEED` starts it somewhere else. */
@@ -109,7 +109,7 @@ for (const [name, begin] of BOARDS)
         let presses = 0
         while (!(await calm()) && presses <= LADDER) {
           await page.keyboard.press('Escape')
-          await page.waitForTimeout(60)
+          await rested(page)
           presses++
         }
         const now = await look(page)

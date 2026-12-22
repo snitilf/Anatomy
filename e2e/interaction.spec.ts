@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { bareSpot, changed, look, start, STATES, type Action, type Look } from './interaction.ts'
+import { bareSpot, changed, look, rested, start, STATES, type Action, type Look } from './interaction.ts'
 import { expect, test } from './test.ts'
 
 /** Escape never takes more steps than this: a thing in hand, a tool, a walkthrough, a selection, Review, the drawer. */
@@ -13,17 +13,9 @@ async function step(page: Page, action: Action, before: Look, says: string) {
   } else await page.keyboard.press(action)
   const seen = async () => changed(before, await look(page))
   await expect.poll(seen, { message: `${action} says "${says}"`, timeout: 3000 }).toBe(says)
-  await page.waitForTimeout(150)
-  expect(await seen(), `${action}, a moment later`).toBe(says)
-  return look(page)
-}
-
-/** The state once it is there in full: a menu takes the focus a moment after it shows. */
-async function rested(page: Page) {
-  let last = ''
-  const same = async () => last === (last = JSON.stringify(await look(page)))
-  await expect.poll(same, { message: 'the state holds still', intervals: [100] }).toBe(true)
-  return JSON.parse(last) as Look
+  const now = await rested(page)
+  expect(changed(before, now), `${action}, a moment later`).toBe(says)
+  return now
 }
 
 /** Where a held thing is, or the line of a drawing that is under way. */
@@ -46,9 +38,8 @@ async function putBack(page: Page, thing: string) {
   const home = await whereIs(page, thing)
   await page.mouse.move(500, 500, { steps: 3 })
   await page.mouse.up()
-  await page.waitForTimeout(150)
+  expect((await rested(page)).work, 'nothing is kept').toBe(work)
   expect(await whereIs(page, thing), 'it stays where it was put back').toEqual(home)
-  expect((await look(page)).work, 'nothing is kept').toBe(work)
 }
 
 test.describe('what every key does in every state', () => {

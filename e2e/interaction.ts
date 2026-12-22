@@ -117,6 +117,18 @@ const card = (page: Page, id = 'web-form') => page.locator(`.react-flow__node-ca
 const composer = (page: Page) => page.locator('[data-composer]')
 const mod = 'ControlOrMeta'
 
+/** The state once it holds still: a menu takes the focus a moment after it shows, and a change that comes late still counts. */
+export async function rested(page: Page) {
+  let last = ''
+  const same = async () => {
+    const before = last
+    last = JSON.stringify(await look(page))
+    return last === before
+  }
+  await expect.poll(same, { message: 'the state holds still', intervals: [150] }).toBe(true)
+  return JSON.parse(last) as Look
+}
+
 /** A place on the map with nothing under the pointer: the first that is the bare pane, from the top left. */
 export async function bareSpot(page: Page) {
   const spot = await page.evaluate(() => {
