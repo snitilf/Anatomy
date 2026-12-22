@@ -18,7 +18,8 @@ import {
   simplifyStroke,
   updateMark,
 } from './edits'
-import { emptyLayer, LAYER_LIMITS, layerSchema, type Layer, type Mark } from './model'
+import { emptyLayer, LAYER_LIMITS, type Layer, type Mark } from './model'
+import { layerSchema } from './schema'
 import { parseBoard } from '../board/validate'
 import { anatomyBoard, clone, refundBoard } from './testBoards'
 

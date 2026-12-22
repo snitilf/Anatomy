@@ -3,7 +3,7 @@ import { createAppStore } from '../app/store'
 import { deletedToast } from './undoToast'
 
 const { action, dismiss } = vi.hoisted(() => ({ action: { click: () => {} }, dismiss: vi.fn() }))
-vi.mock('sonner', () => ({
+vi.mock('../app/toast', () => ({
   toast: Object.assign(
     (_message: string, options: { action: { onClick: () => void } }) => {
       action.click = options.action.onClick

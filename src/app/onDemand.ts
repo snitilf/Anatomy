@@ -1,5 +1,6 @@
 import { createElement, useEffect, useEffectEvent, useSyncExternalStore, type FunctionComponent } from 'react'
 import type { PickerListProps } from '../inspector/PickerList'
+import { loadBoardCode } from './boardCode'
 import type { SettingsMenuProps } from './SettingsMenu'
 import type { ShortcutsDialogProps } from './ShortcutsDialog'
 
@@ -66,6 +67,18 @@ export function useOnDemand<T extends object>(script: OnDemand<T>, wanted: boole
   return ready
 }
 
+/**
+ * The map view, React Flow, and the whiteboard tools. The start screen needs none of them, so they load when a board opens.
+ * It is not a `lazy` component, so that the first card shows as soon as the script is there (see `onDemand`).
+ */
+export const canvasScript = onDemand<object>(() => import('../canvas/Canvas').then((m) => m.Canvas))
+
+/** What an open board needs, its code and its map, side by side. A load that fails is tried again, and reported, by what opens the board. */
+export function loadForBoard(): void {
+  void loadBoardCode().catch(() => undefined)
+  void canvasScript.load()
+}
+
 /** The command menu and the search library under it. */
 export const commandMenuScript = onDemand<object>(() => import('../commands/CommandMenu').then((m) => m.CommandMenu))
 
@@ -77,19 +90,3 @@ export const shortcutsScript = onDemand<ShortcutsDialogProps>(() => import('./Sh
 
 /** The Settings menu and the menu library under it. A plain button stands in for it until it loads (`SettingsButton`). */
 export const settingsMenuScript = onDemand<SettingsMenuProps>(() => import('./SettingsMenu').then((m) => m.SettingsMenu))
-
-/** Fetches the scripts once the page is idle, so the first Cmd+K, picker, shortcut sheet, or Settings menu shows its content in the same frame. */
-export function preloadWhenIdle(): () => void {
-  const load = () => {
-    void commandMenuScript.load()
-    void pickerListScript.load()
-    void shortcutsScript.load()
-    void settingsMenuScript.load()
-  }
-  if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(load)
-    return () => window.cancelIdleCallback(id)
-  }
-  const id = window.setTimeout(load, 2000)
-  return () => window.clearTimeout(id)
-}

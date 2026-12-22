@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadBoardCode } from './boardCode'
 import { clone, refundBoard } from '../layer/testBoards'
 import { emptyLayer, LAYER_LIMITS, serializeLayer, type Layer, type Mark, type Note } from '../layer/model'
 import { layoutStamp } from '../layer/fingerprint'
@@ -6,11 +7,17 @@ import { mergeLayers as merge } from '../layer/merge'
 import { readLayer } from '../layer/upgrade'
 import { HISTORY_LIMIT } from './history'
 import { bundleGroups } from '../canvas/bundles'
-import { bundleSelection, initialState, reducer, type Action, type AppState } from './state'
+import { bundleSelection } from './boardState'
+import { initialState, reducer, type Action, type AppState } from './state'
 
 const opened = (): AppState => reducer(initialState, { type: 'boardOpened', board: refundBoard(), warnings: [] })
 const run = (state: AppState, ...actions: Action[]) => actions.reduce(reducer, state)
 const now = new Date('2026-01-01T00:00:00.000Z')
+
+// The state works on an open board with the code of the board, which the app loads before a board opens.
+beforeAll(async () => {
+  await loadBoardCode()
+})
 
 describe('reducer', () => {
   it('opens a board with an empty layer that stores no positions', () => {
