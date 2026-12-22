@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import type { FolderAccess, RecentFolder, RecentOpened } from '../workspace/folder'
+import type { Folder, FolderAccess, RecentFolder, RecentOpened } from '../workspace/folder'
 import type { RecentRow } from './workspaceContext'
 
 /**
@@ -8,6 +8,8 @@ import type { RecentRow } from './workspaceContext'
  */
 export function useRecentFolders(access: FolderAccess | undefined) {
   const [rows, setRows] = useState<readonly RecentRow[]>([])
+  /** False until the list has been read once. */
+  const [listed, setListed] = useState(!access?.recent)
   const entries = useRef(new Map<string, RecentFolder>())
   /** Counts the loads, so the answer of an older one is dropped. */
   const load = useRef(0)
@@ -21,18 +23,21 @@ export function useRecentFolders(access: FolderAccess | undefined) {
       list = await access.recent()
     } catch {
       // The list is a convenience. A failed read keeps the one that is shown.
+      setListed(true)
       return
     }
     if (turn !== load.current) return
     entries.current = new Map(list.map((entry) => [entry.key, entry]))
+    setListed(true)
     setRows((before) =>
-      list.map(({ key, name, path, openedAt }) => {
+      list.map(({ key, name, path, openedAt, older }) => {
         const known = before.find((row) => row.key === key)
         return {
           key,
           name,
           path,
           ...(openedAt === undefined ? {} : { openedAt }),
+          ...(older ? { older } : {}),
           gone: known?.gone ?? false,
           unreadable: known?.unreadable ?? false,
         }
@@ -49,6 +54,9 @@ export function useRecentFolders(access: FolderAccess | undefined) {
   /** Starts opening a folder. */
   const open = useCallback((key: string): Promise<RecentOpened> | undefined => entries.current.get(key)?.open(), [])
 
+  /** The folder of a row, opened now. Undefined when it is gone, or may not be read. */
+  const folderOf = useCallback((key: string): Promise<Folder | undefined> => entries.current.get(key)?.folder?.() ?? Promise.resolve(undefined), [])
+
   const markGone = useCallback(
     (key: string) => setRows((before) => before.map((row) => (row.key === key ? { ...row, gone: true, unreadable: false } : row))),
     [],
@@ -64,5 +72,5 @@ export function useRecentFolders(access: FolderAccess | undefined) {
     [refresh],
   )
 
-  return { rows, refresh, open, markGone, markUnreadable, forget, find: (key: string) => rows.find((row) => row.key === key) }
+  return { rows, listed, refresh, open, folderOf, markGone, markUnreadable, forget, find: (key: string) => rows.find((row) => row.key === key) }
 }

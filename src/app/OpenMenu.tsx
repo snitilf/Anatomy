@@ -29,12 +29,12 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
       <Popover.Portal>
         <Popover.Positioner className={styles.positioner} side="bottom" align="start" sideOffset={4} collisionPadding={12}>
           <Popover.Popup className={styles.panel} aria-label="Open" data-dismissible initialFocus={focusOnKeyboard}>
-            {recentFolders.length > 0 && (
+            {recentFolders.some((row) => !row.older) && (
               <section className={styles.section} aria-labelledby="open-recent-folders">
                 <h2 className={styles.heading} id="open-recent-folders">
                   Recent folders
                 </h2>
-                <RecentFolderList onChosen={close} lead />
+                <RecentFolderList onChosen={close} />
               </section>
             )}
             {saved.length > 0 && (
@@ -42,7 +42,7 @@ export function OpenMenu({ trigger }: { trigger: ReactElement }) {
                 <h2 className={styles.heading} id="open-saved">
                   Recent
                 </h2>
-                <SavedBoardList onChosen={close} lead />
+                <SavedBoardList onChosen={close} />
               </section>
             )}
             <section className={styles.section} aria-labelledby="open-examples">

@@ -17,6 +17,6 @@ describe('a Help menu that fails to load', () => {
     expect(await screen.findByText('The Help menu could not load.')).toBeInTheDocument()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Help' })).toBe(button)
-    expect(screen.getByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'See your project as a map.' })).toBeInTheDocument()
   })
 })

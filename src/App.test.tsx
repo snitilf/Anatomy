@@ -38,7 +38,7 @@ beforeEach(() => {
 })
 
 describe('App', () => {
-  it('says how to open a project and shows the examples when no board is open', () => {
+  it('says how to open a project and shows the examples when no board is open', async () => {
     render(<App />)
     const banner = within(document.querySelector('header')!)
     expect(banner.getByText('Anatomy')).toBeInTheDocument()
@@ -48,11 +48,11 @@ describe('App', () => {
     expect(mark).toHaveAttribute('aria-hidden', 'true')
     expect(mark.nextElementSibling).toBe(banner.getByText('Anatomy'))
     const main = within(screen.getByRole('main'))
-    expect(main.getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
+    expect(await main.findByRole('heading', { level: 1, name: 'See your project as a map.' })).toBeInTheDocument()
     // jsdom has no bridge, as the public demo has none, so the start screen says to install the command.
-    expect(main.getByText(/in the project folder\.$/)).toHaveTextContent('Install Anatomy on your computer, then run anatomy in the project folder.')
+    expect(await main.findByTestId('start-steps')).toHaveTextContent('Install Anatomy on your computer, then run anatomy in the project folder.')
     expect(main.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
-    // Examples are plain rows, each one action.
+    // Each example is one action.
     expect(main.getByRole('button', { name: /^How the Claude Code harness works$/ })).toBeInTheDocument()
     expect(main.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
     expect(main.getByRole('button', { name: /^How a large language model like Opus 5.5 works$/ })).toBeInTheDocument()
@@ -60,7 +60,7 @@ describe('App', () => {
 
   it('opens an example and shows the overview', async () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /^How the Claude Code harness works$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^How the Claude Code harness works$/ }))
     await screen.findByTestId('inspector')
     const panel = within(screen.getByTestId('inspector'))
     expect(panel.getByRole('heading', { name: 'How the Claude Code harness works' })).toBeInTheDocument()
@@ -75,7 +75,7 @@ describe('App', () => {
 
   it('opens the Overview page as one window: a list of views with counts and one view beside it', async () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /^How the Claude Code harness works$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^How the Claude Code harness works$/ }))
     await screen.findByTestId('inspector')
     press(within(screen.getByRole('navigation', { name: 'Places' })).getByRole('button', { name: 'Overview' }))
     const page = within(await screen.findByTestId('overview'))
@@ -183,8 +183,8 @@ describe('App', () => {
     press(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const panel = within(await screen.findByRole('dialog', { name: 'Open' }))
-    expect(panel.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
     expect(panel.getByRole('button', { name: /^Anatomy itself$/ })).toBeInTheDocument()
+    expect(panel.queryByRole('button', { name: /^Open (file|folder)$/ })).not.toBeInTheDocument()
     fireEvent.keyDown(panel.getByRole('button', { name: /^Anatomy itself$/ }), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open' })).not.toBeInTheDocument())
     expect(trigger).toHaveFocus()

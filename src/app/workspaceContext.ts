@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import { hasUserWork, type Layer } from '../layer/model'
 import type { BoardSummary, StorageError } from '../workspace/db'
-import { FileChangedError, FILES, type FileName, type GuideFile } from '../workspace/folder'
+import { FileChangedError, FILES, type FileName, type Folder, type GuideFile } from '../workspace/folder'
 
 /** What the toolbar says about saving. It says "saved" only after the write was confirmed. */
 export type SaveState =
@@ -18,7 +18,8 @@ export type SaveState =
  * `gone`: it was open last time, and is not where it was. Nothing is open.
  */
 export type FolderStatus =
-  | { name: string; state: 'open' | 'missing' }
+  /** `badBoard` is for a folder whose board cannot be read, so the page shows no map of it. */
+  | { name: string; state: 'open' | 'missing'; badBoard?: boolean }
   /** `unreadable` is for a folder that is there but may not be read. */
   | { name: string; state: 'gone'; path: string; unreadable?: boolean }
 
@@ -29,6 +30,8 @@ export interface RecentRow {
   path: string
   /** When it was opened last, in milliseconds. Absent when that is not known. */
   openedAt?: number
+  /** The folder is older than the list of recent folders: the home page shows it, and the Open menu does not. */
+  older?: true
   gone: boolean
   /** The folder is there but the system does not let Anatomy read it. */
   unreadable: boolean
@@ -39,6 +42,8 @@ export type BoardOrigin = 'folder' | 'file' | 'example'
 
 export interface WorkspaceApi {
   folder: FolderStatus | undefined
+  /** Where that folder is, when that is known. */
+  folderPath?: string | undefined
   origin: BoardOrigin | undefined
   /** True while the first connection to browser storage is still being made. */
   starting: boolean
@@ -55,8 +60,12 @@ export interface WorkspaceApi {
   resolveLeaving: (go: boolean) => void
   /** Saves what is open and then runs `then`. At once when nothing waits, and not at all when the user stays. */
   leave: (then: () => void) => void
+  /** False until the saved boards and the recent folders have been read once, so the home page does not say there is no map too early. */
+  listed: boolean
   /** The folders opened before, newest first. */
   recentFolders: readonly RecentRow[]
+  /** The folder of a recent row, to read from, or undefined when it is gone or may not be read. */
+  recentFolder: (key: string) => Promise<Folder | undefined>
   /** Opens a recent folder. */
   openRecent: (key: string) => void
   /** Takes a recent folder out of the list. */
@@ -96,7 +105,9 @@ export const WorkspaceContext = createContext<WorkspaceApi>({
   leaving: undefined,
   resolveLeaving: nothing,
   leave: (then) => then(),
+  listed: true,
   recentFolders: [],
+  recentFolder: async () => undefined,
   openRecent: nothing,
   forgetRecent: nothing,
   writeFolderFile: async () => false,

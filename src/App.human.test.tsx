@@ -321,7 +321,7 @@ describe('saving', () => {
     const dialog = await screen.findByRole('dialog', { name: `Delete ${refund.title}?` })
     expect(within(dialog).getByText(/notes from this browser/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete board' }))
-    expect(await screen.findByRole('heading', { name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'See your project as a map.' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Saved')).not.toBeInTheDocument())
   })
 })

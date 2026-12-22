@@ -1,257 +1,65 @@
-import { clsx } from 'clsx'
-import { Copy, Play } from '../icons/icons'
-import { lazy, Suspense, useId, type ReactNode } from 'react'
-import { toast } from './toast'
-import { useCommand, useCommands } from '../commands/context'
-import buttons from './buttons.module.css'
-import { ChunkBoundary } from './ChunkBoundary'
-import { copyText } from './clipboard'
+import { useRef } from 'react'
+import { normalPath } from '../workspace/normalPath'
+import { AddMap } from './AddMap'
 import styles from './EmptyState.module.css'
-import { EXAMPLES, openExample, type Example } from './examples'
+import { ExampleCards } from './ExampleCards'
+import { isExampleBoard } from './examples'
 import { wayFromLocalhost } from './localhost'
-import { bridgeToken } from '../workspace/bridge'
-import { lostMessage, GONE_HINT, UNREADABLE_HINT } from '../workspace/recent'
-import { RecentFolderList } from './RecentFolderList'
-import { SavedBoardList } from './SavedBoards'
-import { WatchBadge } from './WatchBadge'
+import { MapWall } from './MapWall'
+import { useLead } from './useLead'
+import { Welcome } from './Welcome'
 import { useWorkspace } from './workspaceContext'
 
-// The outlines and the code that draw them load on their own script, right after the start screen first paints. A card still works without them.
-const MapPreview = lazy(() => import('./ExamplePreview').then((m) => ({ default: m.MapPreview })))
-const MapCounts = lazy(() => import('./ExamplePreview').then((m) => ({ default: m.MapCounts })))
-
-/** Whether the example has a walkthrough to play. The count is in the index of examples, so the button never appears late. */
-const hasWalkthrough = (example: Example) => example.walkthroughs > 0
-
-/** The command of a project, with a button that copies it. */
-function Command() {
-  const copy = () => void copyText('anatomy').then((ok) => (ok ? toast('Command copied') : toast.error('Could not copy the command')))
-  return (
-    <div className={styles.command}>
-      <code className={styles.path}>anatomy</code>
-      <button type="button" className={clsx(buttons.button, buttons.small, buttons.quiet)} aria-label="Copy command" onClick={copy}>
-        <Copy size={14} />
-        Copy
-      </button>
-    </div>
-  )
-}
-
 /**
- * The first line, an optional second line, and the actions, which depend on the folder of the page. A project is opened by the
- * `anatomy` command and never from here, so a page with no folder says how.
+ * The page with no map on it: with maps of the user's own it is a wall of them, and with none it is a welcome. Whatever there
+ * is to say about the folder or the address stands first.
  */
-function Lead() {
-  const { folder, stopped } = useWorkspace()
-  const onward = wayFromLocalhost()
-  const copyPrompt = useCommand('copy.prompt')
-  const howTo = useCommand('howto')
-  const primary = clsx(buttons.button, buttons.primary, buttons.large)
-  const secondary = clsx(buttons.button, buttons.large)
-
-  if (folder?.state === 'missing') {
-    return (
-      <header className={styles.lead}>
-        <h1 className={styles.title}>{folder.name} has no board yet.</h1>
-        <p className={styles.hint}>Copy the prompt for your agent. The map opens here when it writes the board.</p>
-        <WatchBadge className={styles.watching} />
-        <div className={styles.actions}>
-          <button type="button" className={primary} onClick={copyPrompt.run}>
-            Copy prompt
-          </button>
-          <button type="button" className={secondary} onClick={howTo.run}>
-            How to make a board
-          </button>
-        </div>
-      </header>
-    )
-  }
-  if (folder?.state === 'gone') {
-    return (
-      <header className={styles.lead}>
-        <h1 className={styles.title}>{lostMessage(folder.path, folder.unreadable)}</h1>
-        <p className={styles.hint}>{folder.unreadable ? UNREADABLE_HINT : GONE_HINT}</p>
-      </header>
-    )
-  }
-  if (!folder && onward !== undefined) {
-    return (
-      <header className={styles.lead}>
-        <h1 className={styles.title}>The address localhost keeps its own work.</h1>
-        <p className={styles.hint}>Open or download it under Recent. Your projects open at 127.0.0.1.</p>
-        <div className={styles.actions}>
-          <a className={primary} href={onward}>
-            Go to 127.0.0.1
-          </a>
-        </div>
-      </header>
-    )
-  }
-  // The server of a page with a bridge is the one that the command started.
-  if (!folder && !stopped && bridgeToken() !== undefined) {
-    return (
-      <header className={styles.lead}>
-        <h1 className={styles.title}>Anatomy is running.</h1>
-        <p className={styles.hint}>To open your project here, run this again in its folder.</p>
-        <Command />
-      </header>
-    )
-  }
-  return (
-    <header className={styles.lead}>
-      <h1 className={styles.title}>Open a project folder to see its anatomy.</h1>
-      <p className={styles.hint}>
-        {bridgeToken() === undefined ? 'Install Anatomy on your computer, then run ' : 'Run '}
-        <code className={styles.path}>anatomy</code> in the project folder.
-      </p>
-      {/* A folder whose board could not be read is still watched, so a fixed board opens on its own. */}
-      {folder?.state === 'open' && <WatchBadge className={styles.watching} />}
-    </header>
-  )
-}
-
-interface Step {
-  title: string
-  body: ReactNode
-}
-
-/** What to do with your own agent. */
-function Steps() {
-  const steps: readonly Step[] = [
-    { title: 'Run anatomy', body: 'In the project folder. If it already has a board, the map opens right away.' },
-    {
-      title: 'Copy the prompt',
-      body: (
-        <>
-          Click Copy prompt. It also adds the agent files to <code className={styles.path}>.anatomy/</code>.
-        </>
-      ),
-    },
-    {
-      title: 'Give it to your agent',
-      body: (
-        <>
-          It writes <code className={styles.path}>.anatomy/board.json</code>, and the map opens here.
-        </>
-      ),
-    },
-  ]
-  return (
-    <section className={clsx(styles.section, styles.steps)} aria-labelledby="steps-title">
-      <h2 className={styles.sectionTitle} id="steps-title">
-        With your own agent
-      </h2>
-      <ol className={styles.stepList} data-testid="start-steps">
-        {steps.map((step, i) => (
-          <li key={step.title} className={styles.step}>
-            <span aria-hidden="true">{i + 1}</span>
-            <span>
-              <span>{step.title}</span>
-              <span>{step.body}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
-/**
- * One example as a button. The title names it, and the description and counts are its description.
- * An example with a walkthrough also offers its first, as a button of its own beside the card, never inside it, drawn at
- * the end of the card's counts row, and named after the example so three buttons do not share one name.
- */
-function ExampleCard({ example, offer = false }: { example: Example; offer?: boolean }) {
-  const { openText } = useWorkspace()
-  const { context } = useCommands()
-  const id = useId()
-  const open = (play: boolean) => {
-    void openExample(example, (fileName, text) => {
-      // Only the example that loaded, and was the last one asked for, plays: a failed load or a later click asks nothing.
-      if (play) context().shell.playFirstWalkthroughOf(example.boardId)
-      openText(fileName, text)
-    })
-  }
-  const card = (
-    <button type="button" className={styles.card} aria-labelledby={`${id}-title`} aria-describedby={`${id}-text ${id}-meta`} onClick={() => open(false)}>
-      <span className={styles.preview} data-testid={`example-preview-${example.id}`} aria-hidden="true">
-        <ChunkBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <MapPreview example={example} className={styles.map} />
-          </Suspense>
-        </ChunkBoundary>
-      </span>
-      <span className={styles.cardBody}>
-        <strong id={`${id}-title`}>{example.title}</strong>
-        <span id={`${id}-text`}>{example.description}</span>
-        <small>
-          <ChunkBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <MapCounts example={example} id={`${id}-meta`} />
-            </Suspense>
-          </ChunkBoundary>
-        </small>
-      </span>
-    </button>
-  )
-  if (!offer) return card
-  return (
-    <>
-      {card}
-      <button
-        type="button"
-        className={clsx(buttons.button, buttons.small, styles.offer)}
-        aria-label={`Play the first walkthrough of ${example.title}`}
-        onClick={() => open(true)}
-      >
-        <Play size={12} />
-        Play
-      </button>
-    </>
-  )
-}
-
 export function EmptyState() {
-  const { saved, unavailable, folder, recentFolders } = useWorkspace()
+  const { saved, unavailable, folder, folderPath, recentFolders, listed } = useWorkspace()
+  const lead = useLead()
+  const title = useRef<HTMLHeadingElement>(null)
+  // Until both lists are read, it is not known which page this is, so neither is drawn.
+  if (!listed) return <div className={styles.page} />
+
+  // The folder that the page is about has no board yet, and the lead says it.
+  const folders = recentFolders.filter((row) => !(folder?.state === 'missing' && folderPath !== undefined && row.path === normalPath(folderPath)))
+  // An example has a card of its own, which opens it with its notes. At `localhost` its own work is what is kept here.
+  const boards = wayFromLocalhost() === undefined ? saved.filter((board) => !isExampleBoard(board.id)) : saved
+  const count = folders.length + boards.length
+  const maps = count > 0
+  // How wide the wall is: up to three maps keep the width of the welcome, and a single one takes two places of it.
+  let wall: 'one' | 'few' | 'many' | undefined
+  if (maps) wall = count === 1 ? 'one' : count > 3 ? 'many' : 'few'
+
   return (
-    <div className={styles.empty}>
+    <div className={styles.page} data-wall={wall}>
       <div className={styles.column}>
-        <Lead />
-        {unavailable && (
-          <p className={styles.problem} role="status">
-            This browser blocks storage here, so nothing is saved. Download a copy to keep your work.
-          </p>
+        {/* One title for both pages, so it keeps the focus when the last card goes. */}
+        <header className={styles.head}>
+          <h1 ref={title} className={styles.title} id="home-title" tabIndex={-1}>
+            {lead?.title ?? (maps ? 'Your maps' : 'See your project as a map.')}
+          </h1>
+          {unavailable && (
+            <p className={styles.problem} role="status">
+              This browser blocks storage here, so nothing is saved. Download a copy to keep your work.
+            </p>
+          )}
+          {lead ? (
+            <div className={styles.lead}>{lead.body}</div>
+          ) : maps ? (
+            <AddMap />
+          ) : (
+            <p className={styles.hint}>Your agent draws it. You explore it, question it, and mark it up.</p>
+          )}
+        </header>
+        {maps ? (
+          <>
+            <MapWall folders={folders} boards={boards} title={title} under={lead !== undefined} />
+            <ExampleCards small />
+          </>
+        ) : (
+          <Welcome />
         )}
-        {recentFolders.length > 0 && (
-          <section className={clsx(styles.section, styles.recent)} aria-labelledby="recent-folders-title">
-            <h2 className={styles.sectionTitle} id="recent-folders-title">
-              Recent folders
-            </h2>
-            <RecentFolderList />
-          </section>
-        )}
-        {saved.length > 0 && (
-          <section className={clsx(styles.section, styles.recent)} aria-labelledby="recent-title">
-            <h2 className={styles.sectionTitle} id="recent-title">
-              Recent
-            </h2>
-            <SavedBoardList />
-          </section>
-        )}
-        <section className={styles.section} aria-labelledby="examples-title">
-          <h2 className={styles.sectionTitle} id="examples-title">
-            Examples
-          </h2>
-          <ul className={styles.examples}>
-            {EXAMPLES.map((example) => (
-              <li key={example.id} className={styles.item} data-offer={hasWalkthrough(example) || undefined}>
-                <ExampleCard example={example} offer={hasWalkthrough(example)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-        {/* A folder open without a board has its own steps above: copy the prompt, and the map opens here. */}
-        {folder?.state !== 'missing' && <Steps />}
       </div>
     </div>
   )

@@ -11,20 +11,22 @@ import { useWorkspace } from './workspaceContext'
 
 /**
  * The folders opened before, each with Open. A folder that is not there says so in its own row, with the one thing to do about
- * it: take it out of the list. A folder that may not be read says so, and keeps Open to try again. `lead` gives the rows the lead of an icon row, as in `SavedBoardList`.
+ * it: take it out of the list. A folder that may not be read says so, and keeps Open to try again. The rows are for the Open menu.
  */
-export function RecentFolderList({ onChosen, lead }: { onChosen?: () => void; lead?: boolean }) {
+export function RecentFolderList({ onChosen }: { onChosen?: () => void }) {
   const { recentFolders, openRecent, forgetRecent } = useWorkspace()
   const id = useId()
   return (
-    <ul className={clsx(styles.list, lead && styles.lead)}>
+    <ul className={styles.list}>
       {recentFolders.map((row) => {
+        // The older folders are for the maps of the home page.
+        if (row.older) return null
         const said = `${id}${row.key}`
         const when = openedAgo(row.openedAt)
         return (
           <li key={row.key} className={clsx(rows.row, rows.nav, styles.item)}>
             <span className={styles.info}>
-              <FolderName name={plain(row.name)} cut={lead === true} />
+              <FolderName name={plain(row.name)} />
               {row.gone || row.unreadable ? (
                 <span className={styles.meta} id={said}>
                   {row.gone ? goneMessage(row.path) : unreadableMessage(row.path)}
@@ -68,10 +70,10 @@ export function RecentFolderList({ onChosen, lead }: { onChosen?: () => void; le
   )
 }
 
-function FolderName({ name, cut }: { name: string; cut: boolean }) {
+function FolderName({ name }: { name: string }) {
   const ref = useCutTitle<HTMLSpanElement>(name)
   return (
-    <span ref={ref} className={styles.title} data-cut={cut || undefined}>
+    <span ref={ref} className={styles.title} data-cut>
       {name}
     </span>
   )

@@ -1,4 +1,4 @@
-.empty {
+.page {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
@@ -11,35 +11,70 @@
   scroll-padding-block: var(--space-4);
 }
 
-/* A centered workspace-width column, so the three example maps sit side by side on desktop. */
+/* The welcome: a centered column, so the three example maps sit side by side on desktop. */
 .column {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   width: min(960px, 100%);
   min-width: 0;
   margin-block: auto;
 }
 
-.lead {
-  display: grid;
-  gap: var(--space-3);
+/* A wall of maps starts at the top. With up to three maps it keeps the width of the welcome, so a card never grows huge. */
+.page[data-wall] > .column {
+  margin-block: 0;
+}
+
+.page[data-wall='many'] > .column {
+  width: min(1600px, 100%);
+}
+
+/* The title, and at its right how to add a map. Every other line has a row of its own, right under the title. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
   min-width: 0;
 }
 
 .title {
+  order: -2;
+  min-width: 0;
   margin: 0;
   font-size: var(--text-xl);
   letter-spacing: var(--tracking-title);
   line-height: var(--leading-xl);
   font-weight: var(--weight-strong);
   text-wrap: balance;
+  overflow-wrap: anywhere;
   color: var(--fg);
 }
 
+.add {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--fg-2);
+}
+
 .hint {
+  flex-basis: 100%;
   margin: calc(var(--space-1) * -1) 0 0;
   color: var(--fg-2);
   text-wrap: pretty;
+}
+
+.lead {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 /* The live line under the hint: which file the app watches. */
@@ -62,7 +97,7 @@
 
 /* The command to run, as a field that is read and copied. */
 .command {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-self: start;
   gap: var(--space-4);
@@ -70,9 +105,11 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--raised);
+  color: var(--fg);
 }
 
 .problem {
+  flex-basis: 100%;
   margin: 0;
   color: var(--danger);
   text-wrap: pretty;
@@ -88,18 +125,39 @@
 
 .section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-width: 0;
 }
 
-.recent {
-  gap: var(--space-2);
-  width: min(520px, 100%);
+/* Sections are parted by space and one hairline. */
+.parted {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border);
 }
 
-/* The saved boards sit flush with the column, their hover reaching into the gutter. */
-.recent > ul {
-  margin: 0 calc(var(--space-2) * -1);
+.wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+/* One map takes two of the three places, so it does not sit alone in a corner. */
+@media (width >= 700px) {
+  .page[data-wall='one'] .grid > li {
+    grid-column: span 2;
+  }
 }
 
 .examples {
@@ -118,8 +176,8 @@
   min-width: 0;
 }
 
-/* The lead example offers its first walkthrough at the right end of its counts row, so the counts sit on one line in
- * every card. The button is centered on the counts line at every pointer (the 1px is the card's border), and the counts keep clear of it. */
+/* An example offers its first walkthrough at the right end of its counts row, so the counts sit on one line in every card.
+ * The button is centered on the counts line at every pointer (the 1px is the card's border), and the counts keep clear of it. */
 .offer {
   position: absolute;
   right: var(--space-4);
@@ -152,20 +210,36 @@
   cursor: pointer;
 }
 
-.card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-float);
-}
-
 /* Play is part of the card: the card stays lit with the pointer on it. */
-.item:has(.offer:hover) .card {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-float);
+@media (hover: hover) {
+  .card:hover,
+  .item:has(.offer:hover) .card {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-float);
+  }
 }
 
 .card:focus-visible {
   border-color: var(--focus);
   box-shadow: var(--ring);
+}
+
+/* A card under the pointer, or with the keyboard on it, inks the picture of its map: an example's and a map's of the user. */
+@media (hover: hover) {
+  .card:hover,
+  .item:has(.offer:hover) .card,
+  button.inked:not([data-lost]):hover {
+    --picture-line: var(--line-strong);
+    --picture-edge: var(--fg-2);
+    --picture-edge-share: 1;
+  }
+}
+
+.card:focus-visible,
+.inked:focus-visible {
+  --picture-line: var(--line-strong);
+  --picture-edge: var(--fg-2);
+  --picture-edge-share: 1;
 }
 
 .preview {
@@ -178,58 +252,6 @@
   border-bottom: 1px solid var(--border);
   box-sizing: border-box;
   overflow: hidden;
-}
-
-.map {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.map [data-outline-group],
-.map [data-outline-line],
-.map [data-outline-card] > rect:first-child {
-  vector-effect: non-scaling-stroke;
-}
-
-.map [data-outline-group] {
-  fill: var(--area);
-  stroke: var(--group-line);
-  stroke-width: 1px;
-}
-
-.map [data-outline-line] {
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 1.15px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.map [data-outline-card] > rect:first-child {
-  fill: var(--raised);
-  stroke: var(--card-edge);
-  stroke-width: 1px;
-}
-
-.map [data-outline-card] > rect:nth-child(2) {
-  fill: var(--fg);
-  opacity: 0.34;
-}
-
-.map [data-outline-card] > rect:nth-child(3) {
-  fill: var(--fg);
-  opacity: 0.14;
-}
-
-.card:hover [data-outline-line],
-.card:focus-visible [data-outline-line] {
-  stroke: var(--line-strong);
-}
-
-.card:hover [data-outline-card] > rect:first-child,
-.card:focus-visible [data-outline-card] > rect:first-child {
-  stroke: var(--fg-2);
 }
 
 .cardBody {
@@ -265,9 +287,43 @@
   color: var(--fg-3);
 }
 
-.steps {
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--border);
+/* With maps of the user's own the examples step back: one short row each, with no description on the screen. */
+.section[data-small] .examples {
+  gap: var(--space-4);
+}
+
+.section[data-small] .card {
+  flex-direction: row;
+  align-items: center;
+  border-radius: var(--radius-md);
+}
+
+.section[data-small] .preview {
+  flex: none;
+  width: calc(var(--space-12) * 2);
+  padding: var(--space-1);
+  align-self: stretch;
+  aspect-ratio: auto;
+  border-right: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+.section[data-small] [data-outline-bars] {
+  display: none;
+}
+
+.section[data-small] .cardBody {
+  justify-content: center;
+  padding: var(--space-2) var(--space-3);
+}
+
+.section[data-small] .cardBody > span {
+  display: none;
+}
+
+.section[data-small] .cardBody > small {
+  margin-top: 0;
+  padding-top: 0;
 }
 
 .stepList {
@@ -303,59 +359,32 @@
   font-weight: var(--weight-medium);
 }
 
-.step > span:last-child {
+.step > div {
   display: grid;
-  gap: 2px;
+  justify-items: start;
+  gap: var(--space-1);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.step > span:last-child > span:first-child {
+.step > div > span:first-child {
   font-size: var(--text-md);
   line-height: var(--leading-md);
   font-weight: var(--weight-medium);
   color: var(--fg);
 }
 
-.step > span:last-child > span:last-child {
+.step > div > span:not(:first-child, .command) {
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--fg-2);
 }
 
-/* A window that narrow is a desktop window at 400% zoom: one column keeps the previews and steps readable. */
-@media (width < 600px) {
+/* A window of 200% zoom or less has no room for three examples or steps in a row. */
+@media (width < 900px) {
   .examples,
   .stepList {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
-  }
-}
-
-@media (hover: none) {
-  .card:hover {
-    border-color: var(--border);
-    transform: none;
-  }
-
-  .card:hover [data-outline-line] {
-    stroke: var(--line);
-  }
-
-  .card:hover [data-outline-card] > rect:first-child {
-    stroke: var(--card-edge);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card,
-  .map [data-outline-line],
-  .map [data-outline-card] > rect:first-child {
-    transition: none;
-  }
-
-  .card:hover,
-  .card:active {
-    transform: none;
   }
 }

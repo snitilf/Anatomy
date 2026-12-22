@@ -3,6 +3,7 @@ import { useContext } from 'react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ExampleList } from './ExamplesMenu'
 import { EXAMPLES } from './examples'
+import { MapCard } from './MapCard'
 import { SavedBoardList } from './SavedBoards'
 import { WorkspaceContext, type WorkspaceApi } from './workspaceContext'
 
@@ -42,15 +43,21 @@ function renderWith(saved: WorkspaceApi['saved'], ui: React.ReactNode) {
 
 describe('the board menu rows have a native title only while the name is cut short (D233)', () => {
   it('saved boards in the menu: a short name has none, a long one has its full text', () => {
-    renderWith([board('a', SHORT), board('b', LONG)], <SavedBoardList lead />)
+    renderWith([board('a', SHORT), board('b', LONG)], <SavedBoardList />)
     expect(screen.getByText(SHORT)).not.toHaveAttribute('title')
     expect(screen.getByText(LONG)).toHaveAttribute('title', LONG)
   })
 
-  it('saved boards on the start screen wrap, so no name has a title', () => {
-    renderWith([board('a', SHORT), board('b', LONG)], <SavedBoardList />)
+  it('map cards on the home page: a name that fits has none, a cut one has its full text', () => {
+    render(
+      <ul>
+        {[SHORT, LONG].map((name) => (
+          <MapCard key={name} name={name} preview={undefined} Drawing={undefined} last="" onOpen={() => {}} />
+        ))}
+      </ul>,
+    )
     expect(screen.getByText(SHORT)).not.toHaveAttribute('title')
-    expect(screen.getByText(LONG)).not.toHaveAttribute('title')
+    expect(screen.getByText(LONG)).toHaveAttribute('title', LONG)
   })
 
   it('examples: a name that fits has none, a cut one has its full text', () => {

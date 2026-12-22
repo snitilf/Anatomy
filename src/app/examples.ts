@@ -4,7 +4,7 @@ import { toast } from './toast'
  * What the menus need to list an example, kept apart from the boards. A board is about 20 kB, and the start screen
  * shows only titles, so a board loads when the user opens it (`loadExample`). `examples.test.ts` checks every entry
  * against the real board files.
- * The map outlines the start screen draws are in `ExamplePreview.tsx`, a script of its own, so the first script stays small.
+ * The map outlines the start screen draws are in `ExampleMap.tsx`, a script of its own, so the first script stays small.
  */
 export interface Example {
   /** A short name for the command menu and for tests. */

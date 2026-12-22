@@ -864,7 +864,7 @@ describe('a layer file that somebody else writes', () => {
           </WorkspaceProvider>
         </AppStoreContext.Provider>,
       )
-      await screen.findByRole('heading', { name: 'Open a project folder to see its anatomy.' })
+      await screen.findByRole('heading', { name: 'See your project as a map.' })
       act(() => openBoardText(otherBoard, 'board.json'))
       await screen.findByTestId('inspector')
       await saved()

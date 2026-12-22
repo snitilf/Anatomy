@@ -804,7 +804,7 @@ describe('group hues', () => {
     expect(readSource('src/canvas/GroupNode.module.css').match(/border-width:[^;]*;/g)).toEqual([
       'border-width: round(nearest, calc(1px * var(--label-scale, 1)), 1px);',
     ])
-    expect(paintedWith('src/app/EmptyState.module.css', '.map [data-outline-group] {', 'stroke')).toBe('--group-line')
+    expect(paintedWith('src/app/MapDrawing.module.css', '.map [data-outline-group] {', 'stroke')).toBe('--group-line')
     for (const [i, line] of groupLines.entries()) {
       expect(token(line), line).toBe(token(groupMarks[i]!))
       const edge = parseColor(token(line))
@@ -868,14 +868,14 @@ describe('group hues', () => {
   it('paints the ground of a box, of the cutout under a label and of the preview with the one neutral', () => {
     expect(paintedWith('src/canvas/GroupNode.module.css', '.area {', 'background')).toBe('--area')
     expect(paintedWith('src/canvas/RelationshipEdge.module.css', '.tint {', 'background')).toBe('--area')
-    expect(paintedWith('src/app/EmptyState.module.css', '.map [data-outline-group] {', 'fill')).toBe('--area')
+    expect(paintedWith('src/app/MapDrawing.module.css', '.map [data-outline-group] {', 'fill')).toBe('--area')
     expect(readSource('src/canvas/emphasis.ts')).toContain('{ background: var(--area-lift); }')
   })
 
   it('puts the hue on the box and on the preview, and none on the label cutout', () => {
     expect(readSource('src/canvas/GroupNode.tsx')).toContain('data-hue={data.hue}')
     expect(readSource('src/canvas/LabelCutout.tsx')).not.toContain('data-hue')
-    expect(readSource('src/app/ExamplePreview.tsx')).toContain('data-hue={g.hue}')
+    expect(readSource('src/app/MapDrawing.tsx')).toContain('data-hue={g.hue}')
   })
 })
 

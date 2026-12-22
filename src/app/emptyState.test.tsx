@@ -76,10 +76,18 @@ describe('example outlines', () => {
   })
 })
 
+const HEADLINE = 'See your project as a map.'
+
+/** The app on its start page with no map, which draws once the saved boards and recent folders have been read. */
+async function startPage() {
+  render(<App />)
+  await screen.findByRole('heading', { level: 1, name: HEADLINE })
+  return within(screen.getByRole('main'))
+}
+
 describe('the empty screen', () => {
   it('draws a live SVG map preview for every example matching its outline', async () => {
-    render(<App />)
-    const main = within(screen.getByRole('main'))
+    const main = await startPage()
     for (const example of EXAMPLES) {
       const outline = outlineOf(example)
       expect(outline, `${example.id} has an outline`).toBeDefined()
@@ -87,16 +95,20 @@ describe('the empty screen', () => {
       // The outlines load on a script of their own, right after the screen first paints.
       await waitFor(() => expect(preview.querySelector('svg'), `${example.id} renders an SVG preview`).not.toBeNull())
       const svg = preview.querySelector('svg')
-      expect(svg!.querySelectorAll('[data-outline-card]')).toHaveLength(outline!.cards.length)
-      expect(svg!.querySelectorAll('[data-outline-line]')).toHaveLength(outline!.lines.length)
+      // A map is a few nodes: a rect for each group, one path for all lines, one for all cards, and one for the bars of the names.
+      const subpaths = (selector: string) => (svg!.querySelector(selector)?.getAttribute('d') ?? '').split('M').length - 1
+      expect(subpaths('[data-outline-cards]')).toBe(outline!.cards.length)
+      expect(subpaths('[data-outline-lines]')).toBe(outline!.lines.length)
       expect(svg!.querySelectorAll('[data-outline-group]')).toHaveLength(outline!.groups.length)
+      expect(svg!.querySelectorAll('path')).toHaveLength(2 + (svg!.querySelector('[data-outline-bars]') ? 1 : 0))
+      expect(svg!.children.length).toBeLessThanOrEqual(outline!.groups.length + 3)
     }
   })
 
-  it('shows three short steps explaining how it works with your own agent', () => {
-    render(<App />)
-    const main = within(screen.getByRole('main'))
-    const steps = main.getByTestId('start-steps')
+  it('shows three short steps explaining how it works with your own agent', async () => {
+    const main = await startPage()
+    // The steps load on a script of their own, with the pictures of the examples.
+    const steps = await main.findByTestId('start-steps')
     const items = within(steps).getAllByRole('listitem')
     expect(items).toHaveLength(3)
     for (const item of items) {
@@ -106,9 +118,9 @@ describe('the empty screen', () => {
 })
 
 describe('the start steps', () => {
-  it('teaches running anatomy, then Copy prompt, then the agent', () => {
-    render(<App />)
-    const steps = within(within(screen.getByRole('main')).getByTestId('start-steps'))
+  it('teaches running anatomy, then Copy prompt, then the agent', async () => {
+    const main = await startPage()
+    const steps = within(await main.findByTestId('start-steps'))
       .getAllByRole('listitem')
       .map((item) => item.textContent?.replace(/^\d+/, '').trim() ?? '')
     expect(steps).toHaveLength(3)
@@ -121,9 +133,8 @@ describe('the start steps', () => {
     expect(steps[2]).toContain('.anatomy/board.json')
   })
 
-  it('names each example card by its title and describes it separately', () => {
-    render(<App />)
-    const main = within(screen.getByRole('main'))
+  it('names each example card by its title and describes it separately', async () => {
+    const main = await startPage()
     for (const example of EXAMPLES) {
       const card = main.getByRole('button', { name: example.title })
       expect(card).toHaveAccessibleName(example.title)
@@ -137,14 +148,13 @@ const walksOf = (example: { fileName: string }) => byFile.get(example.fileName)!
 const playName = (example: { title: string }) => `Play the first walkthrough of ${example.title}`
 
 describe('the start screen words', () => {
-  it('says project folder in its headline, and its lead and steps never say repository', () => {
-    render(<App />)
-    const main = screen.getByRole('main')
-    expect(within(main).getByRole('heading', { level: 1, name: 'Open a project folder to see its anatomy.' })).toBeInTheDocument()
+  it('says project folder in its steps, and its lead and steps never say repository', async () => {
+    const main = await startPage()
+    const steps = await main.findByTestId('start-steps')
     // The examples describe their own subjects, so their text is left out: the lead and the steps never say it.
-    const mine = within(main)
-    expect(mine.getByRole('heading', { level: 1 }).parentElement?.textContent).not.toMatch(/repositor/i)
-    expect(mine.getByTestId('start-steps').textContent).not.toMatch(/repositor/i)
+    expect(main.getByRole('heading', { level: 1 }).parentElement?.textContent).not.toMatch(/repositor/i)
+    expect(steps.textContent).toMatch(/project folder/i)
+    expect(steps.textContent).not.toMatch(/repositor/i)
   })
 })
 
@@ -152,9 +162,8 @@ describe('the examples', () => {
   const first = EXAMPLES[0]!
   const firstWalk = walksOf(first)[0]!
 
-  it('offers to play the first walkthrough of every example that has one, each under its own name', () => {
-    render(<App />)
-    const main = within(screen.getByRole('main'))
+  it('offers to play the first walkthrough of every example that has one, each under its own name', async () => {
+    const main = await startPage()
     const offers = main.getAllByRole('button', { name: /^Play the first walkthrough of / })
     expect(offers).toHaveLength(3)
     expect(EXAMPLES.every((example) => walksOf(example).length > 0)).toBe(true)
@@ -169,18 +178,18 @@ describe('the examples', () => {
     }
   })
 
-  it('says Play on screen, beside the counts it plays, and names the example for a screen reader', () => {
-    render(<App />)
+  it('says Play on screen, beside the counts it plays, and names the example for a screen reader', async () => {
+    const main = await startPage()
     for (const example of EXAMPLES) {
-      expect(within(screen.getByRole('main')).getByRole('button', { name: playName(example) })).toHaveTextContent(/^Play$/)
+      expect(main.getByRole('button', { name: playName(example) })).toHaveTextContent(/^Play$/)
     }
   })
 
   it('plays nothing when the example could not load, so opening it later opens it still', async () => {
     const load = vi.spyOn(first, 'load').mockRejectedValueOnce(new Error('gone'))
     try {
-      render(<App />)
-      fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: playName(first) }))
+      const main = await startPage()
+      fireEvent.click(main.getByRole('button', { name: playName(first) }))
       expect(await screen.findByText('Could not load that example.')).toBeInTheDocument()
       fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: first.title }))
       await screen.findByTestId('inspector')
@@ -192,8 +201,7 @@ describe('the examples', () => {
   })
 
   it('plays nothing when the card is opened after Play, before the example has loaded', async () => {
-    render(<App />)
-    const main = within(screen.getByRole('main'))
+    const main = await startPage()
     fireEvent.click(main.getByRole('button', { name: playName(first) }))
     fireEvent.click(main.getByRole('button', { name: first.title }))
     await screen.findByTestId('inspector')
@@ -202,16 +210,16 @@ describe('the examples', () => {
   })
 
   it('opens the example and plays its first walkthrough from step 1, with focus on Next', async () => {
-    render(<App />)
-    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: playName(first) }))
+    const main = await startPage()
+    fireEvent.click(main.getByRole('button', { name: playName(first) }))
     const bar = await screen.findByRole('region', { name: `Walkthrough: ${firstWalk.title}` })
     expect(within(bar).getByText(`Step 1 of ${firstWalk.steps.length}`)).toBeInTheDocument()
     await waitFor(() => expect(within(bar).getByRole('button', { name: 'Next' })).toHaveFocus())
   })
 
   it.each(EXAMPLES.map((example) => [example.title, example] as const))('opens %s and plays its own first walkthrough', async (_, example) => {
-    render(<App />)
-    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: playName(example) }))
+    const main = await startPage()
+    fireEvent.click(main.getByRole('button', { name: playName(example) }))
     const walk = walksOf(example)[0]!
     const bar = await screen.findByRole('region', { name: `Walkthrough: ${walk.title}` })
     expect(within(bar).getByText(`Step 1 of ${walk.steps.length}`)).toBeInTheDocument()
@@ -277,22 +285,23 @@ describe('the start screen of a page of the local server', () => {
     document.querySelector('meta[name="anatomy-bridge"]')?.remove()
   })
 
-  it('says that Anatomy is running, and copies the command that opens a project here', async () => {
+  it('copies the command that opens a project here, in the first step', async () => {
     const writeText = vi.fn(async () => undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     serve()
-    render(<App />)
-    const main = within(screen.getByRole('main'))
-    expect(main.getByRole('heading', { level: 1, name: 'Anatomy is running.' })).toBeInTheDocument()
-    expect(main.getByText('To open your project here, run this again in its folder.')).toBeInTheDocument()
-    fireEvent.click(main.getByRole('button', { name: 'Copy command' }))
+    const main = await startPage()
+    const steps = await main.findByTestId('start-steps')
+    const run = within(steps).getAllByRole('listitem')[0]!
+    expect(run.textContent).not.toMatch(/install/i)
+    expect(main.getAllByRole('button', { name: 'Copy command' })).toEqual([within(run).getByRole('button', { name: 'Copy command' })])
+    fireEvent.click(within(run).getByRole('button', { name: 'Copy command' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('anatomy'))
   })
 
-  it('does not say so on the hosted copy', () => {
-    render(<App />)
-    const main = screen.getByRole('main')
-    expect(main.textContent).not.toMatch(/is running/i)
-    expect(within(main).queryByRole('button', { name: 'Copy command' })).not.toBeInTheDocument()
+  it('offers no command to copy on the hosted copy, which says to install Anatomy', async () => {
+    const main = await startPage()
+    const steps = await main.findByTestId('start-steps')
+    expect(within(steps).getAllByRole('listitem')[0]!.textContent).toContain('Install Anatomy on your computer, then run anatomy in the project folder.')
+    expect(main.queryByRole('button', { name: 'Copy command' })).not.toBeInTheDocument()
   })
 })

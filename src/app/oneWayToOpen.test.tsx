@@ -67,7 +67,7 @@ it('starts a browser that remembers a picked folder on the start page, which say
   store.close()
 
   render(<App />)
-  await screen.findByRole('heading', { name: 'Open a project folder to see its anatomy.' })
+  await screen.findByRole('heading', { name: 'See your project as a map.' })
   await waitFor(() => expect(document.body.textContent).toMatch(/run anatomy in/i))
   expect(screen.queryByRole('button', { name: /open folder|reopen|open another folder|open file/i })).not.toBeInTheDocument()
   expect(document.querySelector('input[type="file"]')).toBeNull()

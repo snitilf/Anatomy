@@ -3,7 +3,6 @@
   "entry": [
     "scripts/*.ts",
     "scripts/release/*.mjs",
-    "scripts/lib/outline.ts",
     ".github/scripts/*.cjs"
   ],
   "project": [

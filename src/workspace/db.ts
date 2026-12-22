@@ -37,10 +37,16 @@ const META = 'meta'
 const layerBefore = (boardId: string) => `layerBefore:${boardId}`
 const LAST_OPENED = 'lastOpened'
 const FOLDER = 'folder'
+const PREVIEWS = 'mapPreviews'
 const RECENT_FOLDERS = 'recentFolders'
+const OLDER_FOLDERS = 'olderFolders'
 
 /** The most folders the list of recent folders holds. */
 export const MAX_RECENT_FOLDERS = 5
+/** The most folders kept beside that list, of the ones that fell off its end. */
+const MAX_OLDER_FOLDERS = 25
+/** The most folders the two lists hold together, which the home page shows. */
+export const MAX_WALL_FOLDERS = MAX_RECENT_FOLDERS + MAX_OLDER_FOLDERS
 
 /** What to open again after a reload: a board saved in this browser, or the repository folder. */
 export type LastOpened = { mode: 'file'; boardId: string } | { mode: 'folder' }
@@ -72,17 +78,26 @@ export interface BoardStore {
   /** The same list, each entry with the time it was opened last, in milliseconds. A folder that an older page listed has none. */
   getRecentOpened(): Promise<RecentOpenedEntry[]>
   /**
-   * Puts a folder first in the list and takes out the entry for the same path. Reads and writes the list in one turn, in all
-   * tabs of the browser, so two tabs that add at the same moment both keep their folder.
+   * That list, and after it the older folders: the ones that fell off its end, newest first, each marked `older`. Losing the
+   * older ones loses no work, so a stored value that does not read gives none.
+   */
+  getAllOpened(): Promise<RecentOpenedEntry[]>
+  /**
+   * Puts a folder first in the list and takes out the entry for the same path. The one that falls off the end goes first among
+   * the older ones. Reads and writes the lists in one turn, in all tabs of the browser, so two tabs that add at the same moment
+   * both keep their folder.
    */
   rememberRecentFolder(entry: unknown): Promise<void>
   /**
-   * Writes `next` where `entry` is in the list, with the time of `entry`, for a path that the server spelled out. A folder that
-   * is in the list under `next` already is merged with it, at the place that comes first.
+   * Writes `next` where `entry` is in either list, with the time of `entry`, for a path that the server spelled out. A folder that
+   * is listed under `next` already is merged with it, at the place that comes first.
    */
   replaceRecentFolder(entry: unknown, next: unknown): Promise<void>
-  /** Takes a folder out of the list, and out of the remembered folder when that is the same one. */
+  /** Takes a folder out of both lists, and out of the remembered folder when that is the same one. */
   forgetRecentFolder(entry: unknown): Promise<void>
+  /** The pictures of the maps of the recent folders, as stored. Untrusted: the caller checks what it is. Losing them loses nothing. */
+  getPreviews(): Promise<unknown>
+  setPreviews(value: unknown): Promise<void>
   close(): void
 }
 
@@ -90,6 +105,8 @@ export interface BoardStore {
 export interface RecentOpenedEntry {
   readonly entry: unknown
   readonly openedAt?: number
+  /** The folder is not in the list of recent folders any more. */
+  readonly older?: true
 }
 
 const pathOf = (value: unknown): string | undefined =>
@@ -114,6 +131,18 @@ const toStored = ({ entry, openedAt }: RecentOpenedEntry): unknown => (openedAt 
 const sameFolder = (a: unknown, b: unknown): boolean => {
   const path = pathOf(a)
   return path !== undefined && path === pathOf(b)
+}
+
+/** The items with one entry for each path, at the place of the first. What is no path is kept as it is. */
+const onePerPath = (items: readonly RecentOpenedEntry[]): RecentOpenedEntry[] => {
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    const path = pathOf(item.entry)
+    if (path === undefined) return true
+    if (seen.has(path)) return false
+    seen.add(path)
+    return true
+  })
 }
 
 /** How long a turn waits for the one before it. A wait that ends fails like any other write to the store. */
@@ -259,22 +288,37 @@ function createStore(db: IDBDatabase): BoardStore {
   const readItems = async (): Promise<RecentOpenedEntry[]> => {
     const list = await getMeta(RECENT_FOLDERS)
     const stored = Array.isArray(list) ? (list as unknown[]) : list !== undefined ? [] : [await getMeta(FOLDER)].filter((folder) => folder !== undefined)
-    const seen = new Set<string>()
-    const items: RecentOpenedEntry[] = []
-    for (const item of stored.map(toItem)) {
-      const path = pathOf(item.entry)
-      if (path !== undefined) {
-        if (seen.has(path)) continue
-        seen.add(path)
-      }
-      items.push(item)
-    }
-    return items.slice(0, MAX_RECENT_FOLDERS)
+    return onePerPath(stored.map(toItem)).slice(0, MAX_RECENT_FOLDERS)
   }
   const readRecent = async (): Promise<unknown[]> => (await readItems()).map((item) => item.entry)
-  const writeItems = (items: readonly RecentOpenedEntry[]) => setMeta(RECENT_FOLDERS, items.slice(0, MAX_RECENT_FOLDERS).map(toStored))
   /** The items without the ones that are the folder of `entry`. */
   const without = (items: readonly RecentOpenedEntry[], entry: unknown) => items.filter((item) => !sameFolder(entry, item.entry))
+  /** The older folders: only paths, and none that `recent` holds, which a page of before this list can leave in both. */
+  const readOlder = async (recent: readonly RecentOpenedEntry[]): Promise<RecentOpenedEntry[]> => {
+    const stored = await getMeta(OLDER_FOLDERS)
+    const items = Array.isArray(stored) ? (stored as unknown[]).map(toItem).filter((item) => pathOf(item.entry) !== undefined) : []
+    return onePerPath(items)
+      .filter((item) => !recent.some((kept) => sameFolder(kept.entry, item.entry)))
+      .slice(0, MAX_OLDER_FOLDERS)
+  }
+  /**
+   * Writes both lists in one transaction, the older one first, so a stop can never take a folder out of one list before the
+   * other holds it.
+   */
+  const writeLists = (older: readonly RecentOpenedEntry[], recent: readonly RecentOpenedEntry[]) =>
+    transact(
+      db,
+      [META],
+      'readwrite',
+      (tx) => {
+        const meta = tx.objectStore(META)
+        return [
+          meta.put(older.slice(0, MAX_OLDER_FOLDERS).map(toStored), OLDER_FOLDERS),
+          meta.put(recent.slice(0, MAX_RECENT_FOLDERS).map(toStored), RECENT_FOLDERS),
+        ]
+      },
+      () => undefined,
+    )
   return {
     listBoards() {
       return transact(
@@ -378,26 +422,46 @@ function createStore(db: IDBDatabase): BoardStore {
 
     getRecentOpened: readItems,
 
+    async getAllOpened() {
+      const recent = await readItems()
+      const older = await readOlder(recent)
+      return [...recent, ...older.map((item) => ({ ...item, older: true as const }))]
+    },
+
     rememberRecentFolder(entry) {
-      return inTurn(async () => writeItems([{ entry: spelled(entry), openedAt: Date.now() }, ...without(await readItems(), entry)]))
+      return inTurn(async () => {
+        const before = await readItems()
+        const recent = [{ entry: spelled(entry), openedAt: Date.now() }, ...without(before, entry)]
+        const fallen = recent.slice(MAX_RECENT_FOLDERS).filter((item) => pathOf(item.entry) !== undefined)
+        await writeLists([...fallen, ...without(await readOlder(before), entry)], recent)
+      })
     },
 
     replaceRecentFolder(entry, next) {
       return inTurn(async () => {
-        const merged: RecentOpenedEntry[] = []
-        for (const item of await readItems()) {
-          const here = sameFolder(entry, item.entry) ? { ...item, entry: spelled(next) } : item
-          if (!merged.some((kept) => sameFolder(kept.entry, here.entry))) merged.push(here)
-        }
-        await writeItems(merged)
+        const renamed = (items: readonly RecentOpenedEntry[]) =>
+          onePerPath(items.map((item) => (sameFolder(entry, item.entry) ? { ...item, entry: spelled(next) } : item)))
+        const before = await readItems()
+        const recent = renamed(before)
+        const older = renamed(await readOlder(before)).filter((item) => !recent.some((kept) => sameFolder(kept.entry, item.entry)))
+        await writeLists(older, recent)
       })
     },
 
     forgetRecentFolder(entry) {
       return inTurn(async () => {
-        await writeItems(without(await readItems(), entry))
+        const recent = await readItems()
+        await writeLists(without(await readOlder(recent), entry), without(recent, entry))
         if (sameFolder(entry, await getMeta(FOLDER))) await setMeta(FOLDER, undefined)
       })
+    },
+
+    getPreviews() {
+      return getMeta(PREVIEWS)
+    },
+
+    setPreviews(value) {
+      return setMeta(PREVIEWS, value)
     },
 
     close() {

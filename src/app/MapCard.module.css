@@ -1,0 +1,181 @@
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.card {
+  appearance: none;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  outline: none;
+}
+
+button.card {
+  cursor: pointer;
+}
+
+/* A folder that is not there, or may not be read, has no map to light up. */
+@media (hover: hover) {
+  button.card:not([data-lost]):hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-float);
+  }
+}
+
+.card:focus-visible {
+  border-color: var(--focus);
+  box-shadow: var(--ring);
+}
+
+/* The picture has its shape before it is there. It lies over the area, so its own size never moves the card. */
+.preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: var(--space-4);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.preview > .map {
+  position: absolute;
+  inset: var(--space-3);
+  width: calc(100% - var(--space-3) * 2);
+  height: calc(100% - var(--space-3) * 2);
+}
+
+/* A picture that was not kept from before fades in. */
+.fresh {
+  animation: arrive var(--dur-open) var(--ease-out);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fresh {
+    animation: none;
+  }
+}
+
+.note {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* One line: the folders before the last one give way, and the end stays whole. */
+.path {
+  display: flex;
+  min-width: 0;
+  height: var(--leading-sm);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: pre;
+}
+
+.start,
+.end {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.start {
+  flex: 0 1 auto;
+}
+
+.end {
+  flex: none;
+  max-width: 100%;
+}
+
+/* The line keeps its height with nothing in it, so a card never grows when a picture brings a word. */
+.last {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--leading-sm);
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.last:has(.dot) {
+  color: var(--fg);
+}
+
+.dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Delete is a step below: the third color of ink at rest, and the danger color when the pointer or the keyboard reaches it. */
+.item .delete {
+  color: var(--fg-3);
+}
+
+.item .delete:not(:disabled, [aria-disabled='true']):focus-visible {
+  color: var(--danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item .delete:not(:disabled, [aria-disabled='true']):hover {
+    color: var(--danger);
+  }
+}
