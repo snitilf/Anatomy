@@ -131,3 +131,22 @@ test('the composer', async ({ page }) => {
   await panel.getByRole('textbox').last().fill('A note')
   await holdEach(page, 'aside[data-testid="inspector"] form')
 })
+
+test('a shortcut shows its press on the button of its command', async ({ page }) => {
+  await open(page, SHORTENER)
+  await showSidebar(page)
+  // A key came last, so the look is there at once.
+  await page.keyboard.press('Shift')
+  const looks = await page.locator('button[data-command]:not(:disabled, [aria-disabled="true"])').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const look = () => [getComputedStyle(button).scale, getComputedStyle(button).backgroundColor].join(' ')
+      const rest = look()
+      button.toggleAttribute('data-pressed', true)
+      const held = look()
+      button.toggleAttribute('data-pressed', false)
+      return { command: button.getAttribute('data-command'), shows: held !== rest && !held.startsWith('none'), letsGo: look() === rest }
+    }),
+  )
+  expect(looks.length).toBeGreaterThan(5)
+  expect(looks.filter((look) => !look.shows || !look.letsGo)).toEqual([])
+})
