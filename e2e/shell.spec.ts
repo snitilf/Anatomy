@@ -222,8 +222,9 @@ test('the top bar is 48px high with 32px controls and 32px icon buttons, in two 
   const bar = page.getByRole('banner')
   const box = async (name: string | RegExp) => (await bar.getByRole('button', { name }).boundingBox())!
   const gap = (a: { x: number; width: number }, b: { x: number }) => Math.round(b.x - (a.x + a.width))
-  // On the start screen there is no Send group: Search, then Help.
-  expect(gap(await box('Search'), await box('Help'))).toBe(16)
+  // On the start screen there is no Send group: Search, then Help. The Help menu takes the place of its stand-in button once
+  // the page is idle, and a button that is being replaced has no box, so it is measured again then.
+  await expect(async () => expect(gap(await box('Search'), await box('Help'))).toBe(16)).toPass()
 
   await open(page, REFUND)
   const barBox = (await bar.boundingBox())!
