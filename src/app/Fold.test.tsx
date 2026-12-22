@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Fold } from './Fold'
+import { CappedList, Fold } from './Fold'
 
 /** An animation that finishes when `end` is called, as a transition does. */
 function moving() {
@@ -71,5 +71,30 @@ describe('Fold', () => {
     fireEvent.pointerDown(window)
     rerender(<Fold open={false}>words</Fold>)
     expect(fold().dataset['still']).toBeUndefined()
+  })
+})
+
+describe('CappedList', () => {
+  const list = (count: number) => (
+    <CappedList
+      limit={3}
+      listProps={{}}
+      rows={Array.from({ length: count }, (_, i) => (
+        <li key={i}>row {i}</li>
+      ))}
+    />
+  )
+
+  it('never hides a single row', () => {
+    render(list(4))
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('hides two or more behind Show all', () => {
+    render(list(5))
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 5' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
   })
 })

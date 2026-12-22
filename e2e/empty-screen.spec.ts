@@ -42,7 +42,7 @@ test.describe('the empty screen', () => {
     }
   })
 
-  test('the steps teach the command, then Copy prompt, and Settings still has the how-to', async ({ page }) => {
+  test('the steps teach the command, then Copy prompt, and Help still has the how-to', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
 
@@ -50,7 +50,7 @@ test.describe('the empty screen', () => {
     await expect(steps.nth(0)).toContainText('Run anatomy')
     await expect(steps.nth(1)).toContainText('Click Copy prompt')
     await expect(steps.nth(2)).toContainText('.anatomy/board.json')
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('button', { name: 'Help' }).click()
     await page.getByRole('menuitem', { name: 'How to make a board' }).click()
     const howTo = page.getByRole('dialog', { name: 'How to make a board' })
     await expect(howTo.getByRole('button', { name: 'Copy prompt' })).toBeVisible()

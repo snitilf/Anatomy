@@ -23,7 +23,7 @@ import { REVISION_WORDS } from '../status/revisionWords'
 import { Group, Heading, SubHead } from './bits'
 import { useDrafts } from '../app/drafts'
 import { Drafts } from './Drafts'
-import { MARK_WORDS } from '../layer/markWords'
+import { MARK_WORDS, markTitle } from '../layer/markWords'
 import { targetName } from '../notes/targets'
 import { AgentAnswer, NoteBlock, NoteEditor, StatusLine, YouLine } from './notes'
 import notes from './notes.module.css'
@@ -36,12 +36,19 @@ function aboutName(board: Board, entry: UserItem): string {
   return entry.type === 'note' ? targetName(board, entry.item.target) : MARK_WORDS[entry.item.kind]
 }
 
+/** A drawing with no words of the user is named by its kind, so its "You" line would only say the name again. */
+const saysOnlyItsName = (entry: UserItem) => entry.type === 'mark' && markTitle(entry.item) === MARK_WORDS[entry.item.kind]
+
 /** The start of a thread: the name of what the item is about, and a press shows the item on the map. */
-function ThreadHead({ board, entry, onShow }: { board: Board; entry: UserItem; onShow?: () => void }) {
+function ThreadHead({ board, entry, id, onShow }: { board: Board; entry: UserItem; id?: string | undefined; onShow?: () => void }) {
   const previous = useAppStore((s) => s.previousBoard)
   // A part that left the board is named as it was.
   const gone = entry.type === 'note' && noteStatus(board, entry.item) === 'needs-relinking'
-  const name = <span className={clsx(styles.rowTitle, styles.wraps, notes.aboutName)}>{aboutName(gone ? (previous ?? board) : board, entry)}</span>
+  const name = (
+    <span id={id} className={clsx(styles.rowTitle, styles.wraps, notes.aboutName)}>
+      {aboutName(gone ? (previous ?? board) : board, entry)}
+    </span>
+  )
   if (!onShow) return <p className={clsx(rowsCss.row, rowsCss.nav, notes.feedRow, styles.staticRow)}>{name}</p>
   return (
     <button
@@ -56,7 +63,7 @@ function ThreadHead({ board, entry, onShow }: { board: Board; entry: UserItem; o
   )
 }
 
-/** The quiet text actions under a card: Restore and Delete, Keep, Dismiss, and Reply. */
+/** The quiet text actions under a card that left the map: Restore and Delete. */
 const textAction = clsx(buttons.button, buttons.link, buttons.small, notes.textAction)
 
 /** An item that left the map, with the answer it left with, and the way back. */
@@ -67,7 +74,7 @@ function ArchivedItem({ board, entry, deletable = false }: { board: Board; entry
   return (
     <li className={notes.feedItem}>
       <ThreadHead board={board} entry={item} />
-      <YouLine entry={item} />
+      {!saysOnlyItsName(item) && <YouLine entry={item} />}
       <AgentAnswer board={board} answer={entry.response} />
       <div className={notes.feedActions}>
         <button type="button" className={textAction} onClick={() => dispatch({ type: 'archiveRestored', id: entry.item.id })}>
@@ -113,6 +120,8 @@ function TargetState({
   )
 }
 
+const quietAction = clsx(buttons.button, buttons.quiet, buttons.small)
+
 /**
  * One answer that waits for a decision: the user's words, the agent's answer, and the three ways to settle it.
  * Keep leaves both on the map, Dismiss archives them, and Reply writes a follow-up where the item lives.
@@ -134,6 +143,7 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
   // The words name the card's actions. While they are in the note field, the field is named instead, so nothing points
   // at words that are not on the page.
   const describedBy = editingNote ? undefined : titleId
+  const bare = saysOnlyItsName(entry)
 
   /**
    * Where the focus goes once this card leaves the list: to the next card, or the one before when this was the last, or to
@@ -191,8 +201,8 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
 
   return (
     <li className={notes.feedItem}>
-      <ThreadHead board={board} entry={entry} onShow={show} />
-      {editingNote ? (
+      <ThreadHead board={board} entry={entry} id={bare ? titleId : undefined} onShow={show} />
+      {bare ? null : editingNote ? (
         <NoteEditor note={entry.item} focus={asked} onClose={closeEditor} />
       ) : (
         <YouLine
@@ -206,12 +216,11 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
       )}
       <AgentAnswer board={board} answer={answer} />
       <TargetState board={board} entry={entry} onEdit={() => setEditing(true)} editing={editingNote} onSettled={stay} onRemove={handOff} />
-      <div className={notes.feedActions}>
-        {answer.status === 'answered' && <span className={notes.yourTurn}>Your turn</span>}
+      <div className={clsx(notes.feedActions, notes.decide)}>
         <button
           type="button"
           ref={keepRef}
-          className={textAction}
+          className={clsx(buttons.button, buttons.small)}
           aria-describedby={describedBy}
           onClick={() => settle({ type: 'answerKept', id: entry.item.id })}
         >
@@ -219,13 +228,13 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
         </button>
         <button
           type="button"
-          className={textAction}
+          className={quietAction}
           aria-describedby={describedBy}
           onClick={() => settle({ type: 'itemsArchived', answers: [{ id: entry.item.id, response: answer }], now: new Date() })}
         >
           Dismiss
         </button>
-        <button type="button" className={textAction} aria-describedby={describedBy} onClick={reply}>
+        <button type="button" className={quietAction} aria-describedby={describedBy} onClick={reply}>
           Reply
         </button>
       </div>
@@ -233,16 +242,28 @@ function PendingItem({ board, layer, entry }: { board: Board; layer: Layer; entr
   )
 }
 
+/** The answers that wait for a decision. */
 function Answers({ board, layer }: { board: Board; layer: Layer }) {
   const pending = pendingAnswers(layer)
-  const adopted = adoptedNow(board, layer)
-  if (pending.length + adopted.length === 0) return null
+  if (pending.length === 0) return null
   return (
-    <Group name="answers" title="Answers">
+    <Group name="answers" title="Answers" count={pending.length}>
       <ul className={notes.feed}>
         {pending.map((entry) => (
           <PendingItem key={entry.item.id} board={board} layer={layer} entry={entry} />
         ))}
+      </ul>
+    </Group>
+  )
+}
+
+/** What the agent took over in this revision: nothing to decide, and restorable. */
+function Adopted({ board, layer }: { board: Board; layer: Layer }) {
+  const adopted = adoptedNow(board, layer)
+  if (adopted.length === 0) return null
+  return (
+    <Group name="adopted" title="Adopted" count={adopted.length}>
+      <ul className={notes.feed}>
         {adopted.map((entry) => (
           <ArchivedItem key={entry.item.id} board={board} entry={entry} />
         ))}
@@ -394,6 +415,7 @@ export function Review() {
       </div>
       <Drafts board={board} layer={layer} />
       <Answers board={board} layer={layer} />
+      <Adopted board={board} layer={layer} />
       <NoteGroup board={board} name="relinking" title="Needs relinking" list={needsRelinking} />
       <NoteGroup board={board} name="outdated" title="Possibly outdated" list={outdated} showTarget />
       {hasChanges(changes) && <Changes board={board} previous={previous} changes={changes} />}

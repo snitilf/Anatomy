@@ -309,12 +309,12 @@ test('the list holds five views in order with their counts, and 1 to 5 pick them
   }
 })
 
-test('the Goal view has a title, the goal, a Waiting line and the map box', async ({ page }) => {
+test('the Goal view has a title, the goal and the map box, and no Waiting line when nothing waits', async ({ page }) => {
   await open(page, SHORTENER)
   await tab(page, 'Overview').click()
   const overview = page.getByTestId('overview')
   await expect(overview.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(overview.locator('[data-waiting]')).toContainText('Nothing is waiting for you.')
+  await expect(overview.locator('[data-waiting]')).toHaveCount(0)
   await expect(overview.locator('[data-overview-map]')).toHaveCount(1)
 })
 
@@ -322,7 +322,6 @@ test('the Waiting line links to what waits', async ({ page }) => {
   await openStates(page)
   await tab(page, 'Overview').click()
   const waiting = page.getByTestId('overview').locator('[data-waiting]')
-  await expect(waiting).not.toContainText('Nothing is waiting for you.')
   await expect(waiting.getByRole('button').first()).toBeVisible()
 })
 
@@ -496,10 +495,10 @@ for (const c of WIDE_CASES) {
         expect(n.right).toBeLessThanOrEqual(box.x + box.width + 1)
         expect(n.bottom).toBeLessThanOrEqual(box.y + box.height + 1)
       }
-      // No group name is cut by an ellipsis.
+      // A group name with no room at its smallest size ends in an ellipsis, and then it can be read whole on hover.
       const cut = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('[data-group-name]')]
-          .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.getBoundingClientRect().width > 0)
+          .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.getBoundingClientRect().width > 0 && el.title !== el.textContent)
           .map((el) => el.textContent),
       )
       expect(cut).toEqual([])
@@ -528,10 +527,36 @@ test('the wheel scrolls the Overview page over its map until the map is clicked'
   expect(await pageBox.evaluate((el) => el.scrollTop)).toBe(0)
 })
 
+test('the open walkthrough lies inside the scroller, its words stay in the column, and the scroller reaches the bottom', async ({ page }) => {
+  for (const [width, height] of [
+    [1211, 800],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await open(page, REFUND)
+    await goTo(page, 'Walkthroughs')
+    const overview = page.getByTestId('overview')
+    const column = overview.locator('[data-overview-column]')
+    const row = column.locator('li').first()
+    const toggle = row.locator('button[aria-expanded]')
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+    const outer = (await column.boundingBox())!
+    const inner = (await row.boundingBox())!
+    expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5)
+    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5)
+    const heading = (await column.getByRole('heading', { level: 2 }).boundingBox())!
+    expect(Math.abs(heading.x - outer.x - 12)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(outer.y + outer.height - height)).toBeLessThanOrEqual(1)
+  }
+})
+
 test('a notice never covers the heading of the Overview', async ({ page }, testInfo) => {
   const board = JSON.parse(await readFile(SHORTENER, 'utf8')) as { components: Record<string, unknown>[] }
-  board.components[0]!.lesson = 'No longer used.'
-  const path = testInfo.outputPath('retired-field.board.json')
+  // An answer that names a part the board does not have is a warning the reader is shown.
+  Object.assign(board, {
+    responses: { respondsTo: 'feedback-notice01', items: [{ feedbackId: 'note-notice01', status: 'answered', text: 'Done.', changed: ['no-such-part'] }] },
+  })
+  const path = testInfo.outputPath('warned.board.json')
   await writeFile(path, JSON.stringify(board))
   for (const [width, height] of [
     [1211, 800],

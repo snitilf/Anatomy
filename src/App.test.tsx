@@ -83,7 +83,7 @@ describe('App', () => {
     expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Goal', 'On this board', 'Walkthroughs4', 'Open items3', 'References11'])
     expect(list.getByRole('button', { name: 'Goal' })).toHaveAttribute('aria-current', 'page')
     expect(page.getByRole('heading', { level: 1, name: 'How the Claude Code harness works' })).toBeInTheDocument()
-    expect(page.getByText('Nothing is waiting for you.')).toBeInTheDocument()
+    expect(page.queryByText(/waiting for you/i)).not.toBeInTheDocument()
     // Only one view shows at a time.
     expect(page.queryByText(/^Revision 1/)).not.toBeInTheDocument()
     fireEvent.click(list.getByRole('button', { name: 'On this board' }))
@@ -202,26 +202,25 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: refund.title })).not.toBeInTheDocument()
   })
 
-  it('opens the how-to dialog from the settings menu', async () => {
+  it('opens the how-to dialog from the Help menu', async () => {
     render(<App />)
-    press(screen.getByRole('button', { name: 'Settings' }))
+    press(screen.getByRole('button', { name: 'Help' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     expect(await screen.findByRole('dialog', { name: 'How to make a board', hidden: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download JSON Schema', hidden: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy prompt', hidden: true })).toBeInTheDocument()
   })
 
-  it('opens the shortcut sheet from the top bar, the settings menu, and the ? key', async () => {
+  it('opens the shortcut sheet from the Help menu, again after Close, and from the ? key', async () => {
     render(<App />)
     const sheet = () => screen.queryByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })
-    fireEvent.click(within(document.querySelector('header')!).getByRole('button', { name: 'Keyboard shortcuts' }))
+    expect(within(document.querySelector('header')!).queryByRole('button', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument()
+    press(screen.getByRole('button', { name: 'Help' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Keyboard shortcuts/ }))
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Close', hidden: true }))
     await waitFor(() => expect(sheet()).not.toBeInTheDocument())
-    fireEvent.click(await screen.findByRole('button', { name: 'Keyboard shortcuts' }))
-    // Close ended at the button, so the next opening starts from the settings menu.
-    fireEvent.click(screen.getByRole('button', { name: 'Close', hidden: true }))
-    press(screen.getByRole('button', { name: 'Settings' }))
+    press(screen.getByRole('button', { name: 'Help' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: /Keyboard shortcuts/ }))
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts', hidden: true })).toBeInTheDocument()
   })
@@ -244,7 +243,7 @@ describe('App', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     render(<App />)
-    press(screen.getByRole('button', { name: 'Settings' }))
+    press(screen.getByRole('button', { name: 'Help' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'How to make a board' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Copy prompt', hidden: true }))
     expect(await screen.findByText('Copied')).toBeInTheDocument()
@@ -263,6 +262,15 @@ describe('the command menu', () => {
     fireEvent.click(await menu.findByRole('option', { name: new RegExp(`^${refund.components[1]!.label}`) }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Command menu' })).not.toBeInTheDocument())
     await waitFor(() => expect(within(screen.getByTestId('inspector')).getByRole('heading', { name: refund.components[1]!.label })).toBeInTheDocument())
+  })
+
+  it('lists the examples only once they are typed for', async () => {
+    await renderRefund()
+    key('k', { meta: true })
+    const menu = within(await screen.findByRole('dialog', { name: 'Command menu' }))
+    expect(menu.queryByRole('option', { name: /Open example/ })).not.toBeInTheDocument()
+    fireEvent.change(menu.getByRole('combobox'), { target: { value: 'example' } })
+    expect((await menu.findAllByRole('option', { name: /Open example/ })).length).toBeGreaterThan(0)
   })
 
   it('says when nothing matches', async () => {

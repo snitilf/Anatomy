@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { Chats } from '../icons/icons'
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import buttons from '../app/buttons.module.css'
 import { useDrafts } from '../app/drafts'
 import { useAppStore } from '../app/store'
@@ -8,9 +8,24 @@ import { useUi, useUiApi } from '../app/ui'
 import { anythingToReview, roundCounts, roundLine } from '../layer/round'
 import { loadReview } from './loadReview'
 
+/** The words of the field that the focus is in, or in whose form it is. */
+function wordsInUse(): string | undefined {
+  return document.activeElement?.closest('[data-draft-field]')?.querySelector('textarea')?.value
+}
+
+function onFocusMoved(changed: () => void) {
+  document.addEventListener('focusin', changed)
+  document.addEventListener('focusout', changed)
+  return () => {
+    document.removeEventListener('focusin', changed)
+    document.removeEventListener('focusout', changed)
+  }
+}
+
 /**
  * The way into Review, from the bar. It shows when something is in Review, and a press shows Review or goes back to the
- * details. A draft waits in Review too, but it asks for no decision, so the number does not count it.
+ * details. A draft waits in Review too, but it asks for no decision, so the number does not count it. A draft that is being
+ * typed does not bring the button: it does once the focus has left its field, so writing a note never moves the bar.
  */
 export function ReviewButton() {
   const ui = useUiApi()
@@ -20,7 +35,8 @@ export function ReviewButton() {
   const total = useAppStore((s) => roundCounts(s.board, s.layer, s.changes).total)
   const anything = useAppStore((s) => anythingToReview(s.board, s.layer, s.changes))
   const { drafts } = useDrafts()
-  const shown = anything || drafts.length > 0
+  const typed = useSyncExternalStore(onFocusMoved, wordsInUse)
+  const shown = anything || drafts.some((d) => d.text !== typed)
   useEffect(() => {
     if (shown) void loadReview()
   }, [shown])
@@ -29,7 +45,7 @@ export function ReviewButton() {
   return (
     <button
       type="button"
-      className={clsx(buttons.button, buttons.quiet, buttons.small)}
+      className={clsx(buttons.button, buttons.large, buttons.quiet)}
       aria-pressed={showing}
       onClick={() => {
         ui.setTab(showing ? 'details' : 'review')

@@ -62,20 +62,16 @@ export function GoalView({ board }: { board: Board }) {
       <p className={styles.goal} dir="auto">
         {board.goal}
       </p>
-      <p className={styles.waiting} data-waiting="">
-        {links.length === 0 ? (
-          <span className={styles.label}>Nothing is waiting for you.</span>
-        ) : (
-          <>
-            <span className={styles.label}>Waiting for you</span>
-            {links.map((l) => (
-              <button key={l.key} type="button" className={styles.link} data-waiting-for={l.key} onClick={l.run}>
-                {l.text}
-              </button>
-            ))}
-          </>
-        )}
-      </p>
+      {links.length > 0 && (
+        <p className={styles.waiting} data-waiting="">
+          <span className={styles.label}>Waiting for you</span>
+          {links.map((l) => (
+            <button key={l.key} type="button" className={styles.link} data-waiting-for={l.key} onClick={l.run}>
+              {l.text}
+            </button>
+          ))}
+        </p>
+      )}
     </>
   )
 }

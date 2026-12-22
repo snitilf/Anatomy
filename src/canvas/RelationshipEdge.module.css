@@ -173,9 +173,8 @@
 }
 
 /*
- * What the open revision did to this connection, in a bead beside its label (`RevisionMark`): left of it, or right, above,
- * or below when a card is in the way (`tabSide`). It holds its size on screen, and goes with its label: hidden while the
- * label has no place or its card moves, and stepping back with it. Its word opens away from the label.
+ * What the open revision did to this connection, in a bead on its line (`RevisionMark`, placed by `beadPlace`). It holds its
+ * size on screen, is hidden while its card moves, and steps back with its label. Its word opens away from the label.
  */
 .revision {
   --mark-scale: var(--label-scale, 1);
@@ -185,11 +184,10 @@
   transition: opacity var(--dur-hover) var(--ease-out);
 }
 
-.revision:not([data-at='left']) {
+.revision[data-opens='right'] {
   --mark-dir: row;
 }
 
-.revision[data-hidden],
 .revision[data-moving] {
   opacity: 0;
   transition: none;

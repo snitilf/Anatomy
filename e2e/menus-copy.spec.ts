@@ -8,7 +8,7 @@ import { box, fontsReady, rested, textBox, textLeft } from './geometry.ts'
 
 /*
  * Menus, popovers, and copy.
- * The Open menu holds one row rhythm, the Settings menu's, and one title edge across every group (D-3, D-4);
+ * The Open menu holds one row rhythm, the Help menu's, and one title edge across every group (D-3, D-4);
  * it takes the width of its longest row, between 320 and 560 px, so a Recent title keeps one line and is cut with an
  * ellipsis when it cannot (Map 5); a Recent entry names its revision and the day it was saved, without this year's
  * noise; Delete sits below Open and says its consequence on hover; the Send popover's caption and button share one footer
@@ -69,9 +69,9 @@ async function openMenu(page: Page, file: string): Promise<Locator> {
   return openMenuWith(page, [title])
 }
 
-/** The gap between the Settings menu's own rows: the reference rhythm for every menu. */
-async function settingsRowGap(page: Page): Promise<number> {
-  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+/** The gap between the Help menu's own rows: the reference rhythm for every menu. */
+async function helpRowGap(page: Page): Promise<number> {
+  await page.getByRole('banner').getByRole('button', { name: 'Help' }).click()
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
   await settled(menu)
@@ -99,7 +99,7 @@ interface BoardFile {
   relationships: { id: string; from: string; to: string; label: string }[]
 }
 
-test('the Open menu keeps the Settings menu row rhythm, and every title shares one edge', async ({ page }) => {
+test('the Open menu keeps the Help menu row rhythm, and every title shares one edge', async ({ page }) => {
   for (const size of WIDTHS) {
     await page.setViewportSize(size)
     // Every board this loop opens is kept in the browser, so the Recent section grows as it goes.
@@ -108,7 +108,7 @@ test('the Open menu keeps the Settings menu row rhythm, and every title shares o
       const json = JSON.parse(await readFile(board.file, 'utf8')) as BoardFile
       titles.push(json.title)
       await open(page, board.file)
-      const reference = await settingsRowGap(page)
+      const reference = await helpRowGap(page)
       const menu = await openMenuWith(page, titles)
       const where = `${size.name}: ${board.name}`
 
