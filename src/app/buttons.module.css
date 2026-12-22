@@ -7,8 +7,9 @@
  *
  * A press is `:active:is(:hover, :where([data-input='key']) :focus-visible)`: it lets go when the pointer slides off, also
  * when the button has the focus, and Space on a focused button shows it too. A shortcut shows the same on the button of its
- * command (`data-pressed`). It takes --dur-press on the way in, and the transition at rest takes it back. A variant, or a
- * file that places a button, says what the press looks like in `--held-fill`, `--held-edge` and `--held-by` (the scale).
+ * command (`data-pressed` beside `data-command`; Base UI also sets `data-pressed`, on a button whose menu is open).
+ * It takes --dur-press on the way in, and the transition at rest takes it back. A variant, or a file that places a button,
+ * says what the press looks like in `--held-fill`, `--held-edge` and `--held-by` (the scale).
  */
 
 .button {
@@ -204,14 +205,14 @@
   background: transparent;
 }
 
-.button:not(:disabled, [aria-disabled='true']):is(:active:is(:hover, :where([data-input='key']) :focus-visible), [data-pressed]) {
+.button:not(:disabled, [aria-disabled='true']):is(:active:is(:hover, :where([data-input='key']) :focus-visible), [data-command][data-pressed]) {
   background: var(--held-fill);
   border-color: var(--held-edge);
   scale: var(--held-by);
   transition-duration: var(--dur-press);
 }
 
-.quiet:not(:disabled, [aria-disabled='true']):is(:active:is(:hover, :where([data-input='key']) :focus-visible), [data-pressed]) {
+.quiet:not(:disabled, [aria-disabled='true']):is(:active:is(:hover, :where([data-input='key']) :focus-visible), [data-command][data-pressed]) {
   color: var(--fg);
 }
 
