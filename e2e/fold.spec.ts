@@ -101,11 +101,11 @@ const settled = (scope: Locator) => expect(scope.locator('[data-state="opening"]
 
 /**
  * The most that something may move between two frames: what the motion covers at its fastest in the time between them, and
- * 2px for rounding. `--ease-out` is steepest at its start (1 / 0.23), and the room takes `--dur-open`, 200ms. A slow machine
+ * 2px for rounding. `--ease-out` is steepest at its start (1 / 0.23), and a closing room takes `--dur-base`, 160ms. A slow machine
  * draws fewer frames, so the limit follows the time and not the count.
  */
 function allowance(travel: number, ms: number) {
-  return Math.min(1, ms / 200 / 0.23) * travel + 2
+  return Math.min(1, ms / 160 / 0.23) * travel + 2
 }
 
 function checkFrames(frames: Frame[], label: string) {

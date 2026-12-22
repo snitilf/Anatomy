@@ -2,7 +2,8 @@ import type { Board } from '../board/schema'
 import { groupAreas } from '../layout/cards'
 import type { Rect } from '../layout/geometry'
 import { frameViewport, type Frame } from './framing'
-import { GLIDE_MS, prefersStillness, type Camera } from './cameraContext'
+import { DUR } from '../app/motion'
+import { prefersStillness, type Camera } from './cameraContext'
 import { FAR_EXIT, GROUP_FRAME_ZOOM } from './far'
 
 /** The box around some rectangles. */
@@ -27,7 +28,7 @@ export function blockRect(board: Board, rectOf: (id: string) => Rect | undefined
   return groupAreas(board, rects)[id]
 }
 
-const glide = () => (prefersStillness() ? 0 : GLIDE_MS * 1.5)
+const glide = () => (prefersStillness() ? 0 : DUR.long)
 
 /** Frames both ends of a bundle, as close as the limits allow. */
 export function frameBundle(camera: Camera, board: Board, a: string, b: string): void {

@@ -111,7 +111,7 @@
 
 /* Cards and groups a drop moved glide to their place. Nothing else on the map animates its position. */
 .canvas :global(.react-flow__node.pushed) {
-  transition: transform var(--dur-open) var(--ease-out);
+  transition: transform var(--dur-long) var(--ease-out);
 }
 
 /*

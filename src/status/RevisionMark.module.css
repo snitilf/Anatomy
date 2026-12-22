@@ -61,7 +61,7 @@
 
 /* A bead that arrives fades in, and does not with reduced motion. */
 :global([data-arriving]) > .mark {
-  animation: mark-in var(--dur-fade) var(--ease-out) both;
+  animation: mark-in var(--dur-base) var(--ease-out) both;
 }
 
 @keyframes mark-in {

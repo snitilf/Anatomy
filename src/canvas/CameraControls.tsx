@@ -9,16 +9,17 @@ import type { Rect } from '../layout/geometry'
 import { backInLimits, freeWidth, partsOffScreen, revealFrame, shiftBesideDrawer, stepFrame, viewportFor, zoomAround } from './camera'
 import { GLIDE_MS, prefersStillness, useCamera } from './cameraContext'
 import { lastInputWasKeyboard } from '../app/inputMode'
+import { DUR } from '../app/motion'
 import { blockRect } from './bundleFrame'
 import { uncoveredArea, type Limits, type MapArea } from './framing'
 import { detailFor, FAR_ENTER, labelScale, labelStep, nextDetail, type DetailLevel } from './far'
 
 /** How long the camera glides to a walkthrough step. */
-const STEP_MS = 300
+const STEP_MS = DUR.long
 /** How long past its duration a step's glide may run before the map says it settled anyway: a backstop only. */
 const BACKSTOP_MS = 250
 /** How long the camera glides to uncover a part for the sidebar drawer: as long as the drawer takes to slide in. */
-const DRAWER_MS = 200
+const DRAWER_MS = DUR.long
 /** How long a change of the map's size waits before it keeps the middle of the view. */
 const RESIZE_MS = 150
 

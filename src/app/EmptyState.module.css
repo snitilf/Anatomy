@@ -125,10 +125,10 @@
   right: var(--space-4);
   bottom: calc(1px + var(--space-4) + (var(--leading-sm) - var(--control-sm)) / 2);
   transition:
-    background-color var(--dur-hover) var(--ease-out),
-    border-color var(--dur-hover) var(--ease-out),
-    color var(--dur-hover) var(--ease-out),
-    transform var(--dur-hover) var(--ease-out);
+    background-color var(--dur-quick) var(--ease-out),
+    border-color var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out),
+    transform var(--dur-quick) var(--ease-out);
 }
 
 .item[data-offer] .cardBody > small {

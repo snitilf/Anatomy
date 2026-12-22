@@ -139,7 +139,7 @@ kbd {
   *::after,
   *::backdrop {
     transition-property: opacity !important;
-    transition-duration: var(--dur-still) !important;
+    transition-duration: var(--dur-quick) !important;
     animation: none !important;
     scroll-behavior: auto !important;
   }

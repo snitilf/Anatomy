@@ -34,7 +34,7 @@
   stroke-width: calc(var(--w, 1.25) * 1px * var(--label-scale, 1));
   stroke-linecap: butt;
   vector-effect: non-scaling-stroke;
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 /* Dashes mean planned: a bundle of planned connections only, in dashes that keep their size on screen. */
@@ -95,7 +95,7 @@
   width: 0;
   height: 0;
   overflow: visible;
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 /* A head that would pile into a ladder is not drawn, until the bundle is lifted: direction shows where it is asked for. */
@@ -133,7 +133,7 @@
   cursor: pointer;
   pointer-events: auto;
   transform: translate(-50%, -50%) scale(var(--label-scale, 1));
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 .unit:hover .count,

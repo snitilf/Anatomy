@@ -216,7 +216,7 @@
 .chevron {
   flex: none;
   margin-left: auto;
-  transition: rotate var(--dur-open) var(--ease-out);
+  transition: rotate var(--dur-long) var(--ease-out);
 }
 
 .groupToggle[aria-expanded='true'] .chevron {
@@ -443,7 +443,7 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   cursor: pointer;
-  transition: text-decoration-color var(--dur-hover) var(--ease-out);
+  transition: text-decoration-color var(--dur-quick) var(--ease-out);
 }
 
 .partLink:focus-visible > .partName {

@@ -3,7 +3,7 @@
 }
 
 .line {
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 /* The pointer on a line lights it, like a selected one: in the hue of the group it leads to. */
@@ -52,8 +52,8 @@
   pointer-events: all;
   cursor: pointer;
   transition:
-    opacity var(--dur-hover) var(--ease-out),
-    color var(--dur-hover) var(--ease-out);
+    opacity var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out);
 }
 
 /* The words sit above the cutout, which is one box for each line of them (see LabelCutout). */
@@ -182,7 +182,7 @@
   position: absolute;
   display: flex;
   pointer-events: none;
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 .revision:not([data-at='left']) {

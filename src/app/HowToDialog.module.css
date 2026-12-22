@@ -11,7 +11,7 @@
 
 .dialog::backdrop {
   background: var(--scrim);
-  transition: opacity var(--dur-dialog) var(--ease-out);
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 
 @starting-style {
@@ -21,7 +21,7 @@
 }
 
 .dialog[open] {
-  transition: opacity var(--dur-dialog) var(--ease-out);
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 
 @starting-style {

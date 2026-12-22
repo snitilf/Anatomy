@@ -176,9 +176,9 @@ describe('surfaces that open at once', () => {
     (file) => {
       const css = read(file)
       expect(css).not.toMatch(/scale\(/)
-      expect(css).toMatch(/transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
+      expect(css).toMatch(/transition:\s*opacity var\(--dur-base\) var\(--ease-out\)/)
       // The ground behind the dialog fades in with it.
-      expect(css).toMatch(/\.dialog::backdrop\s*\{[^}]*transition:\s*opacity var\(--dur-dialog\) var\(--ease-out\)/)
+      expect(css).toMatch(/\.dialog::backdrop\s*\{[^}]*transition:\s*opacity var\(--dur-base\) var\(--ease-out\)/)
       expect(css).toMatch(/@starting-style\s*\{\s*\.dialog\[open\]::backdrop\s*\{\s*opacity:\s*0/)
     },
   )
@@ -223,10 +223,11 @@ describe('surfaces that open at once', () => {
     expect(css.indexOf('.card[data-highlighted] {')).toBeGreaterThan(css.indexOf('.card[data-selected] {'))
   })
 
-  it('takes the duration of every hover color change from one token', () => {
+  it('has four times and two curves, and the flash of a new note', () => {
     const tokens = readFileSync(resolve(ROOT, 'styles/tokens.css'), 'utf8')
-    expect(tokens).toMatch(/--dur-hover:\s*120ms/)
-    expect(tokens).toMatch(/--dur-dialog:\s*140ms/)
+    const first = (name: string) => new RegExp(`\\n\\s*${name}:\\s*([^;]+);`).exec(tokens)?.[1]
+    expect(['press', 'quick', 'base', 'long', 'flash'].map((name) => first(`--dur-${name}`))).toEqual(['80ms', '120ms', '160ms', '220ms', '600ms'])
+    expect(new Set([...tokens.matchAll(/(--(?:dur|ease|delay)-[a-z-]+):/g)].map(([, name]) => name)).size).toBe(7)
   })
 })
 
@@ -286,7 +287,7 @@ describe('selection, tool switches and presses', () => {
   })
 
   it('reads a transition list with a timing function in it, and a shorthand that holds the property', () => {
-    expect(eased('opacity 120ms var(--ease-out), border-color var(--dur-hover) cubic-bezier(0.2, 0, 0, 1)')).toEqual(['opacity', 'border-color'])
+    expect(eased('opacity 120ms var(--ease-out), border-color var(--dur-quick) cubic-bezier(0.2, 0, 0, 1)')).toEqual(['opacity', 'border-color'])
     expect(covers('background-color', 'background')).toBe(true)
     expect(covers('all', 'color')).toBe(true)
     expect(covers('color', 'background-color')).toBe(false)

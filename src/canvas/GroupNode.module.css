@@ -38,7 +38,7 @@
 }
 
 .name[data-gliding] {
-  transition: transform var(--dur-open) var(--ease-out);
+  transition: transform var(--dur-long) var(--ease-out);
 }
 
 /*
@@ -62,7 +62,7 @@
   border-radius: calc(var(--radius-md) * var(--label-scale, 1));
   pointer-events: auto;
   cursor: zoom-in;
-  transition: background-color var(--dur-hover) var(--ease-out);
+  transition: background-color var(--dur-quick) var(--ease-out);
 }
 
 :global([data-far]) .area:hover {

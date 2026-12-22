@@ -67,7 +67,7 @@ export function WalkList({ board, onPlay, limit, large = false }: WalkListProps)
           <span className={styles.title}>{entry.title}</span>
           <span className={rowStyles.meta}>{entry.meta}</span>
         </button>
-        <Fold open={open} together={openId !== null}>
+        <Fold open={open}>
           <div className={styles.body}>
             {entry.says && <p className={styles.says}>{entry.says}</p>}
             <button

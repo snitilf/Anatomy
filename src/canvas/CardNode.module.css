@@ -14,8 +14,8 @@
   /* A card never changes the layout or paint outside itself, so moving one repaints only that card. */
   contain: layout paint style;
   transition:
-    opacity var(--dur-hover) var(--ease-out),
-    border-color var(--dur-hover) var(--ease-out);
+    opacity var(--dur-quick) var(--ease-out),
+    border-color var(--dur-quick) var(--ease-out);
 }
 
 /* A card with no sentence is its name, centred in the card. */
@@ -275,7 +275,7 @@
   background: transparent;
   color: var(--fg-3);
   opacity: 0;
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 :global(.react-flow__node:hover) .resize,
@@ -309,7 +309,7 @@
   z-index: 1;
   display: flex;
   pointer-events: none;
-  transition: opacity var(--dur-hover) var(--ease-out);
+  transition: opacity var(--dur-quick) var(--ease-out);
 }
 
 .card[data-dimmed] ~ .revision {
@@ -383,11 +383,11 @@
  * removed fades from a card into its ghost. All at once and short: the map holds still, so nothing travels.
  */
 .card[data-arriving] {
-  animation: arrive var(--dur-open) var(--ease-out) both;
+  animation: arrive var(--dur-long) var(--ease-out) both;
 }
 
 .ghost[data-arriving] {
-  animation: fade-to-ghost var(--dur-open) var(--ease-out) both;
+  animation: fade-to-ghost var(--dur-long) var(--ease-out) both;
 }
 
 @keyframes arrive {
