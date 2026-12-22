@@ -25,9 +25,9 @@
   padding-top: 2px;
 }
 
-/* An open row has its own surface, so the row has no fill of its own. */
+/* An open row has its own surface, so the row shows no fill of its own until it is pressed. */
 .on > .name:not(:active)::before {
-  background: none;
+  opacity: 0;
 }
 
 .name {
