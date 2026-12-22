@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { open, pickConnection, pickPart, viewport, walkStart } from './helpers.ts'
 
@@ -218,7 +219,13 @@ test('the top bar is 48px high with 32px controls and 32px icon buttons, in two 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const bar = page.getByRole('banner')
-  const box = async (name: string | RegExp) => (await bar.getByRole('button', { name }).boundingBox())!
+  // The Help menu takes the place of its stand-in button once the page is idle, and a button that is being replaced has no
+  // box for a moment, so a box is waited for.
+  const box = async (name: string | RegExp) => {
+    let found = null as Awaited<ReturnType<Locator['boundingBox']>>
+    await expect.poll(async () => (found = await bar.getByRole('button', { name }).boundingBox())).not.toBeNull()
+    return found!
+  }
   const gap = (a: { x: number; width: number }, b: { x: number }) => Math.round(b.x - (a.x + a.width))
   // On the start screen there is no Send group: Search, then Help.
   expect(gap(await box('Search'), await box('Help'))).toBe(16)
