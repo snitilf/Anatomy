@@ -20,12 +20,11 @@ import { copyPromptAndFiles } from './agentFiles'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import buttons from './buttons.module.css'
 import { copyText } from './clipboard'
-import { leaveDrawer } from './drawerFocus'
 import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { lastInputWasKeyboard } from './inputMode'
 import { ChunkBoundary } from './ChunkBoundary'
-import { boardCode } from './boardCode'
+import { boardCode, loadedBoardCode } from './boardCode'
 import { canvasScript, commandMenuScript, shortcutsScript, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
@@ -62,21 +61,6 @@ const HowToDialog = lazy(() => import('./HowToDialog').then((m) => ({ default: m
 
 /** Elements on the map that can hold keyboard focus. */
 const MAP_FOCUS = '.react-flow__node, .react-flow__edge, [data-unit] button, button[data-far-label]'
-
-/**
- * After Escape clears the selection, focus must not fall to the page. It returns to the last map element, or the panel heading.
- * It lives apart so that Shell itself does not render again for every selection.
- */
-function RestoreFocus({ pendingRef, restore }: { pendingRef: { current: boolean }; restore: () => void }) {
-  const selection = useAppStore((s) => s.selection)
-  useEffect(() => {
-    if (!pendingRef.current) return
-    pendingRef.current = false
-    restore()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the selection is the only trigger
-  }, [selection])
-  return null
-}
 
 export function Shell() {
   const [ui] = useState(createUi)
@@ -172,9 +156,8 @@ function ShellBody() {
   const playedByKey = useRef(false)
   /** The board whose first walkthrough plays once it opens. */
   const pendingPlay = useRef<string | undefined>(undefined)
-  // The card or connection that last had focus, so Escape can give focus back to it.
+  // The card or connection that last had focus, so Tab can go back to it.
   const lastOnMap = useRef<HTMLElement | null>(null)
-  const restoreFocus = useRef(false)
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
 
@@ -182,7 +165,7 @@ function ShellBody() {
   // paint and at once, so the drawer that was open at wide never shows or slides out.
   useLayoutEffect(() => {
     if (!mid) return
-    leaveDrawer()
+    loadedBoardCode()?.boardFocus.leaveDrawer()
     uiApi.store.setState({ drawer: false, drawerInstant: true })
   }, [mid, uiApi])
 
@@ -244,31 +227,31 @@ function ShellBody() {
     dispatch({ type: 'walkthroughStarted', id: first.id })
   }, [boardId, store, uiApi, dispatch])
 
-  // After the player closes, focus goes back to the Play button, or to the panel heading if that button is gone. The ring
+  // Another view takes the place of what had the focus. It goes to the page or the map that came to the front.
+  const place = useUi((u) => `${u.view} ${u.overviewView}`)
+  const placeBefore = useRef(place)
+  useEffect(() => {
+    if (placeBefore.current === place) return
+    placeBefore.current = place
+    const active = document.activeElement
+    if (hasBoard && (!active || active === document.body || active.closest('[inert]'))) boardCode().boardFocus.focusInstead()
+  }, [place, hasBoard])
+
+  // After the player closes, focus goes back to the Play button, or to the map if that button is gone. The ring
   // shows only to someone who started it with a key: Escape alone does not make a pointer user a keyboard user.
   useEffect(() => {
     if (walkthrough || !wasPlaying.current) return
     wasPlaying.current = false
     const origin = playOrigin.current
-    // A Play button in the drawer is out of reach once the drawer has closed. Then the panel heading, or else the map
-    // itself and not a card on it: the map pans to a focused card, which would cut the glide back to the whole board.
-    const reachable = (el: HTMLElement | null | undefined) => (el?.isConnected && !el.closest('[inert]') ? el : undefined)
-    const target =
-      reachable(origin) ??
-      main.current?.querySelector<HTMLElement>('aside:not([inert]) h2') ??
-      reachable(main.current?.querySelector<HTMLElement>('[data-map-focus]')) ??
-      sidebarHeading()
+    // A Play button in the drawer is out of reach once the drawer has closed. Then the map itself and not a card on it:
+    // the map pans to a focused card, which would cut the glide back to the whole board.
+    const target = origin?.isConnected && !origin.closest('[inert]') ? origin : (boardCode().boardFocus.mapItself() ?? sidebarHeading())
     target?.focus({ focusVisible: playedByKey.current, preventScroll: true })
   }, [walkthrough, sidebarHeading])
 
   const shell = useMemo<ShellActions>(
     () => ({
-      toBoard: () => {
-        const selection = store.getState().selection
-        if (!selection || selection.type === 'board') return
-        restoreFocus.current = true
-        dispatch({ type: 'select', selection: { type: 'board' } })
-      },
+      toBoard: () => boardCode().clearSelection(dispatch, uiApi),
       closeWalkthrough: () => {
         wasPlaying.current = true
         dispatch({ type: 'walkthroughStopped' })
@@ -286,7 +269,7 @@ function ShellBody() {
       },
       playFirstWalkthroughOf: (id) => {
         pendingPlay.current = id
-        // Nothing on the start screen outlives the board, so Close gives focus to the sidebar heading.
+        // Nothing on the start screen outlives the board, so Close gives focus to the map.
         playOrigin.current = null
         playedByKey.current = lastInputWasKeyboard()
       },
@@ -372,16 +355,6 @@ function ShellBody() {
             )}
           </div>
         </main>
-        <RestoreFocus
-          pendingRef={restoreFocus}
-          restore={() => {
-            // Focus on a card or connection would let the next Escape select it again, so it moves to the map itself.
-            const active = document.activeElement
-            if (active?.closest('.react-flow__node, .react-flow__edge'))
-              main.current?.querySelector<HTMLElement>('[data-map-focus]')?.focus({ preventScroll: true })
-            else focusIfLost(lastOnMap.current)
-          }}
-        />
         <Dialogs />
         {howToSeen && (
           <ChunkBoundary

@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { loadRevisionFields } from '../inspector/loadRevisionFields'
 import { roundCounts, roundLine } from '../layer/round'
 import buttons from './buttons.module.css'
-import { focusInstead } from './drawerFocus'
+import { leaveNotice } from './noticeFocus'
 import styles from './RevisionBanner.module.css'
 import { useAppDispatch, useAppStore } from './store'
 import { useSidebarShown, useUi, useUiApi } from './ui'
@@ -43,7 +43,7 @@ export function BoardProblem({ className }: { className?: string | undefined }) 
           type="button"
           className={clsx(buttons.button, buttons.quiet, buttons.small)}
           onClick={(event) => {
-            focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+            leaveNotice(event.currentTarget)
             dispatch({ type: 'boardProblem', problem: undefined })
           }}
         >
@@ -104,7 +104,7 @@ export function RevisionBanner() {
               type="button"
               className={clsx(buttons.button, buttons.quiet, buttons.small)}
               onClick={(event) => {
-                focusInstead({ notice: event.currentTarget.closest('[data-notice]') })
+                leaveNotice(event.currentTarget)
                 dispatch({ type: 'revisionNoticeDismissed' })
               }}
             >

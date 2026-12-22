@@ -22,6 +22,7 @@ import { BoardStart } from './BoardBar'
 import { trailOf } from './crumbs'
 import { RevisionBanner } from './RevisionBanner'
 import { SendMenu } from './SendMenu'
+import { clearSelection, closeDrawer, leaveReview } from './stepBack'
 
 // An arrow of an older layer ends on the line the map draws, which the layer cannot work out by itself.
 provideConnectionLines(connectionLines)
@@ -31,6 +32,8 @@ export {
   anythingToReview,
   approveRound,
   BoardStart,
+  clearSelection,
+  closeDrawer,
   currentTrail,
   deletedMessage,
   deletedToast,
@@ -40,6 +43,7 @@ export {
   frameBundle,
   hasChanges,
   laidOutApart,
+  leaveReview,
   makeExport,
   noteSelection,
   parseBoard,
@@ -65,5 +69,7 @@ export {
 }
 /** The rules of the layer file, for a folder. */
 export * as layerFile from '../workspace/layerFile'
+/** Where the focus goes on a board. */
+export * as boardFocus from './drawerFocus'
 /** The offer of a safety copy. */
 export * as safetyCopies from './safetyCopies'
