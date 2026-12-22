@@ -132,7 +132,7 @@ kbd {
   white-space: nowrap;
 }
 
-/* Less motion: nothing moves or scales. Fades stay, at most 120 ms. */
+/* Less motion: nothing moves or scales. Fades stay, and take --dur-quick. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -143,4 +143,14 @@ kbd {
     animation: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The way back that a toast offers, such as Undo, is a word that acts: a press steps its ink back. */
+body [data-sonner-toast] [data-button] {
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+body [data-sonner-toast] [data-button]:active:is(:hover, :focus-visible) {
+  opacity: 0.7;
+  transition-duration: var(--dur-press);
 }

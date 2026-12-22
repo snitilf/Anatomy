@@ -223,8 +223,27 @@
   --dur-base: 160ms;
   /* A large thing that arrives or travels. */
   --dur-long: 220ms;
+  /* How far a button with words shrinks under a press, and a square button with one icon (2px of 28). */
+  --press: 0.97;
+  --press-icon: 0.92;
   /* A note that was just added stays lit this long. */
   --dur-flash: 600ms;
+}
+
+/* What a key starts is there on the next frame, since keys repeat. app/inputMode.ts marks the root until the pointer is used again. */
+:root[data-input='key'] {
+  --dur-press: 0s;
+  --dur-quick: 0s;
+  --dur-base: 0s;
+  --dur-long: 0s;
+}
+
+/* With less motion a press changes the fill or the ink, and nothing shrinks. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press: 1;
+    --press-icon: 1;
+  }
 }
 
 @media (pointer: coarse) {

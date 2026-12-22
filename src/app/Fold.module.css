@@ -3,7 +3,7 @@
  * child spans both, so it is as tall as the two together. Only `grid-template-rows` moves, so a second click turns it round
  * from where it is. Once open and settled, nothing is clipped.
  * Opening, the room takes --dur-long and the words --dur-base. Closing, each takes a step less. Nothing waits.
- * With a rest the words do not fade, only the height moves. A key's motion and reduced motion do not travel.
+ * With a rest the words do not fade, only the height moves.
  */
 
 .fold {
@@ -44,18 +44,10 @@
   transition: none;
 }
 
-/* A key started it, or the user wants no motion: it is there at once. */
+/* The text was measured, and nobody opened or closed it: it is there at once. */
 .fold[data-still],
 .fold[data-still] > .inner {
   transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fold,
-  .fold > .inner,
-  .chevron {
-    transition: none;
-  }
 }
 
 /* Text that is cut at whole lines: settled closed, it ends in an ellipsis. */
@@ -82,6 +74,7 @@
   font: inherit;
   font-weight: var(--weight-medium);
   cursor: pointer;
+  transition: color var(--dur-quick) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -102,4 +95,9 @@
 
 .more[aria-expanded='true'] .chevron {
   rotate: 180deg;
+}
+
+.more:active:is(:hover, :focus-visible) {
+  color: var(--fg-2);
+  transition-duration: var(--dur-press);
 }

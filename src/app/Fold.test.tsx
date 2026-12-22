@@ -63,13 +63,19 @@ describe('Fold', () => {
     expect(screen.getByText('words')).toBeTruthy()
   })
 
-  it('does not move for what a key started', () => {
+  it('does not move when the text was measured and nobody opened it, and moves on the next opening', () => {
     const { rerender } = render(<Fold open={false}>words</Fold>)
-    fireEvent.keyDown(window, { key: 'Enter' })
-    rerender(<Fold open>words</Fold>)
+    rerender(
+      <Fold open={false} rest={40}>
+        words
+      </Fold>,
+    )
     expect(fold().dataset['still']).toBe('true')
-    fireEvent.pointerDown(window)
-    rerender(<Fold open={false}>words</Fold>)
+    rerender(
+      <Fold open rest={40}>
+        words
+      </Fold>,
+    )
     expect(fold().dataset['still']).toBeUndefined()
   })
 })

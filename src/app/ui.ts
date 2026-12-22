@@ -3,7 +3,6 @@ import { useStore, type StoreApi } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import type { Note } from '../layer/model'
 import type { Tool } from '../whiteboard/tools'
-import { lastInputWasKeyboard } from './inputMode'
 import { onMid, useMid } from './useMid'
 import { entryBoard, viewFromHash, type View } from './view'
 import { showView } from './viewActions'
@@ -22,7 +21,7 @@ export interface UiState {
   overviewSidebar: boolean
   /** The sidebar drawer at mid width. It starts closed on every board and is never kept; `sidebar.open` is for the docked sidebar. */
   drawer: boolean
-  /** The drawer was last moved with a key, so it moves without animation. */
+  /** The window or the view took the drawer away, so it went without animation. A key's motion is stopped by tokens.css. */
   drawerInstant: boolean
   /** Which sidebar groups the user opened or closed, by group name. A group that is not here follows its default. */
   groups: Record<string, boolean>
@@ -175,7 +174,7 @@ export function createUi(): UiApi {
     store.setState({ sidebar })
     writeSidebar(sidebar, store.getState().groups)
   }
-  const setDrawer = (drawer: boolean) => store.setState({ drawer, drawerInstant: lastInputWasKeyboard() })
+  const setDrawer = (drawer: boolean) => store.setState({ drawer, drawerInstant: false })
   const api: UiApi = {
     store,
     setSidebarOpen: (open) => {

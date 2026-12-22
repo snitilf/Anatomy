@@ -1,9 +1,8 @@
 import { clsx } from 'clsx'
 import { CaretRight, Play } from '../icons/icons'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import buttons from '../app/buttons.module.css'
-import { lastInputWasKeyboard } from '../app/inputMode'
 import { Kbd } from '../app/Kbd'
 import { useAppStore } from '../app/store'
 import { Tip } from '../app/Tip'
@@ -45,7 +44,6 @@ export function WalkthroughBar() {
   const { context } = useCommands()
   const offScreen = useUi((u) => u.offScreen)
   const nextButton = useRef<HTMLButtonElement>(null)
-  const [instant] = useState(lastInputWasKeyboard)
   const startedFocus = useRef(false)
   const step = currentStep({ board, walkthrough })
   const running = step !== undefined
@@ -106,7 +104,7 @@ export function WalkthroughBar() {
   const scenarios = board.scenarios
   const following = last ? scenarios[scenarios.findIndex((s) => s.id === step.scenario.id) + 1] : undefined
   return (
-    <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-instant={instant || undefined} data-covers-map="">
+    <section ref={bar} className={styles.bar} aria-label={`Walkthrough: ${step.scenario.title}`} data-covers-map="">
       <p className={styles.caption} aria-live="polite" aria-atomic="true">
         {step.caption}
       </p>
