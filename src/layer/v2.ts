@@ -1,6 +1,7 @@
 import { z } from 'zod'
-import { LIMITS as BOARD_LIMITS } from '../board/schema'
-import { answer, boardId, layerSchema, LAYER_LIMITS, mark, note, response } from './model'
+import { LIMITS as BOARD_LIMITS } from '../board/limits'
+import { LAYER_LIMITS } from './model'
+import { answer, boardId, layerSchema, mark, note, response } from './schema'
 
 /**
  * The user layer, version 2, which also held rectangles, arrows, texts, sticky notes, links the user drew, parts the user

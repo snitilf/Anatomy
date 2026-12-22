@@ -63,7 +63,7 @@ const MODULES: Record<Folder, Module> = {
   '.': {
     owns: 'The entry: `main.tsx` starts the app, `App.tsx` picks the folder access, and `index.css` loads the tokens.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'styles', 'util', 'workspace'],
+    folders: ['app', 'styles', 'util', 'workspace'],
     packages: ['@fontsource-variable/inter', 'react', 'react-dom'],
   },
   board: {
@@ -172,6 +172,7 @@ const MODULES: Record<Folder, Module> = {
       'inspector',
       'layer',
       'layout',
+      'notes',
       'overview',
       'scenarios',
       'status',
@@ -185,8 +186,8 @@ const MODULES: Record<Folder, Module> = {
   commands: {
     owns: 'The one list of commands, their keys, the command menu, and the single key listener.',
     pure: false,
-    folders: ['app', 'board', 'canvas', 'icons', 'inspector', 'layer', 'notes', 'overview', 'whiteboard'],
-    packages: ['cmdk', 'react', 'sonner'],
+    folders: ['app', 'board', 'canvas', 'icons', 'inspector', 'notes', 'overview', 'whiteboard'],
+    packages: ['cmdk', 'react'],
   },
   canvas: {
     owns: 'The React Flow map: cards, group areas, connections, user links, and the camera.',
@@ -210,7 +211,7 @@ const MODULES: Record<Folder, Module> = {
     owns: "The sidebar: a view for every kind of selection, notes and the agent's answers, and the Review tab.",
     pure: false,
     folders: ['app', 'board', 'canvas', 'commands', 'feedback', 'icons', 'layer', 'notes', 'overview', 'scenarios', 'status', 'text', 'util'],
-    packages: ['@base-ui/react', 'clsx', 'cmdk', 'react', 'sonner', 'zustand'],
+    packages: ['@base-ui/react', 'clsx', 'cmdk', 'react', 'zustand'],
   },
   overview: {
     owns: 'The Overview page.',
@@ -228,7 +229,7 @@ const MODULES: Record<Folder, Module> = {
     owns: 'Note targets in words, and the undo toast.',
     pure: false,
     folders: ['app', 'board', 'layer', 'util'],
-    packages: ['sonner'],
+    packages: [],
   },
   test: {
     owns: 'Helpers for the unit tests. Only test code imports it.',
@@ -299,6 +300,35 @@ function importsOf(file: string): Found[] {
   return found
 }
 
+interface SyntaxNode {
+  type: string
+  start: number
+  end: number
+  callee?: SyntaxNode & { object?: SyntaxNode; property?: { name?: string } }
+  arguments?: unknown[]
+}
+
+/**
+ * The places where a failure of `import()` is handled in the chain on the `import()` itself. The build moves such a chain into
+ * its preload step, and a stylesheet that fails there rejects past the handler, so the load is never tried again.
+ */
+function handledInChain(file: string, text: string): string[] {
+  const found: string[] = []
+  const startsWithImport = (node: SyntaxNode): boolean =>
+    node.type === 'ImportExpression' || (node.callee?.object !== undefined && startsWithImport(node.callee.object))
+  const walk = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null) return
+    if (Array.isArray(value)) return value.forEach(walk)
+    const node = value as SyntaxNode
+    const method = node.callee?.property?.name
+    const handles = method === 'catch' || (method === 'then' && node.arguments?.length === 2)
+    if (handles && startsWithImport(node)) found.push(`${file}: ${text.slice(node.start, node.end)}`)
+    Object.values(value).forEach(walk)
+  }
+  walk(parseSync(file, text, { lang: file.endsWith('.tsx') ? 'tsx' : 'ts' }).program)
+  return found
+}
+
 const all = files.flatMap(importsOf)
 const shipped = all.filter((i) => !isTest(i.file))
 
@@ -358,6 +388,14 @@ describe('the modules of src/', () => {
       }
     }
     expect(stale, 'remove these from MODULES in scripts/imports.test.ts').toEqual([])
+  })
+
+  it('handle the failure of a script outside the chain on its import(), so a load that failed can be tried again', () => {
+    expect(handledInChain('a.ts', "import('./a').then(ok, failed)")).toHaveLength(1)
+    expect(handledInChain('a.ts', "import('./a').then((m) => m.a).catch(failed)")).toHaveLength(1)
+    expect(handledInChain('a.ts', "load().then(ok, failed); import('./a').then((m) => m.a)")).toEqual([])
+    const wrong = files.filter((file) => /\.tsx?$/.test(file) && !isTest(file)).flatMap((file) => handledInChain(file, readFileSync(join(root, file), 'utf8')))
+    expect(wrong, 'put the import() in a function of its own, or await it in a try block').toEqual([])
   })
 
   it('keep the pure modules apart from React: a pure module lists only pure modules, and no React package', () => {

@@ -1,6 +1,16 @@
-import { toast, type ExternalToast } from 'sonner'
+import type { ExternalToast } from 'sonner'
+import { toast } from './toast'
 import { keepScript } from '../cli/script'
 import type { WorkspaceApi } from './workspaceContext'
+
+/** The text of the README, the guide, and the schema, which loads here and not with the first script. Empty when it cannot load. */
+async function textFiles() {
+  try {
+    return (await import('./agentReadme')).agentFiles()
+  } catch {
+    return []
+  }
+}
 
 /** The bundled `anatomy` tool. It loads on first use, so it never weighs on the first paint. Undefined when it cannot load. */
 async function anatomyScript(): Promise<string | undefined> {
@@ -19,12 +29,8 @@ async function anatomyScript(): Promise<string | undefined> {
  * True when the README, the topics, and the schema are all in the folder.
  */
 export async function writeAgentFiles(write: WorkspaceApi['writeFolderFile']): Promise<boolean> {
-  // The text of the README, the guide, and the schema loads here, not with the first script. When it cannot load, those
-  // files are skipped, and the caller goes on to what it came for.
-  const files = await import('./agentReadme').then(
-    (m) => m.agentFiles(),
-    () => [],
-  )
+  // When the text cannot load, its files are skipped, and the caller goes on to what it came for.
+  const files = await textFiles()
   const [written] = await Promise.all([
     Promise.all(files.map((file) => write(file.name, file.text, { keep: file.keep }))),
     anatomyScript().then((text) => (text === undefined ? false : write('anatomy.mjs', text, { keep: (existing) => keepScript(existing, text) }))),

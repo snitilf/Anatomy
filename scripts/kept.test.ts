@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LAYER_VERSION, emptyLayer, layerSchema } from '../src/layer/model'
+import { LAYER_VERSION, emptyLayer } from '../src/layer/model'
+import { layerSchema } from '../src/layer/schema'
 import { copiesToRemove, LAYER_KEYS, MAX_COPIES, workIn } from './release/bridge.mjs'
 
 type KeptCopy = Parameters<typeof copiesToRemove>[0][number]

@@ -12,12 +12,10 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { clsx } from 'clsx'
-import { toast } from 'sonner'
+import { toast } from './toast'
 import { CameraSlotContext, createCameraSlot } from '../canvas/cameraContext'
 import { CommandsProvider } from '../commands/CommandsProvider'
 import type { ShellActions } from '../commands/types'
-import { Sidebar } from '../inspector/Sidebar'
-import { WalkthroughBar } from '../scenarios/WalkthroughBar'
 import { copyPromptAndFiles } from './agentFiles'
 import { FIRST_BOARD_PROMPT } from './agentPrompts'
 import buttons from './buttons.module.css'
@@ -27,10 +25,10 @@ import { Dialogs } from './Dialogs'
 import { EmptyState } from './EmptyState'
 import { lastInputWasKeyboard } from './inputMode'
 import { ChunkBoundary } from './ChunkBoundary'
-import { commandMenuScript, onDemand, preloadWhenIdle, shortcutsScript, useOnDemand } from './onDemand'
+import { boardCode } from './boardCode'
+import { canvasScript, commandMenuScript, shortcutsScript, useOnDemand } from './onDemand'
 import { Notices } from './Notices'
 import { useOverviewPage } from './overviewPage'
-import { RevisionBanner } from './RevisionBanner'
 import styles from './Shell.module.css'
 import { useAppDispatch, useAppStore, useAppStoreApi } from './store'
 import { useTabTitle } from './tabTitle'
@@ -41,12 +39,6 @@ import { useMid } from './useMid'
 import { entryBoard, rememberedView, rememberView, viewFromHash, writeHash } from './view'
 import { showView } from './viewActions'
 import { useWorkspace } from './workspaceContext'
-
-/**
- * The map view, React Flow, and the whiteboard tools. The start screen needs none of them, so they load when a board opens.
- * It is not a `lazy` component, so that the first card shows as soon as the script is there (see `onDemand`).
- */
-const canvasScript = onDemand<object>(() => import('../canvas/Canvas').then((m) => m.Canvas))
 
 /** Stands where the map would be when its script cannot load, for example because the local server stopped. */
 function MapFailed() {
@@ -134,6 +126,8 @@ function useViewSync(boardId: string | undefined) {
 
 function ShellBody() {
   const hasBoard = useAppStore((s) => s.board !== undefined)
+  // A board is never in the state before the board code has loaded.
+  const code = hasBoard ? boardCode() : undefined
   const boardId = useAppStore((s) => s.board?.id)
   const wantsOverview = useUi((u) => u.view) === 'overview' && hasBoard
   // The Overview page loads on its own script. Until it can render, the map stays in front, so a switch never shows an
@@ -183,10 +177,6 @@ function ShellBody() {
   const restoreFocus = useRef(false)
   const wasPlaying = useRef(false)
   const main = useRef<HTMLElement>(null)
-
-  // Once the page is idle, fetch the scripts of the command menu, the pickers, the shortcut sheet, and the Help menu, so the first Cmd+K, ?, or Help press shows it in one frame.
-  // A script that fails here is tried again, and reported, when the user opens the menu or a picker.
-  useEffect(preloadWhenIdle, [])
 
   // Narrowing the window into the mid range starts the drawer closed, so the map keeps its room. It closes before the first
   // paint and at once, so the drawer that was open at wide never shows or slides out.
@@ -353,7 +343,7 @@ function ShellBody() {
           <div className={styles.panel}>
             <div className={styles.notices} data-notices="">
               <Notices />
-              <RevisionBanner />
+              {code && <code.RevisionBanner />}
             </div>
             {hasBoard ? (
               <>
@@ -361,7 +351,7 @@ function ShellBody() {
                   <ChunkBoundary fallback={<MapFailed />}>
                     <MapPane />
                   </ChunkBoundary>
-                  {walkthrough && <WalkthroughBar />}
+                  {code && walkthrough && <code.WalkthroughBar />}
                 </div>
                 {/* The page comes before the sidebar, so the tab order follows what the eye sees: the page at the left, then the sidebar. */}
                 {overview && (
@@ -375,7 +365,7 @@ function ShellBody() {
                     )}
                   </div>
                 )}
-                <Sidebar />
+                {code && <code.Sidebar />}
               </>
             ) : (
               <EmptyState />

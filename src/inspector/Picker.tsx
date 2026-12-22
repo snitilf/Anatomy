@@ -1,7 +1,7 @@
 import { Popover } from '@base-ui/react/popover'
 import { clsx } from 'clsx'
 import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { toast } from '../app/toast'
 import buttons from '../app/buttons.module.css'
 import styles from './Picker.module.css'
 import { pickerListScript, useOnDemand } from '../app/onDemand'
